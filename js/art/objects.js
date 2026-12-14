@@ -1,0 +1,519 @@
+// 地图上的物体：树、石头、桌椅、灶台、出餐台、招牌、房屋、地块、货郎摊、围栏。
+// 每个函数返回一张描好边的画布；O.sprite(obj, env) 负责挑图并算出摆放位置。
+(function (G) {
+  'use strict';
+
+  const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites;
+  const O = (G.Objects = {});
+  const TILE = G.TILE;
+  const cache = {};
+  const memo = (k, fn) => cache[k] || (cache[k] = fn());
+  const out = (b) => Px.outline(b.c || b, PAL.line);
+  const lit = C.lit, dim = C.dim;
+  const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468';
+
+  // ---------- 质感 ----------
+  function bricks(b, x, y, w, h, base, mortar) {
+    b.r(x, y, w, h, base);
+    for (let r = 0; r * 4 < h; r++) {
+      if (r * 4 + 3 < h) b.r(x, y + r * 4 + 3, w, 1, mortar);
+      for (let c = (r % 2) * 4 + 3; c < w; c += 8) b.r(x + c, y + r * 4, 1, Math.min(3, h - r * 4), mortar);
+    }
+  }
+  function planksV(b, x, y, w, h, base, seam, step) {
+    b.r(x, y, w, h, base);
+    for (let i = step - 1; i < w - 1; i += step) b.r(x + i, y, 1, h, seam);
+  }
+  function planksH(b, x, y, w, h, base, seam, step) {
+    b.r(x, y, w, h, base);
+    for (let i = step - 1; i < h - 1; i += step) b.r(x, y + i, w, 1, seam);
+  }
+  function windowAt(b, x, y, w, h) {
+    b.r(x - 1, y - 1, w + 2, h + 2, WOODD).r(x, y, w, h, '#ffe9a8').r(x, y, w, 1, '#fff6d0');
+    b.r(x + (w >> 1), y, 1, h, WOODD).r(x, y + (h >> 1), w, 1, WOODD).r(x - 1, y + h + 1, w + 2, 1, WOODL);
+  }
+  function doorAt(b, x, y, w, h, col) {
+    b.r(x - 1, y - 1, w + 2, h + 1, WOODD).r(x, y, w, h, col).r(x, y, 1, h, lit(col, 0.25)).r(x + w - 1, y, 1, h, dim(col, 0.25));
+    b.p(x + w - 2, y + (h >> 1), '#f2c84a');
+  }
+  /** 屋顶：梯形，一排排瓦或茅草。 */
+  function roofAt(b, x, y, w, h, inset, col, style) {
+    const dk = dim(col, 0.28), lt = lit(col, 0.3);
+    for (let i = 0; i < h; i++) {
+      const f = h > 1 ? i / (h - 1) : 1;
+      const ins = Math.round((1 - f) * inset);
+      const x0 = x + ins, rw = w - ins * 2;
+      const band = Math.floor(i / 4);
+      let c = col;
+      if (style === 'thatch') c = (i % 3 === 2) ? dk : col;
+      else if (i % 4 === 3) c = dk;
+      else if (i % 4 === 0) c = lt;
+      b.r(x0, y + i, rw, 1, c);
+      if (style === 'thatch') {
+        for (let xx = x0; xx < x0 + rw; xx++) if (G.hash2(xx * 3, i * 7 + w) < 0.2) b.p(xx, y + i, dk);
+      } else if (i % 4 !== 3) {
+        for (let xx = x0 + ((band % 2) * 3 + 2); xx < x0 + rw; xx += 6) b.p(xx, y + i, dk);
+      }
+    }
+    b.r(x + inset, y, w - inset * 2, 1, lt);
+    b.r(x, y + h - 1, w, 1, dk);
+  }
+
+  /**
+   * 一栋正面朝下的房子。o: { W 墙宽, wallH, roofH, over 屋檐伸出, inset 屋顶收窄,
+   *   wall, wallStyle 'plaster'|'plank'|'stone'|'log', timber, roof, roofStyle,
+   *   door {x,w,h,col}, wins [[x,y,w,h]], chimney x, extra(b, ox, wy) }
+   */
+  function house(o) {
+    const over = o.over == null ? 2 : o.over;
+    const top = o.chimney != null ? 5 : 0;
+    const TW = o.W + over * 2, TH = top + o.roofH + o.wallH;
+    const b = Px.brush(TW, TH);
+    const wy = top + o.roofH;
+    if (o.chimney != null) {
+      bricks(b, o.chimney, 0, 5, top + 6, dim(PAL.brick, 0.1), dim(PAL.brick, 0.4));
+      b.r(o.chimney - 1, 0, 7, 2, '#cfc6ba');
+    }
+    const wc = o.wall;
+    if (o.wallStyle === 'plank') planksV(b, over, wy, o.W, o.wallH, wc, dim(wc, 0.25), 4);
+    else if (o.wallStyle === 'log') planksH(b, over, wy, o.W, o.wallH, wc, dim(wc, 0.3), 4);
+    else if (o.wallStyle === 'stone') bricks(b, over, wy, o.W, o.wallH, wc, dim(wc, 0.25));
+    else { b.r(over, wy, o.W, o.wallH, wc); for (let i = 0; i < 6; i++) b.p(over + 3 + Math.floor(G.hash2(i, o.W) * (o.W - 6)), wy + 3 + Math.floor(G.hash2(o.W, i) * (o.wallH - 5)), dim(wc, 0.12)); }
+    if (o.timber) {
+      b.r(over, wy, 2, o.wallH, WOODD).r(over + o.W - 2, wy, 2, o.wallH, WOODD);
+      if (o.floors === 2) b.r(over, wy + (o.wallH >> 1) - 1, o.W, 2, WOODD);
+    }
+    b.r(over, wy, o.W, 2, dim(wc, 0.4));                      // 屋檐的影子
+    b.r(over, wy + o.wallH - 2, o.W, 2, dim(wc, 0.32));       // 墙脚
+    roofAt(b, 0, top, TW, o.roofH + 2, o.inset == null ? 5 : o.inset, o.roof, o.roofStyle);
+    for (const w of o.wins || []) windowAt(b, over + w[0], wy + w[1], w[2], w[3]);
+    if (o.door) doorAt(b, over + o.door.x, wy + o.wallH - o.door.h, o.door.w, o.door.h, o.door.col || '#8a5630');
+    if (o.extra) o.extra(b, over, wy);
+    return out(b);
+  }
+
+  // ---------- 树与石头 ----------
+  function tree(v) {
+    const b = Px.brush(24, 30);
+    const leaf = v === 2 ? PAL.pine : v === 1 ? '#6cb24a' : PAL.leaf;
+    const dk = dim(leaf, 0.32), lt = lit(leaf, 0.3);
+    b.r(10, 19, 4, 10, WOOD).r(10, 19, 1, 10, lit(WOOD, 0.25)).r(13, 19, 1, 10, WOODD).p(9, 28, WOOD).p(14, 28, WOODD);
+    if (v === 2) {
+      for (let y = 1; y < 23; y++) {
+        const k = y - 1, tier = Math.floor(k / 7);
+        const half = 2 + (k % 7) * 1.15 + tier * 1.7;
+        const x0 = Math.round(12 - half), w = Math.round(half * 2);
+        b.r(x0, y, w, 1, leaf).r(x0, y, Math.max(1, Math.round(w * 0.3)), 1, lt);
+        const d0 = Math.round(w * 0.72);
+        b.r(x0 + d0, y, w - d0, 1, dk);
+        if (k % 7 === 6) b.r(x0 + 1, y, w - 2, 1, dk);
+      }
+    } else {
+      b.ell(12, 11.5, 11, 10, dk);
+      if (v === 1) b.ell(7, 13, 6.5, 7, leaf).ell(16, 12, 7, 7.5, leaf).ell(12, 7, 7.5, 6, leaf);
+      else b.ell(11.2, 10.5, 9.8, 9, leaf);
+      b.ell(8, 6.5, 4.2, 3, lt).ell(14, 4.5, 2.6, 1.6, lt).ell(5.5, 11.5, 2.4, 2, lt);
+      b.ell(16, 15, 3.2, 2.2, dk).ell(9, 17, 3, 1.6, dk);
+      b.p(11, 9, lt).p(13, 12, lt).p(7, 15, lt).p(17, 9, lt);
+      if (v === 1) for (const [x, y] of [[6, 9], [15, 7], [17, 14], [10, 14]]) b.r(x, y, 2, 2, '#e2483a').p(x, y, '#ff8a7a');
+    }
+    return out(b);
+  }
+  function stump() {
+    const b = Px.brush(10, 8);
+    b.r(1, 3, 8, 4, WOOD).r(1, 3, 1, 4, lit(WOOD, 0.2)).r(8, 3, 1, 4, WOODD).r(0, 6, 10, 1, WOODD);
+    b.ell(5, 3, 4, 2.2, '#e8c48a').ell(5, 3, 2, 1, '#c99a5c').p(5, 3, WOODD);
+    return out(b);
+  }
+  function rock(v) {
+    const [w, h] = [[14, 11], [12, 9], [15, 12]][v];
+    const st = v === 1 ? '#b8aea2' : PAL.stone;
+    const b = Px.brush(w, h);
+    b.ell(w / 2, h / 2 + 0.5, w / 2, h / 2 - 0.5, st);
+    b.ell(w * 0.36, h * 0.36, w * 0.26, h * 0.22, lit(st, 0.42));
+    b.ell(w * 0.66, h * 0.76, w * 0.3, h * 0.18, dim(st, 0.3));
+    b.line(Math.round(w * 0.55), 2, Math.round(w * 0.62), Math.round(h * 0.55), dim(st, 0.4));
+    if (v === 2) b.ell(w * 0.2, h * 0.72, 2.4, 1.8, lit(st, 0.18));
+    return out(b);
+  }
+  function rubble() {
+    const b = Px.brush(12, 6);
+    b.ell(3, 3.5, 2.6, 2, PAL.stone).ell(8.5, 4, 2.4, 1.6, dim(PAL.stone, 0.15)).p(6, 2, PAL.stone).p(2, 3, lit(PAL.stone, 0.4));
+    return out(b);
+  }
+
+  // ---------- 小馆里的东西 ----------
+  function table(stage) {
+    const b = Px.brush(16, 19);
+    const top = stage === 'C' ? '#fff8e8' : stage === 'B' ? WOODL : '#c99a5c';
+    const side = stage === 'C' ? '#d8604a' : WOODD;
+    b.r(3, 10, 2, 8, WOODD).r(11, 10, 2, 8, WOODD);
+    b.ell(8, 8.5, 8, 6, side).ell(8, 6.5, 8, 6, top).ell(6, 5, 3.5, 1.8, lit(top, 0.4));
+    if (stage === 'C') { for (let x = 1; x < 15; x += 2) b.p(x, 12, '#fff8e8'); }
+    else b.line(3, 9, 12, 9, dim(top, 0.2));
+    return out(b);
+  }
+  function chair(stage) {
+    const b = Px.brush(10, 9);
+    const seat = stage === 'C' ? '#d8604a' : stage === 'B' ? '#bd8850' : '#b98952';
+    b.r(1, 4, 2, 5, WOODD).r(7, 4, 2, 5, WOODD);
+    b.ell(5, 4, 4.6, 2.8, dim(seat, 0.3)).ell(5, 3, 4.6, 2.8, seat).ell(4, 2.4, 2, 1, lit(seat, 0.3));
+    return out(b);
+  }
+  O.stove = (level, busy, frame) => memo(`stove:${level}:${busy}:${frame}`, () => {
+    const b = Px.brush(32, 29);
+    const F = PAL.fire;
+    bricks(b, 0, 11, 32, 18, PAL.brick, dim(PAL.brick, 0.32));
+    b.r(0, 6, 32, 5, '#cfc6ba').r(0, 6, 32, 1, '#ece4d6').r(0, 10, 32, 1, '#9a9088');
+    b.r(12, 17, 8, 10, '#2a1c24').r(11, 16, 10, 1, PAL.iron).r(11, 17, 1, 10, PAL.iron).r(20, 17, 1, 10, PAL.iron);
+    if (busy) {
+      if (frame) b.r(13, 23, 6, 4, F[3]).r(14, 21, 4, 5, F[2]).r(15, 23, 2, 3, F[1]).p(17, 19, F[2]).p(14, 20, F[3]);
+      else b.r(13, 23, 6, 4, F[3]).r(14, 20, 4, 6, F[2]).r(15, 22, 2, 4, F[1]).p(15, 19, F[2]).p(16, 24, F[0]);
+    } else b.r(14, 25, 4, 2, '#8a3a2a').p(15, 24, '#c8552a');
+    const slots = G.STOVE[level].slots;
+    const xs = slots === 1 ? [16] : slots === 2 ? [9, 23] : slots === 3 ? [6, 16, 26] : [4, 12, 20, 28];
+    xs.forEach((cx, i) => {
+      const on = i < busy;
+      const rx = slots > 2 ? 3.4 : 4.6;
+      b.ell(cx, 6.4, rx, 2.6, '#4a4654').ell(cx, 5.6, rx - 1, 1.5, on ? '#f0a848' : '#2f2a36');
+      b.r(Math.round(cx - rx) - 1, 5, 1, 2, '#4a4654').r(Math.round(cx + rx), 5, 1, 2, '#4a4654');
+      if (on) {
+        if (frame) b.p(cx - 1, 2, '#fff8e8').p(cx + 1, 0, '#fff8e8').p(cx, 3, '#fff8e8');
+        else b.p(cx, 1, '#fff8e8').p(cx + 2, 3, '#fff8e8').p(cx - 1, 3, '#fff8e8');
+      }
+    });
+    return out(b);
+  });
+  function prep() {
+    const b = Px.brush(16, 22);
+    b.r(1, 12, 2, 10, WOODD).r(13, 12, 2, 10, WOODD);
+    b.r(0, 11, 16, 3, WOOD).r(0, 6, 16, 5, WOODL).r(0, 6, 16, 1, '#ecc48a');
+    b.r(3, 4, 9, 5, '#f0d8a8').r(3, 8, 9, 1, '#c9a66c');
+    b.r(5, 5, 5, 2, '#8fb0c8').p(4, 6, '#8fb0c8').p(10, 5, '#5a86a8').p(9, 5, PAL.line);
+    b.r(13, 3, 1, 5, '#d8dce4').r(13, 8, 1, 2, WOODD);
+    return out(b);
+  }
+  const FOOD = {
+    grilled_fish: '#c88a4a', salt_shrimp: '#f08a5a', clam_soup: '#f2e8c8', braised_carp: '#c8552a', fried_sardine: '#e8b040',
+    spicy_crab: '#d8452a', steamed_bass: '#f0ead8', bream_sushi: '#f29aa6', catfish_pot: '#b06a3a', squid_plate: '#e8d0e0',
+    tuna_bowl: '#d8404a', lobster_feast: '#d8403a', trout_feast: '#f2c03a',
+  };
+  O.counter = (ids) => memo('counter:' + ids.join(','), () => {
+    const b = Px.brush(32, 23);
+    b.r(0, 12, 32, 11, WOOD);
+    for (let x = 7; x < 32; x += 8) b.r(x, 13, 1, 10, WOODD);
+    b.r(0, 6, 32, 6, WOODL).r(0, 6, 32, 1, '#ecc48a').r(0, 11, 32, 1, dim(WOODL, 0.3));
+    b.r(11, 13, 10, 8, '#d8604a').r(11, 13, 10, 1, '#f08a6a');
+    b.r(13, 16, 5, 2, '#fff8e8').p(18, 15, '#fff8e8').p(18, 18, '#fff8e8').p(14, 16, PAL.line);
+    ids.slice(0, 5).forEach((id, i) => {
+      const cx = 4 + i * 6;
+      b.ell(cx, 8.5, 2.8, 1.6, '#fff8e8').r(cx - 1, 7, 3, 1, FOOD[id] || '#c88a4a').p(cx, 6, FOOD[id] || '#c88a4a');
+    });
+    return out(b);
+  });
+  O.sign = (open) => memo('sign:' + (open ? 1 : 0), () => {
+    const b = Px.brush(14, 27);
+    const col = open ? '#e2483a' : '#8a7f85';
+    b.r(6, 12, 2, 15, WOODD).r(6, 12, 1, 15, WOOD);
+    b.r(0, 9, 14, 9, WOODL).r(0, 9, 14, 1, '#ecc48a').r(0, 17, 14, 1, WOODD).r(0, 9, 1, 9, WOOD).r(13, 9, 1, 9, WOOD);
+    const fc = open ? '#4f8fb8' : '#8a7f85';
+    b.r(4, 12, 5, 3, fc).p(3, 13, fc).p(9, 13, fc).p(10, 12, fc).p(10, 14, fc).p(5, 12, '#fff8e8');
+    b.r(6, 0, 2, 1, '#f2c84a').ell(7, 4.5, 3.6, 3.6, col).ell(6, 3.5, 1.2, 1.8, lit(col, 0.4)).r(5, 8, 4, 1, open ? '#f2c84a' : '#6b6068');
+    return out(b);
+  });
+  function lanternPost() {
+    const b = Px.brush(10, 27);
+    b.r(4, 9, 2, 18, WOODD).r(4, 9, 1, 18, WOOD).r(3, 25, 4, 2, WOODD);
+    b.r(1, 0, 8, 2, WOODD).r(2, 2, 6, 6, '#ffe9a0').r(2, 2, 1, 6, WOODD).r(7, 2, 1, 6, WOODD).r(4, 2, 2, 6, '#fff6c8').r(2, 8, 6, 1, WOODD);
+    return out(b);
+  }
+
+  /** 小馆的围栏与墙。 */
+  function wall(stage, side, tx) {
+    if (side === 'back') {
+      const b = Px.brush(16, 32);
+      if (stage === 'B') {
+        planksV(b, 0, 9, 16, 23, '#c89a62', '#a87a48', 4);
+        b.r(0, 9, 16, 2, WOODD).r(0, 29, 16, 3, '#9a6a3c');
+        roofAt(b, 0, 0, 16, 10, 0, '#d8604a', 'tile');
+      } else {
+        bricks(b, 0, 9, 16, 23, '#d9d0c0', '#a89c8e');
+        b.r(0, 9, 16, 2, '#8a8078').r(0, 29, 16, 3, '#a89c8e');
+        roofAt(b, 0, 0, 16, 10, 0, '#4f6f9a', 'tile');
+      }
+      if (tx % 3 === 1) windowAt(b, 4, 15, 8, 8);
+      return b.c;
+    }
+    if (side === 'front') {
+      const b = Px.brush(16, 14);
+      if (stage === 'B') {
+        b.r(0, 5, 16, 2, WOODL).r(0, 10, 16, 2, WOODL).r(0, 6, 16, 1, WOOD).r(0, 11, 16, 1, WOOD);
+        for (let x = 1; x < 16; x += 5) b.r(x, 2, 3, 12, '#c89a62').r(x, 2, 1, 12, '#e0b67c').p(x + 1, 1, '#c89a62').r(x + 2, 3, 1, 11, '#a87a48');
+      } else {
+        bricks(b, 0, 4, 16, 10, '#cfc6ba', '#a89c8e');
+        b.r(0, 2, 16, 3, '#ece4d6').r(0, 4, 16, 1, '#9a9088');
+      }
+      return b.c;
+    }
+    const b = Px.brush(16, 18);
+    if (stage === 'B') {
+      b.r(7, 0, 2, 18, WOODL).r(8, 0, 1, 18, WOOD);
+      b.r(6, 2, 4, 8, '#c89a62').r(6, 2, 1, 8, '#e0b67c').r(9, 2, 1, 8, '#a87a48').r(6, 1, 4, 1, '#e0b67c');
+    } else {
+      bricks(b, 5, 0, 6, 18, '#cfc6ba', '#a89c8e');
+      b.r(5, 0, 1, 18, '#ece4d6').r(10, 0, 1, 18, '#9a9088');
+    }
+    return b.c;
+  }
+  O.wall = (stage, side, tx) => memo(`wall:${stage}:${side}:${side === 'back' ? tx % 3 : 0}`, () => out(wall(stage, side, tx)));
+
+  // ---------- 房屋 ----------
+  const HOUSE_ROOF = { house1: '#d8604a', house2: '#5a86c8', house3: '#6fa85a', house4: '#a878c8' };
+  function cottage() {
+    return house({
+      W: 42, wallH: 17, roofH: 22, wall: PAL.plaster, timber: true, roof: '#e8873a', roofStyle: 'tile', chimney: 31,
+      door: { x: 17, w: 8, h: 12, col: '#a8553a' }, wins: [[5, 5, 7, 6], [30, 5, 7, 6]],
+      extra: (b, ox, wy) => { b.r(ox + 16, wy + 17, 10, 1, '#d8604a'); },
+    });
+  }
+  function homeFor(id, lv) {
+    const roof = HOUSE_ROOF[id] || '#d8604a';
+    if (lv === 1) {
+      return house({
+        W: 32, wallH: 13, roofH: 16, inset: 6, wall: '#c89a62', wallStyle: 'log', roof: PAL.thatch, roofStyle: 'thatch',
+        door: { x: 12, w: 7, h: 10, col: '#8a5630' }, wins: [[23, 4, 5, 5]],
+        extra: (b, ox, wy) => { b.r(ox + 2, wy - 3, 6, 2, roof).r(ox + 24, wy - 3, 6, 2, roof); },
+      });
+    }
+    if (lv === 2) {
+      return house({
+        W: 40, wallH: 16, roofH: 21, wall: PAL.plaster, timber: true, roof, roofStyle: 'tile', chimney: 8,
+        door: { x: 16, w: 8, h: 12, col: '#8a5630' }, wins: [[5, 5, 6, 6], [29, 5, 6, 6]],
+      });
+    }
+    return house({
+      W: 44, wallH: 25, roofH: 21, wall: PAL.plaster, timber: true, floors: 2, roof: dim(roof, 0.12), roofStyle: 'tile', chimney: 33,
+      door: { x: 18, w: 8, h: 11, col: '#7a4c2c' }, wins: [[5, 3, 6, 5], [19, 3, 6, 5], [33, 3, 6, 5], [5, 16, 6, 5], [33, 16, 6, 5]],
+      extra: (b, ox, wy) => {
+        for (const x of [4, 32]) { b.r(ox + x, wy + 23, 8, 2, WOOD); b.p(ox + x + 1, wy + 22, '#f29aa6').p(ox + x + 3, wy + 22, '#ffd65a').p(ox + x + 5, wy + 22, '#f29aa6'); }
+      },
+    });
+  }
+  function workshop(lv) {
+    const roof = lv === 1 ? PAL.thatch : lv === 4 ? '#4f8fb8' : '#a8703f';
+    return house({
+      W: 40, wallH: 18, roofH: 15, inset: 3, wall: '#b98952', wallStyle: 'plank', roof, roofStyle: lv === 1 ? 'thatch' : 'tile',
+      extra: (b, ox, wy) => {
+        b.r(ox + 3, wy + 3, 34, 15, '#3f2c34');                              // 敞开的棚子里面
+        b.r(ox + 3, wy + 3, 34, 1, '#2a1c24');
+        const n = Math.min(5, lv + 1);
+        const shaft = lv === 1 ? '#c9c06a' : WOODL;
+        const tip = lv === 1 ? '#e8e2a0' : lv >= 4 ? '#bfe6f6' : '#d8dce4';
+        for (let i = 0; i < n; i++) {
+          const x = ox + 6 + i * 4;
+          b.r(x, wy + 6, 1, 11, shaft).r(x, wy + 4, 1, 2, tip);
+          if (lv >= 3) b.p(x - 1, wy + 5, tip).p(x + 1, wy + 5, tip);
+        }
+        b.r(ox + 5, wy + 9, n * 4, 1, WOODD);
+        b.r(ox + 26, wy + 11, 10, 2, WOODL).r(ox + 27, wy + 13, 1, 5, WOODD).r(ox + 34, wy + 13, 1, 5, WOODD);     // 工作台
+        b.r(ox + 28, wy + 8, 5, 2, PAL.iron).r(ox + 30, wy + 9, 1, 3, WOOD);
+        if (lv >= 3) b.r(ox + 22, wy + 13, 3, 5, PAL.iron).r(ox + 21, wy + 12, 5, 1, '#9a98a8');
+        b.r(ox, wy, 3, 18, WOODD).r(ox + 37, wy, 3, 18, WOODD);
+      },
+    });
+  }
+  function storage(lv) {
+    if (lv === 1) {
+      return house({
+        W: 34, wallH: 14, roofH: 15, inset: 4, wall: '#b98952', wallStyle: 'plank', roof: '#8a5a32', roofStyle: 'tile',
+        extra: (b, ox, wy) => {
+          b.r(ox + 10, wy + 3, 14, 11, '#7a4c2c').r(ox + 16, wy + 3, 1, 11, WOODD).line(ox + 10, wy + 3, ox + 15, wy + 13, WOODD).line(ox + 23, wy + 3, ox + 17, wy + 13, WOODD);
+          b.r(ox + 27, wy + 8, 6, 6, '#d7a468').r(ox + 27, wy + 10, 6, 1, WOODD).r(ox + 29, wy + 8, 1, 6, WOODD);
+        },
+      });
+    }
+    if (lv === 2) {
+      return house({
+        W: 42, wallH: 18, roofH: 20, wall: '#c8553d', wallStyle: 'plank', roof: '#6b5a48', roofStyle: 'tile',
+        extra: (b, ox, wy) => {
+          b.r(ox + 13, wy + 4, 16, 14, '#fff8e8').r(ox + 14, wy + 5, 14, 13, '#a8453a').r(ox + 20, wy + 5, 2, 13, '#fff8e8');
+          b.line(ox + 14, wy + 5, ox + 19, wy + 17, '#fff8e8').line(ox + 27, wy + 5, ox + 22, wy + 17, '#fff8e8');
+          b.r(ox, wy, 2, 18, '#fff8e8').r(ox + 40, wy, 2, 18, '#fff8e8');
+          b.r(ox + 33, wy + 10, 7, 8, '#d7a468').r(ox + 33, wy + 13, 7, 1, WOODD);
+        },
+      });
+    }
+    return house({
+      W: 46, wallH: 20, roofH: 22, wall: '#cfc6ba', wallStyle: 'stone', roof: '#4f8fb8', roofStyle: 'tile',
+      extra: (b, ox, wy) => {
+        b.r(ox + 15, wy + 5, 16, 15, '#3f6f8f').r(ox + 16, wy + 6, 14, 14, '#bfe6f6').r(ox + 22, wy + 6, 2, 14, '#3f6f8f');
+        b.p(ox + 19, wy + 11, '#fff').p(ox + 18, wy + 12, '#fff').p(ox + 20, wy + 12, '#fff').p(ox + 19, wy + 13, '#fff').p(ox + 26, wy + 12, '#fff').p(ox + 27, wy + 11, '#fff').p(ox + 27, wy + 13, '#fff');
+        b.r(ox + 4, wy + 6, 6, 5, '#3f6f8f').r(ox + 5, wy + 7, 4, 3, '#bfe6f6').r(ox + 36, wy + 6, 6, 5, '#3f6f8f').r(ox + 37, wy + 7, 4, 3, '#bfe6f6');
+      },
+    });
+  }
+  function garden(lv, ripe) {
+    const b = Px.brush(80, 46);
+    const rail = '#e0b67c';
+    b.r(3, 5, 74, 38, '#8a5a3c');
+    for (let y = 9; y < 42; y += 6) b.r(4, y, 72, 1, '#6b422c').r(4, y + 1, 72, 1, '#a06a48');
+    const rows = lv + 1, cols = 6 + lv * 2;
+    for (let r = 0; r < rows; r++) {
+      const y = 11 + Math.round(r * (28 / Math.max(1, rows - 1 || 1)) * (rows > 1 ? 1 : 0)) + (rows === 1 ? 12 : 0);
+      for (let c = 0; c < cols; c++) {
+        const x = 9 + Math.round(c * (62 / (cols - 1)));
+        if (ripe) b.ell(x, y, 2.6, 2.2, '#5fae4a').ell(x - 0.5, y - 0.6, 1.6, 1.2, '#9bd25f').p(x, y + 2, '#f6f1d8');
+        else b.p(x, y, '#6fbf55').p(x - 1, y - 1, '#6fbf55').p(x + 1, y - 1, '#6fbf55');
+      }
+    }
+    for (let x = 1; x < 80; x += 7) { b.r(x, 0, 2, 7, rail).r(x, 39, 2, 7, rail).p(x + 1, 0, WOOD).p(x + 1, 39, WOOD); }
+    b.r(0, 2, 80, 1, rail).r(0, 4, 80, 1, WOOD).r(0, 41, 80, 1, rail).r(0, 43, 80, 1, WOOD);
+    for (let y = 6; y < 40; y += 8) { b.r(0, y, 2, 6, rail).r(78, y, 2, 6, rail); }
+    b.r(0, 3, 1, 40, WOOD).r(79, 3, 1, 40, WOOD);
+    return out(b);
+  }
+  function pierPost(lv) {
+    if (lv >= 3) {                                                         // 灯塔
+      const b = Px.brush(12, 30);
+      b.r(2, 8, 8, 21, '#fff8e8').r(2, 13, 8, 4, '#d8604a').r(2, 22, 8, 4, '#d8604a').r(8, 8, 2, 21, '#d6cfc4').r(8, 13, 2, 4, '#b0453c').r(8, 22, 2, 4, '#b0453c');
+      b.r(1, 6, 10, 2, PAL.iron).r(3, 2, 6, 4, '#ffe9a0').r(5, 2, 2, 4, '#fff6c8').r(2, 0, 8, 2, '#d8604a').r(0, 28, 12, 2, '#9a9088');
+      return out(b);
+    }
+    const b = Px.brush(12, 18);
+    if (lv === 0) {
+      b.r(5, 7, 2, 11, WOODD).r(5, 7, 1, 11, WOOD);
+      b.r(0, 1, 12, 7, WOODL).r(0, 1, 12, 1, '#ecc48a').r(0, 7, 12, 1, WOODD);
+      b.p(2, 4, '#4f8fb8').p(3, 3, '#4f8fb8').p(4, 4, '#4f8fb8').p(5, 5, '#4f8fb8').p(6, 4, '#4f8fb8').p(7, 3, '#4f8fb8').p(8, 4, '#4f8fb8').p(9, 5, '#4f8fb8');
+    } else {
+      b.r(4, 5, 4, 13, WOOD).r(4, 5, 1, 13, lit(WOOD, 0.3)).r(7, 5, 1, 13, WOODD).r(3, 4, 6, 2, WOODL);
+      b.r(3, 9, 6, 1, '#f0d8a8').r(3, 11, 6, 1, '#f0d8a8');
+      if (lv >= 2) b.r(8, 1, 3, 4, '#ffe9a0').r(8, 0, 3, 1, WOODD).r(8, 5, 3, 1, WOODD);
+    }
+    return out(b);
+  }
+  /** 空地：四角木桩、拉绳、中间一块牌子。 */
+  function lot(w, h) {
+    const b = Px.brush(w, h);
+    const rope = '#e6cf9a';
+    for (let x = 4; x < w - 3; x += 3) { b.p(x, 4, rope); b.p(x, h - 4, rope); }
+    for (let y = 5; y < h - 4; y += 3) { b.p(3, y, rope); b.p(w - 4, y, rope); }
+    for (const [x, y] of [[1, 0], [w - 5, 0], [1, h - 8], [w - 5, h - 8]]) b.r(x, y, 4, 8, WOOD).r(x, y, 1, 8, WOODL).r(x + 3, y, 1, 8, WOODD).r(x, y, 4, 1, '#ecc48a');
+    const cx = Math.round(w / 2), cy = Math.round(h / 2);
+    b.r(cx - 1, cy, 2, 10, WOODD).r(cx - 8, cy - 9, 16, 11, WOODL).r(cx - 8, cy - 9, 16, 1, '#ecc48a').r(cx - 8, cy + 1, 16, 1, WOODD);
+    b.line(cx - 4, cy - 1, cx + 1, cy - 6, WOODD).r(cx, cy - 8, 5, 3, PAL.iron);            // 锤子
+    // 踩实的土垫在最下面（不描边）
+    const top = out(b);
+    const all = Px.brush(top.width, top.height);
+    all.ell(top.width / 2, top.height / 2 + 2, w / 2 - 4, h / 2 - 6, 'rgba(150,104,60,0.4)');
+    all.put(top, 0, 0);
+    return all.c;
+  }
+  /** 脚手架。 */
+  function scaffold(w, h) {
+    const b = Px.brush(w, h);
+    bricks(b, 4, h - 12, w - 8, 12, '#d9c7a8', '#b09a78');
+    for (const x of [2, Math.round(w / 2) - 1, w - 5]) b.r(x, 2, 3, h - 2, WOOD).r(x, 2, 1, h - 2, WOODL);
+    for (const y of [5, Math.round(h * 0.45), h - 14]) b.r(0, y, w, 3, WOODL).r(0, y + 2, w, 1, WOOD);
+    b.line(4, Math.round(h * 0.45), Math.round(w / 2) - 2, 8, WOOD).line(Math.round(w / 2) + 2, Math.round(h * 0.45), w - 6, 8, WOOD);
+    b.r(6, Math.round(h * 0.45) - 3, 12, 3, '#ecc48a').r(w - 20, Math.round(h * 0.45) - 5, 6, 5, '#c8553d');
+    return out(b);
+  }
+  function stall() {
+    const b = Px.brush(34, 36);
+    b.r(2, 10, 2, 22, WOODD).r(30, 10, 2, 22, WOODD);
+    b.put(S.char(S.MERCHANT).down[0], 9, 5);
+    b.r(0, 23, 34, 3, WOODL).r(0, 23, 34, 1, '#ecc48a').r(0, 26, 34, 9, WOOD);
+    for (let x = 6; x < 34; x += 7) b.r(x, 27, 1, 8, WOODD);
+    b.ell(6, 21.5, 4, 2.2, '#8a5a32').ell(6, 20.5, 3, 1.8, '#6fbf55').p(5, 19, '#9bd25f').p(7, 20, '#9bd25f');
+    b.ell(27, 21.5, 4, 2.2, '#8a5a32').ell(27, 20.5, 3, 1.8, '#e2483a').p(26, 20, '#ff8a7a');
+    b.r(19, 18, 5, 5, '#f4ead2').r(19, 18, 5, 1, '#d6cfc4').p(21, 20, '#b98952');
+    for (let x = 0; x < 34; x++) {
+      const red = Math.floor(x / 4) % 2 === 0;
+      b.r(x, 0, 1, 9, red ? '#d8604a' : '#fff8e8').p(x, 0, red ? '#f08a6a' : '#ffffff');
+      b.r(x, 9, 1, (x % 4 === 0 || x % 4 === 3) ? 1 : 2, red ? '#b0453c' : '#d6cfc4');
+    }
+    return out(b);
+  }
+
+  // ---------- 挑图与摆放 ----------
+  const HIT_SHAKE = 0.18;
+  /**
+   * 返回 { c 画布, x, y 左上角（逻辑像素）, sort 排序用的 y, flat 是否贴地 }。
+   * env: { state, time, frame（0/1 闪动帧）, busy（灶台上正在做的份数）}
+   */
+  O.sprite = (o, env) => {
+    const st = env.state;
+    let c = null, sortTop = false, flat = false;
+    switch (o.kind) {
+      case 'tree': c = o.depleted ? memo('stump', stump) : memo('tree:' + o.variant, () => tree(o.variant)); break;
+      case 'rock': c = o.depleted ? memo('rubble', rubble) : memo('rock:' + o.variant, () => rock(o.variant)); break;
+      case 'table': c = memo('table:' + o.stage, () => table(o.stage)); break;
+      case 'chair': c = memo('chair:' + o.stage, () => chair(o.stage)); sortTop = true; break;
+      case 'stove': c = O.stove(st.buildings.stove, env.busy || 0, env.frame); break;
+      case 'prep': c = memo('prep', prep); break;
+      case 'counter': c = O.counter(Object.keys(st.dishes).filter((id) => st.dishes[id] > 0)); break;
+      case 'sign': c = O.sign(st.open); break;
+      case 'lantern': c = memo('lanternPost', lanternPost); break;
+      case 'wall': case 'fence': c = O.wall(o.stage, o.side, o.x); break;
+      case 'cottage': c = memo('cottage', cottage); break;
+      case 'stall': c = memo('stall', stall); break;
+      case 'plot': {
+        const w = o.w * TILE, h = o.h * TILE;
+        if (o.building) c = o.id === 'pier' ? memo('pierPost:0', () => pierPost(0)) : memo(`scaffold:${w}:${h}`, () => scaffold(w - 2, h - 4));
+        else if (o.id === 'pier') c = memo('pierPost:' + o.level, () => pierPost(o.level));
+        else if (o.level === 0) { c = memo(`lot:${w}:${h}`, () => lot(w - 2, h - 2)); flat = true; }
+        else if (o.id === 'garden') c = memo(`garden:${o.level}:${st.garden.ripe ? 1 : 0}`, () => garden(o.level, st.garden.ripe));
+        else if (o.id === 'workshop') c = memo('workshop:' + o.level, () => workshop(o.level));
+        else if (o.id === 'storage') c = memo('storage:' + o.level, () => storage(o.level));
+        else c = memo(`home:${o.id}:${o.level}`, () => homeFor(o.id, o.level));
+        break;
+      }
+      default: return null;
+    }
+    const bottom = (o.y + o.h) * TILE;
+    let x = o.x * TILE + Math.round((o.w * TILE - c.width) / 2);
+    const y = bottom - c.height + 1;
+    if (o.shake > 0) x += Math.sin(o.shake / HIT_SHAKE * Math.PI * 3) > 0 ? 1 : -1;
+    return { c, x, y, sort: sortTop ? o.y * TILE : flat ? o.y * TILE + 1 : bottom - 1, flat };
+  };
+
+  /** 建造面板里的小图：这座建筑在 lv 级的样子（没建的按 1 级画）。返回 data URL。 */
+  const urls = {};
+  O.previewUrl = (id, lv) => {
+    const n = Math.max(1, lv || 0);
+    const key = id + ':' + n;
+    if (urls[key]) return urls[key];
+    let c;
+    if (id === 'restaurant') c = O.sign(true);
+    else if (id === 'stove') c = O.stove(Math.min(5, n), 1, 0);
+    else if (id === 'workshop') c = workshop(Math.min(4, n));
+    else if (id === 'storage') c = storage(Math.min(3, n));
+    else if (id === 'garden') c = garden(Math.min(3, n), true);
+    else if (id === 'pier') c = pierPost(Math.min(3, n));
+    else c = homeFor(id, Math.min(3, n));
+    return (urls[key] = c.toDataURL());
+  };
+
+  /** 图鉴用。 */
+  O.gallery = () => {
+    const list = [];
+    for (const v of [0, 1, 2]) list.push(['树' + v, tree(v)]);
+    list.push(['树桩', stump()]);
+    for (const v of [0, 1, 2]) list.push(['石' + v, rock(v)]);
+    list.push(['碎石', rubble()]);
+    for (const s of ['A', 'B', 'C']) { list.push(['桌' + s, table(s), 'sand']); list.push(['椅' + s, chair(s), 'sand']); }
+    list.push(['灶1', O.stove(1, 0, 0), 'sand'], ['灶1忙', O.stove(1, 1, 0), 'sand'], ['灶3', O.stove(3, 2, 1), 'sand'], ['灶5', O.stove(5, 3, 0), 'sand']);
+    list.push(['备菜台', prep(), 'sand'], ['出餐台', O.counter(['grilled_fish', 'clam_soup', 'tuna_bowl']), 'sand']);
+    list.push(['招牌开', O.sign(true)], ['招牌关', O.sign(false)], ['路灯', lanternPost()]);
+    for (const s of ['B', 'C']) for (const side of ['back', 'front', 'left']) list.push([`${s}${side}`, O.wall(s, side, 1)]);
+    list.push(['小屋', cottage()], ['货郎', stall()]);
+    for (const lv of [1, 2, 3]) list.push(['民居' + lv, homeFor('house' + lv, lv)]);
+    list.push(['民居四', homeFor('house4', 2)]);
+    for (const lv of [1, 2, 3, 4]) list.push(['渔具台' + lv, workshop(lv)]);
+    for (const lv of [1, 2, 3]) list.push(['仓库' + lv, storage(lv)]);
+    list.push(['菜园1熟', garden(1, true)], ['菜园3', garden(3, false)]);
+    for (const lv of [0, 1, 2, 3]) list.push(['码头牌' + lv, pierPost(lv), 'sand']);
+    list.push(['空地', lot(46, 46)], ['脚手架', scaffold(46, 44)]);
+    return list;
+  };
+})(globalThis.G = globalThis.G || {});

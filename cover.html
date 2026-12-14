@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>渔火小馆 封面图</title>
+<!--
+  开发用，不发布：生成链接的封面图 thumb.png（1200×630）。
+  用游戏自己的渲染画一个傍晚营业中的小馆，上面叠标题，然后整页截图。
+  不加载界面、存档和声音模块，所以不会动任何存档。
+  画布默认画下整张地图（放大 2 倍），封面是从里面裁出来的一块。
+  网址参数（都可以不给）：zoom 一个逻辑像素放大几倍；sw、sh 画布大小；ox、oy 从画布的哪里开始裁；
+  w、h 整张图的大小；px、py 主角站的格子；carry 主角手里端的菜；clock 截图时的钟点；
+  run 先让小馆营业多少秒；seed 随机种子；title=0 不叠标题。
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap">
+<link rel="stylesheet" href="css/ui.css">
+<style>
+  html, body { background: #2b2233; }
+  #app { position: absolute; inset: auto; left: 0; top: 0; width: 1200px; height: 630px; }
+  #stage { inset: auto; left: 0; top: 0; cursor: default; }
+  /* 标题压在小馆北边那片树林上：上面一条暗下去，到屋顶之前收干净 */
+  .cover {
+    position: absolute; inset: 0; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding-top: 8px; text-align: center;
+    background: linear-gradient(to bottom, rgba(43, 34, 51, 0.86), rgba(43, 34, 51, 0.74) 20%, rgba(43, 34, 51, 0.4) 29%, rgba(43, 34, 51, 0) 35%);
+  }
+  .cover[hidden] { display: none; }
+  .cover .name { display: flex; align-items: center; justify-content: center; gap: 28px; }
+  .cover .lamp { width: 64px; height: 64px; margin-top: 10px; image-rendering: pixelated; }
+  .cover h1 {
+    margin: 0; font-family: var(--font-display); font-weight: normal;
+    font-size: 132px; line-height: 1.05; letter-spacing: 0.06em; text-indent: 0.06em;
+    color: #ffe9b0; text-shadow: 0 6px 0 var(--wood-dark), 0 11px 0 rgba(43, 34, 51, 0.55);
+  }
+  .cover .tag {
+    margin: 0; font-family: var(--font-display); font-size: 28px; color: #fff3d6;
+    letter-spacing: 0.24em; text-indent: 0.24em; text-shadow: 0 3px 0 rgba(43, 34, 51, 0.9);
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="world"></canvas>
+    <canvas id="fx"></canvas>
+  </div>
+  <div class="cover" id="cover" hidden>
+    <div class="name"><img class="lamp" alt=""><h1>渔火小馆</h1><img class="lamp" alt=""></div>
+    <p class="tag">抓鱼 · 做菜 · 开店 · 盖房子</p>
+  </div>
+</div>
+
+<script src="js/core.js"></script>
+<script>
+  // 封面的取景参数
+  const Q = new URLSearchParams(location.search);
+  const num = (k, d) => (Q.has(k) && isFinite(Number(Q.get(k))) ? Number(Q.get(k)) : d);
+  const OPT = {
+    zoom: num('zoom', 2),
+    sw: num('sw', 1536), sh: num('sh', 1344),
+    ox: num('ox', 216), oy: num('oy', 100),
+    px: num('px', 27), py: num('py', 18),
+    carry: Q.has('carry') ? Q.get('carry') : 'grilled_fish',
+    clock: num('clock', 19.2),
+    run: num('run', 55),
+    seed: num('seed', 7),
+    title: num('title', 1),
+  };
+  // w、h：整张图的大小（默认就是封面的 1200×630；看全景时可以放大）
+  document.getElementById('app').style.width = num('w', 1200) + 'px';
+  document.getElementById('app').style.height = num('h', 630) + 'px';
+  document.getElementById('stage').style.width = OPT.sw + 'px';
+  document.getElementById('stage').style.height = OPT.sh + 'px';
+  document.getElementById('stage').style.left = -OPT.ox + 'px';
+  document.getElementById('stage').style.top = -OPT.oy + 'px';
+  // 渲染模块按屏幕大小自己挑放大倍数；封面要固定的倍数，这里把它那一次取值换掉
+  const clamp0 = G.clamp;
+  G.clamp = (v, lo, hi) => (lo === 36 && hi === 56 ? OPT.zoom * G.TILE : clamp0(v, lo, hi));
+</script>
+<script src="js/data.js"></script>
+<script src="js/state.js"></script>
+<script src="js/map.js"></script>
+<script src="js/pathfind.js"></script>
+<script src="js/actor.js"></script>
+<script src="js/fishing.js"></script>
+<script src="js/cooking.js"></script>
+<script src="js/restaurant.js"></script>
+<script src="js/building.js"></script>
+<script src="js/residents.js"></script>
+<script src="js/quests.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/art/palette.js"></script>
+<script src="js/art/pixel.js"></script>
+<script src="js/art/sprites.js"></script>
+<script src="js/art/icons.js"></script>
+<script src="js/art/tiles.js"></script>
+<script src="js/art/objects.js"></script>
+<script src="js/render.js"></script>
+<script src="js/input.js"></script>
+<script src="js/main.js"></script>
+<script>
+  window.addEventListener('load', () => {
+    // 一份经营到中后期的状态：小馆 4 级，雇了人，出餐台上有菜
+    G.setSeed(OPT.seed);
+    const s = G.newState();
+    s.day = 12; s.coins = 3860; s.rep = 84; s.quest.index = 18;
+    Object.assign(s.buildings, { restaurant: 4, stove: 3, workshop: 2, house1: 1, house2: 1, house3: 1, garden: 1, storage: 2, pier: 1 });
+    s.dishes = { grilled_fish: 14, salt_shrimp: 10, clam_soup: 10, braised_carp: 8 };
+    s.clock = OPT.clock - OPT.run / G.SEC_PER_HOUR;
+    G.Main.begin(s);
+    const jobs = ['waiter', 'chef', 'fisher'];
+    s.residents.forEach((r, i) => { if (jobs[i]) G.Residents.assign(s, r.id, jobs[i]); });
+    G.Restaurant.setOpen(s, true);
+
+    // 先营业一阵子，让客人坐下、服务员跑起来
+    G.Sim.ring = () => 0;                // 封面上不要抓鱼的范围圈
+    for (let t = 0; t < OPT.run; t += 0.05) G.Sim.update(0.05);
+    // 这段时间攒下的飘字和火花一次画完、让它们消失
+    const draw = G.Render.draw;
+    for (let i = 0; i < 30; i++) draw(0.1);
+    // 接着边营业边画，等到下一位客人结账、金币刚飘起来的那一刻停下
+    let paid = false;
+    const onCoins = () => { paid = true; };
+    G.bus.on('coins', onCoins);
+    for (let t = 0, after = 0; t < 45 && after < 0.35; t += 0.05) {
+      G.Sim.update(0.05);
+      draw(0.05);
+      if (paid) after += 0.05;
+    }
+    G.bus.off('coins', onCoins);
+
+    G.Actor.place(G.player, OPT.px, OPT.py);
+    G.player.intent = null; G.player.moving = false;
+    G.player.carry = OPT.carry || null;
+    s.clock = OPT.clock;
+    G.Sim.paused = true;
+    G.Render.draw = () => draw(0);       // 定格：之后每一帧都不再往前走
+
+    for (const img of document.querySelectorAll('.lamp')) img.src = G.Icons.url('open');
+    document.getElementById('cover').hidden = !OPT.title;
+    window.__info = {
+      customers: G.customers.length, residents: s.residents.map((r) => r.job),
+      view: G.Render.view(), clock: s.clock,
+    };
+    document.title = 'ready ' + JSON.stringify(window.__info);
+  });
+</script>
+</body>
+</html>

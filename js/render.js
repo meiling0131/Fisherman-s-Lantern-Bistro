@@ -1,0 +1,566 @@
+// 渲染：画布尺寸与缩放、镜头、分层绘制、夜晚光照、粒子与飘字。
+// world 是低分辨率像素画布（整数倍放大），fx 是设备分辨率的叠加层，只画文字。
+(function (G) {
+  'use strict';
+
+  const TILE = G.TILE;
+  const R = (G.Render = {});
+  const PAL = G.PAL, S = G.Sprites, Px = G.Px;
+
+  let world = null, wg = null, fx = null, fg = null;
+  let viewW = 160, viewH = 240;     // 可见范围（逻辑像素）
+  let cssScale = 2, dpr = 1;        // 一个逻辑像素等于多少 CSS 像素
+  let ground = null;
+  let light = null, lg = null;
+  let time = 0;
+  let fxDirty = false;
+  const cam = { x: 0, y: 0 };
+  const floats = [], parts = [], marks = [], rings = [];
+  const list = [];                  // 本帧要按 y 排序的东西
+
+  R.cam = cam;
+  R.view = () => ({ w: viewW, h: viewH, scale: cssScale });
+
+  // ---------- 尺寸 ----------
+  R.resize = () => {
+    if (!world) return;
+    const box = world.parentElement.getBoundingClientRect();
+    if (box.width < 2 || box.height < 2) return;
+    dpr = Math.min(3, window.devicePixelRatio || 1);
+    const tileCss = G.clamp(Math.min(box.width, box.height) / 10, 36, 56);
+    let k = Math.max(1, Math.round((tileCss / TILE) * dpr));           // 每个逻辑像素占几个设备像素
+    // 屏幕特别大时，别让画面比地图还宽
+    k = Math.max(k, Math.ceil((box.width * dpr) / (G.MAP_W * TILE)), Math.ceil((box.height * dpr) / (G.MAP_H * TILE)));
+    cssScale = k / dpr;
+    viewW = Math.min(G.MAP_W * TILE, Math.ceil(box.width / cssScale));
+    viewH = Math.min(G.MAP_H * TILE, Math.ceil(box.height / cssScale));
+    world.width = viewW; world.height = viewH;
+    world.style.width = viewW * cssScale + 'px';
+    world.style.height = viewH * cssScale + 'px';
+    wg = world.getContext('2d');
+    wg.imageSmoothingEnabled = false;
+    fx.width = Math.round(box.width * dpr); fx.height = Math.round(box.height * dpr);
+    fx.style.width = box.width + 'px'; fx.style.height = box.height + 'px';
+    fg = fx.getContext('2d');
+    light = Px.make(viewW, viewH);
+    lg = light.getContext('2d');
+    fxDirty = true;
+  };
+
+  /** 屏幕上的点（CSS 像素）换成世界里的逻辑像素。 */
+  R.toWorld = (clientX, clientY) => {
+    const rect = world.getBoundingClientRect();
+    return { x: cam.x + (clientX - rect.left) / cssScale, y: cam.y + (clientY - rect.top) / cssScale };
+  };
+
+  R.rebuild = () => { ground = G.Tiles.build(G.map); };
+
+  // ---------- 效果 ----------
+  /** 飘字。opts: { color, icon, dur, big } */
+  R.float = (x, y, text, opts) => {
+    const o = opts || {};
+    floats.push({ x, y, text, color: o.color || '#fff8e8', icon: o.icon || null, t: 0, dur: o.dur || 1.2, big: !!o.big });
+    if (floats.length > 14) floats.shift();
+  };
+  function burst(x, y, n, colors, speed, grav, life) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6);
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - speed * 0.5, g: grav, t: 0, dur: life * (0.6 + Math.random() * 0.4), col: colors[i % colors.length] });
+    }
+    if (parts.length > 160) parts.splice(0, parts.length - 160);
+  }
+  R.burst = burst;
+
+  const hello = {};      // 居民 id -> 上次打招呼的时刻
+  function hook() {
+    const bus = G.bus;
+    bus.on('tap:move', (e) => { marks.length = 0; marks.push({ x: e.x, y: e.y, t: 0 }); });
+    bus.on('splash', (e) => {
+      rings.push({ x: e.x, y: e.y, t: 0, dur: 0.45, water: e.water });
+      if (e.water) burst(e.x, e.y, 7, [PAL.foam, '#bfeef2', '#8fe0df'], 34, 120, 0.5);
+      else burst(e.x, e.y, 6, [PAL.sand[0], PAL.sand[2], '#fff8e8'], 26, 80, 0.45);
+    });
+    bus.on('fish:caught', (e) => R.float(e.x, e.y - 6, '+1 ' + G.FISH[e.sp].name, { icon: e.sp, color: '#fff6c8' }));
+    bus.on('fish:escaped', (e) => R.float(e.x, e.y - 6, e.hand ? '滑走了' : `叉不住${G.FISH[e.sp].name}`, { color: '#ffb48a' }));
+    bus.on('fish:toobig', (e) => R.float(e.x, e.y - 6, `${G.FISH[e.sp].name}要用鱼叉`, { color: '#ffb48a' }));
+    bus.on('coins', (e) => {
+      R.float(e.x, e.y - 22, '+' + e.amount, { icon: 'coin', color: '#ffe27a', big: true, dur: 1.5 });
+      burst(e.x, e.y - 14, 6, ['#ffd65a', '#fff6c8', '#e8a92e'], 30, 110, 0.5);
+    });
+    const SAY = { angry: '等太久，不吃了', nothing: '没菜可点…', noSeat: '排不上，走了' };
+    bus.on('customer:left', (e) => {
+      if (SAY[e.reason]) R.float(e.customer.actor.x, e.customer.actor.y - 26, SAY[e.reason], { color: '#ffb0a0', dur: 1.8 });
+    });
+    // 砍树采石、收菜、完工
+    bus.on('node:hit', (e) => {
+      const o = G.map.objects.find((q) => q.act === e.kind && q.id === e.idx);
+      if (o) o.shake = 0.18;
+      if (e.kind === 'tree') burst(e.x, e.y - 8, 5, ['#d7a468', '#9a6238', '#7fbf5a'], 38, 150, 0.45);
+      else burst(e.x, e.y - 4, 5, ['#c9c4d0', '#8a8496', '#fff8e8'], 34, 150, 0.4);
+    });
+    bus.on('node:done', (e) => R.float(e.x, e.y - 12, '+' + e.amount, { icon: e.kind === 'tree' ? 'wood' : 'stone', big: true, dur: 1.4 }));
+    bus.on('garden:harvest', (e) => {
+      const g = G.map.plots.garden;
+      R.float((g.x + g.w / 2) * TILE, (g.y + 1) * TILE, '+' + e.amount, { icon: 'veg', color: '#d8f5b0', big: true, dur: 1.5 });
+    });
+    bus.on('build:done', (e) => {
+      const g = G.map.plots[e.id];
+      const x = g ? (g.x + g.w / 2) * TILE : G.player.x, y = g ? (g.y + g.h / 2) * TILE : G.player.y;
+      R.float(x, y - 22, G.buildingName(e.id) + (e.level > 1 ? ` 升到 ${e.level} 级` : ' 建好了'), { color: '#ffe27a', big: true, dur: 2.4 });
+      burst(x, y - 12, 18, ['#ffd65a', '#fff6c8', '#f08a6a', '#8fd46a'], 60, 110, 0.9);
+    });
+    // 点到居民：头顶冒出名字和在做什么
+    bus.on('resident:tap', (e) => {
+      const r = e.resident;
+      if (hello[r.id] && time - hello[r.id] < 1.6) return;      // 连着点不重复冒
+      hello[r.id] = time;
+      R.float(e.x, e.y - 30, `${r.name}：${e.text}`, { color: '#fff3d6', dur: 1.6 });
+    });
+    // 居民干活
+    bus.on('resident:fish', (e) => { if (e.ok) R.float(e.x, e.y - 24, '+1', { icon: e.sp, color: '#d8f0ff', dur: 1.1 }); });
+    bus.on('resident:gather', (e) => R.float(e.x, e.y - 24, '+' + e.n, { icon: e.kind, color: '#f2e2c0', dur: 1.1 }));
+    bus.on('resident:chop', (e) => {
+      const o = G.map.objects.find((q) => q.x === Math.floor(e.x / TILE) && q.y === Math.floor(e.y / TILE) && q.act === e.kind);
+      if (o && !o.depleted) o.shake = 0.18;
+      if (!onScreen(e.x - 8, e.y - 8, 16, 16)) return;
+      if (e.kind === 'tree') burst(e.x, e.y - 8, 3, ['#d7a468', '#9a6238', '#7fbf5a'], 32, 150, 0.4);
+      else burst(e.x, e.y - 4, 3, ['#c9c4d0', '#8a8496', '#fff8e8'], 28, 150, 0.35);
+    });
+    bus.on('dish:cooked', (e) => {
+      const st = G.map.restaurant.stoveStand;
+      R.float(st.x * TILE, st.y * TILE - 26, G.RECIPES[e.id].name + ' 好了', { icon: e.id, color: '#fff6c8', dur: 1.6 });
+    });
+  }
+
+  R.init = (worldCanvas, fxCanvas) => {
+    world = worldCanvas; fx = fxCanvas;
+    R.resize();
+    R.rebuild();
+    hook();
+    window.addEventListener('resize', R.resize);
+    window.addEventListener('orientationchange', () => setTimeout(R.resize, 250));
+    if (window.ResizeObserver) new ResizeObserver(R.resize).observe(world.parentElement);
+  };
+
+  // ---------- 小工具 ----------
+  const sx = (x) => Math.round(x) - cam.x;
+  const sy = (y) => Math.round(y) - cam.y;
+  const onScreen = (x, y, w, h) => x + w > cam.x - 4 && y + h > cam.y - 4 && x < cam.x + viewW + 4 && y < cam.y + viewH + 4;
+
+  function ellipse(cx, cy, rx, ry, col) {
+    wg.fillStyle = col;
+    for (let y = -ry; y <= ry; y++) {
+      const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry + 0.01))));
+      if (half > 0) wg.fillRect(cx - half, cy + y, half * 2, 1);
+    }
+  }
+  function pline(x0, y0, x1, y1, col) {
+    wg.fillStyle = col;
+    x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
+    const stepX = x0 < x1 ? 1 : -1, stepY = y0 < y1 ? 1 : -1;
+    let err = dx + dy;
+    for (let i = 0; i < 400; i++) {
+      wg.fillRect(x0, y0, 1, 1);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += stepX; }
+      if (e2 <= dx) { err += dx; y0 += stepY; }
+    }
+  }
+
+  // ---------- 角色 ----------
+  const WALK = [1, 0, 2, 0];
+  /** 把角色排进本帧的绘制队列。opts: { sit, carry, alpha } */
+  function queueActor(a, look, opts) {
+    if (!onScreen(a.x - 10, a.y - 40, 20, 44)) return;
+    list.push({ sort: a.y, actor: a, look, opts: opts || null });
+  }
+  function drawActor(it) {
+    const a = it.actor, o = it.opts || {};
+    const frames = S.char(it.look)[a.dir] || S.char(it.look).down;
+    const step = a.moving ? WALK[Math.floor(a.anim * 8) % 4] : 0;
+    const c = frames[step];
+    let x = sx(a.x) - S.CHAR_AX, y = sy(a.y) - S.CHAR_AY - (step ? 1 : 0);
+    if (a.act) {                                              // 出手时身体往前探一下
+      const k = Math.sin(Math.min(1, a.act.t / a.act.dur) * Math.PI) * 2;
+      if (a.dir === 'left') x -= k; else if (a.dir === 'right') x += k; else if (a.dir === 'up') y -= k; else y += k;
+      x = Math.round(x); y = Math.round(y);
+    }
+    if (o.alpha != null) wg.globalAlpha = o.alpha;
+    if (a.wade) {
+      // 蹚水：下半身没在水里，水面一圈涟漪
+      wg.drawImage(c, 0, 0, 16, 19, x, y + 3, 16, 19);
+      const wob = Math.floor(time * 3) % 2;
+      wg.fillStyle = PAL.foam;
+      wg.fillRect(x + 1 - wob, y + 21, 5, 1); wg.fillRect(x + 10 + wob, y + 21, 5, 1);
+      wg.fillStyle = PAL.shallow[0];
+      wg.fillRect(x + 4, y + 22, 8, 1);
+    } else if (o.sit) {
+      wg.drawImage(c, 0, 0, 16, 19, x, y + 3, 16, 19);
+    } else {
+      wg.drawImage(c, x, y);
+    }
+    if (o.alpha != null) wg.globalAlpha = 1;
+    if (o.carry && G.Icons.has(o.carry)) wg.drawImage(G.Icons.get(o.carry), x, y - 13);
+  }
+
+  // ---------- 一帧 ----------
+  function nightAlpha(clock) {
+    if (clock >= 20) return 0.56;
+    if (clock >= 18) return ((clock - 18) / 2) * 0.56;
+    if (clock < 6.5) return (6.5 - clock) * 0.3;
+    return 0;
+  }
+
+  function drawFish(water) {
+    for (const f of G.fish) {
+      const land = G.Fishing.onLand(f);
+      if (land === water) continue;
+      if (!onScreen(f.x - 12, f.y - 12, 24, 24)) continue;
+      const alpha = Math.min(1, f.age / 0.8) * (f.out ? Math.max(0, f.fade) : 1);
+      if (f.sp === 'clam' || f.sp === 'crab') {
+        const c = f.sp === 'clam' ? S.clam() : S.crab(f.mode === 'pause' ? 0 : Math.floor(time * 8 + f.phase) % 2);
+        if (land) { list.push({ sort: f.y, c, x: Math.round(f.x - c.width / 2), y: Math.round(f.y - c.height / 2), alpha }); continue; }
+        wg.globalAlpha = alpha * 0.85;
+        wg.drawImage(c, sx(f.x - c.width / 2), sy(f.y - c.height / 2));
+        wg.globalAlpha = 1;
+        continue;
+      }
+      const rate = f.mode === 'flee' ? 11 : f.mode === 'cruise' ? 5 : 1.6;
+      const c = S.fish(f.sp, f.ang, Math.floor(time * rate + f.phase) % 2);
+      const deep = G.map.terrain[Math.floor(f.y / TILE) * G.map.w + Math.floor(f.x / TILE)] === G.T.DEEP;
+      wg.globalAlpha = alpha * (deep ? 0.78 : 0.94);
+      wg.drawImage(c, sx(f.x - c.width / 2), sy(f.y - c.height / 2));
+      wg.globalAlpha = 1;
+    }
+  }
+
+  /** 出手范围圈：转动的虚线，底下垫一道暗色，沙地和水面上都看得清。 */
+  function drawRing() {
+    const r = G.Sim.ring();
+    if (!r) return;
+    const p = G.player;
+    const cx = sx(p.x), cy = sy(p.y);
+    const n = Math.ceil(Math.PI * 2 * r * 1.3);
+    const dashes = Math.max(8, Math.round((Math.PI * 2 * r) / 9));
+    const spin = time * 0.35;
+    const ready = p.cooldown <= 0;
+    let lx = null, ly = null;
+    for (let pass = 0; pass < 2; pass++) {
+      wg.fillStyle = pass === 0 ? 'rgba(58,36,52,0.38)' : ready ? 'rgba(255,250,236,0.95)' : 'rgba(255,250,236,0.4)';
+      lx = ly = null;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        if (Math.floor(((a + spin) / (Math.PI * 2)) * dashes * 2) % 2) continue;
+        const x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r);
+        if (x === lx && y === ly) continue;
+        lx = x; ly = y;
+        wg.fillRect(x, y + (pass === 0 ? 1 : 0), 1, 1);
+      }
+    }
+  }
+
+  function drawSpears() {
+    for (const sp of G.spears) {
+      const k = sp.dur > 0 ? Math.min(1, sp.t / sp.dur) : 1;
+      const x = sp.x0 + (sp.x1 - sp.x0) * k, y = sp.y0 + (sp.y1 - sp.y0) * k;
+      const dx = sp.x1 - sp.x0, dy = sp.y1 - sp.y0, d = Math.hypot(dx, dy) || 1;
+      const ux = dx / d, uy = dy / d;
+      if (sp.hand) {
+        wg.fillStyle = '#fff8e8';
+        wg.fillRect(Math.round(sx(x) - uy * 3), Math.round(sy(y) + ux * 3), 2, 2);
+        wg.fillRect(sx(x), sy(y), 2, 2);
+        wg.fillRect(Math.round(sx(x) + uy * 3), Math.round(sy(y) - ux * 3), 2, 2);
+      } else {
+        const lv = G.state.buildings.workshop;
+        pline(sx(x - ux * 10), sy(y - uy * 10), sx(x - ux * 2), sy(y - uy * 2), lv === 1 ? '#d8cf78' : '#d7a468');
+        pline(sx(x - ux * 2), sy(y - uy * 2), sx(x + ux), sy(y + uy), lv >= 4 ? '#bfe6f6' : '#eef0f4');
+      }
+    }
+  }
+
+  function drawEffects(dt) {
+    for (let i = marks.length - 1; i >= 0; i--) {
+      const m = marks[i];
+      m.t += dt;
+      if (m.t > 0.5) { marks.splice(i, 1); continue; }
+      const r = Math.round(6 - m.t * 8), x = sx(m.x), y = sy(m.y);
+      wg.fillStyle = 'rgba(255,248,232,0.9)';
+      for (const [ax, ay] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { wg.fillRect(x + ax * r, y + ay * r, 2, 1); wg.fillRect(x + ax * r + (ax > 0 ? 1 : 0), y + ay * r, 1, 2 * ay > 0 ? -2 : 2); }
+    }
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const g = rings[i];
+      g.t += dt;
+      if (g.t > g.dur) { rings.splice(i, 1); continue; }
+      const k = g.t / g.dur, r = 3 + k * 7;
+      wg.fillStyle = g.water ? `rgba(240,253,255,${1 - k})` : `rgba(248,233,184,${1 - k})`;
+      const n = 14;
+      for (let j = 0; j < n; j++) {
+        const a = (j / n) * Math.PI * 2;
+        wg.fillRect(Math.round(sx(g.x) + Math.cos(a) * r), Math.round(sy(g.y) + Math.sin(a) * r * 0.6), 1, 1);
+      }
+    }
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.t += dt;
+      if (p.t > p.dur) { parts.splice(i, 1); continue; }
+      p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      wg.fillStyle = p.col;
+      wg.fillRect(sx(p.x), sy(p.y), 1, 1);
+    }
+  }
+
+  function drawNight(alpha) {
+    lg.globalCompositeOperation = 'source-over';
+    lg.clearRect(0, 0, viewW, viewH);
+    lg.fillStyle = `rgba(22,24,66,${alpha})`;
+    lg.fillRect(0, 0, viewW, viewH);
+    lg.globalCompositeOperation = 'destination-out';
+    const lights = G.map.lights.concat([{ x: G.player.x, y: G.player.y - 10, r: 30 }]);
+    for (const l of lights) {
+      if (!onScreen(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2)) continue;
+      const x = l.x - cam.x, y = l.y - cam.y;
+      const g = lg.createRadialGradient(x, y, 2, x, y, l.r);
+      g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(0.55, 'rgba(0,0,0,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      lg.fillStyle = g;
+      lg.fillRect(x - l.r, y - l.r, l.r * 2, l.r * 2);
+    }
+    wg.drawImage(light, 0, 0);
+    wg.globalCompositeOperation = 'lighter';
+    for (const l of G.map.lights) {
+      if (!onScreen(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2)) continue;
+      const x = l.x - cam.x, y = l.y - cam.y;
+      const g = wg.createRadialGradient(x, y, 1, x, y, l.r * 0.8);
+      g.addColorStop(0, `rgba(255,190,90,${0.32 * (alpha / 0.56)})`); g.addColorStop(1, 'rgba(255,190,90,0)');
+      wg.fillStyle = g;
+      wg.fillRect(x - l.r, y - l.r, l.r * 2, l.r * 2);
+    }
+    wg.globalCompositeOperation = 'source-over';
+  }
+
+  function drawFloats(dt) {
+    if (!floats.length && !fxDirty) return;
+    fg.setTransform(1, 0, 0, 1, 0, 0);
+    fg.clearRect(0, 0, fx.width, fx.height);
+    fxDirty = floats.length > 0;
+    const unit = cssScale * dpr;
+    fg.textAlign = 'left'; fg.textBaseline = 'middle'; fg.lineJoin = 'round';
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i];
+      f.t += dt;
+      if (f.t > f.dur) { floats.splice(i, 1); continue; }
+      const k = f.t / f.dur;
+      const px = Math.round((f.big ? 9 : 7) * unit);
+      fg.font = `${px}px "ZCOOL KuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif`;
+      const w = fg.measureText(f.text).width, iw = f.icon ? 10 * unit : 0;
+      const x = (f.x - cam.x) * unit - (w + iw) / 2;
+      const y = (f.y - cam.y - 16 * (1 - Math.pow(1 - k, 2))) * unit;
+      fg.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+      if (f.icon && G.Icons.has(f.icon)) {
+        fg.imageSmoothingEnabled = false;
+        fg.drawImage(G.Icons.get(f.icon), x, y - 5 * unit, 9 * unit, 9 * unit);
+      }
+      fg.lineWidth = Math.max(2, unit * 1.3);
+      fg.strokeStyle = PAL.line;
+      fg.strokeText(f.text, x + iw, y);
+      fg.fillStyle = f.color;
+      fg.fillText(f.text, x + iw, y);
+    }
+    fg.globalAlpha = 1;
+  }
+
+  // ---------- 客人：身体、桌上的菜、头顶的气泡 ----------
+  const SIT = { sit: true };
+  const isSitting = (c) => c.state === 'decide' || c.state === 'wait' || c.state === 'eat';
+  let bubbleArt = null;
+  function bubble() {
+    if (bubbleArt) return bubbleArt;
+    const b = Px.brush(20, 22);
+    b.r(1, 0, 18, 20, '#fff8e8').r(0, 1, 20, 18, '#fff8e8').r(8, 20, 4, 1, '#fff8e8').r(9, 21, 2, 1, '#fff8e8');
+    b.r(1, 18, 18, 1, '#eadfc8');
+    bubbleArt = Px.outline(b.c, PAL.line);
+    return bubbleArt;
+  }
+  function patienceBar(x, y, w, frac) {
+    wg.fillStyle = PAL.line;
+    wg.fillRect(x - 1, y - 1, w + 2, 4);
+    wg.fillStyle = '#6b5560';
+    wg.fillRect(x, y, w, 2);
+    wg.fillStyle = frac > 0.5 ? '#6fbf55' : frac > 0.25 ? '#f2c03a' : '#e2483a';
+    wg.fillRect(x, y, Math.max(1, Math.round(w * G.clamp(frac, 0, 1))), 2);
+  }
+
+  function queueCustomers() {
+    const tables = G.map.restaurant.tables;
+    for (const c of G.customers) {
+      if (!c.lookObj) c.lookObj = S.look(c.seed);
+      queueActor(c.actor, c.lookObj, isSitting(c) ? SIT : null);
+      if (c.state === 'eat' && c.order && tables[c.table] && G.Icons.has(c.order)) {
+        const t = tables[c.table];
+        list.push({ sort: (t.y + 1) * TILE, c: G.Icons.get(c.order), x: t.x * TILE, y: t.y * TILE - 6 });
+      }
+    }
+  }
+
+  // ---------- 居民 ----------
+  function queueResidents() {
+    for (const n of G.npcs) {
+      if (n.inside || n.customer) continue;          // 进屋了；在小馆吃饭时跟客人一起画
+      const job = n.res.job || '';
+      if (!n.lookObj || n.lookJob !== job) { n.lookObj = S.jobLook(S.look(n.res.look), n.res.job); n.lookJob = job; }
+      queueActor(n.actor, n.lookObj, n.actor.carry ? { carry: n.actor.carry } : null);
+    }
+  }
+
+  function drawBubbles() {
+    for (const c of G.customers) {
+      const a = c.actor;
+      if (!onScreen(a.x - 12, a.y - 52, 24, 54)) continue;
+      const x = sx(a.x), y = sy(a.y);
+      if (c.state === 'queue') {
+        patienceBar(x - 6, y - 28, 12, c.patience / c.patienceMax);
+      } else if (c.state === 'decide') {
+        const n = 1 + (Math.floor(time * 3) % 3);
+        wg.drawImage(bubble(), x - 11, y - 47);
+        wg.fillStyle = PAL.line;
+        for (let i = 0; i < n; i++) wg.fillRect(x - 5 + i * 4, y - 37, 2, 2);
+      } else if (c.state === 'wait') {
+        const bob = c.server ? 0 : Math.floor(time * 2 + c.id) % 2;
+        if (c.server) wg.globalAlpha = 0.6;                     // 已经有人去上菜了
+        wg.drawImage(bubble(), x - 11, y - 47 - bob);
+        if (c.order) {
+          wg.drawImage(G.Icons.get(c.order), x - 8, y - 46 - bob);
+        } else {
+          // 没货可点：空盘子加一个红色叹号
+          wg.fillStyle = '#d6c8ac'; wg.fillRect(x - 6, y - 36 - bob, 9, 2);
+          wg.fillStyle = '#efe4cc'; wg.fillRect(x - 5, y - 38 - bob, 7, 2);
+          wg.fillStyle = '#e2483a'; wg.fillRect(x + 4, y - 43 - bob, 2, 5); wg.fillRect(x + 4, y - 36 - bob, 2, 2);
+        }
+        wg.globalAlpha = 1;
+        patienceBar(x - 8, y - 30 - bob, 16, c.patience / c.patienceMax);
+      }
+    }
+  }
+
+  function progressBar(cx, top, frac) {
+    const w = 24, x = sx(cx) - w / 2, y = sy(top);
+    const k = Math.max(1, Math.round(w * G.clamp(frac, 0, 1)));
+    wg.fillStyle = PAL.line; wg.fillRect(x - 1, y - 1, w + 2, 5);
+    wg.fillStyle = '#6b5560'; wg.fillRect(x, y, w, 3);
+    wg.fillStyle = '#ffc44d'; wg.fillRect(x, y, k, 3);
+    wg.fillStyle = '#ffe9a0'; wg.fillRect(x, y, k, 1);
+  }
+
+  /** 工地上方的进度条；菜熟了，菜园上方飘一棵菜提醒去收。 */
+  function drawSites() {
+    const s = G.state;
+    const site = s.construction;
+    if (site) {
+      const g = G.map.plots[site.id], r = G.map.restaurant;
+      let cx, top;
+      if (g) { cx = (g.x + g.w / 2) * TILE; top = g.y * TILE - (site.id === 'pier' ? 16 : 10); }
+      else if (site.id === 'stove') { cx = (r.ox + 1) * TILE; top = r.oy * TILE - 28; }
+      else { cx = (r.ox + r.w / 2) * TILE; top = (r.oy - 1) * TILE - 6; }      // 小馆：屋后正中
+      if (onScreen(cx - 32, top - 10, 64, 20)) {
+        if (!g) wg.drawImage(G.Icons.get('hammer'), sx(cx) - 31, sy(top) - 7);
+        progressBar(cx, top, G.Building.progress(s, site.id) || 0);
+      }
+    }
+    if (s.buildings.garden > 0 && s.garden.ripe && !(site && site.id === 'garden')) {
+      const g = G.map.plots.garden;
+      const cx = (g.x + g.w / 2) * TILE, top = g.y * TILE - 20;
+      if (onScreen(cx - 12, top - 6, 24, 30)) {
+        const bob = Math.round(Math.sin(time * 4) * 1.5);
+        wg.drawImage(bubble(), sx(cx) - 11, sy(top) - 2 + bob);
+        wg.drawImage(G.Icons.get('veg'), sx(cx) - 8, sy(top) - 1 + bob);
+      }
+    }
+  }
+
+  /** 灶眼上方的小进度条。 */
+  function drawStoveBars() {
+    const s = G.state, r = G.map.restaurant;
+    const def = G.stoveDef(s);
+    const x0 = r.ox * TILE, y0 = r.oy * TILE - 20;
+    if (!onScreen(x0, y0, 32, 8)) return;
+    for (let i = 0; i < def.slots; i++) {
+      const cur = s.stove.slots[i];
+      if (!cur) continue;
+      const cx = Math.round(x0 + ((i + 0.5) * 32) / def.slots);
+      const w = def.slots > 2 ? 6 : 10;
+      wg.fillStyle = PAL.line;
+      wg.fillRect(sx(cx - w / 2) - 1, sy(y0) - 1, w + 2, 4);
+      wg.fillStyle = '#6b5560';
+      wg.fillRect(sx(cx - w / 2), sy(y0), w, 2);
+      wg.fillStyle = '#ffc44d';
+      wg.fillRect(sx(cx - w / 2), sy(y0), Math.max(1, Math.round(w * G.clamp(cur.t / cur.dur, 0, 1))), 2);
+    }
+  }
+
+  /** 外部模块（营业、建造）往这一帧里加东西：气泡、进度条等。 */
+  R.overlays = [];
+
+  R.draw = (dt) => {
+    if (!wg || !G.map || !G.player) return;
+    time += dt;
+    if (!ground || ground.stage !== G.map.restaurant.stage) R.rebuild();
+    else if (ground.pier !== G.map.pier.level) { ground.deck = G.Tiles.deck(G.map); ground.pier = G.map.pier.level; }
+
+    const p = G.player;
+    const mw = G.MAP_W * TILE, mh = G.MAP_H * TILE;
+    cam.x = G.clamp(Math.round(p.x) - (viewW >> 1), 0, Math.max(0, mw - viewW));
+    cam.y = G.clamp(Math.round(p.y) - (viewH >> 1), 0, Math.max(0, mh - viewH));
+
+    wg.drawImage(ground.frames[Math.floor(time * 2.5) % 4], cam.x, cam.y, viewW, viewH, 0, 0, viewW, viewH);
+
+    list.length = 0;
+    drawFish(true);                                           // 水里的鱼在木板下面
+    wg.drawImage(ground.deck, cam.x, cam.y, viewW, viewH, 0, 0, viewW, viewH);
+    drawFish(false);                                          // 沙滩上的排进队列
+
+    const env = { state: G.state, time, frame: Math.floor(time * 5) % 2, busy: G.state.stove.slots.filter(Boolean).length };
+    for (const o of G.map.objects) {
+      if (!onScreen(o.x * TILE - 8, o.y * TILE - 40, o.w * TILE + 16, o.h * TILE + 44)) continue;
+      if (o.shake > 0) o.shake = Math.max(0, o.shake - dt);
+      const s = G.Objects.sprite(o, env);
+      if (!s) continue;
+      if ((o.kind === 'tree' || o.kind === 'rock') && !o.depleted) {
+        ellipse(sx(o.x * TILE + 8), sy(o.y * TILE + 14), o.kind === 'tree' ? 8 : 6, 2, PAL.shadow);
+      }
+      list.push({ sort: s.sort, c: s.c, x: s.x, y: s.y });
+    }
+
+    queueActor(p, S.PLAYER, p.carry ? { carry: p.carry } : null);
+    queueCustomers();
+    queueResidents();
+    for (const fn of R.actors) fn(queueActor);
+
+    list.sort((a, b) => a.sort - b.sort);
+    for (const it of list) {
+      if (it.actor) {
+        if (!it.actor.wade && !(it.opts && it.opts.sit)) ellipse(sx(it.actor.x), sy(it.actor.y), 5, 2, PAL.shadow);
+        drawActor(it);
+      } else {
+        if (it.alpha != null && it.alpha < 1) wg.globalAlpha = it.alpha;
+        wg.drawImage(it.c, it.x - cam.x, it.y - cam.y);
+        wg.globalAlpha = 1;
+      }
+    }
+
+    drawRing();
+    drawSpears();
+    drawStoveBars();
+    drawSites();
+    drawBubbles();
+    drawEffects(dt);
+    for (const fn of R.overlays) fn(wg, cam, time, dt);
+
+    const na = nightAlpha(G.state.clock);
+    if (na > 0.01) drawNight(na);
+    drawFloats(dt);
+  };
+
+  /** 其他模块登记自己的角色：fn(queueActor)。 */
+  R.actors = [];
+})(globalThis.G = globalThis.G || {});

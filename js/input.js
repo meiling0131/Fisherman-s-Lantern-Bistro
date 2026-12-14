@@ -1,0 +1,99 @@
+// 输入：手指（或鼠标）的点击与按住拖动，外加键盘移动。
+// 轻点一下 = G.Sim.tap；按住不放或拖动 = 朝手指方向一直走（G.Sim.hold）。
+(function (G) {
+  'use strict';
+
+  const I = (G.Input = {});
+  const HOLD_MS = 220;      // 按住这么久算“按住”
+  const HOLD_MOVE = 12;     // 或者手指挪了这么远（CSS 像素）
+  const HOLD_EVERY = 0.12;  // 按住时多久更新一次目标（秒）
+  const KEY_EVERY = 0.1;
+  const KEY_STEP = 20;      // 键盘每次往前探多远（逻辑像素）
+
+  let el = null;
+  let ptr = null;           // { id, x0, y0, x, y, t0, holding }
+  let holdT = 0, keyT = 0;
+  const keys = new Set();
+  const KEYMAP = {
+    ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r',
+    w: 'u', s: 'd', a: 'l', d: 'r', W: 'u', S: 'd', A: 'l', D: 'r',
+  };
+
+  /** 是否接受输入（面板打开或暂停时不接受）。 */
+  const active = () => !G.Sim.paused;
+  /** 第一次触碰时通知外面（用来启动音频）。 */
+  I.onFirstTouch = null;
+  let touched = false;
+
+  function down(e) {
+    if (!touched) { touched = true; if (I.onFirstTouch) I.onFirstTouch(); }
+    if (ptr || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), holding: false };
+    holdT = 0;
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* 有的浏览器不支持，不要紧 */ }
+  }
+  function move(e) {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    ptr.x = e.clientX; ptr.y = e.clientY;
+    if (!ptr.holding && Math.hypot(ptr.x - ptr.x0, ptr.y - ptr.y0) > HOLD_MOVE) ptr.holding = true;
+  }
+  function up(e) {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    const p = ptr;
+    ptr = null;
+    if (!active()) return;
+    const w = G.Render.toWorld(e.clientX, e.clientY);
+    if (p.holding) G.Sim.hold(w.x, w.y);
+    else G.Sim.tap(w.x, w.y);
+  }
+  function cancel(e) {
+    if (ptr && e.pointerId === ptr.id) ptr = null;
+  }
+
+  I.init = (target) => {
+    el = target;
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', cancel);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    // iOS 上的双指缩放手势
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
+    window.addEventListener('keydown', (e) => {
+      const k = KEYMAP[e.key];
+      if (!k || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      keys.add(k);
+      e.preventDefault();
+    });
+    window.addEventListener('keyup', (e) => { const k = KEYMAP[e.key]; if (k) keys.delete(k); });
+    window.addEventListener('blur', () => { keys.clear(); ptr = null; });
+  };
+
+  /** 每帧调用：处理按住拖动与键盘。 */
+  I.update = (dt) => {
+    if (!active()) { ptr = null; keys.clear(); return; }
+    if (ptr) {
+      if (!ptr.holding && performance.now() - ptr.t0 > HOLD_MS) ptr.holding = true;
+      if (ptr.holding) {
+        holdT -= dt;
+        if (holdT <= 0) {
+          holdT = HOLD_EVERY;
+          const w = G.Render.toWorld(ptr.x, ptr.y);
+          G.Sim.hold(w.x, w.y);
+        }
+      }
+    }
+    if (keys.size && G.player) {
+      keyT -= dt;
+      if (keyT <= 0) {
+        keyT = KEY_EVERY;
+        const dx = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0);
+        const dy = (keys.has('d') ? 1 : 0) - (keys.has('u') ? 1 : 0);
+        if (dx || dy) G.Sim.hold(G.player.x + dx * KEY_STEP, G.player.y + dy * KEY_STEP);
+      }
+    } else keyT = 0;
+  };
+})(globalThis.G = globalThis.G || {});

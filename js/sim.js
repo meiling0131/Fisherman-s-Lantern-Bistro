@@ -1,0 +1,438 @@
+// 模拟调度：开局、每帧更新、点击分发、一天的结束与开始。不依赖 DOM。
+(function (G) {
+  'use strict';
+
+  const TILE = G.TILE;
+  // paused：界面打开了面板；dayOver：今天已经日结，等着进入第二天
+  const S = (G.Sim = { paused: false, dayOver: false, ctx: null, summary: null });
+
+  const PICK_CRITTER = 12;   // 点中沙滩上小东西的容差（像素）
+  const SNAP_FISH = 9;       // 手指落在岸上、但紧挨着水里的鱼时，算点到鱼
+  const QUEUE_WINDOW = 0.35; // 冷却只剩这么久时，点击会排队补上
+  const CHASE_TIME = 5;      // 跟着一条鱼最多追这么久（秒）
+  const REPATH = 0.4;        // 跟着鱼走时多久重新找一次路
+  const GATHER_FIRST = 0.15; // 走到树（石头）跟前，抡第一下之前
+  const GATHER_TIME = 0.55;  // 之后每一下的间隔
+  const NIGHT_HOURS = G.DAY_START;   // 24:00 到早上 6:00
+
+  const tileX = (px) => Math.floor(px / TILE);
+  const center = (t) => t * TILE + 8;
+
+  // 模拟层自己订阅的事件。init 时先摘再挂，重开一局也不会挂两遍。
+  const hooks = [
+    ['build:start', () => G.Map.refresh(G.map, G.state)],     // 搭起脚手架
+    ['build:done', () => { G.Map.refresh(G.map, G.state); G.Residents.sync(G.state); }],   // 新房子、新桌子、码头、新居民
+  ];
+
+  S.init = (state) => {
+    for (const [evt, fn] of hooks) { G.bus.off(evt, fn); G.bus.on(evt, fn); }
+    G.state = state;
+    G.map = G.Map.build(state);
+    const st = G.map.spots.start;
+    const p = (G.player = G.Actor.create('player', center(st.x), center(st.y)));
+    p.cooldown = 0;
+    p.intent = null;      // { type: 'move' | 'serve' } | { type: 'approach', … } | { type: 'use' | 'gather', obj, stand }
+    p.queued = null;      // 冷却中排队的一次出手
+    p.act = null;         // 出手动作（给画面用）
+    p.carry = null;       // 手上端着的菜
+    p.serve = null;       // 正在上的那一单
+    S.ctx = { state, map: G.map, player: p };
+    S.paused = false;
+    S.dayOver = false;
+    S.summary = null;
+    G.Fishing.init(G.map, state);
+    G.Restaurant.init(G.map, state);
+    G.Residents.sync(state);
+    G.Residents.init(G.map, state);
+  };
+
+  // ---------- 找落脚点 ----------
+
+  /** 离像素点最近的可走格（同样近时取离玩家近的）。 */
+  function nearestWalkableTo(px, py, maxR) {
+    const map = G.map, p = G.player;
+    const tx = G.clamp(tileX(px), 0, map.w - 1), ty = G.clamp(tileX(py), 0, map.h - 1);
+    if (G.Map.walkable(map, tx, ty)) return { x: tx, y: ty };
+    let best = null, bestScore = Infinity, foundAt = -1;
+    for (let r = 1; r <= maxR; r++) {
+      if (foundAt >= 0 && r > foundAt + 1) break;
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const x = tx + dx, y = ty + dy;
+          if (!G.Map.walkable(map, x, y)) continue;
+          const score = G.dist(px, py, center(x), center(y)) + 0.01 * G.dist(p.x, p.y, center(x), center(y));
+          if (score < bestScore) { bestScore = score; best = { x, y }; }
+          if (foundAt < 0) foundAt = r;
+        }
+      }
+    }
+    return best;
+  }
+
+  /** 路是不是绕得太远（比如要从桥上绕到河对岸）。 */
+  function detour(path, from, to) {
+    const straight = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+    return path.length > straight * 2 + 6;
+  }
+
+  /** 找一个站上去就够得着 (x,y) 的格子；找不到返回 null。 */
+  function findStand(x, y, range) {
+    const map = G.map, p = G.player;
+    const from = G.Actor.tileOf(p);
+    const r = Math.ceil(range / TILE) + 1;
+    const tx = tileX(x), ty = tileX(y);
+    const cands = [];
+    for (let cy = ty - r; cy <= ty + r; cy++) {
+      for (let cx = tx - r; cx <= tx + r; cx++) {
+        if (!G.Map.walkable(map, cx, cy)) continue;
+        if (G.dist(x, y, center(cx), center(cy)) > range) continue;
+        const wet = G.Map.isShallow(map, cx, cy) ? 6 : 0;      // 能不下水就不下水
+        cands.push({ x: cx, y: cy, score: G.dist(p.x, p.y, center(cx), center(cy)) + wet });
+      }
+    }
+    cands.sort((a, b) => a.score - b.score);
+    for (const c of cands.slice(0, 10)) {
+      const path = G.Path.find(map, from.x, from.y, c.x, c.y);
+      if (path && !detour(path, from, c)) return c;
+    }
+    return null;
+  }
+
+  // ---------- 玩家意图 ----------
+
+  function moveTo(x, y, marker) {
+    const map = G.map, p = G.player;
+    const t = nearestWalkableTo(x, y, 8);
+    if (!t || !G.Actor.goTo(p, map, t.x, t.y)) {
+      if (marker) G.bus.emit('toast', { text: '过不去', kind: 'warn' });
+      return 'blocked';
+    }
+    p.intent = { type: 'move' };
+    p.queued = null;
+    if (marker) G.bus.emit('tap:move', { x: center(t.x), y: center(t.y) });
+    return 'move';
+  }
+
+  /**
+   * 走到够得着 (x,y) 的地方停下；strike 为真时到了自动出手。
+   * 给了 fish 就一路跟着它，鱼游到哪跟到哪。
+   */
+  function approach(x, y, strike, fish) {
+    const map = G.map, p = G.player;
+    const range = G.tool(G.state).range * TILE;
+    let stand = findStand(x, y, range - 2);
+    let reachable = true;
+    if (!stand) {
+      // 够不着：走到离目标最近的地方看看
+      reachable = false;
+      const from = G.Actor.tileOf(p);
+      const near = nearestWalkableTo(x, y, 14);
+      const path = near && G.Path.find(map, from.x, from.y, near.x, near.y);
+      if (path && !detour(path, from, near)) stand = near;
+    }
+    if (!stand || !G.Actor.goTo(p, map, stand.x, stand.y)) {
+      G.bus.emit('toast', { text: '够不着', kind: 'warn' });
+      return 'blocked';
+    }
+    p.intent = {
+      type: 'approach', x, y, range,
+      strike: !!strike, reachable,
+      fish: reachable ? fish || null : null,
+      dest: stand, t: 0, repath: REPATH,
+    };
+    p.queued = null;
+    G.bus.emit('tap:move', { x: center(stand.x), y: center(stand.y) });
+    return 'approach';
+  }
+
+  /** 跟着鱼走：鱼游出了原来落脚点够得着的范围，就换一个落脚点。 */
+  function follow(it, dt, walking) {
+    const p = G.player;
+    it.repath -= dt;
+    const destOk = G.dist(center(it.dest.x), center(it.dest.y), it.x, it.y) <= it.range - 2;
+    if (destOk && walking) return true;
+    if (it.repath > 0 && walking) return true;
+    it.repath = REPATH;
+    const stand = findStand(it.x, it.y, it.range - 2);
+    if (!stand || !G.Actor.goTo(p, G.map, stand.x, stand.y)) return false;
+    it.dest = stand;
+    return true;
+  }
+
+  function strikeAt(x, y) {
+    const p = G.player;
+    const r = G.Fishing.strike(S.ctx, x, y);
+    if (r === 'grab' || r === 'throw') {
+      G.Actor.stop(p);
+      p.intent = null;
+      p.queued = null;
+    } else if (r === 'cooldown' && p.cooldown <= QUEUE_WINDOW) {
+      p.queued = { x, y };
+    }
+    return r;
+  }
+
+  // ---------- 互动对象与上菜 ----------
+
+  function toast(text, kind) { G.bus.emit('toast', { text, kind: kind || 'info' }); }
+
+  /** 走到客人那一单：先去出餐台取菜，再送到桌边。 */
+  function serve(c) {
+    const p = G.player;
+    if (!G.Restaurant.startServe(p, c)) { toast('过不去', 'warn'); return 'blocked'; }
+    p.intent = { type: 'serve' };
+    p.queued = null;
+    return 'serve';
+  }
+
+  /** 走到互动对象旁边，到了再互动。 */
+  function use(o) {
+    const p = G.player;
+    if (o.act === 'counter') {
+      const waiting = G.Restaurant.waiting();
+      if (waiting.length) return serve(waiting[0]);
+    }
+    const stand = G.Map.standTile(G.map, o, p.x, p.y);
+    if (!stand || !G.Actor.goTo(p, G.map, stand.x, stand.y)) { toast('过不去', 'warn'); return 'blocked'; }
+    const gather = o.act === 'tree' || o.act === 'rock';
+    p.intent = gather ? { type: 'gather', obj: o, stand, t: GATHER_FIRST } : { type: 'use', obj: o, stand };
+    p.queued = null;
+    if (p.moving) G.bus.emit('tap:move', { x: center(stand.x), y: center(stand.y) });
+    return 'use';
+  }
+
+  function interact(o) {
+    const s = G.state, p = G.player;
+    G.Actor.face(p, (o.x + o.w / 2) * TILE, (o.y + o.h / 2) * TILE);
+    switch (o.act) {
+      case 'stove': G.bus.emit('ui:open', { panel: 'cook' }); break;
+      case 'counter': G.bus.emit('ui:open', { panel: 'bag' }); break;
+      case 'sleep': G.bus.emit('ui:open', { panel: 'sleep' }); break;
+      case 'sign':
+        G.Restaurant.setOpen(s, !s.open);
+        toast(s.open ? '开门营业啦' : '打烊了');
+        break;
+      case 'shop': G.bus.emit('ui:open', { panel: 'shop' }); break;
+      case 'build':
+        if (o.id === 'garden' && G.Building.harvestGarden(s) > 0) break;      // 菜熟了就直接收
+        G.bus.emit('ui:open', { panel: 'build', id: o.id });
+        break;
+      default: break;
+    }
+  }
+
+  // ---------- 输入 ----------
+
+  /**
+   * 世界里的一次点击（逻辑像素坐标）。
+   * 沙滩上的蛤蜊螃蟹：走过去抓。水面：圈内点哪叉哪，圈外走到够得着的地方。其余：走过去。
+   */
+  S.tap = (x, y) => {
+    const p = G.player, map = G.map;
+    if (!p || S.paused || S.dayOver) return 'none';
+    const tool = G.tool(G.state);
+    if (p.serve) G.Restaurant.cancelServe(p);      // 点了别的，先放下手上这一单
+
+    const customer = G.Restaurant.pick(x, y);
+    if (customer) return serve(customer);
+
+    // 点到居民：打个招呼（头顶冒出名字和在做什么）。这一下点击该干什么还干什么，
+    // 不然站在码头尽头的渔夫会挡路，手快的时候还会误点。
+    const npc = G.Residents.pick(x, y);
+    if (npc) G.bus.emit('resident:tap', { resident: npc.res, x: npc.actor.x, y: npc.actor.y, text: G.Residents.status(G.state, npc.res) });
+
+    const o = G.Map.pickObject(map, x, y);
+    const spent = o && o.depleted && (o.act === 'tree' || o.act === 'rock');     // 树桩、碎石：今天没得采了
+    if (o && !spent) return use(o);
+
+    const critter = G.Fishing.nearest(x, y, PICK_CRITTER, G.Fishing.onLand);
+    if (critter) {
+      if (G.Fishing.inRange(p, critter.x, critter.y, tool)) return strikeAt(critter.x, critter.y);
+      return approach(critter.x, critter.y, true, critter);
+    }
+
+    let wx = x, wy = y;
+    let water = G.Map.isWater(map, tileX(x), tileX(y));
+    const fish = G.Fishing.nearest(x, y, SNAP_FISH, (q) => !G.Fishing.onLand(q) && !G.Fishing.hidden(q));
+    if (!water && fish) { wx = fish.x; wy = fish.y; water = true; }
+    if (water) {
+      if (G.Fishing.inRange(p, wx, wy, tool)) return strikeAt(wx, wy);
+      return fish ? approach(fish.x, fish.y, false, fish) : approach(wx, wy, false);
+    }
+
+    return moveTo(x, y, true);
+  };
+
+  /** 按住拖动：只走路，不出手。 */
+  S.hold = (x, y) => {
+    if (!G.player || S.paused || S.dayOver) return 'none';
+    if (G.player.serve) G.Restaurant.cancelServe(G.player);
+    return moveTo(x, y, false);
+  };
+
+  /** 出手范围圈的半径（像素）；够得着的范围内没有水面、也没有沙滩上的猎物时为 0。 */
+  S.ring = () => {
+    const p = G.player;
+    const tool = G.tool(G.state);
+    const r = tool.range * TILE;
+    if (G.Map.nearWater(G.map, p.x, p.y, tool.range)) return r;
+    return G.Fishing.nearest(p.x, p.y, r, G.Fishing.onLand) ? r : 0;
+  };
+
+  // ---------- 每帧 ----------
+
+  function nearRiver(p) {
+    const map = G.map;
+    const tx = tileX(p.x), ty = tileX(p.y);
+    for (let y = ty - 2; y <= ty + 2; y++) {
+      for (let x = tx - 2; x <= tx + 2; x++) {
+        if (!G.Map.inBounds(map, x, y)) continue;
+        const z = map.zone[y * map.w + x];
+        if (z !== G.Z.RIVER_SHALLOW && z !== G.Z.RIVER_DEEP) continue;
+        const cx = G.clamp(p.x, x * TILE, (x + 1) * TILE), cy = G.clamp(p.y, y * TILE, (y + 1) * TILE);
+        if (G.dist(p.x, p.y, cx, cy) <= 1.5 * TILE) return true;
+      }
+    }
+    return false;
+  }
+
+  function updatePlayer(dt) {
+    const p = G.player, map = G.map;
+    if (p.act) { p.act.t += dt; if (p.act.t >= p.act.dur) p.act = null; }
+
+    const r = G.Actor.update(p, map, dt);
+
+    if (p.queued && p.cooldown <= 0) {
+      const q = p.queued;
+      p.queued = null;
+      if (G.Fishing.inRange(p, q.x, q.y, G.tool(G.state))) strikeAt(q.x, q.y);
+    }
+
+    const it = p.intent;
+    if (!it) return;
+    if (it.type === 'approach') {
+      it.t += dt;
+      if (it.fish) {
+        if (it.fish.out || G.fish.indexOf(it.fish) < 0) { G.Actor.stop(p); p.intent = null; return; }
+        it.x = it.fish.x; it.y = it.fish.y;
+      }
+      if (it.reachable && G.dist(p.x, p.y, it.x, it.y) <= it.range - 0.5) {
+        G.Actor.stop(p);
+        p.intent = null;
+        G.Actor.face(p, it.x, it.y);
+        if (it.strike) G.Fishing.strike(S.ctx, it.x, it.y);
+      } else if (it.fish) {
+        if (it.t > CHASE_TIME || !follow(it, dt, r === 'moving')) { G.Actor.stop(p); p.intent = null; }
+      } else if (r !== 'moving') {
+        p.intent = null;
+      }
+    } else if (it.type === 'move') {
+      if (r !== 'moving') p.intent = null;
+    } else if (it.type === 'use') {
+      if (r === 'moving' || p.moving) return;
+      p.intent = null;
+      const t = G.Actor.tileOf(p);
+      if (t.x === it.stand.x && t.y === it.stand.y) interact(it.obj);
+    } else if (it.type === 'gather') {
+      if (r === 'moving' || p.moving) return;
+      const t = G.Actor.tileOf(p);
+      if (t.x !== it.stand.x || t.y !== it.stand.y) { p.intent = null; return; }
+      it.t -= dt;
+      if (it.t > 0) return;
+      const o = it.obj;
+      G.Actor.face(p, (o.x + 0.5) * TILE, (o.y + 0.5) * TILE);
+      const hit = G.Building.hitNode(G.state, map, o.act, o.id);
+      if (hit) p.act = { type: 'chop', t: 0, dur: 0.3 };
+      if (!hit || hit.done) p.intent = null;
+      else it.t = GATHER_TIME;
+    } else if (it.type === 'serve') {
+      if (G.Restaurant.updateServe(p, map, dt) !== 'running') p.intent = null;
+    }
+  }
+
+  S.update = (dt) => {
+    const s = G.state;
+    if (!s) return;
+    if (S.paused || S.dayOver) { G.Quests.update(s); return; }     // 面板里买东西、开工也可能完成任务
+    s.clock = Math.min(G.DAY_END, s.clock + dt / G.SEC_PER_HOUR);
+    G.Building.update(s, dt / G.SEC_PER_HOUR);
+    G.Fishing.update(dt, S.ctx);
+    updatePlayer(dt);
+    G.Residents.update(dt, S.ctx);
+    G.Restaurant.update(dt, S.ctx);
+    G.Cooking.update(s, dt);
+    if (!s.flags.reachedRiver && nearRiver(G.player)) s.flags.reachedRiver = true;
+    G.Quests.update(s);
+    if (s.clock >= G.DAY_END) S.sleep();
+  };
+
+  // ---------- 一天的结束与开始 ----------
+
+  /** 把一份状态翻到第二天早上（只改数据）。 */
+  function advanceDay(s) {
+    s.day++;
+    s.clock = G.DAY_START;
+    Object.assign(s.stats, { earnedToday: 0, tipsToday: 0, servedToday: 0, lostToday: 0, caughtToday: 0 });
+    G.Building.dailyReset(s);
+    s.flags.trout = G.chance(G.FISH.trout.daily);
+  }
+
+  /** 结束今天：打烊、清场、结算。发 'day:end'（带日结数据），之后世界停住，直到 nextDay()。 */
+  S.sleep = () => {
+    if (S.dayOver || !G.state) return null;
+    const s = G.state, p = G.player;
+    S.dayOver = true;
+    G.Restaurant.clear(s);
+    G.Restaurant.cancelServe(p);
+    G.Restaurant.setOpen(s, false);
+    G.Actor.stop(p);
+    p.intent = null;
+    p.queued = null;
+    const pay = G.Residents.payWages(s);
+    const sum = {
+      day: s.day, hour: s.clock,
+      earned: s.stats.earnedToday, tips: s.stats.tipsToday,
+      served: s.stats.servedToday, lost: s.stats.lostToday, caught: s.stats.caughtToday,
+      wages: pay.paid, quit: pay.quit,
+      coins: s.coins, rep: s.rep, stars: G.stars(s),
+    };
+    // 睡着的时候工地照常干活：今天剩下的钟点，加上夜里的 6 小时
+    const site = s.construction;
+    if (site && G.Building.update(s, G.DAY_END - s.clock + NIGHT_HOURS)) sum.built = G.buildingName(site.id);
+    s.stats.bestDay = Math.max(s.stats.bestDay, s.stats.earnedToday);
+    S.summary = sum;
+    G.bus.emit('day:end', sum);
+    return sum;
+  };
+
+  /** 进入第二天早上 6 点，在小屋门口醒来。 */
+  S.nextDay = () => {
+    if (!S.dayOver) return;
+    const s = G.state, p = G.player;
+    advanceDay(s);
+    G.Map.refresh(G.map, s);
+    G.Fishing.init(G.map, s);
+    G.Restaurant.init(G.map, s);
+    G.Residents.init(G.map, s);
+    const home = G.map.spots.home;
+    G.Actor.place(p, home.x, home.y);
+    p.dir = 'down';
+    p.cooldown = 0;
+    p.act = null;
+    S.dayOver = false;
+    S.summary = null;
+    G.bus.emit('day:start', { day: s.day });
+  };
+
+  /** 可以存档的纯数据：读回来是打烊状态，客人没吃上的菜算回出餐台；日结界面上存的档直接是第二天早上。 */
+  S.snapshot = () => {
+    const snap = JSON.parse(G.serialize(G.state));
+    const reserved = G.Restaurant.reservedCounts();
+    for (const id of Object.keys(reserved)) snap.dishes[id] = (snap.dishes[id] || 0) + reserved[id];
+    snap.open = false;
+    if (S.dayOver) advanceDay(snap);
+    snap.savedAt = Date.now();
+    return snap;
+  };
+})(globalThis.G = globalThis.G || {});

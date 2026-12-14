@@ -1,0 +1,279 @@
+// 角色与鱼的精灵。全部由代码画出来，按外观参数缓存。
+(function (G) {
+  'use strict';
+
+  const Px = G.Px, PAL = G.PAL, C = G.Color;
+  const S = (G.Sprites = {});
+  const cache = {};
+  const memo = (key, fn) => cache[key] || (cache[key] = fn());
+
+  // =====================================================================
+  // 角色：二头身，内框 14 × 22（上面 3 行留给帽子），描边后 16 × 24。
+  // 字符：h 头发 k 头发暗部 s 皮肤 d 腮红 e 眼睛 c 上衣 v 上衣暗部
+  //       p 裤子 q 裤子暗部 b 鞋 w 围裙/白 x 白的暗部 t 帽子 u 帽子暗部
+  // =====================================================================
+  const HEAD = {
+    down: [
+      '...hhhhhhhh...',
+      '..hhhhhhhhhh..',
+      '.hhhhhhhhhhhh.',
+      '.hhhhhhhhhhhk.',
+      '.hhhsssssshhk.',
+      '.hhsssssssshk.',
+      '.hssessssessk.',
+      '.hssessssessk.',
+      '.hsdssssssdsk.',
+      '..ssssssssss..',
+      '...ssssssss...',
+    ],
+    up: [
+      '...hhhhhhhh...',
+      '..hhhhhhhhhh..',
+      '.hhhhhhhhhhhh.',
+      '.hhhhhhhhhhhk.',
+      '.hhhhhhhhhhhk.',
+      '.hhhhhhhhhhhk.',
+      '.hhhhhhhhhhhk.',
+      '.hhhhhhhhhhkk.',
+      '.hhhhhhhhhkkk.',
+      '..hkkkkkkkkk..',
+      '...ssssssss...',
+    ],
+    right: [
+      '...hhhhhhhh...',
+      '..hhhhhhhhhh..',
+      '.hhhhhhhhhhhh.',
+      '.khhhhhhhhhhh.',
+      '.khhhhhhsssss.',
+      '.khhhhhssssss.',
+      '.khhhhssssess.',
+      '.khhhhssssess.',
+      '.kkhhsssssdss.',
+      '..kkssssssss..',
+      '....sssssss...',
+    ],
+  };
+  const BODY = {
+    down: ['...cccccccc...', '..cccccccccc..', '..ccccccccvc..', '..scccccccvs..', '...ccccccvv...'],
+    up: ['...cccccccc...', '..cccccccccc..', '..ccccccccvc..', '..scccccccvs..', '...ccccccvv...'],
+    right: ['....cccccc....', '....cccvcc....', '....cccvcc....', '....cccscc....', '....ccccvc....'],
+  };
+  const APRON = {
+    down: ['..............', '.....wwww.....', '.....wwww.....', '.....wwww.....', '....wwwwwx....'],
+    up: ['..............', '..............', '.....wwww.....', '......ww......', '..............'],
+    right: ['..............', '.......www....', '.......www....', '........ww....', '.......wwx....'],
+  };
+  const LEGS = {
+    down: [
+      ['...pppppppp...', '...ppp..ppq...', '...bbb..bbb...'],
+      ['...pppppppp...', '...ppp..bbb...', '...bbb........'],
+      ['...pppppppp...', '...bbb..ppq...', '........bbb...'],
+    ],
+    right: [
+      ['....pppppp....', '.....pppq.....', '.....bbbb.....'],
+      ['....pppppp....', '...ppp.ppq....', '...bb...bbb...'],
+      ['....pppppp....', '.....pppq.....', '......bbb.....'],
+    ],
+  };
+  LEGS.up = LEGS.down;
+
+  // 发型：贴在整张图上的补丁 [起始行, 行...]
+  const HAIR = {
+    short: { down: null, up: null, right: null },
+    long: {
+      down: [12, '.h..........k.', '.h..........k.', '.h..........k.', '.h..........k.'],
+      up: [12, '..hhhhhhhhkk..', '..hhhhhhhhkk..', '...hhhhhhkk...', '...hhhhhkkk...', '....hhhkkk....'],
+      right: [12, '.kk...........', '.kkh..........', '..kkh.........', '..kkk.........'],
+    },
+    bun: {
+      down: [1, '.....hhhh.....', '.....hhhk.....'],
+      up: [1, '.....hhhh.....', '.....hhkk.....'],
+      right: [1, '...hhhh.......', '...khhh.......'],
+    },
+    fringe: {
+      down: [7, '.hhhhhhhhhhhk.'],
+      up: null,
+      right: [7, '.khhhhhhhhhss.'],
+    },
+  };
+  const HAT = {
+    straw: [1, '....tttttt....', '...tttttttt...', '...uuuuuuuu...', 'tttttttttttttt', '.uuuuuuuuuuuu.'],
+    chef: [0, '....wwwwww....', '...wwwwwwww...', '...wwwwwwwx...', '....wwwwwx....', '...wwwwwwwx...', '...xxxxxxxx...'],
+    band: [5, '.tttttttttttt.', '.tuuuuuuuuuut.'],
+    cap: [3, '...tttttttt...', '..tttttttttt..', '.tuuuuuuuuuut.'],
+  };
+
+  const ROWS = 22, COLS = 14;
+
+  function charPal(look) {
+    const skin = PAL.skin[look.skin % PAL.skin.length];
+    const hair = PAL.hair[look.hair % PAL.hair.length];
+    const shirt = look.shirtColor || PAL.cloth[look.shirt % PAL.cloth.length];
+    const pants = PAL.pants[look.pants % PAL.pants.length];
+    const hat = look.hatColor || PAL.thatch;
+    return {
+      h: hair, k: C.dim(hair, 0.32), s: skin, d: C.mix(skin, '#e8806a', 0.42), e: PAL.line,
+      c: shirt, v: C.dim(shirt, 0.26), p: pants, q: C.dim(pants, 0.26), b: C.dim(pants, 0.6),
+      w: look.apronColor || '#fff8e8', x: '#d6cfc4', t: hat, u: C.dim(hat, 0.3),
+    };
+  }
+
+  function stamp(grid, rows, top) {
+    rows.forEach((row, i) => {
+      const y = top + i;
+      if (y < 0 || y >= ROWS) return;
+      for (let x = 0; x < row.length && x < COLS; x++) if (row[x] !== '.') grid[y][x] = row[x];
+    });
+  }
+
+  function charFrame(look, dir, frame) {
+    const grid = [];
+    for (let y = 0; y < ROWS; y++) grid.push(new Array(COLS).fill('.'));
+    stamp(grid, HEAD[dir], 3);
+    stamp(grid, BODY[dir], 14);
+    if (look.apron) stamp(grid, APRON[dir], 14);
+    stamp(grid, LEGS[dir][frame], 19);
+    const hair = (HAIR[look.style] || HAIR.short)[dir];
+    if (hair) stamp(grid, hair.slice(1), hair[0]);
+    const hat = look.hat && HAT[look.hat];
+    if (hat) stamp(grid, hat.slice(1), hat[0]);
+    return Px.outline(Px.map(grid.map((r) => r.join('')), charPal(look)), PAL.line);
+  }
+
+  /** 角色的全部帧：{ down: [站, 迈左, 迈右], up, right, left }，每帧 16 × 24，脚底在 (8, 22)。 */
+  S.char = (look) => memo('char:' + JSON.stringify(look), () => {
+    const out = {};
+    for (const dir of ['down', 'up', 'right']) out[dir] = [0, 1, 2].map((f) => charFrame(look, dir, f));
+    out.left = out.right.map(Px.flipX);
+    return out;
+  });
+  S.CHAR_AX = 8;
+  S.CHAR_AY = 22;
+
+  const STYLES = ['short', 'long', 'bun', 'fringe'];
+  /** 由一个整数种子得到固定的随机外观。 */
+  S.look = (seed) => {
+    const r = (n, salt) => Math.floor(G.hash2(seed * 7919 + salt * 104729, seed * 31 + salt * 977) * n);
+    return { skin: r(4, 1), hair: r(PAL.hair.length, 2), style: STYLES[r(4, 3)], shirt: r(PAL.cloth.length, 4), pants: r(PAL.pants.length, 5) };
+  };
+  S.PLAYER = { skin: 0, hair: 0, style: 'short', shirt: 1, pants: 0, apron: true, hat: 'band', hatColor: '#e2634a' };
+  S.MERCHANT = { skin: 1, hair: 4, style: 'short', shirt: 3, pants: 1, hat: 'straw' };
+  /** 上班的居民换上工作服。 */
+  S.jobLook = (look, job) => {
+    if (job === 'fisher') return Object.assign({}, look, { hat: 'straw' });
+    if (job === 'chef') return Object.assign({}, look, { hat: 'chef', shirtColor: '#f4ead2', apron: true });
+    if (job === 'waiter') return Object.assign({}, look, { apron: true, shirtColor: '#4f5a70' });
+    if (job === 'laborer') return Object.assign({}, look, { hat: 'band', hatColor: '#5a86c8', shirtColor: '#b98952' });
+    return look;
+  };
+
+  // =====================================================================
+  // 鱼：俯视，按朝向逐像素生成（16 个方向 × 2 帧摆尾）。
+  // =====================================================================
+  const FISH_ART = {
+    crucian: { W: 2.3, back: '#66784f', side: '#a9b888', tail: '#7f8c62' },
+    shrimp: { W: 1.5, back: '#ee9a86', side: '#f9cdbd', tail: '#f3b3a0', feelers: '#f3b3a0' },
+    carp: { W: 3.0, back: '#e2772b', side: '#f4aa55', tail: '#f08a3a', patch: '#fff2dc' },
+    bass: { W: 2.8, back: '#47734f', side: '#8fb07c', tail: '#5f8a5f', stripe: '#33553c' },
+    catfish: { W: 3.4, back: '#54463d', side: '#806c5a', tail: '#62524a', peak: 0.74, feelers: '#3f332e' },
+    trout: { W: 2.6, back: '#e6b232', side: '#f8e08a', tail: '#f0c85a', patch: '#fff6c8' },
+    sardine: { W: 1.7, back: '#55799f', side: '#d2dfec', tail: '#7f9ab8' },
+    bream: { W: 3.7, back: '#dd5d77', side: '#f4a3ae', tail: '#e87a8e' },
+    squid: { W: 2.5, back: '#f6eaf2', side: '#e3b4cc', tail: '#d99cbb', squid: true },
+    tuna: { W: 3.5, back: '#2c4a78', side: '#8aa8c8', tail: '#3a5a8a', fork: true, patch: '#f2c84a' },
+    lobster: { W: 2.3, back: '#c63f38', side: '#e2655a', tail: '#d45048', claws: true, feelers: '#e2655a' },
+  };
+  S.FISH_ART = FISH_ART;
+  const rgb = C.hex2rgb;
+
+  /** 俯视的鱼。ang 是朝向弧度，frame 0/1 摆尾，scale 给图标放大用。 */
+  function fishTop(sp, ang, frame, scale) {
+    const art = FISH_ART[sp];
+    const k = scale || 1;
+    const L = G.FISH[sp].len * k, half = L / 2, W = art.W * k;
+    const size = Math.ceil(L + 8 * k);
+    const cx = size / 2, cy = size / 2;
+    const cos = Math.cos(ang), sin = Math.sin(ang);
+    const wag = (frame ? 1 : -1) * 1.5 * k;
+    const peak = art.peak || 0.62;
+    const back = rgb(art.back), side = rgb(art.side), tail = rgb(art.tail);
+    const edge = rgb(C.dim(art.side, 0.38)), eye = rgb(PAL.line);
+    const patch = art.patch ? rgb(art.patch) : null, stripe = art.stripe ? rgb(art.stripe) : null;
+    const feel = art.feelers ? rgb(art.feelers) : null;
+    return Px.gen(size, size, (x, y) => {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+      const u = dx * cos + dy * sin;
+      let v = -dx * sin + dy * cos;
+      const t = (u + half) / L;                 // 0 = 尾尖，1 = 嘴
+      if (t < 0.5) { const b = (0.5 - t) * 2; v -= b * b * wag; }
+      const av = Math.abs(v);
+
+      if (art.squid) {
+        if (t >= 0.42 && t <= 1) {
+          let w = W * Math.min(1, (1.02 - t) / 0.3);
+          if (t > 0.72 && t < 0.92) w += 1.3 * k;                       // 肉鳍
+          if (av <= w) {
+            if (t < 0.52 && av > w * 0.35 && av < w * 0.85) return eye;
+            return av > w - 0.8 * k ? side : back;
+          }
+        } else if (t >= 0 && t < 0.42) {
+          for (const v0 of [-1.5 * k, 0, 1.5 * k]) {
+            const wave = Math.sin(t * 22 + v0 + (frame ? 2 : 0)) * 0.7 * k;
+            if (Math.abs(v - v0 - wave) < 0.6 * k) return tail;
+          }
+        }
+        return null;
+      }
+
+      if (t >= 0.2 && t <= 1.01) {
+        const kk = (t - peak) / (t < peak ? peak - 0.16 : 1.02 - peak);
+        const w = W * Math.sqrt(Math.max(0, 1 - kk * kk));
+        if (w > 0.25 && av <= w) {
+          if (t > 0.8 && t < 0.92 && av > w * 0.4 && w > 1.1 * k) return eye;
+          if (patch && t > 0.36 && t < 0.56 && av < w * 0.75) return patch;
+          if (av < w * 0.42) return stripe && t < 0.8 ? stripe : back;
+          if (av > w - 0.85 * k && w > 1.6 * k) return edge;
+          return stripe ? side : (av < w * 0.7 ? C_mid(back, side) : side);
+        }
+      }
+      if (t >= -0.02 && t < 0.3) {                                      // 尾鳍
+        const f = 1 - t / 0.3;
+        const tw = W * (art.fork ? 1.3 : 0.95) * f + 0.45 * k;
+        if (av <= tw && (!art.fork || av >= tw * 0.45 * f)) return tail;
+      }
+      if (art.claws) {                                                  // 一对大钳
+        const cu = u - (half - 1.2 * k), cv = av - (W + 1.3 * k);
+        if (cu * cu + cv * cv <= 2.6 * k * k) return back;
+        if (u > half * 0.2 && u < half - 1 && Math.abs(av - (W + 0.6 * k)) < 0.55 * k) return side;
+      }
+      if (feel && u > half - 0.5 && u < half + 3 * k) {                  // 触须
+        const spread = W * 0.6 + (u - half) * 0.55;
+        if (Math.abs(av - spread) < 0.5 * k) return feel;
+      }
+      return null;
+    });
+  }
+  function C_mid(a, b) { return [(a[0] + b[0]) >> 1, (a[1] + b[1]) >> 1, (a[2] + b[2]) >> 1]; }
+
+  S.ANGLES = 16;
+  /** 水里游的鱼：ang 弧度，frame 0/1。返回正方形画布，中心对齐鱼的位置。 */
+  S.fish = (sp, ang, frame) => {
+    const n = S.ANGLES;
+    const i = ((Math.round(ang / (Math.PI * 2 / n)) % n) + n) % n;
+    return memo(`fish:${sp}:${i}:${frame ? 1 : 0}`, () => fishTop(sp, i * Math.PI * 2 / n, frame ? 1 : 0, 1));
+  };
+  /** 放大的鱼（图标用）。 */
+  S.fishBig = (sp, scale) => memo(`fishBig:${sp}:${scale}`, () => Px.outline(fishTop(sp, -0.5, 0, scale), PAL.line));
+
+  // ---- 沙滩上的螃蟹和蛤蜊 ----
+  const CRAB = [
+    ['.r.......r.', 'rr.......rr', '.r.rrrrr.r.', '..rrrrrrr..', '.rrwrrrwrr.', '..rsrrrsr..', '.s.s.s.s.s.'],
+    ['rr.......rr', '.r.......r.', '.r.rrrrr.r.', '..rrrrrrr..', '.rrwrrrwrr.', '..rsrrrsr..', '..s.s.s.s..'],
+  ];
+  const CLAM = ['..wwww..', '.wpwpww.', 'wpwpwpww', 'wwpwpwpw', '.xxxxxx.'];
+  S.crab = (frame) => memo('crab:' + (frame ? 1 : 0), () => Px.outline(Px.map(CRAB[frame ? 1 : 0], { r: '#e2603a', s: '#b8452c', w: '#fff8e8' }), PAL.line));
+  S.clam = () => memo('clam', () => Px.outline(Px.map(CLAM, { w: '#f6ead6', p: '#d6aec4', x: '#cdb9a2' }), PAL.line));
+
+  /** 清空缓存（调试用）。 */
+  S.reset = () => { for (const k of Object.keys(cache)) delete cache[k]; };
+})(globalThis.G = globalThis.G || {});

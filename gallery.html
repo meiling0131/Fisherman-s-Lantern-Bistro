@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>渔火小馆 美术图鉴</title>
+<style>
+  body { margin: 0; padding: 12px; background: #2b2233; color: #f7e9c4; font: 13px/1.4 -apple-system, "PingFang SC", sans-serif; }
+  h2 { margin: 14px 0 6px; font-size: 14px; }
+  canvas { image-rendering: pixelated; display: block; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+  .cell { background: #7fc04f; padding: 4px; }
+  .cell.water { background: #4fb5cb; }
+  .cell.sand { background: #efd898; }
+  .cell.paper { background: #f7e9c4; }
+  .cell.dark { background: #33263a; }
+  .cap { color: #3a2434; font-size: 10px; text-align: center; }
+  .dark .cap { color: #f7e9c4; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script src="js/core.js"></script>
+<script src="js/data.js"></script>
+<script src="js/state.js"></script>
+<script src="js/map.js"></script>
+<script src="js/art/palette.js"></script>
+<script src="js/art/pixel.js"></script>
+<script src="js/art/sprites.js"></script>
+<script src="js/art/icons.js"></script>
+<script src="js/art/tiles.js"></script>
+<script src="js/art/objects.js"></script>
+<script>
+(function () {
+  const out = document.getElementById('out');
+  const want = new URLSearchParams(location.search).get('s') || 'all';
+  function section(name, title) {
+    if (want !== 'all' && want !== name) return null;
+    const h = document.createElement('h2'); h.textContent = title; out.appendChild(h);
+    const row = document.createElement('div'); row.className = 'row'; out.appendChild(row);
+    return row;
+  }
+  function show(row, src, zoom, cls, cap) {
+    const cell = document.createElement('div'); cell.className = 'cell ' + (cls || '');
+    const c = document.createElement('canvas');
+    c.width = src.width; c.height = src.height;
+    c.getContext('2d').drawImage(src, 0, 0);
+    c.style.width = src.width * zoom + 'px'; c.style.height = src.height * zoom + 'px';
+    cell.appendChild(c);
+    if (cap) { const d = document.createElement('div'); d.className = 'cap'; d.textContent = cap; cell.appendChild(d); }
+    row.appendChild(cell);
+  }
+  function strip(list, gap) {
+    const w = list.reduce((a, c) => a + c.width + gap, gap), h = Math.max(...list.map((c) => c.height)) + gap * 2;
+    const c = G.Px.make(w, h); const g = c.getContext('2d'); let x = gap;
+    for (const s of list) { g.drawImage(s, x, h - gap - s.height); x += s.width + gap; }
+    return c;
+  }
+  const S = G.Sprites;
+  let row;
+
+  if ((row = section('chars', '角色'))) {
+    const looks = [S.PLAYER, S.MERCHANT];
+    for (let i = 1; i <= 8; i++) looks.push(S.look(i));
+    for (const job of ['fisher', 'chef', 'waiter', 'laborer']) looks.push(S.jobLook(S.look(20 + looks.length), job));
+    for (const look of looks) {
+      const f = S.char(look);
+      show(row, strip([f.down[0], f.down[1], f.down[2], f.right[0], f.right[1], f.left[0], f.up[0], f.up[1]], 2), 4);
+    }
+  }
+  if ((row = section('fish', '鱼（俯视 16 向 × 摆尾）'))) {
+    for (const sp of Object.keys(S.FISH_ART)) {
+      const list = [];
+      for (let i = 0; i < 16; i += 2) list.push(S.fish(sp, i * Math.PI / 8, i % 4 === 0 ? 0 : 1));
+      show(row, strip(list, 1), 4, 'water', G.FISH[sp].name);
+    }
+    show(row, strip([S.crab(0), S.crab(1), S.clam()], 3), 5, 'sand', '螃蟹 蛤蜊');
+  }
+  if ((row = section('icons', '图标')) && G.Icons) {
+    for (const name of G.Icons.names()) show(row, G.Icons.get(name), 4, 'paper', name);
+  }
+  if ((row = section('objects', '物体')) && G.Objects && G.Objects.gallery) {
+    for (const [cap, c, cls] of G.Objects.gallery()) show(row, c, 3, cls || '', cap);
+  }
+  if ((row = section('tiles', '地面')) && G.Tiles && G.Tiles.gallery) {
+    for (const [cap, c] of G.Tiles.gallery()) show(row, c, 2, 'dark', cap);
+  }
+})();
+</script>
+</body>
+</html>
