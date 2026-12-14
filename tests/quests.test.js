@@ -66,7 +66,7 @@ test('进度显示不超过目标', () => {
   s.quest.index = 1;
   s.stats.caught.crucian = 7;
   const q = Q().current(s);
-  assert.equal(q.cur, 3);
+  assert.equal(q.cur, 1);
   assert.equal(q.done, true);
 });
 

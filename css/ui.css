@@ -48,7 +48,7 @@ img.ico.xl { width: 48px; height: 48px; }
 
 /* ---------- 顶栏 ---------- */
 .top {
-  position: absolute; left: 0; right: 0; top: 0;
+  position: relative;
   display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
   padding: calc(6px + var(--safe-t)) calc(8px + var(--safe-r)) 0 calc(8px + var(--safe-l));
   pointer-events: none !important;
@@ -78,14 +78,11 @@ button.chip.gear { width: 36px; padding: 0; justify-content: center; }
 .top .res { order: 6; }
 
 /* ---------- 任务条 ---------- */
-.quest {
-  position: absolute; left: calc(8px + var(--safe-l)); top: calc(82px + var(--safe-t));
+.mission {
+  position: relative; width: fit-content; margin: 7px 0 0 calc(8px + var(--safe-l));
   display: flex; align-items: center; gap: 6px;
   max-width: min(calc(100% - 16px - var(--safe-l) - var(--safe-r)), 380px);
-  min-height: 36px; padding: 4px 10px 4px 6px;
-  background: rgba(247, 233, 196, 0.94); color: var(--ink);
-  border: 2px solid var(--wood-dark); border-radius: 5px;
-  box-shadow: 0 2px 0 rgba(58, 36, 52, 0.4);
+  min-height: 36px; color: var(--ink);
   font-size: 14px; line-height: 1.25; text-align: left;
 }
 .quest .q-text { flex: 1; min-width: 0; }
@@ -334,14 +331,13 @@ claude-share.share[hidden] { display: none; }
   .top .stars { order: 4; }
   .top .gear { order: 5; }
   .top .break { display: none; }
-  .quest { top: calc(45px + var(--safe-t)); }
 }
 /* ---------- 平板：整体大一号 ---------- */
 @media (min-width: 700px) and (min-height: 700px) {
   .chip { height: 38px; font-size: 19px; padding: 0 10px 0 6px; }
   button.chip.gear { width: 42px; }
   .chip.stars img.ico { width: 20px; height: 20px; }
-  .quest { top: calc(52px + var(--safe-t)); font-size: 16px; min-height: 42px; max-width: 460px; }
+  .mission { font-size: 16px; min-height: 42px; max-width: 460px; }
   .quest .q-prog { font-size: 17px; }
   .btn { width: 84px; height: 76px; font-size: 17px; }
   .btn img.ico { width: 40px; height: 40px; }
@@ -365,4 +361,55 @@ claude-share.share[hidden] { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01s !important; transition-duration: 0.01s !important; }
+}
+
+/* 任务说明和可直接执行的动作分开，避免误领或误走。 */
+.mission { gap: 3px; pointer-events: none !important; }
+.mission button, .service {
+  pointer-events: auto; min-height: 40px; border: 2px solid var(--wood-dark);
+  border-radius: 6px; box-shadow: 0 2px var(--wood-dark); padding: 4px 8px;
+}
+.mission .quest { display: flex; gap: 5px; align-items: center; background: var(--paper); min-width: 0; text-align: left; }
+.mission .quest.none, [hidden] { display: none !important; }
+.route, .service { background: #426442; color: #fff5d5; font-weight: bold; white-space: nowrap; }
+.service { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(84px + var(--safe-b)); font-size: 14px; }
+#hud:has(.service:not([hidden])) .toasts { bottom: calc(132px + var(--safe-b)); }
+@media (max-height: 500px) and (orientation: landscape) {
+  .service { bottom: calc(12px + var(--safe-b)); }
+  #hud:has(.service:not([hidden])) .toasts { bottom: calc(56px + var(--safe-b)); }
+}
+@media (max-width: 380px) {
+  .mission, .top .time { font-size: 12px; }
+  .mission button { padding: 3px 5px; }
+}
+.kitchen { position: sticky; top: -12px; z-index: 1; background: var(--paper); padding: 8px 0 2px; }
+.kitchen .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kitchen .duo .sec { margin: 0; }
+.kitchen .bar { width: 90%; }
+.filters { display: flex; margin: 8px 0; padding: 3px; background: var(--paper-2); border-radius: 8px; }
+.filters button { flex: 1; border: 0; background: none; min-height: 39px; border-radius: 6px; }
+.filters .selected { color: var(--paper); background: var(--wood-dark); }
+.feedback { color: #456133; font-size: 13px; min-height: 22px; }
+.food .acts { flex-direction: column; }
+.food .act { font-size: 14px; padding: 4px 7px; min-width: 78px; }
+.food .suggest { color: #884025; border: 0; padding: 4px 0; background: none; font-size: 14px; text-decoration: underline; min-height: 36px; }
+@media (max-height: 440px) {
+  .kitchen { position: static; }
+  .food .acts { flex-direction: row; }
+}
+.choice { display: block; min-height: 44px; width: 100%; background: #fff3d6; border: 2px solid var(--paper-2); margin: 5px 0; border-radius: 6px; }
+.choice:disabled { color: #386738; }
+@media (max-width: 350px) {
+  .chip.stars img.ico { width: 11px; height: 11px; }
+  .chip { font-size: 13px; padding-inline: 3px; }
+  .chip.time img { display: none; }
+}
+
+@media (min-width: 620px) and (max-width: 740px) {
+  .chip { font-size: 14px; padding-inline: 4px; }
+  .chip.stars img.ico { width: 14px; height: 14px; }
+}
+@media (min-height: 700px) and (min-width: 700px) {
+  .service { bottom: calc(104px + var(--safe-b)); }
+  #hud:has(.service:not([hidden])) .toasts { bottom: calc(152px + var(--safe-b)); }
 }

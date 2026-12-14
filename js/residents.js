@@ -378,6 +378,7 @@
     const r = n.res, a = n.actor;
     if (r.job) r.shift = r.job;
     a.speed = G.Actor.SPEED[r.job ? 'worker' : 'resident'];
+    if (r.job && s.daily.plan === 'crew') a.speed *= 1.25;
 
     // 正在小馆里吃饭：身体归营业模块管，吃完再回来
     if (n.customer) {

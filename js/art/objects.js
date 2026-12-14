@@ -221,10 +221,11 @@
     b.r(6, 0, 2, 1, '#f2c84a').ell(7, 4.5, 3.6, 3.6, col).ell(6, 3.5, 1.2, 1.8, lit(col, 0.4)).r(5, 8, 4, 1, open ? '#f2c84a' : '#6b6068');
     return out(b);
   });
-  function lanternPost() {
+  function lanternPost(style) {
+    const col = style === 'jade' ? '#58ceac' : style === 'red' ? '#fc6553' : '#ffe9a0';
     const b = Px.brush(10, 27);
     b.r(4, 9, 2, 18, WOODD).r(4, 9, 1, 18, WOOD).r(3, 25, 4, 2, WOODD);
-    b.r(1, 0, 8, 2, WOODD).r(2, 2, 6, 6, '#ffe9a0').r(2, 2, 1, 6, WOODD).r(7, 2, 1, 6, WOODD).r(4, 2, 2, 6, '#fff6c8').r(2, 8, 6, 1, WOODD);
+    b.r(1, 0, 8, 2, WOODD).r(2, 2, 6, 6, col).r(2, 2, 1, 6, WOODD).r(7, 2, 1, 6, WOODD).r(4, 2, 2, 6, '#fff6c8').r(2, 8, 6, 1, WOODD);
     return out(b);
   }
 
@@ -453,7 +454,7 @@
       case 'prep': c = memo('prep', prep); break;
       case 'counter': c = O.counter(Object.keys(st.dishes).filter((id) => st.dishes[id] > 0)); break;
       case 'sign': c = O.sign(st.open); break;
-      case 'lantern': c = memo('lanternPost', lanternPost); break;
+      case 'lantern': c = memo('lanternPost:' + st.lantern, () => lanternPost(st.lantern)); break;
       case 'wall': case 'fence': c = O.wall(o.stage, o.side, o.x); break;
       case 'cottage': c = memo('cottage', cottage); break;
       case 'stall': c = memo('stall', stall); break;

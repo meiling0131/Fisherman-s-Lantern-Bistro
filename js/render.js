@@ -16,6 +16,7 @@
   let fxDirty = false;
   const cam = { x: 0, y: 0 };
   const floats = [], parts = [], marks = [], rings = [];
+  const catches = [];
   const list = [];                  // 本帧要按 y 排序的东西
 
   R.cam = cam;
@@ -80,7 +81,19 @@
       if (e.water) burst(e.x, e.y, 7, [PAL.foam, '#bfeef2', '#8fe0df'], 34, 120, 0.5);
       else burst(e.x, e.y, 6, [PAL.sand[0], PAL.sand[2], '#fff8e8'], 26, 80, 0.45);
     });
-    bus.on('fish:caught', (e) => R.float(e.x, e.y - 6, '+1 ' + G.FISH[e.sp].name, { icon: e.sp, color: '#fff6c8' }));
+    bus.on('fish:caught', e => {
+      const rare = G.FISH[e.sp].tier === 3;
+      R.float(e.x, e.y - 6, (rare ? '稀有！' : '+1 ') + G.FISH[e.sp].name, { icon: e.sp, big: rare, color: rare ? '#ffd342' : '#fff6c8' });
+      const b = G.UI.basket();
+      catches.push({ ...e, t: 0, tx: (b.x + 16) / cssScale, ty: (b.y + 16) / cssScale });
+      if (G.state.settings.haptics && navigator.vibrate) navigator.vibrate(18);
+    });
+    bus.on('guest:hello', ({ customer: c, again }) => {
+      R.float(c.actor.x, c.actor.y - 48, c.guest.name + (again ? '：我又来啦！' : '：' + c.guest.wish), { dur: 2 });
+    });
+    bus.on('customer:served', ({ customer: c }) => {
+      R.float(c.actor.x, c.actor.y - 22, c.fresh ? '♥ 好新鲜！' : '♥', { color: '#ffbc92' });
+    });
     bus.on('fish:escaped', (e) => R.float(e.x, e.y - 6, e.hand ? '滑走了' : `叉不住${G.FISH[e.sp].name}`, { color: '#ffb48a' }));
     bus.on('fish:toobig', (e) => R.float(e.x, e.y - 6, `${G.FISH[e.sp].name}要用鱼叉`, { color: '#ffb48a' }));
     bus.on('coins', (e) => {
@@ -246,11 +259,14 @@
     const dashes = Math.max(8, Math.round((Math.PI * 2 * r) / 9));
     const spin = time * 0.35;
     const ready = p.cooldown <= 0;
+    const nearby = ready && G.Fishing.nearest(p.x, p.y, r, f => !G.Fishing.hidden(f) && f.def.tier <= G.tool(G.state).tier);
+    const charge = 1 - p.cooldown / G.tool(G.state).cooldown;
     let lx = null, ly = null;
     for (let pass = 0; pass < 2; pass++) {
-      wg.fillStyle = pass === 0 ? 'rgba(58,36,52,0.38)' : ready ? 'rgba(255,250,236,0.95)' : 'rgba(255,250,236,0.4)';
+      wg.fillStyle = pass === 0 ? 'rgba(58,36,52,0.38)' : nearby ? '#95ff92' : '#fff8da';
       lx = ly = null;
       for (let i = 0; i < n; i++) {
+        if (i / n > charge) break;
         const a = (i / n) * Math.PI * 2;
         if (Math.floor(((a + spin) / (Math.PI * 2)) * dashes * 2) % 2) continue;
         const x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r);
@@ -317,7 +333,8 @@
     lg.fillStyle = `rgba(22,24,66,${alpha})`;
     lg.fillRect(0, 0, viewW, viewH);
     lg.globalCompositeOperation = 'destination-out';
-    const lights = G.map.lights.concat([{ x: G.player.x, y: G.player.y - 10, r: 30 }]);
+    const lit = G.map.lights.filter((_, i) => G.state.clock < 18 || G.state.clock >= 18 + i * 0.08);
+    const lights = lit.concat([{ x: G.player.x, y: G.player.y - 10, r: 30 }]);
     for (const l of lights) {
       if (!onScreen(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2)) continue;
       const x = l.x - cam.x, y = l.y - cam.y;
@@ -328,7 +345,7 @@
     }
     wg.drawImage(light, 0, 0);
     wg.globalCompositeOperation = 'lighter';
-    for (const l of G.map.lights) {
+    for (const l of lit) {
       if (!onScreen(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2)) continue;
       const x = l.x - cam.x, y = l.y - cam.y;
       const g = wg.createRadialGradient(x, y, 1, x, y, l.r * 0.8);
@@ -438,6 +455,12 @@
           wg.fillStyle = '#e2483a'; wg.fillRect(x + 4, y - 43 - bob, 2, 5); wg.fillRect(x + 4, y - 36 - bob, 2, 2);
         }
         wg.globalAlpha = 1;
+        if (c.server || G.player.orders.includes(c)) {
+          wg.fillStyle = '#317444';
+          wg.fillRect(x + 4, y - 49, 10, 10);
+          wg.fillStyle = '#fff8d2';
+          for (let i = 0; i < 7; i++) wg.fillRect(x + 6 + i, y - 43 - Math.abs(i - 2), 1, 2);
+        }
         patienceBar(x - 8, y - 30 - bob, 16, c.patience / c.patienceMax);
       }
     }
@@ -501,6 +524,70 @@
   /** 外部模块（营业、建造）往这一帧里加东西：气泡、进度条等。 */
   R.overlays = [];
 
+  function drawFeedback(dt) {
+    const p = G.player, it = p.intent;
+    const selected = G.Input.focus() || it?.obj || it?.fish;
+    if (selected) {
+      const o = selected;
+      const x = sx(o.act && o.w ? o.x * TILE : o.x - 9);
+      const y = sy(o.act && o.w ? o.y * TILE - (o.tall || 0) : o.y - 9);
+      const w = o.w ? o.w * TILE : 18, h = o.h ? o.h * TILE + (o.tall || 0) : 18;
+      wg.fillStyle = '#fff9ca';
+      for (const dx of [0, w]) for (const dy of [0, h]) {
+        wg.fillRect(x + dx, y + dy, dx ? -5 : 5, 1);
+        wg.fillRect(x + dx, y + dy, 1, dy ? -5 : 5);
+      }
+    }
+    const g = G.UI.target;
+    if (g && !p.serve && !G.Sim.paused) {
+      const x = sx(g.fish ? g.fish.x : g.x);
+      const y = sy(g.fish ? g.fish.y : g.y) - (g.customer ? 53 : g.obj ? 14 + (g.obj.tall || 0) : 10) + Math.round(Math.sin(time * 5) * 2);
+      for (let i = 0; i < 6; i++) {
+        wg.fillStyle = PAL.line;
+        wg.fillRect(x - 6 + i, y - 6 + i, 13 - i * 2, 2);
+        wg.fillStyle = '#ffdc4b';
+        wg.fillRect(x - 5 + i, y - 6 + i, 11 - i * 2, 1);
+      }
+    }
+    for (let i = catches.length - 1; i >= 0; i--) {
+      const c = catches[i], t = Math.min(1, c.t += dt * 1.6);
+      const x = G.lerp(sx(c.x), c.tx, t), y = G.lerp(sy(c.y), c.ty, t) - 26 * Math.sin(Math.PI * t);
+      wg.drawImage(G.Icons.get(c.sp), Math.round(x) - 8, Math.round(y) - 8);
+      if (t >= 1) catches.splice(i, 1);
+    }
+  }
+
+  function atmosphere(env) {
+    const r = G.map.restaurant;
+    // 门边挂旗，等级越高越长，配色跟随玩家选的街灯。
+    const level = env.state.buildings.restaurant;
+    const trim = env.state.lantern === 'red' ? '#ed6951' : env.state.lantern === 'jade' ? '#56be9c' : '#ffca50';
+    for (const side of [-1, 1]) {
+      const x = sx((r.door[0].x + 1 + side * 1.5) * TILE), y = sy(r.door[0].y * TILE);
+      wg.fillStyle = PAL.line;
+      wg.fillRect(x, y - 8, 2, 18);
+      wg.fillRect(x - 4, y - 8, 10, 3);
+      wg.fillStyle = trim;
+      wg.fillRect(x - 3, y - 6, 8, 6 + level);
+      wg.fillStyle = '#ab4532';
+      for (let i = 0; i < level; i++) wg.fillRect(x - 2 + i % 3 * 2, y - 4 + Math.floor(i / 3) * 3, 1, 2);
+    }
+    if (env.busy) {
+      for (let i = 0; i < 3; i++) {
+        const k = (time * 10 + i * 6) % 18;
+        wg.fillStyle = `rgba(255,250,223,${0.9 - k / 20})`;
+        wg.fillRect(sx(r.ox * TILE + 10 + i * 5 + Math.sin(k / 3) * 2), sy(r.oy * TILE - 8 - k), 2, 4);
+      }
+    }
+    if (G.state.daily.weather === '小雨') {
+      wg.fillStyle = 'rgba(197,229,255,.55)';
+      for (let i = 0; i < 48; i++) {
+        const x = (i * 97 + time * 22) % viewW, y = (i * 53 + time * 116) % viewH;
+        wg.fillRect(Math.floor(x), Math.floor(y), 1, 4);
+      }
+    }
+  }
+
   R.draw = (dt) => {
     if (!wg || !G.map || !G.player) return;
     time += dt;
@@ -548,6 +635,7 @@
       }
     }
 
+    atmosphere(env);
     drawRing();
     drawSpears();
     drawStoveBars();
@@ -558,6 +646,7 @@
 
     const na = nightAlpha(G.state.clock);
     if (na > 0.01) drawNight(na);
+    drawFeedback(dt);
     drawFloats(dt);
   };
 

@@ -131,13 +131,17 @@
   };
 
   /** 像素点上的可互动对象（高个子的精灵上半截也算）；没有返回 null。 */
-  M.pickObject = (map, px, py) => {
+  M.pickObject = (map, px, py, pad = 0) => {
+    if (pad) {
+      const exact = M.pickObject(map, px, py);
+      if (exact) return exact;
+    }
     let best = null;
     for (const o of map.objects) {
       if (!o.act) continue;
       const x0 = o.x * TILE, x1 = (o.x + o.w) * TILE;
       const y0 = o.y * TILE - (o.tall || 0), y1 = (o.y + o.h) * TILE;
-      if (px < x0 || px >= x1 || py < y0 || py >= y1) continue;
+      if (px < x0 - pad || px >= x1 + pad || py < y0 - pad || py >= y1 + pad) continue;
       if (!best || o.y + o.h > best.y + best.h) best = o;
     }
     return best;

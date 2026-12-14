@@ -42,7 +42,9 @@
         <div class="chip res stone" aria-label="石头">${ico('stone')}<b>0</b></div>
         <div class="chip res fish" aria-label="鱼篓">${ico('basket')}<b>0/20</b></div>
       </div>
-      <button class="quest none">${ico('scroll')}<span class="q-text"></span><span class="q-prog"></span></button>
+      <div class="mission"><button class="quest none">${ico('scroll')}<span class="q-text"></span><span class="q-prog"></span></button>
+        <button class="route" hidden></button></div>
+      <button class="service" hidden></button>
       <div class="toasts" aria-live="polite"></div>
       <div class="bottom">
         <button class="btn open" data-a="open">${ico('closed', 'l')}<span>已打烊</span></button>
@@ -60,6 +62,16 @@
     el.stoneChip = q('.stone'); el.stone = q('.stone b');
     el.fishChip = q('.fish'); el.fish = q('.fish b');
     el.quest = q('.quest'); el.qText = q('.q-text'); el.qProg = q('.q-prog');
+    el.route = q('.route');
+    el.service = q('.service');
+    U.basket = () => el.fishChip.getBoundingClientRect();
+    el.route.onclick = () => { G.Sim.navigate(U.target); sync(); };
+    el.service.onclick = () => {
+      if (el.service.dataset.action === 'cancel') G.Sim.cancel();
+      else if (G.Restaurant.waiting().length) G.Sim.order(G.Restaurant.waiting()[0]);
+      else if (!G.state.perk && G.state.stats.served) G.Panels.open('perk');
+      sync();
+    };
     el.toasts = q('.toasts');
     el.open = q('.btn.open'); el.openIco = q('.btn.open img'); el.openLabel = q('.btn.open span');
     el.buildDot = q('.btn.build .dot');
@@ -73,19 +85,9 @@
       if (!b) return;
       tick();
       const a = b.dataset.a;
-      if (a === 'open') toggleOpen();
+      if (a === 'open') G.Sim.toggleOpen();
       else G.Panels.open(a);
     });
-  }
-
-  function toggleOpen() {
-    const s = G.state;
-    if (G.Sim.dayOver) return;
-    G.Restaurant.setOpen(s, !s.open);
-    if (!s.open) { U.toast('打烊了'); return; }
-    const stock = Object.keys(s.dishes).some((id) => s.dishes[id] > 0);
-    if (!stock && G.Cooking.pending(s) === 0) U.toast('开门了。出餐台还没有菜，先去灶台做几份吧', 'warn');
-    else U.toast('开门营业啦', 'good');
   }
 
   function onQuest() {
@@ -113,7 +115,7 @@
   function sync() {
     const s = G.state;
     if (!s || !hud) return;
-    set('day', s.day, (v) => { el.day.textContent = `第${v}天`; });
+    set('day', s.day, v => { el.day.textContent = `第${v}天 · ${s.daily.weather}`; });
     set('clock', G.fmtTime(s.clock), (v) => { el.clock.textContent = v; });
     set('night', s.clock >= 18.5, (v) => { el.timeIco.src = url(v ? 'moon' : 'sun'); });
     set('coins', s.coins, (v, first) => { el.coin.textContent = v; bump(el.coinChip, first); });
@@ -138,6 +140,25 @@
     set('idle', s.residents.reduce((k, r) => k + (r.job ? 0 : 1), 0), (v) => { el.peopleDot.textContent = v > 0 ? v : ''; });
 
     const q = G.Quests ? G.Quests.current(s) : null;
+    const p = G.player;
+    const target = U.target = G.Sim.guide();
+    el.route.hidden = !target;
+    if (target) {
+      const dx = target.x - p.x, dy = target.y - p.y;
+      const arrow = '→↘↓↙←↖↑↗'[(Math.round(Math.atan2(dy, dx) * 4 / Math.PI) + 8) % 8];
+      const n = Math.ceil(Math.hypot(dx, dy) / G.TILE);
+      const verb = target.fish && G.tool(s).hand ? '抓' : target.label === '前往' ? '' : '去';
+      set('route', `${arrow} ${verb}${target.label} ${n}格`, v => { el.route.textContent = v; });
+    }
+    const waiting = G.Restaurant.waiting().length;
+    const action = p.serve ? `送餐中 · ${p.serve.customer.table + 1} 桌${p.orders.length ? '  排队 ' + p.orders.length : ''}${p.afterServe ? '  → 互动' : ''}  × 取消`
+      : waiting ? `有 ${waiting} 桌等菜 · 去送餐`
+      : !s.perk && s.stats.served ? '首单礼物 · 选一项升级' : '';
+    set('service', action, v => {
+      el.service.hidden = !v;
+      el.service.textContent = v;
+      el.service.dataset.action = p.serve ? 'cancel' : 'start';
+    });
     const key = q ? `${q.def.id}:${Math.min(q.cur, q.goal)}:${q.done}` : 'none';
     set('quest', key, () => {
       el.quest.classList.toggle('none', !q);
@@ -151,6 +172,7 @@
 
   U.refresh = () => { cache = {}; sync(); };
   U.update = (dt) => {
+    G.Panels.tick();
     acc += dt;
     if (acc < 0.2) return;
     acc = 0;
@@ -233,6 +255,10 @@
     G.bus.on('quest:claimed', (e) => {
       U.toast(`领到任务奖励 ${e.reward} 金币`, 'good');
       U.refresh();
+    });
+    G.bus.on('customer:ordered', sync);
+    G.bus.on('coins', e => {
+      if (G.state.stats.served === 1 && !G.Sim.dayOver) U.toast('首单完成！可领取免费升级', 'good');
     });
     G.bus.on('quest:done', () => { U.toast('任务完成！点上面的任务条领奖', 'good'); U.refresh(); });
     G.bus.on('build:done', (e) => {

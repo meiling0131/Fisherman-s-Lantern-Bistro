@@ -181,9 +181,10 @@
   const maxHouse = (s) => Math.max(...G.HOUSE_IDS.map((id) => s.buildings[id] || 0));
   G.QUESTS = [
     { id: 'river', text: '走到小河边', hint: '小河在小馆西边，沿着土路一直往左走就到了。', goal: 1, reward: 10, cur: (s) => (s.flags.reachedRiver ? 1 : 0) },
-    { id: 'hand3', text: '徒手抓 3 条小鱼或溪虾', hint: '走到河边，脚下会出现一个圈。点圈里的小鱼或溪虾就出手；站着别动，鱼会自己凑过来。', goal: 3, reward: 20, cur: (s) => caught(s, 'crucian', 'shrimp') },
-    { id: 'cook2', text: '在灶台做 2 份菜', hint: '点小馆里的灶台，选一道菜，点“做”。', goal: 2, reward: 20, cur: (s) => s.stats.cookedTotal },
-    { id: 'serve3', text: '挂牌营业并接待 3 位客人', hint: '点门口的招牌开门。客人头顶冒出菜的气泡时，点他就会去上菜。', goal: 3, reward: 50, cur: (s) => s.stats.served },
+    // 保留旧任务标识与顺序，已有存档可继续。
+    { id: 'hand3', text: '抓 1 条小鲫鱼或 2 只溪虾', hint: '点浅水里的小鲫鱼或溪虾，走近后会自动抓一次。', goal: 1, reward: 20, cur: (s) => caught(s, 'crucian') + Math.floor(caught(s, 'shrimp') / 2) },
+    { id: 'cook2', text: '在灶台做第一道菜', hint: '点前往，到灶台制作一份。看菜谱时也会做菜。', goal: 1, reward: 20, cur: (s) => s.stats.cookedTotal },
+    { id: 'serve3', text: '营业并接待第一位客人', hint: '开门后点客人头上的菜，送餐后等客人吃完付款。', goal: 1, reward: 50, cur: (s) => s.stats.served },
     { id: 'wood12', text: '收集 12 木头', hint: '点树就会去砍，一棵树砍 3 下得 3 木头。货郎那里也能买。', goal: 12, reward: 30, cur: (s) => s.wood },
     { id: 'workshop', text: '建造渔具台', hint: '点小馆西边那块空地，或者点底部的“建造”，选渔具台。', goal: 1, reward: 50, cur: (s) => s.buildings.workshop },
     { id: 'carp2', text: '用鱼叉叉到 2 条鲤鱼', hint: '有了竹叉，圈变大了。点圈里的鲤鱼；叉子飞过去要一点时间，瞄它前面一点。', goal: 2, reward: 60, cur: (s) => caught(s, 'carp') },

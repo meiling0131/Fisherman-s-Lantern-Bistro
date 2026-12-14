@@ -67,6 +67,7 @@
     for (const sp of Object.keys(G.FISH)) {
       const d = G.FISH[sp];
       let n = clock >= d.from && clock < d.to ? d.count : 0;
+      if (n && state.daily.weather === '小雨' && d.zones.includes('river_shallow')) n += 2;
       if (d.daily && !state.flags[sp]) n = 0;
       out[sp] = n;
     }
@@ -87,6 +88,16 @@
       timers[sp] = G.randRange(6, 10);
     }
     const want = F.targetCounts(state.clock, state);
+    // 教学起点留一条岸边小鲫鱼，计入正常鱼群总数。
+    const bank = map.spots?.fisherRiver?.[1];
+    if (bank && want.crucian && state.day === 1 && !state.stats.caughtToday) {
+      const x = (bank.x - 0.5) * TILE, y = (bank.y + 0.5) * TILE;
+      if (fits('crucian', x, y)) {
+        const f = F.add('crucian', x, y);
+        f.t = 15;
+        want.crucian--;
+      }
+    }
     for (const sp of Object.keys(want)) for (let i = 0; i < want[sp]; i++) spawn(sp, null);
   };
 

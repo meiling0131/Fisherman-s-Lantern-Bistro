@@ -8,6 +8,10 @@
     v: G.SAVE_VERSION,
     savedAt: 0,
     day: 1,
+    lantern: 'gold',
+    perk: '', // 首单奖励，永久生效
+    regulars: {},
+    daily: { plan: '', weather: '和风', special: '', fresh: {}, premium: {}, sales: {} },
     clock: G.DAY_START,
     coins: 30,
     wood: 0,
@@ -30,7 +34,7 @@
     },
     quest: { index: 0, done: false },
     flags: { reachedRiver: false, trout: false },
-    settings: { sound: true },
+    settings: { sound: true, haptics: true },
   });
 
   // ---- 派生数值 ----
@@ -39,9 +43,29 @@
     for (const id of Object.keys(s.inv)) if (G.ITEMS[id] && G.ITEMS[id].kind === 'fish') n += s.inv[id];
     return n;
   };
-  G.fishCap = (s) => G.BUILDINGS.storage.cap[s.buildings.storage];
+  G.fishCap = (s) => G.BUILDINGS.storage.cap[s.buildings.storage] + (s.perk === 'basket' ? 5 : 0);
   G.tableCount = (s) => G.BUILDINGS.restaurant.tables[s.buildings.restaurant];
-  G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant];
+  G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant] + (s.perk === 'menu' ? 0.05 : 0);
+  G.plans = {
+    simple: '家常小馆 · 一级菜售价 +10%',
+    fine: '海味宴席 · 三级及以上菜售价 +15%',
+    crew: '街坊帮厨 · 雇员步速 +25%',
+  };
+  G.choosePlan = (s, id) => {
+    if (s.daily.plan || !Object.hasOwn(G.plans, id)) return false;
+    s.daily.plan = id;
+    return true;
+  };
+  G.menuPrice = (s, id) => {
+    const r = G.RECIPES[id], plan = s.daily.plan;
+    const bonus = plan === 'simple' && r.tier === 1 ? 0.1 : plan === 'fine' && r.tier >= 3 ? 0.15 : 0;
+    return Math.round(r.price * (1 + G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0)));
+  };
+  G.choosePerk = (s, perk) => {
+    if (!s.stats.served || s.perk || !['basket', 'menu'].includes(perk)) return false;
+    s.perk = perk;
+    return true;
+  };
   G.fame = (s) => G.BUILDINGS.restaurant.fame[s.buildings.restaurant];
   G.tool = (s) => G.TOOLS[s.buildings.workshop];
   G.stoveDef = (s) => G.STOVE[s.buildings.stove];
@@ -53,6 +77,10 @@
     let add = n;
     if (G.ITEMS[id].kind === 'fish') add = Math.max(0, Math.min(n, G.fishCap(s) - G.fishCount(s)));
     if (add > 0) s.inv[id] = (s.inv[id] || 0) + add;
+    if (add > 0 && G.ITEMS[id].kind === 'fish') {
+      const fresh = s.daily.fresh;
+      fresh[id] = (fresh[id] || 0) + add;
+    }
     return add;
   };
   G.hasItems = (s, needs, times) => {
@@ -63,7 +91,10 @@
   G.takeItems = (s, needs, times) => {
     const k = times == null ? 1 : times;
     if (!G.hasItems(s, needs, k)) return false;
-    for (const id of Object.keys(needs)) s.inv[id] -= needs[id] * k;
+    for (const id of Object.keys(needs)) {
+      s.inv[id] -= needs[id] * k;
+      if (s.daily.fresh[id]) s.daily.fresh[id] = Math.max(0, s.daily.fresh[id] - needs[id] * k);
+    }
     return true;
   };
 

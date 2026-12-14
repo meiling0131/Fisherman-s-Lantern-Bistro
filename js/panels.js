@@ -37,6 +37,7 @@
     if (!cur) return;
     const c = cur;
     cur = null;
+    G.Sim.cooking = false;
     c.shade.remove();
     c.sheet.remove();
     if (c.def.onClose) c.def.onClose(c.arg);
@@ -48,6 +49,7 @@
     if (!def) { G.UI.toast('这个还没开放'); return; }
     if (cur) P.close();
     G.Sim.paused = true;
+    G.Sim.cooking = name === 'cook';
     const shade = G.UI.node('<div class="shade"></div>');
     const sheet = G.UI.node(`
       <div class="sheet${def.dialog ? ' dialog' : ''}" role="dialog" aria-modal="true">
@@ -68,6 +70,7 @@
     layer.appendChild(shade);
     layer.appendChild(sheet);
     paint();
+    P.tick();
   };
 
   /** 确认框。opts: { title, text（可以用 \n 换行）, yes, no, onYes, onNo, danger } */
@@ -100,7 +103,12 @@
     layer.appendChild(sheet);
   };
 
-  P.init = (root) => { layer = root; };
+  P.init = (root) => {
+    layer = root;
+    G.bus.on('dish:cooked', e => {
+      if (cur?.name === 'cook') cur.body.querySelector('.feedback').textContent = itemName(e.id) + ' 已出锅！';
+    });
+  };
 
   // ---------- 小零件 ----------
   const itemName = (id) => (G.ITEMS[id] ? G.ITEMS[id].name : G.RECIPES[id] ? G.RECIPES[id].name : id);
@@ -122,53 +130,109 @@
     for (let lv = 1; lv < G.STOVE.length; lv++) if (G.STOVE[lv].tier >= tier) return lv;
     return G.STOVE.length - 1;
   }
+  // 只有队列改变时才重建灶眼。每帧只更新进度，不打断触摸或滚动。
+  function kitchen(s) {
+    const view = G.Cooking.view(s);
+    const ready = G.RECIPE_ORDER.filter(id => s.dishes[id] > 0);
+    return `<div class="duo"><div><div class="sec">灶上 · ${G.Cooking.pending(s)}/${G.STOVE_QUEUE_MAX}</div>
+      <div class="strip">${view.slots.map((sl, i) => sl
+        ? `<div class="cell" data-slot="${i}">${ico(sl.id)}<div class="bar green"><i></i></div><span></span></div>`
+        : '<div class="cell dim">空灶眼</div>').join('')}
+      ${view.queue.map(id => `<div class="cell dim">${ico(id)}排队</div>`).join('')}</div></div>
+      <div><div class="sec">出餐台 · ${ready.reduce((n,id) => n + s.dishes[id], 0)} 份</div><div class="strip">
+      ${ready.map(id => cell(id, s.dishes[id])).join('') || '<div class="note">做好后就能开门迎客</div>'}</div></div></div>`;
+  }
+
+  function recipes(s, tab) {
+    let h = '';
+    for (const id of G.RECIPE_ORDER) {
+      const r = G.RECIPES[id], unlocked = G.Cooking.unlocked(s, id);
+      const max = G.Cooking.maxCookable(s, id);
+      if (tab === 'can' && !max || tab === 'known' && !unlocked) continue;
+      const needs = Object.keys(r.needs).map(it => {
+        const have = s.inv[it] || 0;
+        return `<span class="need ${have >= r.needs[it] ? 'ok' : 'lack'}">${ico(it, 's')}${esc(itemName(it))} ${have}/${r.needs[it]}</span>`;
+      }).join('');
+      const badge = s.daily.special === id ? '<span class="lv">今日推荐</span>' : '';
+      const recommend = s.daily.special || !unlocked ? '' : `<button class="suggest" data-a="special" data-id="${id}">设为推荐</button>`;
+      let buttons = '';
+      if (!unlocked) buttons = `<small>灶台 ${stoveLevelFor(r.tier)} 级解锁</small>`;
+      else if (max) buttons = `<button class="act" data-a="cook" data-id="${id}" data-n="1">做 1 份</button>
+        ${max > 1 ? `<button class="act alt" data-a="cook" data-id="${id}" data-n="${max}">全做 ×${max}</button>` : ''}`;
+      else if (G.Cooking.pending(s) >= G.STOVE_QUEUE_MAX) buttons = '<small>灶台已满</small>';
+      else buttons = `<button class="act alt" data-a="source" data-id="${id}">找食材</button>`;
+      h += `<div class="row food ${unlocked ? '' : 'locked'}">${ico(id,'l')}<div>
+        <div class="name">${esc(r.name)} ${price(G.menuPrice(s,id))} ${badge}</div>
+        <div class="needs">${needs}<span>${+(r.time/G.stoveDef(s).speed).toFixed(1)} 秒</span></div>
+        ${recommend}</div><div class="acts">${buttons}</div></div>`;
+    }
+    return h || '<div class="note">暂无可制作的菜。点「已解锁」查看缺少的食材。</div>';
+  }
+
+  function refreshKitchen() {
+    const s = G.state;
+    cur.body.querySelector('.kitchen').innerHTML = kitchen(s);
+    cur.body.querySelector('.recipes').innerHTML = recipes(s, cur.tab);
+    cur.pending = G.Cooking.pending(s);
+    cur.slots = [...cur.body.querySelectorAll('[data-slot]')];
+
+  }
+
+  P.tick = () => {
+    if (cur?.name !== 'cook') return;
+    if (cur.pending !== G.Cooking.pending(G.state)) refreshKitchen();
+    for (const node of cur.slots) {
+      const slot = G.state.stove.slots[node.dataset.slot];
+      if (!slot) continue;
+      const left = Math.ceil(slot.dur - slot.t) + ' 秒';
+      const label = node.querySelector('span');
+      if (label.textContent !== left) label.textContent = left;
+      node.querySelector('i').style.width = Math.round(100 * slot.t / slot.dur) + '%';
+    }
+  };
+
+  function source(id) {
+    const s = G.state;
+    const it = Object.keys(G.RECIPES[id].needs).find(k => (s.inv[k] || 0) < G.RECIPES[id].needs[k]);
+    if (!it) return;
+    if (G.FISH[it]) {
+      const f = G.Fishing.nearest(G.player.x, G.player.y, Infinity, f => f.sp === it && !G.Fishing.hidden(f));
+      P.close();
+      if (G.tool(s).tier < G.FISH[it].tier) return G.UI.toast('请先升级渔具台', 'warn');
+      if (f) G.Sim.navigate({ fish: f });
+      else G.UI.toast(`${itemName(it)}出没时间 ${G.FISH[it].from}–${G.FISH[it].to} 时`);
+    } else {
+      P.close();
+      G.Sim.visit(G.map.objects.find(o => o.act === 'shop'));
+    }
+  }
+
   P.define('cook', {
     title: '灶台',
-    sub: () => `${G.state.buildings.stove} 级`,
+    sub: () => `${G.state.buildings.stove} 级 · 等餐计时暂停`,
     render: () => {
-      const s = G.state;
-      const view = G.Cooking.view(s);
-      // 上面两条固定高度：加菜时下面的菜谱不会跟着跳动，免得连点点错。手机横屏时两条并排，把高度让给菜谱
-      let h = `<div class="duo"><div><div class="sec">灶上 <small>在做和排队 ${G.Cooking.pending(s)}/${G.STOVE_QUEUE_MAX}</small></div><div class="strip">`;
-      for (const sl of view.slots) {
-        h += sl
-          ? `<div class="cell">${ico(sl.id, 'l')}<div class="bar"><i style="width:${Math.round(sl.frac * 100)}%"></i></div><span>${Math.ceil(sl.left)} 秒</span></div>`
-          : '<div class="cell dim"><span>空灶眼</span></div>';
-      }
-      for (const id of view.queue) h += `<div class="cell dim">${ico(id, 'l')}<span>排队</span></div>`;
-      h += '</div></div>';
-
-      const ready = G.RECIPE_ORDER.filter((id) => (s.dishes[id] || 0) > 0);
-      h += '<div><div class="sec">出餐台</div>';
-      h += `<div class="strip">${ready.length ? ready.map((id) => cell(id, s.dishes[id])).join('') : '<div class="note">还没有做好的菜。客人只会点出餐台上有的菜。</div>'}</div></div></div>`;
-
-      h += '<div class="sec">菜谱</div>';
-      for (const id of G.RECIPE_ORDER) {
-        const r = G.RECIPES[id];
-        const sell = Math.round(r.price * (1 + G.priceBonus(s)));
-        if (!G.Cooking.unlocked(s, id)) {
-          h += `<div class="row locked">${ico(id, 'l')}<div><div class="name">${esc(r.name)} ${price(sell)}</div><div class="desc">灶台升到 ${stoveLevelFor(r.tier)} 级解锁</div></div>${ico('lock')}</div>`;
-          continue;
-        }
-        const max = G.Cooking.maxCookable(s, id);
-        const needs = Object.keys(r.needs).map((it) => {
-          const have = s.inv[it] || 0;
-          return `<span class="need ${have >= r.needs[it] ? 'ok' : 'lack'}">${ico(it, 's')}${esc(itemName(it))} ${have}/${r.needs[it]}</span>`;
-        }).join('');
-        h += `<div class="row">${ico(id, 'l')}
-          <div><div class="name">${esc(r.name)} ${price(sell)}</div><div class="needs">${needs}<span class="need">${+(r.time / G.stoveDef(s).speed).toFixed(1)} 秒</span></div></div>
-          <div class="acts">
-            <button class="act" data-a="cook" data-id="${id}" data-n="1" ${max < 1 ? 'disabled' : ''}>做</button>
-            ${max > 1 ? `<button class="act alt" data-a="cook" data-id="${id}" data-n="${max}">×${max}</button>` : ''}
-          </div></div>`;
-      }
-      return h;
+      cur.tab = 'known';
+      cur.pending = -1;
+      return `<div class="kitchen"></div>
+        <div class="filters"><button data-a="known" class="selected">已解锁</button><button data-a="can">可制作</button><button data-a="all">图鉴</button></div>
+        <div class="feedback" aria-live="polite">每天推荐一道菜，售价 +20% · 当日鲜鱼有额外小费</div>
+        <div class="recipes"></div>`;
     },
     on: (a, d) => {
-      if (a !== 'cook') return;
-      const n = G.Cooking.enqueue(G.state, d.id, +d.n);
-      if (!n) G.UI.toast(G.Cooking.pending(G.state) >= G.STOVE_QUEUE_MAX ? '灶台排满了，等做完再加' : '材料不够', 'warn');
-      P.redraw();
+      const msg = cur.body.querySelector('.feedback');
+      if (a === 'source') return source(d.id);
+      if (a === 'cook') {
+        const n = G.Cooking.enqueue(G.state, d.id, +d.n);
+        msg.textContent = n ? `已安排 · ${itemName(d.id)} × ${n}` : '食材不足或灶台已满';
+      } else if (a === 'special') {
+        G.Cooking.recommend(G.state, d.id);
+        msg.textContent = `今日推荐 · ${itemName(d.id)}，售价 +20%`;
+      } else {
+        cur.tab = a;
+        for (const b of cur.body.querySelectorAll('.filters button')) b.classList.toggle('selected', b.dataset.a === a);
+      }
+      refreshKitchen();
+      P.tick();
     },
   });
 
@@ -190,7 +254,20 @@
       h += `<div class="sec">渔具</div>
         <div class="row">${ico(tool.hand ? 'hand' : 'spear', 'l')}<div><div class="name">${esc(tool.name)}</div>
         <div class="desc">够得着 ${tool.range} 格${tool.hand ? '，只抓得住小鱼小虾和蟹贝。建渔具台就有鱼叉' : tool.pierce > 1 ? '，一叉能中两条' : ''}</div></div><span></span></div>`;
-      return h;
+      h += '<div class="sec">今日经营 <small>每天可选一次</small></div>';
+      for (const [id, name] of Object.entries(G.plans)) {
+        if (!s.daily.plan || s.daily.plan === id) h += `<button class="choice" data-a="plan" data-id="${id}" ${s.daily.plan ? 'disabled' : ''}>${s.daily.plan ? '✓ ' : ''}${name}</button>`;
+      }
+      h += '<div class="sec">街灯颜色</div><div class="filters">';
+      for (const [id, name] of Object.entries({ gold: '暖黄', red: '朱红', jade: '青玉' })) {
+        h += `<button data-a="lantern" data-id="${id}" class="${s.lantern === id ? 'selected' : ''}">${name}</button>`;
+      }
+      return h + '</div>';
+    },
+    on: (a, d) => {
+      if (a === 'lantern') G.state.lantern = d.id;
+      if (a === 'plan') G.choosePlan(G.state, d.id);
+      P.redraw();
     },
   });
 
@@ -211,6 +288,14 @@
     },
   });
 
+  P.define('perk', {
+    title: '首单礼物', dialog: true,
+    render: () => `<div class="note">选一项永久升级，选好后不能更换。</div>
+      <div class="btns"><button class="act alt" data-a="basket">鱼篓容量 +5</button>
+      <button class="act go" data-a="menu">菜价 +5%</button></div>`,
+    on: a => { if (G.choosePerk(G.state, a)) { P.close(); G.UI.refresh(); G.UI.toast('升级成功', 'good'); } },
+  });
+
   // ---------- 日结 ----------
   P.define('summary', {
     title: (sum) => `第 ${sum.day} 天结束了`,
@@ -221,6 +306,8 @@
       let h = '';
       h += kv('营业收入', `${ico('coin', 's')}+${sum.earned}`, 'plus');
       if (sum.tips) h += kv('其中小费', `+${sum.tips}`);
+      if (sum.best) h += kv('畅销菜', G.RECIPES[sum.best].name + ' × ' + G.state.daily.sales[sum.best]);
+      h += kv('今日小评', !sum.served ? '明天再试试' : sum.lost ? '留意等餐时间' : '客人都很满意');
       h += kv('招待客人', `${sum.served} 位`);
       if (sum.lost) h += kv('没招待好', `${sum.lost} 位`, 'minus');
       h += kv('今天抓到', `${sum.caught} 条`);
@@ -228,6 +315,7 @@
       if (sum.quit && sum.quit.length) h += `<div class="note">工资不够，${esc(sum.quit.join('、'))}明天不来上班了。</div>`;
       if (sum.built) h += `<div class="note">夜里，${esc(sum.built)}完工了。</div>`;
       h += `<div class="stars-row">${G.UI.starsHtml(sum.stars)}</div>`;
+      h += '<div class="note">明天' + (G.state.day % 2 ? '小雨，河里鱼虾更多' : '晴天，客流增加 20%') + '。在背包里选择经营方式。</div>';
       h += '<div class="btns"><button class="act wide go" data-a="next">新的一天</button></div>';
       return h;
     },
@@ -444,12 +532,13 @@
       const st = G.Save ? G.Save.describe() : { local: '', cloud: '' };
       return `
         <div class="kv"><span>声音</span><button class="act alt" data-a="sound">${ico(s.settings.sound ? 'sound' : 'mute')}</button></div>
+        <div class="kv"><span>捕获震动（支持的设备）</span><button class="act alt" data-a="haptics">${s.settings.haptics ? '开' : '关'}</button></div>
         <div class="kv"><span>本机存档</span><b style="font-size:14px">${esc(st.local)}</b></div>
         ${st.cloud ? `<div class="kv"><span>云端存档</span><b style="font-size:14px">${esc(st.cloud)}</b></div>` : ''}
         <div class="sec">怎么玩</div>
         <div class="note">点地面走过去；按住屏幕拖动可以一直走。</div>
-        <div class="note">走到水边会出现一个圈：点圈里的鱼就出手，点圈外就是走路。站着不动，鱼会放松警惕、慢慢凑过来。</div>
-        <div class="note">点灶台做菜，点招牌开门。客人头顶冒出菜的气泡时，点他就会去上菜。</div>
+        <div class="note">点任务旁的箭头自动前往。徒手点鱼会走近抓一次，使用鱼叉时请在圈内瞄准。</div>
+        <div class="note">连续点客人的菜可依次送餐。拖动或点取消可中断。小雨时河鱼更多，晴天客流增加 20%。</div>
         <div class="note">点小屋睡觉，结束这一天。树和石头点一下就会去采。</div>
         <div class="btns"><button class="act alt" data-a="reset">重新开始</button><button class="act go" data-a="save">马上存档</button></div>
         <claude-share class="share" hidden><button class="act alt wide" type="button">把游戏分享给朋友</button></claude-share>`;
@@ -459,6 +548,9 @@
       if (a === 'sound') {
         s.settings.sound = !s.settings.sound;
         if (G.Audio) G.Audio.setEnabled(s.settings.sound);
+        P.redraw();
+      } else if (a === 'haptics') {
+        s.settings.haptics = !s.settings.haptics;
         P.redraw();
       } else if (a === 'save') {
         const ok = G.Save && G.Save.now('manual');

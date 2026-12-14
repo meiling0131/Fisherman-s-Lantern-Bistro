@@ -141,7 +141,7 @@ test('走到小河边后记下标记（第一个任务用）', () => {
   assert.equal(s.flags.reachedRiver, true);
 });
 
-test('点到圈外的鱼：鱼游开了也跟到够得着的位置才停，不自动出手', () => {
+test('徒手点圈外的鱼：跟到够得着的位置自动抓一次', () => {
   start();
   G.fish.length = 0;
   const spot = G.map.spots.fisherRiver[1];
@@ -152,8 +152,8 @@ test('点到圈外的鱼：鱼游开了也跟到够得着的位置才停，不�
   const log = record('strike');
   run(10, () => { f.y -= 0.4; return arrived(); });                   // 鱼一边慢慢往上游游
   assert.ok(G.Fishing.inRange(G.player, f.x, f.y, G.tool(G.state)), '停下时鱼应在手边');
-  assert.equal(log.length, 0);
-  assert.notEqual(f.mode, 'flee', '停在警觉半径外，没把鱼吓跑');
+  assert.equal(log.length, 1);
+  assert.equal(log[0].p.hand, true);
 });
 
 test('点沙滩上的螃蟹：螃蟹逃跑也追上去抓', () => {
@@ -362,12 +362,14 @@ test('点有订单的客人：玩家取菜、上桌，客人开始用餐', () =>
   assert.ok(s.coins > 30);
 });
 
-test('上菜途中点别处：放下这单，客人还能再被服务', () => {
+test('上菜途中轻点地面不丢单，主动取消后可以再接单', () => {
   const s = start();
   const c = waitingCustomer(s);
   G.Sim.tap(c.actor.x, c.actor.y - 8);
   run(0.5);
-  assert.equal(G.Sim.tap(cx(27), cx(22)), 'move');
+  assert.equal(G.Sim.tap(cx(27), cx(22)), 'none');
+  assert.equal(c.server, G.player);
+  G.Sim.cancel();
   assert.equal(c.server, null);
   assert.equal(G.player.carry, null);
   run(20, arrived);
@@ -800,4 +802,134 @@ test('走到河边抓到一条鱼：存档快照不再是空白档', () => {
   G.addItem(s, 'crucian', 1);
   run(1);
   assert.equal(G.isBlank(G.Sim.snapshot()), false);
+});
+
+test('连续送两桌，重复点击不重复接单，最后再去灶台', () => {
+  const s = start();
+  const a = waitingCustomer(s), b = waitingCustomer(s);
+  const log = record('customer:served', 'ui:open');
+  assert.equal(G.Sim.order(a), 'serve');
+  assert.equal(G.Sim.order(b), 'queued');
+  assert.equal(G.Sim.order(b), 'none');
+  G.Sim.visit(G.map.objects.find(o => o.act === 'stove'));
+  run(40, () => log.length >= 3);
+  assert.deepEqual(log.map(e => e.p.customer?.id || e.p.panel), [a.id, b.id, 'cook']);
+});
+
+test('取消送餐清空队列，不消耗预留的菜', () => {
+  const s = start();
+  const a = waitingCustomer(s), b = waitingCustomer(s);
+  G.Sim.order(a);
+  G.Sim.order(b);
+  G.Sim.hold(G.player.x, G.player.y);
+  assert.equal(G.player.orders.length, 0);
+  assert.equal(G.Restaurant.waiting().length, 2);
+  assert.equal(G.Sim.snapshot().dishes.grilled_fish, 2);
+});
+
+test('看菜谱时连续出锅，时钟和等菜耐心不变，其他面板暂停烹饪', () => {
+  const s = start();
+  const c = waitingCustomer(s);
+  const { patience } = c, { clock } = s;
+  G.addItem(s, 'crucian', 2);
+  G.Cooking.enqueue(s, 'grilled_fish', 2);
+  G.Sim.paused = true;
+  run(7);
+  assert.equal(s.stats.cookedTotal, 0);
+  G.Sim.cooking = true;
+  run(12.1);
+  assert.equal(s.stats.cookedTotal, 2);
+  assert.equal(s.daily.premium.grilled_fish, 2);
+  assert.equal(s.clock, clock);
+  assert.equal(c.patience, patience);
+});
+
+test('首日教学按一份菜计算，纯溪虾路线也够做第一份', () => {
+  const s = start();
+  G.Sim.navigate(G.Sim.guide());
+  run(10, arrived);
+  assert.equal(G.Quests.claim(s), 10);
+  s.stats.caught.shrimp = 1;
+  assert.equal(G.Quests.current(s).done, false);
+  s.stats.caught.shrimp++;
+  G.addItem(s, 'shrimp', 2);
+  assert.equal(G.Quests.claim(s), 20);
+  assert.equal(G.Cooking.enqueue(s, 'salt_shrimp', 1), 1);
+  run(6.1);
+  assert.equal(G.Quests.claim(s), 20);
+  G.Sim.toggleOpen();
+  run(0.1);
+  assert.equal(G.customers.length, 1);
+});
+
+test('推荐、当日鲜鱼、熟客和首单奖励，隔天清空当日状态', () => {
+  const s = start();
+  assert.equal(G.choosePerk(s, 'menu'), false);
+  assert.equal(G.Cooking.recommend(s, 'grilled_fish'), true);
+  assert.equal(G.Cooking.recommend(s, 'salt_shrimp'), false);
+  assert.equal(G.menuPrice(s, 'grilled_fish'), 19);
+  G.addItem(s, 'crucian', 1);
+  G.Cooking.enqueue(s, 'grilled_fish', 1);
+  run(6.1);
+  s.quest.index = 3;
+  G.Sim.toggleOpen();
+  run(20, () => G.Restaurant.waiting().length);
+  G.Sim.toggleOpen();
+  const c = G.Restaurant.waiting()[0];
+  assert.equal(c.fresh, true);
+  assert.equal(G.Sim.snapshot().daily.premium.grilled_fish, 1);
+  G.Sim.order(c);
+  run(30, () => s.stats.served);
+  assert.ok(c.paid.tip >= 7);
+  assert.equal(s.regulars[c.guest.name], 1);
+  assert.equal(G.choosePerk(s, 'menu'), true);
+  assert.equal(G.choosePerk(s, 'basket'), false);
+  assert.equal(G.Sim.sleep().best, 'grilled_fish');
+  G.Sim.nextDay();
+  assert.equal(s.daily.weather, '小雨');
+  assert.equal(s.daily.special, '');
+  assert.deepEqual(s.daily.sales, {});
+  assert.equal(G.Fishing.targetCounts(8, s).shrimp, G.FISH.shrimp.count + 2);
+  assert.equal(G.menuPrice(s, 'grilled_fish'), 17);
+});
+
+test('旧存档补齐经营数据和在排队的菜', () => {
+  const old = fresh();
+  delete old.daily;
+  delete old.regulars;
+  delete old.perk;
+  old.stove = { queue: ['grilled_fish'], slots: [] };
+  const s = G.deserialize(JSON.stringify(old));
+  G.Sim.init(s);
+  run(6.2);
+  assert.equal(s.dishes.grilled_fish, 1);
+  assert.deepEqual(s.daily.premium, {});
+});
+
+test('经营方式每天选一次，员工加速与菜价加成互斥', () => {
+  const s = start({ house1: 1 });
+  G.Residents.assign(s, s.residents[0].id, 'waiter');
+  assert.equal(G.choosePlan(s, 'crew'), true);
+  assert.equal(G.choosePlan(s, 'fine'), false);
+  run(0.2);
+  assert.equal(G.npcs[0].actor.speed, G.Actor.SPEED.worker * 1.25);
+  G.Sim.sleep();
+  G.Sim.nextDay();
+  assert.equal(G.choosePlan(s, 'simple'), true);
+  assert.equal(G.menuPrice(s, 'grilled_fish'), 18);
+  assert.equal(G.menuPrice(s, 'steamed_bass'), 70);
+});
+
+test('鱼叉在圈外仍只追踪，留给玩家瞄准', () => {
+  start({ workshop: 1 });
+  G.fish.length = 0;
+  const spot = G.map.spots.fisherRiver[1];
+  placeAt({ x: spot.x + 6, y: spot.y });
+  const f = G.Fishing.add('carp', cx(spot.x - 1), cx(spot.y));
+  f.t = 99;
+  const log = record('strike');
+  G.Sim.tap(f.x, f.y);
+  run(10, arrived);
+  assert.equal(log.length, 0);
+  assert.equal(G.Sim.tap(f.x, f.y), 'throw');
 });

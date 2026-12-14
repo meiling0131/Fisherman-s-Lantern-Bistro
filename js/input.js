@@ -4,8 +4,7 @@
   'use strict';
 
   const I = (G.Input = {});
-  const HOLD_MS = 220;      // 按住这么久算“按住”
-  const HOLD_MOVE = 12;     // 或者手指挪了这么远（CSS 像素）
+  const HOLD_MOVE = 16; // 互动对象按多久都可松手确认，拖动才改为走路
   const HOLD_EVERY = 0.12;  // 按住时多久更新一次目标（秒）
   const KEY_EVERY = 0.1;
   const KEY_STEP = 20;      // 键盘每次往前探多远（逻辑像素）
@@ -29,7 +28,12 @@
     if (!touched) { touched = true; if (I.onFirstTouch) I.onFirstTouch(); }
     if (ptr || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
-    ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), holding: false };
+    if (!active()) return;
+    const w = G.Render.toWorld(e.clientX, e.clientY);
+    const obj = G.Map.pickObject(G.map, w.x, w.y, 4);
+    const fish = G.Fishing.nearest(w.x, w.y, 12, f => !G.Fishing.hidden(f));
+    const customer = G.Restaurant.pick(w.x, w.y, true);
+    ptr = { obj, fish, customer, w, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), holding: false };
     holdT = 0;
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* 有的浏览器不支持，不要紧 */ }
   }
@@ -45,11 +49,16 @@
     if (!active()) return;
     const w = G.Render.toWorld(e.clientX, e.clientY);
     if (p.holding) G.Sim.hold(w.x, w.y);
-    else G.Sim.tap(w.x, w.y);
+    else if (p.customer) G.Sim.order(p.customer);
+    else if (p.obj) G.Sim.visit(p.obj);
+    else if (p.fish && !p.fish.out && G.tool(G.state).hand) G.Sim.tap(p.fish.x, p.fish.y);
+    else G.Sim.tap(p.w.x, p.w.y);
   }
   function cancel(e) {
     if (ptr && e.pointerId === ptr.id) ptr = null;
   }
+
+  I.focus = () => ptr && !ptr.holding ? ptr.customer?.actor || ptr.obj || ptr.fish || ptr.w : null;
 
   I.init = (target) => {
     el = target;
@@ -76,7 +85,7 @@
   I.update = (dt) => {
     if (!active()) { ptr = null; keys.clear(); return; }
     if (ptr) {
-      if (!ptr.holding && performance.now() - ptr.t0 > HOLD_MS) ptr.holding = true;
+      if (!ptr.holding && !ptr.obj && !ptr.customer && !ptr.fish && !G.player.serve && performance.now() - ptr.t0 > 400) ptr.holding = true;
       if (ptr.holding) {
         holdT -= dt;
         if (holdT <= 0) {

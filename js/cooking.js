@@ -13,6 +13,12 @@
   /** 排队加上正在做的份数。 */
   C.pending = (s) => s.stove.queue.length + busy(s);
 
+  C.recommend = (s, id) => {
+    if (s.daily.special || !G.RECIPE_ORDER.includes(id) || !C.unlocked(s, id)) return false;
+    s.daily.special = id;
+    return true;
+  };
+
   /** 现在最多还能下几份：受材料、灶台等级和队列上限约束。 */
   C.maxCookable = (s, id) => {
     const r = G.RECIPES[id];
@@ -26,11 +32,13 @@
   function load(s) {
     const def = G.stoveDef(s);
     const st = s.stove;
+    // 与菜谱队列同步，旧存档中的订单按普通菜处理。
+    if (!st.freshDays) st.freshDays = Array(st.queue.length).fill(0);
     while (st.slots.length < def.slots) st.slots.push(null);
     for (let i = 0; i < def.slots && st.queue.length; i++) {
       if (st.slots[i]) continue;
       const id = st.queue.shift();
-      st.slots[i] = { id, t: 0, dur: G.RECIPES[id].time / def.speed };
+      st.slots[i] = { id, freshDay: st.freshDays.shift(), t: 0, dur: G.RECIPES[id].time / def.speed };
     }
   }
 
@@ -38,7 +46,12 @@
   C.enqueue = (s, id, n) => {
     const k = Math.min(n, C.maxCookable(s, id));
     if (k <= 0) return 0;
-    G.takeItems(s, G.RECIPES[id].needs, k);
+    load(s);
+    const needs = G.RECIPES[id].needs;
+    const fish = Object.keys(needs).filter(it => G.ITEMS[it].kind === 'fish');
+    const fresh = Math.min(k, ...fish.map(it => Math.floor((s.daily.fresh[it] || 0) / needs[it])));
+    for (let i = 0; i < k; i++) s.stove.freshDays.push(i < fresh ? s.day : 0);
+    G.takeItems(s, needs, k);
     for (let i = 0; i < k; i++) s.stove.queue.push(id);
     load(s);
     G.bus.emit('stove:queued', { id, n: k });
@@ -57,11 +70,16 @@
       if (cur.t >= cur.dur - 1e-9) {
         st.slots[i] = null;
         s.dishes[cur.id] = (s.dishes[cur.id] || 0) + 1;
+        if (cur.freshDay === s.day) {
+          const premium = s.daily.premium;
+          premium[cur.id] = (premium[cur.id] || 0) + 1;
+        }
         s.stats.cookedTotal++;
         s.stats.cooked[cur.id] = (s.stats.cooked[cur.id] || 0) + 1;
         G.bus.emit('dish:cooked', { id: cur.id });
       }
     }
+    load(s);
   };
 
   /** 给界面看的：每个灶眼在做什么、做到几成，以及排队的菜。 */

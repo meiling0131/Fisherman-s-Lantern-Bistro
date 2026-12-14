@@ -148,7 +148,7 @@
 
     bus.on('strike', (e) => play(e.hand ? 'grab' : 'throw'));
     bus.on('splash', (e) => { if (!e.hand) play(e.water ? 'splash' : 'thud', 0.8); });
-    bus.on('fish:caught', () => play('catch'));
+    bus.on('fish:caught', e => play(G.FISH[e.sp].tier === 3 ? 'fanfare' : 'catch'));
     bus.on('fish:escaped', () => play('miss'));
     bus.on('fish:toobig', () => play('miss'));
     bus.on('coins', (e) => play('coin', at(e.x, e.y)));
