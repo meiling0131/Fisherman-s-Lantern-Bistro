@@ -22,12 +22,12 @@ test('生鲜上限随仓库等级变化', () => {
   const s = fresh();
   const caps = [];
   for (let lv = 0; lv <= 3; lv++) { s.buildings.storage = lv; caps.push(G.fishCap(s)); }
-  assert.deepEqual(caps, [20, 40, 80, 150]);
+  assert.deepEqual(caps, [30, 50, 90, 160]);
 });
 
 test('桌数、菜价加成、名气随小馆等级变化', () => {
   const s = fresh();
-  assert.equal(G.tableCount(s), 2);
+  assert.equal(G.tableCount(s), 3);
   assert.equal(G.priceBonus(s), 0);
   assert.equal(G.fame(s), 1);
   s.buildings.restaurant = 6;
@@ -45,13 +45,23 @@ test('当前渔具由渔具台等级决定', () => {
 
 test('鱼受生鲜上限约束，配菜不受', () => {
   const s = fresh();
-  assert.equal(G.addItem(s, 'crucian', 15), 15);
+  assert.equal(G.addItem(s, 'crucian', 25), 25);
   assert.equal(G.addItem(s, 'shrimp', 10), 5, '只剩 5 个空位');
-  assert.equal(G.fishCount(s), 20);
+  assert.equal(G.fishCount(s), 30);
   assert.equal(G.addItem(s, 'carp', 1), 0, '满了');
   assert.equal(G.addItem(s, 'veg', 50), 50, '配菜不占生鲜');
-  assert.equal(G.fishCount(s), 20);
+  assert.equal(G.fishCount(s), 30);
   assert.equal(s.inv.veg, 50);
+});
+
+test('鱼汛和大鱼可以超过鱼篓上限，平常抓的鱼要等腾出地方', () => {
+  const s = fresh();
+  G.addItem(s, 'crucian', 29);
+  assert.equal(G.addItem(s, 'carp', 3, true), 3);
+  assert.equal(G.fishCount(s), 32);
+  assert.equal(G.addItem(s, 'crucian', 1), 0);
+  s.inv.crucian = 10;
+  assert.equal(G.addItem(s, 'crucian', 1), 1);
 });
 
 test('材料够才扣，不够不动', () => {
@@ -124,6 +134,45 @@ test('缺字段的旧存档补齐默认值，已有数据保留', () => {
   assert.equal(s.settings.sound, true);
 });
 
+test('旧存档的首单礼物换成对应的锦囊，算抽过一次', () => {
+  const old = Object.assign(G.newState(), { perk: 'basket' });
+  old.stats.served = 5;
+  for (const k of ['perks', 'draws', 'draft', 'known', 'fine', 'glow', 'records', 'cat', 'story']) delete old[k];
+  const s = G.deserialize(JSON.stringify(old));
+  assert.equal(G.has(s, 'basket'), true);
+  assert.equal(s.perk, '');
+  assert.equal(s.draws, 1);
+  assert.equal(G.fishCap(s), 40);
+  const again = G.deserialize(G.serialize(s));
+  assert.equal(again.draws, 1, '再读一遍不会重复算');
+});
+
+test('旧存档没领过首单礼物：一次都没抽', () => {
+  const old = G.newState();
+  old.stats.served = 5;
+  delete old.perks; delete old.draws;
+  const s = G.deserialize(JSON.stringify(old));
+  assert.equal(s.draws, 0);
+  assert.deepEqual(s.perks, {});
+});
+
+test('旧存档选过的「今日经营」还算数：三种都在签池里', () => {
+  const old = G.newState();
+  old.day = 2;
+  old.daily = { plan: 'fine', weather: '小雨', special: '', fresh: {}, premium: {}, sales: {} };
+  const s = G.deserialize(JSON.stringify(old));
+  assert.equal(G.card(s), 'fine');
+  assert.deepEqual(s.daily.cards, []);
+  assert.equal(s.daily.combo, 0);
+});
+
+test('每天的经营数据：第 1 天和风，之后雨天晴天轮着来', () => {
+  assert.equal(G.newDaily(1).weather, '和风');
+  assert.equal(G.newDaily(2).weather, '小雨');
+  assert.equal(G.newDaily(3).weather, '晴天');
+  assert.deepEqual(G.newState().daily, G.newDaily(1));
+});
+
 // ---------- 还没真正玩过的存档 ----------
 
 test('刚开的一局是空白档', () => {
@@ -138,6 +187,7 @@ test('只是时间在走、四处走了走、关了声音，还算空白档', ()
   s.nodes.trees['12,8'] = 2;                             // 一棵树砍了两下，还没砍倒
   s.stove.slots = [null];                                // 空着的灶眼
   s.inv.crucian = 0;                                     // 数量是 0 的条目
+  s.daily.fired.am = 1;                                // 鱼汛自己来过又走了
   assert.equal(G.isBlank(s), true);
 });
 
@@ -159,6 +209,10 @@ test('有了任何进度就不是空白档', () => {
     '招待过客人': (s) => { s.stats.served = 1; },
     '抓鱼有记录': (s) => { s.stats.caught.crucian = 2; },
     '口碑变了': (s) => { s.rep = 28; },
+    '渔火攒了一点': (s) => { s.glow = 3; },
+    '喂过猫': (s) => { s.cat.fed = 1; },
+    '试出过菜': (s) => { s.known.clam_rice = 1; },
+    '有锦囊': (s) => { s.perks.tray = 1; },
     '多了不认识的东西': (s) => { s.pets = ['cat']; },
   };
   for (const name of Object.keys(cases)) {

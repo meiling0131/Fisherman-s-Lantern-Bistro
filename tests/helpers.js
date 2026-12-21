@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ORDER = [
-  'core', 'data', 'state', 'map', 'pathfind', 'actor',
-  'fishing', 'cooking', 'restaurant', 'building', 'residents', 'quests', 'sim', 'cloudsync',
+  'core', 'data', 'state', 'perks', 'cards', 'glow', 'map', 'pathfind', 'actor',
+  'fight', 'fishing', 'wok', 'cooking', 'lab', 'evening', 'restaurant', 'building', 'residents', 'quests', 'events', 'sim', 'cloudsync',
 ];
 
 for (const name of ORDER) {

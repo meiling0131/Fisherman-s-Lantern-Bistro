@@ -6,7 +6,7 @@
   const TILE = G.TILE;
   const A = (G.Actor = {});
 
-  A.SPEED = { player: 72, customer: 52, resident: 48, worker: 56 };   // 像素/秒
+  A.SPEED = { player: 72, customer: 60, resident: 48, worker: 56, cat: 40 };   // 像素/秒
   A.WADE = 0.6;                                                       // 浅水里的速度倍率
 
   A.create = (kind, x, y, look) => ({
@@ -15,6 +15,7 @@
     dir: 'down',
     path: null, pi: 0,
     speed: A.SPEED[kind] || 48,
+    boost: 1,       // 走路快几成（锦囊、渔火时刻）
     moving: false,
     still: 99,      // 已经站定多少秒
     anim: 0,        // 走路动画计时
@@ -55,7 +56,7 @@
       a.still += dt;
       return 'idle';
     }
-    let budget = a.speed * dt * (a.wade ? A.WADE : 1);
+    let budget = a.speed * a.boost * dt * (a.wade ? A.WADE : 1);
     while (budget > 0 && a.pi < a.path.length) {
       const n = a.path[a.pi];
       if (!G.Map.walkable(map, n.x, n.y)) { A.stop(a); return 'blocked'; }

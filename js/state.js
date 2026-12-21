@@ -4,20 +4,43 @@
 
   G.SAVE_VERSION = 1;
 
+  /** 只管一天的经营数据：每天早上换新的。 */
+  G.newDaily = (day) => ({
+    plan: '',                // 今天抽到的签（G.CARDS 的 id）
+    cards: [],               // 今早摆出来的三张签
+    weather: day === 1 ? '和风' : day % 2 ? '晴天' : '小雨',
+    special: '', fresh: {}, premium: {}, sales: {},
+    fired: {},               // 今天已经来过的事：鱼汛、馋猫、旅行团……（时间自己走也会变）
+    perfect: 0, combo: 0,    // 完美出锅几次、最高连上几单
+    big: { sp: '', cm: 0 },  // 今天最大的鱼
+  });
+
   G.newState = () => ({
     v: G.SAVE_VERSION,
     savedAt: 0,
     day: 1,
     lantern: 'gold',
-    perk: '', // 首单奖励，永久生效
-    regulars: {},
-    daily: { plan: '', weather: '和风', special: '', fresh: {}, premium: {}, sales: {} },
+    perk: '',             // 旧版的首单奖励；读档时换成 perks
+    perks: {},            // 锦囊，永久生效：id -> 1
+    draws: 0,             // 抽过几次锦囊
+    bonusDraws: 0,        // 熟客送的额外抽取次数
+    draft: [],            // 正摆在面前的三张锦囊（存下来，刷新也不会变）
+    regulars: {},         // 熟客 -> 来过几次
+    story: {},            // 熟客 -> 讲过几段心事
+    known: {},            // 试出来（或学来）的隐藏菜
+    tried: {},            // 试菜时试过的组合
+    records: {},          // 每种鱼抓到过的最大个头（厘米）
+    glow: 0,              // 渔火槽 0–100
+    cat: { fed: 0, home: false },
+    lastCard: '',         // 昨天选的签，今天不再摆
+    daily: G.newDaily(1),
     clock: G.DAY_START,
     coins: 30,
     wood: 0,
     stone: 0,
     inv: {},        // 生鲜与配菜
     dishes: {},     // 出餐台上的成品
+    fine: {},       // 其中有几份是完美的
     buildings: { restaurant: 1, stove: 1, workshop: 0, house1: 0, house2: 0, house3: 0, house4: 0, garden: 0, storage: 0, pier: 0 },
     construction: null,   // { id, toLevel, hoursLeft, hoursTotal }
     residents: [],        // { id, name, look, house, job }
@@ -43,28 +66,17 @@
     for (const id of Object.keys(s.inv)) if (G.ITEMS[id] && G.ITEMS[id].kind === 'fish') n += s.inv[id];
     return n;
   };
-  G.fishCap = (s) => G.BUILDINGS.storage.cap[s.buildings.storage] + (s.perk === 'basket' ? 5 : 0);
+  /** 有没有这张锦囊（G.PERKS 的 id）。 */
+  G.has = (s, perk) => !!s.perks[perk];
+  /** 今天抽到的签（G.CARDS 的 id），没抽是空串。 */
+  G.card = (s) => s.daily.plan;
+  G.fishCap = (s) => G.BUILDINGS.storage.cap[s.buildings.storage] + (G.has(s, 'basket') ? 10 : 0);
   G.tableCount = (s) => G.BUILDINGS.restaurant.tables[s.buildings.restaurant];
-  G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant] + (s.perk === 'menu' ? 0.05 : 0);
-  G.plans = {
-    simple: '家常小馆 · 一级菜售价 +10%',
-    fine: '海味宴席 · 三级及以上菜售价 +15%',
-    crew: '街坊帮厨 · 雇员步速 +25%',
-  };
-  G.choosePlan = (s, id) => {
-    if (s.daily.plan || !Object.hasOwn(G.plans, id)) return false;
-    s.daily.plan = id;
-    return true;
-  };
+  G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant] + (G.has(s, 'menu') ? 0.08 : 0);
   G.menuPrice = (s, id) => {
-    const r = G.RECIPES[id], plan = s.daily.plan;
-    const bonus = plan === 'simple' && r.tier === 1 ? 0.1 : plan === 'fine' && r.tier >= 3 ? 0.15 : 0;
+    const r = G.RECIPES[id], card = G.card(s);
+    const bonus = card === 'simple' && r.tier === 1 ? 0.25 : card === 'fine' && r.tier >= 3 ? 0.2 : 0;
     return Math.round(r.price * (1 + G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0)));
-  };
-  G.choosePerk = (s, perk) => {
-    if (!s.stats.served || s.perk || !['basket', 'menu'].includes(perk)) return false;
-    s.perk = perk;
-    return true;
   };
   G.fame = (s) => G.BUILDINGS.restaurant.fame[s.buildings.restaurant];
   G.tool = (s) => G.TOOLS[s.buildings.workshop];
@@ -72,10 +84,10 @@
   G.stars = (s) => Math.min(5, 1 + Math.floor(s.rep / 20));
 
   // ---- 物品 ----
-  /** 加入物品，返回实际加入的数量（鱼受生鲜上限约束）。 */
-  G.addItem = (s, id, n) => {
+  /** 加入物品，返回实际加入的数量。鱼受生鲜上限约束；over 为真时（鱼汛、大鱼）装得下。 */
+  G.addItem = (s, id, n, over) => {
     let add = n;
-    if (G.ITEMS[id].kind === 'fish') add = Math.max(0, Math.min(n, G.fishCap(s) - G.fishCount(s)));
+    if (G.ITEMS[id].kind === 'fish' && !over) add = Math.max(0, Math.min(n, G.fishCap(s) - G.fishCount(s)));
     if (add > 0) s.inv[id] = (s.inv[id] || 0) + add;
     if (add > 0 && G.ITEMS[id].kind === 'fish') {
       const fresh = s.daily.fresh;
@@ -141,6 +153,12 @@
     if (!isObj(data) || typeof data.v !== 'number') return null;
     fill(data, G.newState());
     data.v = G.SAVE_VERSION;
+    // 旧版的首单礼物（鱼篓扩容、菜价加成）就是现在的两张锦囊
+    if (data.perk === 'basket' || data.perk === 'menu') {
+      data.perks[data.perk] = 1;
+      data.draws = Math.max(1, data.draws);
+    }
+    data.perk = '';
     return data;
   };
 
@@ -167,7 +185,7 @@
    * 没在下面点名的字段一律要求和开局相同：宁可多问一句，也不把进度当成空白。
    */
   G.isBlank = (s) => {
-    if (!isObj(s) || !isObj(s.quest) || !isObj(s.stove) || !isObj(s.inv) || !isObj(s.dishes)) return false;
+    if (!isObj(s) || !isObj(s.quest) || !isObj(s.stove) || !isObj(s.inv) || !isObj(s.dishes) || !isObj(s.daily)) return false;
     const n = G.newState();
     const idle = Array.isArray(s.stove.queue) && !s.stove.queue.length
       && Array.isArray(s.stove.slots) && s.stove.slots.every((x) => !x);
@@ -177,6 +195,7 @@
       quest: Object.assign({}, s.quest, { done: n.quest.done }),
       stove: idle ? n.stove : s.stove,
       inv: held(s.inv), dishes: held(s.dishes),
+      daily: Object.assign({}, s.daily, { fired: n.daily.fired }),      // 鱼汛、馋猫到点自己会来
     });
     return same(c, n);
   };

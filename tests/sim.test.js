@@ -653,19 +653,20 @@ test('开工后地块搭起脚手架（地图刷新）', () => {
 test('小馆升级完工：多一张桌子，正在等菜的客人不受影响', () => {
   const s = start();
   const c = waitingCustomer(s);
-  Object.assign(s, { coins: 300, wood: 20, stone: 10 });
+  Object.assign(s, { coins: 400, wood: 20, stone: 10 });
   s.stats.served = 15;
   assert.equal(G.Building.start(s, 'restaurant'), true);
   s.construction.hoursLeft = 0.01;
   run(1);
   assert.equal(s.buildings.restaurant, 2);
-  assert.equal(G.map.restaurant.tables.length, 3);
+  assert.equal(G.map.restaurant.tables.length, 4);
   assert.equal(c.state, 'wait');
   assert.equal(c.table, 0);
   assert.ok(G.customers.includes(c));
   const d = G.Restaurant.spawn('traveler');
   const e = G.Restaurant.spawn('traveler');
-  assert.deepEqual([d.table, e.table], [1, 2], '新桌子马上能坐人');
+  const f = G.Restaurant.spawn('traveler');
+  assert.deepEqual([d.table, e.table, f.table], [1, 2, 3], '新桌子马上能坐人');
 });
 
 test('睡觉时施工继续：夜里 6 小时，加上提前睡掉的时间', () => {
@@ -862,9 +863,9 @@ test('首日教学按一份菜计算，纯溪虾路线也够做第一份', () =>
   assert.equal(G.customers.length, 1);
 });
 
-test('推荐、当日鲜鱼、熟客和首单奖励，隔天清空当日状态', () => {
+test('推荐、当日鲜鱼、熟客和锦囊，隔天清空当日状态', () => {
   const s = start();
-  assert.equal(G.choosePerk(s, 'menu'), false);
+  assert.equal(G.Perks.pending(s), 0);
   assert.equal(G.Cooking.recommend(s, 'grilled_fish'), true);
   assert.equal(G.Cooking.recommend(s, 'salt_shrimp'), false);
   assert.equal(G.menuPrice(s, 'grilled_fish'), 19);
@@ -882,8 +883,10 @@ test('推荐、当日鲜鱼、熟客和首单奖励，隔天清空当日状态',
   run(30, () => s.stats.served);
   assert.ok(c.paid.tip >= 7);
   assert.equal(s.regulars[c.guest.name], 1);
-  assert.equal(G.choosePerk(s, 'menu'), true);
-  assert.equal(G.choosePerk(s, 'basket'), false);
+  assert.equal(G.Perks.pending(s), 1);
+  s.draft = ['menu', 'tray', 'swift'];
+  assert.equal(G.Perks.choose(s, 'menu'), true);
+  assert.equal(G.Perks.pending(s), 0);
   assert.equal(G.Sim.sleep().best, 'grilled_fish');
   G.Sim.nextDay();
   assert.equal(s.daily.weather, '小雨');
@@ -906,18 +909,19 @@ test('旧存档补齐经营数据和在排队的菜', () => {
   assert.deepEqual(s.daily.premium, {});
 });
 
-test('经营方式每天选一次，员工加速与菜价加成互斥', () => {
+test('帮厨日：雇员快三成，工钱减半；第二天恢复', () => {
   const s = start({ house1: 1 });
   G.Residents.assign(s, s.residents[0].id, 'waiter');
-  assert.equal(G.choosePlan(s, 'crew'), true);
-  assert.equal(G.choosePlan(s, 'fine'), false);
+  s.daily.plan = 'crew';
+  s.coins = 500;
   run(0.2);
-  assert.equal(G.npcs[0].actor.speed, G.Actor.SPEED.worker * 1.25);
-  G.Sim.sleep();
+  assert.ok(Math.abs(G.npcs[0].actor.speed - G.Actor.SPEED.worker * 1.3) < 1e-9);
+  assert.equal(G.Residents.wageBill(s), Math.ceil(G.JOBS.waiter.wage / 2));
+  assert.equal(G.Sim.sleep().wages, Math.ceil(G.JOBS.waiter.wage / 2));
   G.Sim.nextDay();
-  assert.equal(G.choosePlan(s, 'simple'), true);
-  assert.equal(G.menuPrice(s, 'grilled_fish'), 18);
-  assert.equal(G.menuPrice(s, 'steamed_bass'), 70);
+  assert.equal(s.lastCard, 'crew');
+  assert.equal(G.card(s), '');
+  assert.equal(G.Residents.wageBill(s), G.JOBS.waiter.wage);
 });
 
 test('鱼叉在圈外仍只追踪，留给玩家瞄准', () => {
@@ -932,4 +936,175 @@ test('鱼叉在圈外仍只追踪，留给玩家瞄准', () => {
   run(10, arrived);
   assert.equal(log.length, 0);
   assert.equal(G.Sim.tap(f.x, f.y), 'throw');
+});
+
+// ---------- 大鱼、馋猫、点名、渔火 ----------
+
+test('拉锯时世界停住：钟不走、点哪都不动', () => {
+  const s = start();
+  G.fish.length = 0;
+  const f = G.Fishing.add('crucian', G.player.x + 5, G.player.y, { big: true });
+  G.Fight.begin(f, {}, () => {});
+  const clock = s.clock;
+  G.Fight.hold = true;
+  run(0.5);
+  assert.equal(s.clock, clock);
+  assert.ok(G.Fight.cur.pull > 30);
+  assert.equal(G.Sim.tap(cx(27), cx(22)), 'none');
+  assert.equal(G.Sim.hold(cx(27), cx(22)), 'none');
+});
+
+test('睡觉时拉锯作废，世界不会卡住', () => {
+  const s = start();
+  G.Fight.begin(G.Fishing.add('crucian', 100, 100, { big: true }), {}, () => {});
+  G.Sim.sleep();
+  assert.equal(G.Fight.cur, null);
+  G.Sim.nextDay();
+  run(1);
+  assert.ok(s.clock > G.DAY_START);
+});
+
+test('点馋猫：弹出「赶走还是喂它」；住下以后点它是摸摸头', () => {
+  const s = start();
+  s.dishes.grilled_fish = 1;
+  s.clock = 13.6;
+  run(1);
+  const log = record('ui:open', 'cat:pet');
+  const c = G.Events.cat.actor;
+  assert.equal(G.Sim.tap(c.x, c.y - 6), 'cat');
+  assert.deepEqual(log[0].p, { panel: 'cat' });
+  G.Events.cat.state = 'home';
+  assert.equal(G.Sim.tap(c.x, c.y - 6), 'cat');
+  assert.equal(log[1].evt, 'cat:pet');
+});
+
+test('猫和客人叠在一起：没赶走之前先点到猫，住下以后先点到客人', () => {
+  const s = start();
+  s.dishes.grilled_fish = 3;
+  s.clock = 13.6;
+  run(1);
+  const cat = G.Events.cat;
+  G.Actor.place(cat.actor, 23, 13);
+  cat.state = 'wait';
+  const c = G.Restaurant.spawn('traveler');
+  Object.assign(c, { state: 'wait', order: 'grilled_fish', patience: 40, patienceMax: 40 });
+  c.actor.x = cat.actor.x - 6; c.actor.y = cat.actor.y;
+  assert.equal(G.Restaurant.pick(cat.actor.x, cat.actor.y - 6, true), c, '两个确实叠着');
+  const log = record('ui:open', 'cat:pet');
+  assert.equal(G.Sim.tap(cat.actor.x, cat.actor.y - 6), 'cat');
+  assert.deepEqual(log[0].p, { panel: 'cat' });
+  assert.equal(G.player.serve, null);
+  cat.state = 'home';
+  assert.equal(G.Sim.tap(cat.actor.x, cat.actor.y - 6), 'serve');
+  assert.equal(G.player.serve.customer, c);
+  assert.equal(log.length, 1, '没有去摸猫');
+});
+
+test('手指按下时点着的是馋猫，抬手时它已经得手：什么都不发生', () => {
+  const s = start();
+  assert.equal(G.Sim.touchCat(), 'none', '猫不在');
+  s.dishes.grilled_fish = 1;
+  s.clock = 13.6;
+  run(1);
+  G.Events.cat.state = 'leave';
+  const log = record('ui:open', 'cat:pet');
+  assert.equal(G.Sim.touchCat(), 'none');
+  assert.equal(log.length, 0);
+});
+
+test('点了点名的客人：走去灶台打开菜谱；菜好了再点就是送餐', () => {
+  const s = start();
+  s.stats.served = 5;
+  s.clock = 12;
+  const c = G.Restaurant.spawn('traveler');
+  run(60, () => c.state === 'wait');
+  assert.ok(c.wish);
+  const log = record('ui:open');
+  assert.equal(G.Sim.tap(c.actor.x, c.actor.y - 8), 'use');
+  run(20, () => log.length);
+  assert.equal(log[0].p.panel, 'cook');
+  s.dishes[c.wish] = 1;
+  run(0.1);
+  assert.equal(G.Sim.tap(c.actor.x, c.actor.y - 8), 'serve');
+});
+
+test('点亮渔火：没攒满点不亮；菜少先提醒一次；没开门会顺便开门', () => {
+  const s = start();
+  assert.equal(G.Sim.light(), false);
+  s.glow = 100;
+  const log = record('toast');
+  assert.equal(G.Sim.light(), false);
+  assert.equal(log.length, 1);
+  assert.equal(s.glow, 100);
+  assert.equal(G.Sim.light(), true);
+  assert.equal(s.open, true);
+  assert.equal(G.Glow.active(), true);
+  run(23);
+  assert.equal(G.Glow.active(), false);
+});
+
+test('快腿快两成，渔火时刻再快五成', () => {
+  const s = start();
+  const time = () => { placeAt({ x: 20, y: 24 }); G.Sim.tap(cx(34), cx(23)); return run(20, arrived); };
+  const plain = time();
+  s.perks.swift = 1;
+  const swift = time();
+  assert.ok(Math.abs(plain / swift - 1.2) < 0.05, `${plain} / ${swift}`);
+  s.glow = 100;
+  s.dishes.grilled_fish = 9;
+  G.Sim.light();
+  assert.ok(Math.abs(plain / time() - 1.8) < 0.1);
+});
+
+test('双手端菜：点一位，顺手把另一位的也端过去', () => {
+  const s = start();
+  s.perks.tray = 1;
+  s.dishes.grilled_fish = 2;
+  const a = G.Restaurant.spawn('traveler'), b = G.Restaurant.spawn('traveler');
+  run(60, () => a.state === 'wait' && b.state === 'wait');
+  G.Sim.order(a);
+  const pick = record('serve:pickup');
+  run(30, () => a.state !== 'wait' && b.state !== 'wait');
+  assert.equal(pick.length, 1);
+  assert.deepEqual([a.state, b.state], ['eat', 'eat']);
+});
+
+test('日结带上评级、奖金、最大的鱼、最高连击和熟客的心事', () => {
+  const s = start();
+  Object.assign(s.stats, { servedToday: 20, earnedToday: 400 });
+  Object.assign(s.daily, { perfect: 5, combo: 9, big: { sp: 'carp', cm: 60 } });
+  s.regulars['渔夫阿舟'] = 2;
+  const before = s.coins;
+  const sum = G.Sim.sleep();
+  assert.equal(sum.grade, 'S');
+  assert.equal(sum.bonus, 60);
+  assert.equal(s.coins, before + 60);
+  assert.equal(sum.coins, s.coins);
+  assert.deepEqual([sum.perfect, sum.combo, sum.big], [5, 9, { sp: 'carp', cm: 60 }]);
+  assert.equal(sum.story.title, '一锅粥');
+  assert.equal(s.known.shrimp_congee, 1);
+});
+
+test('好斧头每处多 2 份，丰收日翻倍；菜园也翻倍', () => {
+  const s = start({ garden: 1 });
+  const chop = (i) => { let r; for (let k = 0; k < 3; k++) r = G.Building.hitNode(s, G.map, 'tree', i); return r.amount; };
+  assert.equal(chop(0), 3);
+  s.perks.axe = 1;
+  assert.equal(chop(1), 5);
+  s.daily.plan = 'harvest';
+  assert.equal(chop(2), 10);
+  s.garden.ripe = true;
+  assert.equal(G.Building.harvestGarden(s), G.BUILDINGS.garden.yield[1] * 2);
+});
+
+test('老主顾：货郎半价，木头石头多卖一倍', () => {
+  const s = start();
+  s.coins = 100;
+  assert.equal(G.Building.price(s, 'spice'), 8);
+  assert.equal(G.Building.shopLeft(s, 'wood'), 40);
+  s.perks.bargain = 1;
+  assert.equal(G.Building.price(s, 'spice'), 4);
+  assert.equal(G.Building.shopLeft(s, 'wood'), 80);
+  assert.equal(G.Building.shopBuy(s, 'spice', 3), 3);
+  assert.equal(s.coins, 88);
 });

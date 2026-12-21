@@ -1,6 +1,6 @@
 # 《渔火小馆》玩法加深 实现计划
 
-> 规格：`docs/superpowers/specs/2026-12-21-play-depth-design.md`。计划与执行在同一会话内进行，内联执行；代码以仓库为准，这里锁定接口、顺序和验收点。
+> 规格：`docs/superpowers/specs/2026-12-21-play-depth-design.md`。计划与执行在同一会话内进行，内联执行；代码以仓库为准，这里锁定接口、顺序和验收点。已全部完成；实测后调整过的数值写在规格里。
 
 **目标：** 让前 15 分钟大半时间有事做，之后每天都不一样。
 
@@ -15,7 +15,7 @@
 - 每个逻辑模块先写测试、看它失败，再写实现。
 - 规则里的随机一律走 `G.random()`；画面粒子才用 `Math.random()`。
 - 时间自己走会改动的状态只许是 `clock`、`flags`、`daily.fired`，否则空白档判定会坏。
-- 加载顺序：core, data, state, **perks, cards, glow**, map, pathfind, actor, **fight**, fishing, **wok**, cooking, **lab, evening**, restaurant, building, residents, quests, **events**, sim, art/*, render, input, ui, **arcade**, panels, cloudsync, save, audio, main。`tests/helpers.js` 的 `ORDER` 同步。
+- 加载顺序：core, data, state, **perks, cards, glow**, map, pathfind, actor, **fight**, fishing, **wok**, cooking, **lab, evening**, restaurant, building, residents, quests, **events**, sim, art/*, render, input, ui, panels, **arcade**, cloudsync, save, audio, main。`tests/helpers.js` 的 `ORDER` 同步。
 
 ## 接口
 

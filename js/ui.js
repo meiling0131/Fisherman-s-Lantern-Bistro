@@ -12,6 +12,7 @@
   let acc = 0;
   let titleNode = null;
   const live = {};          // 正在显示的提示：文字 -> 节点
+  const RUN_BEACH = { x: 19, y: 29 };       // 海边来鱼汛时，站在这儿够得着
 
   /** 一段 HTML 变成一个节点。 */
   U.node = (html) => {
@@ -21,6 +22,9 @@
   };
   /** 转义后再放进模板。 */
   U.esc = (v) => String(v).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+  /** 一段话按标点切成小截，放不下时只在标点后面换行。 */
+  U.phrases = (t) => U.esc(t).replace(/[^，。！？：；]+[，。！？：；]*/g, '<i class="ph">$&</i>');
 
   U.starsHtml = (n, cls) => {
     let out = '';
@@ -44,6 +48,9 @@
       </div>
       <div class="mission"><button class="quest none">${ico('scroll')}<span class="q-text"></span><span class="q-prog"></span></button>
         <button class="route" hidden></button></div>
+      <div class="evs">${['glow', 'run', 'wish'].map((k) => `<button class="ev ${k}" data-ev="${k}" hidden><img class="ico" alt="" draggable="false"><span></span><b></b><i></i></button>`).join('')}</div>
+      <button class="lamp" aria-label="点亮渔火" hidden><span class="combo" hidden><b></b><i></i></span>
+        <span class="lamp-art"><img src="${url('lampOff')}" alt="" draggable="false"><img class="lit" src="${url('lampOn')}" alt="" draggable="false"></span><em></em></button>
       <button class="service" hidden></button>
       <div class="toasts" aria-live="polite"></div>
       <div class="bottom">
@@ -67,11 +74,17 @@
     U.basket = () => el.fishChip.getBoundingClientRect();
     el.route.onclick = () => { G.Sim.navigate(U.target); sync(); };
     el.service.onclick = () => {
-      if (el.service.dataset.action === 'cancel') G.Sim.cancel();
-      else if (G.Restaurant.waiting().length) G.Sim.order(G.Restaurant.waiting()[0]);
-      else if (!G.state.perk && G.state.stats.served) G.Panels.open('perk');
+      const a = el.service.dataset.action, waiting = G.Restaurant.waiting();
+      if (a === 'cancel') G.Sim.cancel();
+      else if (a === 'serve') { if (waiting.length) G.Sim.order(waiting[0]); }
+      else if (a) G.Panels.open(a);
       sync();
     };
+    for (const node of hud.querySelectorAll('.ev')) el['ev-' + node.dataset.ev] = { node, img: node.querySelector('img'), text: node.querySelector('span'), n: node.querySelector('b'), bar: node.querySelector('i') };
+    q('.evs').addEventListener('click', (e) => { const b = e.target.closest('.ev'); if (b) { tick(); onEvent(b.dataset.ev); } });
+    el.lamp = q('.lamp'); el.lampLit = q('.lamp .lit'); el.lampText = q('.lamp em');
+    el.combo = q('.combo'); el.comboN = q('.combo b'); el.comboBar = q('.combo i');
+    el.lamp.addEventListener('click', onLamp);
     el.toasts = q('.toasts');
     el.open = q('.btn.open'); el.openIco = q('.btn.open img'); el.openLabel = q('.btn.open span');
     el.buildDot = q('.btn.build .dot');
@@ -89,6 +102,26 @@
       else G.Panels.open(a);
     });
   }
+
+  function onLamp() {
+    const s = G.state;
+    if (G.Glow.active()) U.toast('渔火正亮着，快上菜，菜价翻倍', 'good');
+    else if (s.glow < 100) U.toast(`渔火攒到 ${s.glow}%。上菜、掌勺、抓大鱼都能添火`);
+    else G.Sim.light();
+    sync();
+  }
+  /** 点顶上的横幅：去该去的地方。 */
+  function onEvent(kind) {
+    const run = G.Events.run, w = asking();
+    if (kind === 'glow') U.toast('渔火时刻：菜价翻倍，客人不会等急');
+    else if (kind === 'run' && run) {
+      const at = run.kind === 'sea' ? RUN_BEACH : G.map.spots.fisherRiver[1];
+      G.Sim.navigate({ x: at.x * G.TILE + 8, y: at.y * G.TILE + 8 });
+    } else if (kind === 'wish' && w) G.Sim.order(w);
+    sync();
+  }
+  /** 点了名、菜还没做出来的客人，最急的那位。 */
+  const asking = () => G.customers.filter((c) => c.wish && c.state === 'wait' && !c.order).sort((a, b) => a.patience - b.patience)[0];
 
   function onQuest() {
     if (!G.Quests) return;
@@ -110,6 +143,38 @@
     node.classList.remove('bump');
     void node.offsetWidth;
     node.classList.add('bump');
+  }
+
+  /** 顶上的一条横幅。data: { icon, text, n, frac }，没有就收起来。 */
+  function banner(kind, data) {
+    const b = el['ev-' + kind];
+    set('ev:' + kind, !!data, (v) => { b.node.hidden = !v; });
+    if (!data) return;
+    set('evi:' + kind, data.icon, (v) => { b.img.src = url(v); });
+    set('evt:' + kind, data.text, (v) => { b.text.textContent = v; });
+    set('evn:' + kind, data.n, (v) => { b.n.textContent = v; });
+    b.bar.style.width = Math.round(100 * G.clamp(data.frac, 0, 1)) + '%';
+  }
+
+  function syncEvents(s) {
+    const L = G.Glow, run = G.Events.run, w = asking();
+    banner('glow', L.active() && { icon: 'open', text: '渔火时刻，菜价翻倍', n: '+' + L.result.earned, frac: L.left / L.dur });
+    banner('run', run && { icon: 'wave', text: run.kind === 'sea' ? '海边来鱼汛了，快去' : '河里来鱼汛了，快去', n: run.streak > 1 ? `连抓 ${run.streak}` : `${run.caught} 条`, frac: 1 - run.t / run.dur });
+    let lack = '';
+    if (w) {
+      const needs = G.RECIPES[w.wish].needs, it = Object.keys(needs).find((k) => (s.inv[k] || 0) < needs[k]);
+      lack = it ? '缺' + G.ITEMS[it].name : '去做';
+    }
+    banner('wish', w && { icon: w.wish, text: `点名要${G.RECIPES[w.wish].name}`, n: lack, frac: w.patience / w.patienceMax });
+
+    const lit = L.active(), pct = lit ? Math.round((100 * L.left) / L.dur) : s.glow;
+    set('lamp', s.stats.served > 0 || s.glow > 0, (v) => { el.lamp.hidden = !v; });
+    // 灯笼罩子只占图的中间一段，按这一段来露
+    set('lampFill', pct, (v) => { el.lampLit.style.clipPath = `inset(${v >= 100 ? 0 : v <= 0 ? 100 : 76 - 62 * v / 100}% 0 0 0)`; });
+    set('lampState', lit ? 'on' : s.glow >= 100 ? 'full' : '', (v) => { el.lamp.className = 'lamp ' + v; });
+    set('lampText', lit ? Math.ceil(L.left) + ' 秒' : s.glow >= 100 ? '点亮' : '', (v) => { el.lampText.textContent = v; });
+    set('combo', L.combo > 1 ? L.combo : 0, (v, first) => { el.combo.hidden = !v; el.comboN.textContent = '连上 ' + v; if (v) bump(el.combo, first); });
+    if (L.combo > 1) el.comboBar.style.width = Math.round((100 * L.comboT) / L.WINDOW) + '%';
   }
 
   function sync() {
@@ -150,14 +215,16 @@
       const verb = target.fish && G.tool(s).hand ? '抓' : target.label === '前往' ? '' : '去';
       set('route', `${arrow} ${verb}${target.label} ${n}格`, v => { el.route.textContent = v; });
     }
+    syncEvents(s);
     const waiting = G.Restaurant.waiting().length;
-    const action = p.serve ? `送餐中 · ${p.serve.customer.table + 1} 桌${p.orders.length ? '  排队 ' + p.orders.length : ''}${p.afterServe ? '  → 互动' : ''}  × 取消`
-      : waiting ? `有 ${waiting} 桌等菜 · 去送餐`
-      : !s.perk && s.stats.served ? '首单礼物 · 选一项升级' : '';
-    set('service', action, v => {
-      el.service.hidden = !v;
-      el.service.textContent = v;
-      el.service.dataset.action = p.serve ? 'cancel' : 'start';
+    const [act, label] = p.serve ? ['cancel', `${p.afterServe ? '送' : '送餐中 ·'} ${p.serve.customer.table + 1} 桌${p.orders.length ? '  排队 ' + p.orders.length : ''}${p.afterServe ? '  → 互动' : ''}  × 取消`]
+      : waiting ? ['serve', `有 ${waiting} 桌等菜 · 去送餐`]
+      : G.Cards.offer(s).length ? ['cards', '今天还没抽签 · 抽一根']
+      : G.Perks.pending(s) ? ['perk', '有锦囊可抽 · 三选一'] : ['', ''];
+    set('service', act + label, () => {
+      el.service.hidden = !act;
+      el.service.textContent = label;
+      el.service.dataset.action = act;
     });
     const key = q ? `${q.def.id}:${Math.min(q.cur, q.goal)}:${q.done}` : 'none';
     set('quest', key, () => {
@@ -170,9 +237,26 @@
     });
   }
 
+  // ---------- 自己弹出来的：早上的签、够数的锦囊 ----------
+  const QUIET = 0.7;                        // 手上没事这么久才弹（秒）
+  let quiet = 0, seen = null, asked = { day: 0, draws: -1 };
+  /** 忙着的时候先等等；弹过一次、玩家关掉了，就不再追着弹（按钮还留着）。 */
+  function nudge(dt) {
+    const s = G.state, p = G.player;
+    if (seen !== s) { seen = s; asked = { day: 0, draws: -1 }; }
+    const busy = G.Panels.isOpen() || titleNode || G.Sim.dayOver || G.Fight.cur || G.Glow.active() || G.Events.run
+      || p.serve || p.intent || p.queued || G.spears.length || G.Input.busy();
+    quiet = busy ? 0 : quiet + dt;
+    if (quiet < QUIET) return;
+    if (asked.day !== s.day && G.Cards.offer(s).length) { asked.day = s.day; G.Panels.open('cards'); }
+    else if (asked.draws !== s.draws && G.Perks.pending(s)) { asked.draws = s.draws; G.Panels.open('perk'); }
+  }
+
   U.refresh = () => { cache = {}; sync(); };
   U.update = (dt) => {
+    G.Arcade.update(dt);
     G.Panels.tick();
+    nudge(dt);
     acc += dt;
     if (acc < 0.2) return;
     acc = 0;
@@ -203,7 +287,7 @@
     if (titleNode) titleNode.remove();
     titleNode = U.node(`
       <div class="title-page">
-        <img class="lamp" src="${url('open')}" alt="">
+        <img class="sign" src="${url('open')}" alt="">
         <h1>渔火小馆</h1>
         <p class="tag">抓鱼 · 做菜 · 开店 · 盖房子</p>
         <div class="menu">
@@ -241,12 +325,36 @@
   /** 关掉标题页进入游戏（读取云端进度后用）。 */
   U.enter = () => { if (titleNode) hideTitle(); };
 
+  /** 新鲜事：都用提示条说一声，头一回说得细一点。 */
+  function news() {
+    const on = G.bus.on, name = (id) => G.RECIPES[id].name;
+    const told = {};
+    /** 这次打开游戏以来头一回，说 long；之后说 short（没有就不说）。 */
+    const tell = (key, long, short, kind) => { const text = told[key] ? short : long; told[key] = 1; if (text) U.toast(text, kind); };
+    on('perk:chosen', (e) => U.toast(`得到锦囊「${G.PERKS[e.id].name}」：${G.PERKS[e.id].desc}`, 'good'));
+    on('card:chosen', (e) => U.toast(`今天是「${G.CARDS[e.id].name}」：${G.CARDS[e.id].desc}`, 'good'));
+    on('run:start', (e) => { U.toast(e.kind === 'sea' ? '海边来鱼汛了！快去抓' : '河里来鱼汛了！快去抓', 'good'); sync(); });
+    on('run:end', (e) => U.toast(e.caught ? `鱼汛过去了，抓到 ${e.caught} 条${e.best > 1 ? `，最多连抓 ${e.best} 条` : ''}` : '鱼汛过去了，下回早点去', e.caught ? 'good' : ''));
+    on('glow:full', () => { tell('glow', '灯笼攒满了！点它一下，菜价翻倍，客人涌进来', '灯笼满了，挑个好时候点亮', 'good'); sync(); });
+    on('glow:on', sync);
+    on('glow:off', (r) => { U.toast(r.served ? `渔火时刻：上了 ${r.served} 单，进账 ${r.earned} 金币` : '渔火熄了', r.served ? 'good' : ''); sync(); });
+    on('wish:new', (e) => { tell('wish', `有客人点名要「${name(e.id)}」，做好端过去付双倍`, `又有人点名：${name(e.id)}`, 'good'); sync(); });
+    on('cat:come', () => tell('cat', '一只馋猫溜过来了，点它一下', '馋猫又来了'));
+    on('cat:steal', (e) => U.toast(`馋猫叼走了一份${name(e.id)}`, 'warn'));
+    on('cat:home', () => U.toast('馋猫住下了，以后每天早上叼两条鱼来', 'good'));
+    on('cat:gift', (e) => { if (e.n) U.toast(`猫叼来 ${e.n} 条${G.ITEMS[e.sp].name}`, 'good'); });
+    on('tour:come', () => U.toast('旅行团到了，一队客人正往店里走', 'good'));
+    on('fight:end', (e) => { if (!e.win) tell('tug', '大鱼跑了。它发力时要松手，等它消停了再拉', ''); });
+    on('customer:served', sync);
+  }
+
   // ---------- 启动 ----------
   U.init = (opts) => {
     hud = document.getElementById('hud');
     layer = document.getElementById('layer');
     build();
     G.Panels.init(layer);
+    G.Arcade.init();
 
     G.bus.on('toast', (e) => U.toast(e.text, e.kind));
     G.bus.on('ui:open', (e) => G.Panels.open(e.panel, e));
@@ -257,14 +365,12 @@
       U.refresh();
     });
     G.bus.on('customer:ordered', sync);
-    G.bus.on('coins', e => {
-      if (G.state.stats.served === 1 && !G.Sim.dayOver) U.toast('首单完成！可领取免费升级', 'good');
-    });
     G.bus.on('quest:done', () => { U.toast('任务完成！点上面的任务条领奖', 'good'); U.refresh(); });
     G.bus.on('build:done', (e) => {
       U.toast(`${G.buildingName(e.id)}${e.level > 1 ? `升到 ${e.level} 级了` : '建好了'}`, 'good');
       U.refresh();
     });
+    news();
     G.bus.on('resident:new', (e) => {
       U.toast(`${e.resident.name}搬进了${G.buildingName(e.resident.house)}`, 'good');
       U.refresh();

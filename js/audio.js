@@ -85,6 +85,7 @@
 
   // 音高（Hz）
   const C5 = 523, D5 = 587, E5 = 659, G5 = 784, A5 = 880, C6 = 1047, D6 = 1175, E6 = 1319, G6 = 1568;
+  const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];      // 五声音阶（半音）
 
   const SFX = {
     tap: () => tone('square', 700, 700, 0.035, 0.04),
@@ -113,17 +114,46 @@
     morning: () => run([C5, E5, G5, E5, C6], 'triangle', 0.11, 0.24, 0.13),
     warn: () => { tone('triangle', 330, 300, 0.1, 0.12); tone('triangle', 300, 260, 0.14, 0.12, 0.1); },
     hello: () => { tone('triangle', E5, A5, 0.09, 0.1); },
+    // 掌勺：偏了、不错、正好；出锅：糊了点、不错、完美
+    hit0: () => { noise(0.1, 0.2, 300, 1); tone('triangle', 200, 140, 0.14, 0.1); },
+    hit1: () => { tone('triangle', G5, G5, 0.1, 0.13); noise(0.16, 0.12, 1500, 0.8); },
+    hit2: () => { tone('square', C6, C6, 0.05, 0.07); tone('square', G6, G6, 0.13, 0.07, 0.05); noise(0.2, 0.14, 1700, 0.8); },
+    burnt: () => { tone('sawtooth', 220, 130, 0.28, 0.05); noise(0.3, 0.1, 900, 0.8); },
+    good: () => run([E5, G5, C6], 'triangle', 0.08, 0.22, 0.13),
+    perfect: () => { run([C5, E5, G5, C6, E6], 'square', 0.07, 0.12, 0.09); tone('triangle', G6, G6, 0.45, 0.13, 0.37); },
+    // 连上：一单比一单高一个音
+    combo: (n) => { const f = C5 * Math.pow(2, SCALE[Math.min(SCALE.length - 1, Math.max(0, (n || 2) - 2))] / 12); tone('triangle', f, f, 0.12, 0.13); tone('sine', f * 2, f * 2, 0.16, 0.05, 0.03); },
+    // 渔火
+    glowFull: () => { run([G5, C6, E6], 'triangle', 0.1, 0.45, 0.14); tone('sine', G6, G6, 0.6, 0.06, 0.3); },
+    glowOn: () => { tone('sine', 262, 523, 0.6, 0.14); run([C5, E5, G5, C6, E6, G6], 'triangle', 0.07, 0.5, 0.11); noise(0.7, 0.08, 3000, 0.6); },
+    glowOff: () => run([E5, C5, G5 / 2], 'triangle', 0.12, 0.4, 0.1),
+    // 鱼汛、大鱼
+    horn: () => { tone('sawtooth', 294, 294, 0.26, 0.1); tone('sawtooth', 392, 392, 0.55, 0.1, 0.25); noise(0.8, 0.14, 700, 0.6, 0.1); },
+    strain: () => { tone('sawtooth', 120, 200, 0.32, 0.07); noise(0.28, 0.16, 600, 0.8); },
+    reel: (t) => tone('square', 420 + (t || 0) * 6, 420 + (t || 0) * 6, 0.03, 0.03),
+    snap: () => { noise(0.1, 0.3, 2400, 1); tone('triangle', 520, 110, 0.3, 0.12); },
+    big: () => { noise(0.35, 0.26, 700, 0.7); run([G5, C6, E6, G6], 'square', 0.08, 0.14, 0.07); tone('triangle', G6, G6, 0.5, 0.1, 0.34); },
+    // 馋猫
+    meow: () => { tone('triangle', 620, 920, 0.12, 0.12); tone('triangle', 920, 520, 0.26, 0.12, 0.12); },
+    hiss: () => noise(0.32, 0.13, 5200, 0.8, 0, 'highpass'),
+    purr: () => { for (let i = 0; i < 7; i++) noise(0.05, 0.4, 150, 1, i * 0.07, 'lowpass'); },
+    // 抽牌、盖章、试菜、点名
+    deal: () => { for (let i = 0; i < 3; i++) noise(0.06, 0.2, 2400, 1.2, i * 0.08); },
+    stamp: () => { noise(0.09, 0.45, 240, 1, 0.32); tone('square', 140, 90, 0.1, 0.1, 0.32); },
+    found: () => { run([C5, G5, C6, E6], 'triangle', 0.1, 0.32, 0.14); tone('sine', G6, G6, 0.5, 0.07, 0.42); },
+    bubble: () => { tone('sine', 300, 520, 0.08, 0.13); tone('sine', 260, 440, 0.09, 0.13, 0.11); },
+    wish: () => { tone('sine', D6, D6, 0.18, 0.1); tone('sine', G6, G6, 0.32, 0.08, 0.1); },
   };
 
-  /** 播一个音效。vol 是这一次的音量倍率（默认 1）。 */
-  A.play = (name, vol) => {
+  /** 播一个音效。vol 是这一次的音量倍率（默认 1），arg 交给会变调的那几个。 */
+  A.play = (name, vol, arg) => {
     if (!ctx || ctx.state !== 'running' || !SFX[name] || !soundOn()) return;
     try {
       const now = ctx.currentTime;
       if (last[name] != null && now - last[name] < GAP) return;
       last[name] = now;
       k = vol == null ? 1 : vol;
-      SFX[name]();
+      SFX[name](arg);
     } catch (e) { /* 出不了声就算了 */ }
   };
 
@@ -132,6 +162,11 @@
     const p = G.player;
     if (!p || x == null) return 1;
     return G.dist(p.x, p.y, x, y) > FAR ? 0.35 : 1;
+  }
+
+  /** 手机震一下（设置里能关，不支持的设备没反应）。 */
+  function buzz(pattern) {
+    try { if (G.state.settings.haptics && navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* 忽略 */ }
   }
 
   A.init = () => {
@@ -148,8 +183,8 @@
 
     bus.on('strike', (e) => play(e.hand ? 'grab' : 'throw'));
     bus.on('splash', (e) => { if (!e.hand) play(e.water ? 'splash' : 'thud', 0.8); });
-    bus.on('fish:caught', e => play(G.FISH[e.sp].tier === 3 ? 'fanfare' : 'catch'));
-    bus.on('fish:escaped', () => play('miss'));
+    bus.on('fish:caught', (e) => play(e.big ? 'big' : G.FISH[e.sp].tier === 3 ? 'fanfare' : 'catch'));
+    bus.on('fish:escaped', (e) => play(e.big ? 'snap' : 'miss'));
     bus.on('fish:toobig', () => play('miss'));
     bus.on('coins', (e) => play('coin', at(e.x, e.y)));
     bus.on('stove:queued', () => play('sizzle', at(G.map.restaurant.stoveStand.x * G.TILE, G.map.restaurant.stoveStand.y * G.TILE)));
@@ -170,7 +205,30 @@
       if (e.reason === 'angry' || e.reason === 'nothing' || e.reason === 'noSeat') play('grumble', at(e.customer.actor.x, e.customer.actor.y));
     });
     bus.on('open:changed', (e) => play(e && e.open ? 'open' : 'close'));
-    bus.on('day:end', () => play('night'));
+    bus.on('day:end', (e) => { play('night'); if (e.grade) play('stamp'); });
+    bus.on('wok:hit', (e) => play('hit' + e.mark));
+    bus.on('wok:hiss', (e) => play('sizzle', e.hot ? 0.9 : 0.45));
+    bus.on('wok:done', (e) => play(['burnt', 'good', 'perfect'][e.grade]));
+    bus.on('combo', (e) => play('combo', 1, e.n));
+    bus.on('glow:full', () => play('glowFull'));
+    bus.on('glow:on', () => play('glowOn'));
+    bus.on('glow:off', () => play('glowOff'));
+    bus.on('run:start', () => play('horn'));
+    bus.on('run:bonus', () => play('reward'));
+    bus.on('run:end', (e) => { if (e.caught) play('chime'); });
+    bus.on('tour:come', () => play('horn', 0.7));
+    bus.on('fight:start', () => play('splash'));
+    bus.on('fight:phase', (e) => { if (e.phase === 'surge') { play('strain'); buzz([30, 40, 30]); } });
+    bus.on('fight:reel', (e) => play('reel', 1, e.tension));
+    bus.on('cat:come', () => play('meow', 0.6));
+    bus.on('cat:wait', () => play('meow'));
+    bus.on('cat:steal', () => play('hiss'));
+    bus.on('cat:shoo', () => play('hiss'));
+    for (const evt of ['cat:fed', 'cat:home', 'cat:pet']) bus.on(evt, () => play('purr'));
+    bus.on('perk:chosen', () => play('reward'));
+    bus.on('card:chosen', () => play('reward'));
+    bus.on('lab:test', (e) => play(e.fresh ? 'found' : e.ok ? 'good' : 'bubble'));
+    bus.on('wish:new', () => play('wish'));
     bus.on('day:start', () => play('morning'));
     bus.on('toast', (e) => { if (e && e.kind === 'warn') play('warn', 0.8); });
   };

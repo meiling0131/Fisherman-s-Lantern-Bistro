@@ -1,4 +1,4 @@
-// 灶台：排队、灶眼并行、做好上出餐台。不依赖 DOM。
+// 灶台：亲手掌勺立刻出锅；小火慢煮排队、灶眼并行、做好上出餐台。不依赖 DOM。
 // state.stove = { queue: [菜谱 id…], slots: [null | { id, t, dur }…] }
 (function (G) {
   'use strict';
@@ -7,8 +7,11 @@
 
   const busy = (s) => s.stove.slots.reduce((n, x) => n + (x ? 1 : 0), 0);
 
-  /** 灶台等级够不够做这道菜。 */
-  C.unlocked = (s, id) => G.RECIPES[id].tier <= G.stoveDef(s).tier;
+  /** 会不会做这道菜：灶台等级够，隐藏菜还得学会。 */
+  C.unlocked = (s, id) => {
+    const r = G.RECIPES[id];
+    return !r.odd && r.tier <= G.stoveDef(s).tier && (!r.hidden || !!s.known[id]);
+  };
 
   /** 排队加上正在做的份数。 */
   C.pending = (s) => s.stove.queue.length + busy(s);
@@ -19,13 +22,52 @@
     return true;
   };
 
-  /** 现在最多还能下几份：受材料、灶台等级和队列上限约束。 */
-  C.maxCookable = (s, id) => {
+  /** 手上的材料够做几份（不超过 limit）。 */
+  function afford(s, id, limit) {
     const r = G.RECIPES[id];
     if (!r || !C.unlocked(s, id)) return 0;
-    let n = G.STOVE_QUEUE_MAX - C.pending(s);
+    let n = limit;
     for (const item of Object.keys(r.needs)) n = Math.min(n, Math.floor((s.inv[item] || 0) / r.needs[item]));
     return Math.max(0, n);
+  }
+  /** 小火慢煮现在最多还能下几份：受材料、灶台等级和队列上限约束。 */
+  C.maxCookable = (s, id) => afford(s, id, G.STOVE_QUEUE_MAX - C.pending(s));
+
+  /** 亲手掌勺，一锅最多几份。 */
+  C.batch = (s) => G.WOK_BATCH[s.buildings.stove] + (G.has(s, 'ember') ? 2 : 0);
+  C.wokMax = (s, id) => afford(s, id, C.batch(s));
+  /** 这一锅的判定有多宽松。 */
+  C.wokOpts = (s) => ({
+    easy: !s.stats.cookedTotal,
+    wide: 1 + (G.has(s, 'hands') ? 0.5 : 0) + (G.card(s) === 'steady' ? 0.5 : 0),
+  });
+
+  /** 从 k 份里算出几份用的是当天的鲜鱼。 */
+  function freshOf(s, id, k) {
+    const needs = G.RECIPES[id].needs;
+    const fish = Object.keys(needs).filter((it) => G.ITEMS[it].kind === 'fish');
+    return Math.min(k, ...fish.map((it) => Math.floor((s.daily.fresh[it] || 0) / needs[it])));
+  }
+  const addTo = (o, id, n) => { if (n > 0) o[id] = (o[id] || 0) + n; };
+
+  /**
+   * 掌勺出锅：扣材料，n 份菜立刻上出餐台。grade 是掌勺的成色（0 糊了点，1 不错，2 完美）。
+   * 返回 { n, extra 白得的份数, grade }；做不了返回 null。
+   */
+  C.wok = (s, id, n, grade) => {
+    const k = Math.min(n, C.wokMax(s, id));
+    if (k <= 0) return null;
+    const fresh = freshOf(s, id, k);
+    G.takeItems(s, G.RECIPES[id].needs, k);
+    const extra = G.has(s, 'double') && G.chance(0.3) ? 1 : 0;
+    addTo(s.dishes, id, k + extra);
+    addTo(s.daily.premium, id, fresh);
+    s.stats.cookedTotal += k;
+    s.stats.cooked[id] = (s.stats.cooked[id] || 0) + k;
+    if (grade === 2) { addTo(s.fine, id, k + extra); s.daily.perfect++; }
+    if (grade) G.Glow.add(s, grade === 2 ? 4 : 2);
+    G.bus.emit('wok:done', { id, n: k, extra, grade });
+    return { n: k, extra, grade };
   };
 
   /** 把排队的菜放上空着的灶眼。 */
@@ -38,20 +80,18 @@
     for (let i = 0; i < def.slots && st.queue.length; i++) {
       if (st.slots[i]) continue;
       const id = st.queue.shift();
-      st.slots[i] = { id, freshDay: st.freshDays.shift(), t: 0, dur: G.RECIPES[id].time / def.speed };
+      st.slots[i] = { id, freshDay: st.freshDays.shift(), t: 0, dur: G.RECIPES[id].time / (def.speed * (G.has(s, 'ember') ? 1.25 : 1)) };
     }
   }
 
-  /** 下单 n 份：立即扣材料，空着的灶眼马上上菜，返回实际下单的份数。 */
+  /** 小火慢煮 n 份：立即扣材料，空着的灶眼马上上菜，返回实际下单的份数。 */
   C.enqueue = (s, id, n) => {
     const k = Math.min(n, C.maxCookable(s, id));
     if (k <= 0) return 0;
     load(s);
-    const needs = G.RECIPES[id].needs;
-    const fish = Object.keys(needs).filter(it => G.ITEMS[it].kind === 'fish');
-    const fresh = Math.min(k, ...fish.map(it => Math.floor((s.daily.fresh[it] || 0) / needs[it])));
+    const fresh = freshOf(s, id, k);
     for (let i = 0; i < k; i++) s.stove.freshDays.push(i < fresh ? s.day : 0);
-    G.takeItems(s, needs, k);
+    G.takeItems(s, G.RECIPES[id].needs, k);
     for (let i = 0; i < k; i++) s.stove.queue.push(id);
     load(s);
     G.bus.emit('stove:queued', { id, n: k });

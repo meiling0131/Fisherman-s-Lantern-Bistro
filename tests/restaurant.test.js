@@ -36,6 +36,8 @@ function helper() {
   const p = G.map.restaurant.pickup[0];
   return G.Actor.create('worker', p.x * T + 8, (p.y + 2) * T + 8);
 }
+/** 自己动手（只有自己上的菜才涨连击）。 */
+function me() { return Object.assign(helper(), { kind: 'player' }); }
 /** 让帮手把菜端给客人，返回结果。 */
 function serveWith(actor, c, limit) {
   assert.equal(G.Restaurant.startServe(actor, c), true);
@@ -84,29 +86,80 @@ test('收入含小馆加成，小费随剩余耐心', () => {
 test('客流：饭点更多，口碑、小馆等级、灯塔都会带来客人', () => {
   const s = start();
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
-  near(R().arrivalRate(s, 12), 4 * 0.8);
-  near(R().arrivalRate(s, 9), 1.5 * 0.8);
-  near(R().arrivalRate(s, 18), 4.5 * 0.8);
-  near(R().arrivalRate(s, 22), 2 * 0.8);
+  s.dishes.grilled_fish = 1;
+  near(R().arrivalRate(s, 12), 7 * 0.8);
+  near(R().arrivalRate(s, 9), 4.5 * 0.8);
+  near(R().arrivalRate(s, 18), 7.5 * 0.8);
+  near(R().arrivalRate(s, 22), 4.5 * 0.8);
   s.rep = 80;
-  near(R().arrivalRate(s, 12), 4 * 1.3);
+  near(R().arrivalRate(s, 12), 7 * 1.3);
   s.buildings.restaurant = 4;
-  near(R().arrivalRate(s, 12), 4 * 2.5 * 1.3);
+  near(R().arrivalRate(s, 12), 7 * 2.5 * 1.3);
   s.buildings.pier = 3;
-  near(R().arrivalRate(s, 12), 4 * 2.5 * 1.3 * 1.3);
+  near(R().arrivalRate(s, 12), 7 * 2.5 * 1.3 * 1.3);
+  s.daily.plan = 'night';
+  near(R().arrivalRate(s, 12), 7 * 2.5 * 1.3 * 1.3);
+  near(R().arrivalRate(s, 18), 7.5 * 2.5 * 1.3 * 1.3 * 1.7);
+});
+
+test('出餐台空着，客人少来；每多一种菜客人多一成，最多五成', () => {
+  const s = start();
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
+  near(R().appeal(s), 0.3);
+  s.inv.crucian = 1;
+  G.Cooking.enqueue(s, 'grilled_fish', 1);
+  near(R().appeal(s), 1);
+  s.dishes.grilled_fish = 4;
+  near(R().appeal(s), 1);
+  s.dishes.clam_soup = 1; s.dishes.salt_shrimp = 1;
+  near(R().appeal(s), 1.2);
+  for (const id of G.RECIPE_ORDER) s.dishes[id] = 1;
+  near(R().appeal(s), 1.5);
 });
 
 test('打烊时没有新客人，营业时按客流来', () => {
   const s = start();
   s.clock = 12;
   const log = record('customer:arrive');
+  s.dishes.grilled_fish = 99;
   run(66);                                                     // 两个游戏小时
   assert.equal(log.length, 0);
   assert.equal(G.customers.length, 0);
   R().setOpen(s, true);
   assert.equal(s.open, true);
   run(66);
-  assert.ok(log.length >= 2 && log.length <= 14, `来了 ${log.length} 位`);
+  assert.ok(log.length >= 4 && log.length <= 20, `来了 ${log.length} 位`);
+});
+
+test('头一天上午：有菜、店里没人，门口马上来人；没菜或过了中午就按客流来', () => {
+  const s = start();
+  s.clock = 8;
+  const rate = R().arrivalRate;
+  R().arrivalRate = () => 0;                                   // 关掉自然客流，只看安排的这几位
+  try {
+    R().setOpen(s, true);
+    run(3);
+    assert.equal(G.customers.length, 0, '没菜不来');
+    s.dishes.grilled_fish = 3;
+    run(0.1);
+    assert.equal(G.customers.length, 1);
+    assert.ok(G.dist(G.customers[0].actor.x, G.customers[0].actor.y, G.map.restaurant.door[0].x * 16 + 8, G.map.restaurant.door[0].y * 16 + 8) < 20, '就在门口');
+    run(3);
+    assert.equal(G.customers.length, 1, '店里有人就不催了');
+    run(20, () => G.customers[0].state === 'wait');
+    assert.equal(serveWith(helper(), G.customers[0]), 'done');
+    run(20, () => G.customers.some((c) => c.state === 'leave'));
+    run(0.1);
+    assert.equal(G.customers.filter((c) => c.state !== 'leave').length, 1, '前一位起身，下一位就到');
+    G.customers.length = 0;
+    R().init(G.map, s);
+    s.clock = 12.5;
+    run(3);
+    assert.equal(G.customers.length, 0);
+    s.clock = 8; s.day = 2;
+    run(3);
+    assert.equal(G.customers.length, 0, '第 2 天起不再安排');
+  } finally { R().arrivalRate = rate; }
 });
 
 // ---------- 一位客人的全程 ----------
@@ -165,7 +218,7 @@ test('上得慢（耐心不到一半）只加 0.5 口碑', () => {
   assert.ok(c.paid.tip <= 1, `小费 ${c.paid.tip}`);
 });
 
-test('没人上菜：耐心耗尽走人，口碑 −3，预留的菜退回', () => {
+test('没人上菜：耐心耗尽走人，口碑 −2，预留的菜退回', () => {
   const s = start();
   s.dishes.grilled_fish = 1;
   const log = record('customer:left');
@@ -173,7 +226,7 @@ test('没人上菜：耐心耗尽走人，口碑 −3，预留的菜退回', () 
   assert.equal(s.dishes.grilled_fish, 0);
   const waited = run(60, () => c.state === 'leave');
   assert.ok(Math.abs(waited - 45) < 0.2, `等了 ${waited} 秒`);
-  assert.equal(s.rep, 27);
+  assert.equal(s.rep, 28);
   assert.equal(s.dishes.grilled_fish, 1);
   assert.equal(s.stats.lost, 1);
   assert.equal(s.stats.lostToday, 1);
@@ -181,13 +234,13 @@ test('没人上菜：耐心耗尽走人，口碑 −3，预留的菜退回', () 
   assert.equal(log[0].p.reason, 'angry');
 });
 
-test('没货可点：等到耐心耗尽走人，口碑 −2', () => {
+test('没货可点：等到耐心耗尽走人，口碑 −1', () => {
   const s = start();
   const log = record('customer:left');
   const c = seated();
   assert.equal(c.order, null);
   run(60, () => c.state === 'leave');
-  assert.equal(s.rep, 28);
+  assert.equal(s.rep, 29);
   assert.equal(log[0].p.reason, 'nothing');
 });
 
@@ -207,13 +260,13 @@ test('没货时先坐着等，一有货就点', () => {
 
 test('桌满时排队，队伍满 3 人后不再进客', () => {
   start();
-  const a = R().spawn('traveler'), b = R().spawn('traveler');
-  assert.deepEqual([a.table, b.table], [0, 1]);
+  const at = [R().spawn('traveler'), R().spawn('traveler'), R().spawn('traveler')];
+  assert.deepEqual(at.map((c) => c.table), [0, 1, 2]);
   const q = [R().spawn('traveler'), R().spawn('traveler'), R().spawn('traveler')];
   assert.deepEqual(q.map((c) => c.state), ['toQueue', 'toQueue', 'toQueue']);
   assert.deepEqual(q.map((c) => c.slot), [0, 1, 2]);
   assert.equal(R().spawn('traveler'), null);
-  assert.equal(G.customers.length, 5);
+  assert.equal(G.customers.length, 6);
 });
 
 test('小馆升级后桌子变多', () => {
@@ -228,7 +281,7 @@ test('有空桌后，排头的客人入座', () => {
   const s = start();
   s.dishes.grilled_fish = 5;
   const a = R().spawn('traveler');
-  R().spawn('traveler');
+  R().spawn('traveler'); R().spawn('traveler');
   const q = R().spawn('traveler');
   run(60, () => a.state === 'wait' && q.state === 'queue');
   assert.equal(q.state, 'queue');
@@ -241,15 +294,16 @@ test('有空桌后，排头的客人入座', () => {
   assert.equal(q.order, 'grilled_fish');
 });
 
-test('排队等不到座位：25 秒后走人，口碑 −1', () => {
+test('排队等不到座位：25 秒后走人，不怪你，不扣口碑也不算流失', () => {
   const s = start();
   const log = record('customer:left');
-  R().spawn('traveler'); R().spawn('traveler');
+  R().spawn('traveler'); R().spawn('traveler'); R().spawn('traveler');
   const q = R().spawn('traveler');
   run(60, () => q.state === 'queue');
   const waited = run(60, () => q.state === 'leave');
   assert.ok(Math.abs(waited - G.CUSTOMER.patienceQueue) < 0.2, `排了 ${waited} 秒`);
-  assert.equal(s.rep, 29);
+  assert.equal(s.rep, 30);
+  assert.equal(s.stats.lost, 0);
   assert.equal(log[0].p.reason, 'noSeat');
 });
 
@@ -375,4 +429,365 @@ test('清场时正在吃的客人照样付钱', () => {
   assert.equal(s.coins, 30 + c.paid.price + c.paid.tip);
   assert.equal(s.stats.served, 1);
   assert.equal(s.dishes.grilled_fish, 0);
+});
+
+// ---------- 完美的菜 ----------
+
+test('完美的菜先端出去，卖贵三成；没吃上还是完美的', () => {
+  const s = start();
+  s.dishes.grilled_fish = 2;
+  s.fine.grilled_fish = 1;
+  const a = seated(), b = seated();
+  assert.deepEqual([a.fine, b.fine], [true, false]);
+  assert.equal(s.fine.grilled_fish, 0);
+  a.patience = 0.01;
+  run(0.2);
+  assert.equal(a.state, 'leave');
+  assert.equal(s.fine.grilled_fish, 1, '退回来还是完美的');
+  const c = seated();
+  assert.equal(c.fine, true);
+  serveWith(helper(), c);
+  assert.equal(c.paid.price, 21);
+  serveWith(helper(), b);
+  assert.equal(b.paid.price, 16);
+});
+
+test('清场和存档都把没吃上的完美菜算回去', () => {
+  const s = start();
+  s.dishes.grilled_fish = 1;
+  s.fine.grilled_fish = 1;
+  seated();
+  const snap = G.Sim.snapshot();
+  assert.equal(snap.dishes.grilled_fish, 1);
+  assert.equal(snap.fine.grilled_fish, 1);
+  R().clear(s);
+  assert.equal(s.fine.grilled_fish, 1);
+});
+
+test('大杂烩也有人点', () => {
+  const s = start();
+  s.dishes.hodgepodge = 1;
+  const c = seated();
+  assert.equal(c.order, 'hodgepodge');
+  serveWith(helper(), c);
+  assert.equal(c.paid.price, 12);
+});
+
+// ---------- 连上与渔火 ----------
+
+test('连着上菜，第二位起小费更多；渔火跟着涨', () => {
+  const s = start();
+  s.dishes.tuna_bowl = 2;
+  const a = seated(), b = seated();
+  a.patience = a.patienceMax; b.patience = b.patienceMax;
+  const h = me();
+  serveWith(h, a);
+  const base = Math.round(170 * 0.25 * G.clamp(a.patience / a.patienceMax, 0, 1));
+  assert.ok(Math.abs(a.paid.tip - base) <= 1);
+  serveWith(h, b);
+  assert.ok(b.paid.tip - a.paid.tip >= 8, `${a.paid.tip} → ${b.paid.tip}`);
+  assert.equal(G.Glow.combo, 2);
+  assert.equal(s.glow, 14);
+});
+
+test('有客人等走了，连击清零；排不到座的不算', () => {
+  const s = start();
+  s.dishes.grilled_fish = 2;
+  const a = seated(), b = seated();
+  serveWith(me(), a);
+  assert.equal(G.Glow.combo, 1);
+  b.patience = 0.01;
+  run(0.1);
+  assert.equal(b.state, 'leave');
+  assert.equal(G.Glow.combo, 0);
+});
+
+test('雇员上的菜不涨连击，渔火只涨一半', () => {
+  const s = start();
+  s.dishes.grilled_fish = 1;
+  const c = seated();
+  serveWith(helper(), c);
+  assert.equal(G.Glow.combo, 0);
+  assert.equal(s.glow, 4);
+});
+
+// ---------- 渔火时刻 ----------
+
+function lit(s) { s.glow = 100; R().setOpen(s, true); assert.equal(G.Glow.light(s), true); }
+
+test('渔火时刻：客人不掉耐心，想得快、吃得快，菜价翻倍', () => {
+  const s = start();
+  s.dishes.grilled_fish = 9;
+  const a = seated();
+  lit(s);
+  const p = a.patience;
+  run(2);
+  assert.equal(a.patience, p);
+  serveWith(helper(), a);
+  assert.equal(a.paid.price, 32);
+  assert.ok(a.paid.tip >= 3 && a.paid.tip <= 4, '小费不翻倍');
+  const t = run(10, () => a.state === 'leave');
+  assert.ok(t < 1.9, `吃了 ${t.toFixed(1)} 秒`);
+  assert.equal(G.Glow.result.served, 1);
+  assert.equal(G.Glow.result.earned, a.paid.price + a.paid.tip);
+});
+
+test('渔火时刻：客人一位接一位，排队能排到 5 人；没招待到也不扣口碑', () => {
+  const s = start();
+  s.clock = 8;
+  lit(s);
+  run(20);
+  assert.equal(G.customers.filter((c) => c.table >= 0).length, 3);
+  assert.equal(G.customers.filter((c) => c.slot >= 0).length, 5);
+  G.Glow.reset();
+  R().setOpen(s, false);
+  run(100);
+  assert.equal(G.customers.length, 0);
+  assert.equal(s.rep, 30);
+  assert.equal(s.stats.lostToday, 0);
+});
+
+// ---------- 点名菜 ----------
+
+/** 一位会点名的客人，坐下并说出了想吃什么。 */
+function wisher(s, id) {
+  s.stats.served = 5;
+  s.clock = 12;
+  const c = R().spawn('traveler');
+  if (id) { const w = R().wishable; R().wishable = () => [id]; run(60, () => c.state === 'wait'); R().wishable = w; }
+  else run(60, () => c.state === 'wait');
+  return c;
+}
+
+test('能点名的：没现货、会做、而且弄得到材料', () => {
+  const s = start();
+  s.clock = 12;
+  assert.deepEqual(R().wishable(s).sort(), ['clam_soup', 'grilled_fish', 'salt_shrimp', 'steamed_crab']);
+  s.dishes.grilled_fish = 1;
+  assert.ok(!R().wishable(s).includes('grilled_fish'), '有现货就不用点名了');
+  s.known.shrimp_congee = 1;
+  assert.ok(R().wishable(s).includes('shrimp_congee'), '大米货郎那里有');
+  s.coins = 0;
+  assert.ok(!R().wishable(s).includes('shrimp_congee'), '买不起大米');
+  s.buildings.stove = 2;
+  s.inv.spice = 1;
+  assert.ok(!R().wishable(s).includes('braised_carp'), '徒手抓不了鲤鱼');
+  s.inv.carp = 1;
+  assert.ok(R().wishable(s).includes('braised_carp'), '手上正好有一条');
+});
+
+test('接待满 5 位后，下一位旅客必定点名；之前不会', () => {
+  const early = start();
+  early.dishes.grilled_fish = 1;
+  early.stats.served = 4;
+  assert.equal(seated().wish, '');
+  const s = start();
+  const log = record('wish:new');
+  const c = wisher(s);
+  assert.ok(c.wish);
+  assert.equal(c.special, true);
+  assert.equal(c.order, null);
+  assert.equal(c.patienceMax, 90);
+  assert.equal(log[0].p.id, c.wish);
+  assert.equal(s.flags.wished, true);
+});
+
+test('同时只有一位点名；小馆大了可以有两位', () => {
+  const s = start();
+  const c = wisher(s);
+  assert.ok(c.wish);
+  s.flags.wished = false;
+  assert.equal(seated().wish, '');
+  G.customers.length = 0;
+});
+
+test('点名的菜做好后先给他，别人抢不走；付双倍', () => {
+  const s = start();
+  const other = seated();                        // 早就在等，什么都行
+  const c = wisher(s, 'clam_soup');
+  s.dishes.clam_soup = 1;
+  run(0.1);
+  assert.equal(c.order, 'clam_soup');
+  assert.equal(other.order, null);
+  serveWith(helper(), c);
+  assert.equal(c.paid.price, 40);
+  assert.ok(s.glow > 0);
+});
+
+test('点名的没等到就走：不扣口碑，不算流失，连击也不断', () => {
+  const s = start();
+  const c = wisher(s, 'clam_soup');
+  G.Glow.combo = 3; G.Glow.comboT = 99;
+  const log = record('customer:left');
+  run(95, () => c.state === 'leave');
+  assert.equal(log[0].p.reason, 'wish');
+  assert.equal(s.rep, 30);
+  assert.equal(s.stats.lostToday, 0);
+  assert.equal(G.Glow.combo, 3);
+});
+
+test('点得到点名的客人；有求必应付三倍，点菜日再多一倍', () => {
+  const s = start();
+  const c = wisher(s, 'clam_soup');
+  assert.equal(R().pick(c.actor.x, c.actor.y - 30), c);
+  s.perks.wish = 1;
+  s.dishes.clam_soup = 1;
+  run(0.1);
+  serveWith(helper(), c);
+  assert.equal(c.paid.price, 60);
+  G.fish.length = 0;
+  const t = start();
+  const d = wisher(t, 'clam_soup');
+  t.daily.plan = 'wish';
+  t.dishes.clam_soup = 1;
+  run(0.1);
+  serveWith(helper(), d);
+  assert.equal(d.paid.price, 60);
+});
+
+// ---------- 各式客人 ----------
+
+test('急性子：20 秒耐心，小费三倍；等走了只扣 1 点口碑', () => {
+  const s = start();
+  s.dishes.tuna_bowl = 2;
+  const c = seated('traveler', { mood: 'rush' });
+  assert.equal(c.patienceMax, 20);
+  serveWith(helper(), c);
+  const plain = Math.round(170 * 0.25 * (c.patience / c.patienceMax));
+  assert.ok(Math.abs(c.paid.tip - plain * 3) <= 3, `${c.paid.tip} ≈ ${plain * 3}`);
+  s.rep = 30;
+  const d = seated('traveler', { mood: 'rush' });
+  run(25, () => d.state === 'leave');
+  assert.equal(s.rep, 29);
+});
+
+test('大胃王：连点三道，每道都付钱，最后算一位客人', () => {
+  const s = start();
+  s.dishes.grilled_fish = 5;
+  const c = seated('traveler', { mood: 'big' });
+  const h = helper();
+  for (let i = 0; i < 3; i++) {
+    assert.equal(c.order, 'grilled_fish');
+    assert.equal(s.stats.served, 0);
+    serveWith(h, c);
+    run(10, () => c.state !== 'eat');
+  }
+  assert.equal(c.state, 'leave');
+  assert.equal(s.stats.served, 1);
+  assert.equal(s.dishes.grilled_fish, 2);
+  assert.ok(s.coins >= 30 + 48);
+});
+
+test('大胃王吃过一道以后没货了，等一会儿满意地走，不扣口碑', () => {
+  const s = start();
+  s.dishes.grilled_fish = 1;
+  const c = seated('traveler', { mood: 'big' });
+  serveWith(helper(), c);
+  s.rep = 30;
+  run(80, () => c.state === 'leave');
+  assert.equal(s.rep, 30);
+  assert.equal(s.stats.served, 1);
+  assert.equal(s.stats.lost, 0);
+});
+
+test('美食家：专挑完美的菜，付双倍，口碑多涨 2；普通菜照常付', () => {
+  const s = start();
+  s.dishes.tuna_bowl = 3; s.dishes.grilled_fish = 1; s.fine.grilled_fish = 1;
+  const c = seated('traveler', { mood: 'critic' });
+  assert.equal(c.order, 'grilled_fish');
+  serveWith(helper(), c);
+  assert.equal(c.paid.price, 32);
+  assert.equal(s.rep, 33);
+  const d = seated('traveler', { mood: 'critic' });
+  serveWith(helper(), d);
+  assert.equal(d.paid.price, 170);
+});
+
+test('特别的客人接待够数才出现；食评日美食家常来', () => {
+  const s = start();
+  const tally = () => {
+    const n = { '': 0, rush: 0, big: 0, critic: 0 };
+    for (let i = 0; i < 2000; i++) n[R().pickMood(s)]++;
+    return n;
+  };
+  assert.deepEqual(tally(), { '': 2000, rush: 0, big: 0, critic: 0 });
+  s.stats.served = 12;
+  let n = tally();
+  assert.ok(n.rush > 100 && !n.big && !n.critic);
+  s.stats.served = 30;
+  n = tally();
+  const share = (2000 - n['']) / 2000;
+  assert.ok(share > 0.18 && share < 0.26, `占 ${share}`);
+  s.stats.served = 0;
+  s.daily.plan = 'critic';
+  assert.ok(tally().critic > 600);
+});
+
+// ---------- 锦囊 ----------
+
+test('双手端菜：一趟端两份', () => {
+  const s = start();
+  s.dishes.grilled_fish = 2;
+  const a = seated(), b = seated();
+  const h = helper();
+  h.second = () => R().waiting()[0] || null;
+  const log = record('serve:pickup', 'customer:served');
+  assert.equal(serveWith(h, a), 'done');
+  assert.equal(a.state, 'eat');
+  assert.equal(b.state, 'eat');
+  assert.deepEqual(log.map((e) => e.evt), ['serve:pickup', 'customer:served', 'customer:served']);
+  assert.equal(h.carry, null);
+  assert.equal(h.carry2, null);
+});
+
+test('端着两份时中断：两位客人都放开，别人可以接手', () => {
+  const s = start();
+  s.dishes.grilled_fish = 2;
+  const a = seated(), b = seated();
+  const h = helper();
+  h.second = () => R().waiting()[0] || null;
+  R().startServe(h, a);
+  for (let t = 0; t < 30 && !h.carry; t += DT) { G.Actor.update(h, G.map, DT); R().updateServe(h, G.map, DT); }
+  assert.equal(b.server, h);
+  R().cancelServe(h);
+  assert.deepEqual([a.server, b.server, a.carried, b.carried], [null, null, false, false]);
+  assert.equal(h.carry2, null);
+});
+
+test('迎客茶、住下来的猫让客人更有耐心', () => {
+  const s = start();
+  s.dishes.grilled_fish = 2;
+  s.perks.tea = 1;
+  assert.ok(Math.abs(seated().patienceMax - 45 * 1.3) < 1e-9);
+  s.cat.home = true;
+  assert.ok(Math.abs(seated().patienceMax - 45 * 1.3 * 1.1) < 1e-9);
+});
+
+test('夜猫子：18 点以后小费翻倍；鲜字诀：当天的鲜鱼小费更多', () => {
+  const tip = (perk, clock) => {
+    const s = start();
+    s.clock = clock;
+    if (perk) s.perks[perk] = 1;
+    s.dishes.tuna_bowl = 1;
+    s.daily.premium.tuna_bowl = 1;
+    const c = seated();
+    c.patience = c.patienceMax;
+    serveWith(helper(), c);
+    return c.paid.tip;
+  };
+  const day = tip('', 12);
+  assert.ok(Math.abs(tip('night', 17) - day) <= 1);
+  assert.ok(Math.abs(tip('night', 19) - day * 2) <= 2);
+  assert.equal(tip('fresh', 12) - day, 34);
+});
+
+test('呼朋唤友：大约两成客人会再带一位来', () => {
+  const s = start({ restaurant: 6 });
+  s.clock = 12;
+  R().setOpen(s, true);
+  const count = () => { let n = 0; s.dishes.grilled_fish = 9999; for (let i = 0; i < 500; i++) { G.customers.length = 0; R().init(G.map, s); const log = record('customer:arrive'); run(5); n += log.length; } return n; };
+  const alone = count();
+  s.perks.friends = 1;
+  const more = count();
+  assert.ok(more > alone * 1.08 && more < alone * 1.35, `${alone} → ${more}`);
 });

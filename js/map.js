@@ -52,6 +52,8 @@
   const grow = (o, n) => [o.x - n, o.y - n, o.x + o.w - 1 + n, o.y + o.h - 1 + n];
 
   const M = (G.Map = {});
+  /** 第 y 格（可以是小数）河中线的 x（格）。 */
+  M.riverCenter = riverCenter;
 
   M.inBounds = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
   M.walkable = (map, x, y) => {
@@ -239,6 +241,7 @@
     // 固定站位
     map.spots.start = { x: 24, y: 22 };
     map.spots.spawn = [{ x: 47, y: 22 }, { x: 47, y: 23 }];
+    map.spots.near = [{ x: 30, y: 22 }, { x: 30, y: 23 }, { x: 17, y: 22 }];       // 渔火时刻，客人从近处来
     map.spots.home = COTTAGE.stands[0];
     map.spots.wander = WANDER.map(([x, y]) => ({ x, y }));
     map.spots.fisherRiver = [13, 21, 25].map((y) => {
@@ -314,7 +317,7 @@
       stoveStand: { x: ox + 1, y: oy + 1 },
       chefStand: { x: ox, y: oy + 1 },
       pickup: [{ x: ox + 3, y: oy + 1 }, { x: ox + 4, y: oy + 1 }],
-      queue: [{ x: 23, y: 22 }, { x: 24, y: 23 }, { x: 22, y: 23 }],
+      queue: [{ x: 23, y: 22 }, { x: 24, y: 23 }, { x: 22, y: 23 }, { x: 25, y: 22 }, { x: 23, y: 24 }],     // 后两位只在渔火时刻用
     };
     light(map, ox + 1, oy, 44, -6);                       // 灶火
     if (stage !== 'A') { light(map, ox + 5, oy - 1, 52); light(map, ox + 10, oy - 1, 52); }

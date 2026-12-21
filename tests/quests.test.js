@@ -26,7 +26,7 @@ const SATISFY = {
   rest3: (s) => { s.buildings.restaurant = 3; },
   star3: (s) => { s.rep = 40; },
   res6: (s) => { while (s.residents.length < 6) s.residents.push({ id: 10 + s.residents.length, name: '甲', look: 1, house: 'house1', job: null }); },
-  day1500: (s) => { s.stats.earnedToday = 1500; },
+  day1500: (s) => { s.stats.earnedToday = 8000; },
   tuna: (s) => { s.stats.caught.tuna = 1; },
   rest6: (s) => { s.buildings.restaurant = 6; },
 };

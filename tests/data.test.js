@@ -5,11 +5,13 @@ const { G } = require('./helpers');
 
 const ZONES = ['river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_far', 'beach'];
 
-test('菜谱共 13 道，档位在 1–5，材料都是已知物品', () => {
-  assert.equal(G.RECIPE_ORDER.length, 13);
+test('菜谱共 27 道（15 道天生会做，12 道要试出来），档位在 1–5，材料都是已知物品', () => {
+  assert.equal(G.RECIPE_ORDER.length, 27);
+  assert.equal(G.RECIPE_ORDER.filter((id) => G.RECIPES[id].hidden).length, 12);
   for (const id of G.RECIPE_ORDER) {
     const r = G.RECIPES[id];
     assert.ok(r, `缺少菜谱 ${id}`);
+    assert.ok(['heat', 'toss', 'stew'].includes(r.style), `${id} 的手法`);
     assert.ok(r.tier >= 1 && r.tier <= 5, `${id} 档位`);
     assert.ok(r.time > 0 && r.price > 0, `${id} 时间与售价`);
     for (const [item, n] of Object.entries(r.needs)) {
@@ -27,6 +29,37 @@ test('售价与设计文档一致（抽查）', () => {
   assert.equal(G.RECIPES.lobster_feast.price, 220);
 });
 
+test('每道菜用的食材组合都不一样，试菜时才对得上号', () => {
+  const seen = new Map();
+  for (const id of G.RECIPE_ORDER) {
+    const key = Object.keys(G.RECIPES[id].needs).sort().join('+');
+    assert.ok(!seen.has(key), `${id} 和 ${seen.get(key)} 用料相同：${key}`);
+    seen.set(key, id);
+  }
+  for (const id of G.RECIPE_ORDER.filter((x) => G.RECIPES[x].hidden)) {
+    const n = Object.keys(G.RECIPES[id].needs).length;
+    assert.ok(n >= 2 && n <= 3, `${id} 要能在试菜页里搭出来`);
+  }
+});
+
+test('徒手和竹叉抓得到的河鲜，1 级灶台都用得上，鱼篓不会被没用的鱼塞满', () => {
+  const usable = new Set();
+  for (const id of G.RECIPE_ORDER) { const r = G.RECIPES[id]; if (r.tier === 1) for (const it of Object.keys(r.needs)) usable.add(it); }
+  for (const sp of Object.keys(G.FISH)) if (G.FISH[sp].tier <= 1) assert.ok(usable.has(sp), sp);
+});
+
+test('一档菜三种手法都有：第 1 天就能玩到三种掌勺', () => {
+  const styles = new Set(G.RECIPE_ORDER.filter((id) => G.RECIPES[id].tier === 1 && !G.RECIPES[id].hidden).map((id) => G.RECIPES[id].style));
+  assert.equal(styles.size, 3);
+});
+
+test('大杂烩能卖，但不在菜谱里', () => {
+  assert.equal(G.RECIPES.hodgepodge.odd, true);
+  assert.ok(!G.RECIPE_ORDER.includes('hodgepodge'));
+  assert.ok(G.DISH_ORDER.includes('hodgepodge'));
+  assert.equal(G.DISH_ORDER.length, 28);
+});
+
 test('13 种鱼，水域名合法，且都是计入生鲜上限的物品', () => {
   const ids = Object.keys(G.FISH);
   assert.equal(ids.length, 13);
@@ -37,6 +70,7 @@ test('13 种鱼，水域名合法，且都是计入生鲜上限的物品', () =>
     assert.equal(G.ITEMS[id].kind, 'fish', `${id} 应是鱼类物品`);
     assert.ok(f.tier >= 0 && f.tier <= 3);
     assert.ok(f.to > f.from);
+    assert.ok(f.cm > 0, `${id} 的常见个头`);
   }
 });
 
@@ -83,10 +117,12 @@ test('建筑各级花费随等级不减', () => {
 });
 
 test('建筑数值与设计文档一致（抽查）', () => {
-  assert.deepEqual(G.BUILDINGS.restaurant.tables.slice(1), [2, 3, 4, 6, 8, 10]);
+  assert.deepEqual(G.BUILDINGS.restaurant.tables.slice(1), [3, 4, 5, 6, 8, 10]);
   assert.equal(G.BUILDINGS.restaurant.levels[2].served, 15);
   assert.equal(G.BUILDINGS.workshop.levels[1].coins, 80);
-  assert.deepEqual(G.BUILDINGS.storage.cap, [20, 40, 80, 150]);
+  assert.deepEqual(G.BUILDINGS.restaurant.levels.slice(2).map((c) => c.coins), [400, 3000, 9000, 21000, 48000]);
+  assert.deepEqual(G.BUILDINGS.stove.levels.slice(2).map((c) => c.coins), [500, 2600, 8000, 20000]);
+  assert.deepEqual(G.BUILDINGS.storage.cap, [30, 50, 90, 160]);
   assert.deepEqual(G.BUILDINGS.garden.yield, [0, 4, 8, 14]);
   assert.equal(G.BUILDINGS.pier.reqRestaurant, 2);
 });
@@ -103,6 +139,7 @@ test('灶台各级的灶眼、速度与菜谱档', () => {
   assert.deepEqual(G.STOVE.slice(1).map((s) => s.slots), [1, 2, 2, 3, 4]);
   assert.deepEqual(G.STOVE.slice(1).map((s) => s.speed), [1, 1, 1.25, 1.5, 2]);
   assert.deepEqual(G.STOVE.slice(1).map((s) => s.tier), [1, 2, 3, 4, 5]);
+  assert.deepEqual(G.WOK_BATCH.slice(1), [4, 5, 6, 8, 10], '一锅的份数跟着灶台走');
 });
 
 test('任务共 22 个，奖励为正，都能对开局状态算出进度', () => {
@@ -116,10 +153,10 @@ test('任务共 22 个，奖励为正，都能对开局状态算出进度', () =
 });
 
 test('岗位日薪', () => {
-  assert.equal(G.JOBS.fisher.wage, 30);
-  assert.equal(G.JOBS.chef.wage, 40);
-  assert.equal(G.JOBS.waiter.wage, 30);
-  assert.equal(G.JOBS.laborer.wage, 25);
+  assert.equal(G.JOBS.fisher.wage, 90);
+  assert.equal(G.JOBS.chef.wage, 120);
+  assert.equal(G.JOBS.waiter.wage, 90);
+  assert.equal(G.JOBS.laborer.wage, 75);
 });
 
 test('时间显示', () => {

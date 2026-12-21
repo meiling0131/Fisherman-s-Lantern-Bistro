@@ -14,6 +14,9 @@
   const GATHER_FIRST = 0.15; // 走到树（石头）跟前，抡第一下之前
   const GATHER_TIME = 0.55;  // 之后每一下的间隔
   const NIGHT_HOURS = G.DAY_START;   // 24:00 到早上 6:00
+  const SWIFT = 1.2;         // 「快腿」走路快几成
+  const GLOW_WALK = 1.5;     // 渔火时刻里玩家和雇员走路快几成
+  const GLOW_STOCK = 5;      // 出餐台不到这么多份菜，点亮渔火前提醒一声
 
   const tileX = (px) => Math.floor(px / TILE);
   const center = (t) => t * TILE + 8;
@@ -23,6 +26,8 @@
     ['build:start', () => G.Map.refresh(G.map, G.state)],     // 搭起脚手架
     ['build:done', () => { G.Map.refresh(G.map, G.state); G.Residents.sync(G.state); }],   // 新房子、新桌子、码头、新居民
   ];
+
+  let warned = false;        // 菜不够就想点渔火，已经提醒过了
 
   S.init = (state) => {
     for (const [evt, fn] of hooks) { G.bus.off(evt, fn); G.bus.on(evt, fn); }
@@ -38,15 +43,20 @@
     p.queued = null;      // 冷却中排队的一次出手
     p.act = null;         // 出手动作（给画面用）
     p.carry = null;       // 手上端着的菜
+    p.carry2 = null;      // 另一只手上的菜（双手端菜）
     p.serve = null;       // 正在上的那一单
+    p.second = second;    // 取菜时问一声：还要不要顺手端上另一位的
+    warned = false;
     S.ctx = { state, map: G.map, player: p };
     S.paused = false;
     S.dayOver = false;
     S.summary = null;
+    G.Glow.reset();
     G.Fishing.init(G.map, state);
     G.Restaurant.init(G.map, state);
     G.Residents.sync(state);
     G.Residents.init(G.map, state);
+    G.Events.init(G.map, state);
   };
 
   // ---------- 找落脚点 ----------
@@ -197,9 +207,22 @@
     p.orders.length = 0;
   };
 
+  /** 「双手端菜」：除了手上这一单，顺手再端谁的。先看排好的单，再看谁最急。 */
+  function second() {
+    if (!G.has(G.state, 'tray')) return null;
+    const p = G.player;
+    while (p.orders.length) {
+      const c = p.orders.shift();
+      if (c.state === 'wait' && c.order && !c.server) return c;
+    }
+    return G.Restaurant.waiting()[0] || null;
+  }
+
+  /** 点了一位客人：等菜的给他上菜；点了名、菜还没做的，去灶台。 */
   S.order = (c) => {
     const p = G.player;
-    if (S.paused || S.dayOver || c.state !== 'wait' || !c.order || c.server || p.orders.includes(c)) return 'none';
+    if (S.paused || S.dayOver || c.state !== 'wait' || c.server || p.orders.includes(c)) return 'none';
+    if (!c.order) return c.wish ? S.visit(G.map.objects.find((o) => o.act === 'stove')) : 'none';
     if (!p.serve) return serve(c);
     p.orders.push(c);
     return 'queued';
@@ -236,6 +259,21 @@
     if (!Object.values(s.dishes).some(n => n > 0) && !G.Cooking.pending(s))
       return toast('已开门，先去灶台做几份菜吧', 'warn');
     toast('开门营业啦', 'good');
+  };
+
+  /** 点亮渔火。菜太少时先提醒一次，再点一次照样点亮；没开门就顺便开门。 */
+  S.light = () => {
+    const s = G.state;
+    if (S.dayOver || S.paused || G.Fight.cur || s.glow < 100 || G.Glow.active()) return false;
+    const n = Object.values(s.dishes).reduce((a, b) => a + b, 0);
+    if (n < GLOW_STOCK && !warned) {
+      warned = true;
+      toast(n ? `出餐台只有 ${n} 份菜，多备几份再点更划算` : '出餐台还空着，先做几份菜再点吧', 'warn');
+      return false;
+    }
+    warned = false;
+    G.Restaurant.setOpen(s, true);
+    return G.Glow.light(s);
   };
 
   /** 走到互动对象旁边，到了再互动。 */
@@ -322,16 +360,30 @@
 
   // ---------- 输入 ----------
 
+  /** 点到猫：没赶走之前问「赶走还是喂它」，住下以后摸摸头。 */
+  S.touchCat = () => {
+    const cat = G.Events.cat;
+    if (!cat || S.paused || S.dayOver) return 'none';
+    if (G.Events.catWild()) G.bus.emit('ui:open', { panel: 'cat' });
+    else if (cat.state === 'home') G.bus.emit('cat:pet', { x: cat.actor.x, y: cat.actor.y });
+    else return 'none';
+    return 'cat';
+  };
+
   /**
    * 世界里的一次点击（逻辑像素坐标）。
    * 沙滩上的蛤蜊螃蟹：走过去抓。水面：圈内点哪叉哪，圈外走到够得着的地方。其余：走过去。
    */
   S.tap = (x, y) => {
     const p = G.player, map = G.map;
-    if (!p || S.paused || S.dayOver) return 'none';
+    if (!p || S.paused || S.dayOver || G.Fight.cur) return 'none';
     const tool = G.tool(G.state);
+    // 馋猫马上要下手，先顾它；住下的猫不跟客人抢
+    const onCat = G.Events.pickCat(x, y);
+    if (onCat && G.Events.catWild()) return S.touchCat();
     const customer = G.Restaurant.pick(x, y, true);
     if (customer) return S.order(customer);
+    if (onCat && S.touchCat() === 'cat') return 'cat';
     if (p.serve) {
       const target = G.Map.pickObject(map, x, y);
       if (target) return S.visit(target);
@@ -368,7 +420,7 @@
 
   /** 按住拖动：只走路，不出手。 */
   S.hold = (x, y) => {
-    if (!G.player || S.paused || S.dayOver) return 'none';
+    if (!G.player || S.paused || S.dayOver || G.Fight.cur) return 'none';
     if (G.player.serve) S.cancel();
     return moveTo(x, y, false);
   };
@@ -403,6 +455,7 @@
     const p = G.player, map = G.map;
     if (p.act) { p.act.t += dt; if (p.act.t >= p.act.dur) p.act = null; }
 
+    p.boost = (G.has(G.state, 'swift') ? SWIFT : 1) * (G.Glow.active() ? GLOW_WALK : 1);
     const r = G.Actor.update(p, map, dt);
 
     if (p.queued && p.cooldown <= 0) {
@@ -465,8 +518,11 @@
     if (!s) return;
     if (S.paused && S.cooking && !S.dayOver) G.Cooking.update(s, dt);
     if (S.paused || S.dayOver) { G.Quests.update(s); return; }     // 面板里买东西、开工也可能完成任务
+    if (G.Fight.cur) { G.Fight.update(dt); return; }               // 拉大鱼时，别的都先停一停
     s.clock = Math.min(G.DAY_END, s.clock + dt / G.SEC_PER_HOUR);
     G.Building.update(s, dt / G.SEC_PER_HOUR);
+    G.Glow.update(dt);
+    G.Events.update(dt, S.ctx);
     G.Fishing.update(dt, S.ctx);
     updatePlayer(dt);
     G.Residents.update(dt, S.ctx);
@@ -479,14 +535,16 @@
 
   // ---------- 一天的结束与开始 ----------
 
-  /** 把一份状态翻到第二天早上（只改数据）。 */
+  /** 把一份状态翻到第二天早上（只改数据）。返回猫叼来的鱼 { sp, n }，没有返回 null。 */
   function advanceDay(s) {
     s.day++;
-    s.daily = { plan: '', weather: s.day % 2 ? '晴天' : '小雨', special: '', fresh: {}, premium: {}, sales: {} };
+    s.lastCard = s.daily.plan;
+    s.daily = G.newDaily(s.day);
     s.clock = G.DAY_START;
     Object.assign(s.stats, { earnedToday: 0, tipsToday: 0, servedToday: 0, lostToday: 0, caughtToday: 0 });
     G.Building.dailyReset(s);
     s.flags.trout = G.chance(G.FISH.trout.daily);
+    return G.Events.catGift(s);
   }
 
   /** 结束今天：打烊、清场、结算。发 'day:end'（带日结数据），之后世界停住，直到 nextDay()。 */
@@ -494,14 +552,21 @@
     if (S.dayOver || !G.state) return null;
     const s = G.state, p = G.player;
     S.dayOver = true;
+    G.Fight.reset();
     G.Restaurant.clear(s);
+    G.Glow.reset();
     S.cancel();
     G.Restaurant.setOpen(s, false);
     G.Actor.stop(p);
     p.intent = null;
     p.queued = null;
+    const review = G.Evening.review(s) || { grade: '', score: 0, bonus: 0, parts: null };
+    if (review.bonus) G.addCoins(s, review.bonus, false);      // 先拿奖金，再发工钱
     const pay = G.Residents.payWages(s);
+    const story = G.Evening.story(s);
     const sum = {
+      grade: review.grade, score: review.score, bonus: review.bonus, parts: review.parts,
+      perfect: s.daily.perfect, combo: s.daily.combo, big: s.daily.big, story,
       best: Object.keys(s.daily.sales).sort((a, b) => s.daily.sales[b] - s.daily.sales[a])[0],
       day: s.day, hour: s.clock,
       earned: s.stats.earnedToday, tips: s.stats.tipsToday,
@@ -522,11 +587,13 @@
   S.nextDay = () => {
     if (!S.dayOver) return;
     const s = G.state, p = G.player;
-    advanceDay(s);
+    const gift = advanceDay(s);
     G.Map.refresh(G.map, s);
+    G.Glow.reset();
     G.Fishing.init(G.map, s);
     G.Restaurant.init(G.map, s);
     G.Residents.init(G.map, s);
+    G.Events.init(G.map, s);
     const home = G.map.spots.home;
     G.Actor.place(p, home.x, home.y);
     p.dir = 'down';
@@ -535,6 +602,7 @@
     S.dayOver = false;
     S.summary = null;
     G.bus.emit('day:start', { day: s.day });
+    if (gift) G.bus.emit('cat:gift', gift);
   };
 
   /** 可以存档的纯数据：读回来是打烊状态，客人没吃上的菜算回出餐台；日结界面上存的档直接是第二天早上。 */
@@ -543,7 +611,9 @@
     const reserved = G.Restaurant.reservedCounts();
     for (const id of Object.keys(reserved)) snap.dishes[id] = (snap.dishes[id] || 0) + reserved[id];
     for (const c of G.customers) {
-      if (c.state === 'wait' && c.fresh) snap.daily.premium[c.order]++;
+      if (c.state !== 'wait' || !c.order) continue;
+      if (c.fresh) snap.daily.premium[c.order]++;
+      if (c.fine) snap.fine[c.order]++;
     }
     snap.open = false;
     if (S.dayOver) advanceDay(snap);

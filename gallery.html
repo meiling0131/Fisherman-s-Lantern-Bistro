@@ -30,6 +30,7 @@
 <script src="js/art/icons.js"></script>
 <script src="js/art/tiles.js"></script>
 <script src="js/art/objects.js"></script>
+<script src="js/art/extras.js"></script>
 <script>
 (function () {
   const out = document.getElementById('out');
@@ -75,9 +76,13 @@
       show(row, strip(list, 1), 4, 'water', G.FISH[sp].name);
     }
     show(row, strip([S.crab(0), S.crab(1), S.clam()], 3), 5, 'sand', '螃蟹 蛤蜊');
+    show(row, strip(Object.keys(S.FISH_ART).map((sp) => S.fishGiant(sp, 0, 0)), 2), 4, 'water', '大个头');
   }
   if ((row = section('icons', '图标')) && G.Icons) {
     for (const name of G.Icons.names()) show(row, G.Icons.get(name), 4, 'paper', name);
+  }
+  if ((row = section('extras', '馋猫与小记号')) && G.Extras) {
+    for (const [cap, c] of G.Extras.gallery()) show(row, c, 5, '', cap);
   }
   if ((row = section('objects', '物体')) && G.Objects && G.Objects.gallery) {
     for (const [cap, c, cls] of G.Objects.gallery()) show(row, c, 3, cls || '', cap);

@@ -17,6 +17,8 @@
   const SWING = 0.9;             // 杂工多久抡一下
   const NEAR_SITES = 8;          // 杂工只去离村子最近的这么多处
   const PICK_X = 8, PICK_UP = 22, PICK_DOWN = 3;      // 点居民的容差（像素）：身体这么大
+  const CREW = 1.3;              // 帮厨日，雇员走路快几成
+  const GLOW_WALK = 1.5;         // 渔火时刻
   const center = (t) => t * TILE + 8;
 
   let map = null;
@@ -74,8 +76,10 @@
 
   const dueJob = (r) => r.shift || r.job;
 
+  /** 这个岗位今天多少工钱（帮厨日减半）。 */
+  const wageOf = (s, job) => (G.card(s) === 'crew' ? Math.ceil(G.JOBS[job].wage / 2) : G.JOBS[job].wage);
   /** 今天日结要发的工资总额。 */
-  R.wageBill = (s) => s.residents.reduce((n, r) => n + (dueJob(r) ? G.JOBS[dueJob(r)].wage : 0), 0);
+  R.wageBill = (s) => s.residents.reduce((n, r) => n + (dueJob(r) ? wageOf(s, dueJob(r)) : 0), 0);
 
   /** 发工资。钱不够时，没领到的人离岗。返回 { paid, quit: [名字] }。 */
   R.payWages = (s) => {
@@ -85,7 +89,7 @@
       const job = dueJob(r);
       r.shift = null;
       if (!job) continue;
-      const wage = G.JOBS[job].wage;
+      const wage = wageOf(s, job);
       if (s.coins >= wage) { s.coins -= wage; paid += wage; }
       else if (r.job) { r.job = null; quit.push(r.name); }
     }
@@ -378,7 +382,8 @@
     const r = n.res, a = n.actor;
     if (r.job) r.shift = r.job;
     a.speed = G.Actor.SPEED[r.job ? 'worker' : 'resident'];
-    if (r.job && s.daily.plan === 'crew') a.speed *= 1.25;
+    if (r.job && G.card(s) === 'crew') a.speed *= CREW;
+    a.boost = G.Glow.active() ? GLOW_WALK : 1;
 
     // 正在小馆里吃饭：身体归营业模块管，吃完再回来
     if (n.customer) {

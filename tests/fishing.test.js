@@ -28,6 +28,7 @@ function run(seconds, dt) {
 }
 /** 河东岸的一个站位（岸上、挨着水），以及它西边的水面点。 */
 function bank() {
+  if (!G.map) setup();
   const spot = G.map.spots.fisherRiver[0];
   return { x: spot.x * T + 8, y: spot.y * T + 8 };
 }
@@ -138,7 +139,7 @@ test('冷却中不能连续出手', () => {
 
 test('库存满了不能出手', () => {
   const s = setup({}, { x: 400, y: 460 });
-  G.addItem(s, 'crucian', 20);
+  G.addItem(s, 'crucian', G.fishCap(s));
   const log = record('toast');
   assert.equal(G.Fishing.strike(ctx(), 410, 465), 'full');
   assert.equal(G.spears.length, 0);
@@ -262,4 +263,129 @@ test('桥下的鱼还在水里，只是被木板挡住了', () => {
   assert.equal(G.Fishing.hidden(open), false);
   assert.equal(G.Fishing.onLand(clam), true);
   assert.equal(G.Fishing.hidden(clam), false);
+});
+
+// ---------- 个头、纪录、大鱼 ----------
+
+test('每条鱼有个头：平常的在常见尺寸上下两成', () => {
+  setup();
+  for (let i = 0; i < 200; i++) {
+    const f = G.Fishing.add('carp', 100, 100);
+    assert.equal(f.big, false);
+    const cm = G.Fishing.sizeOf(f);
+    assert.ok(cm >= 30 && cm <= 46 && Number.isInteger(cm), `${cm} 厘米`);
+  }
+  const giant = G.Fishing.add('carp', 100, 100, { big: true });
+  assert.ok(G.Fishing.sizeOf(giant) >= 57);
+});
+
+test('抓到鱼报尺寸；第一次抓到不算破纪录，之后更大才算', () => {
+  const at = bank();
+  const s = setup({}, at);
+  const log = record('fish:caught');
+  const grab = (k) => {
+    const f = G.Fishing.add('clam', at.x + 6, at.y, { k });
+    G.player.cooldown = 0;
+    G.Fishing.strike(ctx(), f.x, f.y);
+    run(0.3);
+  };
+  grab(1); grab(0.8); grab(1.2);
+  assert.deepEqual(log.map((e) => [e.p.cm, e.p.record]), [[5, false], [4, false], [6, true]]);
+  assert.equal(s.records.clam, 6);
+  assert.deepEqual(s.daily.big, { sp: 'clam', cm: 6 });
+});
+
+test('大个头的蛤蜊直接到手，顶三份', () => {
+  const at = bank();
+  const s = setup({}, at);
+  G.Fishing.add('clam', at.x + 6, at.y, { big: true });
+  G.Fishing.strike(ctx(), at.x + 6, at.y);
+  run(0.3);
+  assert.equal(s.inv.clam, 3);
+  assert.equal(s.stats.caught.clam, 1, '数量按一条算');
+  assert.equal(G.Fight.cur, null);
+});
+
+/** 抓住一条大鲫鱼，停在拉锯刚开始。 */
+function hookBig() {
+  const at = bank();
+  const s = setup({}, at);
+  const f = frozenBig('crucian', at.x - 10, at.y);
+  for (let i = 0; i < 20 && !G.Fight.cur; i++) {      // 徒手有概率滑脱，多试几次
+    G.player.cooldown = 0;
+    f.mode = 'pause'; f.t = 9999; f.x = at.x - 10; f.y = at.y;
+    G.Fishing.strike(ctx(), f.x, f.y);
+    run(0.2);
+  }
+  assert.ok(G.Fight.cur, '应该进入拉锯');
+  return { s, f };
+}
+function frozenBig(sp, x, y) {
+  const f = G.Fishing.add(sp, x, y, { big: true });
+  f.mode = 'pause'; f.t = 9999;
+  return f;
+}
+
+test('抓中大个头：先进入拉锯，还没到手', () => {
+  const { s, f } = hookBig();
+  assert.equal(G.Fight.cur.fish, f);
+  assert.equal(s.inv.crucian || 0, 0);
+  assert.ok(G.fish.includes(f));
+});
+
+test('拉锯赢了：得三份，渔火涨一截；鱼篓满了也装得下', () => {
+  const { s, f } = hookBig();
+  G.addItem(s, 'shrimp', 30);
+  const log = record('fish:caught');
+  while (G.Fight.cur) { G.Fight.hold = G.Fight.cur.phase !== 'surge'; G.Fight.update(0.02); }
+  assert.equal(s.inv.crucian, 3);
+  assert.equal(log[0].p.big, true);
+  assert.equal(log[0].p.n, 3);
+  assert.equal(s.glow, 10);
+  assert.ok(!G.fish.includes(f));
+});
+
+test('拉锯输了：鱼跑掉，什么都没少', () => {
+  const { s, f } = hookBig();
+  const log = record('fish:escaped', 'fish:caught');
+  while (G.Fight.cur) { G.Fight.hold = true; G.Fight.update(0.02); }
+  assert.equal(s.inv.crucian || 0, 0);
+  assert.deepEqual(log.map((e) => e.evt), ['fish:escaped']);
+  assert.ok(G.fish.includes(f));
+  assert.equal(f.mode, 'flee');
+  assert.equal(s.glow, 0);
+});
+
+test('换一局：没拉完的大鱼不会带过去', () => {
+  hookBig();
+  G.Fight.hold = true;
+  setup();
+  assert.equal(G.Fight.cur, null);
+  assert.equal(G.Fight.hold, false);
+});
+
+test('大个头出现的机会：平常约 6%，大鱼缘翻倍，大物日三倍', () => {
+  const s = setup();
+  s.day = 3;
+  assert.ok(Math.abs(G.Fishing.bigChance(s) - 0.06) < 1e-9);
+  s.perks.bigfish = 1;
+  assert.ok(Math.abs(G.Fishing.bigChance(s) - 0.12) < 1e-9);
+  s.daily.plan = 'giant';
+  assert.ok(Math.abs(G.Fishing.bigChance(s) - 0.36) < 1e-9);
+});
+
+test('第 1 天早上没有大个头，留给第一次鱼汛', () => {
+  const s = setup();
+  assert.equal(G.Fishing.bigChance(s), 0);
+  s.clock = 11;
+  assert.ok(G.Fishing.bigChance(s) > 0);
+});
+
+test('大潮日：沙滩上的蟹贝多一倍，河里照旧', () => {
+  const s = setup();
+  s.daily.plan = 'tide';
+  const n = G.Fishing.targetCounts(12, s);
+  assert.equal(n.clam, G.FISH.clam.count * 2);
+  assert.equal(n.crab, G.FISH.crab.count * 2);
+  assert.equal(n.crucian, G.FISH.crucian.count);
 });

@@ -121,7 +121,7 @@ test('桌数随小馆等级增加，椅子格与上菜格可走且互不重合',
       }
     }
   }
-  assert.deepEqual(counts, [2, 3, 4, 6, 8, 10]);
+  assert.deepEqual(counts, [3, 4, 5, 6, 8, 10]);
 });
 
 test('小摊阶段没有围墙，木屋阶段起四周围起来只留门', () => {
@@ -157,7 +157,7 @@ test('refresh 会按新的建筑等级更新桌子与码头，并通知地图变
   s.buildings.restaurant = 2;
   s.buildings.pier = 1;
   G.Map.refresh(map, s);
-  assert.equal(map.restaurant.tables.length, 3);
+  assert.equal(map.restaurant.tables.length, 4);
   assert.equal(G.Map.walkable(map, map.pier.x, 35), true);
   assert.equal(changed, 1);
 });

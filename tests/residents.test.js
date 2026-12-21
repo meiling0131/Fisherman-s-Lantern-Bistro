@@ -28,9 +28,9 @@ const tileOf = (n) => G.Actor.tileOf(n.actor);
 const fishTotal = (s) => G.fishCount(s);
 /** 这段时间里不来旅客，单看居民自己干活。 */
 function noTravelers(fn) {
-  const old = G.CUSTOMER.rates;
-  G.CUSTOMER.rates = [];
-  try { return fn(); } finally { G.CUSTOMER.rates = old; }
+  const { rates, soonUntil } = G.CUSTOMER;
+  Object.assign(G.CUSTOMER, { rates: [], soonUntil: 0 });
+  try { return fn(); } finally { Object.assign(G.CUSTOMER, { rates, soonUntil }); }
 }
 /** 居民每个饭点必来，而且没有旅客跟他们抢座位。 */
 function hungryVillage(fn) {
@@ -116,13 +116,13 @@ test('厨师只要一位', () => {
 test('日结发工资；钱不够时，没领到的人离岗', () => {
   const s = start({ house1: 2 });
   const [a, b] = s.residents;
-  R().assign(s, a.id, 'waiter');      // 30
-  R().assign(s, b.id, 'chef');        // 40
+  R().assign(s, a.id, 'waiter');      // 90
+  R().assign(s, b.id, 'chef');        // 120
   run(0.2);
-  s.coins = 50;
-  assert.equal(R().wageBill(s), 70);
+  s.coins = 110;
+  assert.equal(R().wageBill(s), 210);
   const sum = G.Sim.sleep();
-  assert.equal(sum.wages, 30);
+  assert.equal(sum.wages, 90);
   assert.deepEqual(sum.quit, [b.name]);
   assert.equal(s.coins, 20);
   assert.equal(a.job, 'waiter');
@@ -144,15 +144,15 @@ test('工资不算进营业收入，金币也不会变成负数', () => {
 test('上过班再辞掉，当天的工资照发；第二天不用再发', () => {
   const s = start({ house1: 1 });
   const r = s.residents[0];
-  R().assign(s, r.id, 'laborer');     // 25
+  R().assign(s, r.id, 'laborer');     // 75
   run(0.2);
   R().assign(s, r.id, null);
   s.coins = 100;
-  assert.equal(G.Sim.sleep().wages, 25);
+  assert.equal(G.Sim.sleep().wages, 75);
   G.Sim.nextDay();
   run(0.2);
   assert.equal(G.Sim.sleep().wages, 0);
-  assert.equal(s.coins, 75);
+  assert.equal(s.coins, 25);
 });
 
 // ---------- 渔夫 ----------
@@ -195,11 +195,11 @@ test('没有渔具台时，渔夫只抓得到徒手能抓的', () => {
 });
 
 test('鱼篓满了，渔夫的鱼放不进来', () => {
-  const s = start({ house1: 1 });           // 上限 20
-  s.inv.crucian = 19;
+  const s = start({ house1: 1 });
+  s.inv.crucian = G.fishCap(s) - 1;
   R().assign(s, s.residents[0].id, 'fisher');
   runUntil(20.5);
-  assert.equal(fishTotal(s), 20);
+  assert.equal(fishTotal(s), G.fishCap(s));
 });
 
 test('码头 2 级以后，渔夫下午去码头，带回海鱼', () => {
@@ -254,13 +254,13 @@ test('打烊时厨师不做菜', () => {
 
 test('厨师先做贵的；没解锁、没材料的不做', () => noTravelers(() => {
   const s = start({ house1: 1 });
-  Object.assign(s.inv, { crucian: 5, shrimp: 6, carp: 2, spice: 2 });   // 红烧鲤鱼要 2 级灶台
+  Object.assign(s.inv, { crucian: 5, shrimp: 6, crab: 2, spice: 2 });   // 香辣蟹要 2 级灶台
   R().assign(s, s.residents[0].id, 'chef');
   G.Restaurant.setOpen(s, true);
   const log = record('stove:queued');
   run(60, () => log.length >= 1);
-  assert.equal(log[0].p.id, 'salt_shrimp', '盐焗溪虾 22 比烤小鱼 16 贵');
-  assert.equal(s.inv.carp, 2, '没解锁的菜不碰');
+  assert.equal(log[0].p.id, 'steamed_crab', '清蒸螃蟹 24 最贵');
+  assert.equal(s.inv.spice, 2, '没解锁的菜不碰');
 }));
 
 test('厨师人到灶台才开始做', () => {
@@ -327,7 +327,7 @@ test('玩家先认领的客人，服务员不抢', () => {
   assert.equal(c.server === npcOf(r).actor, false);
 });
 
-test('服务员先照顾最着急的客人', () => {
+test('服务员先照顾最着急的客人', () => noTravelers(() => {
   const s = start({ house1: 1 });
   const r = s.residents[0];
   s.clock = 7;
@@ -338,7 +338,7 @@ test('服务员先照顾最着急的客人', () => {
   run(30, () => !!a.server || !!b.server);
   assert.equal(b.server, npcOf(r).actor);
   assert.equal(a.server, null);
-});
+}));
 
 // ---------- 杂工 ----------
 

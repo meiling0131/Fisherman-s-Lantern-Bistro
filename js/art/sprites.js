@@ -262,6 +262,12 @@
     const i = ((Math.round(ang / (Math.PI * 2 / n)) % n) + n) % n;
     return memo(`fish:${sp}:${i}:${frame ? 1 : 0}`, () => fishTop(sp, i * Math.PI * 2 / n, frame ? 1 : 0, 1));
   };
+  /** 水里的大个头：大一圈，别的跟普通鱼一样。 */
+  S.fishGiant = (sp, ang, frame) => {
+    const n = S.ANGLES;
+    const i = ((Math.round(ang / (Math.PI * 2 / n)) % n) + n) % n;
+    return memo(`giant:${sp}:${i}:${frame ? 1 : 0}`, () => fishTop(sp, i * Math.PI * 2 / n, frame ? 1 : 0, 1.65));
+  };
   /** 放大的鱼（图标用）。 */
   S.fishBig = (sp, scale) => memo(`fishBig:${sp}:${scale}`, () => Px.outline(fishTop(sp, -0.5, 0, scale), PAL.line));
 
@@ -273,6 +279,8 @@
   const CLAM = ['..wwww..', '.wpwpww.', 'wpwpwpww', 'wwpwpwpw', '.xxxxxx.'];
   S.crab = (frame) => memo('crab:' + (frame ? 1 : 0), () => Px.outline(Px.map(CRAB[frame ? 1 : 0], { r: '#e2603a', s: '#b8452c', w: '#fff8e8' }), PAL.line));
   S.clam = () => memo('clam', () => Px.outline(Px.map(CLAM, { w: '#f6ead6', p: '#d6aec4', x: '#cdb9a2' }), PAL.line));
+  /** 沙滩上的大个头：整个放大一倍。 */
+  S.shellGiant = (sp, frame) => memo(`shell:${sp}:${frame ? 1 : 0}`, () => Px.scale(sp === 'clam' ? S.clam() : S.crab(frame), 2));
 
   /** 清空缓存（调试用）。 */
   S.reset = () => { for (const k of Object.keys(cache)) delete cache[k]; };

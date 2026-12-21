@@ -5,7 +5,7 @@
 
   const TILE = G.TILE;
   const R = (G.Render = {});
-  const PAL = G.PAL, S = G.Sprites, Px = G.Px;
+  const PAL = G.PAL, S = G.Sprites, Px = G.Px, X = G.Extras;
 
   let world = null, wg = null, fx = null, fg = null;
   let viewW = 160, viewH = 240;     // 可见范围（逻辑像素）
@@ -18,6 +18,9 @@
   const floats = [], parts = [], marks = [], rings = [];
   const catches = [];
   const list = [];                  // 本帧要按 y 排序的东西
+  const GOLD = '#ffd342';
+  let flash = 0;                    // 点亮渔火那一下的闪光
+  let warmth = 0;                   // 渔火时刻的暖光，渐入渐出（0–1）
 
   R.cam = cam;
   R.view = () => ({ w: viewW, h: viewH, scale: cssScale });
@@ -82,8 +85,13 @@
       else burst(e.x, e.y, 6, [PAL.sand[0], PAL.sand[2], '#fff8e8'], 26, 80, 0.45);
     });
     bus.on('fish:caught', e => {
-      const rare = G.FISH[e.sp].tier === 3;
-      R.float(e.x, e.y - 6, (rare ? '稀有！' : '+1 ') + G.FISH[e.sp].name, { icon: e.sp, big: rare, color: rare ? '#ffd342' : '#fff6c8' });
+      const name = G.FISH[e.sp].name, rare = G.FISH[e.sp].tier === 3;
+      if (e.big) {
+        R.float(e.x, e.y - 8, `${e.cm} 厘米的大${name}！`, { icon: e.sp, big: true, color: GOLD, dur: 2.2 });
+        burst(e.x, e.y - 4, 16, ['#ffd65a', '#fff6c8', PAL.foam], 58, 110, 0.8);
+      } else if (e.run) R.float(e.x, e.y - 6, '+' + e.n, { icon: e.sp, color: '#fff6c8', dur: 0.9 });
+      else R.float(e.x, e.y - 6, (rare ? '稀有！' : `+${e.n} `) + name, { icon: e.sp, big: rare, color: rare ? GOLD : '#fff6c8' });
+      if (e.record) R.float(e.x, e.y - 20, `新纪录 ${e.cm} 厘米`, { color: GOLD, dur: 1.8 });
       const b = G.UI.basket();
       catches.push({ ...e, t: 0, tx: (b.x + 16) / cssScale, ty: (b.y + 16) / cssScale });
       if (G.state.settings.haptics && navigator.vibrate) navigator.vibrate(18);
@@ -92,15 +100,35 @@
       R.float(c.actor.x, c.actor.y - 48, c.guest.name + (again ? '：我又来啦！' : '：' + c.guest.wish), { dur: 2 });
     });
     bus.on('customer:served', ({ customer: c }) => {
-      R.float(c.actor.x, c.actor.y - 22, c.fresh ? '♥ 好新鲜！' : '♥', { color: '#ffbc92' });
+      const say = c.special ? '就想吃这口！' : c.fine ? '太香了！' : c.fresh ? '好新鲜！' : '';
+      R.float(c.actor.x, c.actor.y - 22, say ? '♥ ' + say : '♥', { color: c.special || c.fine ? GOLD : '#ffbc92' });
+      if (c.fine || c.special) burst(c.actor.x, c.actor.y - 8, 7, ['#ffd65a', '#fff6c8'], 34, 90, 0.6);
     });
-    bus.on('fish:escaped', (e) => R.float(e.x, e.y - 6, e.hand ? '滑走了' : `叉不住${G.FISH[e.sp].name}`, { color: '#ffb48a' }));
+    bus.on('combo', (e) => R.float(e.x, e.y - 38, `连上 ${e.n} 单`, { big: e.n >= 5, color: e.n >= 5 ? '#ff9a3c' : '#ffd9a0', dur: 1.1 }));
+    bus.on('wish:new', ({ customer: c, id }) => R.float(c.actor.x, c.actor.y - 50, `想吃${G.RECIPES[id].name}！`, { color: GOLD, dur: 2.4 }));
+    bus.on('fish:escaped', (e) => R.float(e.x, e.y - 6, e.big ? '挣脱了！' : e.hand ? '滑走了' : `叉不住${G.FISH[e.sp].name}`, { color: '#ffb48a', big: !!e.big }));
+    // 鱼汛、馋猫、渔火
+    bus.on('run:bonus', (e) => {
+      R.float(e.x, e.y - 18, `连抓 ${e.streak} 条，多送一条！`, { icon: e.sp, color: GOLD, dur: 1.6 });
+      burst(e.x, e.y - 4, 10, ['#ffd65a', PAL.foam], 48, 110, 0.6);
+    });
+    bus.on('cat:wait', (e) => R.float(e.x, e.y - 18, '喵…', { color: '#ffe0b0', dur: 1.8 }));
+    bus.on('cat:steal', (e) => R.float(e.x, e.y - 18, `叼走了${G.RECIPES[e.id].name}！`, { icon: e.id, color: '#ffb0a0', dur: 2 }));
+    bus.on('cat:shoo', (e) => R.float(e.x, e.y - 18, '喵呜！', { color: '#ffb48a' }));
+    bus.on('cat:fed', (e) => R.float(e.x, e.y - 18, `喵～ ${e.n}/${e.need}`, { icon: 'heart', color: '#ffd0d8', dur: 1.8 }));
+    bus.on('cat:home', (e) => { R.float(e.x, e.y - 18, '住下不走啦！', { icon: 'heart', color: GOLD, big: true, dur: 2.4 }); burst(e.x, e.y - 8, 12, ['#ff9ab0', '#ffd65a'], 44, 80, 0.9); });
+    bus.on('cat:pet', (e) => R.float(e.x, e.y - 16, '呼噜呼噜…', { icon: 'heart', color: '#ffd0d8' }));
+    bus.on('glow:on', () => {
+      flash = 1;
+      const r = G.map.restaurant;
+      for (let i = 0; i < 3; i++) burst((r.ox + r.w * (i + 0.5) / 3) * TILE, r.oy * TILE, 14, ['#ffd65a', '#ff9a3c', '#fff6c8'], 70, 60, 1.3);
+    });
     bus.on('fish:toobig', (e) => R.float(e.x, e.y - 6, `${G.FISH[e.sp].name}要用鱼叉`, { color: '#ffb48a' }));
     bus.on('coins', (e) => {
       R.float(e.x, e.y - 22, '+' + e.amount, { icon: 'coin', color: '#ffe27a', big: true, dur: 1.5 });
       burst(e.x, e.y - 14, 6, ['#ffd65a', '#fff6c8', '#e8a92e'], 30, 110, 0.5);
     });
-    const SAY = { angry: '等太久，不吃了', nothing: '没菜可点…', noSeat: '排不上，走了' };
+    const SAY = { angry: '等太久，不吃了', nothing: '没菜可点…', noSeat: '排不上，走了', wish: '没吃着，下回吧' };
     bus.on('customer:left', (e) => {
       if (SAY[e.reason]) R.float(e.customer.actor.x, e.customer.actor.y - 26, SAY[e.reason], { color: '#ffb0a0', dur: 1.8 });
     });
@@ -138,6 +166,12 @@
       if (!onScreen(e.x - 8, e.y - 8, 16, 16)) return;
       if (e.kind === 'tree') burst(e.x, e.y - 8, 3, ['#d7a468', '#9a6238', '#7fbf5a'], 32, 150, 0.4);
       else burst(e.x, e.y - 4, 3, ['#c9c4d0', '#8a8496', '#fff8e8'], 28, 150, 0.35);
+    });
+    bus.on('wok:done', (e) => {
+      const st = G.map.restaurant.stoveStand;
+      const x = st.x * TILE + 8, y = st.y * TILE - 22;
+      R.float(x, y, `${G.RECIPES[e.id].name} ×${e.n + e.extra}`, { icon: e.id, big: true, color: e.grade === 2 ? GOLD : '#fff6c8', dur: 2 });
+      if (e.grade === 2) burst(x, y + 6, 16, ['#ffd65a', '#fff6c8', '#ff9a3c'], 56, 90, 0.9);
     });
     bus.on('dish:cooked', (e) => {
       const st = G.map.restaurant.stoveStand;
@@ -215,7 +249,9 @@
       wg.drawImage(c, x, y);
     }
     if (o.alpha != null) wg.globalAlpha = 1;
-    if (o.carry && G.Icons.has(o.carry)) wg.drawImage(G.Icons.get(o.carry), x, y - 13);
+    const two = o.carry2 && G.Icons.has(o.carry2) ? 6 : 0;    // 双手端菜：一边一份
+    if (two) wg.drawImage(G.Icons.get(o.carry2), x + two, y - 12);
+    if (o.carry && G.Icons.has(o.carry)) wg.drawImage(G.Icons.get(o.carry), x - two, y - 13);
   }
 
   // ---------- 一帧 ----------
@@ -230,22 +266,166 @@
     for (const f of G.fish) {
       const land = G.Fishing.onLand(f);
       if (land === water) continue;
-      if (!onScreen(f.x - 12, f.y - 12, 24, 24)) continue;
+      if (!onScreen(f.x - 18, f.y - 18, 36, 36)) continue;
+      if (G.Fight.cur && G.Fight.cur.fish === f) continue;        // 正在拉的那条由 drawFight 画
       const alpha = Math.min(1, f.age / 0.8) * (f.out ? Math.max(0, f.fade) : 1);
+      if (f.big) twinkles.push(f);
       if (f.sp === 'clam' || f.sp === 'crab') {
-        const c = f.sp === 'clam' ? S.clam() : S.crab(f.mode === 'pause' ? 0 : Math.floor(time * 8 + f.phase) % 2);
+        const step = f.mode === 'pause' ? 0 : Math.floor(time * 8 + f.phase) % 2;
+        const c = f.big ? S.shellGiant(f.sp, step) : f.sp === 'clam' ? S.clam() : S.crab(step);
         if (land) { list.push({ sort: f.y, c, x: Math.round(f.x - c.width / 2), y: Math.round(f.y - c.height / 2), alpha }); continue; }
         wg.globalAlpha = alpha * 0.85;
         wg.drawImage(c, sx(f.x - c.width / 2), sy(f.y - c.height / 2));
         wg.globalAlpha = 1;
         continue;
       }
-      const rate = f.mode === 'flee' ? 11 : f.mode === 'cruise' ? 5 : 1.6;
-      const c = S.fish(f.sp, f.ang, Math.floor(time * rate + f.phase) % 2);
+      const rate = f.mode === 'flee' || f.run ? 11 : f.mode === 'cruise' ? 5 : 1.6;
+      const c = (f.big ? S.fishGiant : S.fish)(f.sp, f.ang, Math.floor(time * rate + f.phase) % 2);
+      const hop = f.run ? leap(f) : 0;
+      if (f.run && !hop) {                                        // 鱼汛里的鱼赶得急，身后拖着白浪
+        const bx = f.x - Math.cos(f.ang) * (f.def.len * 0.7 + 2), by = f.y - Math.sin(f.ang) * (f.def.len * 0.7 + 2);
+        const px = -Math.sin(f.ang) * 3, py = Math.cos(f.ang) * 3, k = Math.floor(time * 9 + f.phase) % 3;
+        wg.fillStyle = `rgba(240,253,255,${0.75 * alpha})`;
+        wg.fillRect(sx(bx + px), sy(by + py), 2, 1); wg.fillRect(sx(bx - px), sy(by - py), 2, 1);
+        wg.fillRect(sx(bx - Math.cos(f.ang) * (3 + k)), sy(by - Math.sin(f.ang) * (3 + k)), 2, 1);
+      }
       const deep = G.map.terrain[Math.floor(f.y / TILE) * G.map.w + Math.floor(f.x / TILE)] === G.T.DEEP;
-      wg.globalAlpha = alpha * (deep ? 0.78 : 0.94);
-      wg.drawImage(c, sx(f.x - c.width / 2), sy(f.y - c.height / 2));
+      if (hop) ellipse(sx(f.x), sy(f.y) + 1, 4, 1, PAL.shadow);
+      wg.globalAlpha = alpha * (hop ? 1 : deep ? 0.78 : 0.94);
+      wg.drawImage(c, sx(f.x - c.width / 2), sy(f.y - c.height / 2) - hop);
       wg.globalAlpha = 1;
+    }
+  }
+
+  /** 鱼汛里的鱼一跳一跳地跃出水面；落水时溅一下。返回这会儿离水面多高（像素）。 */
+  function leap(f) {
+    const h = Math.sin(time * 5 + f.phase * 2) - 0.35;
+    if (h > 0) { f.air = true; return Math.max(1, Math.round(h * 13)); }
+    if (f.air) { f.air = false; burst(f.x, f.y, 4, [PAL.foam, '#ffffff'], 26, 120, 0.4); rings.push({ x: f.x, y: f.y, t: 0, dur: 0.45, water: true }); }
+    return 0;
+  }
+
+  /** 鱼汛经过的水面：一道道白浪往前赶。 */
+  function drawRush() {
+    const run = G.Events.run;
+    if (!run) return;
+    wg.fillStyle = `rgba(240,253,255,${0.55 * Math.min(1, run.t, (run.dur - run.t) / 2)})`;
+    for (let i = 0; i < 30; i++) {
+      const k = (i * 0.618) % 1, len = 3 + (i % 3) * 2;
+      if (run.kind === 'sea') {
+        const x = (11 + ((i * 0.9 + time * 3.4) % 26)) * TILE, y = (30.6 + 1.7 * k) * TILE + 8;
+        if (onScreen(x, y, len, 1)) wg.fillRect(sx(x), sy(y), len, 1);
+      } else {
+        const ty = 9 + ((i * 0.6 + time * 2.7) % 18), x = (G.Map.riverCenter(ty) + 0.4 + 1.8 * k) * TILE + 8, y = ty * TILE + 8;
+        if (onScreen(x, y, 1, len)) wg.fillRect(sx(x), sy(y), 1, len);
+      }
+    }
+  }
+
+  /** 大个头身边一闪一闪的亮点，远远就认得出来。 */
+  const twinkles = [];
+  function drawTwinkles() {
+    for (const f of twinkles) {
+      for (let i = 0; i < 3; i++) {
+        const k = (time * 1.1 + i / 3 + f.phase) % 1;
+        const a = f.phase * 3 + i * 2.4 + Math.floor(time * 1.1 + i / 3 + f.phase) * 1.7;
+        const x = sx(f.x + Math.cos(a) * 11), y = sy(f.y + Math.sin(a) * 8), r = k < 0.5 ? 2 : 1;
+        if (k > 0.8) continue;
+        wg.fillStyle = k < 0.5 ? '#fffbe0' : GOLD;
+        wg.fillRect(x - r, y, r * 2 + 1, 1); wg.fillRect(x, y - r, 1, r * 2 + 1);
+      }
+    }
+    twinkles.length = 0;
+  }
+
+  /** 拉大鱼：鱼被一点点拖近，绳子随拉力变色，它发力时乱甩、溅水花。 */
+  let thrash = 0;
+  function drawFight(dt) {
+    const c = G.Fight.cur;
+    if (!c) return;
+    const f = c.fish, p = G.player;
+    const wild = c.phase === 'surge', near = G.clamp((c.pull - 30) / 70, -0.25, 1) * 0.62;
+    const shake = wild ? 3 : c.phase === 'warn' ? 1.4 : 0.6;
+    const x = G.lerp(f.x, p.x, near) + Math.sin(time * 31) * shake, y = G.lerp(f.y, p.y, near) + Math.cos(time * 27) * shake;
+    const ang = Math.atan2(y - p.y, x - p.x) + Math.sin(time * (wild ? 24 : 9)) * (wild ? 0.7 : 0.3);
+    const t = c.tension;
+    const col = t > 75 ? '#ff5a3c' : t > 45 ? '#ffc44d' : '#fff8e8';
+    const hx = p.x + (p.dir === 'left' ? -5 : p.dir === 'right' ? 5 : 0), hy = p.y - 9;
+    pline(sx(hx), sy(hy) + 1, sx(x), sy(y) + 1, 'rgba(58,36,52,0.5)');
+    pline(sx(hx), sy(hy), sx(x), sy(y), col);
+    const spr = S.fishGiant(f.sp, ang, Math.floor(time * (wild ? 16 : 7)) % 2);
+    wg.drawImage(spr, sx(x - spr.width / 2), sy(y - spr.height / 2));
+    thrash -= dt;
+    if (thrash <= 0) {
+      thrash = wild ? 0.07 : 0.3;
+      burst(x, y, wild ? 4 : 2, [PAL.foam, '#bfeef2', '#ffffff'], wild ? 46 : 24, 130, 0.5);
+      if (wild) rings.push({ x, y, t: 0, dur: 0.4, water: true });
+    }
+  }
+
+  // ---------- 馋猫 ----------
+  let catLeft = false;
+  function queueCat() {
+    const c = G.Events.cat;
+    if (!c) return;
+    const a = c.actor;
+    if (a.dir === 'left') catLeft = true; else if (a.dir === 'right') catLeft = false;
+    const pose = a.moving ? 'walk' : c.state === 'home' ? 'nap' : c.state === 'wait' ? 'back' : 'front';
+    const spr = X.cat(pose, Math.floor(a.anim * 9) % 2, pose === 'walk' && catLeft);
+    if (!onScreen(a.x - 12, a.y - 20, 24, 24)) return;
+    ellipse(sx(a.x), sy(a.y), 6, 2, PAL.shadow);
+    const x = Math.round(a.x - spr.width / 2), y = Math.round(a.y - spr.height + 2);
+    list.push({ sort: a.y, c: spr, x, y });
+    if (c.dish && G.Icons.has(c.dish)) list.push({ sort: a.y + 0.1, c: G.Icons.get(c.dish), x: x + (catLeft ? -9 : spr.width - 7), y: y - 2 });
+  }
+  /** 猫头顶的气泡：盯上了菜，或者睡着了。 */
+  function drawCatBubble() {
+    const c = G.Events.cat;
+    if (!c) return;
+    const x = sx(c.actor.x), y = sy(c.actor.y);
+    if (c.state === 'wait') {
+      const bob = Math.floor(time * 4) % 2;
+      wg.drawImage(bubble(), x - 11, y - 38 - bob);
+      const id = G.DISH_ORDER.find((q) => G.state.dishes[q] > 0);
+      if (id) wg.drawImage(G.Icons.get(id), x - 8, y - 37 - bob);
+      patienceBar(x - 8, y - 21 - bob, 16, c.t / G.Events.CAT_WAIT);
+    } else if (c.state === 'home' && !c.actor.moving) {
+      const k = (time * 0.6) % 1;
+      wg.fillStyle = `rgba(255,248,232,${1 - k})`;
+      const zx = x + 5 + Math.round(k * 5), zy = y - 12 - Math.round(k * 9);
+      wg.fillRect(zx, zy, 4, 1); wg.fillRect(zx + 2, zy + 1, 1, 1); wg.fillRect(zx + 1, zy + 2, 1, 1); wg.fillRect(zx, zy + 3, 4, 1);
+    }
+  }
+
+  // ---------- 渔火时刻 ----------
+  /** 整个村子泛起暖光，天灯一盏盏往上飘。 */
+  function drawGlow(dt) {
+    warmth = G.clamp(warmth + (G.Glow.active() ? dt : -dt) * 1.6, 0, 1);
+    if (warmth > 0) {
+      const r = G.map.restaurant;
+      const cx = (r.ox + r.w / 2) * TILE - cam.x, cy = (r.oy + r.h / 2) * TILE - cam.y;
+      wg.globalCompositeOperation = 'lighter';
+      const pulse = 0.85 + 0.15 * Math.sin(time * 3);
+      const g = wg.createRadialGradient(cx, cy, 6, cx, cy, 190);
+      g.addColorStop(0, `rgba(255,150,40,${0.34 * warmth * pulse})`); g.addColorStop(1, `rgba(255,120,30,${0.07 * warmth})`);
+      wg.fillStyle = g;
+      wg.fillRect(0, 0, viewW, viewH);
+      wg.globalCompositeOperation = 'source-over';
+      const lamp = X.lamp(), n = Math.round(viewW * viewH / 5200) + 4;
+      for (let i = 0; i < n; i++) {
+        const k = (time * (0.05 + 0.02 * (i % 3)) + i * 0.618) % 1;
+        const x = Math.round(((i * 0.382 + 0.13) % 1) * viewW + Math.sin(time * 0.9 + i) * 5), y = Math.round((1 - k) * (viewH + 24) - 12);
+        wg.globalAlpha = warmth * (k > 0.8 ? (1 - k) / 0.2 : Math.min(1, k * 6)) * 0.95;
+        wg.fillStyle = 'rgba(255,190,90,0.2)';
+        wg.fillRect(x - 3, y - 1, 15, 14); wg.fillRect(x - 1, y - 3, 11, 18);
+        wg.drawImage(lamp, x, y);
+      }
+      wg.globalAlpha = 1;
+    }
+    if (flash > 0) {
+      flash = Math.max(0, flash - dt * 1.8);
+      wg.fillStyle = `rgba(255,224,150,${0.55 * flash})`;
+      wg.fillRect(0, 0, viewW, viewH);
     }
   }
 
@@ -391,13 +571,17 @@
   const SIT = { sit: true };
   const isSitting = (c) => c.state === 'decide' || c.state === 'wait' || c.state === 'eat';
   let bubbleArt = null;
-  function bubble() {
-    if (bubbleArt) return bubbleArt;
-    const b = Px.brush(20, 22);
-    b.r(1, 0, 18, 20, '#fff8e8').r(0, 1, 20, 18, '#fff8e8').r(8, 20, 4, 1, '#fff8e8').r(9, 21, 2, 1, '#fff8e8');
-    b.r(1, 18, 18, 1, '#eadfc8');
-    bubbleArt = Px.outline(b.c, PAL.line);
-    return bubbleArt;
+  /** 头顶的气泡。gold 为真时是金色的：点了名要的菜。 */
+  function bubble(gold) {
+    if (!bubbleArt) {
+      bubbleArt = [['#fff8e8', '#eadfc8'], ['#ffe27a', '#e8b23a']].map(([col, low]) => {
+        const b = Px.brush(20, 22);
+        b.r(1, 0, 18, 20, col).r(0, 1, 20, 18, col).r(8, 20, 4, 1, col).r(9, 21, 2, 1, col);
+        b.r(1, 18, 18, 1, low);
+        return Px.outline(b.c, PAL.line);
+      });
+    }
+    return bubbleArt[gold ? 1 : 0];
   }
   function patienceBar(x, y, w, frac) {
     wg.fillStyle = PAL.line;
@@ -443,11 +627,16 @@
         wg.fillStyle = PAL.line;
         for (let i = 0; i < n; i++) wg.fillRect(x - 5 + i * 4, y - 37, 2, 2);
       } else if (c.state === 'wait') {
-        const bob = c.server ? 0 : Math.floor(time * 2 + c.id) % 2;
+        const asking = c.wish && !c.order;                      // 点了名，菜还没做
+        const bob = c.server ? 0 : Math.floor(time * (asking ? 4 : 2) + c.id) % 2;
         if (c.server) wg.globalAlpha = 0.6;                     // 已经有人去上菜了
-        wg.drawImage(bubble(), x - 11, y - 47 - bob);
+        wg.drawImage(bubble(c.special), x - 11, y - 47 - bob);
         if (c.order) {
           wg.drawImage(G.Icons.get(c.order), x - 8, y - 46 - bob);
+          if (c.fine) wg.drawImage(X.mark('fine'), x + 3, y - 36 - bob);
+        } else if (asking) {
+          wg.drawImage(G.Icons.get(c.wish), x - 8, y - 46 - bob);
+          wg.fillStyle = '#e2483a'; wg.fillRect(x + 5, y - 45 - bob, 2, 5); wg.fillRect(x + 5, y - 39 - bob, 2, 2);
         } else {
           // 没货可点：空盘子加一个红色叹号
           wg.fillStyle = '#d6c8ac'; wg.fillRect(x - 6, y - 36 - bob, 9, 2);
@@ -455,6 +644,7 @@
           wg.fillStyle = '#e2483a'; wg.fillRect(x + 4, y - 43 - bob, 2, 5); wg.fillRect(x + 4, y - 36 - bob, 2, 2);
         }
         wg.globalAlpha = 1;
+        if (c.mood || c.guest) wg.drawImage(X.mark(c.mood || 'guest'), x - 14, y - 50 - bob);
         if (c.server || G.player.orders.includes(c)) {
           wg.fillStyle = '#317444';
           wg.fillRect(x + 4, y - 49, 10, 10);
@@ -552,7 +742,8 @@
     for (let i = catches.length - 1; i >= 0; i--) {
       const c = catches[i], t = Math.min(1, c.t += dt * 1.6);
       const x = G.lerp(sx(c.x), c.tx, t), y = G.lerp(sy(c.y), c.ty, t) - 26 * Math.sin(Math.PI * t);
-      wg.drawImage(G.Icons.get(c.sp), Math.round(x) - 8, Math.round(y) - 8);
+      const w = c.big ? 32 : 16;
+      wg.drawImage(G.Icons.get(c.sp), Math.round(x) - w / 2, Math.round(y) - w / 2, w, w);
       if (t >= 1) catches.splice(i, 1);
     }
   }
@@ -602,6 +793,7 @@
     wg.drawImage(ground.frames[Math.floor(time * 2.5) % 4], cam.x, cam.y, viewW, viewH, 0, 0, viewW, viewH);
 
     list.length = 0;
+    drawRush();
     drawFish(true);                                           // 水里的鱼在木板下面
     wg.drawImage(ground.deck, cam.x, cam.y, viewW, viewH, 0, 0, viewW, viewH);
     drawFish(false);                                          // 沙滩上的排进队列
@@ -618,9 +810,10 @@
       list.push({ sort: s.sort, c: s.c, x: s.x, y: s.y });
     }
 
-    queueActor(p, S.PLAYER, p.carry ? { carry: p.carry } : null);
+    queueActor(p, S.PLAYER, p.carry ? { carry: p.carry, carry2: p.carry2 } : null);
     queueCustomers();
     queueResidents();
+    queueCat();
     for (const fn of R.actors) fn(queueActor);
 
     list.sort((a, b) => a.sort - b.sort);
@@ -636,16 +829,20 @@
     }
 
     atmosphere(env);
-    drawRing();
+    drawTwinkles();
+    if (!G.Fight.cur) drawRing();
     drawSpears();
+    drawFight(dt);
     drawStoveBars();
     drawSites();
     drawBubbles();
+    drawCatBubble();
     drawEffects(dt);
     for (const fn of R.overlays) fn(wg, cam, time, dt);
 
     const na = nightAlpha(G.state.clock);
     if (na > 0.01) drawNight(na);
+    drawGlow(dt);
     drawFeedback(dt);
     drawFloats(dt);
   };

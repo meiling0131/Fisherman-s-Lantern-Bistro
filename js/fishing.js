@@ -12,6 +12,11 @@
   const HAND_TIME = 0.12;    // 徒手从出手到落点的时间（秒）
   const CALM_BONUS = 0.1;    // 没受惊的鱼更好抓
   const STILL_TIME = 1.5;    // 玩家站定这么久后，鱼的警觉半径减半
+  const BIG_CHANCE = 0.06;   // 新来的鱼有多大机会是大个头
+  const BIG_FROM = 9.8;      // 第 1 天这个钟点之前没有大个头：第一条留给第一次鱼汛
+  const BIG_HIT = 5;         // 大个头更好点中（像素）
+  const BIG_WORTH = 3;       // 一条大个头顶几份
+  const RUN_COOL = 0.5;      // 鱼汛里出手间隔的倍率
   const STEER = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, Math.PI];   // 逃跑受阻时依次尝试的转向
 
   let map = null;
@@ -30,10 +35,22 @@
     return zoneOk(sp, x, y) && zoneOk(sp, x - EDGE, y) && zoneOk(sp, x + EDGE, y) && zoneOk(sp, x, y - EDGE) && zoneOk(sp, x, y + EDGE);
   }
 
-  /** 在指定像素位置放一条鱼。 */
-  F.add = (sp, x, y) => {
+  /** 新来的鱼有多大机会是大个头。 */
+  F.bigChance = (s) => {
+    if (s.day === 1 && s.clock < BIG_FROM) return 0;
+    return BIG_CHANCE * (G.has(s, 'bigfish') ? 2 : 1) * (G.card(s) === 'giant' ? 3 : 1);
+  };
+  /** 这条鱼多长（厘米）。 */
+  F.sizeOf = (f) => Math.max(1, Math.round(f.def.cm * f.k));
+
+  /** 在指定像素位置放一条鱼。opts: { big 大个头, k 个头是常见尺寸的几倍, run 鱼汛里的路线 } */
+  F.add = (sp, x, y, opts) => {
+    const o = opts || {};
     const f = {
       id: nextId++, sp, def: G.FISH[sp], x, y,
+      big: !!o.big,
+      k: o.k || (o.big ? G.randRange(1.5, 1.9) : 0.8 + 0.2 * (G.random() + G.random())),
+      run: o.run || null,
       ang: G.random() * Math.PI * 2,       // 朝向（弧度）
       turn: G.random() < 0.5 ? 1 : -1,     // 受阻时习惯往哪边拐
       mode: 'pause',                       // 'pause' | 'cruise' | 'flee'
@@ -56,7 +73,7 @@
       const y = Math.floor(t / map.w) * TILE + 8 + G.randRange(-4, 4);
       // 尽量补在玩家看不到的地方
       if (player && G.dist(x, y, player.x, player.y) < (i < 12 ? 8 : 4) * TILE) continue;
-      return F.add(sp, x, y);
+      return F.add(sp, x, y, { big: G.chance(F.bigChance(G.state)) });
     }
     return null;
   }
@@ -68,6 +85,7 @@
       const d = G.FISH[sp];
       let n = clock >= d.from && clock < d.to ? d.count : 0;
       if (n && state.daily.weather === '小雨' && d.zones.includes('river_shallow')) n += 2;
+      if (G.card(state) === 'tide' && d.zones.includes('beach')) n *= 2;
       if (d.daily && !state.flags[sp]) n = 0;
       out[sp] = n;
     }
@@ -78,6 +96,7 @@
     map = m;
     G.fish.length = 0;
     G.spears.length = 0;
+    G.Fight.reset();                       // 换了一局，没拉完的大鱼就算了
     allowed = {}; pools = {}; timers = {};
     for (const sp of Object.keys(G.FISH)) {
       const mask = new Uint8Array(G.ZONE_NAMES.length);
@@ -99,6 +118,14 @@
       }
     }
     for (const sp of Object.keys(want)) for (let i = 0; i < want[sp]; i++) spawn(sp, null);
+  };
+
+  /** 手上的渔具，这会儿抓不抓得到这种鱼（快收工的不算）。 */
+  F.catchable = (s, sp) => {
+    const d = G.FISH[sp], tool = G.tool(s);
+    if (tool.hand ? !d.hand : d.tier > tool.tier) return false;
+    if (s.clock < d.from || s.clock >= d.to - 1 || (d.daily && !s.flags[sp])) return false;
+    return d.zones.some((z) => z !== 'sea_far' || s.buildings.pier >= 2);
   };
 
   F.inRange = (player, x, y, tool) => G.dist(player.x, player.y, x, y) <= tool.range * TILE + 1e-6;
@@ -140,7 +167,7 @@
     for (const f of list) {
       if (f.out && f.fade < 0.5) continue;
       const d = G.dist(f.x, f.y, x, y);
-      if (d <= tool.hitR) near.push({ f, d });
+      if (d <= tool.hitR + (f.big ? BIG_HIT : 0)) near.push({ f, d });
     }
     if (!near.length) return res;
     near.sort((a, b) => a.d - b.d);
@@ -158,7 +185,7 @@
   };
 
   function startle(f, fromX, fromY) {
-    if (f.def.still) return;
+    if (f.def.still || f.run) return;            // 鱼汛里的鱼顾不上怕人
     f.mode = 'flee';
     f.t = G.randRange(1.2, 2);
     f.ang = Math.atan2(f.y - fromY, f.x - fromX) + G.randRange(-0.35, 0.35);
@@ -185,6 +212,26 @@
     return false;
   }
 
+  /**
+   * 鱼汛里的鱼顺着一条路线往前赶。
+   * f.run: { kind: 'river'|'sea', lane 离中线几格, v 格/秒, end 到哪一格散去, phase }
+   */
+  function swimRun(f, dt) {
+    const r = f.run;
+    const x0 = f.x, y0 = f.y;
+    if (r.kind === 'river') {
+      f.y += r.v * TILE * dt;
+      const ty = (f.y - 8) / TILE;
+      f.x = (G.Map.riverCenter(ty) + r.lane + Math.sin(ty * 1.7 + r.phase) * 0.18) * TILE + 8;
+      if (ty > r.end) f.out = true;
+    } else {
+      f.x += r.v * TILE * dt;
+      f.y = r.lane * TILE + 8 + Math.sin(f.x / 21 + r.phase) * 5;
+      if ((f.x - 8) / TILE > r.end) f.out = true;
+    }
+    f.ang = Math.atan2(f.y - y0, f.x - x0);
+  }
+
   function pickTarget(f, player, calm) {
     // 玩家站着不动时，附近的鱼会好奇地凑过来，但停在警觉半径外
     if (calm && G.chance(0.35)) {
@@ -205,19 +252,44 @@
     return false;
   }
 
-  /** 出手落点：判定、入库、水花。 */
+  const rushing = () => !!(G.Events && G.Events.run);
+
+  /** 鱼到手：入库、报尺寸、记纪录。鱼汛里抓的和大个头，鱼篓满了也装得下。 */
+  function take(state, f, hand) {
+    const got = G.addItem(state, f.sp, f.big ? BIG_WORTH : 1, f.big || rushing());
+    if (got < 1) { G.bus.emit('toast', { text: '鱼篓满了，先去做菜吧', kind: 'warn' }); return; }
+    const i = G.fish.indexOf(f);
+    if (i >= 0) G.fish.splice(i, 1);
+    const st = state.stats, sp = f.sp, cm = F.sizeOf(f);
+    st.caught[sp] = (st.caught[sp] || 0) + 1;
+    st.caughtToday++;
+    const old = state.records[sp] || 0;
+    if (cm > old) state.records[sp] = cm;
+    if (cm > state.daily.big.cm) state.daily.big = { sp, cm };
+    if (f.big) G.Glow.add(state, 10);
+    if (rushing()) G.Events.hit(state, f);
+    G.bus.emit('fish:caught', { sp, x: f.x, y: f.y, hand, cm, big: f.big, n: got, record: old > 0 && cm > old, run: !!f.run });
+  }
+
+  /** 拉锯完了：赢了收下，输了它一溜烟跑掉。 */
+  function settle(state, f, hand, win) {
+    if (win) return take(state, f, hand);
+    f.run = null;
+    startle(f, G.player.x, G.player.y);
+    G.bus.emit('fish:escaped', { sp: f.sp, x: f.x, y: f.y, hand, big: true });
+  }
+
+  /** 出手落点：判定、入库、水花。抓中大个头要先拉锯。 */
   function land(sp, ctx) {
     const state = ctx.state;
     const tool = sp.tool;
     const res = F.resolveHit(state, tool, G.fish, sp.x1, sp.y1, tool.hand);
     for (const f of res.caught) {
-      if (G.addItem(state, f.sp, 1) < 1) { G.bus.emit('toast', { text: '鱼篓满了，先去做菜吧', kind: 'warn' }); continue; }
-      const i = G.fish.indexOf(f);
-      if (i >= 0) G.fish.splice(i, 1);
-      state.stats.caught[f.sp] = (state.stats.caught[f.sp] || 0) + 1;
-      state.stats.caughtToday++;
-      G.bus.emit('fish:caught', { sp: f.sp, x: f.x, y: f.y, hand: tool.hand });
+      if (f.big && !f.def.still && !G.Fight.cur) {
+        G.Fight.begin(f, { hand: tool.hand, strong: G.has(state, 'grip') }, (win) => settle(state, f, tool.hand, win));
+      } else take(state, f, tool.hand);
     }
+    if (rushing() && !res.caught.length) G.Events.miss();
     for (const f of res.escaped) G.bus.emit('fish:escaped', { sp: f.sp, x: f.x, y: f.y, hand: tool.hand });
     for (const f of res.tooBig) G.bus.emit('fish:toobig', { sp: f.sp, x: f.x, y: f.y });
     const r = tool.hand ? G.SPLASH_HAND : G.SPLASH_SPEAR;
@@ -237,7 +309,7 @@
     const { state, player } = ctx;
     const tool = G.tool(state);
     if (player.cooldown > 0) return 'cooldown';
-    if (G.fishCount(state) >= G.fishCap(state)) {
+    if (!rushing() && G.fishCount(state) >= G.fishCap(state)) {
       G.bus.emit('toast', { text: '鱼篓满了，先去做菜吧', kind: 'warn' });
       return 'full';
     }
@@ -245,7 +317,7 @@
     const dx = x - player.x, dy = y - player.y;
     let d = Math.hypot(dx, dy);
     if (d > max) { x = player.x + (dx / d) * max; y = player.y + (dy / d) * max; d = max; }
-    player.cooldown = tool.cooldown;
+    player.cooldown = tool.cooldown * (rushing() ? RUN_COOL : 1);
     G.Actor.face(player, x, y);
     player.act = { type: tool.hand ? 'grab' : 'throw', t: 0, dur: 0.3 };
     G.spears.push({
@@ -277,6 +349,8 @@
       if (f.out) {
         if (f.outT > 0) f.outT -= dt;
         else { f.fade -= dt / 1.2; if (f.fade <= 0) { G.fish.splice(i, 1); continue; } }
+      } else if (f.run) {
+        /* 鱼汛里的鱼：不看钟点，也不算进平常的数目 */
       } else if (clock < def.from || clock >= def.to || (def.daily && !state.flags[f.sp])) {
         f.out = true;
         f.outT = G.randRange(0, 4);
@@ -284,6 +358,7 @@
         have[f.sp] = (have[f.sp] || 0) + 1;
       }
       if (def.still) continue;
+      if (f.run) { swimRun(f, dt); continue; }
 
       const alertR = def.alert * TILE * (calm ? 0.5 : 1);
       if (f.mode !== 'flee' && G.dist(f.x, f.y, player.x, player.y) < alertR) startle(f, player.x, player.y);

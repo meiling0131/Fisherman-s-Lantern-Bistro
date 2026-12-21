@@ -197,6 +197,9 @@
     grilled_fish: '#c88a4a', salt_shrimp: '#f08a5a', clam_soup: '#f2e8c8', braised_carp: '#c8552a', fried_sardine: '#e8b040',
     spicy_crab: '#d8452a', steamed_bass: '#f0ead8', bream_sushi: '#f29aa6', catfish_pot: '#b06a3a', squid_plate: '#e8d0e0',
     tuna_bowl: '#d8404a', lobster_feast: '#d8403a', trout_feast: '#f2c03a',
+    steamed_crab: '#f08a3a', carp_soup: '#fffaf0', crucian_soup: '#d8e0a8', shrimp_congee: '#f8dcd0', clam_rice: '#f0cf7a',
+    spicy_shrimp: '#e2402a', crab_congee: '#ffd98a', sweet_carp: '#f0703a', sardine_rice: '#a8c0d8', seafood_rice: '#f0a83a',
+    harbor_pot: '#f4aa55', spicy_bass: '#d8d06a', squid_rice: '#3a3444', lobster_congee: '#f0a090', hodgepodge: '#8fa04a',
   };
   O.counter = (ids) => memo('counter:' + ids.join(','), () => {
     const b = Px.brush(32, 23);
