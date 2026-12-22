@@ -509,6 +509,7 @@ test('每一幕都有话可说，一句不超过两行', () => {
       for (const grade of [0, 1, 2]) all.push(...W().scene('feast', s, { grade }));
     }
   }
+  for (const id of G.Town.IDS) for (const back of [false, true]) for (const been of [1, 2]) { const s = start(); s.towns[id].been = been; const list = W().scene('ride', s, { id, back }); assert.ok(list.length && list.every((l) => l.hold > 1), '赶路的话自己往下走'); all.push(...list); }
   for (const b of all) {
     assert.ok(b.pic, JSON.stringify(b));
     assert.ok(b.text.length <= 38, `太长：${b.text}`);

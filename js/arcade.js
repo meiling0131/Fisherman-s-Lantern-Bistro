@@ -11,24 +11,63 @@
   let job = null;                    // 正开着的灶台小窗
   let tug = null;                    // 正拉着大鱼时盖在屏幕上的那一层
 
-  // ---------- 小画笔 ----------
-  let c = null;                      // 掌勺画布的 2d 上下文
-  const rect = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-  function oval(cx, cy, rx, ry, col) {
-    c.fillStyle = col;
-    cx = Math.round(cx); cy = Math.round(cy);
-    for (let y = -ry; y <= ry; y++) {
-      const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry + 0.01))));
-      if (half > 0) c.fillRect(cx - half, cy + y, half * 2 + 1, 1);
+  // ---------- 小画笔（节庆台的画面 fair.js 也用这几样） ----------
+  /** 一套只画整数像素的画笔。get() 是现在画在哪张画布上（2d 上下文）。 */
+  A.pens = (get) => {
+    const rect = (x, y, w, h, col) => { const g = get(); g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    function oval(cx, cy, rx, ry, col) {
+      const g = get();
+      g.fillStyle = col;
+      cx = Math.round(cx); cy = Math.round(cy);
+      for (let y = -ry; y <= ry; y++) {
+        const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry + 0.01))));
+        if (half > 0) g.fillRect(cx - half, cy + y, half * 2 + 1, 1);
+      }
     }
-  }
-  /** 刻度条的木框。 */
-  function frame(x, y, w, h) {
-    rect(x - 4, y - 4, w + 8, h + 8, PAL.line);
-    rect(x - 3, y - 3, w + 6, h + 6, '#b07a48');
-    rect(x - 3, y - 3, w + 6, 1, '#d7a468');
-    rect(x - 1, y - 1, w + 2, h + 2, PAL.line);
-  }
+    /** 刻度条的木框。 */
+    function frame(x, y, w, h) {
+      rect(x - 4, y - 4, w + 8, h + 8, PAL.line);
+      rect(x - 3, y - 3, w + 6, h + 6, '#b07a48');
+      rect(x - 3, y - 3, w + 6, 1, '#d7a468');
+      rect(x - 1, y - 1, w + 2, h + 2, PAL.line);
+    }
+    return { rect, oval, frame };
+  };
+  /** 火花和热气：一张画面一份，每帧 draw 一次。 */
+  A.sparks = (rect) => {
+    const list = [];
+    return {
+      spark(x, y, n, cols, speed, up) {
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6);
+          list.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - (up || 20), g: 130, t: 0, dur: 0.4 + Math.random() * 0.4, col: cols[i % cols.length], s: Math.random() < 0.4 ? 2 : 1 });
+        }
+      },
+      puff(x, y) { list.push({ x, y, vx: (Math.random() - 0.5) * 6, vy: -14 - Math.random() * 8, g: 0, t: 0, dur: 1 + Math.random() * 0.5, col: 'rgba(255,248,232,0.55)', s: 2 }); },
+      draw(dt) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          const p = list[i];
+          p.t += dt;
+          if (p.t > p.dur) { list.splice(i, 1); continue; }
+          p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+          rect(p.x, p.y, p.s, p.s, p.col);
+        }
+      },
+    };
+  };
+  /** 小窗里的画面（150×104）按整数倍放大，像素才整齐。big 是要用手指玩的，平板上放得更大。 */
+  A.fit = (cv, big) => {
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const flat = window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
+    const sheet = Math.min(window.innerWidth - 32, flat ? 640 : big ? 620 : 380);
+    const room = flat ? sheet - 34 - 200 : sheet - 34, tall = flat ? window.innerHeight * 0.94 - 80 : window.innerHeight * (big ? 0.52 : 0.45);
+    const k = Math.max(1, Math.floor(Math.min((room * dpr) / W, (tall * dpr) / H)));
+    cv.style.width = (W * k) / dpr + 'px';
+    cv.style.height = (H * k) / dpr + 'px';
+  };
+
+  let c = null;                      // 掌勺画布的 2d 上下文
+  const { rect, oval, frame } = A.pens(() => c);
 
   let wall = null;
   /** 厨房：木板墙、调料架、挂着的勺铲、砖灶。 */
@@ -76,29 +115,13 @@
     oval(x, y, 34, 9, PAL.line); oval(x, y, 33, 8, '#b98558'); oval(x, y, 29, 6, PAL.line); oval(x, y, 28, 5, soup);
   }
 
-  // ---------- 火花、热气 ----------
-  function spark(x, y, n, cols, speed, up) {
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6);
-      job.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - (up || 20), g: 130, t: 0, dur: 0.4 + Math.random() * 0.4, col: cols[i % cols.length], s: Math.random() < 0.4 ? 2 : 1 });
-    }
-  }
-  const puff = (x, y) => job.parts.push({ x, y, vx: (Math.random() - 0.5) * 6, vy: -14 - Math.random() * 8, g: 0, t: 0, dur: 1 + Math.random() * 0.5, col: 'rgba(255,248,232,0.55)', s: 2 });
-  function drawParts(dt) {
-    const list = job.parts;
-    for (let i = list.length - 1; i >= 0; i--) {
-      const p = list[i];
-      p.t += dt;
-      if (p.t > p.dur) { list.splice(i, 1); continue; }
-      p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-      rect(p.x, p.y, p.s, p.s, p.col);
-    }
-  }
+  const spark = (...a) => job.fx.spark(...a), puff = (x, y) => job.fx.puff(x, y);
 
   // ---------- 三种手法的画面 ----------
   const SOUP = {
     clam_soup: '#d8e8ee', carp_soup: '#fff6e0', crucian_soup: '#e6ecc0', shrimp_congee: '#fff0e0', crab_congee: '#ffd98a',
     harbor_pot: '#f4b860', catfish_pot: '#c07a42', steamed_bass: '#e8f0d0', trout_feast: '#ffe08a', lobster_congee: '#ffd0b0',
+    osmanthus_cake: '#fff0b0', winter_pot: '#ffd8a0', qingtuan: '#c8e8b0', leaf_carp: '#dcecc0', dumplings: '#f4f0e4', tangyuan: '#fff4e0', zongzi: '#dce8c0',
   };
   const big = {};
   /** 放大一倍的食材；done 为真时煎出了焦黄的纹路。 */
@@ -319,17 +342,7 @@
     pips();
   }
 
-  /** 画面按整数倍放大，像素才整齐。 */
-  function fit() {
-    if (!job) return;
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
-    const flat = window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
-    const sheet = Math.min(window.innerWidth - 32, flat ? 640 : 380);
-    const room = flat ? sheet - 34 - 200 : sheet - 34, tall = flat ? window.innerHeight * 0.94 - 80 : window.innerHeight * 0.45;
-    const k = Math.max(1, Math.floor(Math.min((room * dpr) / W, (tall * dpr) / H)));
-    job.cv.style.width = (W * k) / dpr + 'px';
-    job.cv.style.height = (H * k) / dpr + 'px';
-  }
+  const fit = () => { if (job) A.fit(job.cv); };
 
   G.Panels.define('wok', {
     title: (arg) => G.RECIPES[arg.id].name,
@@ -348,7 +361,7 @@
     onOpen: (body, arg) => {
       const s = G.state, root = body.querySelector('.wok'), cv = root.querySelector('canvas');
       const { asked, n, max } = G.Orders.batch(s, arg.id);
-      job = { id: arg.id, items: Object.keys(G.RECIPES[arg.id].needs), asked, max, n, phase: 'pick', root, cv, parts: [], fire: 0.5, hits: 0, hitT: 9, last: 0, doneT: 0, hiss: 0, g: null };
+      job = { id: arg.id, items: Object.keys(G.RECIPES[arg.id].needs), asked, max, n, phase: 'pick', root, cv, fx: A.sparks(rect), fire: 0.5, hits: 0, hitT: 9, last: 0, doneT: 0, hiss: 0, g: null };
       job.bits = spread(job);
       c = cv.getContext('2d');
       c.imageSmoothingEnabled = false;
@@ -389,7 +402,7 @@
     c.drawImage(backdrop(), 0, 0);
     if (j.phase === 'done') drawDone(j);
     else ({ heat: drawHeat, toss: drawToss, stew: drawStew })[styleOf(j.id)](j);
-    drawParts(dt);
+    j.fx.draw(dt);
   }
 
   // ---------- 拉大鱼 ----------

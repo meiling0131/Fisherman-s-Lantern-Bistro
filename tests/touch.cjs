@@ -7,12 +7,14 @@ const { resolve } = require('node:path');
 const { chromium } = require('playwright-core');
 
 const PAGE = pathToFileURL(resolve(__dirname, '../index.html')).href;
-const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+const [WIDE, TALL] = (process.env.TOUCH_SIZE || '390x844').split('x').map(Number);      // 换成平板的大小跑：TOUCH_SIZE=1180x710 node tests/touch.cjs 大集
+const PHONE = { viewport: { width: WIDE, height: TALL }, isMobile: true, hasTouch: true };
 
 /** 屏幕上的零件有没有互相压住、有没有跑出屏幕（在页面里执行）。 */
 function layout() {
-  const names = ['.time', '.stars', '.gear', '.coin', '.wood', '.stone', '.res.fish', '.tickets', '.quest', '.route', '.ev.glow', '.ev.run', '.ev.book', '.ev.feast', '.lamp-art', '.combo b', '.service', '.btn.open', '.btn.build', '.btn.people', '.btn.bag'];
+  const names = ['.time', '.stars', '.gear', '.coin', '.wood', '.stone', '.res.fish', '.tickets', '.quest', '.route', '.ev.trip', '.ev.glow', '.ev.run', '.ev.book', '.ev.feast', '.lamp-art', '.combo b', '.service', '.btn.open', '.btn.build', '.btn.people', '.btn.bag', '.stick', '.act-key'];
   const seen = [];
+  for (const e of document.querySelectorAll('#hud .bump')) e.classList.remove('bump');      // 数字一变，那格会放大跳一下；量的是跳完以后
   for (const n of names) {
     const el = document.querySelector('#hud ' + n), r = el && el.getBoundingClientRect();
     if (r && r.width > 1 && getComputedStyle(el).visibility !== 'hidden') seen.push([n, r]);
@@ -39,7 +41,7 @@ async function open(browser, { indoors, opening }) {
   p.on('pageerror', e => errors.push(e.message));
   p.on('console', m => { if (m.type() === 'error' && !/ERR_(FAILED|INTERNET_DISCONNECTED|NAME_NOT_RESOLVED)/.test(m.text())) errors.push(m.text()); });      // 只有字体要联网，取不到不算错
   await p.goto(PAGE);
-  p.setDefaultTimeout(20000);
+  p.setDefaultTimeout(+process.env.TOUCH_WAIT || 20000);      // 写新段子时调短些，错了马上知道
   await p.tap('[data-a=start]');
   assert.equal(await p.evaluate(() => G.Scenes.on()), true, '新的一局先放开场');
   if (!opening) {
@@ -51,8 +53,10 @@ async function open(browser, { indoors, opening }) {
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
     type, touchPoints: type === 'touchEnd' ? [] : [{x,y}],
   });
+  /** 好几根手指：type 之后屏幕上按着哪些，[[编号, x, y], …]。 */
+  const fingers = (type, list) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: list.map(([id, x, y]) => ({ id, x, y })) });
   const close = async () => { assert.deepEqual(errors, []); await p.close(); };
-  return { p, touch, close };
+  return { p, touch, fingers, close };
 }
 
 /** 没有操作要测、只是在等（走路、吃饭）的时候，让世界快进，直到 cond 成立。 */
@@ -75,7 +79,8 @@ const onScreen = (p, x, y) => p.evaluate(([wx, wy]) => {
 }, [x, y]);
 /** 大按钮上写着什么；says 等它写上这几个字再点。 */
 const says = async (p, text) => {
-  await p.waitForFunction((t) => { const b = document.querySelector('.service'); return !b.hidden && b.textContent.includes(t); }, text);
+  await p.waitForFunction((t) => { const b = document.querySelector('.service'); return !b.hidden && b.textContent.includes(t); }, text, { timeout: 8000 })
+    .catch(async () => { throw new Error(`大按钮该写着「${text}」，写的却是「${await p.evaluate(() => { const b = document.querySelector('.service'); return b.hidden ? '' : b.textContent; })}」`); });
   await p.tap('.service');
 };
 
@@ -99,20 +104,117 @@ async function presses({ p, touch }) {
     await skip(p);
     await p.waitForTimeout(250);
   }
-  await p.evaluate(() => G.Home.leave());
+  // 关掉摇杆：按住拖着走，松手走到手指那儿
+  await p.evaluate(() => { G.Home.leave(); G.state.settings.stick = 'off'; G.UI.refresh(); });
   await settle(p);
+  assert.equal(await p.isVisible('.stick'), false);
   await touch('touchStart', 98, 383);
   await touch('touchMove', 180, 500);
   await touch('touchEnd');
   assert.equal(await p.evaluate(() => G.player.intent?.type), 'move');
 }
 
-/** 掌勺：下锅，指针扫进金色就点一下，两下出锅，直接端给点它的客人。 */
+/** 摇杆走路、边走边点按钮、拖着看别处、双指缩放、动作键。 */
+async function stick({ p, touch, fingers }) {
+  const X = (x) => Math.round((x * WIDE) / 390);                                // 右半边的坐标跟着屏幕宽度走
+  const me = () => p.evaluate(() => ({ x: G.player.x, y: G.player.y, steer: G.player.steer, moving: G.player.moving }));
+  const mid = (sel) => p.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
+  const start = async () => { await p.evaluate(() => { G.Actor.place(G.player, 24, 22); }); await settle(p); };
+  await p.evaluate(() => { G.Restaurant.arrivalRate = () => 0; G.state.draws = 99; });
+  await start();
+
+  // 左半边随便哪儿按下去一推，就是摇杆
+  let a = await me();
+  await touch('touchStart', 100, 420);
+  await touch('touchMove', 150, 420);
+  await p.waitForFunction((x) => G.player.x > x + 24, a.x);
+  assert.ok((await me()).steer.x > 0.9, '推到底是全速');
+  assert.equal(await p.evaluate(() => document.querySelector('.stick').classList.contains('on')), true);
+  // 推着的时候，右手点背包
+  const bag = await mid('.btn.bag');
+  await fingers('touchStart', [[0, 150, 420], [1, bag.x, bag.y]]);
+  await touch('touchEnd');
+  assert.equal(await p.evaluate(() => G.Panels.current()), 'bag', '左手推着摇杆，右手点按钮没反应');
+  await p.waitForTimeout(700);
+  assert.equal(await p.evaluate(() => G.Panels.current()), 'bag', '开了又被多出来的一下关掉');
+  await p.tap('.sheet .x');
+  await p.waitForFunction(() => !G.player.steer && !G.player.moving && !document.querySelector('.stick').classList.contains('on'));
+
+  // 手指直接按在底座的左边，不用拖就往左走
+  await start();
+  a = await me();
+  const base = await mid('.stick');
+  await touch('touchStart', base.x - 34, base.y);
+  await p.waitForFunction((x) => G.player.x < x - 12, a.x);
+  await touch('touchEnd');
+
+  // 右半边拖：看别处；看远了动作键变成「回到身边」
+  await start();
+  await touch('touchStart', X(330), 300);
+  for (let y = 300; y <= 480; y += 30) await touch('touchMove', X(330), y);
+  await touch('touchEnd');
+  const tiles = (px) => p.evaluate((n) => (G.Render.toWorld(0, n).y - G.Render.toWorld(0, 0).y) / 16, px);      // 屏幕上这么长是几格
+  assert.ok(await p.evaluate(() => G.Render.away()) > 0.8 * await tiles(180), '拖了画面没动');
+  assert.equal((await me()).steer, null);
+  await touch('touchStart', X(330), 300);
+  for (let y = 300; y <= 480; y += 30) await touch('touchMove', X(330), y);
+  await touch('touchEnd');
+  await p.waitForFunction(() => document.querySelector('.act-key span').textContent === '回到身边');
+  await p.tap('.act-key');
+  await p.waitForFunction(() => G.Render.away() < 0.1);
+  // 边走边看：右手拖着，左手推着走，镜头不抢；松开右手才跟回来
+  await fingers('touchStart', [[0, 100, 420]]);
+  await fingers('touchMove', [[0, 100, 465]]);
+  await p.waitForFunction(() => !!G.player.steer);
+  await fingers('touchStart', [[0, 100, 465], [1, X(330), 300]]);
+  for (let x = 330; x >= 210; x -= 30) await fingers('touchMove', [[0, 100, 465], [1, X(330) - 330 + x, 300]]);
+  assert.ok(await p.evaluate(() => G.Render.away()) > 0.6 * await tiles(120), '边走边看，画面没动');
+  await touch('touchEnd');
+
+  // 两根手指张开：放大
+  await p.waitForFunction(() => !G.player.steer);
+  await fingers('touchStart', [[0, X(250), 300]]);
+  await fingers('touchStart', [[0, X(250), 300], [1, X(250) + 50, 300]]);
+  await fingers('touchMove', [[0, X(250) - 15, 300], [1, X(250) + 65, 300]]);
+  await fingers('touchMove', [[0, X(250) - 30, 300], [1, X(250) + 80, 300]]);
+  assert.equal(await p.evaluate(() => G.state.settings.zoom), 1.6);
+  await touch('touchEnd');
+  assert.equal(await p.evaluate(() => G.Panels.isOpen()), false, '捏完了不算点一下');
+  await p.evaluate(() => { G.Render.zoom(1); });
+
+  // 动作键：站在树边，按一下就砍到倒
+  await p.evaluate(() => {
+    const t = G.map.objects.filter((q) => q.act === 'tree' && q.x > 24).map((q) => G.Map.standTile(G.map, q, G.player.x, G.player.y)).find(Boolean);      // 离河远的那片，不会先叉着鱼
+    G.state.wood = 0;
+    G.Actor.place(G.player, t.x, t.y);
+  });
+  await p.waitForFunction(() => document.querySelector('.act-key span').textContent === '砍树');
+  await p.tap('.act-key');
+  await forward(p, () => !G.player.intent, 10);
+  assert.ok(await p.evaluate(() => G.state.wood) >= 2, '按了动作键没砍着树');
+
+  // 换到右边：摇杆去右下角，左右两半跟着换
+  await p.evaluate(() => { G.state.settings.stick = 'right'; G.UI.refresh(); });
+  await start();
+  assert.ok((await mid('.stick')).x > WIDE / 2 && (await mid('.act-key')).x < WIDE / 2, '没有左右对调');
+  a = await me();
+  await touch('touchStart', X(300), 420);
+  await touch('touchMove', X(300) - 50, 420);
+  await p.waitForFunction((x) => G.player.x < x - 20, a.x);
+  await touch('touchEnd');
+}
+
+/** 掌勺：煎炸看指针扫进金色点两下，颠锅跟着拍子点四下，炖汤按住松开；直接端给点它的客人。 */
 async function wok({ p, touch }) {
   await p.tap('.wok [data-a=go]');
   const at = await p.evaluate(() => { const r = document.querySelector('.wok-view').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-  const stew = await p.evaluate(() => G.Arcade.current().g.style === 'stew');
-  for (let i = 0; !stew && i < 2; i++) {
+  const style = await p.evaluate(() => G.Arcade.current().g.style), stew = style === 'stew';
+  for (let i = 0; style === 'toss' && i < 4; i++) {
+    await p.waitForFunction((n) => { const j = G.Arcade.current(), g = j.g; return j.phase !== 'play' || g.marks.length > n || (g.marks.length === n && g.beats[n] - g.t < 0.06); }, i, { polling: 'raf' });
+    await touch('touchStart', at.x, at.y);
+    await touch('touchEnd');
+  }
+  for (let i = 0; style === 'heat' && i < 2; i++) {
     await p.waitForFunction((n) => { const j = G.Arcade.current(), g = j.g; return j.phase !== 'play' || (g.marks.length === n && g.rest <= 0 && Math.abs(g.u - g.center) < g.gold * 0.7); }, i, { polling: 'raf' });
     await touch('touchStart', at.x, at.y);
     await touch('touchEnd');
@@ -301,7 +403,7 @@ async function closeUp({ p }) {
 async function restock({ p, touch }) {
   await p.evaluate(() => {
     const s = G.state;
-    s.trap.hauls = 1;
+    s.trap.hauls = 1; s.quest.index = 3;                     // 任务停在「招待三位客人」，不来抢大按钮
     s.trap.fish = { crucian: 5, shrimp: 5 };
     s.clock = 8; s.open = true;
     G.Actor.place(G.player, 24, 14);
@@ -415,6 +517,40 @@ async function peek({ p }) {
   await q.close();
 }
 
+/** 老存档换上新版：先说村里添了什么，点一样就去看，看完回到单子；说过一次就不再说。 */
+async function whatsNew({ p }) {
+  const old = await p.evaluate(() => {
+    const s = G.newState();
+    Object.assign(s, { day: 9, clock: 15, coins: 50000, draws: 99, daily: G.newDaily(9) });
+    s.tale.from = 1; s.quest.index = 27; s.buildings.restaurant = 4;
+    delete s.news;
+    return JSON.stringify(s);
+  });
+  const q = await p.context().browser().newPage(PHONE);
+  await q.route(/^https:/, (r) => r.abort());
+  await q.addInitScript((raw) => { if (!sessionStorage.put) { sessionStorage.put = 1; localStorage.setItem('yuhuo-xiaoguan.save.v1', raw); } }, old);
+  await q.goto(PAGE);
+  await q.tap('[data-a=start]');
+  await q.waitForSelector('.row.news', { timeout: 5000 });
+  assert.equal(await q.evaluate(() => document.querySelector('.sheet .body').scrollWidth <= document.querySelector('.sheet .body').clientWidth), true, '单子横着出了界');
+  assert.deepEqual(await q.evaluate(() => G.ERRANDS.map((e) => e.icon).filter((n) => !G.Icons.has(n))), [], '见识里有图标没画');
+  assert.equal(await q.evaluate(() => [...document.querySelectorAll('.row.news img')].filter((i) => i.naturalWidth).length), 9, '单子上有图标没画');
+  await q.tap('.row.news:has-text("海湾大集")');
+  await q.waitForSelector('.row.build.focus');
+  assert.match(await q.textContent('.row.build.focus'), /海湾大集/);
+  await q.tap('.sheet .x');
+  await q.waitForSelector('.row.news', { timeout: 5000 });
+  await q.tap('.sheet [data-a=ok]');
+  await q.waitForTimeout(1500);
+  assert.equal(await q.evaluate(() => G.Panels.isOpen()), false, '说过了还在说');
+  await q.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
+  await q.reload();
+  await q.tap('[data-a=start]');
+  await q.waitForTimeout(1800);
+  assert.equal(await q.locator('.row.news').count(), 0, '下回打开又说一遍');
+  await q.close();
+}
+
 /** 一年的故事：开场一句句点过去；墙上的心愿单；中秋去接他，做一碗汤，团圆。 */
 async function tale({ p, touch }) {
   const line = () => p.locator('.scene:not(.out) .scene-box p').textContent();
@@ -448,8 +584,16 @@ async function tale({ p, touch }) {
     s.clock = 19.98; s.flags.told = 99; s.draws = 99; s.stats.served = 50; s.buildings.restaurant = 3; s.tale.hopes = { glow: 3, hall: 8 };
     G.Main.begin(s);
   });
-  await says(p, '去接他');
-  await forward(p, () => G.Scenes.on());
+  // 走到船边按动作键：开出来的那一幕，头一句照样一个字一个字地出，不会被同一下点完
+  await p.waitForFunction(() => document.querySelector('.service').textContent.includes('去接他'));
+  await p.evaluate(() => { const t = G.Map.standTile(G.map, G.map.objects.find((q) => q.act === 'skiff'), G.player.x, G.player.y); G.Actor.place(G.player, t.x, t.y); });
+  await p.waitForFunction(() => document.querySelector('.act-key span').textContent === '接他');
+  const key = await p.evaluate(() => { const r = document.querySelector('.act-key').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await touch('touchStart', key.x, key.y);
+  await p.waitForFunction(() => G.Scenes.on());
+  await touch('touchEnd');
+  await p.waitForTimeout(60);
+  assert.notEqual(await p.evaluate(hidden), '', '按动作键的那一下把头一句点完了');
   await skip(p);
   assert.equal(await p.evaluate(() => G.Scenes.on()), true, '跳过一段，还有一段');
   await p.waitForTimeout(300);
@@ -471,14 +615,507 @@ async function tale({ p, touch }) {
   await forward(p, () => G.Home.inside);
 }
 
+/** 二楼客栈：外头看见整栋楼，点一下楼就进门；推着摇杆上楼；看见哪层就点哪层；单子、大按钮、动作键都通到楼上。 */
+async function lodge({ p, touch }) {
+  const tap = async (x, y) => { const q = await onScreen(p, x, y); await touch('touchStart', q.x, q.y); await p.waitForTimeout(60); await touch('touchEnd'); };
+  const showing = (out, two) => p.waitForFunction(([a, b]) => G.Lodge.out === a && G.Lodge.two === b, [out, two]);
+  await p.evaluate(() => {
+    const s = G.state;
+    Object.assign(s.buildings, { restaurant: 5, stove: 4, inn: 3 });
+    s.quest.index = 27; s.quest.done = false; s.draws = 99; s.flags.boat = true; s.day = 5; s.daily = G.newDaily(5); s.daily.plan = 'giant'; s.clock = 14.8;      // 午市过了，晚市还早
+    s.inn.rooms = [{ st: 'in', seed: 11, ask: 'water' }, { st: 'in', seed: 12, ask: '' }, { st: 'dirty' }, { st: 'free' }];
+    G.Restaurant.arrivalRate = () => 0;
+    G.Map.refresh(G.map, s);
+    G.Inn.init(G.map, s);
+    G.Actor.place(G.player, 28, 22);
+  });
+
+  // 在外头：整栋楼。点一下墙，走进门，屋顶就掀开
+  await showing(1, 0);
+  await settle(p);
+  await tap(420, 290);
+  await forward(p, () => G.Sim.where() === 'one' && !G.player.moving, 15);
+  await showing(0, 0);
+
+  // 推着摇杆往楼梯上顶，就上了二楼
+  await p.evaluate(() => { G.Actor.place(G.player, 24, 15); });
+  await touch('touchStart', 100, 420);
+  await touch('touchMove', 100, 370);
+  await p.waitForFunction(() => G.Sim.where() === 'two');
+  await touch('touchEnd');
+  await showing(0, 1);
+  assert.equal(await p.textContent('.act-key span'), '下楼');
+
+  // 看见哪层点哪层：点客房，走过去把热水给了
+  await p.waitForFunction(() => !G.player.steer && !G.player.moving);
+  await settle(p);
+  const at = await p.evaluate(() => { const r = G.Inn.ROOMS[0]; return { x: r.at[0] * 16 + 8, y: r.at[1] * 16 + 8 - G.Inn.LIFT }; });
+  await tap(at.x, at.y);
+  await forward(p, () => !G.state.inn.rooms[0].ask, 12);
+  // 大按钮：去铺床
+  await says(p, '观鱼房退了 · 去铺床');
+  await forward(p, () => G.state.inn.rooms[2].st === 'free', 12);
+  assert.equal(await p.evaluate(() => G.Sim.where()), 'two');
+
+  // 动作键下楼；到了楼下，点楼上的单子又回到楼上
+  await p.evaluate(() => { G.Actor.place(G.player, 24, 14); G.player.floor = 2; });
+  await p.waitForFunction(() => document.querySelector('.act-key span').textContent === '下楼');
+  await p.tap('.act-key');
+  await forward(p, () => G.Sim.where() === 'one', 5);
+  await showing(0, 0);
+  await p.evaluate(() => { G.Actor.place(G.player, 30, 23); G.state.inn.rooms[1].ask = 'water'; });
+  await p.tap('.slip.room');
+  await forward(p, () => G.Sim.where() === 'two' && !G.state.inn.rooms[1].ask, 30);
+
+  // 设置里改成「只看一楼」：在外头也不盖屋顶
+  await p.evaluate(() => { G.Inn.leave(); G.Actor.place(G.player, 28, 23); G.Panels.open('settings'); });
+  await p.tap('[data-a=roof][data-v="0"]');
+  await p.tap('.sheet .x');
+  await showing(0, 0);
+  await p.evaluate(() => { G.state.settings.roof = true; });
+  await showing(1, 0);
+}
+
+/** 过节：前一天台子先搭着；当天大按钮领过去，手指包饺子、拆红包、压月饼，领节礼；地上的时令料走过去就捡。 */
+async function festival({ p, touch }) {
+  const day = (n) => p.evaluate((d) => {
+    const s = G.state;
+    if (G.Panels.isOpen()) G.Panels.close(true);
+    Object.assign(s.buildings, { restaurant: 4, stove: 3 });
+    s.quest.index = 27; s.quest.done = false; s.draws = 99; s.flags.boat = true; s.day = d; s.daily = G.newDaily(d); s.daily.plan = 'giant'; s.clock = 9;
+    for (const h of G.Story.HOPES) s.tale.hopes[h.id] = 1;
+    G.Restaurant.arrivalRate = () => 0;
+    G.Map.refresh(G.map, s);
+    G.Actor.place(G.player, 24, 24);
+  }, n);
+  const view = (x, y) => p.evaluate(([a, b]) => { const r = document.querySelector('.fair canvas').getBoundingClientRect(); return { x: r.left + r.width * a, y: r.top + r.height * b }; }, [x, y]);
+  const paid = () => p.evaluate(() => ({ coins: G.state.coins, grade: G.state.daily.fest && G.state.daily.fest.grade }));
+  /** 按住，等到 cond 成立再松手。 */
+  const hold = async (at, cond) => { await touch('touchStart', at.x, at.y); await p.waitForFunction(cond, null, { polling: 'raf' }); await touch('touchEnd'); };
+
+  // 冬至前一天：点台子只说明天来
+  await day(5);
+  await settle(p);
+  const stall = await p.evaluate(() => { const o = G.map.objects.find((q) => q.act === 'fair'); return { x: (o.x + o.w / 2) * 16, y: (o.y + 0.5) * 16 }; });
+  const s0 = await onScreen(p, stall.x, stall.y);
+  await touch('touchStart', s0.x, s0.y); await p.waitForTimeout(60); await touch('touchEnd');
+  await forward(p, () => G.Panels.isOpen(), 10);
+  assert.match(await p.textContent('.fair .wok-tip'), /明天是冬至/);
+  await p.waitForTimeout(500);
+  await p.tap('.fair [data-a=close]');
+
+  // 冬至当天：大按钮领过去，到了褶子就点一下
+  await day(6);
+  await says(p, '冬至到了 · 去包饺子');
+  await forward(p, () => G.Panels.isOpen(), 15);
+  const before = (await paid()).coins;
+  await p.tap('.fair [data-a=go]');
+  const dough = await view(0.5, 0.5);
+  for (let i = 0; i < 5; i++) {
+    await p.waitForFunction((n) => { const g = G.Fair.current().g; return g.marks.length > n || g.u >= g.notches[n] - 0.012; }, i, { polling: 'raf' });
+    if (await p.evaluate((n) => G.Fair.current().g.marks.length > n, i)) continue;      // 机器太忙，这一下错过了
+    await touch('touchStart', dough.x, dough.y);
+    await touch('touchEnd');
+  }
+  await p.waitForSelector('.fair.at-done');
+  assert.ok(await p.evaluate(() => G.Fair.current().g.marks.some((m) => m > 0)), '包饺子一下也没点中');
+  const after = await paid();
+  assert.ok(after.coins > before && after.grade >= 0, '没领到节礼');
+  assert.ok(await p.evaluate(() => G.state.known.dumplings && G.state.dishes.dumplings > 0), '没学会包饺子');
+  await p.waitForTimeout(600);
+  await p.tap('.fair [data-a=close]');
+  assert.equal(await p.evaluate(() => G.Panels.isOpen()), false);
+
+  // 新年：手指点在红包上才算
+  await day(9);
+  await p.evaluate(() => G.Panels.open('fair'));
+  await p.tap('.fair [data-a=go]');
+  for (const [x, y] of [[26, 45], [124, 45], [75, 89]]) { const at = await view(x / 150, y / 104); await touch('touchStart', at.x, at.y); await touch('touchEnd'); await p.waitForTimeout(80); }
+  await p.waitForSelector('.fair.at-done');
+  assert.ok((await paid()).grade >= 0, '红包没拆成');
+  await p.waitForTimeout(600);
+  await p.tap('.fair [data-a=close]');
+
+  // 中秋：按住压模子，到金线松手
+  await day(24);
+  await p.evaluate(() => G.Panels.open('fair'));
+  await p.tap('.fair [data-a=go]');
+  const press = await view(0.4, 0.6);
+  for (let i = 0; i < 3; i++) {
+    await p.waitForFunction((n) => { const g = G.Fair.current().g; return g.marks.length === n && !g.rest; }, i, { polling: 'raf' });
+    await hold(press, () => { const g = G.Fair.current().g; return g.v >= g.line - 0.03; });
+  }
+  await p.waitForSelector('.fair.at-done');
+  assert.ok(await p.evaluate(() => G.Fair.current().g.marks.some((m) => m > 0)), '月饼一块也没压好');
+  assert.ok(await p.evaluate(() => G.state.known.mooncake && G.state.dishes.mooncake > 0), '没学会做月饼');
+  await p.waitForTimeout(600);
+  await p.tap('.fair [data-a=close]');
+
+  // 桂花落在树下，走过去就捡起来
+  const had = await p.evaluate(() => { const s = G.state, q = G.Forage.spots(s)[0]; G.Actor.place(G.player, q.x, q.y); return s.inv.osmanthus || 0; });
+  await p.waitForFunction((n) => (G.state.inv.osmanthus || 0) > n, had);
+}
+
+/** 去邻镇：驿站坐车 → 挨个问口味 → 叉三条鱼学菜 → 市集买料 → 坐车回来；人在外头，家里照常开着。 */
+async function trip({ p, touch }) {
+  await p.evaluate(() => {
+    const s = G.state;
+    Object.assign(s.buildings, { restaurant: 5, stove: 4, workshop: 3, storage: 3, road: 3, house1: 2 });
+    s.quest.index = 27; s.quest.done = false; s.draws = 99; s.flags.boat = true; s.day = 10; s.daily = G.newDaily(10); s.daily.plan = 'giant'; s.clock = 10; s.coins = 3000;
+    s.inv.crucian = 30;
+    for (const h of G.Story.HOPES) s.tale.hopes[h.id] = 1;
+    G.Residents.sync(s);
+    s.residents[0].job = 'chef'; s.residents[1].job = 'waiter';
+    G.Map.refresh(G.map, s);
+    G.Residents.init(G.map, s);
+    G.Restaurant.setOpen(s, true);
+    G.Actor.place(G.player, 62, 21);
+  });
+  const keySays = (text) => p.waitForFunction((t) => document.querySelector('.act-key').textContent.includes(t), text);
+  const settled = () => p.evaluate(layout);
+  // 外地客人长什么样是按号头来的：哪个号都画得出来，也不会撞上故事里有名有姓的人
+  assert.deepEqual(await p.evaluate(() => {
+    const bad = [];
+    for (const town of G.Town.IDS) for (let seed = -100; seed < 500; seed++) { try { G.Sprites.char(G.TownArt.stranger(town, seed)); } catch (e) { bad.push(`${town} ${seed} ${e.message}`); } }
+    return bad;
+  }), []);
+
+  // 站在驿站跟前，动作键打开它，挑月牙镇
+  await keySays('驿站');
+  await p.tap('.act-key');
+  await p.waitForSelector('.dest');
+  await p.tap('.dest [data-a=go][data-id=sand]');
+  assert.equal(await p.evaluate(() => G.Town.at), 'sand');
+  assert.ok(await p.isVisible('.scene canvas'), '路上该有几秒画面');
+  await p.waitForSelector('.scene', { state: 'detached', timeout: 6000 });      // 不用点，自己走完
+  assert.equal(await p.evaluate(() => G.Sim.paused), false);
+  assert.equal(await p.isVisible('.lamp'), false, '外镇点不着家里的灯笼');
+  await p.waitForFunction(() => /家里/.test(document.querySelector('.ev.trip').textContent) && !document.querySelector('.ev.trip').hidden);
+  assert.deepEqual((await settled()).bad, []);
+
+  // 大按钮一个一个带过去问口味
+  for (let i = 0; i < 5; i++) {
+    await says(p, `问问口味 ${i}/5`);
+    await forward(p, () => G.Panels.isOpen(), 40);
+    assert.ok(await p.isVisible('.jot .taste'), '头一回该记一笔');
+    await p.tap('.sheet [data-a=ok]');
+  }
+  assert.equal(await p.evaluate(() => G.Town.heard(G.state, 'sand')), 5);
+
+  // 叉鱼：大按钮领到水边，再用动作键叉。大鱼要拉锯，在「拉大鱼」那段测，这里不碰
+  await p.evaluate(() => { G.Fishing.bigChance = () => 0; for (const f of G.fish) f.big = false; });
+  await says(p, '叉银鳅 0/3');
+  await forward(p, () => !G.player.moving && !G.player.intent, 20);
+  for (let i = 0; i < 60 && (await p.evaluate(() => G.state.inv.loach || 0)) < 3; i++) {
+    const near = await p.evaluate(() => { const n = G.Sim.near(); return n && n.kind; });
+    if (near === 'fish') await p.tap('.act-key'); else { await p.evaluate(() => { const f = G.Fishing.nearest(G.player.x, G.player.y, Infinity, (q) => !G.Fishing.hidden(q)); if (f) G.Sim.navigate({ fish: f }); }); }
+    await p.waitForTimeout(40);                                                   // 按键要过一帧才起作用
+    await p.evaluate(() => { const q = G.player; let t = 0; do { G.Sim.update(1 / 60); t += 1 / 60; } while (t < 20 && (t < 0.5 || q.moving || q.intent || q.swing > 0 || G.spears.length)); });      // 至少让这一下做完
+  }
+  assert.ok(await p.evaluate(() => G.state.inv.loach >= 3), '叉不到银鳅');
+  await says(p, '找麻婶学菜');
+  await forward(p, () => G.Panels.isOpen(), 40);
+  await p.tap('.sheet [data-a=learn]');
+  assert.ok(await p.evaluate(() => G.state.known.cumin_loach && G.state.inv.cumin === 3));
+  await p.tap('.sheet [data-a=ok]');
+  await says(p, '逛逛市集');
+  await forward(p, () => G.Panels.isOpen(), 40);
+  await p.tap('.sheet [data-id=cumin][data-n="10"]');
+  assert.equal(await p.evaluate(() => G.state.inv.cumin), 13);
+  await p.tap('.sheet .x');
+
+  // 人在外头这一阵，家里没停
+  assert.ok(await p.evaluate(() => G.state.open && G.state.stats.servedToday > 0), '家里没接着开');
+  await says(p, '回村');
+  await forward(p, () => G.Panels.isOpen(), 40);
+  assert.match(await p.textContent('.sheet .body'), /进账/);
+  await p.tap('.sheet [data-a=back]');
+  assert.equal(await p.evaluate(() => G.Town.at), '');
+  await p.tap('.scene:not(.out) [data-a=skip]');                                  // 路上也能跳过
+  await p.waitForFunction(() => /这趟带回/.test(document.querySelector('.toasts').textContent));
+  await p.waitForSelector('.scene', { state: 'detached' });
+  assert.equal(await p.evaluate(() => G.Sim.paused), false);
+  assert.ok(await p.evaluate(() => Math.hypot(G.player.x - 62.5 * 16, G.player.y - 21.5 * 16) < 40), '该站在驿站跟前');
+  assert.deepEqual((await settled()).bad, []);
+
+  // 灶台上有这道菜了
+  await p.evaluate(() => G.Panels.open('cook'));
+  assert.ok((await p.textContent('.sheet .body')).includes('孜然'), '菜单上没有当地菜');
+}
+
+/** 改良菜：在灶台加料、请人尝，攒够星跟掌勺的学第二道、盘下分店，第二天早上收账。 */
+async function flavor({ p }) {
+  await p.evaluate(() => {
+    const s = G.state;
+    Object.assign(s.buildings, { restaurant: 5, stove: 4, workshop: 3, storage: 4, road: 3 });
+    s.quest.index = 27; s.quest.done = false; s.draws = 99; s.flags.boat = true; s.day = 10; s.daily = G.newDaily(10); s.daily.plan = 'giant'; s.clock = 10; s.coins = 60000; s.wood = s.stone = 160;
+    for (const h of G.Story.HOPES) s.tale.hopes[h.id] = 1;
+    Object.assign(s.towns.sand, { been: 1, trade: 1, heard: { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 } });
+    s.known.cumin_loach = 1;
+    Object.assign(s.inv, { crucian: 6, carp: 3, bass: 3, veg: 8, rice: 6, cumin: 3, chili: 1, soy: 0 });
+    G.Map.refresh(G.map, s);
+    G.Panels.open('cook');
+  });
+  const body = () => p.textContent('.sheet .body'), stars = () => p.evaluate(() => G.Flavor.total(G.state, 'sand'));
+
+  // 页签上有红点，翻过去：没去过的镇点不了，没加料不能尝
+  assert.ok(await p.isVisible('.filters [data-a=flavor] .hot'));
+  await p.tap('.filters [data-a=flavor]');
+  assert.ok(await p.isDisabled('.fl-towns [data-id=snow]'));
+  assert.ok(await p.isDisabled('[data-a=fl-try]'));
+  await p.tap('.fl-dishes [data-id=grilled_fish]');
+  assert.match(await p.textContent('.fl-title'), /烤小鱼/);
+
+  // 加料：手上有的直接放，没有的当场找货郎买一份；最多三样；再点一下拿出来
+  await p.tap('.fl-adds [data-id=cumin]');
+  assert.equal(await p.locator('.fl-bar.aroma .add').count(), 2, '香味该长两格');
+  await p.tap('.fl-adds [data-id=soy]');
+  assert.deepEqual(await p.evaluate(() => [G.state.inv.soy, G.state.coins]), [1, 59992]);
+  await p.tap('.fl-adds [data-id=vinegar]');
+  await p.tap('.fl-adds [data-id=chili]');
+  assert.equal(await p.locator('.fl-adds .on').count(), 3, '第四样放不进去');
+  await p.tap('.fl-adds [data-id=vinegar]');
+  await p.tap('.fl-adds [data-id=chili]');
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.fl-bar.hit')].length), 5, '五样都该正好');
+  const before = await p.evaluate(() => ({ ...G.state.inv }));
+  await p.tap('[data-a=fl-try]');
+  assert.match(await body(), /就是这个味/);
+  assert.equal(await stars(), 3);
+  assert.deepEqual(await p.evaluate((b) => ['cumin', 'chili', 'soy'].map((it) => b[it] - G.state.inv[it]), before), [1, 1, 1]);
+  assert.match(await body(), /攒够 3 星/);
+
+  // 离开再回来，做得怎么样还记着
+  await p.tap('.filters [data-a=known]');
+  assert.ok(await p.isVisible('.kitchen'));
+  await p.tap('.filters [data-a=flavor]');
+  assert.equal(await p.isVisible('.kitchen'), false);
+  await p.tap('.sheet .x');
+
+  // 攒够了星再去一趟：先学第二道菜，再盘铺子
+  await p.evaluate(() => {
+    const s = G.state;
+    let n = 0;
+    for (const id of G.RECIPE_ORDER) if (!s.flavor.sand[id] && !G.RECIPES[id].town && n < 4) { s.flavor.sand[id] = { star: 3, add: ['cumin'] }; n++; }
+    G.Town.go('sand');
+  });
+  await p.tap('.scene:not(.out) [data-a=skip]');
+  await p.waitForSelector('.scene', { state: 'detached' });
+  await says(p, '找麻婶学菜');
+  await forward(p, () => G.Panels.isOpen(), 40);
+  await p.tap('.sheet [data-a=learn]');
+  assert.ok(await p.evaluate(() => G.state.known.chili_loach));
+  await p.tap('.sheet [data-a=ok]');
+  await says(p, '盘下铺子');
+  await forward(p, () => G.Panels.isOpen(), 40);
+  assert.match(await body(), /15\/15/);
+  await p.tap('.sheet [data-a=open]');
+  assert.deepEqual(await p.evaluate(() => [G.state.branch.sand, G.state.coins, G.map.objects.find((o) => o.act === 'branch').open]), [10, 29984, true]);      // 刚才在灶台边买了一份酱油、一瓶醋
+  assert.match(await p.textContent('.sheet .head'), /分店/);
+  await p.tap('.sheet [data-a=ok]');
+  await says(p, '回村');
+  await p.evaluate(() => { G.Panels.close(); G.Town.back('ride'); G.Scenes.skip(); });
+
+  // 过一夜：账和货都送来了
+  const coins = await p.evaluate(() => { const s = G.state; G.Restaurant.setOpen(s, false); G.customers.length = 0; s.inv.loach = 0; const c = s.coins; G.Sim.sleep(); G.Sim.nextDay(); G.Panels.close(); return c; });
+  assert.equal(await p.evaluate(() => G.state.day), 11);
+  assert.deepEqual(await p.evaluate(() => G.state.daily.branch), { sand: 3000 });
+  assert.ok(await p.evaluate((c) => G.state.coins >= c + 3000 - 400 && G.state.inv.loach === 6, coins), '分店的账没送到');
+  await p.waitForFunction(() => /月牙镇分店 \+3000/.test(document.querySelector('.toasts').textContent));
+}
+
+/** 大集那几段共用：集市开到顶，任务和别的杂事都不来抢按钮。 */
+const bay = (p, day, clock) => p.evaluate(([d, at]) => {
+  const s = G.state;
+  Object.assign(s.buildings, { restaurant: 6, stove: 4, workshop: 3, storage: 4, road: 3, bazaar: 5 });
+  s.quest.index = 27; s.quest.done = false; s.draws = 99; s.flags.boat = true; s.day = d; s.daily = G.newDaily(d); s.daily.plan = 'giant'; s.daily.boat.gone = true; s.clock = at; s.coins = 3000; s.rep = 60;
+  for (const e of G.ERRANDS) s.quest.side[e.id] = 2;
+  for (const h of G.Story.HOPES) s.tale.hopes[h.id] = 1;
+  G.Map.refresh(G.map, s);
+  G.Bazaar.init(G.map, s);
+}, [day, clock]);
+/** 走到一个摊子跟前，等动作键认出它。 */
+async function stand(p, id, word) {
+  await p.evaluate((n) => { const o = G.map.objects.find((q) => q.act === 'bazaar' && q.id === n), t = G.Map.standTile(G.map, o, G.player.x, G.player.y); G.Actor.place(G.player, t.x, t.y); }, id);
+  await p.waitForFunction((w) => document.querySelector('.act-key').textContent.includes(w), word);
+  await settle(p);
+}
+/** 小窗的画面里第 (x, y) 个像素在屏幕上哪里。 */
+const inView = (p, x, y) => p.evaluate(([a, b]) => { const v = document.querySelector('.wok-view canvas'), r = v.getBoundingClientRect(); return { x: r.left + r.width * a / v.width, y: r.top + r.height * b / v.height }; }, [x, y]);
+
+/** 大集上买卖：大按钮带去自家摊位，讲价成交；收货摊卖木头；鲜货摊买一包；彩头换摆设；布庄裁衣裳。 */
+async function market({ p }) {
+  await bay(p, 12, 15);
+  await p.evaluate(() => { const s = G.state; s.inv = { carp: 12, veg: 5 }; s.wood = 60; });
+  await says(p, '去摆摊卖货');
+  await forward(p, () => G.Panels.isOpen(), 60);
+  assert.equal(await p.locator('.hg-pool .cell').count() >= 3, true);
+  assert.ok(await p.isHidden('[data-a=call]').catch(() => true), '还没摆东西，不能请人');
+  await p.tap('.hg-pool [data-id=carp]');
+  await p.tap('.hg-pool [data-id=wood]');
+  assert.deepEqual(await p.evaluate(() => G.state.bazaar.tray), ['carp', 'wood']);
+  const deal = () => p.evaluate(() => { const d = G.BazaarUI.current().deal; return d && { state: d.state, offer: d.offer, item: d.item, n: d.n, face: d.face }; });
+  // 头一位：加一回，成交
+  await p.tap('[data-a=call]');
+  await p.evaluate(() => { G.BazaarUI.current().deal.limit = 2; });
+  const first = await deal(), had = await p.evaluate((it) => G.Bazaar.stock(G.state, it), first.item);
+  await p.waitForTimeout(450);
+  await p.tap('[data-a=more]');
+  const raised = await deal();
+  assert.ok(raised.offer > first.offer && raised.state === 'talk', '该加了价');
+  await p.waitForTimeout(450);
+  await p.tap('[data-a=accept]');
+  assert.deepEqual(await p.evaluate((it) => [G.state.coins, G.state.bazaar.sold, G.Bazaar.stock(G.state, it)], first.item), [3000 + raised.offer, raised.offer, had - first.n]);
+  // 第二位：一直加，他走了，东西还在
+  await p.tap('[data-a=call]');
+  const second = await deal(), kept = await p.evaluate((it) => G.Bazaar.stock(G.state, it), second.item);
+  for (let i = 0; i < 9 && (await deal()).state === 'talk'; i++) { await p.waitForTimeout(400); await p.tap('[data-a=more]'); }
+  assert.equal((await deal()).state, 'gone');
+  assert.equal(await p.evaluate((it) => G.Bazaar.stock(G.state, it), second.item), kept);
+  assert.equal(await p.evaluate(() => G.Bazaar.guests(G.state)), 4, '赶集的日子六位，来过两位');
+  await p.tap('.sheet .x');
+
+  // 收货摊：按钮上写多少，就到手多少
+  await stand(p, 'buy', '卖东西');
+  await p.tap('.act-key');
+  const sell = p.locator('[data-a=sell][data-id=wood]').last(), quote = +(await sell.locator('small').textContent()).replace('+', ''), was = await p.evaluate(() => G.state.coins);
+  await sell.tap();
+  assert.deepEqual(await p.evaluate(() => [G.state.coins, G.state.wood]), [was + quote, 0]);
+  await p.tap('.sheet .x');
+
+  // 鲜货摊
+  await stand(p, 'fresh', '买鲜货');
+  await p.tap('.act-key');
+  const pack = await p.evaluate(() => { const d = G.Bazaar.deals(G.state)[0]; return { item: d.item, n: d.n, price: d.price, coins: G.state.coins, stock: G.Bazaar.stock(G.state, d.item) }; });
+  await p.tap('[data-a=buy][data-i="0"]');
+  assert.deepEqual(await p.evaluate((it) => [G.state.coins, G.Bazaar.stock(G.state, it)], pack.item), [pack.coins - pack.price, pack.stock + pack.n]);
+  await p.tap('.sheet .x');
+
+  // 彩头铺：彩头不够点不动，够了换一件，大堂里就有
+  await stand(p, 'prize', '换彩头');
+  await p.tap('.act-key');
+  assert.ok(await p.isDisabled('[data-a=redeem][data-id=chime]'));
+  await p.evaluate(() => { G.state.bazaar.tokens = 25; G.Panels.redraw(); });
+  await p.tap('[data-a=redeem][data-id=chime]');
+  assert.deepEqual(await p.evaluate(() => [G.state.bazaar.tokens, !!G.state.bazaar.decor.chime]), [0, true]);
+  await p.waitForFunction(() => /贝壳风铃摆进大堂了/.test(document.querySelector('.toasts').textContent));
+  await p.tap('.sheet .x');
+
+  // 布庄：裁一身，当场换上，再换回平常那身
+  await stand(p, 'cloth', '看衣裳');
+  await p.tap('.act-key');
+  await p.evaluate(() => { G.state.coins = 1500; G.Panels.redraw(); });
+  await p.tap('[data-a=dress][data-id=bamboo]');
+  assert.deepEqual(await p.evaluate(() => [G.state.coins, G.state.bazaar.wear]), [0, 'bamboo']);
+  await p.tap('[data-a=wear][data-id=""]');
+  assert.equal(await p.evaluate(() => G.state.bazaar.wear), '');
+}
+
+/** 三样游艺：套圈往后拉再松手，捞金鱼对准了按下去，赛螃蟹点哪条道换到哪条道。 */
+async function games({ p, touch }) {
+  await bay(p, 10, 15);
+  const job = () => p.evaluate(() => { const j = G.PlayUI.current(), g = j.g; return { phase: j.phase, left: g.left, score: g.score, hits: g.hits, got: g.got, lane: g.lane, at: g.at, done: g.done, tokens: G.state.bazaar.tokens, coins: G.state.coins }; });
+  const start = async (id, word) => {
+    await stand(p, id, word);
+    await p.tap('.act-key');
+    await p.waitForSelector('.pl-demo');                                          // 先看人玩一把
+    await p.tap('.wok-foot [data-a=go]');
+    assert.equal((await job()).phase, 'play');
+  };
+  const over = async () => { await p.waitForFunction(() => G.PlayUI.current().phase === 'done', null, { timeout: 15000 }); await p.waitForTimeout(500); };
+
+  // 套圈：瞄着一只泥人，算好该往后拉多少，真拉、真松
+  await start('toss', '套圈');
+  assert.equal((await job()).coins, 2960, '一把 40 金币');
+  for (let i = 0; i < 5; i++) {
+    const pull = await p.evaluate(() => { const g = G.PlayUI.current().g, q = g.pegs.find((k) => !k.gone && k.kind !== 'goose'), v = document.querySelector('.wok-view canvas'), d = G.Play.pull(g, q.x, q.y), k = v.getBoundingClientRect().width / 150; return { dx: d.dx * k, dy: d.dy * k }; });
+    const from = await inView(p, 75, 70);
+    await touch('touchStart', from.x, from.y);
+    await touch('touchMove', from.x + pull.dx / 2, from.y + pull.dy / 2);
+    await touch('touchMove', from.x + pull.dx, from.y + pull.dy);
+    await touch('touchEnd');
+    await p.waitForFunction((n) => { const g = G.PlayUI.current().g; return g.left === n && !g.ring; }, 4 - i);
+  }
+  const rings = await job();
+  assert.ok(rings.hits.length >= 4, `瞄准了还只套中 ${rings.hits.length} 个`);
+  await over();
+  assert.equal((await job()).tokens, rings.score);
+  assert.match(await p.textContent('.wok-tip'), /套中泥人/);
+  await p.tap('.wok-foot [data-a=close]');
+
+  // 捞金鱼：跟着最近的一条，按下去再松手
+  await start('scoop', '捞金鱼');
+  for (let i = 0; i < 12 && (await job()).phase === 'play' && !(await job()).got.length; i++) {
+    const f = await p.evaluate(() => { const g = G.PlayUI.current().g; return g.fish.map((q) => ({ x: q.x, y: q.y, s: q.kind === 'red' ? 0 : 1 })).filter((q) => q.x > 24 && q.x < 126 && q.y > 30 && q.y < 80).sort((a, b) => a.s - b.s)[0]; });
+    if (!f) { await p.waitForTimeout(200); continue; }
+    const at = await inView(p, f.x, f.y);
+    await touch('touchStart', at.x, at.y);
+    await p.waitForTimeout(260);
+    await touch('touchEnd');
+    await p.waitForTimeout(120);
+  }
+  assert.ok((await job()).got.length > 0, '一条都捞不着');
+  await p.waitForFunction(() => { const j = G.PlayUI.current(); if (j.phase === 'play') for (let i = 0; i < 20; i++) G.PlayUI.update(0.1); return j.phase === 'done'; });
+  assert.ok(await p.evaluate(() => G.state.bazaar.decor.tank), '头一条金鱼送鱼缸');
+  await p.waitForTimeout(500);
+  await p.tap('.wok-foot [data-a=close]');
+
+  // 赛螃蟹：点第三条道就跑到第三条；按钮一次换一条；跑到头出名次
+  await start('crab', '赛螃蟹');
+  await p.waitForFunction(() => { const g = G.PlayUI.current().g; return g.t > 1.6; });
+  for (const lane of [2, 0]) {
+    const at = await p.evaluate((l) => { const o = G.PlayArt.COURSE.crab; return { x: 90, y: o.top + (l + 0.5) * o.size }; }, lane), q = await inView(p, at.x, at.y);
+    await touch('touchStart', q.x, q.y); await touch('touchEnd');
+    await p.waitForFunction((l) => G.PlayUI.current().g.lane === l, lane);
+  }
+  await p.tap('[data-a=shift][data-n="1"]');
+  await p.waitForFunction(() => G.PlayUI.current().g.lane === 1);
+  await p.waitForFunction(() => { const j = G.PlayUI.current(); if (j.phase === 'play') for (let i = 0; i < 20; i++) G.PlayUI.update(0.05); return j.phase === 'done'; });
+  assert.match(await p.textContent('.wok-grade'), /第.名/);
+  await p.waitForTimeout(500);
+  await p.tap('.wok-foot [data-a=go]');                                           // 再来一把
+  assert.equal((await job()).phase, 'play');
+  await p.evaluate(() => { const j = G.PlayUI.current(); while (j.phase === 'play') G.PlayUI.update(0.1); });
+  await p.waitForTimeout(500);
+  await p.tap('.wok-foot [data-a=close]');
+  assert.equal(await p.evaluate(() => G.Panels.isOpen() || G.Sim.paused), false);
+  assert.deepEqual((await p.evaluate(layout)).bad, []);
+}
+
+/** 晚上：大按钮带去看戏，一句一句点完，小费多三成；再去坐观海轮。 */
+async function evening({ p }) {
+  await bay(p, 9, 18.5);
+  await p.evaluate(() => { const s = G.state; s.daily.fest.id = G.Fest.today(s) || ''; G.Restaurant.setOpen(s, false); });
+  await p.waitForFunction(() => /戏台开锣了/.test(document.querySelector('.toasts').textContent) || !!G.Bazaar.show(G.state));
+  await p.evaluate(() => { const o = G.map.objects.find((q) => q.act === 'bazaar' && q.id === 'stage'); G.Sim.visit(o); });
+  await forward(p, () => G.Panels.isOpen(), 60);
+  await p.tap('[data-a=watch]');
+  const play = await p.evaluate(() => G.BazaarUI.current().play), lines = await p.evaluate((id) => G.PLAYS[id].lines.length, play);
+  for (let i = 0; i < lines; i++) { await p.waitForTimeout(380); await p.tap('[data-a=next]'); }
+  assert.match(await p.textContent('.wok-tip'), /叫好/);
+  assert.deepEqual(await p.evaluate((id) => [G.state.daily.bazaar.show, G.state.bazaar.shows[id], G.Bazaar.tip(G.state) >= 1.3], play), [play, 1, true]);
+  await p.tap('.wok-foot [data-a=close]');
+
+  await stand(p, 'sky', '坐一圈');
+  await p.tap('.act-key');
+  await p.tap('[data-a=ride]');
+  await p.evaluate(() => { for (let i = 0; i < 40; i++) G.BazaarUI.update(0.1); });
+  assert.ok((await p.textContent('.op-line')).length > 4, '转到半腰该说句话');
+  await p.evaluate(() => { for (let i = 0; i < 100; i++) G.BazaarUI.update(0.1); });
+  assert.match(await p.textContent('.wok-tip'), /浑身轻快/);
+  assert.ok(await p.evaluate(() => G.Town.boost(G.player, G.state) > 1.1), '今天该走得快些');
+  await p.tap('.wok-foot [data-a=close]');
+  assert.equal(await p.evaluate(() => G.Panels.isOpen() || G.Sim.paused), false);
+}
+
 firstOrder.indoors = true;
 tale.opening = true;
-const PARTS = { '一年的故事': tale, '连不上字体也能开局': slowFont, '标题页不存档': peek, '点、按、拖': presses, '从开局到首单': firstOrder, '第二天早上': morning, '歇业去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
+const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '标题页不存档': peek, '老存档换新版': whatsNew, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '歇业去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
-    await Promise.all(Object.keys(PARTS).filter((name) => name.includes(process.argv[2] || '')).map(async (name) => {
+    const todo = Object.keys(PARTS).filter((name) => name.includes(process.argv[2] || ''));
+    await Promise.all(Array.from({ length: 8 }, async () => { for (let name = todo.shift(); name; name = todo.shift()) {      // 一次最多开 8 个页面，挤多了掌勺会点慢
       const t = Date.now();
       try {
         const page = await open(browser, PARTS[name]);
@@ -489,6 +1126,6 @@ const PARTS = { '一年的故事': tale, '连不上字体也能开局': slowFont
         console.error(`✖ ${name}\n`, e);
         process.exitCode = 1;
       }
-    }));
+    } }));
   } finally { await browser.close(); }
 })();

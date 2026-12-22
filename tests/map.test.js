@@ -23,9 +23,16 @@ function reachableObj(map, obj) {
 
 test('地图尺寸与起点', () => {
   const { map } = buildAt();
-  assert.equal(map.w, 48);
-  assert.equal(map.h, 42);
+  assert.equal(map.w, G.MAP_W);
+  assert.equal(map.h, G.MAP_H);
   assert.ok(G.Map.walkable(map, map.spots.start.x, map.spots.start.y));
+});
+
+test('最南边空出六行没鱼的远海：最后一排鱼也能拉到屏幕中间来', () => {
+  const { map } = buildAt();
+  const last = Math.max(...Object.values(map.zoneTiles).flat().map((i) => Math.floor(i / map.w)));
+  assert.ok(map.h - 1 - last >= 6, `最南的鱼在第 ${last} 行，地图到第 ${map.h - 1} 行`);
+  for (let x = 0; x < map.w; x++) assert.ok(G.Map.isWater(map, x, map.h - 1), `第 ${x} 列最底下不是海`);
 });
 
 test('六种水域分区都有格子', () => {
@@ -86,10 +93,10 @@ test('七块建筑地都在、都占格、都能走到跟前', () => {
   }
 });
 
-test('树约 36 棵、石头 18 块，绝大多数能走到', () => {
+test('村里树 36 棵、石头 18 块，绝大多数能走到', () => {
   const { map } = buildAt();
-  const trees = map.objects.filter((o) => o.act === 'tree');
-  const rocks = map.objects.filter((o) => o.act === 'rock');
+  const trees = map.objects.filter((o) => o.act === 'tree' && o.x < 48);
+  const rocks = map.objects.filter((o) => o.act === 'rock' && o.x < 48);
   assert.equal(trees.length, 36);
   assert.equal(rocks.length, 18);
   assert.ok(trees.filter((o) => reachableObj(map, o)).length >= 32);

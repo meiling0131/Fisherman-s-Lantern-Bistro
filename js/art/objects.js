@@ -241,6 +241,8 @@
     big_soup: '#ffe6b0', steamed_crab: '#f08a3a', carp_soup: '#fffaf0', crucian_soup: '#d8e0a8', shrimp_congee: '#f8dcd0', clam_rice: '#f0cf7a',
     spicy_shrimp: '#e2402a', crab_congee: '#ffd98a', sweet_carp: '#f0703a', sardine_rice: '#a8c0d8', seafood_rice: '#f0a83a',
     harbor_pot: '#f4aa55', spicy_bass: '#d8d06a', squid_rice: '#3a3444', lobster_congee: '#f0a090', hodgepodge: '#8fa04a',
+    osmanthus_cake: '#ffe9a0', osmanthus_crab: '#e8703a', bamboo_carp: '#f8ecc8', winter_pot: '#e8a050', qingtuan: '#6fae58', mugwort_clam: '#f0cf7a',
+    leaf_carp: '#f4aa55', leaf_rice: '#8fcf8a', dumplings: '#fff6e0', new_year_carp: '#e8482a', tangyuan: '#ffffff', zongzi: '#5f9a4a', qiaoguo: '#e8a03a', mooncake: '#d8923a',
   };
   O.counter = (ids) => memo('counter:' + ids.join(','), () => {
     const b = Px.brush(32, 23);
@@ -473,9 +475,16 @@
         },
       });
     }
+    const big = lv > 3, up = big ? 9 : 0;                                    // 四级起加高一层，五级换青瓦、描金
     return house({
-      W: 46, wallH: 20, roofH: 22, wall: '#cfc6ba', wallStyle: 'stone', roof: '#4f8fb8', roofStyle: 'tile',
+      W: 46, wallH: 20 + up, roofH: 22, wall: '#cfc6ba', wallStyle: 'stone', roof: lv > 4 ? '#3f8f86' : big ? '#3f6fa8' : '#4f8fb8', roofStyle: 'tile', floors: big ? 2 : 1, timber: big,
       extra: (b, ox, wy) => {
+        if (big) {
+          b.r(ox + 13, wy + 2, 20, 8, WOODD).r(ox + 14, wy + 3, 18, 6, lv > 4 ? '#f2c84a' : WOODL).put(S.fish('crucian', 0, 0), ox + 16, wy + 1);      // 鱼行的匾
+          for (const x of [4, 37]) b.r(ox + x, wy + 3, 5, 5, '#3f6f8f').r(ox + x + 1, wy + 4, 3, 3, '#bfe6f6');
+          if (lv > 4) b.r(ox, wy - 1, 46, 1, '#f2c84a');
+        }
+        wy += up;
         b.r(ox + 15, wy + 5, 16, 15, '#3f6f8f').r(ox + 16, wy + 6, 14, 14, '#bfe6f6').r(ox + 22, wy + 6, 2, 14, '#3f6f8f');
         b.p(ox + 19, wy + 11, '#fff').p(ox + 18, wy + 12, '#fff').p(ox + 20, wy + 12, '#fff').p(ox + 19, wy + 13, '#fff').p(ox + 26, wy + 12, '#fff').p(ox + 27, wy + 11, '#fff').p(ox + 27, wy + 13, '#fff');
         b.r(ox + 4, wy + 6, 6, 5, '#3f6f8f').r(ox + 5, wy + 7, 4, 3, '#bfe6f6').r(ox + 36, wy + 6, 6, 5, '#3f6f8f').r(ox + 37, wy + 7, 4, 3, '#bfe6f6');
@@ -565,9 +574,22 @@
     return out(b);
   }
 
+  /** 别的美术文件也用得着的手法。 */
+  O.kit = { bricks, planksV, planksH, windowAt, doorAt, roofAt, house, snowed, lot, scaffold, out };
+
   // ---------- 挑图与摆放 ----------
   const HIT_SHAKE = 0.18;
-  const trapFull = (s) => { const n = G.Trap.count(s), cap = G.Trap.cap(s); return !n ? 0 : n >= cap ? 3 : n * 2 >= cap ? 2 : 1; };
+  const level = (n, cap) => (!n ? 0 : n >= cap ? 3 : n * 2 >= cap ? 2 : 1);
+  const trapFull = (s) => level(G.Trap.count(s), G.Trap.cap(s));
+  const LIFT = [4, 4, 4, 4, 3, 2, 1, 0, 0, 0, 0, 1, 2, 3];       // 罾网一沉一起，每格半秒
+  /** 自己会动的机器：转着的水车、一起一落的网。 */
+  function machine(o, env) {
+    const full = level(G.Auto.count(env.state, o.id), G.Auto.cap(env.state, o.id));
+    if (o.id === 'lumber') return G.East.mill(o.level, Math.floor(env.time * 6) % 6, full);
+    if (o.id === 'quarry') return G.East.rig(o.level, Math.floor(env.time * 2) % 6, full);
+    if (o.id === 'wheel') return G.Machines.wheel(o.level, Math.floor(env.time * 5) % 4, full);
+    return G.Machines.net(o.level, LIFT[Math.floor(env.time * 2) % LIFT.length], full);
+  }
   /**
    * 返回 { c 画布, x, y 左上角（逻辑像素）, sort 排序用的 y, flat 是否贴地 }。
    * env: { state, time, frame（0/1 闪动帧）, busy（灶台上正在做的份数）}
@@ -575,7 +597,7 @@
   /** 船上装了几箱货。 */
   O.cargo = (st) => st.daily.boat.list.filter((q) => q.done).length;
   // 露天的东西，下雪天头上都顶着雪；店里的、水里的、会动的不顶
-  const OUTSIDE = new Set(['tree', 'rock', 'cottage', 'stall', 'plot', 'dock', 'board', 'lantern']);
+  const OUTSIDE = new Set(['tree', 'rock', 'cottage', 'stall', 'fair', 'plot', 'dock', 'board', 'lantern', 'slide', 'cliff', 'mart', 'post']);
   O.sprite = (o, env) => {
     const st = env.state, look = env.look || '', white = look === 'snow' && (OUTSIDE.has(o.kind) || (o.kind === 'wall' && o.side === 'back'));
     let c = null, sortTop = false, flat = false, bob = 0;
@@ -588,7 +610,11 @@
       case 'prep': c = st.pot.got ? O.prepPot(st.pot.n > 0, Math.floor(env.time * 2.5) % 2) : memo('prep', prep); break;
       case 'counter': c = O.counter(Object.keys(st.dishes).filter((id) => st.dishes[id] > 0)); break;
       case 'sign': c = O.sign(st.open); break;
-      case 'trap': c = O.trap(trapFull(st), Math.floor(env.time * 1.6) % 2); break;
+      case 'trap': {
+        const full = trapFull(st), f = Math.floor(env.time * 1.6 + o.id * 0.4) % 2;
+        c = o.id ? memo(`trapWest:${full}:${f}`, () => Px.flipX(O.trap(full, f))) : O.trap(full, f);      // 西岸的，木桩在左边
+        break;
+      }
       case 'boat': c = O.boat(O.cargo(st), 0); bob = Math.round(Math.sin(env.time * 1.7)); break;
       case 'skiff': c = O.skiff(o.empty, Math.floor(env.time * 0.8) % 2); bob = Math.round(Math.sin(env.time * 1.7)); break;
       case 'dock': c = memo('dockSign', dockSign); break;
@@ -596,25 +622,32 @@
       case 'board': { const t = G.Feast.theme(st); c = O.board(t ? G.THEMES[t].fish[0] : ''); break; }
       case 'lantern': c = memo('lanternPost:' + st.lantern, () => lanternPost(st.lantern)); break;
       case 'wall': case 'fence': c = O.wall(o.stage, o.side, o.x); break;
+      case 'stairs': c = G.House.stairs(o.stage); break;
       case 'cottage': c = memo('cottage', cottage); break;
       case 'stall': c = memo('stall', stall); break;
+      case 'fair': c = G.FestArt.stall(o.id, o.ready); break;
+      case 'slide': c = G.East.slide(); break;
+      case 'mart': c = G.BazaarArt.sprite(o, env); break;
+      case 'post': if (o.id !== 'bazaar') return G.TownArt.sprite(o, env); c = G.BazaarArt.post(); break;      // 镇上的灯柱也叫 post
+      case 'cliff': c = G.East.cliff(o.w); break;
       case 'plot': {
         const w = o.w * TILE, h = o.h * TILE;
         if (o.building) c = o.id === 'pier' ? memo('pierPost:0', () => pierPost(0)) : memo(`scaffold:${w}:${h}`, () => scaffold(w - 2, h - 4));
         else if (o.id === 'pier') c = memo('pierPost:' + o.level, () => pierPost(o.level));
         else if (o.level === 0) { c = memo(`lot:${w}:${h}`, () => lot(w - 2, h - 2)); flat = true; }
+        else if (G.Auto.IDS.includes(o.id)) c = machine(o, env);
         else if (o.id === 'garden') c = memo(`garden:${o.level}:${st.garden.ripe ? 1 : 0}`, () => garden(o.level, st.garden.ripe));
         else if (o.id === 'workshop') c = memo('workshop:' + o.level, () => workshop(o.level));
         else if (o.id === 'storage') c = memo('storage:' + o.level, () => storage(o.level));
         else c = memo(`home:${o.id}:${o.level}`, () => homeFor(o.id, o.level));
         break;
       }
-      default: return null;
+      default: return G.TownArt.sprite(o, env);
     }
     if (white) c = c.snow || (c.snow = snowed(c, o.kind === 'tree' ? 3 : 2));
     const bottom = (o.y + o.h) * TILE;
-    let x = o.x * TILE + Math.round((o.w * TILE - c.width) / 2);
-    const y = bottom - c.height + 1 + bob;
+    let x = o.x * TILE + (c.left != null ? -c.left : Math.round((o.w * TILE - c.width) / 2));
+    const y = bottom - c.height + 1 + bob + (c.down || 0);
     if (o.shake > 0) x += Math.sin(o.shake / HIT_SHAKE * Math.PI * 3) > 0 ? 1 : -1;
     return { c, x, y, sort: sortTop ? o.y * TILE : flat ? o.y * TILE + 1 : bottom - 1, flat };
   };
@@ -629,9 +662,18 @@
     if (id === 'restaurant') c = O.sign(true);
     else if (id === 'stove') c = O.stove(Math.min(5, n), 1, 0);
     else if (id === 'workshop') c = workshop(Math.min(4, n));
-    else if (id === 'storage') c = storage(Math.min(3, n));
+    else if (id === 'storage') c = storage(Math.min(5, n));
     else if (id === 'garden') c = garden(Math.min(3, n), true);
     else if (id === 'pier') c = pierPost(Math.min(3, n));
+    else if (id === 'traps') c = O.trap(Math.min(3, n), 0);
+    else if (id === 'wheel') c = G.Machines.wheel(Math.min(5, n), 0, 2);
+    else if (id === 'net') c = G.Machines.net(Math.min(5, n), 1, 2);
+    else if (id === 'line') c = G.Machines.linePreview(Math.min(5, n));
+    else if (id === 'lumber') c = G.East.mill(Math.min(5, n), 0, 2);
+    else if (id === 'quarry') c = G.East.rig(Math.min(5, n), 3, 2);
+    else if (id === 'road') c = G.East.road(Math.min(3, n));
+    else if (id === 'inn') c = G.House.sign(Math.min(5, n));
+    else if (id === 'bazaar') c = G.BazaarArt.arch(Math.min(5, n), 0);
     else c = homeFor(id, Math.min(3, n));
     return (urls[key] = c.toDataURL());
   };
@@ -660,7 +702,7 @@
     for (const lv of [1, 2, 3]) list.push(['民居' + lv, homeFor('house' + lv, lv)]);
     list.push(['民居四', homeFor('house4', 2)]);
     for (const lv of [1, 2, 3, 4]) list.push(['渔具台' + lv, workshop(lv)]);
-    for (const lv of [1, 2, 3]) list.push(['仓库' + lv, storage(lv)]);
+    for (const lv of [1, 2, 3, 4, 5]) list.push(['仓库' + lv, storage(lv)]);
     list.push(['菜园1熟', garden(1, true)], ['菜园3', garden(3, false)]);
     for (const lv of [0, 1, 2, 3]) list.push(['码头牌' + lv, pierPost(lv), 'sand']);
     list.push(['空地', lot(46, 46)], ['脚手架', scaffold(46, 44)]);

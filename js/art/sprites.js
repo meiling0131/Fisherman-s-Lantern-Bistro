@@ -126,6 +126,18 @@
     chef: [0, '....wwwwww....', '...wwwwwwww...', '...wwwwwwwx...', '....wwwwwx....', '...wwwwwwwx...', '...xxxxxxxx...'],
     band: [5, '.tttttttttttt.', '.tuuuuuuuuuut.'],
     cap: [3, '...tttttttt...', '..tttttttttt..', '.tuuuuuuuuuut.'],
+    // 邻镇的：缠头、头纱、带护耳的皮帽
+    turban: [1, '....tttttt....', '...tttuuttt...', '..ttuutttuut..', '.tttttuuttttt.', '.tuuttttttuut.', '.uttttttttttu.', '..uuuuuuuuuu..'],
+    veil: {
+      down: [2, '....tttttt....', '...tttttttt...', '..tttttttttt..', '.tttttttttttt.', '.ttuuuuuuuutt.', '.tu........ut.', '.tu........ut.', '.t..........t.', '.t..........t.', '.t..........t.', '.tt........tt.', '.ttt......ttu.', '.tttttttttttu.', '..uttttttttu..'],
+      up: [2, '....tttttt....', '...tttttttt...', '..tttttttttt..', '.tttttttttttt.', '.tttttttttttu.', '.tttttttttttu.', '.tttttttttttu.', '.ttttttttttuu.', '.ttttttttttuu.', '.tttttttttuuu.', '.tttttttttuuu.', '..ttttttttuu..', '..tttttttuuu..', '...uuuuuuuu...'],
+      right: [2, '....tttttt....', '...tttttttt...', '..tttttttttt..', '.ttttttttttt..', '.tttttttuuuu..', '.ttttttu......', '.tttttu.......', '.tttttu.......', '.tttttu.......', '.ttttttu......', '..tttttt......', '..ttttttt.....', '..tttttttt....', '...uuuuuuu....'],
+    },
+    fur: {
+      down: [1, '....tttttt....', '..tttttttttt..', '.tttttttttttt.', '.tttttttttttt.', 'wwwwwwwwwwwwww', 'wxwwxwwxwwxwww', '.wx........xw.', '.ww........ww.', '.ww........ww.', '.xw........wx.', '..x........x..'],
+      up: [1, '....tttttt....', '..tttttttttt..', '.tttttttttttt.', '.tttttttttttt.', 'wwwwwwwwwwwwww', 'wxwwxwwxwwxwww', '.wwwwwwwwwwww.', '.wwxwwwwwwxww.', '.xwwwwwwwwwwx.', '..xxxxxxxxxx..'],
+      right: [1, '....tttttt....', '..tttttttttt..', '.tttttttttttt.', '.tttttttttttt.', 'wwwwwwwwwwwwww', 'wxwwxwwxwwxww.', '..wwww........', '..wwww........', '..xwww........', '...xw.........'],
+    },
     // 读书人的头巾，后面垂两根飘带
     scholar: {
       down: [1, '.....tttu.....', '...tttttttt...', '..tttttttttu..', '..tttttttttu..', '.uuuuuuuuuuuu.'],
@@ -189,15 +201,22 @@
 
   const STYLES = ['short', 'long', 'bun', 'fringe'];
   /** 由一个整数种子得到固定的随机外观。 */
-  S.look = (seed) => {
-    if (S.CAST[seed]) return S.CAST[seed];
+  S.look = (seed) => S.CAST[seed] || S.plain(seed);
+  /** 没名没姓的路人。 */
+  S.plain = (seed) => {
     const r = (n, salt) => Math.floor(G.hash2(seed * 7919 + salt * 104729, seed * 31 + salt * 977) * n);
     return { skin: r(4, 1), hair: r(PAL.hair.length, 2), style: STYLES[r(4, 3)], shirt: r(PAL.cloth.length, 4), pants: r(PAL.pants.length, 5) };
   };
   // 女主阿渔；换上他捎来的料子裁的新衣裳以后，是另一身
   const HER = { skin: 0, hair: 0, style: 'twin', shirtColor: '#f6b25a', pantsColor: '#c94f48', cut: 'dress', apron: true, hatColor: '#e2483a' };
   const HERS = [HER, Object.assign({}, HER, { shirtColor: '#fbe3d6', pantsColor: '#4f9d93' })];
-  S.her = (s) => HERS[s.tale.met.porter ? 1 : 0];
+  /** 女主现在的样子：布庄买的衣裳盖在平常那身上，见 G.CLOTHES。 */
+  S.her = (s) => S.dressed(s, s.bazaar.wear);
+  const worn = {};
+  S.dressed = (s, id) => {
+    const base = s.tale.met.porter ? 1 : 0;
+    return id ? worn[id + base] || (worn[id + base] = Object.assign({}, HERS[base], G.CLOTHES[id].look)) : HERS[base];
+  };
   /** 阿舟：青衫、方巾。 */
   S.ZHOU = { skin: 0, hair: 1, style: 'short', shirtColor: '#6f9fc4', pantsColor: '#5b88ae', cut: 'robe', hat: 'scholar', hatColor: '#4a4258' };
   // 有名有姓的人，不管在哪儿都是同一副模样（按种子认）
@@ -216,6 +235,7 @@
     if (job === 'fisher') return Object.assign({}, look, { hat: 'straw' });
     if (job === 'chef') return Object.assign({}, look, { hat: 'chef', shirtColor: '#f4ead2', apron: true });
     if (job === 'waiter') return Object.assign({}, look, { apron: true, shirtColor: '#4f5a70' });
+    if (job === 'page') return Object.assign({}, look, { hat: 'cap', hatColor: '#c8553d', shirtColor: '#7a9a6a', apron: true });
     if (job === 'laborer') return Object.assign({}, look, { hat: 'band', hatColor: '#5a86c8', shirtColor: '#b98952' });
     return look;
   };
@@ -235,6 +255,8 @@
     squid: { W: 2.5, back: '#f6eaf2', side: '#e3b4cc', tail: '#d99cbb', squid: true },
     tuna: { W: 3.5, back: '#2c4a78', side: '#8aa8c8', tail: '#3a5a8a', fork: true, patch: '#f2c84a' },
     lobster: { W: 2.3, back: '#c63f38', side: '#e2655a', tail: '#d45048', claws: true, feelers: '#e2655a' },
+    loach: { W: 1.4, back: '#8f8a86', side: '#e6e2da', tail: '#b4aca4', stripe: '#a59a8c', feelers: '#6f665e' },
+    char: { W: 2.6, back: '#5b7f9c', side: '#f3d3cf', tail: '#e2836f', stripe: '#6f93ad' },
   };
   S.FISH_ART = FISH_ART;
   const rgb = C.hex2rgb;

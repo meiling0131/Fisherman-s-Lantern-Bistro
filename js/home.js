@@ -92,7 +92,7 @@
   // ---------- 在屋里走动 ----------
 
   /** 还赖在床上就马上起来。 */
-  const up = () => { H.waking = 0; };
+  const up = (H.up = () => { H.waking = 0; });
 
   function go(x, y, mark) {
     const p = G.player, t = G.Map.nearestWalkable(H.map, G.clamp(Math.floor(x / TILE), 0, SIZE - 1), G.clamp(Math.floor(y / TILE), 0, SIZE - 1), SIZE);
@@ -120,11 +120,40 @@
   H.update = (dt) => {
     const p = G.player;
     if (H.waking > 0) { H.waking = Math.max(0, H.waking - dt); return; }
-    const r = G.Actor.update(p, H.map, dt), at = G.Actor.tileOf(p), it = p.intent;
+    if (p.steer) p.intent = null;
+    const r = p.steer ? G.Actor.steer(p, H.map, p.steer.x, p.steer.y, dt) : G.Actor.update(p, H.map, dt);
+    const at = G.Actor.tileOf(p), it = p.intent;
     if (at.x === DOOR.x && at.y === DOOR.y) return H.leave();
     if (!it || r === 'moving' || p.moving) return;
     p.intent = null;
     if (it.type === 'use' && at.x === it.stand.x && at.y === it.stand.y) interact(it.obj);
+  };
+
+  const BEDTIME = 17;                                 // 几点以后，站在床边动作键才是「睡觉」；早了也能直接点床
+  const LABELS = {
+    bed: '睡觉', calendar: '看年历', window: '看窗外', medals: '看牌匾', lots: '竹签', table: '小桌', basket: '猫窝', trophy: '看大鱼',
+    plant: '看看花', shelf: '鱼册', heater: '暖炉', hopes: '心愿灯', palace: '宫灯', door: '出门',
+  };
+  /** 动作键：身边最近的那样东西。没有返回 null。 */
+  H.near = () => {
+    const p = G.player;
+    let best = null, bestD = 26;                       // 站在它的站位上，或者差半步
+    for (const o of H.map.objects) {
+      if (!o.act || !o.stands || (o.act === 'bed' && G.state.clock < BEDTIME)) continue;      // 早上刚起来，不催人再躺下
+      for (const t of o.stands) {
+        const d = G.dist(p.x, p.y, t.x * TILE + 8, t.y * TILE + 8) + (o.act === 'door' ? 0 : 1) + (o.tall > 20 ? 3 : 0);
+        if (d < bestD) { bestD = d; best = o; }
+      }
+    }
+    return best && { kind: 'thing', label: LABELS[best.act], target: best };
+  };
+  /** 不管站得正不正，当场就用。 */
+  H.use = (o) => {
+    if (o.act === 'door') return H.leave();
+    up();
+    G.Actor.stop(G.player);
+    G.player.intent = null;
+    interact(o);
   };
 
   // ---------- 屋里的东西 ----------

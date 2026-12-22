@@ -26,8 +26,8 @@ test('nextCost：下一级的花费；满级返回 null', () => {
   const s = fresh();
   assert.deepEqual(B().nextCost(s, 'workshop'), { coins: 80, wood: 12, stone: 0, hours: 1 });
   assert.equal(B().nextCost(s, 'restaurant').served, 15);
-  s.buildings.storage = 3;
-  assert.equal(B().nextCost(s, 'storage'), null);
+  s.buildings.garden = 3;
+  assert.equal(B().nextCost(s, 'garden'), null);
 });
 
 // ---------- 能不能升级 ----------
@@ -82,8 +82,8 @@ test('码头要小馆 2 级', () => {
 });
 
 test('满级不能再升', () => {
-  const s = rich({ restaurant: 6, storage: 3 });
-  assert.deepEqual(codes(B().canUpgrade(s, 'storage')), ['max']);
+  const s = rich({ restaurant: 6, garden: 3 });
+  assert.deepEqual(codes(B().canUpgrade(s, 'garden')), ['max']);
 });
 
 test('已经有一处在施工，别处不能开工', () => {

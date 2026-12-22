@@ -26,12 +26,23 @@
 <script src="js/state.js"></script>
 <script src="js/story.js"></script>
 <script src="js/year.js"></script>
+<script src="js/fest.js"></script>
+<script src="js/forage.js"></script>
+<script src="js/map.js"></script>
+<script src="js/building.js"></script>
+<script src="js/trap.js"></script>
+<script src="js/auto.js"></script>
 <script src="js/feast.js"></script>
 <script src="js/boat.js"></script>
 <script src="js/booking.js"></script>
 <script src="js/tale.js"></script>
 <script src="js/home.js"></script>
-<script src="js/map.js"></script>
+<script src="js/inn.js"></script>
+<script src="js/townmap.js"></script>
+<script src="js/town.js"></script>
+<script src="js/flavor.js"></script>
+<script src="js/play.js"></script>
+<script src="js/bazaar.js"></script>
 <script src="js/art/palette.js"></script>
 <script src="js/art/pixel.js"></script>
 <script src="js/art/sprites.js"></script>
@@ -39,6 +50,14 @@
 <script src="js/art/tiles.js"></script>
 <script src="js/art/objects.js"></script>
 <script src="js/art/extras.js"></script>
+<script src="js/art/machines.js"></script>
+<script src="js/art/east.js"></script>
+<script src="js/art/town.js"></script>
+<script src="js/art/ride.js"></script>
+<script src="js/art/bazaar.js"></script>
+<script src="js/art/play.js"></script>
+<script src="js/art/house.js"></script>
+<script src="js/art/fest.js"></script>
 <script src="js/art/room.js"></script>
 <script src="js/art/scenery.js"></script>
 <script>
@@ -99,6 +118,28 @@
   }
   if ((row = section('objects', '物体')) && G.Objects && G.Objects.gallery) {
     for (const [cap, c, cls] of G.Objects.gallery()) show(row, c, 3, cls || '', cap);
+  }
+  if ((row = section('machines', '渔机和运输线')) && G.Machines) {
+    for (const [cap, c, cls] of G.Machines.gallery()) show(row, c, 3, cls || '', cap);
+  }
+  if ((row = section('east', '村口和东山')) && G.East) {
+    for (const [cap, c, cls] of G.East.gallery()) show(row, c, 3, cls || '', cap);
+  }
+  if ((row = section('town', '邻镇')) && G.TownArt) {
+    for (const [cap, c, cls] of G.TownArt.gallery()) show(row, c, 3, cls || '', cap);
+    for (const id of G.Town.IDS) show(row, G.RideArt.card(id), 3, '', G.TOWNS[id].name);
+  }
+  if ((row = section('bazaar', '海湾大集')) && G.BazaarArt) {
+    for (const [cap, c, cls] of G.BazaarArt.gallery()) show(row, c, 3, cls || '', cap);
+  }
+  if ((row = section('play', '游艺和买主')) && G.PlayArt) {
+    for (const [cap, c, cls] of G.PlayArt.gallery()) show(row, c, 3, cls || '', cap);
+  }
+  if ((row = section('house', '小馆的外观和二楼')) && G.House) {
+    for (const [cap, c, cls] of G.House.gallery()) show(row, c, 3, cls || '', cap);
+  }
+  if ((row = section('fest', '过节和四季的装扮')) && G.FestArt) {
+    for (const [cap, c, cls] of G.FestArt.gallery()) show(row, c, 3, cls || '', cap);
   }
   if ((row = section('tiles', '地面')) && G.Tiles && G.Tiles.gallery) {
     for (const [cap, c] of G.Tiles.gallery()) show(row, c, 2, 'dark', cap);

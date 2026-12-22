@@ -36,7 +36,7 @@
   ];
   let coming = [];                      // 这一汛还没露面的鱼：{ at 第几秒, sp, big, school, off }
 
-  /** 今天的鱼汛：[{ key, at 几点 }]。同一天每次算都一样。fair 是端午，一早多一趟。 */
+  /** 今天的鱼汛：[{ key, at 几点 }]。同一天每次算都一样。fair 是端午，或者昨晚河灯上许了愿：一早多一趟。 */
   function schedule(day, card, fair) {
     const list = day === 1 ? [{ key: 'am', at: 9.8 }]
       : [{ key: 'am', at: 8.5 + 2 * G.hash2(day, 11) }, { key: 'pm', at: 14 + 2 * G.hash2(day, 23) }];
@@ -44,7 +44,7 @@
     if (card === 'run') list.unshift({ key: 'early', at: 7.2 });
     return list;
   }
-  const today = (s) => schedule(s.day, G.card(s), G.Year.run(s));
+  const today = (s) => schedule(s.day, G.card(s), G.Year.run(s) || G.Fest.run(s));
   E.runTimes = (day, card) => schedule(day, card).map((x) => x.at);
   /** 这一汛走河里还是海边。鱼宴快到了，就走主题鱼那一路。 */
   function route(s, key) {
@@ -127,6 +127,9 @@
   /** 汛里落了空。 */
   E.miss = () => { E.run.streak = 0; };
 
+  /** 老板娘出远门了：没人在，鱼汛和馋猫也就不来。 */
+  E.away = () => { E.run = null; coming = []; if (E.catWild()) E.cat = null; };
+
   // ---------- 馋猫 ----------
 
   const CAT_WAIT = E.CAT_WAIT = 5;      // 蹲在出餐台边多久下手（秒）
@@ -174,7 +177,7 @@
   function updateCat(dt, s) {
     let c = E.cat;
     if (!c) {
-      if (s.cat.home || s.daily.fired.cat || s.clock < catHour(s.day) || s.clock > 21 || G.Tale.night || !stock(s).length) return;
+      if (G.Town.at || s.cat.home || s.daily.fired.cat || s.clock < catHour(s.day) || s.clock > 21 || G.Tale.night || !stock(s).length) return;
       s.daily.fired.cat = 1;
       c = E.cat = newCat(CAT_DOOR, 'come');
       catTo(c, CAT_SPOT, 'come');
@@ -293,7 +296,7 @@
 
   E.update = (dt, ctx) => {
     map = ctx.map;
-    updateRun(dt, ctx.state);
+    if (!G.Town.at) updateRun(dt, ctx.state);
     updateRush(ctx.state);
     updateCat(dt, ctx.state);
     updateTour(dt, ctx.state);

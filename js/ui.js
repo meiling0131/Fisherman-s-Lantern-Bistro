@@ -51,10 +51,12 @@
       <div class="tickets" aria-label="客人点的菜" hidden></div>
       <div class="mission"><button class="quest none">${ico('scroll')}<span class="q-text"></span><span class="q-prog"></span></button>
         <button class="route" hidden></button></div>
-      <div class="evs">${['glow', 'run', 'book', 'feast'].map((k) => `<button class="ev ${k}" data-ev="${k}" hidden><img class="ico" alt="" draggable="false"><span></span><b></b><i></i></button>`).join('')}</div>
+      <div class="evs">${['trip', 'glow', 'run', 'book', 'feast'].map((k) => `<button class="ev ${k}" data-ev="${k}" hidden><img class="ico" alt="" draggable="false"><span></span><b></b><i></i></button>`).join('')}</div>
       <button class="lamp" aria-label="点亮渔火" hidden><span class="combo" hidden><b></b><i></i></span>
         <span class="lamp-art"><img src="${url('lampOff')}" alt="" draggable="false"><img class="lit" src="${url('lampOn')}" alt="" draggable="false"></span><em></em></button>
       <button class="service" hidden></button>
+      <div class="stick" aria-hidden="true"><i></i></div>
+      <button class="act-key idle" aria-label="动作"><img class="ico" alt="" draggable="false"><span></span></button>
       <div class="toasts" aria-live="polite"></div>
       <div class="bottom">
         <button class="btn open" data-a="open">${ico('closed', 'l')}<span>已打烊</span></button>
@@ -85,8 +87,12 @@
       else if (a === 'open') G.Sim.door();
       else if (a === 'room') G.Sim.navigate(U.target);
       else if (a === 'book') G.Panels.seek(G.Booking.lack(G.state));
+      else if (a === 'claim') G.Quests.claimAll(G.state);
       else if (a === 'home') G.Sim.visit(G.map.objects.find((q) => q.act === 'home'));
       else if (a === 'boat' || a === 'skiff') { const o = G.map.objects.find((q) => q.kind === a); if (o) G.Sim.visit(o); }
+      else if (a === 'lodge') toRoom();
+      else if (a === 'fair') G.Sim.visit(G.map.objects.find((q) => q.act === 'fair'));
+      else if (a === 'mart') { const m = martNews(G.state); if (m) G.Sim.visit(G.map.objects.find((q) => q.act === 'bazaar' && q.id === m.id)); }
       else if (a === 'upgrade') G.Panels.open('build', { id: G.Sim.upgrade() });
       else if (a === 'forte') { const id = G.Craft.pending(G.state); if (id) G.Panels.open('forte', id); }
       else if (a) G.Panels.open(a);
@@ -103,6 +109,15 @@
     el.open = q('.btn.open'); el.openIco = q('.btn.open img'); el.openLabel = q('.btn.open span');
     el.buildDot = q('.btn.build .dot');
     el.peopleDot = q('.btn.people .dot');
+    el.key = q('.act-key'); el.keyIco = q('.act-key img'); el.keyText = q('.act-key span');
+    el.key.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button) return;
+      el.key.classList.add('down');
+      if (lookingAway()) G.Render.back(); else G.Input.press(true);
+      syncKey();
+    });
+    for (const evt of ['pointerup', 'pointercancel', 'pointerleave']) el.key.addEventListener(evt, () => { el.key.classList.remove('down'); G.Input.press(false); });
+    G.Input.wear(q('.stick'));
 
     const tick = () => { if (G.Audio) G.Audio.play('tap'); };
     q('.gear').addEventListener('click', () => { tick(); G.Panels.open('settings'); });
@@ -128,7 +143,8 @@
   /** 点顶上的横幅：去该去的地方。 */
   function onEvent(kind) {
     const run = G.Events.run;
-    if (kind === 'glow') U.toast('渔火时刻：菜价翻倍，客人不会等急');
+    if (kind === 'trip') G.Sim.visit(G.map.objects.find((o) => o.act === 'cart'));
+    else if (kind === 'glow') U.toast('渔火时刻：菜价翻倍，客人不会等急');
     else if (kind === 'run' && run) {
       const at = run.kind === 'sea' ? RUN_BEACH : G.map.spots.fisherRiver[1];
       G.Sim.navigate({ x: at.x * G.TILE + 8, y: at.y * G.TILE + 8 });
@@ -138,8 +154,11 @@
     } else if (kind === 'feast') G.Panels.open('plan');
     sync();
   }
-  /** 点一张单子：好了的端过去，没做的去灶台做。 */
+  /** 楼上有事：去最该去的那间客房。 */
+  function toRoom() { const q = G.Inn.todo(G.state)[0]; if (q) G.Sim.toRoom(q.room); }
+  /** 点一张单子：好了的端过去，没做的去灶台做。客房的单子：上楼去那间房。 */
   function onTicket(key) {
+    if (key.startsWith('room:')) { G.Sim.toRoom(+key.slice(5)); return sync(); }
     const t = G.Orders.tickets(G.state).find((q) => q.key === key);
     if (!t) return;
     const ready = t.list.filter((c) => c.order);
@@ -151,9 +170,9 @@
 
   function onQuest() {
     if (!G.Quests) return;
-    const q = G.Quests.current(G.state);
+    const q = G.Quests.now(G.state);
     if (!q) return;
-    if (q.done) G.Quests.claim(G.state);        // 完成了：点一下直接领
+    if (q.done) G.Quests.claimAll(G.state);     // 完成了：点一下直接领，后头早就做完的一起领
     else G.Panels.open('quest');                // 没完成：看看怎么做
   }
 
@@ -169,6 +188,20 @@
     node.classList.remove('bump');
     void node.offsetWidth;
     node.classList.add('bump');
+  }
+
+  /** 东西自己进来了：牌子底下冒一个「+n」，不在跟前也看得见。 */
+  function gain(got) {
+    const n = { fish: 0, wood: 0, stone: 0 };
+    for (const it of Object.keys(got)) if (it === 'wood' || it === 'stone') n[it] += got[it]; else if (G.ITEMS[it].kind === 'fish') n.fish += got[it];
+    for (const k of Object.keys(n)) {
+      if (!n[k]) continue;
+      const chip = el[k + 'Chip'], old = chip.querySelector('.gain'), b = document.createElement('i');
+      if (old) { n[k] += +old.dataset.n; old.remove(); }      // 前脚后脚进来的，加在一起报
+      b.className = 'gain'; b.dataset.n = n[k]; b.textContent = '+' + n[k];
+      b.addEventListener('animationend', () => b.remove());
+      chip.appendChild(b);
+    }
   }
 
   /** 顶上的一条横幅。data: { icon, text, n, frac }，没有就收起来。 */
@@ -196,23 +229,28 @@
     const room = w - 24 - (flat ? 76 : 0), one = big ? 83 : 62;
     return n * one <= room ? n : Math.max(1, Math.floor((room - 40) / one));
   }
+  const WANT = { water: 'kettle', dish: 'tray', bed: 'bed' };
+  /** 楼上的客人要东西，也挂一张单子。请了小二就归他管。 */
+  const roomTickets = (s) => (!s.inn.rooms.length || G.Residents.count(s, 'page') ? [] : G.Inn.todo(s).filter((q) => q.kind !== 'bed')
+    .map((q) => ({ key: 'room:' + q.room, icon: WANT[q.kind], name: G.Inn.NAMES[q.room] + '房', stage: q.ok ? 'room' : 'lack', say: q.ok ? '送去' : '没菜', n: 1, left: 1 })));
   function syncTickets(s) {
     const away = staffed(s) && !G.Hours.near();              // 店里有人照应，自己又走远了：不用盯着单子
-    const all = away ? [] : G.Orders.tickets(s), list = all.slice(0, slipRoom(all.length));
+    const all = G.Town.at ? [] : (away ? [] : G.Orders.tickets(s)).concat(roomTickets(s)), list = all.slice(0, slipRoom(all.length));
     const keys = list.map((t) => t.key).join(), more = all.length - list.length;
     set('tickets', !!all.length, (v) => { el.tickets.hidden = !v; });
     for (const [key, node] of slips) if (!list.some((t) => t.key === key)) { node.remove(); slips.delete(key); }
     for (const t of list) {
       let node = slips.get(t.key);
       if (!node) {
-        node = U.node(`<button class="slip" data-key="${t.key}">${ico(t.id || hintIcon(t.hint), 'l')}<b></b><span>${t.id ? G.RECIPES[t.id].name : U.hintName(t.hint)}</span><i></i><em></em></button>`);
+        node = U.node(`<button class="slip" data-key="${t.key}">${ico(t.icon || t.id || hintIcon(t.hint), 'l')}<b></b><span>${t.name || (t.id ? G.RECIPES[t.id].name : U.hintName(t.hint))}</span><i></i><em></em></button>`);
         slips.set(t.key, node);
       }
       set('tk:' + t.key, [t.stage, t.n, t.special, t.party, t.left < 0.3].join(), (v, first) => {
         node.className = `slip ${t.stage}${t.hint ? ' loose' : ''}${t.special ? ' special' : t.party ? ' party' : ''}${t.left < 0.3 && t.stage !== 'ready' ? ' hurry' : ''}`;
         node.querySelector('b').textContent = t.n > 1 ? '×' + t.n : '';
-        node.querySelector('em').textContent = STAGE[t.stage];
-        node.setAttribute('aria-label', `${node.querySelector('span').textContent}，${t.n} 桌，${STAGE[t.stage]}`);
+        const say = t.say || STAGE[t.stage];
+        node.querySelector('em').textContent = say;
+        node.setAttribute('aria-label', `${node.querySelector('span').textContent}，${t.icon ? '' : t.n + ' 桌，'}${say}`);
         if (t.stage === 'ready') bump(node, first);
       });
       node.querySelector('i').style.width = Math.round(100 * t.left) + '%';
@@ -227,7 +265,9 @@
   }
 
   function syncEvents(s) {
-    const L = G.Glow, run = G.Events.run;
+    const L = G.Glow, run = G.Events.run, home = G.Town.at && G.Town.news(s);
+    banner('trip', home && { icon: home.open ? 'open' : 'closed', frac: (G.Town.LATE - s.clock) / (G.Town.LATE - G.DAY_START),
+      text: home.open ? `家里开着门，${home.guests ? home.guests + ' 位客人' : '等客人来'}` : home.guests ? `家里收了牌，还有 ${home.guests} 位在吃` : '家里歇着业', n: home.earned ? '+' + home.earned : '' });
     banner('glow', L.active() && { icon: 'open', text: '渔火时刻，菜价翻倍', n: '+' + L.result.earned, frac: L.left / L.dur });
     banner('run', run && { icon: 'wave', text: run.kind === 'sea' ? '海边来鱼汛了，快去' : '河里来鱼汛了，快去', n: run.streak > 1 ? `连抓 ${run.streak}` : `${run.caught} 条`, frac: 1 - run.t / run.dur });
     const o = G.Booking.today(s), here = o && o.state === 'in', have = o && o.n - G.Booking.short(s);
@@ -251,9 +291,34 @@
     if (L.combo > 1) el.comboBar.style.width = Math.round((100 * L.comboT) / L.WINDOW) + '%';
   }
 
+  // ---------- 动作键 ----------
+  const FAR = 5;                         // 拖着画面看出去这么多格，动作键就变成「回到身边」
+  const KEY = {
+    stove: 'pan', home: 'bed', sign: 'open', shop: 'bag', trap: 'basket', boat: 'boat', skiff: 'boat', feast: 'plaque3', build: 'hammer',
+    bed: 'bed', calendar: 'plan', window: 'sun', medals: 'plaque3', lots: 'lots', table: 'tea', basket: 'cat', trophy: 'basket', plant: 'veg', shelf: 'book', heater: 'flame', hopes: 'lantern', palace: 'lantern', door: 'boots',
+    stairs: 'up', down: 'down', desk: 'key', station: 'cart', cart: 'cart', market: 'basket', folk: 'chat', camel: 'heart', branch: 'lantern',
+  };
+  const MART = { buy: 'coin', fresh: 'basket', mine: 'chat', toss: 'ring', scoop: 'goldfish', prize: 'token', cloth: 'dress', crab: 'crab', stage: 'mask', sky: 'skywheel' };      // 大集的摊子
+  const lookingAway = () => !G.Home.inside && G.Render.away() > FAR;
+  const holding = (id) => G.Auto.IDS.includes(id) && G.Auto.count(G.state, id) > 0;
+  const keyIcon = (n) => (n.kind === 'cat' ? 'cat' : n.target.act === 'bazaar' ? MART[n.target.id] : n.target.act === 'race' ? n.target.id : n.target.act === 'master' ? G.TOWNS[G.Town.at].dish : n.target.act === 'fair' ? G.FestArt.emblem(n.target.id) : n.kind === 'serve' ? 'tray' : n.kind === 'tree' ? 'wood' : n.kind === 'rock' ? 'stone'
+    : n.target.act === 'room' ? WANT[G.state.inn.rooms[n.target.id].ask] || 'bed' : n.target.sp ? n.target.sp : n.target.id === 'garden' && G.state.garden.ripe ? 'veg' : n.target.act === 'build' && holding(n.target.id) ? { lumber: 'wood', quarry: 'stone' }[n.target.id] || 'basket' : KEY[n.target.act] || 'hand');
+  /** 动作键上画什么、写什么：跟着身边的东西变。 */
+  function syncKey() {
+    const away = lookingAway(), n = away ? null : G.Sim.near();
+    set('key', away ? 'boots|回到身边' : n ? `${keyIcon(n)}|${n.label}` : 'hand|', (v) => {
+      const [icon, label] = v.split('|');
+      el.keyIco.src = url(icon);
+      el.keyText.textContent = label;
+      el.key.classList.toggle('idle', !label);
+      el.key.setAttribute('aria-label', label || '动作');
+    });
+  }
+
   function sync() {
     const s = G.state;
-    if (!s || !hud) return;
+    if (!s || !hud || G.Town.muted) return;      // 家里那一遍里，地图和人都换成了村里的，不照着它画
+    set('stickSide', s.settings.stick, (v) => { hud.classList.toggle('flip', v === 'right'); hud.classList.toggle('nostick', v === 'off'); });
     set('day', `第${s.day}天 · ${G.Year.term(s) || s.daily.weather}`, (v) => { el.day.textContent = v; });
     set('clock', G.fmtTime(s.clock), (v) => { el.clock.textContent = v; });
     set('sky', G.Icons.sky(s), (v) => { el.timeIco.src = url(v); });
@@ -277,10 +342,11 @@
     set('building', s.construction ? Math.ceil(s.construction.hoursLeft * 10) : -1, (v) => {
       el.buildDot.textContent = v < 0 ? '' : '…';
     });
+    set('stage', G.Bazaar.show(s), (v, first) => { if (v && !first) U.toast(`戏台开锣了，今晚唱《${G.PLAYS[v].name}》`, 'good'); });
     // 有人闲着：居民按钮上标出人数
     set('idle', s.residents.reduce((k, r) => k + (r.job ? 0 : 1), 0), (v) => { el.peopleDot.textContent = v > 0 ? v : ''; });
 
-    const q = G.Quests ? G.Quests.current(s) : null;
+    const q = G.Quests.now(s);
     const p = G.player;
     const target = U.target = G.Sim.guide();
     el.route.hidden = !target;
@@ -288,16 +354,17 @@
       const dx = target.x - p.x, dy = target.y - p.y;
       const arrow = '→↘↓↙←↖↑↗'[(Math.round(Math.atan2(dy, dx) * 4 / Math.PI) + 8) % 8];
       const n = Math.ceil(Math.hypot(dx, dy) / G.TILE);
-      const verb = target.fish && G.tool(s).hand ? '抓' : '去';
+      const verb = G.Town.at ? '' : target.fish && G.tool(s).hand ? '抓' : '去';
       set('route', `${arrow} ${target.close ? '歇业' : ''}${verb}${target.label} ${n}格`, v => { el.route.textContent = v; });
     }
     set('inside', G.Home.inside, (v) => { hud.classList.toggle('inside', v); });
+    set('away', !!G.Town.at, (v) => { hud.classList.toggle('away', v); });
     syncTickets(s);
     syncEvents(s);
     set('mission', slips.size > 0 && !staffed(s) && !(q && q.done), (v) => { el.mission.hidden = v; });      // 有单子的时候，任务先让一让
     const step = G.Sim.next(), restock = G.Sim.restock();
-    const night = G.Tale.night;
-    const [act, label] = G.Home.inside ? ['room', target.label]
+    const night = G.Tale.night, inn = s.inn.rooms.length && !G.Residents.count(s, 'page') ? G.Inn.todo(s)[0] : null;
+    const [act, label] = G.Home.inside || G.Town.at ? ['room', target.label]
       : night && night.stage === 'boat' ? ['skiff', '他到渡口了 · 去接他']
       : p.serve ? ['cancel', `${p.afterServe ? '送' : '送餐中 ·'} ${p.serve.customer.table + 1} 桌${p.orders.length ? '  排队 ' + p.orders.length : ''}${p.afterServe ? `  → ${thingName(p.afterServe.o)}` : ''}  × 取消`]
       : step && step.kind === 'serve' ? ['serve', step.customer.home ? '汤好了 · 端给他' : `${G.Restaurant.waiting().length} 桌的菜好了 · 端过去`]
@@ -305,15 +372,20 @@
       : night ? ['', '']
       : s.tale.home === s.day ? ['home', '夜深了 · 回屋睡觉']
       : restock ? ['restock', `${restock.say} · ${restock.label}`]
+      : inn && inn.ok && inn.kind !== 'bed' ? ['lodge', `${G.Inn.NAMES[inn.room]}房${inn.kind === 'water' ? '要壶热水' : '想吃口热的'} · 送上去`]
       : lateNight(s) ? ['home', '夜深了 · 回屋睡觉']
-      : due ? ['open', `${MEAL[due]}${s.clock < G.Hours.MEALS.find((m) => m.key === due).from ? '快到了' : '开始了'} · ${G.Hours.near() ? '开门' : '回店开门'}`]
+      : due ? ['open', `${MEAL[due]}${s.clock < G.Hours.MEALS.find((m) => m.key === due).from ? '快到了' : '开始了'} · ${G.Hours.canServe(s) ? '开门' : '回店开门'}`]
+      : q && q.done ? ['claim', `「${q.def.text}」做好了 · 领奖`]
       : G.Sim.hosting() ? ['', '']
       : bookSoon(s) ? ['book', `${G.Booking.today(s).at > 12 ? '傍晚' : '中午'}那桌还差 ${G.Booking.short(s)} 份 · 去${G.FISH[G.Booking.lack(s)] ? '抓' : '买'}${G.ITEMS[G.Booking.lack(s)].name}`]
       : G.Boat.list(s).some((o, i) => G.Boat.ready(s, i)) ? ['boat', '货船要的货齐了 · 去交货']
       : G.Boat.here(s) && !s.flags.boat ? ['boat', '收鱼的货船来了 · 去看看']
       : G.Craft.pending(s) ? ['forte', `${G.RECIPES[G.Craft.pending(s)].name}练到拿手了 · 选条路子`]
       : G.Cards.offer(s).length ? ['cards', '今天还没抽签 · 抽一根']
+      : G.Fest.today(s) && !G.Fest.played(s) ? ['fair', `${G.FESTS[G.Fest.today(s)].name}到了 · 去${G.FESTS[G.Fest.today(s)].play}`]
       : G.Perks.pending(s) ? ['perk', '有锦囊可抽 · 三选一']
+      : martNews(s) ? ['mart', martNews(s).say]
+      : inn && inn.kind === 'bed' ? ['lodge', `${G.Inn.NAMES[inn.room]}房退了 · 去铺床`]
       : G.Sim.hire() ? ['people', `${G.Sim.hire().name}闲着 · 安排个活儿`]
       : G.Sim.upgrade() ? ['upgrade', `${G.buildingName(G.Sim.upgrade())}能升级了 · 去看看`] : ['', ''];
     set('service', act + label, () => {
@@ -336,10 +408,17 @@
   const MEAL = { lunch: '午市', dinner: '晚市' };
   /** 订桌的快来了，料还没备齐。 */
   const bookSoon = (s) => { const o = G.Booking.today(s); return !!o && !o.state && s.clock >= o.at - 3 && !!G.Booking.lack(s); };
+  /** 大集上眼下的热闹：今晚的戏开锣了；赶集的日子，自家摊上还没请过买主。没有返回 null。 */
+  function martNews(s) {
+    const Z = G.Bazaar, show = Z.show(s);
+    if (show) return { id: 'stage', say: `今晚唱《${G.PLAYS[show].name}》 · 去看戏` };
+    const goods = Z.sellable(s).length || Object.values(s.dishes).some((n) => n > 0);
+    return Z.level(s) && Z.market(s) && !s.daily.bazaar.guests && goods && s.clock < 21 ? { id: 'mine', say: '今天赶集 · 去摆摊卖货' } : null;
+  }
   /** 天晚了，店里也用不着自己了。 */
   const lateNight = (s) => s.clock >= 21 && (staffed(s) || (!s.open && !G.customers.some((c) => c.state !== 'leave')));
-  const THING = { stove: '灶台', counter: '出餐台', sign: '招牌', trap: '鱼笼', boat: '货船', skiff: '渡口', home: '小屋', shop: '货郎', feast: '告示牌', tree: '砍树', rock: '采石' };
-  const thingName = (o) => THING[o.act] || G.buildingName(o.id);
+  const THING = { station: '驿站', branch: '铺子', stove: '灶台', counter: '出餐台', sign: '招牌', trap: '鱼笼', boat: '货船', skiff: '渡口', home: '小屋', shop: '货郎', feast: '告示牌', fair: '节庆台', tree: '砍树', rock: '采石', stairs: '楼上', down: '楼下', desk: '客栈柜台', room: '客房' };
+  const thingName = (o) => (o.act === 'bazaar' ? G.STALLS[o.id].name : o.act === 'race' ? G.GAMES[o.id].name : THING[o.act] || G.buildingName(o.id));
   /** 大按钮上怎么说下一张单。 */
   function cookLabel(s, step) {
     const t = G.Orders.tickets(s).find((q) => q.list.includes(step.customer));
@@ -349,13 +428,18 @@
 
   // ---------- 自己弹出来的：鱼宴告示、练成的菜、够数的锦囊 ----------
   const QUIET = 0.7;                        // 手上没事这么久才弹（秒）
-  let quiet = 0, seen = null, asked = { draws: -1, forte: '' };
+  let quiet = 0, idle = 0, seen = null, asked = { draws: -1, forte: '' };
   /** 忙着的时候先等等；弹过一次、玩家关掉了，就不再追着弹（按钮还留着）。 */
   function nudge(dt) {
     const s = G.state, p = G.player;
     if (seen !== s) { seen = s; asked = { draws: -1, forte: '' }; }
     if (G.Panels.current() === 'forte') asked.forte = G.Craft.pending(s);      // 已经摆到面前了，关掉就不再追着弹
-    const busy = G.Panels.isOpen() || G.Scenes.on() || titleNode || G.Tale.night || (G.Home.inside && !s.tale.news) || G.Sim.next() || (slips.size && !staffed(s)) || G.Sim.dayOver || G.Fight.cur || G.Glow.active() || G.Events.run
+    if (s.news < G.NEWS) {                                                     // 老存档头一回打开新版：先说说村里添了什么
+      idle = G.Panels.isOpen() || G.Scenes.on() || titleNode || G.Tale.night || G.Sim.dayOver || G.Fight.cur ? 0 : idle + dt;
+      if (idle > QUIET) { idle = 0; G.Panels.open('fresh'); }
+      return;
+    }
+    const busy = G.Panels.isOpen() || G.Scenes.on() || titleNode || G.Tale.night || (G.Home.inside && !s.tale.news) || G.Sim.next() || (slips.size && !staffed(s)) || G.Sim.dayOver || G.Town.at || G.Fight.cur || G.Glow.active() || G.Events.run
       || p.serve || p.intent || p.queued || G.spears.length || G.Input.busy();
     quiet = busy ? 0 : quiet + dt;
     if (quiet < QUIET) return;
@@ -366,10 +450,25 @@
   }
 
   U.refresh = () => { cache = {}; sync(); };
+  const CLAIM = 6;                           // 做完的任务放着不领，过这么多秒自己领（秒）
+  let unclaimed = 0;
+  /** 奖励没人领就自己领：第一回做完的时候，不是人人都看得见要点哪儿。 */
+  function collect(dt) {
+    const s = G.state, q = G.Quests.now(s);
+    unclaimed = q && q.done && !titleNode && !G.Scenes.on() && !G.Panels.isOpen() && !G.Home.inside ? unclaimed + dt : 0;
+    if (unclaimed > CLAIM) { unclaimed = 0; G.Quests.claimAll(s); }
+  }
+
+  let keyAcc = 0;
   U.update = (dt) => {
     G.Arcade.update(dt);
+    G.Fair.update(dt);
+    G.PlayUI.update(dt);
+    G.BazaarUI.update(dt);
     G.Panels.tick();
     nudge(dt);
+    collect(dt);
+    if ((keyAcc += dt) >= 0.1) { keyAcc = 0; syncKey(); }
     acc += dt;
     if (acc < 0.2) return;
     acc = 0;
@@ -379,6 +478,7 @@
   // ---------- 提示条 ----------
   U.toast = (text, kind) => {
     if (!el.toasts || !text) return;
+    if (G.Town.muted) text = '家里捎信：' + text;
     if (live[text]) return;                       // 同一句话正挂着就不重复弹
     const node = U.node(`<div class="toast ${kind || ''}"></div>`);
     node.innerHTML = U.phrases(text);
@@ -445,7 +545,7 @@
 
   /** 新鲜事：都用提示条说一声，头一回说得细一点。 */
   function news() {
-    const on = G.bus.on, name = (id) => G.RECIPES[id].name;
+    const on = G.Town.hear, far = G.bus.on, name = (id) => G.RECIPES[id].name;      // on 只听跟前的；far 人在外镇也捎个信
     const told = {};
     /** 这次打开游戏以来头一回，说 long；之后说 short（没有就不说）。 */
     const tell = (key, long, short, kind) => { const text = told[key] ? short : long; told[key] = 1; if (text) U.toast(text, kind); };
@@ -459,14 +559,15 @@
     on('customer:want', sync);
     on('wish:new', (e) => { tell('wish', `有客人慕名来吃「${name(e.id)}」，现做给他，付双倍`, `又有人慕名来吃${name(e.id)}，付双倍`, 'good'); sync(); });
     on('book:chosen', ({ note: o }) => { U.toast(`说好了：${o.who}${o.at > 12 ? `傍晚 ${o.at - 12}` : `中午 ${o.at}`} 点来 ${o.n} 位，都吃${name(o.dish)}`, 'good'); sync(); });
-    on('book:short', ({ note: o, n }) => { U.toast(`${o.who}到了，在外头等着：还差 ${n} 份${name(o.dish)}的料`, 'warn'); sync(); });
+    far('book:short', ({ note: o, n }) => { U.toast(`${o.who}到了，在外头等着：还差 ${n} 份${name(o.dish)}的料`, 'warn'); sync(); });
     on('book:come', ({ note: o }) => { U.toast(`${o.who}带着人来了，${o.n} 位都吃${name(o.dish)}`, 'good'); sync(); });
-    on('book:done', ({ note: o }) => { U.toast(`${o.who}那桌都端上了，谢礼 ${o.coins ? `${o.coins} 金币` : o.wood ? `${o.wood} 根木头` : `${o.stone} 块石头`}`, 'good'); sync(); });
-    on('book:miss', ({ note: o }) => { U.toast(`${o.who}这回没吃成，改天再来`); sync(); });
+    far('book:done', ({ note: o }) => { U.toast(`${o.who}那桌都端上了，谢礼 ${o.coins ? `${o.coins} 金币` : o.wood ? `${o.wood} 根木头` : `${o.stone} 块石头`}`, 'good'); sync(); });
+    far('book:miss', ({ note: o }) => { U.toast(`${o.who}这回没吃成，改天再来`); sync(); });
     on('customer:swap', (e) => { if (e.from) tell('swap', `${name(e.from)}的料用完了，客人改点了${e.id ? name(e.id) : '别的'}`, '', ''); sync(); });
     on('customer:soup', () => tell('soup', '客人等急了，自己先盛了碗鱼汤垫垫', ''));
     on('boss:away', () => U.toast('你走远了，新客人先不进门。回到店附近就好', 'warn'));
-    on('shift:end', (e) => {
+    far('shift:open', (e) => { U.toast(`${MEAL[e.key]}到点了，大伙儿自己开了门`, 'good'); sync(); });
+    far('shift:end', (e) => {
       const what = { trial: '试营业收工', lunch: '午市收摊', dinner: '晚市收摊' }[e.key] || '收摊';
       U.toast(`${what}：接待 ${e.n} 位，进账 ${e.earned} 金币${e.full ? '，一位没怠慢，灯笼添了火' : ''}`, 'good');
       sync();
@@ -480,21 +581,53 @@
       if (e.left) U.toast(`鱼篓满了，笼里还剩 ${e.left} 条`, 'warn');
       sync();
     });
+    on('auto:collect', (e) => { if (e.left) U.toast(`鱼篓满了，箱子里还剩 ${e.left} 条`, 'warn'); sync(); });
+    on('auto:arrive', (e) => { gain(e.got); sync(); });
+    on('resident:haul', (e) => { gain(e.got); sync(); });
+    on('resident:train', (e) => { U.toast(`${e.resident.name}出师了，现在是${G.SKILLS[e.lv].name}`, 'good'); sync(); });
+    // 客栈
+    on('floor', sync);
+    on('inn:in', () => tell('inn', '有客人上楼住店了，明天早上退房付钱', ''));
+    on('inn:ask', () => { if (!G.Residents.count(G.state, 'page')) tell('ask', '楼上的客人想要点东西，送上去，房钱多两成半', '', 'good'); sync(); });
+    for (const evt of ['inn:give', 'inn:tidy', 'inn:pay']) on(evt, sync);
+    on('inn:morning', (e) => U.toast(`昨晚住了 ${e.n} 位，房钱一共 ${e.coins} 金币`, 'good'));
     on('rush:soon', (e) => U.toast(`快到${MEAL[e.key]}了，手上的料${e.n ? `够做 ${e.n} 份` : '用完了，先去补一点'}`, e.n ? 'good' : 'warn'));
     on('tour:come', () => U.toast('旅行团到了，一队客人正往店里走', 'good'));
     on('pot:new', () => U.toast('老周扛来一口老汤锅。它自己捞笼里的鱼煮汤，客人等急了会先盛一碗垫垫', 'good'));
     on('boat:come', () => { tell('boat', '货船靠岸了，拿木头、石头和金币换鱼，17 点开走', '货船靠岸了', 'good'); sync(); });
     on('boat:full', (e) => U.toast(`装满一船！船家多给 ${e.coins} 金币${e.draw ? '，还送一次锦囊' : ''}`, 'good'));
     on('boat:leave', (e) => { if (!e.full) U.toast('货船开走了，明早再来'); sync(); });
-    on('feast:medal', (e) => { quiet = -2; U.toast(`${G.THEMES[e.theme].name}得了${G.Feast.MEDALS[e.medal]}，贺礼 ${e.coins} 金币`, 'good'); });      // 得匾的热闹先看完，再弹别的
+    far('feast:medal', (e) => { quiet = -2; U.toast(`${G.THEMES[e.theme].name}得了${G.Feast.MEDALS[e.medal]}，贺礼 ${e.coins} 金币`, 'good'); });      // 得匾的热闹先看完，再弹别的
     on('craft:chosen', (e) => U.toast(`${name(e.id)}走「${G.Craft.PATHS[e.path].name}」的路子：${G.Craft.desc(e.id, e.path)}`, 'good'));
     on('fight:end', (e) => { if (!e.win) tell('tug', '大鱼跑了。它发力时要松手，等它消停了再拉', ''); });
     on('customer:served', sync);
     for (const evt of ['home:enter', 'home:leave', 'home:wake', 'tale:meet', 'tale:seat']) on(evt, sync);
+    // 四季和节日
+    on('home:wake', () => {
+      const s = G.state, F = G.Fest, id = F.today(s), soon = F.next(s), wish = F.WISHES.find((w) => w.id === s.daily.wish);
+      if (wish) U.toast(`河灯上的愿应验了：${wish.desc.replace('明天', '今天')}`, 'good');
+      if (id) U.toast(`${G.FESTS[id].name}到了，广场上开了台子，去${G.FESTS[id].play}`, 'good');
+      else if (soon) U.toast(`明天是${G.FESTS[soon].name}，广场上搭起了台子`);
+      if (G.Bazaar.level(s) && G.Bazaar.market(s)) U.toast(`今天赶集！摊上多来 ${G.Bazaar.RULES.extra} 位买主${G.Bazaar.level(s) > 1 ? '，游艺的彩头加倍' : ''}${G.Bazaar.level(s) > 3 ? '，晚上有戏' : ''}`, 'good');
+    });
+    // 海湾大集
+    on('bazaar:fame', (e) => U.toast(`摊位名气升到 ${e.level} 级，每天多来一位买主，要的也多`, 'good'));
+    on('bazaar:redeem', (e) => {
+      const d = G.DECOR[e.id];
+      U.toast(e.decor ? `${d.name}摆进大堂了，${d.desc.split('，').pop()}` : `换到${G.SWAPS[e.id].give.map(([id, n]) => `${G.Bazaar.nameOf(id)} ×${n}`).join('、')}`, 'good');
+    });
+    on('bazaar:dress', (e) => U.toast(`${G.CLOTHES[e.id].name}裁好了，已经穿上`, 'good'));
+    on('play:done', (e) => {                                 // 刚好够换一件摆设了
+      const b = G.state.bazaar, d = Object.keys(G.DECOR).filter((id) => G.DECOR[id].tokens && !b.decor[id]).map((id) => G.DECOR[id]).filter((q) => q.tokens <= b.tokens && q.tokens > b.tokens - e.tokens).pop();
+      if (d) U.toast(`彩头够换${d.name}了，去彩头铺看看`, 'good');
+    });
+    on('forage:first', (e) => U.toast(`捡到${G.ITEMS[e.item].name}了，能做${e.dishes.map(name).join('、')}。每天长几处，会闪光`, 'good'));
+    on('fest:done', sync);
+    on('fest:firework', (e) => { if (!e.i) U.toast('海边放烟花了！看过的客人，小费多五成', 'good'); });
     // 一年的故事
     on('tale:read', (e) => { if (e.gift) U.toast(`收到${e.gift.text}`, 'good'); });
     on('tale:visit', (e) => U.toast(`${e.name}吃好了，留下${e.gift.text}`, 'good'));
-    on('tale:hope', (e) => {
+    far('tale:hope', (e) => {
       const list = G.Story.HOPES.filter((h) => e.ids.includes(h.id)), n = G.Tale.count(G.state);
       U.toast(`${list.length > 1 ? `一下做成 ${list.length} 桩心愿` : `心愿做成了：${list[0].text}`}，赏 ${e.coins} 金币`, 'good');
       tell('lamps', `小屋墙上亮了 ${n} 盏灯，天黑以后河上也亮着，客人寻着灯来`, '', 'good');
@@ -512,19 +645,25 @@
     G.Panels.init(layer);
     G.Scenes.init(layer);
     G.Arcade.init();
+    G.Fair.init();
+    G.TownUI.init();
+    G.FlavorUI.init();
+    G.BazaarUI.init();
+    G.PlayUI.init();
 
-    G.bus.on('toast', (e) => U.toast(e.text, e.kind));
-    G.bus.on('ui:open', (e) => G.Panels.open(e.panel, e));
+    G.Town.hear('toast', (e) => U.toast(e.text, e.kind));
+    G.Town.hear('ui:open', (e) => G.Panels.open(e.panel, e));
     G.bus.on('day:end', (sum) => G.Panels.open('summary', sum));
     G.bus.on('open:changed', () => sync());
     G.bus.on('quest:claimed', (e) => {
-      U.toast(`领到任务奖励 ${e.reward} 金币`, 'good');
+      U.toast(e.n > 1 ? `${e.n} 桩任务都做好了，一共领到 ${e.reward} 金币` : `领到任务奖励 ${e.reward} 金币`, 'good');
       U.refresh();
     });
     G.bus.on('customer:ordered', sync);
-    G.bus.on('quest:done', () => { U.toast('任务完成！点上面的任务条领奖', 'good'); U.refresh(); });
+    G.bus.on('quest:done', (e) => { U.toast(`任务做好了，赏 ${e.reward} 金币`, 'good'); U.refresh(); });
     G.bus.on('build:done', (e) => {
-      U.toast(`${G.buildingName(e.id)}${e.level > 1 ? `升到 ${e.level} 级了` : '建好了'}`, 'good');
+      const gives = G.buildingDef(e.id).gives;
+      U.toast(G.doneText(e.id, e.level) + (gives ? '：' + gives[e.level] : ''), 'good');
       U.refresh();
     });
     news();

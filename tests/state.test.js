@@ -134,6 +134,22 @@ test('缺字段的旧存档补齐默认值，已有数据保留', () => {
   assert.equal(s.settings.sound, true);
 });
 
+test('老存档打开新版：记着还没说过新添了什么；说过一次、或者才刚开局的，就不说', () => {
+  assert.equal(G.newState().news, G.NEWS);
+  const old = G.newState();
+  delete old.news;
+  old.day = 9; old.stats.served = 900;
+  const s = G.deserialize(JSON.stringify(old));
+  assert.ok(s.news < G.NEWS);
+  s.news = G.NEWS;
+  assert.equal(G.deserialize(G.serialize(s)).news, G.NEWS);
+  const young = G.newState();
+  delete young.news;
+  const y = G.deserialize(JSON.stringify(young));
+  assert.equal(y.news, G.NEWS);
+  assert.equal(G.isBlank(y), true, '旧版留下的空白档还是空白档');
+});
+
 test('旧存档的首单礼物换成对应的锦囊，算抽过一次', () => {
   const old = Object.assign(G.newState(), { perk: 'basket' });
   old.stats.served = 5;

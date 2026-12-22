@@ -5,8 +5,8 @@
 
   const TILE = G.TILE;
   const T = (G.T = { GRASS: 0, DIRT: 1, SAND: 2, SHALLOW: 3, DEEP: 4, FLOOR: 5 });
-  const Z = (G.Z = { NONE: 0, RIVER_SHALLOW: 1, RIVER_DEEP: 2, SEA_SHALLOW: 3, SEA_DEEP: 4, SEA_FAR: 5, BEACH: 6 });
-  G.ZONE_NAMES = ['none', 'river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_far', 'beach'];
+  const Z = (G.Z = { NONE: 0, RIVER_SHALLOW: 1, RIVER_DEEP: 2, SEA_SHALLOW: 3, SEA_DEEP: 4, SEA_FAR: 5, BEACH: 6, OASIS: 7, ICE: 8 });
+  G.ZONE_NAMES = ['none', 'river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_far', 'beach', 'oasis', 'ice'];      // 后两样只在邻镇有
 
   // ---- 固定布局 ----
   const REST = { ox: 18, oy: 12, w: 12, h: 8 };                 // 小馆室内
@@ -22,40 +22,73 @@
     house4: { x: 42, y: 15, w: 3, h: 3, stands: [{ x: 43, y: 18 }] },
     garden: { x: 36, y: 24, w: 5, h: 3 },
     pier: { x: 26, y: 29, w: 1, h: 1 },                         // 码头旁的告示牌
+    wheel: { x: 15, y: 4, w: 3, h: 2, stands: [{ x: 16, y: 6 }, { x: 15, y: 6 }] },       // 水车：在鱼汛起头的上游，轮子伸进水里
+    net: { x: 29, y: 29, w: 2, h: 2, stands: [{ x: 29, y: 28 }, { x: 30, y: 28 }] },      // 起网机：沙滩上，网撒在浅海
+    lumber: { x: 58, y: 12, w: 4, h: 3, stands: [{ x: 59, y: 15 }, { x: 60, y: 15 }] },   // 伐木风车、采石吊架：东山上
+    quarry: { x: 66, y: 12, w: 4, h: 3, stands: [{ x: 67, y: 15 }, { x: 68, y: 15 }] },
   };
+  const LATE = { wheel: 1, net: 1, lumber: 1, quarry: 1 };      // 造得了的时候才立牌子的空地
+  const CHUTE = [16, 6, 18, 11];                                // 水车到厨房的水槽从这儿过，底下不长树
   const PIER_X = 24;                                            // 码头板占 x=24、25
   const PIER_TOP = 29;
   const COTTAGE = { x: 32, y: 10, w: 3, h: 3, stands: [{ x: 33, y: 13 }] };
   const STALL = { x: 36, y: 20, w: 2, h: 1, stands: [{ x: 36, y: 21 }, { x: 37, y: 21 }] };
   const SIGN = { x: 21, y: 21 };
   const LANTERNS = [{ x: 18, y: 23 }, { x: 30, y: 24 }, { x: 42, y: 21 }, { x: 23, y: 27 }];
-  const TRAP = { x: 13, y: 13, stands: [{ x: 14, y: 13 }] };    // 鱼笼：鱼汛最东游不到这一格，不挡着叉鱼
+  // 鱼笼：头一只在东岸，鱼汛最东游不到这一格；添的都放西岸，不挡着叉鱼
+  const TRAPS = [[13, 13, 14], [8, 13, 7], [8, 15, 7], [8, 17, 7], [9, 11, 8]].map(([x, y, at]) => ({ x, y, stands: [{ x: at, y }] }));
   const BOAT = { x: 14, y: 22, w: 1, h: 3, stands: [{ x: 15, y: 22 }, { x: 15, y: 23 }] };   // 东岸凹进去的一小湾，货船停这儿，不占鱼的地方
   const DOCK = { x: 15, y: 24, stands: [{ x: 16, y: 24 }, { x: 15, y: 23 }] };               // 渡口的牌子
   const BOARD = { x: 26, y: 21 };                               // 告示牌，和招牌一左一右
+  const FAIR = { x: 27, y: 24, w: 3, h: 2, stands: [{ x: 28, y: 26 }, { x: 27, y: 26 }, { x: 29, y: 26 }] };      // 节庆台：过节前一天搭起来，过了就拆
+  const DECOR = { fest: { x: 19, y: 25, w: 3, h: 1 }, season: { x: 32, y: 25, w: 2, h: 1 } };                     // 广场左边摆过节的东西，菜园边上摆四季的
+  const GATE = { x: 48, y: 21, w: 3, h: 4 };                    // 门楼：头尾两排是墙，中间过大路
+  const FOG = { x: 51, y: 17 };                                 // 东山路没修通时，这一列以东、这一行以北罩着雾
+  const SLIDE = { x: 55, y: 18, w: 2, h: 1, stands: [{ x: 55, y: 19 }, { x: 56, y: 19 }] };      // 路口的落石
+  const CLIFF = { x: 63, y: 0, w: 12, h: 2 };                   // 采石场背后的石崖
+  const STATION = { x: 61, y: 18, w: 4, h: 3 };                 // 驿站，在大路北边
   const BRIDGE_ROWS = [18, 19];
   const SEA_TOP = 31;
   const SAND_TOP = 27;
   const COVE = [10, 40];                                        // 有鱼的海域 x 范围（浅海，沿着沙滩蹚水够得着）
   const COVE_DEEP = [15, 34];                                   // 深海、远海的鱼只在码头两侧活动，免得散到够不着的地方
+  const FAR_END = 41;                                           // 有鱼的远海到这一行为止，再往南是空的
+
+  // 海湾大集：村口外头那段沙滩往海里鼓出去一大片。从大路往南先过牌坊，摊子分三排，都朝南，见 bazaar.js
+  const BAY = { from: 41, to: 79, deep: 7 };
+  /** 第 x 列从第几行起是海。 */
+  const coast = (x) => (x <= BAY.from ? SEA_TOP
+    : SEA_TOP + Math.round(BAY.deep * Math.min(1, (x - BAY.from) / 5, (BAY.to - x) / 6)) - (x > 48 && x < 72 && Math.sin(x * 0.72) > 0.45 ? 1 : 0));
+  const POST = { x: 58, y: 25, w: 1, h: 1, stands: [{ x: 57, y: 25 }, { x: 58, y: 24 }] };      // 还没开集，路边先立块牌子
+  const ARCH = { x: 55, y: 26, w: 4, h: 1, stands: [{ x: 56, y: 27 }, { x: 57, y: 27 }, { x: 56, y: 25 }, { x: 57, y: 25 }] };
+  const MARTS = {
+    buy: { x: 51, y: 25, w: 3, h: 2, tall: 18 }, fresh: { x: 60, y: 25, w: 3, h: 2, tall: 18 }, cloth: { x: 64, y: 25, w: 3, h: 2, tall: 18 },
+    stage: { x: 43, y: 29, w: 6, h: 3, tall: 28 }, mine: { x: 51, y: 30, w: 3, h: 2, tall: 18 }, prize: { x: 60, y: 30, w: 3, h: 2, tall: 18 }, crab: { x: 64, y: 30, w: 6, h: 2, tall: 4 },
+    toss: { x: 46, y: 34, w: 4, h: 2, tall: 4 }, scoop: { x: 51, y: 34, w: 3, h: 2, tall: 10 }, sky: { x: 71, y: 33, w: 4, h: 2, tall: 70 },
+  };
+  const STROLL = [[50, 28], [52, 28], [56, 28], [59, 27], [61, 28], [65, 28], [69, 28], [46, 33], [49, 32], [52, 33], [56, 32], [57, 30], [61, 33], [65, 33], [68, 33], [48, 36], [52, 36], [56, 35], [61, 35], [66, 36]];
 
   // 土路（只画在草地上）：[x0, y0, x1, y1]
   const DIRT = [
-    [19, 21, 29, 23], [29, 22, 47, 23], [35, 21, 38, 21],
+    [19, 21, 29, 23], [29, 22, 75, 23], [35, 21, 38, 21],
+    [55, 15, 56, 21], [57, 15, 69, 16], [61, 21, 64, 21],
     [13, 18, 16, 19], [15, 19, 16, 22], [15, 21, 19, 22], [3, 18, 7, 19], [15, 17, 15, 17],
     [40, 13, 41, 21], [33, 13, 43, 13], [33, 18, 43, 18], [31, 13, 31, 21], [31, 13, 33, 13],
     [24, 24, 25, 26],
   ];
   // 树和石头的散布区域：[x0, y0, x1, y1, 数量]
-  const TREE_AREAS = [[15, 1, 46, 8, 20], [0, 1, 6, 16, 7], [0, 21, 6, 26, 4], [45, 9, 47, 20, 3], [42, 24, 47, 26, 2]];
-  const ROCK_AREAS = [[15, 1, 46, 8, 8], [0, 1, 6, 16, 4], [0, 21, 6, 26, 3], [45, 9, 47, 20, 1], [28, 24, 34, 26, 2]];
+  // 存档里按下标记着谁被砍了几下，新的一片只能加在末尾
+  const TREE_AREAS = [[15, 1, 46, 8, 20], [0, 1, 6, 16, 7], [0, 21, 6, 26, 4], [45, 9, 47, 20, 3], [42, 24, 47, 26, 2],
+    [51, 1, 62, 10, 17], [51, 11, 54, 16, 3], [66, 18, 74, 20, 3], [68, 24, 74, 26, 3]];
+  const ROCK_AREAS = [[15, 1, 46, 8, 8], [0, 1, 6, 16, 4], [0, 21, 6, 26, 3], [45, 9, 47, 20, 1], [28, 24, 34, 26, 2],
+    [63, 2, 74, 10, 13], [71, 12, 74, 20, 3]];
   const WANDER = [[21, 23], [27, 22], [40, 15], [41, 19], [36, 13], [42, 18], [24, 26], [30, 22], [34, 21], [26, 28]];
 
   const riverCenter = (y) => 11 + 1.3 * Math.sin(y / 4.2 + 0.6);
   const inRect = (x, y, r) => x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3];
   const grow = (o, n) => [o.x - n, o.y - n, o.x + o.w - 1 + n, o.y + o.h - 1 + n];
 
-  const M = (G.Map = {});
+  const M = (G.Map = { MARTS });
   /** 第 y 格（可以是小数）河中线的 x（格）。 */
   M.riverCenter = riverCenter;
 
@@ -191,6 +224,10 @@
       plots: PLOTS,
       restaurant: null,
       pier: { x: PIER_X, reach: 0 },
+      gate: GATE,
+      fogAt: FOG,                       // 雾罩在哪；现在有没有雾看 map.fog
+      decor: DECOR,
+      strung: LANTERNS.slice(0, 3),     // 过节时彩串挂在哪几盏街灯之间
       spots: {},
     };
 
@@ -198,10 +235,11 @@
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = y * w + x;
-        if (y >= SEA_TOP) {
-          map.terrain[i] = y <= SEA_TOP + 1 ? T.SHALLOW : T.DEEP;
+        const sea = coast(x);
+        if (y >= sea) {
+          map.terrain[i] = y <= sea + 1 ? T.SHALLOW : T.DEEP;
           if (y <= 32) { if (x >= COVE[0] && x <= COVE[1]) map.zone[i] = Z.SEA_SHALLOW; }
-          else if (x >= COVE_DEEP[0] && x <= COVE_DEEP[1]) map.zone[i] = y <= 37 ? Z.SEA_DEEP : Z.SEA_FAR;
+          else if (x >= COVE_DEEP[0] && x <= COVE_DEEP[1] && y <= FAR_END) map.zone[i] = y <= 37 ? Z.SEA_DEEP : Z.SEA_FAR;
           continue;
         }
         if (y >= SAND_TOP) map.terrain[i] = T.SAND;
@@ -219,15 +257,15 @@
     // 树与石头（位置固定，是否被砍看 state.nodes）
     const reserved = [
       [REST.ox - 2, REST.oy - 2, REST.ox + REST.w + 1, REST.oy + REST.h + 1],
-      [13, 10, 16, 13], grow(COTTAGE, 1), grow(STALL, 1),
+      [13, 10, 16, 13], CHUTE, grow(COTTAGE, 1), grow(STALL, 1), [GATE.x, GATE.y - 1, GATE.x + GATE.w, GATE.y + GATE.h], grow(STATION, 1), grow(SLIDE, 1), [ARCH.x - 5, ARCH.y - 2, ARCH.x + 12, ARCH.y],
     ];
     for (const id of Object.keys(PLOTS)) reserved.push(grow(PLOTS[id], 1));
     const taken = new Set();
     for (const l of LANTERNS) taken.add(l.x + ',' + l.y);
-    // 北边和西边各一排装饰树当地图边界（不可砍）
+    // 北边、西边和东边各一排装饰树当地图边界（不可砍）
     map.border = [];
-    for (let x = 0; x < w; x++) if (map.terrain[x] === T.GRASS) map.border.push({ x, y: 0 });
-    for (let y = 1; y < SAND_TOP; y++) if (map.terrain[y * w] === T.GRASS) map.border.push({ x: 0, y });
+    for (let x = 0; x < w; x++) if (map.terrain[x] === T.GRASS && (x < CLIFF.x || x >= CLIFF.x + CLIFF.w)) map.border.push({ x, y: 0 });
+    for (let y = 1; y < SAND_TOP; y++) for (const x of [0, w - 1]) if (map.terrain[y * w + x] === T.GRASS) map.border.push({ x, y });
     for (const t of map.border) { taken.add(t.x + ',' + t.y); t.variant = Math.floor(G.hash2(t.x * 5 + 1, t.y * 9 + 2) * 3); }
     map.trees = scatter(map, TREE_AREAS, taken, reserved, 3);
     map.rocks = scatter(map, ROCK_AREAS, taken, reserved, 11);
@@ -236,20 +274,23 @@
     for (let y = 28; y <= 30; y++) {
       for (let x = 15; x <= COVE[1]; x++) {
         if (x === PIER_X || x === PIER_X + 1) continue;
-        if (x === PLOTS.pier.x && y === PLOTS.pier.y) continue;
+        if ((x === PLOTS.pier.x && y === PLOTS.pier.y) || inRect(x, y, grow(PLOTS.net, 0))) continue;
         if (map.terrain[y * w + x] === T.SAND) map.zone[y * w + x] = Z.BEACH;
       }
     }
-    map.zone[TRAP.y * w + TRAP.x] = Z.NONE;                       // 鱼不往笼子上撞
+    for (const t of TRAPS) map.zone[t.y * w + t.x] = Z.NONE;      // 鱼不往笼子上撞
     for (const name of G.ZONE_NAMES) if (name !== 'none') map.zoneTiles[name] = [];
     for (let i = 0; i < w * h; i++) if (map.zone[i]) map.zoneTiles[G.ZONE_NAMES[map.zone[i]]].push(i);
 
     // 固定站位
     map.spots.start = { x: 24, y: 22 };
-    map.spots.spawn = [{ x: 47, y: 22 }, { x: 47, y: 23 }];
+    map.spots.spawn = [{ x: 49, y: 22 }, { x: 49, y: 23 }];      // 门楼底下：看着像从外头走进来
     map.spots.near = [{ x: 30, y: 22 }, { x: 30, y: 23 }, { x: 17, y: 22 }];       // 渔火时刻，客人从近处来
     map.spots.home = COTTAGE.stands[0];
+    map.spots.drop = { x: 20, y: 21 };                           // 帮手们背回来的东西，放在小馆门口的筐里
     map.spots.wander = WANDER.map(([x, y]) => ({ x, y }));
+    map.spots.fair = STROLL.map(([x, y]) => ({ x, y }));         // 逛集的人在这些地方转
+    map.gateway = { x: 56, y: 24 };                              // 散集的时候从这儿上大路
     map.spots.fisherRiver = [11, 21, 25].map((y) => {
       let x = Math.ceil(riverCenter(y));
       while (x < w - 1 && (map.terrain[y * w + x] === T.SHALLOW || map.terrain[y * w + x] === T.DEEP)) x++;
@@ -258,8 +299,44 @@
     map.spots.fisherPier = null;
 
     refreshInto(map, state);
+    map.wild = wild(map, reserved, taken);
     return map;
   };
+
+  const WILD = [15, 2, 46, 26];                                 // 时令料只长在村里，不用跑太远
+  /** 时令料能长在哪些格子：树边、草地、东岸的浅水。都是从小馆门口走得到、不会被房子占了的地方。见 forage.js。 */
+  function wild(map, reserved, taken) {
+    const out = { tree: [], grass: [], water: [] }, seen = new Uint8Array(map.w * map.h), todo = [map.spots.start];
+    seen[map.spots.start.y * map.w + map.spots.start.x] = 1;
+    while (todo.length) {
+      const c = todo.pop();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = c.x + dx, y = c.y + dy;
+        if (!M.walkable(map, x, y) || seen[y * map.w + x]) continue;
+        seen[y * map.w + x] = 1;
+        todo.push({ x, y });
+      }
+    }
+    const keep = reserved.concat([grow(FAIR, 1), grow(DECOR.fest, 1), grow(DECOR.season, 1)]);
+    const tree = new Set(map.trees.concat(map.border).map((t) => t.x + ',' + t.y));
+    const has = (x, y) => tree.has(x + ',' + y);
+    const wet = (x, y) => map.zone[y * map.w + x] === Z.RIVER_SHALLOW && !map.deck[y * map.w + x];
+    for (let y = 0; y < SAND_TOP; y++) {
+      for (let x = 0; x < map.w; x++) {
+        const i = y * map.w + x;
+        if (!seen[i] || taken.has(x + ',' + y)) continue;
+        if (wet(x, y)) {
+          const clear = TRAPS.concat([DOCK, BOAT]).every((o) => Math.abs(o.x - x) + Math.abs(o.y - y) > 2);
+          if (x > riverCenter(y) && y > 4 && clear) out.water.push({ x, y });
+          continue;
+        }
+        if (map.terrain[i] !== T.GRASS || !inRect(x, y, WILD) || keep.some((r) => inRect(x, y, r))) continue;
+        if (has(x, y + 1) || has(x - 1, y + 1) || has(x + 1, y + 1) || has(x, y + 2)) continue;      // 叫前头的树挡住了
+        (has(x, y - 1) || has(x - 1, y) || has(x + 1, y) ? out.tree : out.grass).push({ x, y });
+      }
+    }
+    return out;
+  }
 
   function block(map, o) {
     for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) if (M.inBounds(map, x, y)) map.blocked[y * map.w + x] = 1;
@@ -271,7 +348,8 @@
     map.objects.push(o);
     return o;
   }
-  const light = (map, tx, ty, r, dy) => map.lights.push({ x: tx * TILE + 8, y: ty * TILE + 8 + (dy || 0), r });
+  /** 一盏灯。inn 为真是小馆屋里的，盖着屋顶时照不出来。 */
+  const light = (map, tx, ty, r, dy, inn) => map.lights.push({ x: tx * TILE + 8, y: ty * TILE + 8 + (dy || 0), r, in: !!inn });
 
   /** 根据当前建筑等级与采集状态重算动态部分。 */
   function refreshInto(map, state) {
@@ -283,10 +361,16 @@
     const b = state.buildings;
     const building = state.construction ? state.construction.id : null;
 
+    // 东山路没修通：山上罩着雾，谁也进不去
+    map.fog = b.road ? null : FOG;
+    if (map.fog) for (let y = 0; y <= FOG.y; y++) for (let x = FOG.x; x < w; x++) map.blocked[y * w + x] = 1;
+    const seen = (t, kind) => (map.fog && t.x >= FOG.x && t.y <= FOG.y ? '' : kind);      // 雾里的树石看得见影子，点不到
+
     // 树、石头
     for (const t of map.border) add(map, { kind: 'tree', x: t.x, y: t.y, tall: 16, variant: t.variant, border: true });
-    map.trees.forEach((t, i) => add(map, { kind: 'tree', act: 'tree', id: i, x: t.x, y: t.y, tall: 16, variant: t.variant, depleted: (state.nodes.trees[i] || 0) >= 3 }));
-    map.rocks.forEach((t, i) => add(map, { kind: 'rock', act: 'rock', id: i, x: t.x, y: t.y, tall: 4, variant: t.variant, depleted: (state.nodes.rocks[i] || 0) >= 3 }));
+    const fair = G.Fest.stall(state), spare = [FAIR.x - 1, FAIR.y - 1, FAIR.x + FAIR.w, FAIR.y + FAIR.h];      // 搭台子的地方，石头先挪开
+    map.trees.forEach((t, i) => add(map, { kind: 'tree', act: seen(t, 'tree'), id: i, x: t.x, y: t.y, tall: 16, variant: t.variant, depleted: (state.nodes.trees[i] || 0) >= 3 }));
+    map.rocks.forEach((t, i) => fair && inRect(t.x, t.y, spare) || add(map, { kind: 'rock', act: seen(t, 'rock'), id: i, x: t.x, y: t.y, tall: 4, variant: t.variant, depleted: (state.nodes.rocks[i] || 0) >= 3 }));
 
     // 小馆：1–2 级露天小摊，3–4 级木屋，5–6 级大餐馆
     const lv = b.restaurant;
@@ -316,6 +400,7 @@
       add(map, { kind: 'chair', id: i, x: t.chair.x, y: t.chair.y, stage }, false);
       map.slow[t.chair.y * w + t.chair.x] = 1;
     });
+    if (b.inn) add(map, { kind: 'stairs', act: 'stairs', x: ox + 5, y: oy, w: 2, h: 1, tall: 20, stage, stands: [{ x: ox + 6, y: oy + 1 }] });
     add(map, { kind: 'sign', act: 'sign', x: SIGN.x, y: SIGN.y, tall: 10 });
     map.restaurant = {
       ox, oy, w: REST.w, h: REST.h, stage, tables,
@@ -325,11 +410,11 @@
       pickup: [{ x: ox + 3, y: oy + 1 }, { x: ox + 4, y: oy + 1 }],
       queue: [{ x: 23, y: 22 }, { x: 24, y: 23 }, { x: 22, y: 23 }, { x: 25, y: 22 }, { x: 23, y: 24 }],     // 后两位只在渔火时刻用
     };
-    light(map, ox + 1, oy, 44, -6);                       // 灶火
-    if (stage !== 'A') { light(map, ox + 5, oy - 1, 52); light(map, ox + 10, oy - 1, 52); }
-    if (stage === 'C') { light(map, DOOR[0].x - 1, DOOR[0].y, 40, -8); light(map, DOOR[1].x + 1, DOOR[1].y, 40, -8); }
+    light(map, ox + 1, oy, 44, -6, true);                 // 灶火
+    if (stage !== 'A') { light(map, ox + 5, oy - 1, 52, 0, true); light(map, ox + 10, oy - 1, 52, 0, true); }
+    if (stage === 'C') { light(map, DOOR[0].x - 1, DOOR[0].y, 40, -8, true); light(map, DOOR[1].x + 1, DOOR[1].y, 40, -8, true); }
 
-    add(map, Object.assign({ kind: 'trap', act: 'trap', tall: 6 }, TRAP));
+    TRAPS.slice(0, 1 + b.traps).forEach((t, id) => add(map, Object.assign({ kind: 'trap', act: 'trap', id, tall: 6 }, t)));
     add(map, Object.assign({ kind: 'dock', act: 'boat', tall: 10 }, DOCK));
     add(map, { kind: 'planks', x: DOCK.x, y: BOAT.y, h: 2 }, false);
     if (G.Boat.here(state)) add(map, Object.assign({ kind: 'boat', act: 'boat', tall: 2 }, BOAT));
@@ -342,18 +427,57 @@
     light(map, COTTAGE.x + 1, COTTAGE.y + 2, 36);
     add(map, Object.assign({ kind: 'stall', act: 'shop', tall: 18 }, STALL));
     light(map, STALL.x + 1, STALL.y, 40, -8);
+    if (fair) {
+      add(map, Object.assign({ kind: 'fair', act: 'fair', id: G.Fest.today(state) || G.Fest.next(state), ready: fair === 'day', tall: 26 }, FAIR));
+      light(map, FAIR.x + 1, FAIR.y + 1, 52, -6);
+    }
+    const dress = G.Fest.dress(state);
+    if (dress) {
+      block(map, DECOR.fest);
+      light(map, DECOR.fest.x + 1, DECOR.fest.y, 44, -14);
+      if (dress !== 'qingming' && dress !== 'dragon') {                  // 这两个节挂的不是灯
+        for (let i = 1; i < map.strung.length; i++) for (const u of [0.2, 0.5, 0.8]) light(map, G.lerp(map.strung[i - 1].x, map.strung[i].x, u), G.lerp(map.strung[i - 1].y, map.strung[i].y, u), 34, -8);
+      }
+    }
+    if (G.Year.look(state)) block(map, DECOR.season);
     for (const l of LANTERNS) { add(map, { kind: 'lantern', x: l.x, y: l.y, tall: 18 }); light(map, l.x, l.y, 56, -12); }
+
+    // 村口的门楼，东山路口的落石
+    add(map, Object.assign({ kind: 'cliff' }, CLIFF));
+    for (const y of [GATE.y, GATE.y + GATE.h - 1]) block(map, { x: GATE.x, y, w: GATE.w, h: 1 });
+    add(map, Object.assign({ kind: 'gate' }, GATE), false);         // 画在 works.js：人走到底下要变透明
+    light(map, GATE.x - 1, GATE.y + 1, 48); light(map, GATE.x + 3, GATE.y + 1, 48);
+    add(map, Object.assign({ kind: 'station', act: 'station', tall: 12, stands: [{ x: STATION.x + 1, y: STATION.y + STATION.h }, { x: STATION.x + 2, y: STATION.y + STATION.h }] }, STATION));
+    light(map, STATION.x + 1, STATION.y + STATION.h - 1, 48);
+    if (map.fog) add(map, Object.assign({ kind: 'slide', act: 'build', id: 'road', tall: 14, building: building === 'road' }, SLIDE));
+
+    // 海湾大集：没开张只有一块牌子；开了张，牌坊底下走人，摊子一级一级多起来
+    const fairing = building === 'bazaar';
+    if (b.bazaar || fairing) {
+      add(map, Object.assign({ kind: 'arch', act: 'build', id: 'bazaar', level: b.bazaar, building: fairing, tall: 26 }, ARCH), false);      // 画在 bazaarui.js：人走到底下要变透明
+      for (const x of [ARCH.x, ARCH.x + ARCH.w - 1]) block(map, { x, y: ARCH.y, w: 1, h: 1 });
+      light(map, ARCH.x, ARCH.y, 44, -14); light(map, ARCH.x + 3, ARCH.y, 44, -14);
+    } else add(map, Object.assign({ kind: 'post', act: 'build', id: 'bazaar', level: 0, tall: 14 }, POST));
+    for (const id of Object.keys(MARTS)) {
+      if (b.bazaar < G.STALLS[id].lv) continue;
+      const o = MARTS[id], south = o.y + o.h, mid = o.x + (o.w >> 1), stands = [{ x: mid, y: south }];
+      if (o.w > 3) stands.push({ x: mid - 1, y: south });
+      if (o.tall < 12) for (const p of stands.slice()) stands.push({ x: p.x, y: o.y - 1 });      // 矮的摊子从背后也够得着
+      add(map, Object.assign({ kind: 'mart', act: 'bazaar', id, stands }, o));
+      light(map, mid, south - 1, id === 'stage' ? 72 : id === 'sky' ? 90 : 44, id === 'sky' ? -48 : -10);
+    }
 
     // 建筑地块：空地、施工中、已建成都占格
     for (const id of Object.keys(PLOTS)) {
       const p = PLOTS[id];
       const level = b[id] || 0;
+      if (LATE[id] && !level && building !== id && !G.Building.known(state, id)) continue;
       // 空地是平的；盖起来（或搭着脚手架）以后，上半截也算点得到
       const raised = level > 0 || building === id;
-      const tall = id === 'pier' ? 6 : !raised ? 0 : id === 'garden' ? 6 : 14;
+      const tall = id === 'pier' ? 6 : !raised ? 0 : id === 'garden' ? 6 : LATE[id] ? 26 : 14;
       add(map, { kind: 'plot', act: 'build', id, x: p.x, y: p.y, w: p.w, h: p.h, stands: p.stands, level, building: building === id, tall });
       if (level > 0 && id.indexOf('house') === 0) light(map, p.x + 1, p.y + 2, 34);
-      if (level > 0 && (id === 'workshop' || id === 'storage')) light(map, p.x + 1, p.y + 2, 30);
+      if (level > 0 && (id === 'workshop' || id === 'storage' || LATE[id])) light(map, p.x + 1, p.y + p.h - 1, 30);
     }
 
     // 码头

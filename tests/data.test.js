@@ -3,11 +3,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { G } = require('./helpers');
 
-const ZONES = ['river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_far', 'beach'];
+const ZONES = ['river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_far', 'beach', 'oasis', 'ice'];
 
-test('菜谱共 28 道（16 道天生会做，12 道要试出来），档位在 1–5，材料都是已知物品', () => {
-  assert.equal(G.RECIPE_ORDER.length, 28);
-  assert.equal(G.RECIPE_ORDER.filter((id) => G.RECIPES[id].hidden).length, 12);
+test('菜谱共 46 道（16 道天生会做，12 道要试出来，8 道时令菜，6 道节日菜，4 道邻镇菜），档位在 1–5，材料都是已知物品', () => {
+  assert.equal(G.RECIPE_ORDER.length, 46);
+  const kind = (k) => G.RECIPE_ORDER.filter((id) => G.RECIPES[id][k]).length;
+  assert.deepEqual([kind('hidden'), kind('season'), kind('fest'), kind('town')], [12, 8, 6, 4]);
   for (const id of G.RECIPE_ORDER) {
     const r = G.RECIPES[id];
     assert.ok(r, `缺少菜谱 ${id}`);
@@ -45,7 +46,7 @@ test('每道菜用的食材组合都不一样，试菜时才对得上号', () =>
 test('徒手和竹叉抓得到的河鲜，1 级灶台都用得上，鱼篓不会被没用的鱼塞满', () => {
   const usable = new Set();
   for (const id of G.RECIPE_ORDER) { const r = G.RECIPES[id]; if (r.tier === 1) for (const it of Object.keys(r.needs)) usable.add(it); }
-  for (const sp of Object.keys(G.FISH)) if (G.FISH[sp].tier <= 1) assert.ok(usable.has(sp), sp);
+  for (const sp of Object.keys(G.FISH)) if (G.FISH[sp].tier <= 1 && !G.FISH[sp].town) assert.ok(usable.has(sp), sp);
 });
 
 test('一档菜三种手法都有：第 1 天就能玩到三种掌勺', () => {
@@ -57,12 +58,13 @@ test('大杂烩能卖，但不在菜谱里', () => {
   assert.equal(G.RECIPES.hodgepodge.odd, true);
   assert.ok(!G.RECIPE_ORDER.includes('hodgepodge'));
   assert.ok(G.DISH_ORDER.includes('hodgepodge'));
-  assert.equal(G.DISH_ORDER.length, 29);
+  assert.equal(G.DISH_ORDER.length, 47);
 });
 
-test('13 种鱼，水域名合法，且都是计入生鲜上限的物品', () => {
+test('15 种鱼（两种在邻镇），水域名合法，且都是计入生鲜上限的物品', () => {
   const ids = Object.keys(G.FISH);
-  assert.equal(ids.length, 13);
+  assert.equal(ids.length, 15);
+  assert.equal(ids.filter((id) => G.FISH[id].town).length, 2);
   for (const id of ids) {
     const f = G.FISH[id];
     assert.ok(f.zones.length >= 1, id);
@@ -122,13 +124,13 @@ test('建筑数值与设计文档一致（抽查）', () => {
   assert.equal(G.BUILDINGS.workshop.levels[1].coins, 80);
   assert.deepEqual(G.BUILDINGS.restaurant.levels.slice(2).map((c) => c.coins), [400, 3000, 9000, 21000, 48000]);
   assert.deepEqual(G.BUILDINGS.stove.levels.slice(2).map((c) => c.coins), [500, 2600, 8000, 20000]);
-  assert.deepEqual(G.BUILDINGS.storage.cap, [30, 50, 90, 160]);
+  assert.deepEqual(G.BUILDINGS.storage.cap, [30, 50, 90, 160, 250, 400]);
   assert.deepEqual(G.BUILDINGS.garden.yield, [0, 4, 8, 14]);
   assert.equal(G.BUILDINGS.pier.reqRestaurant, 2);
 });
 
 test('四间民居共用同一份定义', () => {
-  assert.equal(G.BUILDING_IDS.length, 10);
+  assert.deepEqual(G.BUILDING_IDS.slice().sort(), Object.keys(G.newState().buildings).sort(), '每座建筑都有存档的位子');
   for (const id of ['house1', 'house2', 'house3', 'house4']) {
     assert.equal(G.buildingDef(id), G.BUILDINGS.house);
   }
@@ -149,6 +151,20 @@ test('任务共 26 个，奖励为正，都能对开局状态算出进度', () =
     assert.ok(q.reward > 0, q.id);
     assert.ok(q.goal >= 1, q.id);
     assert.equal(typeof q.cur(s), 'number', q.id);
+  }
+});
+
+test('每座建筑：级数、花费、各级的数值都对得上', () => {
+  for (const id of G.BUILDING_IDS) {
+    const def = G.buildingDef(id);
+    assert.equal(def.levels.length, def.max + 1, id);
+    for (let lv = (def.start || 0) + 1; lv <= def.max; lv++) {
+      assert.ok(def.levels[lv].coins > 0 && def.levels[lv].hours > 0, `${id} ${lv}`);
+      if (lv > 1 && def.levels[lv - 1]) assert.ok(def.levels[lv].coins > def.levels[lv - 1].coins, `${id} ${lv} 比上一级贵`);
+      assert.ok(G.buildingEffect(id, lv).length > 0, `${id} ${lv} 说得出带来什么`);
+    }
+    for (const key of ['rate', 'cap', 'gets', 'gives', 'parts', 'yield', 'tables', 'req']) if (def[key]) assert.equal(def[key].length, def.max + 1, `${id}.${key}`);
+    if (def.rate) for (const it of [].concat(...def.gets)) assert.ok(G.ITEMS[it] || it === 'wood' || it === 'stone', it);
   }
 });
 

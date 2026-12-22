@@ -1,4 +1,4 @@
-// 营业的节奏：谁在看店、午市晚市什么时候收、第 1 天早上的试营业。不依赖 DOM。
+// 营业的节奏：谁在看店、午市晚市什么时候收、人在外镇时家里到点自己开、第 1 天早上的试营业。不依赖 DOM。
 // 今天哪一市收过、试过营业没有，记在 state.daily.fired；正开着的这一场 H.shift 是运行时的。
 (function (G) {
   'use strict';
@@ -72,9 +72,22 @@
     G.bus.emit('shift:end', { key: a.key, n, lost, earned: st.earnedToday - a.earned, full });
   }
 
+  /** 老板娘去了外镇，厨师和服务员都在：饭点一到，大伙儿自己挂牌开门。这一市开过又收了的，是她自己的意思，不再开。 */
+  function mind(s, fired) {
+    const key = H.meal(s), k = key + 'Open';
+    if (!key || fired[k]) return;
+    if (!s.open) {
+      if (!G.Town.at || G.Tale.night || !on(s, 'chef') || !on(s, 'waiter')) return;
+      G.Restaurant.setOpen(s, true);
+      G.bus.emit('shift:open', { key });
+    }
+    fired[k] = 1;
+  }
+
   H.update = (dt, s) => {
     if (s.open && !H.shift) H.changed(s, true);            // 读进来的时候店就开着
     const fired = s.daily.fired;
+    mind(s, fired);
     for (const m of H.MEALS) {
       const k = m.key + 'End';
       if (s.clock < m.to || fired[k] || (s.open && G.Glow.active())) continue;      // 渔火亮着，等它灭

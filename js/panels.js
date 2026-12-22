@@ -59,11 +59,15 @@
         <div class="body"></div>
       </div>`);
     cur = { name, arg, def, shade, sheet, at: performance.now(), body: sheet.querySelector('.body'), titleEl: sheet.querySelector('.title'), subEl: sheet.querySelector('.sub') };
+    // 动作键一按下就开面板，同一下的 click 会落在刚弹出来的面板上：手指重新按过才算数
+    const c = cur, stray = (e) => e.isTrusted && e.detail > 0 && !c.pressed, close = (e) => { if (!stray(e)) P.close(); };
+    for (const n of [shade, sheet]) n.addEventListener('pointerdown', () => { c.pressed = true; }, true);
     if (!def.modal) {
-      shade.addEventListener('click', P.close);
-      sheet.querySelector('.x').addEventListener('click', P.close);
+      shade.addEventListener('click', close);
+      sheet.querySelector('.x').addEventListener('click', close);
     }
     cur.body.addEventListener('click', (e) => {
+      if (stray(e)) return;
       const b = e.target.closest('[data-a]');
       if (!b || b.disabled || !cur) return;
       if (G.Audio) G.Audio.play('tap');
@@ -182,6 +186,12 @@
     }
     return { n, fit };
   }
+  const SEASON = { autumn: '秋天', winter: '冬天', spring: '春天', summer: '夏天' };
+  /** 会不会做：隐藏菜要试出来，节日菜要在节庆台上学，当地菜要去镇上学。应不应季另算。 */
+  const learnt = (s, id) => !(G.RECIPES[id].hidden || G.RECIPES[id].fest || G.RECIPES[id].town) || !!s.known[id];
+  /** 时令菜、节日菜什么时候才有；平常的菜是空串。 */
+  const inTime = (id) => { const r = G.RECIPES[id]; return r.season ? SEASON[r.season] + '才有' : r.fest ? `${G.FESTS[r.fest].name}前后才有` : ''; };
+  const seasonTag = (id) => { const r = G.RECIPES[id]; return r.season ? '<span class="lv leaf">时令</span>' : r.fest ? '<span class="lv leaf">应节</span>' : r.town ? `<span class="lv leaf">${G.TOWNS[r.town].name}</span>` : ''; };
   const needsHtml = (s, id) => {
     const r = G.RECIPES[id];
     return Object.keys(r.needs).map((it) => {
@@ -198,7 +208,7 @@
     let h = '';
     for (const id of ids) {
       const n = G.Cooking.wokMax(s, id) * G.serves(id);
-      const badge = (want[id] ? `<span class="lv gold">${want[id]} 桌点了</span>` : fit[id] ? `<span class="lv gold">「${fit[id]}」配得上</span>` : '') + (G.Orders.on(s, id) ? '' : '<span class="lv off">没上架</span>') + (G.serves(id) > 1 ? `<span class="lv">一份料出 ${G.serves(id)} 份</span>` : '') + (G.Feast.hot(s, id) ? '<span class="lv red">鱼宴 双倍价</span>' : '') + (s.daily.special === id ? '<span class="lv">今日推荐</span>' : '') + craftBadge(s, id);
+      const badge = seasonTag(id) + (want[id] ? `<span class="lv gold">${want[id]} 桌点了</span>` : fit[id] ? `<span class="lv gold">「${fit[id]}」配得上</span>` : '') + (G.Orders.on(s, id) ? '' : '<span class="lv off">没上架</span>') + (G.serves(id) > 1 ? `<span class="lv">一份料出 ${G.serves(id)} 份</span>` : '') + (G.Feast.hot(s, id) ? '<span class="lv red">鱼宴 双倍价</span>' : '') + (s.daily.special === id ? '<span class="lv">今日推荐</span>' : '') + craftBadge(s, id);
       h += `<div class="row food${want[id] || fit[id] ? ' asked' : ''}">${ico(id, 'l')}<div>
         <div class="name">${esc(G.RECIPES[id].name)} ${price(G.menuPrice(s, id))} ${badge}</div>
         <div class="needs">${needsHtml(s, id)}</div>${P.craftHtml(s, id)}
@@ -216,7 +226,7 @@
     for (const id of ids) {
       const up = on.includes(id);
       h += `<div class="row food${up ? '' : ' off'}">${ico(id, 'l')}<div>
-        <div class="name">${esc(G.RECIPES[id].name)} ${price(G.menuPrice(s, id))} ${s.daily.special === id ? '<span class="lv">今日推荐</span>' : ''}</div>
+        <div class="name">${esc(G.RECIPES[id].name)} ${price(G.menuPrice(s, id))} ${seasonTag(id)}${s.daily.special === id ? '<span class="lv">今日推荐</span>' : ''}</div>
         <div class="needs">${needsHtml(s, id)}</div></div>
         <div class="acts"><button class="act ${up ? 'go' : 'alt'}" data-a="shelf" data-id="${id}" aria-pressed="${up}">${up ? '上架中' : '没上架'}</button></div></div>`;
     }
@@ -227,14 +237,14 @@
   const clueHtml = (s, id) => G.Lab.clue(s, id).map((it) => (it ? `<span class="need">${ico(it, 's')}${esc(itemName(it))}</span>` : `<span class="need">${ico('ask', 's')}</span>`)).join('');
 
   function book(s) {
-    const known = G.RECIPE_ORDER.filter((id) => !G.RECIPES[id].hidden || s.known[id]);
-    let h = `<div class="note">学会了 ${known.length}/${G.RECIPE_ORDER.length} 道。打问号的菜要自己试出来，或者听熟客讲。</div>`;
+    const known = G.RECIPE_ORDER.filter((id) => learnt(s, id));
+    let h = `<div class="note">学会了 ${known.length}/${G.RECIPE_ORDER.length} 道。打问号的菜要自己试出来，或者听熟客讲；过节的菜在节庆台上学，邻镇的菜去镇上学。</div>`;
     for (const id of G.RECIPE_ORDER) {
-      const r = G.RECIPES[id], got = known.includes(id), can = G.Cooking.unlocked(s, id);
+      const r = G.RECIPES[id], got = known.includes(id), can = G.Cooking.unlocked(s, id), low = got && stoveLevelFor(r.tier) > s.buildings.stove;
       h += `<div class="row food${can ? '' : ' locked'}">${ico(got ? id : 'ask', 'l')}<div>
-        <div class="name">${got ? esc(r.name) + ' ' + price(G.menuPrice(s, id)) : '？？？'}</div>
-        <div class="needs">${got ? needsHtml(s, id) : clueHtml(s, id)}</div></div>
-        <div class="acts"><small>${can ? `做过 ${s.stats.cooked[id] || 0} 份` : got ? `灶台 ${stoveLevelFor(r.tier)} 级解锁` : '还没学会'}</small></div></div>`;
+        <div class="name">${got ? esc(r.name) + ' ' + price(G.menuPrice(s, id)) : '？？？'} ${seasonTag(id)}</div>
+        <div class="needs">${got ? needsHtml(s, id) : r.fest ? `<span class="need">${G.FESTS[r.fest].name}那天，去节庆台${G.FESTS[r.fest].play}就学会</span>` : r.town ? `<span class="need">去${G.TOWNS[r.town].name}，跟${G.TOWNS[r.town].master.name}学</span>` : clueHtml(s, id)}</div></div>
+        <div class="acts"><small>${can ? `做过 ${s.stats.cooked[id] || 0} 份` : low ? `灶台 ${stoveLevelFor(r.tier)} 级解锁` : got ? inTime(id) : '还没学会'}</small></div></div>`;
     }
     return h;
   }
@@ -263,12 +273,15 @@
     if (node) node.textContent = text;
   }
 
-  const KITCHEN_TABS = { known: recipes, menu, lab, book };
+  /** 灶台的几页：页 -> 画这一页的函数；上头挂个 on(按钮, 数据)，返回真就算接下了。「改良」在 flavorui.js。 */
+  const KITCHEN_TABS = (P.tabs = { known: recipes, menu, lab, book });
   function refreshKitchen() {
-    const s = G.state;
+    const s = G.state, strip = cur.body.querySelector('.recipes .strip'), sx = strip ? strip.scrollLeft : 0;
+    cur.body.querySelector('.kitchen').hidden = cur.tab === 'flavor';
     cur.body.querySelector('.kitchen').innerHTML = kitchen(s);
     cur.body.querySelector('.potbox').innerHTML = cur.tab === 'known' ? potLine(s) : '';
     cur.body.querySelector('.recipes').innerHTML = KITCHEN_TABS[cur.tab](s);
+    if (sx) { const now = cur.body.querySelector('.recipes .strip'); if (now) now.scrollLeft = sx; }
     cur.body.querySelector('.feedback').hidden = cur.tab !== 'known';
     for (const b of cur.body.querySelectorAll('.filters button')) b.classList.toggle('selected', b.dataset.a === cur.tab);
     cur.pending = G.Cooking.pending(s);
@@ -295,10 +308,20 @@
   /** 关掉面板，去弄这样东西：笼里有就去收，抓得到就去抓，配菜找货郎。 */
   P.seek = seek;
   function seek(it) {
-    const s = G.state;
-    if (G.Trap.fish(s)[it]) {                          // 笼里就有，去收更快
+    const s = G.state, town = G.Town.IDS.find((id) => G.TOWNS[id].fish === it || G.TOWNS[id].goods[it]), go = (act) => G.Sim.visit(G.map.objects.find((o) => o.act === act));
+    if (G.Town.at) {
       P.close();
-      G.Sim.visit(G.map.objects.find(o => o.act === 'trap'));
+      if (town !== G.Town.at) return G.UI.toast(town ? `${itemName(it)}要去${G.TOWNS[town].name}找` : '先坐车回村再去找');
+      if (!G.FISH[it]) return go('market');
+    } else if (town && (G.FISH[it] || !G.Town.traded(s, it))) {      // 邻镇才有的：去驿站坐车
+      P.close();
+      G.UI.toast(`${itemName(it)}要去${G.TOWNS[town].name}${G.FISH[it] ? '叉' : '买'}，先到驿站坐车`);
+      return go('station');
+    }
+    const box = G.Auto.IDS.find((id) => s.buildings[id] && G.Auto.box(s, id)[it]);
+    if (G.Trap.fish(s)[it] || box) {                   // 笼里、机器的箱子里就有，去收更快
+      P.close();
+      G.Sim.visit(G.map.objects.find((o) => (G.Trap.fish(s)[it] ? o.act === 'trap' : o.act === 'build' && o.id === box)));
     } else if (G.FISH[it]) {
       const f = G.Fishing.nearest(G.player.x, G.player.y, Infinity, f => f.sp === it && !G.Fishing.hidden(f));
       P.close();
@@ -306,13 +329,16 @@
       if (f) G.Sim.navigate({ fish: f });
       else G.UI.toast(`${itemName(it)}出没时间 ${G.FISH[it].from}–${G.FISH[it].to} 时`);
     } else {
+      const p = G.player, wild = it === G.Forage.item(s) && G.Forage.nearest(s, p.x, p.y);
       P.close();
-      G.Sim.visit(G.map.objects.find(o => o.act === 'shop'));
+      if (wild) G.Sim.navigate({ x: wild.x * G.TILE + 8, y: wild.y * G.TILE + 8 });      // 时令料地上还有，走过去就捡
+      else G.Sim.visit(G.map.objects.find((o) => o.act === 'shop'));
     }
   }
 
   /** 灶台打开时先说的那句话。 */
   const kitchenTip = (s) => (G.Feast.today(s) ? `今天是${G.THEMES[s.feast.theme].name}，主题菜卖双倍价`
+    : G.FlavorUI.fresh(s) ? '去过外镇了。翻到「改良」，照那边的口味加点料，外地客人吃得惯就多付钱'
     : s.stats.cookedTotal < 20 ? '每天推荐一道菜，售价 +20%，点的人也多' : '同一道菜亲手做得多，越做越拿手，每锅多得几份');
 
   P.define('cook', {
@@ -323,13 +349,15 @@
       cur.hint = (arg && arg.hint) || '';
       cur.pending = -1;
       cur.mix = [];
+      G.FlavorUI.reset();
       return `<div class="kitchen"></div><div class="potbox"></div>
-        <div class="filters"><button data-a="known">菜谱</button><button data-a="menu">菜单</button>${G.Lab.open(G.state) ? '<button data-a="lab">试菜</button>' : ''}<button data-a="book">图鉴</button></div>
+        <div class="filters"><button data-a="known">菜谱</button><button data-a="menu">菜单</button>${G.Lab.open(G.state) ? '<button data-a="lab">试菜</button>' : ''}${G.Flavor.open(G.state) ? `<button data-a="flavor">改良${G.FlavorUI.fresh(G.state) ? '<i class="hot"></i>' : ''}</button>` : ''}<button data-a="book">图鉴</button></div>
         <div class="feedback" aria-live="polite">${esc((arg && arg.note) || (cur.hint ? `客人说「${G.Orders.HINTS[cur.hint]}」，挑一道合适的` : kitchenTip(G.state)))}</div>
         <div class="recipes"></div>`;
     },
     on: (a, d) => {
-      const s = G.state;
+      const s = G.state, tab = KITCHEN_TABS[cur.tab];
+      if (tab.on && tab.on(a, d)) { if (cur && cur.name === 'cook') { refreshKitchen(); P.tick(); } return; }
       if (a === 'source') return source(d.id);
       if (a === 'make') return P.open('wok', { id: d.id });
       if (a === 'pot') {
@@ -362,16 +390,26 @@
   const line = (icon, name, desc, right) => `<div class="row">${ico(icon, 'l')}<div><div class="name">${esc(name)}</div><div class="desc">${esc(desc)}</div></div><span class="acts">${right || ''}</span></div>`;
   /** 熟客说的话，一句一行。 */
   const said = (lines) => lines.map((t) => `<span>${G.UI.phrases(t)}</span>`).join('');
-  const WHERE = { river_shallow: '浅河', river_deep: '深河', beach: '沙滩', sea_shallow: '近海', sea_deep: '深海', sea_far: '远海' };
+  const WHERE = { oasis: '月牙镇的泉里', ice: '云顶镇的冰湖', river_shallow: '浅河', river_deep: '深河', beach: '沙滩', sea_shallow: '近海', sea_deep: '深海', sea_far: '远海' };
 
+  const STAPLE = { veg: 1, rice: 1, spice: 1 };              // 常年要用的配菜，手上没有也列着
+  // 今天的东西从哪来（state.daily.log 的来源）
+  const FROM = { hand: ['basket', '自己抓'], fisher: ['spear', '渔夫'], trap: ['trap', '鱼笼'], wheel: ['wheel', '水车'], net: ['net', '起网机'], laborer: ['axe', '杂工'], lumber: ['lumber', '伐木风车'], quarry: ['quarry', '采石吊架'], garden: ['veg', '菜园'], wild: ['leaf', '路边捡'], bazaar: ['market', '大集买的'] };
+  /** 今天进账：谁带回来多少，一样一条，长短照件数。 */
+  function sources(s) {
+    const log = s.daily.log, ids = Object.keys(FROM).filter((k) => log[k]).sort((a, b) => log[b] - log[a]);
+    if (!ids.length) return '';
+    return `<div class="sec">今天的东西从哪来</div><div class="from">${ids.map((k) => `<span>${ico(FROM[k][0], 's')}${FROM[k][1]}</span><div class="bar"><i style="width:${Math.max(4, Math.round((100 * log[k]) / log[ids[0]]))}%"></i></div><b>${log[k]}</b>`).join('')}</div>`;
+  }
   const BAG_TABS = {
     bag: ['背包', (s) => {
       const fish = Object.keys(G.ITEMS).filter((id) => G.ITEMS[id].kind === 'fish' && (s.inv[id] || 0) > 0);
       const tool = G.tool(s);
-      let h = `<div class="sec">鱼篓 <small>${G.fishCount(s)}/${G.fishCap(s)}${s.buildings.storage < 3 ? '，建仓库能装更多' : ''}</small></div>`;
+      let h = `<div class="sec">鱼篓 <small>${G.fishCount(s)}/${G.fishCap(s)}${s.buildings.storage < G.BUILDINGS.storage.max ? `，${s.buildings.storage ? '仓库升级' : '建仓库'}能装更多` : ''}</small></div>`;
       h += fish.length ? `<div class="grid">${fish.map((id) => cell(id, s.inv[id])).join('')}</div>` : '<div class="note">空空的。走到水边，点圈里的鱼就能抓。</div>';
-      h += '<div class="sec">配菜 <small>货郎那里买，菜园也长蔬菜</small></div><div class="grid">';
-      for (const id of ['veg', 'rice', 'spice']) h += cell(id, s.inv[id] || 0, (s.inv[id] || 0) > 0 ? '' : 'dim');
+      h += sources(s);
+      h += '<div class="sec">配菜 <small>货郎那里买，菜园长蔬菜，时令料在村里捡</small></div><div class="grid">';
+      for (const id of Object.keys(G.ITEMS)) if (G.ITEMS[id].kind === 'side' && (STAPLE[id] || s.inv[id] > 0)) h += cell(id, s.inv[id] || 0, (s.inv[id] || 0) > 0 ? '' : 'dim');
       h += '</div>';
       const ready = G.DISH_ORDER.filter((id) => (s.dishes[id] || 0) > 0);
       h += '<div class="sec">出餐台上的菜</div>';
@@ -659,8 +697,8 @@
   const fishOf = (theme) => G.THEMES[theme].fish.map(itemName).join('、');
   const poster = (s, theme) => `<div class="poster">${ico(G.THEMES[theme].fish[0], 'xl')}<div><b>${G.THEMES[theme].name}</b><span>${AWAY[s.feast.day - s.day]}</span></div></div>`;
   /** 哪些菜算主题菜：会做的标价钱，不会的灰着。 */
-  const themeDishes = (s, theme) => `<div class="grid">${G.Feast.dishes(theme).map((id) => {
-    const seen = !G.RECIPES[id].hidden || s.known[id], can = G.Cooking.unlocked(s, id);
+  const themeDishes = (s, theme) => `<div class="grid">${G.Feast.dishes(theme).filter((id) => !inTime(id) || G.Year.timely(s, id)).map((id) => {
+    const seen = learnt(s, id), can = G.Cooking.unlocked(s, id);
     const cost = G.menuPrice(s, id) * (G.Feast.hot(s, id) ? 1 : G.Feast.TIMES);
     return `<div class="cell${can ? '' : ' dim'}">${ico(seen ? id : 'ask', 'l')}<span>${seen ? esc(itemName(id)) : '？？？'}</span>${can ? price(cost) : '<small>还不会</small>'}</div>`;
   }).join('')}</div>`;
@@ -675,18 +713,23 @@
   /** 明天什么节气、什么天气、过什么节。 */
   const tomorrow = (s) => {
     const t = G.Year.next(s), q = G.Year.SEASONS[t.season];
-    return `明天${t.term ? t.term + '，' : ''}${SKY[t.sky]}。${q ? `入${q.name[0]}了，${itemName(q.fish)}正当季。` : ''}${t.fest ? `${t.fest.name}：${t.fest.desc}。` : ''}`;
+    return `明天${t.term ? t.term + '，' : ''}${SKY[t.sky]}。${q ? `入${q.name[0]}了，${itemName(q.fish)}正当季。` : ''}${t.fest ? `${t.fest.name}：${t.fest.desc}。` : ''}${G.Bazaar.market(s, s.day + 1) ? '赶集的日子，多备点东西去摆摊。' : ''}`;
   };
   /** 一年的日历：二十四格，一格一个节气，底色是四季。 */
   function yearHtml(s) {
-    const Y = G.Year, of = Y.of(s), first = s.day - of, f = Y.fest(s), left = Y.left(s);
+    const Y = G.Year, of = Y.of(s), first = s.day - of, f = Y.fest(s), left = Y.left(s), wild = G.Forage.item(s);
     if (!of) return '';
+    let to = 1;                                             // 下一个能去台子上玩的节还有几天
+    while (!G.FESTS[(Y.fest(s, s.day + to) || {}).id]) to++;
+    const soon = G.FESTS[Y.fest(s, s.day + to).id], teach = G.Fest.dish(Y.fest(s, s.day + to).id);
     const cells = Y.TERMS.map((t, i) => {
       const day = first + i + 1, g = Y.fest(s, day);
       return `<div class="${Y.season(s, day)}${day < s.day ? ' past' : day === s.day ? ' on' : ''}"><b>${t}</b><small>${g && g.name !== t ? g.name : ''}</small></div>`;
     }).join('');
     return `<div class="sec">${s.tale.home && Y.year(s) > 1 ? `第 ${Y.year(s)} 年` : '这一年'} <small>${left ? `离中秋还有 ${left} 天` : '今天就是中秋'}</small></div><div class="year">${cells}</div>
-      ${f ? `<div class="note"><u>${f.name}</u>${f.desc}。</div>` : ''}<div class="note"><u>当季</u>${itemName(Y.fish(s))}多五成，用它做的菜卖贵 ${pct(Y.MARKUP)}。</div>`;
+      ${f ? `<div class="note"><u>${f.name}</u>${f.desc}。</div>` : ''}<div class="note"><u>当季</u>${itemName(Y.fish(s))}多五成，用它做的菜卖贵 ${pct(Y.MARKUP)}。</div>
+      ${wild ? `<div class="note"><u>时令</u>${itemName(wild)}，村里每天长几处，还剩 ${G.Forage.spots(s).length} 处没捡。能做${G.Forage.dishes(wild).map(itemName).join('、')}。</div>` : ''}
+      <div class="note"><u>下个节</u>${to > 1 ? `${to} 天后` : '明天'}是${soon.name}，去节庆台${soon.play}${teach && !learnt(s, teach) ? `，学做${itemName(teach)}` : ''}。</div>`;
   }
 
   P.define('feast', {
@@ -714,6 +757,17 @@
       : ['open', x.kind === 'lunch' ? '午市，客人多' : '晚市，客人最多'];
     return `<div class="when${past ? ' past' : s.clock >= x.from ? ' on' : ''}"><b>${hm(x.from)}${x.to ? `<small>到 ${hm(x.to)}</small>` : ''}</b>${ico(icon)}<span>${esc(text)}</span></div>`;
   }
+  /** 日程里过节和赶集的几行：全天的排最上头，烟花、戏台按钟点插进去。返回 [全天的, 有钟点的 { from, html }]。 */
+  function extraRows(s) {
+    const id = G.Fest.today(s), f = s.daily.fest, Z = G.Bazaar, play = Z.tonight(s), [from, to] = Z.STAGE, seen = !!s.daily.bazaar.show;
+    const row = (at, icon, text, cls) => `<div class="when${cls}"><b>${at}</b>${ico(icon)}<span>${esc(text)}</span></div>`;
+    const all = (id ? row('全天', G.FestArt.emblem(id), `${G.FESTS[id].name}，广场上能${G.FESTS[id].play}${G.Fest.played(s) ? '。玩过了' : ''}`, G.Fest.played(s) ? ' past' : ' on') : '')
+      + (Z.market(s) ? row('全天', 'market', `赶集，多来 ${Z.RULES.extra} 位买主${Z.level(s) > 1 ? '，游艺的彩头加倍' : ''}`, ' on') : '');
+    const timed = [];
+    if (play) timed.push({ from, html: row(`${hm(from)}<small>到 ${hm(to)}</small>`, 'mask', `戏台唱《${G.PLAYS[play].name}》${seen ? '。看过了' : '，看完当晚小费多三成'}`, seen || s.clock >= to ? ' past' : s.clock >= from ? ' on' : '') });
+    if (id && f.show.length) timed.push({ from: 20, html: row('20:00', 'rocket', '海边放烟花，看过的客人小费多五成', f.shot ? ' past' : '') });
+    return [all, timed];
+  }
   P.define('plan', {
     title: '日程',
     sub: () => `${today(G.state)} · ${hm(G.state.clock)}`,
@@ -722,7 +776,8 @@
       let feast = '<div class="sec">鱼宴</div>';
       if (theme) feast += poster(s, theme) + (t ? `<div class="note">已经卖出 ${t.sold} 份主题菜。</div>` : `<div class="note">${fishOf(theme)}正多，先攒着。开宴那天，这些菜卖双倍价。</div>`) + themeDishes(s, theme) + goalsHtml(s);
       else feast += `<div class="note">下一场在第 ${next} 天，提前两天贴告示，说办什么宴。</div>`;
-      return `<div class="duo"><div><div class="sec">今天</div>${G.Events.timetable(s).map((x) => timeRow(s, x)).join('')}
+      const [all, timed] = extraRows(s), rows = G.Events.timetable(s).map((x) => ({ from: x.from, html: timeRow(s, x) })).concat(timed).sort((x, y) => x.from - y.from);
+      return `<div class="duo"><div><div class="sec">今天</div>${all}${rows.map((x) => x.html).join('')}
         <div class="note">${tomorrow(s)}</div></div><div>${yearHtml(s)}${feast}</div></div>
         <div class="sec">挂着的匾 <small>让这类菜一直卖得贵</small></div>
         <div class="plaques">${Object.keys(G.THEMES).map((id) => { const m = s.plaques[id] || 0; return `<div class="${m ? '' : 'off'}">${ico('plaque' + m, 'l')}<b>${G.THEMES[id].name}</b><small>${m ? '+' + pct(G.Feast.MARKUP[m]) : '还没得'}</small></div>`; }).join('')}</div>`;
@@ -779,8 +834,12 @@
       tiles += tile('口碑', G.UI.starsHtml(sum.stars, 's'));
       const crates = G.state.daily.boat.list;
       if (crates.length) tiles += tile('货船', `${crates.filter((o) => o.done).length}/${crates.length} 箱`);
+      if (sum.mart) tiles += tile('其中大集', `${ico('coin', 's')}+${sum.mart}`, 'plus');
+      if (sum.inn) tiles += tile('客栈', `${ico('coin', 's')}+${sum.inn}`, 'plus');
       if (sum.wages) tiles += tile('发工资', `${ico('coin', 's')}−${sum.wages}`, 'minus');
       right += `<div class="tiles">${tiles}</div>`;
+      const crew = G.state.residents.map((r) => [r, brief(G.state, r)]).filter((q) => q[1]);
+      if (crew.length) left += `<div class="sec">帮手们今天</div><div class="crew">${crew.map(([r, text]) => `<div><img class="face" src="${face(r)}" alt="" draggable="false"><span>${esc(r.name)}<b>${text}</b></span></div>`).join('')}</div>`;
       if (sum.quit && sum.quit.length) right += `<div class="note">工资不够，${esc(sum.quit.join('、'))}明天不来上班了。</div>`;
       if (sum.built) right += `<div class="note">夜里，${esc(sum.built)}完工了。</div>`;
       return `<div class="duo"><div>${left}</div><div>${right}</div></div>
@@ -802,10 +861,29 @@
     return t >= 90 ? `${Math.round(t / 60)} 分钟` : `${t} 秒`;
   }
   P.realTime = realTime;
-  const wallet = () => {
+  /** 一排选一个：opts 是 [值, 写什么]，now 是现在选着的。 */
+  const seg = (act, opts, now) => `<div class="seg">${opts.map(([v, text]) => `<button data-a="${act}" data-v="${v}" class="${v === now ? 'selected' : ''}">${text}</button>`).join('')}</div>`;
+  const wallet = P.wallet = () => {
     const s = G.state;
     return `<div class="wallet"><span>${ico('coin')}${s.coins}</span><span>${ico('wood')}${s.wood}</span><span>${ico('stone')}${s.stone}</span></div>`;
   };
+
+  // 建造面板分三页；民居在「村子」那页
+  const BUILD_TABS = { inn: ['小馆', ['restaurant', 'inn', 'stove', 'storage']], gear: ['渔具和机器', ['workshop', 'traps', 'wheel', 'net', 'lumber', 'quarry', 'line']], town: ['村子', ['bazaar', 'road', 'garden', 'pier'].concat(G.HOUSE_IDS)] };
+  const tabOf = (id) => Object.keys(BUILD_TABS).find((k) => BUILD_TABS[k][1].includes(id));
+
+  /** 自己会动的机器：箱里有什么、让它捞什么。运输线：货郎专线开不开。 */
+  function machineHtml(s, id) {
+    const A = G.Auto, lv = s.buildings[id];
+    if (!lv) return '';
+    if (id === 'inn') return `<div class="gearline"><span>住着 ${s.inn.rooms.filter((r) => r.st === 'in').length} 位，今天进账 ${s.daily.inn}</span><button class="act alt" data-a="inn">看客房</button></div>`;
+    if (id === 'line') return lv >= 4 ? `<div class="gearline"><span>货郎专线</span>${seg('buy', [[1, '自动补货'], [0, '停']], s.auto.buy ? 1 : 0)}</div>` : '';
+    if (!A.IDS.includes(id)) return '';
+    const box = A.box(s, id), pool = A.pool(s, id);
+    const inside = Object.keys(box).map((it) => `<span class="need">${ico(it, 's')}${box[it]}</span>`).join('');
+    return `<div class="gearline"><span>箱子 ${A.count(s, id)}/${A.cap(s, id)}</span><span class="needs">${inside || '空的'}</span></div>
+      ${pool.length > 1 ? `<div class="gearline"><span>捞什么</span><div class="pool">${pool.map((it) => `<button data-a="pool" data-id="${it}" class="${s.auto.off[it] ? 'off' : ''}" aria-pressed="${!s.auto.off[it]}" aria-label="${esc(itemName(it))}">${ico(it)}</button>`).join('')}</div></div>` : ''}`;
+  }
 
   function buildRow(id, focus) {
     const s = G.state, B = G.Building;
@@ -814,23 +892,27 @@
     const site = s.construction && s.construction.id === id ? s.construction : null;
     const can = B.canUpgrade(s, id);
     let info = '';
-    if (lv > 0) info += `<div class="desc">现在：${esc(G.buildingEffect(id, lv))}</div>`;
-    if (cost) info += `<div class="desc next">${lv > 0 ? '升级后' : '建好后'}：${esc(G.buildingEffect(id, lv + 1))}</div>`;
+    const more = id === 'traps';                                           // 本来就有一只，盖的是「再添一只」
+    if (lv > 0 || more) info += `<div class="desc">现在：${esc(more ? `一共 ${lv + 1} 只` : G.buildingEffect(id, lv, true))}</div>`;
+    if (cost) info += `<div class="desc next">${more ? '添了以后' : lv > 0 ? '升级后' : '建好后'}：${esc(G.buildingEffect(id, lv + 1))}</div>`;
     let act = '';
     if (site) {
+      const rush = B.rushCost(s);
       info += `<div class="bar"><i style="width:${Math.round(B.progress(s, id) * 100)}%"></i></div><div class="desc">施工中，还要 ${realTime(site.hoursLeft)}</div>`;
+      act = `<button class="act go" data-a="rush" ${s.coins < rush ? 'disabled' : ''}>加急 ${ico('coin', 's')}${rush}</button>`;
     } else if (!cost) {
       act = '<span class="maxed">满级</span>';
     } else {
       info += `<div class="needs">${P.costHtml(cost)}<span class="need">${ico('sun', 's')}${realTime(cost.hours)}</span></div>`;
       for (const r of can.reasons) {
-        if (r.code === 'restaurant' || r.code === 'houses' || r.code === 'served') info += `<div class="desc warn">${esc(r.text)}</div>`;
+        if (['restaurant', 'houses', 'served', 'need'].includes(r.code)) info += `<div class="desc warn">${esc(r.text)}</div>`;
       }
-      act = `<button class="act${lv > 0 && !focus ? '' : ' go'}" data-a="build" data-id="${id}" ${can.ok ? '' : 'disabled'}>${lv > 0 ? '升级' : '建造'}</button>`;
+      act = `<button class="act${lv > 0 && !focus ? '' : ' go'}" data-a="build" data-id="${id}" ${can.ok ? '' : 'disabled'}>${more ? '添一只' : lv > 0 ? '升级' : '建造'}</button>`;
     }
+    info += machineHtml(s, id);
     return `<div class="row build${focus ? ' focus' : ''}">
       <img class="pic" src="${G.Objects.previewUrl(id, lv + (site ? 1 : 0))}" alt="" draggable="false">
-      <div><div class="name">${esc(G.buildingName(id))} <span class="lv${lv > 0 ? '' : ' off'}">${lv > 0 ? lv + ' 级' : '未建'}</span></div>${info}</div>
+      <div><div class="name">${esc(G.buildingName(id))} <span class="lv${lv > 0 || more ? '' : ' off'}">${more ? lv + 1 + ' 只' : lv > 0 ? lv + ' 级' : '未建'}</span></div>${info}</div>
       <div class="acts">${act}</div></div>`;
   }
 
@@ -842,20 +924,60 @@
       const focus = arg && arg.id && G.BUILDING_IDS.includes(arg.id) ? arg.id : null;
       const site = s.construction ? s.construction.id : null;
       const firstEmpty = G.HOUSE_IDS.find((id) => !s.buildings[id]);
-      // 没盖的民居只列一间，免得列表太长
-      let ids = G.BUILDING_IDS.filter((id) => !G.HOUSE_IDS.includes(id) || s.buildings[id] > 0 || id === focus || id === site || id === firstEmpty);
-      const top = [focus, site].filter((id, i, a) => id && a.indexOf(id) === i);
-      ids = top.concat(ids.filter((id) => !top.includes(id)));
-      return wallet() + ids.map((id) => buildRow(id, id === focus)).join('');
+      cur.tab = cur.tab || tabOf(focus || site || G.Sim.upgrade() || 'restaurant');
+      // 正盖着的那处总在最上面；没盖的民居只列一间，免得列表太长
+      const top = [site, tabOf(focus) === cur.tab && focus].filter((id, i, a) => id && a.indexOf(id) === i);
+      const ids = BUILD_TABS[cur.tab][1].filter((id) => !top.includes(id) && (!G.HOUSE_IDS.includes(id) || s.buildings[id] > 0 || id === firstEmpty));
+      const tabs = Object.keys(BUILD_TABS).map((k) => {
+        const hot = !site && BUILD_TABS[k][1].some((id) => G.Building.canUpgrade(s, id).ok);
+        return `<button data-a="tab" data-id="${k}" class="${k === cur.tab ? 'selected' : ''}">${BUILD_TABS[k][0]}${hot ? '<i class="hot"></i>' : ''}</button>`;
+      }).join('');
+      return `<div class="filters top-tabs">${tabs}</div>${wallet()}${top.concat(ids).map((id) => buildRow(id, id === focus)).join('')}`;
     },
     on: (a, d) => {
-      if (a !== 'build') return;
       const s = G.state;
+      if (a === 'tab') { cur.tab = d.id; cur.body.scrollTop = 0; P.redraw(); return; }
+      if (a === 'pool') { G.Auto.toggle(s, d.id); P.redraw(); return; }
+      if (a === 'inn') { P.open('inn'); return; }
+      if (a === 'buy') { s.auto.buy = d.v === '1'; P.redraw(); return; }
+      if (a === 'rush') { if (G.Building.rush(s)) P.close(); else P.redraw(); G.UI.refresh(); return; }
+      if (a !== 'build') return;
       const cost = G.Building.nextCost(s, d.id);
       if (!G.Building.start(s, d.id)) { P.redraw(); return; }
       P.close();
       G.UI.toast(`${G.buildingName(d.id)}开工了，要 ${realTime(cost.hours)}`, 'good');
       G.UI.refresh();
+    },
+  });
+
+  // ---------- 客栈 ----------
+  const ROOM = { free: '空着，等客人来', in: '住着客人', dirty: '客人走了，床还没铺' };
+  const WANT = { water: '想要壶热水', dish: '想吃口热的' };
+  const LAMP = { free: 'key', in: 'bed', dirty: 'bed' };
+  P.define('inn', {
+    title: '客栈',
+    sub: () => `${G.Inn.count(G.state)} 间客房，一晚 ${G.Inn.price(G.state)} 金币`,
+    render: () => {
+      const s = G.state, I = G.Inn, page = G.Residents.count(s, 'page') > 0;
+      const rooms = s.inn.rooms.map((r, i) => {
+        const need = I.need(s, i), ok = !need || I.todo(s).find((q) => q.room === i).ok;
+        const act = !need ? '' : page ? '<span class="maxed">小二去办</span>' : `<button class="act go" data-a="room" data-i="${i}">${need}</button>`;
+        return `<div class="row">${ico(r.ask === 'water' ? 'kettle' : r.ask ? 'tray' : LAMP[r.st], 'l')}
+          <div><div class="name">${I.NAMES[i]}${i === 4 ? ' <span class="lv">上房</span>' : ''}${r.town ? ` <span class="lv leaf">${G.TOWNS[r.town].name}来的</span>` : ''}</div>
+          <div class="desc${need && !ok ? ' warn' : ''}">${r.ask ? WANT[r.ask] + (ok ? '' : '，出餐台上还没有现成的菜') : ROOM[r.st]}</div></div><div class="acts">${act}</div></div>`;
+      }).join('');
+      const notes = s.inn.notes.map((n) => `<div class="when"><b>第 ${n.day} 天</b>${ico('scroll')}<span>${esc(n.text)}</span></div>`).join('');
+      return `<div class="duo"><div>${rooms}
+        <div class="note">傍晚 5 点起有人来投宿，第二天早上退房付钱。要的东西送到了，房钱多两成半。${page ? '' : '忙不过来，就在「居民」里请一位小二，送水、送菜、铺床都归他。'}</div></div>
+        <div>${kv('今天进账', `${ico('coin', 's')}+${s.daily.inn}`, 'plus')}${kv('一共住过', `${s.inn.stays} 位`)}
+        <div class="sec">留言簿</div>${notes || '<div class="note">还没人留言。</div>'}</div></div>
+        <div class="btns"><button class="act alt" data-a="build">加盖客房</button></div>`;
+    },
+    on: (a, d) => {
+      if (a === 'build') return P.open('build', { id: 'inn' });
+      if (a !== 'room') return;
+      P.close();
+      G.Sim.toRoom(+d.i);
     },
   });
 
@@ -866,14 +988,14 @@
     render: () => {
       const s = G.state, B = G.Building;
       let h = wallet();
-      for (const item of G.SHOP_ORDER) {
+      for (const item of B.shopList(s)) {
         const limited = item === 'wood' || item === 'stone';
         const max = B.shopMax(s, item);
         const have = limited ? s[item] : s.inv[item] || 0;
         const left = B.shopLeft(s, item);
         const name = limited ? (item === 'wood' ? '木头' : '石头') : itemName(item);
         h += `<div class="row">${ico(item, 'l')}
-          <div><div class="name">${esc(name)} ${price(B.price(s, item))}</div>
+          <div><div class="name">${esc(name)} ${price(B.price(s, item))} ${item === G.Forage.item(s) ? '<span class="lv leaf">时令</span>' : item === 'flour' || item === 'sugar' ? '<span class="lv leaf">应节</span>' : ''}</div>
           <div class="desc">现有 ${have}${limited ? `，今天还剩 ${left}` : ''}</div></div>
           <div class="acts">
             <button class="act" data-a="buy" data-id="${item}" data-n="1" ${max < 1 ? 'disabled' : ''}>买 1</button>
@@ -904,12 +1026,37 @@
     return faces[key];
   }
   const houseOf = (r) => G.buildingName(r.house);
+  /** 现在有哪些岗位：小二要先有客栈。 */
+  const jobList = (s) => G.JOB_ORDER.filter((id) => !G.JOBS[id].needs || s.buildings[G.JOBS[id].needs] > 0);
+
+  const add = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  /** 这个人今天的成绩，一句话。没干活返回空串。 */
+  function brief(s, r) {
+    const w = G.Residents.work(s, r), out = [], fish = Object.keys(w.got).filter((it) => G.ITEMS[it] && G.ITEMS[it].kind === 'fish').reduce((n, it) => n + w.got[it], 0);
+    if (fish) out.push(`抓鱼 ${fish}`);
+    for (const [it, name] of [['wood', '木头'], ['stone', '石头'], ['veg', '青菜']]) if (w.got[it]) out.push(`${name} ${w.got[it]}`);
+    if (add(w.cook)) out.push(`做菜 ${add(w.cook)}`);
+    if (w.serve) out.push(`上菜 ${w.serve}`);
+    if (w.room) out.push(`客房 ${w.room} 趟`);
+    return out.map((t) => `<em>${t}</em>`).join(' ');
+  }
+  /** 居民面板里的「今天」：带回来的、做的，一样样列出来。 */
+  function doings(s, r) {
+    const w = G.Residents.work(s, r), chip = (id, n) => `<span>${ico(id, 's')}${n}</span>`;
+    const list = (o) => Object.keys(o).sort((a, b) => o[b] - o[a]);
+    let h = list(w.got).map((it) => chip(it, w.got[it])).join('') + list(w.cook).slice(0, 6).map((id) => chip(id, w.cook[id])).join('');
+    if (w.serve) h += `<span>端了 ${w.serve} 盘</span>`;
+    if (w.room) h += `<span>客房 ${w.room} 趟</span>`;
+    return h ? `<div class="did"><i>今天</i>${h}</div>` : r.job ? '<div class="did none"><i>今天</i><span>还没忙出成果</span></div>' : '';
+  }
+  /** 手艺好了有什么用，按岗位说。 */
+  const SKILL = { fisher: '抓鱼快两成半', laborer: '干活快两成半', chef: '灶上熟得快一成', waiter: '走路快一成，老师傅一趟端两盘', page: '走路快一成' };
 
   function personRow(r, focus) {
-    const s = G.state, Rs = G.Residents;
+    const s = G.state, Rs = G.Residents, cost = Rs.trainCost(r);
     const job = r.job ? G.JOBS[r.job] : null;
     let jobs = `<button class="job${r.job ? '' : ' on'}" data-a="job" data-id="${r.id}" data-job="">歇着</button>`;
-    for (const id of G.JOB_ORDER) {
+    for (const id of jobList(s)) {
       const def = G.JOBS[id];
       const full = r.job !== id && def.max && Rs.count(s, id) >= def.max;
       jobs += `<button class="job${r.job === id ? ' on' : ''}" data-a="job" data-id="${r.id}" data-job="${id}" ${full ? 'disabled' : ''}>${esc(def.name)}<small>${full ? '满了' : ico('coin', 's') + def.wage}</small></button>`;
@@ -917,9 +1064,11 @@
     return `<div class="person${focus ? ' focus' : ''}">
       <div class="who">
         <img class="face" src="${face(r)}" alt="" draggable="false">
-        <div><div class="name">${esc(r.name)} <span class="lv${job ? '' : ' off'}">${job ? esc(job.name) : '没上班'}</span></div>
+        <div><div class="name">${esc(r.name)} <span class="lv${job ? '' : ' off'}">${job ? esc(job.name) : '没上班'}</span><span class="rank r${Rs.skill(r)}">${G.SKILLS[Rs.skill(r)].name}</span></div>
         <div class="desc">住在${esc(houseOf(r))} · ${esc(Rs.status(s, r))}</div></div>
+        ${job ? (cost ? `<button class="act alt train" data-a="train" data-id="${r.id}" ${s.coins < cost ? 'disabled' : ''}>练手艺<small>${ico('coin', 's')}${cost}</small></button>` : '<span class="train done">手艺到顶了</span>') : ''}
       </div>
+      ${doings(s, r)}
       <div class="jobs">${jobs}</div>
     </div>`;
   }
@@ -943,8 +1092,10 @@
       const bill = G.Residents.wageBill(s);
       if (bill > s.coins) h += `<div class="note warn">现在的金币不够发今天的工资（${bill}）。睡觉时发不出工资的人，明天就不来上班了。</div>`;
       h += list.map((r) => personRow(r, r === focus)).join('');
+      h += `<div class="sec">练手艺 <small>${G.SKILLS.slice(1).map((q) => q.name).join('、')}，一级比一级强</small></div>`;
+      h += '<div class="legend">' + jobList(s).map((id) => `<b>${esc(G.JOBS[id].name)}</b><span>每级${SKILL[id]}</span>`).join('') + '</div>';
       h += '<div class="sec">岗位 <small>工资每天睡觉时发</small></div>';
-      h += '<div class="legend">' + G.JOB_ORDER.map((id) => `<b>${esc(G.JOBS[id].name)}</b><span>${esc(G.JOBS[id].desc)}</span>`).join('') + '</div>';
+      h += '<div class="legend">' + jobList(s).map((id) => `<b>${esc(G.JOBS[id].name)}</b><span>${esc(G.JOBS[id].desc)}</span>`).join('') + '</div>';
       h += '<div class="note">没上班的居民会在饭点来小馆吃饭。民居每升一级，多搬来一位。</div>';
       return h;
     },
@@ -953,6 +1104,10 @@
       if (a === 'house') {
         const id = G.HOUSE_IDS.find((h) => !s.buildings[h]) || G.HOUSE_IDS[0];
         P.open('build', { id });
+        return;
+      }
+      if (a === 'train') {
+        if (G.Residents.train(s, +d.id)) { P.redraw(); G.UI.refresh(); }
         return;
       }
       if (a !== 'job') return;
@@ -968,72 +1123,159 @@
   });
 
   // ---------- 任务 ----------
+  /** 见识的一行：说什么、怎么做、做到几了、赏多少；没挑过的能挑出来先做。 */
+  function errandRow(s, e) {
+    const d = e.def, on = s.quest.pin === d.id, many = e.goal > 1;
+    const act = e.done ? `<button class="act go" data-a="side" data-id="${d.id}">领奖<small>${d.reward}</small></button>` : `<button class="act alt${on ? ' on' : ''}" data-a="pin" data-id="${d.id}">${on ? '正在做' : '先做它'}</button>`;
+    return `<div class="row errand${on ? ' focus' : ''}">${ico(d.icon, 'l')}<div><div class="name">${esc(d.text)} ${many ? `<span class="lv${e.done ? ' leaf' : ' off'}">${e.cur}/${e.goal}</span>` : ''}</div>
+      <div class="desc">${G.UI.phrases(d.hint)}</div>${e.done ? '' : `<div class="needs">${price(d.reward)}</div>`}</div><div class="acts">${act}</div></div>`;
+  }
   P.define('quest', {
     title: '任务',
-    sub: () => `${Math.min(G.state.quest.index, G.QUESTS.length)}/${G.QUESTS.length}`,
+    sub: () => `主线 ${Math.min(G.state.quest.index, G.QUESTS.length)}/${G.QUESTS.length}`,
     render: () => {
-      const s = G.state;
-      const q = G.Quests.current(s);
-      if (!q) return '<div class="empty">任务全部完成了。小馆是你的了，慢慢经营吧。</div>';
-      let h = `<div class="big">${esc(q.def.text)}</div><div class="note">${esc(q.def.hint)}</div>`;
-      if (q.goal > 1) h += `<div class="kv"><span>进度</span><b>${q.cur}/${q.goal}</b></div><div class="bar green"><i style="width:${Math.round((q.cur / q.goal) * 100)}%"></i></div>`;
-      h += `<div class="kv"><span>奖励</span><b>${ico('coin', 's')}${q.def.reward}</b></div>`;
-      h += `<div class="btns"><button class="act wide go" data-a="claim" ${q.done ? '' : 'disabled'}>${q.done ? '领奖' : '还没完成'}</button></div>`;
-      const next = G.QUESTS.slice(q.index + 1, q.index + 4);
-      if (next.length) {
-        h += '<div class="sec">接下来</div>';
+      const s = G.state, q = G.Quests.current(s), list = G.Quests.errands(s);
+      let h = '';
+      const ready = list.filter((e) => e.done).concat(q && q.done ? [q] : []);
+      if (ready.length > 1) h += `<div class="btns"><button class="act wide go" data-a="all">一起领<small>${ready.length} 件做好了，共 ${ready.reduce((n, e) => n + e.def.reward, 0)} 金币</small></button></div>`;
+      if (q) {
+        h += `<div class="big">${esc(q.def.text)}</div><div class="note">${esc(q.def.hint)}</div>`;
+        if (q.goal > 1) h += `<div class="kv"><span>进度</span><b>${q.cur}/${q.goal}</b></div><div class="bar green"><i style="width:${Math.round((q.cur / q.goal) * 100)}%"></i></div>`;
+        h += `<div class="kv"><span>奖励</span><b>${ico('coin', 's')}${q.def.reward}</b></div>`;
+        if (q.done) h += '<button class="act wide go" data-a="claim">领奖</button>';
+        const next = G.QUESTS.slice(q.index + 1, q.index + (list.length ? 3 : 4));
         for (const d of next) h += `<div class="kv dim"><span>${esc(d.text)}</span><b>${ico('coin', 's')}${d.reward}</b></div>`;
-      }
+      } else h += '<div class="note">主线都做完了。小馆是你的了，慢慢经营吧。</div>';
+      if (list.length) h += `<div class="sec">见识 <small>做不做都行，挑一件喜欢的先做</small></div>${list.sort((x, y) => y.done - x.done).map((e) => errandRow(s, e)).join('')}`;
       return h;
     },
-    on: (a) => {
-      if (a !== 'claim') return;
-      if (G.Quests.claim(G.state)) { P.redraw(); G.UI.refresh(); }
+    on: (a, d) => {
+      if (a === 'claim') G.Quests.claim(G.state);
+      else if (a === 'all') G.Quests.claimAll(G.state);
+      else if (a === 'side') G.Quests.claimSide(G.state, d.id);
+      else if (a === 'pin') G.Quests.pin(G.state, d.id);
+      P.redraw();
+      G.UI.refresh();
     },
   });
 
   // ---------- 设置 ----------
+  const STICK = { left: '左边', right: '右边', off: '不用' };
+  const ZOOMS = [[0.75, '小'], [1, '中'], [1.35, '大']];
+  // 怎么玩：分五页，一页一类。每条是 [叫什么, 怎么玩]
+  const HELP = {
+    start: ['上手', [
+      ['走路', '左手推摇杆，左半边按哪儿都行。想去哪儿也可以直接点，点任务旁的箭头自动前往。键盘用方向键或 WASD。'],
+      ['动作键', '右下角的圆按钮，做身边最近的一件事：叉鱼、上菜、收鱼笼、砍树、进屋。叉鱼、砍树可以按住不放。键盘按空格。'],
+      ['看别处', '右半边拖一拖，能看遍整个村子，一走动就回来。两根手指捏一捏，画面放大缩小。'],
+      ['抓鱼', '徒手点鱼会走近抓一次，用鱼叉要在圈内瞄准。闪光的是大个头：按住往回拉，它发力时松手。'],
+      ['楼上楼下', '小馆 3 级以后盖起屋顶：人在外头看见整栋楼，走进门就掀开屋顶，上了二楼就看二楼。在外头点一下楼，就走进店里。'],
+      ['小屋', '每天在这儿醒来，夜里回来上床，结束这一天。22 点半以前躺下，明天中午前走路快两成。'],
+      ['任务', '屏幕上那张条子就是眼下要做的，点一下看怎么做，点旁边的箭头带你去。小馆 3 级往后，任务里多一串「见识」：不分先后，挑喜欢的先做。'],
+    ]],
+    stock: ['备料', [
+      ['鱼笼', '小馆西边的河里有只笼子，放着自己进鱼，过一夜准满。隔一会儿去收一趟。还能再添四只，收一只就全收。'],
+      ['渔机', '捞鱼水车捞河里的，起网机捞海里的，自己装箱，缺什么先捞什么。在「建造」里点鱼的图案，能划掉不想捞的。'],
+      ['运输线', '一级一级接过去：先是鱼笼和水车，再是起网机、菜园，后头货郎的菜也自己来，最后连上菜都有水道漂着去。接上了就不用跑腿去收。'],
+      ['东山', '出了村口往东，山上罩着雾。小馆 3 级以后把落石清开，就能上去砍树采石，再造伐木风车和采石吊架，木头石头自己往箱子里攒。'],
+      ['时令', '地上会闪光的就是时令料：秋天桂花、冬天冬笋、春天艾草、夏天荷叶，走过去就捡起来，货郎也卖。时令菜只有当季能做，客人爱点。'],
+      ['鱼汛', '每天都来，看顶上的横幅。连抓五条多送一条，鱼篓满了也装得下。'],
+      ['加急', '施工的时候多花点金币，当场就盖好。'],
+      ['帮手', '渔夫、杂工带回来的东西，都放进小馆门口的收货筐，再进仓库。谁干了多少，「居民」和每晚的日结里都写着。'],
+      ['练手艺', '在「居民」里花金币教他们，学徒能一直练到行家。练高一级，干活快一截，带回来的也多。'],
+    ]],
+    shop: ['开店', [
+      ['点单', '客人坐下才说想吃什么，单子排在屏幕上边。点一张就去灶台做那道，做好了单子变黄，再点就端过去。有的只说个大概，合得上就行。'],
+      ['菜单', '在灶台的「菜单」里撤下不想卖的菜，客人就不点它。料够做几份，才放几位进门。'],
+      ['掌勺', '踩准火候马上出锅，「完美」的菜卖贵三成。不想动手就慢煮。'],
+      ['手艺', '同一道菜亲手做得多，就成了拿手菜：每锅多得几份，还能挑一条路子。'],
+      ['老汤锅', '营业时自己捞鱼笼里的鱼煮汤。客人等急了先盛一碗垫垫，肯多等一会儿。在灶台里定每桌备几碗。'],
+      ['送餐', '连着点客人，会依次送过去。上菜越连贯，小费越多。拖动可以中断。'],
+      ['点名', '金边的单子是慕名来的，专点一道现做的菜，付双倍。'],
+      ['收市', '没雇服务员的时候，午市、晚市到点自己收牌子，空下来好去砍柴、盖房子；你走远了，客人也先不进门。雇了服务员，就一直开着。'],
+      ['渔火', '上菜、好手艺、大鱼都给灯笼添火。满了点亮它，菜价翻倍，客人涌进来。'],
+      ['订桌', '第 2 天起，早上桌上有两张条子，挑一张接下。到点来一桌人，都吃说好的那道菜，全端上了另给谢礼。'],
+      ['货船', '第 2 天起每天早上 8 点靠在小河东岸，拿木头、石头和金币换三箱鱼。'],
+      ['鱼宴', '隔几天办一场，提前两天贴告示。主题菜卖双倍价，卖得多就得匾，一直卖得贵。点顶上的日期看日程。'],
+      ['花样', '接待够人数抽锦囊，第 2 天起早上抽签，灶台上还能试菜。'],
+    ]],
+    life: ['日子', [
+      ['节气', '一天过一个节气，二十四天是一年。四季各有一种鱼正当季，过节有过节的热闹。点顶上的日期看年历。'],
+      ['节庆台', '逢年过节，广场上搭起台子：包饺子、放烟花、猜灯谜、赛龙舟、做月饼。玩一回有节礼，还学会那道节日菜，节前两天到节后一天都能卖。'],
+      ['客栈', '小馆 4 级能在二楼盖客房。傍晚来人投宿，要热水、要热菜就送上去，早上退房付钱，走了把床铺好。也能请一位小二来办。'],
+      ['家书', '隔几天早上，小屋桌上有他的信，常带着东西。回他哪一句，下封信里会接着说。'],
+      ['心愿', '小屋墙上那串灯。做成一桩亮一盏，有赏钱，夜里来的客人也多一点。做不完也不要紧，中秋他照样回来。'],
+    ]],
+    trip: ['出门', [
+      ['大集', '出村口往南的沙滩，小馆 2 级以后能在那儿开一座大集。多出来的鱼和木石有人收，还有便宜的鲜货。每三天赶一回集，人最多。'],
+      ['摆摊', '大集上有你自己的摊位。摆几样东西，请买主来看：他开价，你说「再添点」。看他脸色，快恼了就成交，加过头他就走了。'],
+      ['游艺', '大集 2 级有套圈和捞金鱼，3 级有赛螃蟹；月牙镇能赛骆驼，云顶镇能滑雪橇。每样每天头三把给彩头；大集上的三样，赶集那天加倍。'],
+      ['彩头铺', '彩头拿来换大堂里的摆设，摆上就一直管用。捞到的金鱼养在缸里，每养一种，客人多一点。'],
+      ['衣裳', '大集 3 级开布庄，买了就换上，随时换回来。去过外镇，那边的衣裳也能裁。'],
+      ['看戏', '大集 4 级搭起戏台，赶集和过节的晚上 6 点开锣。看完一出，当晚小费多三成。'],
+      ['观海轮', '大集升到 5 级转起来，一天能坐一回，看得见官道的尽头。坐过了，当天走路都轻快。'],
+      ['邻镇', '把东山路修到 2 级，村东的驿站就有车去沙漠里的月牙镇，3 级通到雪山下的云顶镇。镇上能问口味、买当地的料、叉当地的鱼、跟掌勺的学菜。单程半个钟头，厨师和服务员都雇齐了，你出门以后，小馆到了饭点自己开门。'],
+      ['改良', '去过外镇，那边的人就会来小馆吃饭、住店。在灶台翻到「改良」，挑一道菜加一到三样料，请人尝尝。五样味道越接近那边的口味，星越多，一颗星多付两成。'],
+      ['分店', '在一个镇攒够 15 颗星，镇上的空铺子就能盘下来开分店。每天早上送账来，还捎当地的鱼和料；菜改得越合口味，账越多。'],
+    ]],
+  };
+  // ---------- 老存档头一回打开新版：村里添了什么 ----------
+  // [图标, 名字, 一句话, 点了打开哪个面板, 参数]
+  const FRESH = [
+    ['hand', '左手推摇杆', '左半边按住就能走，右半边拖一拖看别处。右下角的圆按钮，做手边的事。', 'settings'],
+    ['wheel', '自己捞鱼的机器', '捞鱼水车和起网机，缺什么先捞什么，都能升级。', 'build', { id: 'wheel' }],
+    ['line', '运输线', '鱼、菜、木石自己送进仓库，修到头，连菜都漂到客人桌上。', 'build', { id: 'line' }],
+    ['axe', '村口往东的山', '清开落石就能上去，再造伐木风车和采石吊架。', 'build', { id: 'road' }],
+    ['key', '二楼客栈', '客人住店付房钱。上楼就看二楼，出了门看整栋楼。', 'build', { id: 'inn' }],
+    ['market', '海湾大集', '摆摊讲价、套圈、捞金鱼、看戏、坐观海轮，三天赶一回集。', 'build', { id: 'bazaar' }],
+    ['cart', '月牙镇和云顶镇', '东山路接着往外修，坐车去沙漠和雪山。学那边的菜，把咱们的菜改到他们爱吃。', 'build', { id: 'road' }],
+    ['book', '帮手', '谁干了多少都写着，还能花金币教他们练手艺。', 'people'],
+    ['lantern', '四季和节日', '每季有新菜，过节的时候广场上有得玩。', 'plan'],
+  ];
+  let going = false;                      // 点了一样去看，看完还回到这张单子
+  P.define('fresh', {
+    title: '村里添了新东西',
+    sub: '点一样去看看',
+    render: () => FRESH.map(([icon, name, text], i) => `<button class="row news" data-a="see" data-id="${i}">${ico(icon, 'l')}<span><b class="name">${name}</b><span class="desc">${text}</span></span><i>›</i></button>`).join('')
+      + '<div class="note">不知道先做哪样，点屏幕上的任务条，挑一件「见识」。</div><button class="act wide go" data-a="ok">知道了</button>',
+    on: (a, d) => {
+      if (a === 'ok') { P.close(); return; }
+      if (a !== 'see') return;
+      const [, , , name, arg] = FRESH[+d.id];
+      going = true;
+      P.open(name, arg);
+    },
+    onClose: () => { if (going) going = false; else G.state.news = G.NEWS; },
+  });
+
   P.define('settings', {
     title: '设置',
     render: () => {
       const s = G.state;
       const st = G.Save ? G.Save.describe() : { local: '', cloud: '' };
       return `
+        <div class="kv"><span>摇杆</span>${seg('stick', Object.entries(STICK), s.settings.stick)}</div>
+        <div class="kv"><span>画面大小</span>${seg('zoom', ZOOMS, s.settings.zoom)}</div>
+        <div class="kv"><span>人在外头时的小馆</span>${seg('roof', [[1, '整栋楼'], [0, '只看一楼']], s.settings.roof ? 1 : 0)}</div>
         <div class="kv"><span>声音</span><button class="act alt" data-a="sound">${ico(s.settings.sound ? 'sound' : 'mute')}</button></div>
         <div class="kv"><span>震动（支持的设备）</span><button class="act alt" data-a="haptics">${s.settings.haptics ? '开' : '关'}</button></div>
         <div class="kv"><span>本机存档</span><b style="font-size:14px">${esc(st.local)}</b></div>
         ${st.cloud ? `<div class="kv"><span>云端存档</span><b style="font-size:14px">${esc(st.cloud)}</b></div>` : ''}
         <div class="sec">怎么玩</div>
-        <div class="legend">
-          <b>走路</b><span>点地面走过去，按住拖动一直走。点树、点石头会去采。点任务旁的箭头自动前往。</span>
-          <b>抓鱼</b><span>徒手点鱼会走近抓一次，用鱼叉要在圈内瞄准。闪光的是大个头：按住往回拉，它发力时松手。</span>
-          <b>鱼笼</b><span>小馆西边的河里有只笼子，放着自己进鱼，过一夜准满。隔一会儿去收一趟。</span>
-          <b>点单</b><span>客人坐下才说想吃什么，单子排在屏幕上边。点一张就去灶台做那道，做好了单子变黄，再点就端过去。有的只说个大概，合得上就行。</span>
-          <b>菜单</b><span>在灶台的「菜单」里撤下不想卖的菜，客人就不点它。料够做几份，才放几位进门。</span>
-          <b>掌勺</b><span>踩准火候马上出锅，「完美」的菜卖贵三成。不想动手就慢煮。</span>
-          <b>手艺</b><span>同一道菜亲手做得多，就成了拿手菜：每锅多得几份，还能挑一条路子。</span>
-          <b>老汤锅</b><span>营业时自己捞鱼笼里的鱼煮汤。客人等急了先盛一碗垫垫，肯多等一会儿。在灶台里定每桌备几碗。</span>
-          <b>送餐</b><span>连着点客人，会依次送过去。上菜越连贯，小费越多。拖动可以中断。</span>
-          <b>点名</b><span>金边的单子是慕名来的，专点一道现做的菜，付双倍。</span>
-          <b>收市</b><span>午市、晚市到点自己收牌子，空下来再去砍柴、盖房子。没雇服务员的时候，你走远了客人先不进门。</span>
-          <b>渔火</b><span>上菜、好手艺、大鱼都给灯笼添火。满了点亮它，菜价翻倍，客人涌进来。</span>
-          <b>节气</b><span>一天过一个节气，二十四天是一年。四季各有一种鱼正当季，过节有过节的热闹。点顶上的日期看年历。</span>
-          <b>家书</b><span>隔几天早上，小屋桌上有他的信，常带着东西。回他哪一句，下封信里会接着说。</span>
-          <b>心愿</b><span>小屋墙上那串灯。做成一桩亮一盏，有赏钱，夜里来的客人也多一点。做不完也不要紧，中秋他照样回来。</span>
-          <b>鱼汛</b><span>每天都来，看顶上的横幅。连抓五条多送一条，鱼篓满了也装得下。</span>
-          <b>订桌</b><span>第 2 天起，早上桌上有两张条子，挑一张接下。到点来一桌人，都吃说好的那道菜，全端上了另给谢礼。</span>
-          <b>货船</b><span>第 2 天起每天早上 8 点靠在小河东岸，拿木头、石头和金币换三箱鱼。</span>
-          <b>鱼宴</b><span>隔几天办一场，提前两天贴告示。主题菜卖双倍价，卖得多就得匾，一直卖得贵。点顶上的日期看日程。</span>
-          <b>花样</b><span>接待够人数抽锦囊，第 2 天起早上抽签，灶台上还能试菜。</span>
-          <b>小屋</b><span>每天在这儿醒来，夜里回来上床，结束这一天。22 点半以前躺下，明天中午前走路快两成。</span>
+        <div class="filters top-tabs">${Object.keys(HELP).map((k) => `<button data-a="help" data-id="${k}" class="${k === (cur.tab = cur.tab || 'start') ? 'selected' : ''}">${HELP[k][0]}</button>`).join('')}</div>
+        <div class="legend">${HELP[cur.tab][1].map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join('')}
         </div>
         ${s.tale.from ? '<button class="act wide alt" data-a="opening">再看一遍开场</button>' : ''}
         <div class="btns"><button class="act alt" data-a="reset">重新开始</button><button class="act go" data-a="save">马上存档</button></div>
         <claude-share class="share" hidden><button class="act alt wide" type="button">把游戏分享给朋友</button></claude-share>`;
     },
-    on: (a) => {
+    on: (a, d) => {
       const s = G.state;
-      if (a === 'sound') {
+      if (a === 'help') { cur.tab = d.id; P.redraw(); }
+      else if (a === 'stick') { s.settings.stick = d.v; P.redraw(); G.UI.refresh(); }
+      else if (a === 'zoom') { G.Render.zoom(+d.v); P.redraw(); }
+      else if (a === 'roof') { s.settings.roof = d.v === '1'; P.redraw(); }
+      else if (a === 'sound') {
         s.settings.sound = !s.settings.sound;
         if (G.Audio) G.Audio.setEnabled(s.settings.sound);
         P.redraw();

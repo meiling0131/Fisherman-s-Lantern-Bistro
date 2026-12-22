@@ -65,6 +65,21 @@ test('条件满足后领奖：加金币，进入下一个', () => {
   assert.equal(log[0].p.reward, 10);
 });
 
+test('攒了好几个做完的：一次全领，只报一声，停在头一个没做完的上', () => {
+  const s = fresh();
+  s.flags.reachedRiver = true;
+  s.stats.caught.crucian = 5; s.stats.cookedTotal = 9;                // 前三个都早做完了，第四个没有
+  Q().update(s);
+  const log = record('quest:claimed');
+  const sum = G.QUESTS.slice(0, 3).reduce((n, q) => n + q.reward, 0);
+  assert.deepEqual(Q().claimAll(s), { n: 3, coins: sum });
+  assert.equal(s.coins, 30 + sum);
+  assert.equal(Q().current(s).def.id, 'serve3');
+  assert.deepEqual(log.map((e) => [e.p.n, e.p.reward]), [[3, sum]]);
+  assert.deepEqual(Q().claimAll(s), { n: 0, coins: 0 }, '没有做完的就不领');
+  assert.equal(log.length, 1);
+});
+
 test('进度显示不超过目标', () => {
   const s = fresh();
   s.quest.index = 1;
@@ -179,7 +194,7 @@ test('叉鱼的任务：手上的叉子叉不住，先指着去升渔具台、�
   assert.equal(G.Sim.guide().obj.id, 'workshop');
   s.buildings.workshop = 2;
   assert.equal(at('bream'), '');
-  s.buildings.restaurant = 3;
+  s.buildings.restaurant = 3; s.coins = 0;                  // 钱花光了，见识不来插队
   assert.equal(at('tuna'), 'pier', '远海先要码头 2 级');
   s.buildings.pier = 2;
   assert.equal(at('tuna'), 'workshop');

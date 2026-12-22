@@ -7,7 +7,7 @@
   const SPEED = 26;                // 一秒出几个字
   const GUARD = 160;               // 连着两下点得太近，第二下不算（毫秒）
   const VEIL = 0.5;                // 每换一幅，从黑里亮起来要多久（秒）
-  const CUES = { sail: [0.3, 'oar'], door: [1, 'lit'], ferry: [0.3, 'oar'] };      // 画到第几秒，该出个声
+  const CUES = { sail: [0.3, 'oar'], door: [1, 'lit'], ferry: [0.3, 'oar'], ride: [0.1, 'cart'] };      // 画到第几秒，该出个声
   let layer = null;
   let cur = null;                  // 正在放的：{ id, lines, i 第几句, stops, view 给 scenery 的参数, shown 出了几个字, done, … }
   let back = null;                 // 标题页的背景：{ canvas, g, view }
@@ -47,7 +47,13 @@
       who: node.querySelector('b'), p: node.querySelector('p'), more: node.querySelector('.next'),
       view: { s, stops: [...new Set(lines.map((l) => l.hope).filter(Boolean))] },
     };
-    node.addEventListener('click', (e) => { if (e.target.closest('[data-a=skip]')) finish(); else step(); });
+    // 动作键一按下就开演，同一下的 click 会落在刚铺满的画面上：手指重新按过才算数
+    let pressed = false;
+    node.addEventListener('pointerdown', () => { pressed = true; }, true);
+    node.addEventListener('click', (e) => {
+      if (e.isTrusted && e.detail > 0 && !pressed) return;
+      if (e.target.closest('[data-a=skip]')) finish(); else step();
+    });
     layer.appendChild(node);
     G.Sim.paused = true;
     G.bus.emit('scene:start', { id });
@@ -58,7 +64,7 @@
     const l = cur.lines[i], v = cur.view;
     if (l.pic !== v.pic) Object.assign(v, { pic: l.pic, t: 0, i: -1, mem: {} });
     cur.i = i; cur.text = l.text; cur.shown = 0;
-    v.i++; v.lt = 0; v.who = l.who; v.hope = l.hope || v.hope;
+    v.i++; v.lt = 0; v.l = l; v.who = l.who; v.hope = l.hope || v.hope;
     cur.who.textContent = l.who;
     cur.who.className = { [G.Story.HER]: 'her', [G.Story.HIM]: 'him' }[l.who] || '';
     cur.node.classList.toggle('told', !l.who);          // 旁白：没有名字，字居中
@@ -125,6 +131,8 @@
       const n = Math.min(cur.text.length, Math.floor((cur.view.lt + dt) * SPEED));
       if (n > cur.shown) write(n);
       paint(cur, dt);
+      const { hold } = cur.lines[cur.i];
+      if (hold && cur.view.lt > hold) { if (cur.i + 1 < cur.lines.length) line(cur.i + 1); else finish(); }      // 赶路的那几句不用点，到时候自己往下走
       return true;
     }
     if (!back) return false;

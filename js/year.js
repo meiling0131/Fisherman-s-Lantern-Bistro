@@ -20,13 +20,14 @@
   Y.MARKUP = 0.1;                  // 用它做的菜卖贵几成
 
   // 一年里第几天过什么节。only 是只有第几年才有。带来的变化：
-  //   crowd 客人多几倍 | tip 小费几倍 | glow 渔火攒得快几倍 | like(菜谱) 客人偏爱什么 | run 多来一趟鱼汛 | pair 成双来 | clear 一定放晴
+  //   crowd 客人多几倍 | tip 小费几倍 | glow 渔火攒得快几倍 | like(菜谱) 客人偏爱什么 | run 多来一趟鱼汛 | pair 成双来 | wild 地上的时令料多一倍 | clear 一定放晴
   const FESTS = {
     6: { id: 'solstice', name: '冬至', desc: '都想喝口热汤', like: (r) => r.style === 'stew' },
     8: { id: 'eve', name: '除夕', desc: '来吃年夜饭，客人多三成', crowd: 1.3 },
     9: { id: 'newyear', name: '新年', desc: '拜年的客人，小费多一倍', tip: 2 },
     10: { id: 'lantern', name: '元宵', desc: '满街赏灯，渔火攒得快一倍', glow: 2, clear: true },
     11: { id: 'exam', name: '会试', only: 1, desc: '街坊都点鲤鱼，替他讨彩头', like: (r) => !!r.needs.carp },
+    13: { id: 'qingming', name: '清明', desc: '踏青去，地上的艾草多一倍', wild: true },
     14: { id: 'list', name: '放榜', only: 1, desc: '街坊来道喜，客人多三成', crowd: 1.3 },
     17: { id: 'dragon', name: '端午', desc: '一早多来一趟鱼汛', run: true },
     21: { id: 'seven', name: '七夕', desc: '客人成双成对地来', pair: true },
@@ -78,6 +79,10 @@
   Y.glow = (s) => today(s, 'glow', 1);
   Y.run = (s) => today(s, 'run', false);
   Y.pair = (s) => today(s, 'pair', false);
+  /** 眼下做不做得了这个节的菜：节前两天到节后一天。 */
+  Y.near = (s, id) => [-1, 0, 1, 2].some((k) => { const f = Y.fest(s, s.day + k); return !!f && f.id === id; });
+  /** 这道菜眼下应不应景：当季的时令菜，正赶上的节日菜。平常的菜返回 false。 */
+  Y.timely = (s, id) => { const r = G.RECIPES[id]; return r.season ? r.season === Y.season(s) : r.fest ? Y.near(s, r.fest) : false; };
   /** 这道菜是不是今天大家都想吃的。 */
-  Y.liked = (s, id) => { const like = today(s, 'like', null); return !!like && like(G.RECIPES[id]); };
+  Y.liked = (s, id) => { const like = today(s, 'like', null); return Y.timely(s, id) || (!!like && like(G.RECIPES[id])); };
 })(globalThis.G = globalThis.G || {});

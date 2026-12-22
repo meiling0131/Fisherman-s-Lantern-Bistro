@@ -45,9 +45,9 @@
     s.dishes[id] = (s.dishes[id] || 0) + 1;
     if (id === 'hodgepodge') return Object.assign({ ok: false, id, fresh: false }, hintFor(s, items));
     const r = G.RECIPES[id];
-    const fresh = !!r.hidden && !s.known[id];
+    const fresh = !!(r.hidden || r.fest || r.town) && !s.known[id];
     if (fresh) { s.known[id] = 1; G.bus.emit('recipe:found', { id }); }
-    const later = r.tier > G.stoveDef(s).tier ? `，灶台 ${r.tier} 级就能做` : '';
+    const later = r.tier > G.stoveDef(s).tier ? `，灶台 ${r.tier} 级就能做` : (r.season || r.fest) && !G.Year.timely(s, id) ? '，到了时候就能做' : '';
     return { ok: true, id, fresh, hint: '', text: fresh ? `学会了「${r.name}」${later}` : `这不就是${r.name}嘛${later}` };
   };
 })(globalThis.G = globalThis.G || {});

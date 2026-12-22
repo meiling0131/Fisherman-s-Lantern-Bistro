@@ -48,8 +48,12 @@
     const saved = !state && G.Save ? G.Save.loadLocal() : null;
 
     G.Sim.init(state || saved || G.newState());
+    G.Works.init();
+    G.Lodge.init();
+    G.Dress.init();
+    G.Trip.init();
     G.Render.init(document.getElementById('world'), document.getElementById('fx'));
-    G.Input.init(document.getElementById('stage'));
+    G.Input.init(document.getElementById('stage'), document.getElementById('hud'));
     if (G.Audio) { G.Audio.init(); G.Input.onFirstTouch = () => G.Audio.unlock(); }
     if (G.UI) G.UI.init({ hasSave: !!saved, resumed });
     if (G.Save) G.Save.init();

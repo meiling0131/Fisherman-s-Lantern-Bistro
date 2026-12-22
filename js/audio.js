@@ -208,7 +208,28 @@
     bubble: () => { tone('sine', 300, 520, 0.08, 0.13); tone('sine', 260, 440, 0.09, 0.13, 0.11); },
     wish: () => { tone('sine', D6, D6, 0.18, 0.1); tone('sine', G6, G6, 0.32, 0.08, 0.1); },
     // 木门：吱呀一声，合上时轻轻一碰
+    steps: () => { for (let i = 0; i < 4; i++) { noise(0.05, 0.2, 380 + i * 70, 1.6, i * 0.085); tone('triangle', 120 + i * 12, 90, 0.05, 0.07, i * 0.085); } },
+    ding: () => { tone('sine', 1568, 1568, 0.45, 0.09); tone('sine', 2352, 2352, 0.3, 0.03); tone('sine', 1568, 1568, 0.4, 0.07, 0.2); },
+    pour: () => { noise(0.4, 0.12, 1400, 1.2); tone('sine', 420, 760, 0.36, 0.06); },
+    sheet: () => { noise(0.18, 0.2, 1900, 0.7); noise(0.14, 0.14, 1300, 0.7, 0.16); },
     door: () => { tone('sawtooth', 190, 300, 0.16, 0.035); noise(0.05, 0.26, 420, 1.2, 0.17); tone('triangle', 130, 90, 0.08, 0.1, 0.17); },
+    // 坐车：马蹄嗒嗒，车轴吱呀，铃铛响两声；到了邻镇的一声招呼；骆驼哼哼
+    cart: () => { for (let i = 0; i < 10; i++) { const d = i * 0.21 + (i % 2 ? 0.02 : 0); noise(0.045, i % 2 ? 0.16 : 0.24, i % 2 ? 900 : 640, 2.4, d); tone('triangle', i % 2 ? 300 : 230, 140, 0.05, 0.08, d); } for (const d of [0.1, 0.94, 1.78]) { tone('sine', G6, G6, 0.22, 0.035, d); tone('sine', E6, E6, 0.2, 0.025, d + 0.1); } tone('sawtooth', 210, 250, 0.2, 0.012, 0.6); tone('sawtooth', 240, 200, 0.2, 0.012, 1.4); },
+    sandy: () => { run([E5, 698, 831, A5, 831, 698, E5], 'triangle', 0.13, 0.34, 0.12); noise(0.9, 0.05, 2600, 0.5, 0.1); },
+    snowy: () => { run([G6, E6, C6, D6, G5], 'sine', 0.16, 0.8, 0.08); noise(0.9, 0.03, 5200, 0.5, 0.1); },
+    camel: () => { tone('sawtooth', 130, 92, 0.5, 0.06); noise(0.5, 0.12, 260, 1.2); },
+    warm: () => { noise(0.8, 0.1, 900, 0.6); run([C5, E5, G5], 'sine', 0.16, 0.7, 0.1); },
+    // 过节：大鼓、烟花升空、炸开、拆红包；捡起时令料
+    drum: () => { tone('sine', 150, 62, 0.26, 0.34); noise(0.07, 0.3, 210, 1.1); },
+    whistle: () => { tone('sine', 640, 1900, 0.8, 0.05); noise(0.5, 0.06, 3200, 0.8); },
+    boom: (m) => { noise(0.5, 0.42, 150, 0.6); tone('sine', 96, 44, 0.4, 0.24); for (let i = 0; i < 3 + (m || 0) * 4; i++) noise(0.05, 0.12, 3600 + i * 260, 1.4, 0.16 + i * 0.06); },
+    paper: () => { noise(0.11, 0.24, 2700, 0.9); noise(0.08, 0.18, 1800, 0.9, 0.08); tone('triangle', E6, G6, 0.12, 0.08, 0.14); },
+    pluck: () => { noise(0.08, 0.2, 1700, 1.1); tone('triangle', A5, C6, 0.07, 0.11, 0.04); tone('triangle', E6, E6, 0.1, 0.08, 0.11); },
+    // 大集：纸网破了；开戏的锣鼓点；观海轮吱呀一声转起来；裁布
+    tear: () => { noise(0.12, 0.3, 2900, 0.8); noise(0.1, 0.2, 1500, 1, 0.07); tone('triangle', 420, 200, 0.16, 0.08, 0.05); },
+    curtain: () => { for (const [i, d] of [0, 0.2, 0.4, 0.5, 0.6, 0.8].entries()) { tone('sine', 150, 70, 0.16, 0.24, d); noise(0.05, 0.2, 260, 1.2, d); if (i % 2) { tone('sine', 392, 376, 0.5, 0.08, d); noise(0.2, 0.05, 4200, 0.8, d); } } },
+    wheel: () => { tone('sawtooth', 120, 170, 0.5, 0.03); tone('sawtooth', 170, 130, 0.5, 0.03, 0.5); run([C5, E5, G5, C6], 'sine', 0.22, 0.8, 0.09); },
+    snip: () => { for (let i = 0; i < 3; i++) { noise(0.03, 0.22, 4200, 2, i * 0.13); noise(0.03, 0.2, 3300, 2, i * 0.13 + 0.05); } run([G5, C6, E6], 'triangle', 0.08, 0.26, 0.11); },
     // 说一句话：她高，他低，老周更低；点上一盏灯
     say: (f) => tone('triangle', f, f * 1.12, 0.08, 0.1),
     lit: () => { noise(0.18, 0.08, 4200, 0.8); run([G5, C6, E6], 'sine', 0.12, 0.7, 0.12); },
@@ -241,7 +262,7 @@
   }
 
   A.init = () => {
-    const bus = G.bus, play = A.play;
+    const bus = { on: G.Town.hear }, play = A.play;                 // 人在镇上时，家里的动静听不见
     // 任何一次触碰都顺手把音频叫醒（切到后台再回来时，iOS 会把它停掉）
     const wake = () => { if (!ctx || ctx.state !== 'running') A.unlock(); };
     for (const evt of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(evt, wake, { capture: true, passive: true });
@@ -265,8 +286,8 @@
     bus.on('garden:harvest', () => play('pop'));
     bus.on('shop:buy', () => play('buy'));
     bus.on('build:start', () => play('hammer'));
-    bus.on('build:done', () => play('fanfare'));
-    bus.on('quest:done', () => play('chime'));
+    G.bus.on('build:done', () => play('fanfare'));
+    G.bus.on('quest:done', () => play('chime'));
     bus.on('quest:claimed', () => play('reward'));
     bus.on('resident:new', () => play('chime'));
     bus.on('resident:job', () => play('pop'));
@@ -285,6 +306,14 @@
     bus.on('glow:on', () => play('glowOn'));
     bus.on('glow:off', () => play('glowOff'));
     bus.on('trap:haul', () => play('haul'));
+    bus.on('auto:collect', () => play('haul'));
+    bus.on('resident:haul', (e) => { if (G.Render.sees(e.x, e.y)) play('haul', 0.35); });
+    bus.on('resident:train', () => play('reward'));
+    bus.on('floor', () => play('steps'));
+    bus.on('inn:ask', () => { if (!G.Residents.count(G.state, 'page')) play('ding', 0.8); });
+    bus.on('inn:give', (e) => { play(e.kind === 'water' ? 'pour' : 'order'); if (e.coins) play('coin'); });
+    bus.on('inn:tidy', () => play('sheet'));
+    bus.on('inn:pay', () => play('coin', 0.8));
     bus.on('pot:new', () => play('potIn'));
     bus.on('pot:start', () => play('bubble', 0.5 * at(G.map.restaurant.stoveStand.x * G.TILE, G.map.restaurant.stoveStand.y * G.TILE)));
     bus.on('pot:done', () => play('cooked', 0.6 * at(G.map.restaurant.stoveStand.x * G.TILE, G.map.restaurant.stoveStand.y * G.TILE)));
@@ -311,6 +340,9 @@
     bus.on('perk:chosen', () => play('reward'));
     bus.on('card:chosen', () => play('reward'));
     bus.on('lab:test', (e) => play(e.fresh ? 'found' : e.ok ? 'good' : 'bubble'));
+    bus.on('flavor:trial', (e) => play(e.goal ? 'reward' : e.star === 3 ? 'perfect' : e.fresh ? 'found' : e.star ? 'good' : 'bubble'));
+    bus.on('flavor:ate', (e) => { if (e.star === 3) play('chime', 0.7 * at(e.customer.actor.x, e.customer.actor.y)); });
+    bus.on('branch:open', () => play('reward'));
     bus.on('wish:new', () => play('wish'));
     bus.on('customer:want', (e) => play('order', at(e.customer.actor.x, e.customer.actor.y)));
     bus.on('customer:swap', (e) => play('pop', 0.6 * at(e.customer.actor.x, e.customer.actor.y)));
@@ -321,14 +353,57 @@
     bus.on('book:short', () => play('warn', 0.8));
     bus.on('book:done', () => play('reward'));
     bus.on('home:wake', () => play('morning'));
+    // 过节
+    bus.on('fair:hit', (e) => play('hit' + e.mark));
+    bus.on('fair:drum', () => play('drum'));
+    bus.on('fair:launch', () => play('whistle'));
+    bus.on('fair:boom', (e) => { play('boom', 0.8, e.mark); buzz(20); });
+    bus.on('fair:open', () => play('paper'));
+    bus.on('fest:done', (e) => play(e.id === 'newyear' ? 'reward' : ['good', 'chime', 'perfect'][e.grade]));
+    bus.on('fest:firework', (e) => { play('whistle', 0.8); setTimeout(() => play('boom', 1, e.mark), 950); });
+    bus.on('forage:pick', () => play('pluck'));
+    // 大集和游艺（看人示范的那一把不出声）
+    const own = (evt, fn) => bus.on(evt, (e) => { if (!G.PlayUI.demo) fn(e || {}); });
+    own('play:throw', () => play('throw'));
+    own('play:land', (e) => { play(e.v ? (e.v > 3 ? 'hit2' : 'hit1') : 'thud'); if (e.v) buzz(15); });
+    own('play:dip', () => play('splash', 0.5));
+    own('play:scoop', (e) => play(e.got.length ? 'catch' : 'splash', 0.7));
+    own('play:tear', () => { play('tear'); buzz(25); });
+    own('play:go', () => play('whistle', 0.7));
+    own('play:swap', () => play('tap'));
+    own('play:bump', () => { play('hit0'); buzz(40); });
+    own('play:boost', () => play('pop'));
+    bus.on('play:done', (e) => play(e.score >= 8 ? 'perfect' : e.score ? 'good' : 'chime'));
+    bus.on('bazaar:sell', () => play('coin'));
+    bus.on('bazaar:buy', () => play('buy'));
+    bus.on('bazaar:guest', () => play('hello'));
+    bus.on('bazaar:raise', () => play('say', 1, 330));
+    bus.on('bazaar:gone', () => play('grumble'));
+    bus.on('bazaar:deal', (e) => { play('coin'); if (e.good) setTimeout(() => play('chime'), 180); });
+    bus.on('bazaar:fame', () => setTimeout(() => play('fanfare'), 500));
+    bus.on('bazaar:redeem', () => play('reward'));
+    bus.on('bazaar:dress', () => play('snip'));
+    bus.on('bazaar:wear', () => play('sheet', 0.6));
+    bus.on('bazaar:gong', () => play('curtain'));
+    bus.on('bazaar:line', (e) => play('say', 1, e.who ? 330 : 494));
+    bus.on('bazaar:show', () => play('fanfare', 0.8));
+    bus.on('bazaar:turn', () => play('wheel'));
+    bus.on('bazaar:ride', () => play('chime'));
+    // 邻镇
+    bus.on('town:arrive', (e) => setTimeout(() => play(e.id === 'sand' ? 'sandy' : 'snowy'), 3000));      // 等路上那几秒放完
+    bus.on('town:hello', () => play('hello', 0.7));
+    bus.on('town:heard', (e) => play(e.n === 5 ? 'found' : 'wish'));
+    bus.on('town:buy', () => play('buy'));
+    bus.on('town:pet', () => play('camel'));
+    bus.on('town:soak', () => play('warm'));
     // 一年的故事
     const PITCH = { [G.Story.HER]: 620, [G.Story.HIM]: 370, 老周: 240 };
-    bus.on('scene:start', (e) => A.tune(e.id === 'prologue' ? 'away' : 'home'));
+    bus.on('scene:start', (e) => { if (e.id !== 'ride') A.tune(e.id === 'prologue' ? 'away' : 'home'); });
     bus.on('scene:end', () => setTimeout(() => { if (!G.Scenes.on() && !G.Tale.night) A.tune(''); }, 150));      // 接着还有一幕、或者他正等着汤，曲子就不停
     bus.on('scene:line', (e) => { if (PITCH[e.who]) play('say', 1, PITCH[e.who]); });
     bus.on('scene:cue', (e) => play(e.name, 0.8));
     bus.on('tale:hello', () => play('wish'));
-    bus.on('tale:hope', () => { play('glowFull'); setTimeout(() => play('reward'), 500); });
+    G.bus.on('tale:hope', () => { play('glowFull'); setTimeout(() => play('reward'), 500); });
     bus.on('tale:boat', () => { play('oar'); setTimeout(() => play('rush'), 900); });
     bus.on('tale:fish', () => play('haul'));
     bus.on('tale:home', () => play('fanfare'));

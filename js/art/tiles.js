@@ -8,8 +8,8 @@
   const TILE = G.TILE;
 
   // 像素级地形分类
-  const GRASS = 0, DIRT = 1, SAND = 2, SHALLOW = 3, DEEP = 4, FLOOR = 5, MAT = 6, FAR = 7;
-  const isWater = (c) => c === SHALLOW || c === DEEP || c === FAR;
+  const GRASS = 0, DIRT = 1, SAND = 2, SHALLOW = 3, DEEP = 4, FLOOR = 5, MAT = 6, FAR = 7, ICE = 8, HOT = 9;      // 后两样在云顶镇：冻住的湖面、温泉
+  const isWater = (c) => c === SHALLOW || c === DEEP || c === FAR || c === HOT;
 
   const rgbs = (list) => list.map(C.hex2rgb);
   const P = {
@@ -34,13 +34,25 @@
       dirt: ['#eee6dc', '#dccfc0', '#c4b19c', '#9f8a78'], sand: ['#f6f1e2', '#ebe2cc', '#d8cbb0', '#bfae92'], pebble: '#9c8f86',
       shallow: ['#a4dde6', '#80c4d6', '#62a9c6'],
     },
+    // 邻镇：月牙镇的沙丘（wave 是风吹出来的波纹，bank 是泉边的一圈青草）、云顶镇的雪地
+    desert: {
+      grass: ['#f7dc9c', '#eecb84', '#e0b56c', '#c08c4c'], wave: '#d9ab62', tuft: '#c9974e', flowers: ['#b98a4a', '#cfa25a', '#b98a4a', '#e8c987'], more: 0.93,
+      dirt: ['#e6cfa6', '#d9bc8c', '#c0986a', '#96704a'], pebble: '#a8855c', bank: ['#a5c95a', '#86b148', '#5f8f3a'],
+      shallow: ['#a2efe4', '#6fd8d2', '#46bcc4'], deep: ['#2fa3b6', '#2189a2', '#1a6f8a'],
+    },
+    alpine: {
+      grass: ['#ffffff', '#f1f6fb', '#dfe9f3', '#b4c6da'], tuft: '#c2d2e0', flowers: ['#ffffff', '#cddcea', '#ffffff', '#e2ecf5'], more: 0.9,
+      dirt: ['#dcd9dc', '#c9c4ca', '#aba4ae', '#857d8c'], pebble: '#8f8897',
+      shallow: ['#7fc6dc', '#56a7c8', '#3f8ab2'], deep: ['#2f77a4', '#24628f', '#1b4f7a'],
+    },
   };
-  const NONE = Object.assign({ more: 0.9 }, P);
+  const NONE = Object.assign({ more: 0.9, wave: null, bank: null, ice: rgbs(['#ffffff', '#d3ecf7', '#b4dcee', '#86b9d6']), hot: rgbs(['#d8f7ee', '#a6e2dc', '#7fcac8']) }, P);
   const palette = (look) => {
     const out = Object.assign({}, NONE), q = LOOKS[look] || {};
     for (const k of Object.keys(q)) out[k] = Array.isArray(q[k]) ? rgbs(q[k]) : typeof q[k] === 'string' ? C.hex2rgb(q[k]) : q[k];
     return out;
   };
+  const mixed = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const dim = (c, t) => [c[0] + (58 - c[0]) * t, c[1] + (36 - c[1]) * t, c[2] + (52 - c[2]) * t];
 
   function vnoise(x, y, cell, salt) {
@@ -80,6 +92,7 @@
           if (t === T.FLOOR || (stage === 'A' && inRest(wx, wy))) t = t0;
           c = t;
           if (c === DEEP && y + dy >= 38 * TILE - 3) c = FAR;
+          if (map.town) { const i = wy * map.w + wx; if (map.slick[i]) c = ICE; else if (map.hot[i]) c = HOT; }
         }
         cls[y * W + x] = c;
       }
@@ -87,6 +100,8 @@
     const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 255 : cls[y * W + x]);
     const near = (x, y, r, test) => test(at(x - r, y)) || test(at(x + r, y)) || test(at(x, y - r)) || test(at(x, y + r));
     const isLand = (c) => c !== 255 && !isWater(c);
+    /** 泉水边上长草的那一圈，宽宽窄窄。 */
+    const green = (x, y) => { const r = 3 + Math.floor(vnoise(x, y, 11, 19) * 11); for (let q = 2; q <= r; q += 2) if (near(x, y, q, isWater)) return true; return false; };
 
     // ---- 2. 陆地颜色（各帧共用）----
     const base = new Uint8ClampedArray(W * H * 4);
@@ -104,8 +119,13 @@
         if (c === GRASS) {
           const n = vnoise(x, y, 26, 7);
           col = n > 0.64 ? P.grass[0] : n < 0.3 ? P.grass[2] : P.grass[1];
+          if (P.wave) {                                              // 沙纹：一道道弯着的浅沟
+            const u = y + 5 * Math.sin(x / 17 + y / 46) + vnoise(x, y, 30, 13) * 15, k = ((u % 9) + 9) % 9;
+            if (k < 1) col = P.wave; else if (k < 2) col = P.grass[0];
+          }
           if (h < 0.03) col = P.grass[2]; else if (h > 0.98) col = P.grass[0];
-          if (near(x, y, 1, isWater)) col = dim(P.grass[3], 0.25);
+          if (P.bank && green(x, y)) col = P.bank[h < 0.22 ? 2 : h < 0.62 ? 1 : 0];
+          if (near(x, y, 1, isWater)) col = P.bank ? P.bank[2] : dim(P.grass[3], 0.25);
           else if (near(x, y, 2, isWater)) col = P.grass[3];
         } else if (c === DIRT) {
           const n = vnoise(x, y, 18, 23);
@@ -120,6 +140,13 @@
           if (near(x, y, 1, isWater)) col = P.sand[3];
           else if (near(x, y, 3, isWater) || near(x, y, 2, isWater)) col = P.sand[2];
           else if (near(x, y, 1, (q) => q === GRASS)) col = P.sand[2];
+        } else if (c === ICE) {
+          const n = vnoise(x, y, 21, 31), u = x + y + Math.floor(vnoise(x, y, 26, 5) * 22);
+          col = n > 0.66 ? mixed(P.ice[0], P.ice[1], 0.4) : n < 0.36 ? P.ice[2] : P.ice[1];
+          if (((u % 41) + 41) % 41 < 2 && n > 0.4) col = P.ice[0];                                     // 斜着的反光
+          if (Math.abs(vnoise(x, y, 17, 88) - 0.5) < 0.013) col = P.ice[3];                              // 冰裂
+          if (near(x, y, 1, isWater)) col = P.ice[3]; else if (near(x, y, 2, isWater) || near(x, y, 3, isWater)) col = P.ice[0];
+          else if (near(x, y, 1, (q) => q === GRASS)) col = P.grass[3]; else if (near(x, y, 2, (q) => q === GRASS)) col = P.ice[2];
         } else if (c === MAT) {
           // 露天小摊：夯实的浅色泥地，边上压一圈小石子
           const ry = y - rest.oy * TILE, rx = x - rest.ox * TILE;
@@ -184,7 +211,7 @@
         for (let x = 0; x < W; x++) {
           const c = cls[y * W + x];
           if (!isWater(c)) continue;
-          const pal = c === SHALLOW ? P.shallow : c === DEEP ? P.deep : P.far;
+          const pal = c === SHALLOW ? P.shallow : c === DEEP ? P.deep : c === HOT ? P.hot : P.far;
           let col = pal[1];
           if (c === SHALLOW && near(x, y, 2, (q) => q === DEEP)) col = P.mid;
           else if (c === DEEP && near(x, y, 2, (q) => q === SHALLOW)) col = pal[0];
@@ -207,6 +234,7 @@
       }
       const cv = Px.make(W, H);
       cv.getContext('2d').putImageData(new ImageData(buf, W, H), 0, 0);
+      if (map.town) cv.getContext('2d').drawImage(G.TownArt.backdrop(map.town), 0, 0);
       frames.push(cv);
     }
 

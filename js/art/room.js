@@ -94,6 +94,7 @@
 
   // ---------- 床 ----------
   /** 主角枕在枕头上的脑袋。awake 是睁着眼。 */
+  Rm.head = head;
   function head(look, awake) {
     const b = Px.brush(16, 17), skin = PAL.skin[look.skin];
     b.g.drawImage(S.char(look).down[0], 0, 0, 16, 17, 0, 0, 16, 17);
@@ -124,10 +125,11 @@
 
   // ---------- 墙上挂的 ----------
   const DIGITS = ['75557', '26227', '71747', '71717', '55711', '74717', '74757', '71222', '75757', '75717'];
-  /** 三乘五的小数字，一行一个八进制数。 */
+  /** 三乘五的小数字和加号，一行一个八进制数。 */
+  Rm.digits = digits;
   function digits(b, text, x, y, col) {
     for (const ch of text) {
-      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if ((DIGITS[+ch][r] >> (2 - c)) & 1) b.p(x + c, y + r, col);
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (((ch === '+' ? '02720' : DIGITS[+ch])[r] >> (2 - c)) & 1) b.p(x + c, y + r, col);
       x += 4;
     }
   }

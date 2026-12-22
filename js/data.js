@@ -17,12 +17,34 @@
     squid: { name: '鱿鱼', kind: 'fish' },
     tuna: { name: '金枪鱼', kind: 'fish' },
     lobster: { name: '龙虾', kind: 'fish' },
+    // 邻镇水里的鱼，见 town.js
+    loach: { name: '银鳅', kind: 'fish' },
+    char: { name: '雪鳟', kind: 'fish' },
     veg: { name: '蔬菜', kind: 'side' },
     rice: { name: '大米', kind: 'side' },
     spice: { name: '香料', kind: 'side' },
+    // 时令料：地上长的，走过去就捡，见 forage.js
+    osmanthus: { name: '桂花', kind: 'side' },
+    bamboo: { name: '冬笋', kind: 'side' },
+    mugwort: { name: '艾草', kind: 'side' },
+    leaf: { name: '荷叶', kind: 'side' },
+    flour: { name: '面粉', kind: 'side' },
+    sugar: { name: '糖', kind: 'side' },
+    // 邻镇市集上的料
+    cumin: { name: '孜然', kind: 'side' },
+    chili: { name: '辣椒', kind: 'side' },
+    butter: { name: '酥油', kind: 'side' },
+    berry: { name: '沙棘', kind: 'side' },
+    // 改良菜用的，见 flavor.js
+    soy: { name: '酱油', kind: 'side' },
+    vinegar: { name: '陈醋', kind: 'side' },
   };
 
+  // ---- 五种味道：各地人的口味、改良菜都按这五样算，一样 0–3 ----
+  G.TASTES = { salt: '咸', sweet: '甜', sour: '酸', hot: '辣', aroma: '香' };
+
   // ---- 鱼：速度单位 格/秒，警觉半径单位 格，len 是精灵长度（像素），cm 是常见个头（厘米） ----
+  // town 的鱼只在那个镇子的水里有
   G.FISH = {
     crucian: { name: '小鲫鱼', zones: ['river_shallow'], tier: 0, hand: 0.85, cruise: 0.8, flee: 2.6, alert: 1.4, from: 6, to: 24, count: 6, len: 9, cm: 14 },
     shrimp: { name: '溪虾', zones: ['river_shallow'], tier: 0, hand: 0.9, cruise: 0.5, flee: 2.0, alert: 1.3, from: 6, to: 24, count: 5, len: 7, cm: 8 },
@@ -37,6 +59,8 @@
     squid: { name: '鱿鱼', zones: ['sea_deep'], tier: 2, hand: 0, cruise: 1.0, flee: 3.8, alert: 2.2, from: 18, to: 24, count: 3, len: 11, cm: 28 },
     tuna: { name: '金枪鱼', zones: ['sea_far'], tier: 3, hand: 0, cruise: 2.2, flee: 4.6, alert: 3.2, from: 6, to: 24, count: 2, len: 15, cm: 110 },
     lobster: { name: '龙虾', zones: ['sea_far'], tier: 3, hand: 0, cruise: 0.4, flee: 1.8, alert: 1.6, from: 6, to: 24, count: 2, len: 11, cm: 34 },
+    loach: { name: '银鳅', zones: ['oasis'], tier: 1, hand: 0, cruise: 0.9, flee: 2.6, alert: 1.8, from: 6, to: 24, count: 7, len: 10, cm: 18, town: 'sand' },
+    char: { name: '雪鳟', zones: ['ice'], tier: 1, hand: 0, cruise: 1.1, flee: 2.8, alert: 1.8, from: 6, to: 24, count: 5, len: 12, cm: 40, town: 'snow' },
   };
 
   // ---- 渔具：下标 = 渔具台等级。range 单位 格，hitR 单位 像素 ----
@@ -68,6 +92,9 @@
   // heat 翻面：看准火候点；toss 颠勺：跟着拍子点；stew 看火：按住加火、松手降温
   // hidden 的菜要在「试菜」里试出来，或者由熟客教会
   // serves 是一份料出几份菜，不写就是 1：大锅菜便宜，但一锅能喂饱好几桌
+  // season 的菜只在那一季做；fest 的菜要在节庆台上学会（或者自己试出来），只在节前两天到节后一天做。
+  // 这两种都跟着灶台长价（SEASONAL），到了后头也还值得做
+  // town 的菜是邻镇的当地菜：在镇上学会了才有
   G.RECIPES = {
     grilled_fish: { name: '烤小鱼', tier: 1, needs: { crucian: 1 }, time: 6, price: 16, style: 'heat' },
     salt_shrimp: { name: '盐焗溪虾', tier: 1, needs: { shrimp: 2 }, time: 6, price: 22, style: 'toss' },
@@ -99,17 +126,39 @@
     squid_rice: { name: '墨汁鱿鱼饭', tier: 4, needs: { squid: 1, rice: 1 }, time: 12, price: 120, style: 'toss', hidden: true },
     lobster_congee: { name: '龙虾粥', tier: 5, needs: { lobster: 1, rice: 2 }, time: 16, price: 250, style: 'stew', hidden: true },
 
+    osmanthus_cake: { name: '桂花糕', tier: 1, needs: { osmanthus: 1, rice: 1 }, time: 8, price: 34, style: 'stew', season: 'autumn' },
+    osmanthus_crab: { name: '桂花蒸蟹', tier: 2, needs: { crab: 1, osmanthus: 1 }, time: 9, price: 52, style: 'toss', season: 'autumn' },
+    bamboo_carp: { name: '冬笋鱼片', tier: 2, needs: { carp: 1, bamboo: 1 }, time: 10, price: 56, style: 'heat', season: 'winter' },
+    winter_pot: { name: '暖锅', tier: 2, needs: { shrimp: 2, bamboo: 1, spice: 1 }, time: 12, price: 66, style: 'stew', season: 'winter' },
+    qingtuan: { name: '青团', tier: 1, needs: { mugwort: 1, rice: 1 }, time: 8, price: 36, style: 'stew', season: 'spring' },
+    mugwort_clam: { name: '艾香煎蛤', tier: 2, needs: { clam: 2, mugwort: 1 }, time: 9, price: 52, style: 'heat', season: 'spring' },
+    leaf_carp: { name: '荷叶蒸鲤', tier: 2, needs: { carp: 1, leaf: 1 }, time: 11, price: 58, style: 'stew', season: 'summer' },
+    leaf_rice: { name: '荷香虾仁饭', tier: 2, needs: { shrimp: 2, leaf: 1, rice: 1 }, time: 10, price: 56, style: 'toss', season: 'summer' },
+
+    dumplings: { name: '冬至饺子', tier: 1, needs: { shrimp: 1, veg: 1, flour: 1 }, time: 9, price: 46, style: 'stew', fest: 'solstice' },
+    new_year_carp: { name: '年年有余', tier: 2, needs: { carp: 1, veg: 1, spice: 1 }, time: 12, price: 72, style: 'heat', fest: 'eve' },
+    tangyuan: { name: '元宵汤圆', tier: 1, needs: { rice: 1, sugar: 1 }, time: 8, price: 38, style: 'stew', fest: 'lantern' },
+    zongzi: { name: '端午粽子', tier: 1, needs: { rice: 2, leaf: 1 }, time: 10, price: 46, style: 'stew', fest: 'dragon' },
+    qiaoguo: { name: '七夕巧果', tier: 1, needs: { flour: 1, sugar: 1 }, time: 7, price: 36, style: 'heat', fest: 'seven' },
+    mooncake: { name: '中秋月饼', tier: 2, needs: { flour: 1, sugar: 1, osmanthus: 1 }, time: 10, price: 60, style: 'heat', fest: 'moon' },
+
+    cumin_loach: { name: '孜然烤鳅', tier: 3, needs: { loach: 1, cumin: 1 }, time: 10, price: 120, style: 'heat', town: 'sand' },
+    butter_char: { name: '酥油煎雪鳟', tier: 4, needs: { char: 1, butter: 1 }, time: 12, price: 180, style: 'heat', town: 'snow' },
+    chili_loach: { name: '红油银鳅锅', tier: 4, needs: { loach: 1, chili: 1, veg: 1 }, time: 14, price: 210, style: 'stew', town: 'sand' },
+    berry_char: { name: '沙棘雪鳟煲', tier: 5, needs: { char: 1, berry: 1, rice: 1 }, time: 15, price: 290, style: 'stew', town: 'snow' },
+
     // 试菜失败的产物：能端出去卖，但不在菜谱里
     hodgepodge: { name: '神秘大杂烩', tier: 1, needs: {}, time: 0, price: 12, odd: true },
   };
   G.DISH_ORDER = Object.keys(G.RECIPES);                               // 出餐台上可能有的菜
   G.RECIPE_ORDER = G.DISH_ORDER.filter((id) => !G.RECIPES[id].odd);    // 做得出来的菜
+  G.SEASONAL = [1, 1, 1, 1.5, 1.9, 2.4];      // 时令菜、节日菜卖几倍价，下标是灶台等级
   /** 一份料出几份菜。 */
   G.serves = (id) => G.RECIPES[id].serves || 1;
 
   // ---- 货郎 ----
-  G.SHOP = { veg: 5, rice: 6, spice: 8, wood: 4, stone: 6 };
-  G.SHOP_ORDER = ['veg', 'rice', 'spice', 'wood', 'stone'];
+  G.SHOP = { veg: 5, rice: 6, spice: 8, osmanthus: 10, bamboo: 10, mugwort: 10, leaf: 10, flour: 7, sugar: 7, cumin: 18, chili: 15, butter: 21, berry: 15, soy: 8, vinegar: 8, wood: 4, stone: 6 };      // 邻镇的料比当地贵一半
+  G.SHOP_ORDER = Object.keys(G.SHOP);          // 今天摆出来的是其中几样，见 G.Building.shopList
   G.shopLimit = (restaurantLevel) => 40 + 20 * (restaurantLevel - 1);   // 木头、石头每天各限量
 
   // ---- 建筑：levels[n] 是升到 n 级的花费 ----
@@ -143,9 +192,9 @@
       yield: [0, 4, 8, 14],
     },
     storage: {
-      name: '仓库', max: 3, start: 0,
-      levels: [null, cost(300, 20, 10, 1), cost(1600, 40, 35, 2), cost(5000, 70, 80, 3)],
-      cap: [30, 50, 90, 160],
+      name: '仓库', max: 5, start: 0,
+      levels: [null, cost(300, 20, 10, 1), cost(1600, 40, 35, 2), cost(5000, 70, 80, 3), cost(15000, 160, 80, 4), cost(40000, 260, 160, 6)],
+      cap: [30, 50, 90, 160, 250, 400],
     },
     pier: {
       name: '码头', max: 3, start: 0, reqRestaurant: 2,
@@ -153,17 +202,82 @@
       reach: [0, 35, 38, 38],     // 码头伸到的 y
       crowd: [1, 1, 1, 1.3],      // 旅客倍率
     },
+    // ---- 自动的：鱼笼多几只、渔机自己捞、运输线自己送，见 trap.js、auto.js ----
+    traps: {
+      name: '鱼笼', max: 4, start: 0,
+      levels: [null, cost(300, 15, 0, 1), cost(900, 30, 0, 2), cost(2500, 50, 10, 2), cost(6000, 80, 20, 3)],
+    },
+    // rate 每游戏小时出几件，cap 箱子装几件，gets 每升一级多出什么
+    wheel: {
+      name: '捞鱼水车', max: 5, start: 0, reqRestaurant: 2,
+      levels: [null, cost(1200, 40, 20, 2), cost(4000, 60, 40, 3), cost(12000, 100, 80, 4), cost(30000, 160, 140, 5), cost(70000, 240, 220, 6)],
+      rate: [0, 3, 4.5, 6, 8, 10], cap: [0, 12, 20, 30, 45, 60],
+      gets: [[], ['crucian', 'shrimp'], ['carp'], ['bass'], ['catfish'], []],
+    },
+    net: {
+      name: '起网机', max: 5, start: 0, reqRestaurant: 3, needs: { pier: 1 },
+      levels: [null, cost(3000, 60, 30, 3), cost(9000, 90, 60, 4), cost(24000, 140, 120, 5), cost(55000, 220, 200, 6), cost(110000, 320, 300, 8)],
+      rate: [0, 3, 4.5, 6, 8, 10], cap: [0, 12, 20, 30, 45, 60],
+      gets: [[], ['clam', 'crab'], ['sardine'], ['bream'], ['squid'], ['tuna']],
+    },
+    line: {
+      name: '运输线', max: 5, start: 0, reqRestaurant: 3,
+      levels: [null, cost(2500, 50, 10, 2), cost(9000, 90, 40, 3), cost(26000, 150, 120, 4), cost(60000, 220, 200, 6), cost(130000, 320, 300, 8)],
+      needsAt: { 3: { road: 1 } },
+      parts: ['', '竹水槽', '海边索道', '东山索道', '货郎专线', '曲水流觞'],
+      gives: ['', '鱼笼、水车的鱼自己进厨房', '起网机的鱼自己进仓库，菜园熟了自己收', '东山的木头、石头自己进库', '青菜、米、香料快没了自动补', '做好的菜顺着水道漂到桌边'],
+    },
+    // ---- 东山：修通了路才上得去。req 是每一级要小馆几级 ----
+    road: {
+      name: '东山路', max: 3, start: 0, reqRestaurant: 3, req: [0, 3, 4, 5],
+      levels: [null, cost(3000, 40, 0, 3), cost(12000, 80, 60, 5), cost(30000, 140, 120, 6)],
+      gives: ['', '东山的雾散了，能上山砍树采石，造伐木风车和采石吊架', '通到大漠，驿站有车去月牙镇', '通到雪岭，驿站有车去云顶镇'],
+    },
+    lumber: {
+      name: '伐木风车', max: 5, start: 0, reqRestaurant: 3, needs: { road: 1 }, unit: '根', thing: '木头',
+      levels: [null, cost(2000, 20, 40, 2), cost(7000, 30, 80, 3), cost(18000, 40, 140, 4), cost(45000, 60, 220, 5), cost(90000, 80, 320, 6)],
+      rate: [0, 6, 10, 16, 24, 36], cap: [0, 60, 100, 160, 240, 360],
+      gets: [[], ['wood'], [], [], [], []],
+    },
+    quarry: {
+      name: '采石吊架', max: 5, start: 0, reqRestaurant: 3, needs: { road: 1 }, unit: '块', thing: '石头',
+      levels: [null, cost(2000, 40, 20, 2), cost(7000, 80, 30, 3), cost(18000, 140, 40, 4), cost(45000, 220, 60, 5), cost(90000, 320, 80, 6)],
+      rate: [0, 5, 8, 13, 20, 30], cap: [0, 50, 80, 130, 200, 300],
+      gets: [[], ['stone'], [], [], [], []],
+    },
+    // ---- 小馆的二楼，见 inn.js ----
+    inn: {
+      name: '客栈', max: 5, start: 0, reqRestaurant: 4, req: [0, 4, 4, 5, 5, 6],
+      levels: [null, cost(8000, 120, 60, 4), cost(20000, 160, 120, 5), cost(48000, 220, 200, 6), cost(100000, 300, 280, 8), cost(200000, 420, 400, 10)],
+      rooms: [0, 2, 3, 4, 5, 5], price: [0, 500, 700, 1000, 1400, 2200],
+    },
+    // ---- 村口外头的海湾，见 bazaar.js ----
+    bazaar: {
+      name: '海湾大集', max: 5, start: 0, reqRestaurant: 2, req: [0, 2, 3, 4, 5, 6],
+      levels: [null, cost(1200, 30, 20, 3), cost(5000, 60, 40, 4), cost(15000, 110, 90, 5), cost(35000, 170, 140, 6), cost(80000, 240, 220, 8)],
+      gives: ['', '收货摊、鲜货摊、自家摊位，逢三赶集', '套圈、捞金鱼，玩出彩头能换摆设', '布庄卖衣裳，沙滩上赛螃蟹', '戏台，赶集的晚上唱戏', '观海轮，坐上去看海，晚上客人多两成'],
+      done: ['', '海湾大集开张了', '套圈和捞金鱼开摊了', '布庄开张，螃蟹也上了跑道', '戏台搭好了，赶集的晚上有戏看', '观海轮转起来了'],
+    },
   };
   G.HOUSE_IDS = ['house1', 'house2', 'house3', 'house4'];
-  G.BUILDING_IDS = ['restaurant', 'stove', 'workshop', 'house1', 'house2', 'house3', 'house4', 'garden', 'storage', 'pier'];
+  G.BUILDING_IDS = ['restaurant', 'stove', 'workshop', 'house1', 'house2', 'house3', 'house4', 'garden', 'storage', 'pier', 'traps', 'wheel', 'net', 'line', 'road', 'lumber', 'quarry', 'inn', 'bazaar'];
   G.buildingDef = (id) => (id.indexOf('house') === 0 ? G.BUILDINGS.house : G.BUILDINGS[id]);
   G.buildingName = (id) => {
     const i = G.HOUSE_IDS.indexOf(id);
     return i >= 0 ? `民居${'一二三四'[i]}` : G.BUILDINGS[id].name;
   };
 
-  /** 每一级带来什么，给建造面板显示。 */
-  G.buildingEffect = (id, lv) => {
+  /** 完工那一下喊什么。 */
+  G.doneText = (id, lv) => {
+    if (id === 'traps') return `又添了一只鱼笼，一共 ${lv + 1} 只`;
+    if (id === 'line') return G.BUILDINGS.line.parts[lv] + '通了';
+    if (id === 'road') return ['', '东山路修通了', '大漠路修通了', '雪岭路修通了'][lv];
+    if (id === 'bazaar') return G.BUILDINGS.bazaar.done[lv];
+    if (id === 'inn') return lv > 1 ? `客栈翻新好了，住一晚 ${G.BUILDINGS.inn.price[lv]} 金币` : '二楼客栈开张了';
+    return G.buildingName(id) + (lv > 1 ? `升到 ${lv} 级了` : '建好了');
+  };
+  /** 每一级带来什么，给建造面板显示。now 是说眼下这一级，多出来的那几种鱼就不提了。 */
+  G.buildingEffect = (id, lv, now) => {
     if (lv <= 0) return '';
     const def = G.buildingDef(id);
     if (id === 'restaurant') return `${def.tables[lv]} 张桌` + (def.bonus[lv] ? `，菜价 +${Math.round(def.bonus[lv] * 100)}%，鱼笼装 ${def.trap[lv]} 条` : '');
@@ -176,19 +290,31 @@
     if (id === 'garden') return `每天 ${def.yield[lv]} 份蔬菜`;
     if (id === 'storage') return `生鲜上限 ${def.cap[lv]}`;
     if (id === 'pier') return lv === 1 ? '可叉深海鱼' : lv === 2 ? '可叉远海鱼' : '灯塔，旅客更多';
+    if (id === 'traps') return `一共 ${lv + 1} 只，收一只就全收`;
+    if (id === 'line') return `${def.parts[lv]}：${def.gives[lv]}`;
+    if (id === 'road' || id === 'bazaar') return def.gives[lv];
+    if (id === 'inn') return `${def.rooms[lv]} 间客房，住一晚 ${def.price[lv]} 金币`;
+    if (def.unit) return `每小时 ${def.rate[lv]} ${def.unit}${def.thing}，箱子装 ${def.cap[lv]} ${def.unit}`;
+    if (def.rate) {
+      const more = now ? '' : def.gets[lv].map((it) => G.ITEMS[it].name).join('、');
+      return `每小时 ${def.rate[lv]} 条，箱子装 ${def.cap[lv]} 条` + (more ? `，能捞${more}` : '');
+    }
     return '';
   };
 
   // ---- 岗位 ----
   G.JOBS = {
-    fisher: { name: '渔夫', wage: 90, from: 8, to: 20, max: 3, desc: '8–20 点去抓鱼，鱼直接进鱼篓' },
+    fisher: { name: '渔夫', wage: 90, from: 8, to: 20, max: 3, desc: '8–20 点去抓鱼，哪样缺先抓哪样，背满一篓送回门口。渔具台级别高，抓得快' },
     chef: { name: '厨师', wage: 120, max: 1, desc: '营业时守着灶台，照单做菜，闲下来就备货' },
     waiter: { name: '服务员', wage: 90, max: 3, desc: '营业时自动上菜，先照顾最着急的' },
-    laborer: { name: '杂工', wage: 75, from: 8, to: 20, max: 3, desc: '8–20 点砍柴采石，早上收菜园' },
+    laborer: { name: '杂工', wage: 75, from: 8, to: 20, max: 3, desc: '8–20 点砍柴采石，早上收菜园。小馆级别高，干得快' },
+    page: { name: '小二', wage: 100, from: 6.5, to: 22, max: 1, needs: 'inn', desc: '早上 6 点半到晚上 10 点在二楼铺床、送热水、送热菜' },
   };
-  G.JOB_ORDER = ['fisher', 'chef', 'waiter', 'laborer'];
+  G.JOB_ORDER = ['fisher', 'chef', 'waiter', 'laborer', 'page'];
   G.FISHER_RATE = 1.2;                              // 每游戏小时带回的鱼
   G.LABORER_RATE = { wood: 2, stone: 1.5 };         // 每游戏小时
+  // 雇员的手艺：花钱练，一级一级往上。下标就是级数，cost 是练到这一级要多少金币
+  G.SKILLS = [null, { name: '学徒', cost: 0 }, { name: '熟手', cost: 600 }, { name: '好手', cost: 2000 }, { name: '老师傅', cost: 6000 }, { name: '行家', cost: 15000 }];
 
   // ---- 客人与口碑 ----
   G.CUSTOMER = {
@@ -244,5 +370,33 @@
     { id: 'sign', text: '练成一道招牌菜', hint: '同一道菜亲手掌勺，先成拿手菜，再练就是招牌。火候越准，练得越快。', goal: 1, reward: 4000, cur: (s) => Object.keys(s.craft).filter((id) => G.Craft.level(s, id) >= 3).length },
     { id: 'ship10', text: '货船满载 10 次', hint: '货船早上 8 点靠岸，17 点开走。三箱都交齐，就算一次满载。', goal: 10, reward: 6000, cur: (s) => s.boat.loads },
     { id: 'plaques7', text: '七种鱼宴的匾都挂上', hint: '每场鱼宴换一个主题，没得过匾的先轮到。点顶上的日期，看还差哪几块。', goal: 7, reward: 12000, cur: (s) => Object.keys(s.plaques).length },
+  ];
+
+  // 见识：和主线并排的一串，讲后来才有的新鲜玩意儿，做不做、先做哪件都行。
+  // when 什么时候冒出来；now 眼下做不做得了（没写就是随时能做），做不了的只列在任务面板里，不挂到屏幕上。
+  const at = (id, n) => (s) => s.buildings[id] >= n, been = (s) => G.Town.IDS.some((t) => s.towns[t].been > 0), count = (o) => Object.values(o).filter(Boolean).length;
+  G.ERRANDS = [
+    { id: 'wheel', icon: 'wheel', text: '造一架捞鱼水车', hint: '在“建造”的“渔具和机器”里。它自己捞河里的鱼虾，攒在箱子里等你收。', goal: 1, reward: 150, when: at('restaurant', 2), cur: (s) => s.buildings.wheel },
+    { id: 'bazaar', icon: 'market', text: '在海湾开一座大集', hint: '出村口往南是片沙滩，招牌就立在那儿。每三天赶一回集。', goal: 1, reward: 150, when: at('restaurant', 2), cur: (s) => s.buildings.bazaar },
+    { id: 'haggle', icon: 'chat', text: '在自家摊位卖出 300 金币', hint: '大集上有你自己的摊位。摆几样东西，请买主来看：他开价，你说“再添点”，看脸色收手。', goal: 300, reward: 200, when: at('bazaar', 1), cur: (s) => s.bazaar.sold },
+    { id: 'road', icon: 'boots', text: '把上东山的路清开', hint: '村东的落石挡着路，清开就能上山，后头还通两座镇子。', goal: 1, reward: 300, when: at('restaurant', 3), cur: (s) => s.buildings.road },
+    { id: 'line', icon: 'line', text: '接通第一段运输线', hint: '在“建造”的“渔具和机器”里。接通以后，鱼笼和水车的鱼自己进厨房，不用跑去收。', goal: 1, reward: 300, when: at('restaurant', 3), cur: (s) => s.buildings.line },
+    { id: 'toss', icon: 'ring', text: '一把套圈赢 10 个彩头', hint: '大集升到 2 级就有套圈的摊子。按住往后拉，松手抛出去，拉得越远抛得越远。', goal: 10, reward: 300, when: at('bazaar', 1), cur: (s) => s.bazaar.best.toss || 0 },
+    { id: 'fest', icon: 'lantern', text: '去节庆台过一个节', hint: '逢年过节，广场上搭起台子，玩一回有节礼，还能学会一道节日菜。', goal: 1, reward: 300, when: (s) => s.buildings.restaurant >= 2 && !!(G.Fest.today(s) || G.Fest.next(s)), now: (s) => !!G.Fest.today(s) && !G.Fest.played(s), cur: (s) => count(s.fests) },
+    { id: 'skill', icon: 'book', text: '教一个帮手练成熟手', hint: '在“居民”里点“练手艺”。练高一级，干活快一截，带回来的也多。', goal: 1, reward: 300, when: (s) => s.buildings.restaurant >= 3 && s.residents.some((r) => r.job), cur: (s) => s.residents.filter((r) => r.lv >= 2).length },
+    { id: 'machines', icon: 'axe', text: '东山上造好两样机器', hint: '伐木风车和采石吊架，造好就自己往箱子里攒木头、石头。', goal: 2, reward: 600, when: at('road', 1), cur: (s) => Math.min(1, s.buildings.lumber) + Math.min(1, s.buildings.quarry) },
+    { id: 'inn', icon: 'key', text: '在二楼盖起客房', hint: '小馆 4 级以后，在“建造”里盖客栈。傍晚有人来投宿，早上退房付钱。', goal: 1, reward: 800, when: at('restaurant', 4), cur: (s) => s.buildings.inn },
+    { id: 'town', icon: 'cart', text: '坐车去一趟邻镇', hint: '东山路修到 2 级，村东的驿站就有车去月牙镇。镇上能买料、叉鱼、学菜，还能赛骆驼。', goal: 1, reward: 800, when: at('road', 1), cur: (s) => count({ sand: s.towns.sand.been, snow: s.towns.snow.been }) },
+    { id: 'taste', icon: 'spice', text: '改良出一道三星的菜', hint: '在灶台翻到“改良”，给菜加一到三样料。五样味道越接近那边的口味，星越多。', goal: 3, reward: 1000, when: been, cur: (s) => Math.max(0, ...G.Town.IDS.map((t) => Math.max(0, ...Object.values(s.flavor[t]).map((q) => q.star)))) },
+    { id: 'goldfish', icon: 'goldfish', text: '捞到 3 种金鱼', hint: '大集 2 级有捞金鱼的木盆。对准了再按，纸泡久了会破。每养一种，店里客人多一点。', goal: 3, reward: 500, when: at('bazaar', 2), cur: (s) => G.Bazaar.kinds(s) },
+    { id: 'crab', icon: 'crab', text: '赛螃蟹跑个第一', hint: '大集升到 3 级，沙滩上画了跑道。点哪条道就往哪条道跑，躲石头，吃小虾。', goal: 8, reward: 600, when: at('bazaar', 2), cur: (s) => s.bazaar.best.crab || 0 },
+    { id: 'suit', icon: 'dress', text: '去布庄裁一身新衣裳', hint: '大集升到 3 级，布庄就开张。裁好了当场换上，随时能换回来。', goal: 1, reward: 500, when: at('bazaar', 2), cur: (s) => count(s.bazaar.clothes) },
+    { id: 'decor', icon: 'token', text: '给大堂换来 3 件摆设', hint: '玩出来的彩头，拿到彩头铺换。摆上就一直管用：客人多来、多等、多给小费。', goal: 3, reward: 800, when: at('bazaar', 2), cur: (s) => count(s.bazaar.decor) - (s.bazaar.decor.tank ? 1 : 0) },
+    { id: 'goose', icon: 'ring', text: '套中一只大白鹅', hint: '它在席子上踱来踱去，看准它往哪边走，套它前头一点。', goal: 1, reward: 800, when: at('bazaar', 2), cur: (s) => s.bazaar.best.goose || 0 },
+    { id: 'opera', icon: 'mask', text: '看过 3 出戏', hint: '大集升到 4 级搭起戏台，赶集和过节的晚上 6 点开锣。看完当晚小费多三成。', goal: 3, reward: 1500, when: at('bazaar', 3), now: (s) => s.buildings.bazaar < 4 || !!G.Bazaar.billed(s), cur: (s) => count(s.bazaar.shows) },
+    { id: 'branch', icon: 'plaque3', text: '在邻镇开一家分店', hint: '在一个镇攒够 15 颗星，镇上的空铺子就能盘下来，每天早上送账来。', goal: 1, reward: 3000, when: been, now: (s) => G.Town.IDS.some((t) => G.Flavor.total(s, t) >= 15), cur: (s) => count(s.branch) },
+    { id: 'sky', icon: 'skywheel', text: '坐一回观海轮', hint: '大集升到 5 级，海边转起观海轮。转到顶上，看得见官道的尽头。', goal: 1, reward: 3000, when: at('bazaar', 4), cur: (s) => s.bazaar.best.sky || 0 },
+    { id: 'fame', icon: 'chat', text: '摊位名气升到 3 级', hint: '自家摊位卖得越多，名气越大，来的买主越多，要的货也越多。', goal: 3, reward: 3000, when: (s) => s.bazaar.sold >= 300, cur: (s) => G.Bazaar.fame(s) },
+    { id: 'abroad', icon: 'heart', text: '让 10 位外地客人吃得惯', hint: '去过外镇，那边的人就会来吃饭。端给他改良过的菜，合口味才算吃得惯。', goal: 10, reward: 2000, when: (s) => been(s) && s.stats.abroad > 0, cur: (s) => s.stats.abroad },
   ];
 })(globalThis.G = globalThis.G || {});

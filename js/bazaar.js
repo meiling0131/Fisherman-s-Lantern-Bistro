@@ -1,0 +1,422 @@
+// 海湾大集：村口外头的集市。收货摊、鲜货摊、自家摊位（讲价）、彩头铺、布庄、戏台、观海轮，还有三样游艺的账；逢三赶集。
+// 摊子在哪见 map.js，游艺怎么玩见 play.js，面板见 bazaarui.js。不依赖 DOM。
+// state.bazaar = { sold 自家摊位一共卖了多少, tokens 彩头, tray 摊上摆的几样, decor 换来的摆设, fish 养的金鱼, clothes 买了的衣裳, wear 身上这身, best 游艺最好成绩, shows 看过的戏 }
+// 每天的货单、急收什么都按日子算出来，不用随机数；没建大集的局什么都不变。
+(function (G) {
+  'use strict';
+
+  const TILE = G.TILE;
+  const Z = (G.Bazaar = { folk: [] });
+
+  // lv 是大集几级开的摊子；key 是动作键上的字；panel 是点开哪个面板（不写就是 bazaar）；late 大一点的数字，动作键会先挑别的
+  G.STALLS = {
+    buy: { name: '收货摊', lv: 1, key: '卖东西', desc: '多出来的鱼、配菜、木头、石头都收' },
+    fresh: { name: '鲜货摊', lv: 1, key: '买鲜货', desc: '每天几样便宜货，一包一包卖' },
+    mine: { name: '自家摊位', lv: 1, panel: 'haggle', key: '摆摊', desc: '摆上东西，跟买主讲价' },
+    toss: { name: '套圈', lv: 2, key: '套圈', game: true },
+    scoop: { name: '捞金鱼', lv: 2, key: '捞金鱼', game: true },
+    prize: { name: '彩头铺', lv: 2, key: '换彩头', desc: '玩游艺得的彩头，拿来换摆设' },
+    cloth: { name: '布庄', lv: 3, key: '看衣裳', desc: '买几身衣裳，换着穿' },
+    crab: { name: '赛螃蟹', lv: 3, key: '赛螃蟹', game: true },
+    stage: { name: '戏台', lv: 4, panel: 'opera', key: '戏台', desc: '赶集和过节的晚上唱戏' },
+    sky: { name: '观海轮', lv: 5, panel: 'skyride', key: '坐一圈', desc: '转到顶上，看得见官道的尽头' },
+  };
+
+  // quota 急收的一样收几件；fee 玩一把几个金币，paid 每样每天头几把给彩头；packs 一样货一天卖几包
+  // guests 平日几位买主，extra 赶集日多几位；step 加一回价涨几分；slots 摊上摆几样
+  const RULES = { every: 3, quota: 15, fee: 40, paid: 3, packs: 3, deals: 3, guests: 3, extra: 3, step: 1.15, slots: 4, fame: [1500, 8000, 30000, 100000], show: 1.3, night: 1.2, level: 0.03, fish: 0.01 };
+  Z.RULES = RULES;
+  const DUSK = 17;                         // 观海轮从几点起点上灯招客人
+  const STAGE = [18, 22];                  // 戏台几点到几点
+  const HOME = [21.5, 23];                 // 平日、赶集日，逛集的人几点散
+
+  Z.level = (s) => s.buildings.bazaar || 0;
+  Z.open = (s, id) => Z.level(s) >= G.STALLS[id].lv;
+  /** 这天赶不赶集；不写哪天就是今天。 */
+  Z.market = (s, day) => Z.level(s) > 0 && (day || s.day) % RULES.every === 0;
+  /** 按日子定一个 0–1 的数，一天里不变。 */
+  const roll = (s, salt) => G.hash2(s.day * 131 + salt * 17, salt * 911 + s.day * 7);
+  const choose = (s, salt, list) => list[Math.floor(roll(s, salt) * list.length)];
+
+  // ---------- 手上的东西 ----------
+
+  const isFish = (id) => !!G.FISH[id], isDish = (id) => !!G.RECIPES[id], isStuff = (id) => id === 'wood' || id === 'stone';
+  const STUFF = { wood: '木头', stone: '石头' };
+  Z.nameOf = (id) => STUFF[id] || (G.RECIPES[id] || G.ITEMS[id]).name;
+  Z.unitOf = (id) => (isDish(id) ? '份' : isFish(id) ? (id === 'crab' || id === 'clam' || id === 'shrimp' || id === 'lobster' ? '只' : '条') : id === 'wood' ? '根' : id === 'stone' ? '块' : '份');
+  Z.stock = (s, id) => Math.floor((isStuff(id) ? s[id] : isDish(id) ? s.dishes[id] : s.inv[id]) || 0);
+  function take(s, id, n) {
+    if (isStuff(id)) s[id] -= n;
+    else if (isDish(id)) { s.dishes[id] -= n; if (s.fine[id] > s.dishes[id]) s.fine[id] = s.dishes[id]; }
+    else G.takeItems(s, { [id]: n });
+  }
+  function give(s, id, n) { if (isStuff(id)) s[id] += n; else G.addItem(s, id, n, true); }
+
+  // ---------- 收货摊 ----------
+
+  /** 平价：比自己做菜卖便宜不少，图个省事。 */
+  Z.plain = (id) => (isFish(id) ? Math.round(G.Boat.worth(id) * 0.45) : Math.max(1, Math.floor(G.SHOP[id] * 0.3)));
+  /** 急收的价：怎么也不会比买来的贵，倒买倒卖占不到便宜。 */
+  Z.hot = (id) => (isFish(id) ? Math.round(G.Boat.worth(id) * 0.72) : Math.max(Z.plain(id) + 1, Math.floor(G.SHOP[id] * 0.48)));
+  /** 今天急收哪两样：一样鱼，一样别的；都是手上弄得到的。 */
+  Z.wants = (s) => {
+    const tier = G.tool(s).tier;
+    const fish = Object.keys(G.FISH).filter((id) => !G.FISH[id].town && G.FISH[id].tier <= tier && id !== 'trout');
+    return [choose(s, 1, fish), choose(s, 2, ['wood', 'stone', 'veg', 'wood', 'rice', 'stone', 'spice'])];
+  };
+  Z.quota = (s) => RULES.quota * (Z.market(s) ? 2 : 1);
+  /** 急收的还收几件。 */
+  Z.wantLeft = (s, id) => (Z.wants(s).includes(id) ? Math.max(0, Z.quota(s) - (s.daily.bazaar.sold[id] || 0)) : 0);
+  Z.price = (s, id) => (Z.wantLeft(s, id) > 0 ? Z.hot(id) : Z.plain(id));
+  /** 能卖的东西：急收的在前，再按价钱排。 */
+  Z.sellable = (s) => {
+    const want = Z.wants(s);
+    return Object.keys(s.inv).concat('wood', 'stone').filter((id) => Z.stock(s, id) > 0 && (isStuff(id) || G.SHOP[id] || isFish(id)))
+      .map((id) => ({ id, n: Z.stock(s, id), want: want.includes(id) }))
+      .sort((a, b) => b.want - a.want || isFish(b.id) - isFish(a.id) || Z.plain(b.id) - Z.plain(a.id));
+  };
+  /** 卖 n 件能得几个金币：急收的那几件按急收价，剩下的按平价。 */
+  Z.quote = (s, id, n) => {
+    const k = Math.max(0, Math.min(Math.floor(n), Z.stock(s, id))), hot = Math.min(k, Z.wantLeft(s, id));
+    return hot * Z.hot(id) + (k - hot) * Z.plain(id);
+  };
+  /** 大集上卖货的钱：算营业收入，也记一笔当天的账。 */
+  function earn(s, coins) { G.addCoins(s, coins, true); s.daily.bazaar.coins += coins; }
+  /** 卖 n 件，手上不够就有多少卖多少。返回 { n, coins }。 */
+  Z.sell = (s, id, n) => {
+    const k = Math.min(Math.floor(n), Z.stock(s, id));
+    if (k <= 0) return { n: 0, coins: 0 };
+    const coins = Z.quote(s, id, k), sold = s.daily.bazaar.sold;
+    take(s, id, k);
+    sold[id] = (sold[id] || 0) + k;
+    earn(s, coins);
+    G.bus.emit('bazaar:sell', { id, n: k, coins });
+    return { n: k, coins };
+  };
+
+  // ---------- 鲜货摊 ----------
+
+  const GOODS = ['veg', 'rice', 'spice', 'flour', 'sugar', 'soy', 'vinegar', 'wood', 'stone'];
+  const REACH = [0, 1, 1, 2, 2, 3, 3];     // 小馆几级，摊上最好的鱼到第几档
+  /** 鲜货摊一件卖多少。 */
+  Z.dealPrice = (id) => (isFish(id) ? Math.round(G.Boat.worth(id) * 0.9) : G.SHOP[id] * 0.7);
+  /** 今天卖什么：[{ item, n 一包几件, price 一包多少钱, left 还剩几包 }]。平日三样，赶集日五样。 */
+  Z.deals = (s) => {
+    const goods = GOODS.concat(G.Town.IDS.filter((t) => s.towns[t].trade).reduce((a, t) => a.concat(Object.keys(G.TOWNS[t].goods), Object.keys(G.TOWNS[t].goods)), []));
+    const fish = Object.keys(G.FISH).filter((id) => !G.FISH[id].town && id !== 'trout' && G.FISH[id].tier <= REACH[s.buildings.restaurant]);
+    const out = [], n = RULES.deals + (Z.market(s) ? 2 : 0);
+    for (let i = 0; i < n; i++) {
+      const pool = (i % 2 ? fish : goods).filter((id) => !out.some((d) => d.item === id)), item = choose(s, 10 + i, pool);
+      const pack = isStuff(item) ? 20 : isFish(item) ? [6, 6, 4, 2][G.FISH[item].tier] : 10;
+      out.push({ item, n: pack, price: Math.round(pack * Z.dealPrice(item)), left: Math.max(0, RULES.packs - (s.daily.bazaar.bought[i] || 0)) });
+    }
+    return out;
+  };
+  /** 买第 i 样的一包：ok | out 卖完了 | poor 钱不够 | full 鱼篓装不下。 */
+  Z.buy = (s, i) => {
+    const d = Z.deals(s)[i];
+    if (!d || !d.left) return 'out';
+    if (s.coins < d.price) return 'poor';
+    if (isFish(d.item) && G.fishCap(s) - G.fishCount(s) < d.n) return 'full';
+    s.coins -= d.price;
+    give(s, d.item, d.n);
+    s.daily.bazaar.bought[i] = (s.daily.bazaar.bought[i] || 0) + 1;
+    G.Auto.log(s, 'bazaar', d.n);
+    G.bus.emit('bazaar:buy', { item: d.item, n: d.n, price: d.price });
+    return 'ok';
+  };
+
+  // ---------- 自家摊位 ----------
+
+  // 买主的三种脾气。open 开口出几成价；limit 肯加几回；face 按还能加几回给脸色：0 笑 1 平 2 皱眉 3 发火
+  // 爽快人从不骗人；嘴硬的一开口就皱眉，真急了才发火；会过日子的加不了几回，笑脸一收就是到顶
+  G.BUYERS = {
+    frank: {
+      name: '爽快人', tip: '皱眉就是真到顶了', open: 1, limit: [2, 5], face: (left) => (left >= 3 ? 0 : left ? 1 : 2),
+      who: ['跑船的老段', '赶车的阿力', '打猎的山哥'],
+      ask: ['这些我要了，出个价：这个数。', '东西不赖，我给这个数。', '痛快点，这个数，行就包上。'],
+      say: [['加就加！', '行，这点钱还出得起。'], ['嗯……差不多了吧？', '再加，我可得想想了。'], ['到顶了，真到顶了。', '就这些，再多一文我也不出。']],
+      yes: ['痛快！', '包好，我这就带走。'], no: ['不卖拉倒！', '算了，我赶路。'],
+    },
+    tough: {
+      name: '嘴硬的', tip: '一开口就皱眉，其实还能加', open: 0.8, limit: [4, 6], face: (left) => (left > 1 ? 2 : 3),
+      who: ['当铺的钱掌柜', '收古董的胡爷', '开米行的金老板'],
+      ask: ['就这？顶多这个数。', '成色一般，我出这个数，不能再多。', '看你是街坊，这个数，够意思了。'],
+      say: [[], [], ['你这价，抢钱呢？', '我走了啊，真走了啊！', '啧，你倒会做买卖。'], ['最后一口价！', '再加一个字，我扭头就走。']],
+      yes: ['算你厉害。', '哼，便宜你了。'], no: ['哼，别家也有！', '不买了，气死我了。'],
+    },
+    thrifty: {
+      name: '会过日子的', tip: '加不了几回，笑脸一收就是到顶', open: 0.9, limit: [1, 3], face: (left, dice) => (left || dice < 0.2 ? 0 : 1),
+      who: ['带娃的四婶', '卖豆腐的阿婆', '私塾的先生'],
+      ask: ['便宜点吧，这个数行不行？', '家里人多，这个数卖给我吧。', '我带的钱就这些，你看行吗？'],
+      say: [['哎哟，那就再添一点点。', '行吧行吧，难得买一回。'], ['家里还等着买米呢……', '再多，这个月可就紧了。']],
+      yes: ['谢谢啊，下回还来。', '真好，孩子有口福了。'], no: ['太贵了，我再转转。', '唉，买不起了。'],
+    },
+  };
+  const KINDS = Object.keys(G.BUYERS);
+
+  /** 摊位名气 0–4，一级多来一位买主，要的货也多。 */
+  Z.fame = (s) => RULES.fame.filter((n) => s.bazaar.sold >= n).length;
+  Z.fameNext = (s) => RULES.fame[Z.fame(s)] || 0;
+  /** 今天还有几位买主。 */
+  Z.guests = (s) => Math.max(0, RULES.guests + Z.fame(s) + (Z.market(s) ? RULES.extra : 0) - s.daily.bazaar.guests);
+  Z.put = (s, id) => {
+    const t = s.bazaar.tray;
+    if (t.length >= RULES.slots || t.includes(id) || Z.stock(s, id) <= 0) return false;
+    t.push(id);
+    return true;
+  };
+  Z.unput = (s, id) => { s.bazaar.tray = s.bazaar.tray.filter((q) => q !== id); };
+  /** 摊上卖一件，公道价是多少。 */
+  Z.unit = (s, id) => (isDish(id) ? G.menuPrice(s, id) * 0.9 : isFish(id) ? G.Boat.worth(id) * 0.8 : G.SHOP[id] * 0.6);
+
+  /** 来一位买主，挑摊上一样东西开价；没货或者今天的人都来过了，返回 null。 */
+  Z.call = (s) => {
+    const on = s.bazaar.tray.filter((id) => Z.stock(s, id) > 0);
+    if (!on.length || !Z.guests(s)) return null;
+    s.daily.bazaar.guests++;
+    const item = G.pick(on), type = G.pick(KINDS), b = G.BUYERS[type], f = Z.fame(s);
+    const want = isDish(item) ? 1 + f + G.randInt(0, 1) : isFish(item) ? 2 + 2 * f + G.randInt(0, 2) : 6 + 4 * f + G.randInt(0, 4);
+    const n = Math.min(want, Z.stock(s, item)), worth = Z.unit(s, item) * n;
+    const d = { type, who: G.randInt(0, b.who.length - 1), item, n, worth, raw: worth * b.open, offer: 0, raises: 0, limit: G.randInt(b.limit[0], b.limit[1]), face: 0, line: G.pick(b.ask), state: 'talk' };
+    d.offer = Math.max(1, Math.round(d.raw));
+    d.face = b.face(d.limit, G.random());
+    G.bus.emit('bazaar:guest', { type, item, n });
+    return d;
+  };
+  /** 再添点：ok 他又加了一回 | gone 加过头，走了。 */
+  Z.more = (s, d) => {
+    if (d.state !== 'talk') return 'gone';
+    const b = G.BUYERS[d.type];
+    if (d.raises >= d.limit) {
+      d.state = 'gone'; d.face = 3; d.line = G.pick(b.no);
+      G.bus.emit('bazaar:gone', { type: d.type });
+      return 'gone';
+    }
+    d.raises++;
+    d.raw *= RULES.step;
+    d.offer = Math.max(d.offer + 1, Math.round(d.raw));
+    d.face = b.face(d.limit - d.raises, G.random());
+    d.line = G.pick(b.say[d.face]);
+    G.bus.emit('bazaar:raise', { offer: d.offer });
+    return 'ok';
+  };
+  /** 成交。 */
+  Z.accept = (s, d) => {
+    if (d.state !== 'talk') return;
+    const f = Z.fame(s);
+    d.state = 'sold'; d.face = 0; d.line = G.pick(G.BUYERS[d.type].yes);
+    take(s, d.item, d.n);
+    earn(s, d.offer);
+    s.bazaar.sold += d.offer;
+    G.bus.emit('bazaar:deal', { item: d.item, n: d.n, coins: d.offer, good: d.raises >= d.limit });
+    if (Z.fame(s) > f) G.bus.emit('bazaar:fame', { level: Z.fame(s) });
+  };
+
+  // ---------- 彩头铺：摆设 ----------
+
+  // 摆设各带一点好处：crowd 客人多几分，patience 多等几分，tip 多给几分小费。tokens 是 0 的不卖，见 desc
+  G.DECOR = {
+    tank: { name: '金鱼缸', tokens: 0, desc: '捞到头一条金鱼就送。每养一种，客人多 1%' },
+    chime: { name: '贝壳风铃', tokens: 25, crowd: 0.02, desc: '海风一吹就响，客人多 2%' },
+    bonsai: { name: '松树盆景', tokens: 35, patience: 0.04, desc: '看着心静，客人多等 4%' },
+    cat: { name: '招财猫', tokens: 50, crowd: 0.03, desc: '爪子一招一招，客人多 3%' },
+    painting: { name: '海上生明月', tokens: 60, patience: 0.04, desc: '挂在墙上的画，客人多等 4%' },
+    vase: { name: '青花瓶', tokens: 75, tip: 0.04, desc: '插着当季的花，小费多 4%' },
+    rug: { name: '大漠花毯', tokens: 90, tip: 0.05, desc: '铺在门口，小费多 5%' },
+    lamp: { name: '走马灯', tokens: 120, crowd: 0.03, desc: '灯上的马一直跑，客人多 3%' },
+    screen: { name: '山水屏风', tokens: 150, patience: 0.06, desc: '挡风又好看，客人多等 6%' },
+    pipa: { name: '弹琵琶的姑娘', tokens: 240, tip: 0.1, desc: '天天来弹曲子，小费多 10%' },
+  };
+  // 换多少回都行的
+  G.SWAPS = {
+    planks: { name: '一车木石', tokens: 10, give: [['wood', 30], ['stone', 20]] },
+    spices: { name: '一匣调料', tokens: 10, give: [['spice', 8], ['soy', 4], ['vinegar', 4]] },
+    tunas: { name: '两尾金枪鱼', tokens: 14, give: [['tuna', 2]] },
+    lobsters: { name: '三只龙虾', tokens: 24, give: [['lobster', 3]] },
+  };
+  /** 换东西：ok | poor 彩头不够 | have 已经有了。 */
+  Z.redeem = (s, id) => {
+    const d = G.DECOR[id], q = d || G.SWAPS[id];
+    if (d && (s.bazaar.decor[id] || !d.tokens)) return 'have';
+    if (s.bazaar.tokens < q.tokens) return 'poor';
+    s.bazaar.tokens -= q.tokens;
+    if (d) s.bazaar.decor[id] = 1; else for (const [it, n] of q.give) give(s, it, n);
+    G.bus.emit('bazaar:redeem', { id, decor: !!d });
+    return 'ok';
+  };
+  const perk = (s, key) => Object.keys(s.bazaar.decor).reduce((n, id) => n + ((G.DECOR[id] || {})[key] || 0), 0);
+  /** 养了几种金鱼。 */
+  Z.kinds = (s) => Object.keys(s.bazaar.fish).length;
+
+  /** 店里客人多几倍：大集带来的人气、摆设、金鱼；观海轮点着灯，晚上更多。 */
+  Z.crowd = (s, clock) => (1 + RULES.level * Z.level(s) + perk(s, 'crowd') + RULES.fish * Z.kinds(s)) * (Z.open(s, 'sky') && clock >= DUSK ? RULES.night : 1);
+  Z.patience = (s) => 1 + perk(s, 'patience');
+  Z.tip = (s) => (1 + perk(s, 'tip')) * (s.daily.bazaar.show ? RULES.show : 1);
+
+  // ---------- 布庄 ----------
+
+  // look 盖在平常那身上，见 art/sprites.js 的 S.her；need：sand、snow 要先去过那个镇，home 要等他回来
+  G.CLOTHES = {
+    indigo: { name: '蓝印花布', coins: 800, desc: '耐洗，沾了鱼腥也不怕', look: { shirtColor: '#5f8fd0', pantsColor: '#35508c', hatColor: '#dfe8f6' } },
+    bamboo: { name: '竹青短打', coins: 1500, desc: '袖口扎紧，跑堂利索', look: { shirtColor: '#8fbf6a', pantsColor: '#4f7a4a', cut: '', hatColor: '#d8c27a' } },
+    peach: { name: '桃花襦裙', coins: 3000, desc: '裙摆像开春的河岸', look: { shirtColor: '#ffd6dc', pantsColor: '#e07f95', hatColor: '#f28aa0' } },
+    fisher: { name: '渔娘斗笠', coins: 4500, desc: '日头再大也晒不着', look: { shirtColor: '#e8dcb8', pantsColor: '#5b8a9c', hat: 'straw', hatColor: '#d9a45a' } },
+    chef: { name: '掌勺白褂', coins: 7000, desc: '一戴上帽子，火都听话', look: { shirtColor: '#fdf8ec', pantsColor: '#c94f48', cut: '', hat: 'chef' } },
+    scholar: { name: '书生长衫', coins: 9000, desc: '照着他那身裁的', look: { shirtColor: '#6f9fc4', pantsColor: '#5b88ae', cut: 'robe', apron: false, hat: 'scholar', hatColor: '#4a4258' } },
+    desert: { name: '大漠纱衣', coins: 14000, need: 'sand', desc: '月牙镇的织娘缝的，沙子进不去', look: { shirtColor: '#f0b04a', pantsColor: '#b8493c', apron: false, hat: 'veil', hatColor: '#e8604c' } },
+    fur: { name: '雪岭皮袄', coins: 14000, need: 'snow', desc: '云顶镇的皮子，三九天也暖和', look: { shirtColor: '#d8c3a5', pantsColor: '#7a4e36', apron: false, hat: 'fur', hatColor: '#f4efe6' } },
+    bride: { name: '红嫁衣', coins: 30000, need: 'home', desc: '等他回来，就能穿了', look: { shirtColor: '#d8322c', pantsColor: '#a81f22', apron: false, hatColor: '#ffcf4d' } },
+  };
+  const FAR = { sand: '先去一趟月牙镇', snow: '先去一趟云顶镇', home: '等他回来再裁' };
+  /** 这身现在为什么裁不了；裁得了是空串。 */
+  Z.whyNot = (s, id) => {
+    const need = G.CLOTHES[id].need;
+    return !need || (need === 'home' ? s.tale.home > 0 : s.towns[need].been > 0) ? '' : FAR[need];
+  };
+  /** 买一身，买了就换上：ok | have | lock | poor。 */
+  Z.dress = (s, id) => {
+    const c = G.CLOTHES[id];
+    if (s.bazaar.clothes[id]) return 'have';
+    if (Z.whyNot(s, id)) return 'lock';
+    if (s.coins < c.coins) return 'poor';
+    s.coins -= c.coins;
+    s.bazaar.clothes[id] = 1;
+    G.bus.emit('bazaar:dress', { id });
+    Z.wear(s, id);
+    return 'ok';
+  };
+  /** 换上一身；空串是平常那身。 */
+  Z.wear = (s, id) => {
+    if (id && !s.bazaar.clothes[id]) return false;
+    s.bazaar.wear = id;
+    G.bus.emit('bazaar:wear', { id });
+    return true;
+  };
+
+  // ---------- 戏台 ----------
+
+  // 八出短戏；who 0 是左边的，1 是右边的
+  G.PLAYS = {
+    carp: { name: '鲤鱼跳龙门', lines: [[0, '我要跳过去，变成龙！'], [1, '兄弟，你先跳过这道水坝再说。'], [0, '（跳）哎哟，撞门框上了。'], [1, '门没关，你走进去不就得了？']] },
+    umbrella: { name: '借伞', lines: [[0, '小娘子，雨大，伞借你。'], [1, '那你淋湿了怎么办？'], [0, '我明天来取，就有话跟你说了。'], [1, '……那我后天再还。']] },
+    cook: { name: '三请火头军', lines: [[0, '将军有请，回去掌勺！'], [1, '不去。上回他嫌我菜咸。'], [0, '将军说了，打仗能输，饭不能不吃。'], [1, '这话中听。锅呢？']] },
+    dragon: { name: '龙王嫁女', lines: [[0, '嫁妆：珍珠三斗，珊瑚九棵。'], [1, '爹，再添一口锅吧。'], [0, '龙宫里要锅做什么？'], [1, '他说他只会做一道鱼汤。'], [0, '……做鱼汤？！']] },
+    fool: { name: '傻女婿拜年', lines: [[0, '岳父新年好！我带了两条鱼。'], [1, '怎么只有一条？'], [0, '另一条太沉，它自己走着来呢。'], [1, '……快进屋，外头冷。']] },
+    tide: { name: '月下听潮', lines: [[0, '你听，潮水在说什么？'], [1, '它说：哗。'], [0, '那是回家的意思。'], [1, '那我们也，哗，回家吧。']] },
+    judge: { name: '螃蟹告状', lines: [[0, '大老爷，他说我走路横！'], [1, '你走一个我看看。'], [0, '（横着走出去了）'], [1, '……退堂，人都走没影了。']] },
+    lamp: { name: '灯火等人归', lines: [[0, '天都黑了，灯怎么还不灭？'], [1, '海上还有人没回来。'], [0, '要是他认不得路呢？'], [1, '所以才点着呀。']] },
+  };
+  /** 今晚的戏单：看没看过都是那一出，没看过的先唱；今天不唱戏是空串。 */
+  Z.tonight = (s) => {
+    if (!Z.open(s, 'stage') || (!Z.market(s) && !G.Fest.today(s))) return '';
+    const seen = (id) => s.bazaar.shows[id] || 0;
+    return s.daily.bazaar.show || Object.keys(G.PLAYS).sort((a, b) => seen(a) - seen(b))[0];
+  };
+  /** 台上这会儿唱着哪一出；不唱、没开锣、看过了，都是空串。 */
+  Z.show = (s) => (s.daily.bazaar.show || s.clock < STAGE[0] || s.clock >= STAGE[1] ? '' : Z.tonight(s));
+  /** 今天晚上有没有戏（不管开没开锣）。 */
+  Z.billed = (s) => !!Z.tonight(s) && !s.daily.bazaar.show && s.clock < STAGE[1];
+  Z.STAGE = STAGE;
+  Z.watch = (s) => {
+    const id = Z.show(s);
+    if (!id) return '';
+    s.daily.bazaar.show = id;
+    s.bazaar.shows[id] = (s.bazaar.shows[id] || 0) + 1;
+    G.bus.emit('bazaar:show', { id });
+    return id;
+  };
+
+  // ---------- 观海轮 ----------
+
+  Z.rode = (s) => !!s.daily.bazaar.ride;
+  /** 坐一圈：一天一回。看过了海，今天走路都轻快，见 G.Town.boost。 */
+  Z.ride = (s) => {
+    if (!Z.open(s, 'sky') || Z.rode(s)) return false;
+    s.daily.bazaar.ride = 1;
+    s.bazaar.best.sky = 1;
+    G.bus.emit('bazaar:ride', {});
+    return true;
+  };
+
+  // ---------- 游艺的账 ----------
+
+  /** 今天还有几把给彩头。 */
+  Z.paidLeft = (s, id) => Math.max(0, RULES.paid - (s.daily.bazaar.games[id] || 0));
+  Z.fee = (s, id) => (Z.paidLeft(s, id) ? RULES.fee : 0);
+  /** 彩头几倍：赶集日两倍；邻镇在端午那天两倍。 */
+  Z.times = (s, id) => (G.GAMES[id].town ? (G.Fest.today(s) === 'dragon' ? 2 : 1) : Z.market(s) ? 2 : 1);
+  /** 交钱开一局；钱不够、这儿没这样玩的，返回 null。 */
+  Z.begin = (s, id) => {
+    const town = G.GAMES[id].town;
+    if (town ? G.Town.at !== town : G.Town.at || !Z.open(s, id)) return null;
+    const fee = Z.fee(s, id);
+    if (s.coins < fee) return null;
+    s.coins -= fee;
+    return G.Play.start(id);
+  };
+  /** 玩完了结账：{ tokens 得了几个彩头, times 几倍, record 是不是新纪录, fresh 头一回捞到的金鱼 }。 */
+  Z.finish = (s, g) => {
+    const b = s.bazaar, d = s.daily.bazaar, times = Z.times(s, g.id), tokens = Z.paidLeft(s, g.id) ? g.score * times : 0;
+    const record = g.score > (b.best[g.id] || 0), fresh = [];
+    d.games[g.id] = (d.games[g.id] || 0) + 1;
+    b.tokens += tokens;
+    if (record) b.best[g.id] = g.score;
+    if (g.kind === 'toss' && g.hits.includes('goose')) b.best.goose = 1;
+    for (const k of g.got || []) { if (!b.fish[k]) fresh.push(k); b.fish[k] = (b.fish[k] || 0) + 1; }
+    if (g.got && g.got.length) b.decor.tank = 1;
+    G.bus.emit('play:done', { id: g.id, score: g.score, rank: g.rank || 0, hits: g.hits || [], tokens });
+    return { tokens, times, record: record && g.score > 0, fresh };
+  };
+
+  // ---------- 逛集的人 ----------
+
+  const HELLO = ['今天的鱼真新鲜！', '听说套圈能套到大白鹅。', '我先逛一圈，再决定买什么。', '海风一吹，什么烦心事都没了。', '那边捞金鱼的，纸一碰就破。', '逛饿了，待会儿去小馆坐坐。', '这布料摸着真软。'];
+  const BUSY = ['赶集就是要赶早！', '人真多，看好荷包。', '我从山那头走来的，就为赶这趟集。', '今天彩头加倍，再玩一把！', '晚上还有戏看呢。'];
+  let map = null;
+
+  const late = (s) => s.clock >= HOME[Z.market(s) ? 1 : 0];
+  Z.init = (m, s) => {
+    map = m;
+    Z.folk = [];
+    const lv = Z.level(s), n = lv && !late(s) ? Math.round((2 + 1.5 * lv) * (Z.market(s) ? 2 : 1)) : 0;
+    for (let i = 0; i < n; i++) {
+      const at = G.pick(m.spots.fair);
+      Z.folk.push({ actor: G.Actor.create('resident', at.x * TILE + 8, at.y * TILE + 8), seed: 5000 + s.day * 37 + i * 11, rest: G.randRange(0, 5) });
+    }
+  };
+  Z.update = (dt, s) => {
+    if (!Z.folk.length) return;
+    const home = late(s);
+    Z.folk = Z.folk.filter((c) => {
+      const a = c.actor;
+      if (G.Actor.update(a, map, dt) === 'moving') return true;
+      if (c.leaving) return false;
+      c.rest -= dt;
+      if (c.rest > 0 && !home) return true;
+      c.rest = G.randRange(2, 9);
+      const to = home ? map.gateway : G.pick(map.spots.fair);
+      c.leaving = home;
+      G.Actor.goTo(a, map, to.x + G.randInt(-1, 1), to.y, { avoidWater: true });
+      return true;
+    });
+  };
+  /** 点到逛集的人：说句话。没点到返回 false。 */
+  Z.greet = (x, y) => {
+    const c = Z.folk.find((q) => Math.abs(x - q.actor.x) <= 9 && y > q.actor.y - 24 && y < q.actor.y + 5);
+    if (!c) return false;
+    G.bus.emit('bazaar:hello', { x: c.actor.x, y: c.actor.y, text: G.pick(Z.market(G.state) ? BUSY : HELLO) });
+    return true;
+  };
+
+  // ---------- 接到游戏里 ----------
+
+  /** 动作键上怎么说。 */
+  Z.handy = (o) => {
+    const s = G.state, d = G.STALLS[o.id];
+    if (o.id === 'stage') return Z.show(s) ? { label: '看戏' } : { label: d.key, late: 4 };
+    if (o.id === 'sky') return Z.rode(s) ? { label: d.name, late: 5 } : { label: d.key };
+    return { label: d.key };
+  };
+  Z.use = (o) => { const d = G.STALLS[o.id]; G.bus.emit('ui:open', { panel: d.game ? 'play' : d.panel || 'bazaar', id: o.id }); };
+})(globalThis.G = globalThis.G || {});

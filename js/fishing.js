@@ -124,6 +124,7 @@
   /** 手上的渔具对付得了、人也去得到（不管钟点）。 */
   F.reachable = (s, sp) => {
     const d = G.FISH[sp], tool = G.tool(s);
+    if (d.town) return false;                                        // 邻镇的鱼，村里没有
     if (tool.hand ? !d.hand : d.tier > tool.tier) return false;
     return d.zones.some((z) => z !== 'sea_far' || s.buildings.pier >= 2);
   };
@@ -269,6 +270,7 @@
     const st = state.stats, sp = f.sp, cm = F.sizeOf(f);
     st.caught[sp] = (st.caught[sp] || 0) + 1;
     st.caughtToday++;
+    G.Auto.log(state, 'hand', got);
     const old = state.records[sp] || 0;
     if (cm > old) state.records[sp] = cm;
     if (cm > state.daily.big.cm) state.daily.big = { sp, cm };
@@ -306,6 +308,28 @@
     });
     F.scare(sp.x1, sp.y1, r);
   }
+
+  /** 这条鱼 t 秒以后大概在哪。 */
+  function ahead(f, t) {
+    if (f.def.still) return { x: f.x, y: f.y };
+    if (f.run) {
+      const r = f.run, go = r.v * TILE * t;
+      if (r.kind === 'sea') return { x: f.x + go, y: f.y };
+      return { x: f.x + (G.Map.riverCenter((f.y + go - 8) / TILE) - G.Map.riverCenter((f.y - 8) / TILE)) * TILE, y: f.y + go };
+    }
+    if (f.mode === 'pause') return { x: f.x, y: f.y };
+    let go = (f.mode === 'flee' ? f.def.flee : f.def.cruise) * TILE * t;
+    if (f.mode === 'cruise') go = Math.min(go, G.dist(f.x, f.y, f.tx, f.ty));
+    const a = f.mode === 'cruise' ? Math.atan2(f.ty - f.y, f.tx - f.x) : f.ang;
+    return { x: f.x + Math.cos(a) * go, y: f.y + Math.sin(a) * go };
+  }
+  /** 动作键出手瞄哪儿：鱼叉飞过去要一会儿，按它要去的方向提前一点。 */
+  F.aim = (player, f) => {
+    const tool = G.tool(G.state), max = tool.range * TILE;
+    let at = { x: f.x, y: f.y };
+    for (let i = 0; i < 2; i++) at = ahead(f, tool.hand ? HAND_TIME : Math.min(max, G.dist(player.x, player.y, at.x, at.y)) / (G.SPEAR_SPEED * TILE));
+    return at;
+  };
 
   /**
    * 朝 (x,y) 出手：徒手扑过去，或投出鱼叉。超出射程时落在射程边缘。

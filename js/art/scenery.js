@@ -636,6 +636,9 @@
     },
     tower(g, x, y, t, s) { return putShop(g, Math.max(6, s.buildings.restaurant), x, y); },
   };
+  /** 坐车去邻镇（ride.js）。 */
+  PICS.ride = (g, W, H, v) => G.RideArt.draw(g, W, H, v);
+  V.night = night;
   V.STOPS = Object.keys(STOPS);
   V.names = () => Object.keys(PICS);
 

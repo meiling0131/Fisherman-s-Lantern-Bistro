@@ -9,13 +9,20 @@
   G.npcs = [];
 
   const HOME_HOUR = 22;          // 几点回家
-  const SEA_HOUR = 14;           // 有码头以后，渔夫几点从河边换到码头
   const STUCK = 8;               // 走不动超过这么久就直接挪过去
   const MEAL_RETRY = 3;          // 小馆坐满了，隔多久再来看看（秒）
   const CHEF_THINK = 0.5;        // 厨师多久看一眼出餐台（秒）
   const STINT = [18, 36];        // 杂工在一棵树（一块石头）旁干多久（秒）
   const SWING = 0.9;             // 杂工多久抡一下
+  const WOOD_PER_STONE = 1.3;    // 盖房子木头比石头费，杂工照这个比例备
   const NEAR_SITES = 8;          // 杂工只去离村子最近的这么多处
+  const FISHER_BAG = 6, LABORER_BAG = 8;             // 背满这么多件，往回送一趟
+  const BAG_TIME = 75;           // 干得慢的，出来这么久（秒）也送一趟
+  const BY_BENCH = 0.6;          // 渔具台每高一级，渔夫一小时多抓几条
+  const BY_INN = 0.3;            // 小馆每高一级，杂工干活快几成
+  const BY_SKILL = 0.25, WALK_SKILL = 0.1, COOK_SKILL = 0.1;      // 手艺每高一级：抓鱼砍柴、走路、灶上快几成
+  const TWO_HANDS = 4;           // 手艺到这一级，服务员一趟端两盘
+  const RETRY = 0.5;             // 鱼篓满着，隔多久再放一次；顺便看看客人缺不缺手上这种
   const PICK_X = 8, PICK_UP = 22, PICK_DOWN = 3;      // 点居民的容差（像素）：身体这么大
   const CREW = 1.3;              // 帮厨日，雇员走路快几成
   const GLOW_WALK = 1.5;         // 渔火时刻
@@ -62,17 +69,75 @@
     const r = s.residents.find((x) => x.id === id);
     if (!r) return false;
     if (job == null) {
-      if (r.job) { r.job = null; G.bus.emit('resident:job', { resident: r, job: null }); }
+      if (r.job) { R.unload(s, r, true); r.job = null; G.bus.emit('resident:job', { resident: r, job: null }); }
       return true;
     }
     const def = G.JOBS[job];
-    if (!def) return false;
+    if (!def || (def.needs && !s.buildings[def.needs])) return false;
     if (r.job === job) return true;
     if (def.max && R.count(s, job) >= def.max) return false;
+    R.unload(s, r, true);          // 手上的先交了再换岗
     r.job = job;
     G.bus.emit('resident:job', { resident: r, job });
     return true;
   };
+
+  // ---------- 手艺 ----------
+
+  /** 手艺几级（1–5）；老存档里的人都从学徒算起。 */
+  const skill = R.skill = (r) => r.lv || 1;
+  const rank = (r) => (r ? skill(r) - 1 : 0);
+  /** 再练一级要多少金币；练满了是 0。 */
+  R.trainCost = (r) => { const next = G.SKILLS[skill(r) + 1]; return next ? next.cost : 0; };
+  /** 花钱练一级。钱不够、练满了返回 false。 */
+  R.train = (s, id) => {
+    const r = s.residents.find((x) => x.id === id), cost = r ? R.trainCost(r) : 0;
+    if (!cost || s.coins < cost) return false;
+    s.coins -= cost;
+    r.lv = skill(r) + 1;
+    G.bus.emit('resident:train', { resident: r, lv: r.lv });
+    return true;
+  };
+
+  /** 渔夫一小时抓几条：渔具台越高越快，手艺越好越快。 */
+  R.fishRate = (s, r) => (G.FISHER_RATE + BY_BENCH * s.buildings.workshop) * (1 + BY_SKILL * rank(r));
+  /** 杂工干活是平常的几倍：小馆越大，雇来的人越有力气。 */
+  R.laborRate = (s, r) => (1 + BY_INN * (s.buildings.restaurant - 1)) * (1 + BY_SKILL * rank(r));
+
+  // ---------- 每个人今天的账 ----------
+
+  const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
+  const NOTHING = { got: {}, cook: {}, serve: 0, room: 0 };
+  /** 这个人今天干了多少：got 带回来什么，cook 做了什么菜，serve 端了几盘，room 客房里忙了几趟。只看不改。 */
+  R.work = (s, r) => s.daily.work[r.id] || NOTHING;
+  /** 记账用的那一页。 */
+  const book = R.book = (s, r) => s.daily.work[r.id] || (s.daily.work[r.id] = { got: {}, cook: {}, serve: 0, room: 0 });
+  /** 身上背着几件。 */
+  R.bag = (r) => sum(r.load);
+  const isFish = (it) => !!G.ITEMS[it] && G.ITEMS[it].kind === 'fish';
+  function credit(s, r, it, n) {
+    const got = book(s, r).got;
+    got[it] = (got[it] || 0) + n;
+    G.Auto.log(s, isFish(it) ? 'fisher' : 'laborer', n);
+    if (isFish(it)) s.stats.caughtToday += n;
+  }
+
+  /** 把背着的东西放下，记到他账上。鱼篓装不下的还背着；over 时硬塞进去。返回放下了什么。 */
+  R.unload = (s, r, over) => {
+    const load = r.load || {}, got = {};
+    for (const it of Object.keys(load)) {
+      const raw = it === 'wood' || it === 'stone';
+      const n = raw ? load[it] : G.addItem(s, it, load[it], over);
+      if (raw) s[it] += n;
+      if (!n) continue;
+      got[it] = n;
+      if ((load[it] -= n) <= 0) delete load[it];
+      credit(s, r, it, n);
+    }
+    return got;
+  };
+  /** 收工、过夜：背着的都算数。 */
+  R.settle = (s) => { for (const r of s.residents) R.unload(s, r, true); };
 
   const dueJob = (r) => r.shift || r.job;
 
@@ -111,8 +176,10 @@
       wait: G.randRange(0.5, 3),
       meal: {},            // 第几个饭点 -> { at 几点去, done, retry }
       acc: 0,              // 渔夫：攒了多少条鱼的工夫
+      water: '',           // 渔夫：这一篓去河边还是码头
+      haul: false, out: 0, // 正背着东西往回送；上一趟以后出来多久了
       site: null, stint: 0, swing: 0, wood: 0, stone: 0,   // 杂工
-      think: 0,            // 厨师
+      think: 0,            // 隔一会儿想一下的事
     };
     n.actor.dir = 'down';
     n.actor.serve = null;
@@ -134,7 +201,7 @@
   R.pick = (x, y) => {
     let best = null, bestD = Infinity;
     for (const n of G.npcs) {
-      if (n.inside) continue;
+      if (n.inside || !G.Sim.seen(n.actor)) continue;
       const dx = Math.abs(x - n.actor.x), dy = y - n.actor.y;
       if (dx > PICK_X || dy < -PICK_UP || dy > PICK_DOWN) continue;
       if (dx < bestD) { bestD = dx; best = n; }
@@ -150,10 +217,13 @@
     const clock = s.clock;
     if (r.job === 'chef' || r.job === 'waiter') return s.open ? (r.job === 'chef' ? '在灶台忙着' : '在店里招呼客人') : '等小馆开门';
     const def = r.job && G.JOBS[r.job];
+    const n0 = R.bag(r);
+    if (n && n.haul) return n0 && [...Object.keys(r.load)].some(isFish) && G.fishCount(s) >= G.fishCap(s) ? `鱼篓满了，背着 ${n0} 条等着放` : `背着 ${n0} 件往回送`;
     if (def) {
-      if (clock < def.from) return `${def.from} 点上工`;
+      if (clock < def.from) return `${Math.floor(def.from)} 点${def.from % 1 ? '半' : ''}上工`;
       if (clock >= def.to) return '收工了';
-      return r.job === 'fisher' ? '在水边抓鱼' : '在砍柴采石';
+      if (r.job === 'page') return G.Inn.todo(s).length ? '在楼上忙着' : '在二楼楼梯口候着';
+      return (r.job === 'fisher' ? '在水边抓鱼' : '在砍柴采石') + (n0 ? `，手上有 ${n0} 件` : '');
     }
     return clock >= HOME_HOUR ? '回家路上' : '在村里闲逛';
   };
@@ -236,25 +306,69 @@
     });
   };
 
+  /** 背着东西的，该往回送就送：背满 full 件、出来够久了、客人正等着手上这种，就走一趟。正在送返回 true。 */
+  function haul(n, dt, s, full) {
+    const r = n.res, a = n.actor, load = r.load, size = sum(load);
+    n.out += dt;
+    if (!size) { n.haul = false; return false; }
+    n.think -= dt;
+    if (!n.haul) {
+      if (size < full && n.out < BAG_TIME) {
+        if (n.think > 0) return false;
+        n.think = RETRY;
+        const lack = G.Auto.lacking(s);
+        if (!Object.keys(load).some((it) => lack[it])) return false;
+      }
+      n.haul = true;
+      n.think = 0;
+      a.carry = Object.keys(load).sort((x, y) => load[y] - load[x])[0];
+    }
+    go(n, map.spots.drop);
+    if (!there(n, dt)) return true;
+    a.dir = 'up';
+    if (n.think > 0) return true;
+    n.think = RETRY;
+    const got = R.unload(s, r);
+    if (sum(got)) {
+      a.act = { type: 'grab', t: 0, dur: 0.3 };
+      G.bus.emit('resident:haul', { resident: r, got, x: a.x, y: a.y });
+    }
+    if (!sum(load)) { n.haul = false; n.out = 0; n.water = ''; n.dest = null; a.carry = null; }
+    return true;
+  }
+  const load1 = (r, it, n) => { const load = r.load || (r.load = {}); load[it] = (load[it] || 0) + n; };
+  /** 渔夫们背着的，按种类加起来：几个人别都去抓同一种。 */
+  function inBags(s) {
+    const out = {};
+    for (const r of s.residents) for (const it of Object.keys(r.load || {})) out[it] = (out[it] || 0) + r.load[it];
+    return out;
+  }
+
+  /** 哪样缺去哪抓：码头修到头以后，海里河里一起比。 */
+  function water(s, clock) {
+    const river = R.fisherPool(s, 'river', clock), sea = map.spots.fisherPier && s.buildings.pier >= 2 ? R.fisherPool(s, 'sea', clock) : [];
+    if (!sea.length || !river.length) return sea.length ? 'sea' : 'river';
+    return sea.includes(G.Auto.pick(s, river.concat(sea), inBags(s))) ? 'sea' : 'river';
+  }
+
   function fisher(n, dt, s, clock) {
+    if (haul(n, dt, s, FISHER_BAG)) return;
+    if (!n.water) n.water = water(s, clock);
     const idx = Math.max(0, s.residents.filter((r) => r.job === 'fisher').indexOf(n.res));
-    const pier = map.spots.fisherPier;
-    const sea = !!pier && s.buildings.pier >= 2 && clock >= SEA_HOUR;
+    const pier = map.spots.fisherPier, sea = n.water === 'sea' && !!pier;
     const river = map.spots.fisherRiver;
     const spot = sea ? { x: pier.x - (idx % 2), y: pier.y - Math.floor(idx / 2) } : river[idx % river.length];
     go(n, spot);
     if (!there(n, dt)) return;
     n.actor.dir = sea ? 'down' : 'left';
-    n.acc += (G.FISHER_RATE * dt) / G.SEC_PER_HOUR;
+    n.acc += (R.fishRate(s, n.res) * dt) / G.SEC_PER_HOUR;
     if (n.acc < 1) return;
     n.acc -= 1;
-    const pool = R.fisherPool(s, sea ? 'sea' : 'river', clock);
-    if (!pool.length) return;
-    const sp = G.weightedPick(pool, (id) => G.FISH[id].count);
-    const ok = G.addItem(s, sp, 1) > 0;
-    if (ok) s.stats.caughtToday++;
+    const sp = G.Auto.pick(s, R.fisherPool(s, sea ? 'sea' : 'river', clock), inBags(s));
+    if (!sp) { n.water = ''; return; }                 // 这会儿这片水里没鱼，换一片
+    load1(n.res, sp, 1);
     n.actor.act = { type: 'grab', t: 0, dur: 0.3 };
-    G.bus.emit('resident:fish', { resident: n.res, sp, ok, x: n.actor.x, y: n.actor.y });
+    G.bus.emit('resident:fish', { resident: n.res, sp, x: n.actor.x, y: n.actor.y });
   }
 
   // ---------- 厨师 ----------
@@ -285,11 +399,15 @@
     go(n, map.restaurant.chefStand);
     if (!there(n, dt)) return;
     n.actor.dir = 'up';
+    G.Cooking.update(s, dt * COOK_SKILL * rank(n.res));        // 有好师傅守着，灶上熟得快
     if (!s.open) return;
     n.think -= dt;
     if (n.think > 0) return;
     n.think = CHEF_THINK;
-    R.chefCook(s);
+    const id = R.chefCook(s);
+    if (!id) return;
+    const cook = book(s, n.res).cook;
+    cook[id] = (cook[id] || 0) + 1;
   }
 
   // ---------- 服务员 ----------
@@ -297,14 +415,21 @@
   function waiterSpot(n, s) {
     const r = map.restaurant;
     const idx = Math.max(0, s.residents.filter((x) => x.job === 'waiter').indexOf(n.res));
-    return [{ x: r.ox + 5, y: r.oy + 1 }, { x: r.ox + 6, y: r.oy + 1 }, { x: r.ox + 5, y: r.oy + 2 }][idx % 3];
+    const y = r.oy + (s.buildings.inn ? 2 : 1);                      // 有楼梯了，别堵在楼梯口
+    return [{ x: r.ox + 5, y }, { x: r.ox + 6, y }, { x: r.ox + 5, y: y + 1 }][idx % 3];
   }
+
+  /** 另一只手端给谁：还没人管的那几位里最着急的。 */
+  const nextOne = () => G.Restaurant.waiting().find((q) => !q.home) || null;
 
   function waiter(n, dt, s) {
     const a = n.actor;
+    a.second = skill(n.res) >= TWO_HANDS ? nextOne : null;
     if (a.serve) {
       n.dest = null;
+      const c = a.serve.customer;
       if (G.Restaurant.updateServe(a, map, dt) !== 'running') n.wait = 0.2;
+      if (c.state === 'eat') book(s, n.res).serve++;
       return;
     }
     n.wait -= dt;
@@ -336,6 +461,7 @@
   }
 
   function laborer(n, dt, s) {
+    if (haul(n, dt, s, LABORER_BAG)) return;
     // 早上先把菜园收了
     if (s.buildings.garden > 0 && s.garden.ripe) {
       const g = map.objects.find((o) => o.kind === 'plot' && o.id === 'garden');
@@ -343,13 +469,13 @@
       if (stand) {
         n.site = null;
         go(n, stand);
-        if (there(n, dt)) G.Building.harvestGarden(s);
+        if (there(n, dt)) credit(s, n.res, 'veg', G.Building.harvestGarden(s));
         return;
       }
     }
     if (!n.site || n.stint <= 0) {
-      const all = sites();
-      const want = n.site && n.site.kind === 'tree' ? 'rock' : 'tree';        // 树和石头轮着来
+      const all = sites(), bag = n.res.load || {};
+      const want = s.wood + (bag.wood || 0) <= (s.stone + (bag.stone || 0)) * WOOD_PER_STONE ? 'tree' : 'rock';      // 哪样少干哪样
       const list = all[want].length ? all[want] : all.tree.concat(all.rock);
       if (!list.length) { wander(n, dt); return; }
       n.site = G.pick(list);
@@ -361,8 +487,8 @@
     const site = n.site;
     G.Actor.face(n.actor, center(site.x), center(site.y));
     n.stint -= dt;
-    // 砍树时出木头、敲石头时出石头；两样轮着干，平均下来就是每小时的定额
-    const hours = dt / G.SEC_PER_HOUR;
+    // 砍树时出木头、敲石头时出石头；两样都干，平均下来就是每小时的定额
+    const hours = (dt * R.laborRate(s, n.res)) / G.SEC_PER_HOUR;
     if (site.kind === 'tree') n.wood += G.LABORER_RATE.wood * 2 * hours;
     else n.stone += G.LABORER_RATE.stone * 2 * hours;
     n.swing -= dt;
@@ -375,7 +501,7 @@
       if (n[key] < 1) continue;
       const k = Math.floor(n[key]);
       n[key] -= k;
-      s[key] += k;
+      load1(n.res, key, k);
       G.bus.emit('resident:gather', { resident: n.res, kind: key, n: k, x: n.actor.x, y: n.actor.y });
     }
   }
@@ -387,6 +513,7 @@
     if (r.job) r.shift = r.job;
     a.speed = G.Actor.SPEED[r.job ? 'worker' : 'resident'];
     if (r.job && G.card(s) === 'crew') a.speed *= CREW;
+    if (r.job === 'waiter' || r.job === 'page') a.speed *= 1 + WALK_SKILL * rank(r);
     a.boost = G.Glow.active() ? GLOW_WALK : 1;
 
     // 正在小馆里吃饭：身体归营业模块管，吃完再回来
@@ -404,15 +531,20 @@
       if (kitchen && busy) n.inside = false; else return;
     }
     if (a.act) { a.act.t += dt; if (a.act.t >= a.act.dur) a.act = null; }
-    G.Actor.update(a, map, dt);
+    G.Actor.update(a, a.floor === 2 && G.Inn.map ? G.Inn.map : map, dt);
+
+    const page = r.job === 'page' && clock >= G.JOBS.page.from && clock < G.JOBS.page.to && G.Inn.map;
+    if (page) { G.Inn.page(n, dt, s); return; }
+    if (!G.Inn.off(n)) return;                                            // 收工了，先从楼上下来
 
     if (kitchen && (busy || clock < HOME_HOUR)) {
       if (r.job === 'chef') chef(n, dt, s); else waiter(n, dt, s);
       return;
     }
     const def = r.job ? G.JOBS[r.job] : null;
+    if (def && def.from != null && clock >= def.to && haul(n, dt, s, 1)) return;             // 收工了，手上的先送回去
     if (def && def.from != null && clock >= def.from && clock < def.to) {
-      if (r.job === 'fisher') fisher(n, dt, s, clock); else laborer(n, dt, s);
+      if (r.job === 'fisher') fisher(n, dt, s, clock); else if (r.job === 'laborer') laborer(n, dt, s); else wander(n, dt);
       return;
     }
     if (clock >= HOME_HOUR) { goHome(n, dt); return; }

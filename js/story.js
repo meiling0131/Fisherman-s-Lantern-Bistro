@@ -199,7 +199,13 @@
   const say = (pic, who, text, more) => Object.assign({ pic, who, text }, more);
   const lamps = (s) => Object.keys(s.tale.hopes).length;
 
+  // 坐车去邻镇、坐车回来，路上看见的
+  const ROAD = {
+    sand: { go: ['翻过东山，草一片一片少了，风里有了沙子。', '驼铃先响起来，过一会儿才看见骆驼。'], back: ['闻到河水的味道，就快到家了。', '沙子从鞋里倒出来，还是热的。'] },
+    snow: { go: ['山路越走越高，雪落在车篷上，没有声音。', '呵出来的气都是白的，山顶还在云里。'], back: ['下了山，雪化成水，又听见河在响。', '回头看，山顶还亮着一点太阳。'] },
+  };
   const SCENES = {
+    ride: (s, o) => { const list = ROAD[o.id][o.back ? 'back' : 'go']; return [say('ride', '', list[(s.towns[o.id].been + 1) % list.length], { to: o.id, back: !!o.back, hold: 2.9 })]; },
     prologue: (s) => [
       say('dock', '', '寒露，天还没亮。'),
       say('dock', '', '阿渔和阿舟，从小在这条河边一块儿长大。'),

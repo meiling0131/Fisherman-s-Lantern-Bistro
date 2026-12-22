@@ -144,6 +144,7 @@
   T.hold = (s) => {
     if (!T.night && !T.due(s)) return false;
     if (G.Home.inside) G.Home.leave();
+    G.Inn.leave();
     if (!T.night) { s.clock = Math.max(s.clock, T.FROM); T.arrive(s); }
     return true;
   };
@@ -215,7 +216,7 @@
     G.bus.emit('tale:lamp', { x: a.x, y: a.y });
   }
   /** 像素点上是不是他。 */
-  T.pick = (x, y) => { const a = T.zhou && T.zhou.actor; return !!a && Math.abs(x - a.x) <= 9 && y > a.y - 24 && y < a.y + 5; };
+  T.pick = (x, y) => { const a = T.zhou && T.zhou.actor; return !!a && G.Sim.seen(a) && Math.abs(x - a.x) <= 9 && y > a.y - 24 && y < a.y + 5; };
   T.chat = () => {
     const a = T.zhou.actor;
     G.bus.emit('tale:chat', { text: G.pick(G.Story.CHAT), x: a.x, y: a.y });

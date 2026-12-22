@@ -799,3 +799,28 @@ test('呼朋唤友：大约两成客人会再带一位来', () => {
   const more = count();
   assert.ok(more > alone * 1.08 && more < alone * 1.35, `${alone} → ${more}`);
 });
+
+// ---------- 在外头、在楼上：店里什么情形 ----------
+
+test('店里的情形一句话：没人等是空的；有人等说几位、最急的还剩几成；做好了的先说', () => {
+  const s = start({ stove: 2 });
+  assert.equal(R().brief(), null);
+  const a = seated('traveler', { easy: true }), b = seated('traveler', { easy: true });
+  for (const c of [a, b]) Object.assign(c, { order: '', want: 'grilled_fish', hint: '', server: null });
+  a.patience = a.patienceMax * 0.3;
+  b.patience = b.patienceMax * 0.8;
+  let q = R().brief();
+  assert.equal(q.n, 2);
+  assert.equal(q.ready, false);
+  assert.equal(q.icon, 'grilled_fish');
+  assert.ok(Math.abs(q.left - 0.3) < 1e-6);
+  b.order = 'fish_soup';
+  q = R().brief();
+  assert.equal(q.ready, true);
+  assert.equal(q.n, 1, '说的是做好了的有几份');
+  assert.equal(q.icon, 'fish_soup');
+  assert.ok(Math.abs(q.left - 0.3) < 1e-6, '最急的那位照样算');
+  b.server = {};
+  a.server = {};
+  assert.equal(R().brief(), null, '有人去端了就不用说');
+});

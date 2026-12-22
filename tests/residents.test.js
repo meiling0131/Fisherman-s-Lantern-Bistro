@@ -157,12 +157,12 @@ test('上过班再辞掉，当天的工资照发；第二天不用再发', () =>
 
 // ---------- 渔夫 ----------
 
-test('渔夫一天带回 8–20 条鱼，都是手上的渔具对付得了的河鱼', () => {
+test('渔夫一天带回 14–26 条鱼，都是手上的渔具对付得了的河鱼', () => {
   const s = start({ house1: 1, storage: 3, workshop: 1 });
   R().assign(s, s.residents[0].id, 'fisher');
   runUntil(20.5);
   const n = fishTotal(s);
-  assert.ok(n >= 8 && n <= 20, `带回了 ${n} 条`);
+  assert.ok(n >= 14 && n <= 26, `带回了 ${n} 条`);
   for (const id of Object.keys(s.inv)) {
     const def = G.FISH[id];
     assert.ok(def.tier <= 1, id + ' 竹叉叉不到');
@@ -180,7 +180,7 @@ test('渔夫只在 8–20 点干活', () => {
   runUntil(11);
   assert.ok(fishTotal(s) >= 2, '上午有收获');
   s.clock = 20.2;
-  run(5);
+  run(16);                                               // 手上的先送回来
   const n = fishTotal(s);
   run(60);
   assert.equal(fishTotal(s), n, '收工以后不再有鱼进篓');
@@ -202,19 +202,157 @@ test('鱼篓满了，渔夫的鱼放不进来', () => {
   assert.equal(fishTotal(s), G.fishCap(s));
 });
 
-test('码头 2 级以后，渔夫下午去码头，带回海鱼', () => {
-  const s = start({ restaurant: 3, house1: 1, storage: 3, workshop: 2, pier: 2 });
+test('码头 2 级以后，渔夫哪边缺去哪边抓', () => noTravelers(() => {
+  const s = start({ restaurant: 3, house1: 1, storage: 5, workshop: 2, pier: 2 });
+  s.clock = 9;
   const r = s.residents[0];
   R().assign(s, r.id, 'fisher');
-  runUntil(13.5);
-  const morning = Object.keys(s.inv).filter((id) => s.inv[id] > 0);
-  assert.ok(morning.length > 0);
-  for (const id of morning) assert.ok(G.FISH[id].zones.some((z) => z.startsWith('river')), id);
-  runUntil(19.5);
-  const sea = Object.keys(s.inv).filter((id) => s.inv[id] > 0 && G.FISH[id].zones.some((z) => z.startsWith('sea')));
-  assert.ok(sea.length > 0, '下午有海鱼：' + JSON.stringify(s.inv));
-  assert.equal(tileOf(npcOf(r)).x >= G.map.pier.x, true);
-  assert.ok(tileOf(npcOf(r)).y > 30, '人站在码头上');
+  for (const id of R().fisherPool(s, 'river', 9)) s.inv[id] = 12;
+  run(60, () => tileOf(npcOf(r)).y > 30);
+  assert.ok(tileOf(npcOf(r)).y > 30 && tileOf(npcOf(r)).x >= G.map.pier.x, '河鱼够了，缺海鱼：人站在码头上');
+  const log = record('resident:haul');
+  run(150, () => log.length);
+  for (const id of Object.keys(log[0].p.got)) assert.ok(G.FISH[id].zones.some((z) => z.startsWith('sea')), id);
+  s.inv = {};
+  for (const id of R().fisherPool(s, 'sea', s.clock)) s.inv[id] = 12;
+  run(40, () => tileOf(npcOf(r)).x < 17);
+  assert.ok(tileOf(npcOf(r)).x < 17, '海鱼够了，缺河鱼：回河边');
+}));
+
+test('码头没修好，渔夫只在河边', () => noTravelers(() => {
+  const s = start({ restaurant: 3, house1: 1, storage: 5, workshop: 2, pier: 1 });
+  s.clock = 14;
+  R().assign(s, s.residents[0].id, 'fisher');
+  for (const id of R().fisherPool(s, 'river', 14)) s.inv[id] = 9;
+  run(30);
+  assert.ok(tileOf(npcOf(s.residents[0])).x < 17);
+}));
+
+/** 让 r 去当 job，人直接站到干活的地方，省得等他走过去。 */
+function hire(s, r, job) {
+  R().assign(s, r.id, job);
+  if (job === 'fisher') G.Actor.place(npcOf(r).actor, G.map.spots.fisherRiver[0].x, G.map.spots.fisherRiver[0].y);
+  return npcOf(r);
+}
+const bag = (r) => Object.values(r.load || {}).reduce((a, b) => a + b, 0);
+
+test('渔夫抓得多快看渔具台：没有的时候一小时 1.2 条，每高一级多 0.6', () => {
+  const s = start();
+  for (const [lv, n] of [[0, 1.2], [1, 1.8], [3, 3]]) { s.buildings.workshop = lv; assert.ok(Math.abs(R().fishRate(s) - n) < 1e-9, `${lv} 级`); }
+});
+
+test('渔夫先抓最缺的那种', () => noTravelers(() => {
+  const s = start({ house1: 1, storage: 4, workshop: 1 });
+  s.clock = 9;
+  const pool = R().fisherPool(s, 'river', 9);
+  assert.ok(pool.length >= 3, '河里该有好几种能抓');
+  for (const lack of pool) {
+    s.inv = {};
+    for (const id of pool) if (id !== lack) s.inv[id] = 12;
+    s.residents[0].load = {};
+    const n = hire(s, s.residents[0], 'fisher'), log = record('resident:fish');
+    n.acc = 0.99;
+    run(20, () => log.length);
+    assert.equal(log[0].p.sp, lack);
+    R().assign(s, s.residents[0].id, null);
+  }
+}));
+
+test('渔夫背满六条才往回送一趟，送到了才进鱼篓', () => noTravelers(() => {
+  const s = start({ house1: 1, storage: 3, workshop: 3 });
+  s.clock = 8.1;
+  const r = s.residents[0], n = hire(s, r, 'fisher'), log = record('resident:haul');
+  run(200, () => bag(r) >= 5);
+  assert.equal(fishTotal(s), 0, '还背在身上，没进鱼篓');
+  assert.equal(log.length, 0);
+  run(200, () => log.length);
+  assert.equal(log.length, 1);
+  const { resident, got, x, y } = log[0].p, drop = G.map.spots.drop;
+  assert.equal(resident, r);
+  assert.equal(Object.values(got).reduce((a, b) => a + b, 0), 6);
+  assert.equal(fishTotal(s), 6);
+  assert.equal(bag(r), 0);
+  assert.ok(Math.hypot(x - (drop.x * 16 + 8), y - (drop.y * 16 + 8)) < 4, '在收货的地方放下');
+  assert.equal(n.actor.carry, null);
+}));
+
+test('抓得慢也别攒太久：出来一分多钟，有几条送几条', () => noTravelers(() => {
+  const s = start({ house1: 1, storage: 3 });
+  s.clock = 8.1;
+  hire(s, s.residents[0], 'fisher');
+  const log = record('resident:haul');
+  const t = run(200, () => log.length);
+  assert.ok(t > 60 && t < 100, `${t} 秒送回第一趟`);
+  const n = Object.values(log[0].p.got).reduce((a, b) => a + b, 0);
+  assert.ok(n >= 1 && n < 6, `${n} 条`);
+}));
+
+test('客人正等着这种鱼：不等背满，马上送回来', () => noTravelers(() => {
+  const s = start({ house1: 1, storage: 3, workshop: 1, restaurant: 2 });
+  s.clock = 12;
+  G.Restaurant.setOpen(s, true);
+  const r = s.residents[0];
+  hire(s, r, 'fisher');
+  r.load = { crucian: 1 };
+  const c = G.Restaurant.spawn('traveler', { from: { x: 23 * 16 + 8, y: 19 * 16 } });
+  run(30, () => c.state === 'wait');
+  c.want = 'grilled_fish'; c.hint = '';
+  const log = record('resident:haul');
+  run(12, () => log.length);
+  assert.deepEqual(log[0] && log[0].p.got, { crucian: 1 });
+}));
+
+test('鱼篓满着：背回来的先不放，腾出地方就放下', () => noTravelers(() => {
+  const s = start({ house1: 1, workshop: 1 });
+  s.clock = 9;
+  s.inv.crucian = G.fishCap(s);
+  const r = s.residents[0];
+  hire(s, r, 'fisher');
+  r.load = { shrimp: 6 };
+  run(20);
+  assert.equal(bag(r), 6, '还背着');
+  assert.match(R().status(s, r), /鱼篓满了/);
+  s.inv.crucian -= 4;
+  run(3);
+  assert.equal(s.inv.shrimp, 4);
+  assert.equal(r.load.shrimp, 2);
+}));
+
+test('过夜、换岗的时候，手上的东西直接算数', () => {
+  const s = start({ house1: 2, storage: 3, workshop: 1 });
+  const [a, b] = s.residents;
+  hire(s, a, 'fisher'); hire(s, b, 'laborer');
+  a.load = { crucian: 3 }; b.load = { wood: 5, stone: 2 };
+  R().assign(s, b.id, null);
+  assert.deepEqual([s.wood, s.stone, bag(b)], [5, 2, 0]);
+  const caught = s.stats.caughtToday;
+  const sum = G.Sim.sleep();
+  assert.equal(s.inv.crucian, 3);
+  assert.equal(sum.caught, caught + 3);
+  assert.equal(bag(a), 0);
+});
+
+test('谁干了多少，每天记一本账；第二天重新记', () => noTravelers(() => {
+  const s = start({ house1: 1, storage: 4, workshop: 3 });
+  s.clock = 8.1;
+  const r = s.residents[0];
+  hire(s, r, 'fisher');
+  runUntil(12);
+  run(60, () => bag(r) === 0);
+  const got = R().work(s, r).got, n = Object.values(got).reduce((a, b) => a + b, 0);
+  assert.ok(n >= 6);
+  assert.equal(n, fishTotal(s), '账和鱼篓对得上');
+  assert.equal(s.daily.log.fisher, n);
+  G.Sim.sleep(); G.Sim.nextDay();
+  assert.deepEqual(s.daily.work, {});
+  assert.deepEqual(R().work(s, r).got, {});
+}));
+
+test('渔夫身上背着的，存档读回来还在', () => {
+  const s = start({ house1: 1, storage: 3 });
+  s.residents[0].load = { crucian: 2 };
+  const back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  assert.deepEqual(back.residents[0].load, { crucian: 2 });
 });
 
 // ---------- 厨师 ----------
@@ -350,6 +488,37 @@ test('杂工一天带回 15–35 木头和一些石头', () => {
   assert.ok(s.stone >= 10 && s.stone <= 28, `石头 ${s.stone}`);
 });
 
+test('杂工的力气跟着小馆长：1 级照旧，6 级两倍半', () => {
+  const s = start();
+  for (const [lv, k] of [[1, 1], [3, 1.6], [6, 2.5]]) { s.buildings.restaurant = lv; assert.ok(Math.abs(R().laborRate(s) - k) < 1e-9, `${lv} 级`); }
+});
+
+test('杂工扛够八件送一趟，记在自己账上', () => noTravelers(() => {
+  const s = start({ house1: 1, restaurant: 5 });
+  s.clock = 8.1;
+  const r = s.residents[0], log = record('resident:haul');
+  hire(s, r, 'laborer');
+  runUntil(14);
+  assert.ok(log.length >= 2);
+  for (const e of log) assert.ok(Object.values(e.p.got).reduce((a, b) => a + b, 0) >= 8);
+  const got = R().work(s, r).got;
+  assert.deepEqual([got.wood || 0, got.stone || 0], [s.wood, s.stone]);
+}));
+
+test('厨师做了几份、服务员端了几盘，也记账', () => noTravelers(() => {
+  const s = start({ house1: 2, storage: 3, workshop: 1 });
+  s.inv.crucian = 12;
+  s.clock = 12;
+  const [a, b] = s.residents;
+  R().assign(s, a.id, 'chef'); R().assign(s, b.id, 'waiter');
+  G.Restaurant.setOpen(s, true);
+  for (let i = 0; i < 2; i++) G.Restaurant.spawn('traveler', { from: { x: 23 * 16 + 8, y: 19 * 16 } });
+  run(80, () => s.stats.servedToday >= 2);
+  const cook = R().work(s, a).cook;
+  assert.ok(Object.values(cook).reduce((x, y) => x + y, 0) >= 2, JSON.stringify(cook));
+  assert.equal(R().work(s, b).serve, 2);
+}));
+
 test('杂工早上顺手收菜园', () => {
   const s = start({ house1: 1, garden: 1 });
   s.garden.ripe = true;
@@ -357,6 +526,7 @@ test('杂工早上顺手收菜园', () => {
   runUntil(9);
   assert.equal(s.garden.ripe, false);
   assert.equal(s.inv.veg, 4);
+  assert.equal(R().work(s, s.residents[0]).got.veg, 4, '收的菜也记账');
 });
 
 test('杂工不会把玩家要砍的树砍光', () => {
@@ -365,6 +535,72 @@ test('杂工不会把玩家要砍的树砍光', () => {
   runUntil(20.5);
   assert.deepEqual(s.nodes, { trees: {}, rocks: {} });
 });
+
+// ---------- 练手艺 ----------
+
+test('练手艺：花钱从学徒练到行家，越往上越贵，练满为止', () => {
+  const s = start({ house1: 1 }), r = s.residents[0], log = record('resident:train');
+  assert.equal(R().skill(r), 1);
+  s.coins = 100;
+  assert.equal(R().train(s, r.id), false, '钱不够');
+  assert.deepEqual([s.coins, R().skill(r)], [100, 1]);
+  s.coins = 100000;
+  let last = 0;
+  for (let lv = 2; lv <= G.SKILLS.length - 1; lv++) {
+    const cost = R().trainCost(r), before = s.coins;
+    assert.ok(cost > last, '越往上越贵');
+    last = cost;
+    assert.equal(R().train(s, r.id), true);
+    assert.deepEqual([s.coins, R().skill(r)], [before - cost, lv]);
+  }
+  assert.equal(R().trainCost(r), 0, '练满了');
+  assert.equal(R().train(s, r.id), false);
+  assert.equal(log.length, G.SKILLS.length - 2);
+});
+
+test('手艺一级，抓鱼、砍柴快两成半；练满快一倍', () => {
+  const s = start({ house1: 1 }), r = s.residents[0];
+  const fish = R().fishRate(s, r), labor = R().laborRate(s, r);
+  r.lv = 2;
+  assert.ok(Math.abs(R().fishRate(s, r) / fish - 1.25) < 1e-9);
+  r.lv = 5;
+  assert.ok(Math.abs(R().fishRate(s, r) / fish - 2) < 1e-9);
+  assert.ok(Math.abs(R().laborRate(s, r) / labor - 2) < 1e-9);
+});
+
+test('厨师手艺好，灶上的菜熟得快', () => noTravelers(() => {
+  const time = (lv) => {
+    const s = start({ house1: 1 });
+    s.clock = 12;
+    s.inv.crucian = 1;
+    s.residents[0].lv = lv;
+    R().assign(s, s.residents[0].id, 'chef');
+    G.Restaurant.setOpen(s, true);
+    run(20, () => s.stove.slots[0]);
+    return run(60, () => s.dishes.grilled_fish);
+  };
+  const slow = time(1), fast = time(5);
+  assert.ok(Math.abs(slow / fast - 1.4) < 0.05, `${slow} 对 ${fast}`);
+}));
+
+test('服务员手艺好，走得快；老师傅一趟端两盘', () => noTravelers(() => {
+  const s = start({ house1: 1, restaurant: 2 });
+  s.clock = 12;
+  const r = s.residents[0], n = npcOf(r);
+  R().assign(s, r.id, 'waiter');
+  run(0.1);
+  const slow = n.actor.speed;
+  r.lv = 4;
+  run(0.1);
+  assert.ok(Math.abs(n.actor.speed / slow - 1.3) < 1e-9);
+  s.dishes.grilled_fish = 5;
+  G.Restaurant.setOpen(s, true);
+  for (let i = 0; i < 2; i++) G.Restaurant.spawn('traveler', { from: { x: 23 * 16 + 8, y: 19 * 16 } });
+  let two = false;
+  run(60, () => { two = two || !!n.actor.carry2; return s.stats.servedToday >= 2; });
+  assert.ok(two, '两只手各端一盘');
+  assert.equal(R().work(s, r).serve, 2);
+}));
 
 // ---------- 没上班的居民 ----------
 
@@ -430,7 +666,7 @@ test('小馆坐满了，居民排不上就走，这个饭点不再来', () => hu
   const log = record('customer:arrive', 'customer:left');
   const n = npcOf(s.residents[0]);
   // 桌上的客人一直坐着不走（谁也不去上菜，耐心也不掉）
-  run(700, () => { for (const c of sitters) c.patience = c.patienceMax; return s.clock >= 13.9; });
+  run(700, () => { for (const c of sitters) c.patience = c.patienceMax; return s.clock >= 14.6; });
   const mine = log.filter((e) => e.p.customer.kind === 'resident');
   assert.deepEqual(mine.map((e) => e.evt + ':' + (e.p.reason || '')), ['customer:arrive:', 'customer:left:noSeat']);
   assert.equal(n.customer, null);

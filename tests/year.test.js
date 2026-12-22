@@ -128,9 +128,9 @@ test('哪天过什么节；会试和放榜只有头一年', () => {
   const name = (day) => { const f = Y().fest(at(day)); return f ? f.name : ''; };
   const year = {};
   for (let d = 1; d <= 24; d++) if (name(d)) year[d] = name(d);
-  assert.deepEqual(year, { 6: '冬至', 8: '除夕', 9: '新年', 10: '元宵', 11: '会试', 14: '放榜', 17: '端午', 21: '七夕', 24: '中秋' });
+  assert.deepEqual(year, { 6: '冬至', 8: '除夕', 9: '新年', 10: '元宵', 11: '会试', 13: '清明', 14: '放榜', 17: '端午', 21: '七夕', 24: '中秋' });
   assert.deepEqual([11, 14].map((d) => name(24 + d)), ['', '']);
-  assert.deepEqual([6, 8, 9, 10, 17, 21, 24].map((d) => name(24 + d)), ['冬至', '除夕', '新年', '元宵', '端午', '七夕', '中秋']);
+  assert.deepEqual([6, 8, 9, 10, 13, 17, 21, 24].map((d) => name(24 + d)), ['冬至', '除夕', '新年', '元宵', '清明', '端午', '七夕', '中秋']);
   for (let d = 1; d <= 48; d++) { const f = Y().fest(at(d)); if (f) assert.ok(f.desc.length <= 16, f.desc); }
 });
 

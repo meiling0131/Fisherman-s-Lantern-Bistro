@@ -3,8 +3,8 @@
   'use strict';
 
   G.TILE = 16;          // 一格的逻辑像素
-  G.MAP_W = 48;
-  G.MAP_H = 42;
+  G.MAP_W = 76;      // 47 往东是村口外头：大路、东山、东边的沙滩
+  G.MAP_H = 48;      // 最南边六行是空的远海：最后一排鱼也能拉到按钮上头来
   G.SEC_PER_HOUR = 33;  // 一游戏小时对应的真实秒数
   G.DAY_START = 6;
   G.DAY_END = 24;

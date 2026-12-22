@@ -7,10 +7,10 @@
 
   const busy = (s) => s.stove.slots.reduce((n, x) => n + (x ? 1 : 0), 0);
 
-  /** 会不会做这道菜：灶台等级够，隐藏菜还得学会。 */
+  /** 会不会做这道菜：灶台等级够；隐藏菜、节日菜、邻镇的菜还得学会；时令菜、节日菜过了时候就不做。 */
   C.unlocked = (s, id) => {
     const r = G.RECIPES[id];
-    return !r.odd && r.tier <= G.stoveDef(s).tier && (!r.hidden || !!s.known[id]);
+    return !r.odd && r.tier <= G.stoveDef(s).tier && (!(r.hidden || r.fest || r.town) || !!s.known[id]) && (!(r.season || r.fest) || G.Year.timely(s, id));
   };
 
   /** 排队加上正在做的份数。 */

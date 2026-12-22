@@ -20,9 +20,20 @@
   B.houseCount = (s) => G.HOUSE_IDS.filter((id) => s.buildings[id] > 0).length;
 
   /** 把 id 升到 toLevel 要小馆几级（小馆自己不受限）。 */
-  B.needRestaurant = (id, toLevel) => (id === 'restaurant' ? 0 : Math.max(toLevel, G.buildingDef(id).reqRestaurant || 0));
+  B.needRestaurant = (id, toLevel) => {
+    const def = G.buildingDef(id);
+    return id === 'restaurant' ? 0 : def.req ? def.req[toLevel] : Math.max(toLevel, def.reqRestaurant || 0);
+  };
 
-  /** 能不能开工。reasons 里每条是 { code, text }；code: max busy restaurant houses served coins wood stone */
+  /** 盖它之前要先有什么：{ 建筑: 几级 }。 */
+  B.needs = (id, toLevel) => { const def = G.buildingDef(id); return Object.assign({}, def.needs, (def.needsAt || {})[toLevel]); };
+  /** 这块空地该不该立牌子：前头的都有了，就差花钱。 */
+  B.known = (s, id) => {
+    const def = G.buildingDef(id);
+    return s.buildings.restaurant >= (def.reqRestaurant || 0) && Object.entries(def.needs || {}).every(([dep, n]) => B.level(s, dep) >= n);
+  };
+
+  /** 能不能开工。reasons 里每条是 { code, text }；code: max busy restaurant need houses served coins wood stone */
   B.canUpgrade = (s, id) => {
     const reasons = [];
     const no = (code, text) => reasons.push({ code, text });
@@ -33,6 +44,9 @@
     if (s.construction) no('busy', `${G.buildingName(s.construction.id)}还在施工，一次只能盖一处`);
     const need = B.needRestaurant(id, lv + 1);
     if (rest < need) no('restaurant', `要先把小馆升到 ${need} 级`);
+    for (const [dep, n] of Object.entries(B.needs(id, lv + 1))) {
+      if (B.level(s, dep) < n) no('need', n > 1 ? `要先把${G.buildingName(dep)}升到 ${n} 级` : `要先有${G.buildingName(dep)}`);
+    }
     if (G.HOUSE_IDS.includes(id) && lv === 0 && B.houseCount(s) >= rest) no('houses', `小馆 ${rest} 级只能有 ${rest} 间民居`);
     if (cost.served && s.stats.served < cost.served) no('served', `要累计接待 ${cost.served} 位客人（现在 ${s.stats.served} 位）`);
     if (s.coins < cost.coins) no('coins', `金币还差 ${cost.coins - s.coins}`);
@@ -62,6 +76,19 @@
     if (c.id === 'garden') s.garden.ripe = true;          // 盖好（或扩建好）就有一茬菜
     G.bus.emit('build:done', { id: c.id, level: c.toLevel });
     return true;
+  };
+
+  /** 加急要付多少现钱：剩下的工时越长、楼越贵，越贵。没在施工是 0。 */
+  B.rushCost = (s) => {
+    const c = s.construction;
+    return c ? Math.ceil(c.hoursLeft * (30 + G.buildingDef(c.id).levels[c.toLevel].coins * 0.02)) : 0;
+  };
+  /** 加急：多请些人手，当场完工。钱不够、没在施工返回 false。 */
+  B.rush = (s) => {
+    const cost = B.rushCost(s);
+    if (!cost || s.coins < cost) return false;
+    s.coins -= cost;
+    return B.update(s, s.construction.hoursLeft);
   };
 
   /** 这块地的施工进度 0–1；没在施工返回 null。 */
@@ -100,9 +127,18 @@
 
   /** 木头、石头今天一共卖多少：老主顾多卖一倍。 */
   B.shopLimit = (s) => G.shopLimit(s.buildings.restaurant) * (G.has(s, 'bargain') ? 2 : 1);
+  const ALWAYS = { veg: 1, rice: 1, spice: 1, wood: 1, stone: 1 };
+  const TREAT = { flour: 1, sugar: 1 };                  // 只在做节日菜的那几天有
+  const SAUCE = { soy: 1, vinegar: 1, sugar: 1 };        // 去过邻镇以后，改良菜要用
+  /** 货郎今天摆出来的：平日那几样，当季的时令料，节日菜要用的面粉和糖，改良菜用的调料，和邻镇搭上了线的料。 */
+  B.shopList = (s) => {
+    const treats = {};
+    for (const id of G.RECIPE_ORDER) { const r = G.RECIPES[id]; if (r.fest && G.Year.near(s, r.fest)) Object.assign(treats, r.needs); }
+    return G.SHOP_ORDER.filter((it) => ALWAYS[it] || it === G.Forage.item(s) || (TREAT[it] && treats[it]) || (SAUCE[it] && G.Flavor.open(s)) || G.Town.traded(s, it));
+  };
   /** 今天还能买多少；配菜不限量；不卖的东西是 0。 */
   B.shopLeft = (s, item) => {
-    if (!G.SHOP[item]) return 0;
+    if (!B.shopList(s).includes(item)) return 0;
     if (!LIMITED[item]) return Infinity;
     return Math.max(0, B.shopLimit(s) - (s.shop[item] || 0));
   };

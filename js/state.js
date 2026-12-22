@@ -3,6 +3,8 @@
   'use strict';
 
   G.SAVE_VERSION = 1;
+  /** 更新说到第几回。老存档里比它小，就把村里新添的东西说一遍，见 panels.js 的 fresh。 */
+  G.NEWS = 2;
 
   /** 只管一天的经营数据：每天早上换新的。 */
   G.newDaily = (day) => ({
@@ -17,11 +19,22 @@
     medal: 0,                // 今天的鱼宴得到第几块匾
     book: { list: [], pick: -1, left: 0, got: 0, state: '', told: false },      // 早上桌上的条子，见 booking.js
     rested: false,           // 昨晚睡得足，见 home.js
+    log: {},                 // 今天的东西从哪来：来源 -> 件数
+    work: {},                // 今天谁干了什么：居民 id -> { got, cook, serve, room }，见 residents.js
+    inn: 0,                  // 今天客栈进账多少
+    picked: {},              // 地上的时令料捡过哪几处，见 forage.js
+    fest: { id: '', grade: 0, show: [], shot: 0 },      // 今天的节庆玩过没有、成绩；除夕备了哪几支烟花、放了几支，见 fest.js
+    wish: '',                // 昨晚河灯上许的愿，今天应验
+    pet: 0,                  // 摸过月牙镇的骆驼没有
+    soak: 0,                 // 泡过云顶镇的温泉没有，今天走路快些
+    branch: {},              // 今早分店送来的账：镇 -> 金币，见 flavor.js
+    bazaar: { sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 bazaar.js
   });
 
   G.newState = () => ({
     v: G.SAVE_VERSION,
     savedAt: 0,
+    news: G.NEWS,
     day: 1,
     lantern: 'gold',
     perk: '',             // 旧版的首单奖励；读档时换成 perks
@@ -47,7 +60,10 @@
     inv: {},        // 生鲜与配菜
     dishes: {},     // 出餐台上的成品
     fine: {},       // 其中有几份是完美的
-    buildings: { restaurant: 1, stove: 1, workshop: 0, house1: 0, house2: 0, house3: 0, house4: 0, garden: 0, storage: 0, pier: 0 },
+    buildings: {
+      restaurant: 1, stove: 1, workshop: 0, house1: 0, house2: 0, house3: 0, house4: 0, garden: 0, storage: 0, pier: 0,
+      traps: 0, wheel: 0, net: 0, line: 0, road: 0, lumber: 0, quarry: 0, inn: 0, bazaar: 0,
+    },
     construction: null,   // { id, toLevel, hoursLeft, hoursTotal }
     residents: [],        // { id, name, look, house, job }
     nextResidentId: 1,
@@ -57,20 +73,29 @@
     nodes: { trees: {}, rocks: {} },   // 今天各棵树、各块石头被敲了几下
     garden: { ripe: false },
     trap: { hauls: 0, t: 0, fish: {} },       // 鱼笼，见 trap.js
+    auto: { box: { wheel: {}, net: {}, lumber: {}, quarry: {} }, off: {}, buy: true },      // 渔机的箱子、划掉不捞的鱼、要不要货郎专线，见 auto.js
     pot: { got: false, line: 2, n: 0, t: 0 }, // 老汤锅，见 pot.js
+    inn: { rooms: [], stays: 0, notes: [] },  // 二楼的客房、留言簿，见 inn.js
     menu: { off: {} },    // 从菜单上撤下的菜，见 orders.js
+    fests: {},            // 每个节一共玩过几次：节 -> 次数，见 fest.js
+    wish: '',             // 七夕河灯上许的愿，明天应验
     boat: { loads: 0 },   // 货船满载过几次
     feast: { day: 0, theme: '' },      // 下一场（或刚办过的）鱼宴，见 feast.js
     plaques: {},          // 鱼宴得的匾：主题 -> 1 铜 2 银 3 金
     shop: { wood: 0, stone: 0 },       // 今天已买的限量材料
+    towns: { sand: { been: 0, trade: false, heard: {} }, snow: { been: 0, trade: false, heard: {} } },      // 邻镇：去过几回、货郎捎不捎那边的料、问到了哪几样口味，见 town.js
+    flavor: { sand: {}, snow: {} },    // 改良过的菜：镇 -> 菜 -> { star, add }，见 flavor.js
+    branch: { sand: 0, snow: 0 },      // 分店哪天开的，0 没开
+    bazaar: { sold: 0, tokens: 0, tray: [], decor: {}, fish: {}, clothes: {}, wear: '', best: {}, shows: {} },      // 大集：自家摊位一共卖了多少、彩头、摊上摆什么、换来的摆设、养的金鱼、衣裳、游艺最好成绩、看过的戏，见 bazaar.js
     stats: {
+      abroad: 0,                       // 吃得惯的外地客人有几位
       served: 0, lost: 0, cookedTotal: 0, cooked: {}, caught: {}, harvests: 0, totalEarned: 0, bestDay: 0,
       earnedToday: 0, tipsToday: 0, servedToday: 0, lostToday: 0, caughtToday: 0,
     },
-    quest: { index: 0, done: false },
+    quest: { index: 0, done: false, side: {}, pin: '' },      // 主线做到第几个；side 见识：1 做好了、2 领过了；pin 自己挑出来先做的那件
     tale: { from: 0, read: 0, said: {}, met: {}, news: '', hopes: {}, lit: false, home: 0, grade: 1 },      // 一年的故事，见 year.js、tale.js
-    flags: { reachedRiver: false, trout: false, boat: false, told: 0, hopes: false, rested: false },      // boat 看过货船要什么，told 上次弹鱼宴告示是哪天，hopes 看过心愿单，rested 今晚睡得早
-    settings: { sound: true, haptics: true },
+    flags: { reachedRiver: false, trout: false, boat: false, told: 0, hopes: false, rested: false, forage: {} },      // boat 看过货船要什么，told 上次弹鱼宴告示是哪天，hopes 看过心愿单，rested 今晚睡得早，forage 头一回捡到过哪几样时令料
+    settings: { sound: true, haptics: true, stick: 'left', zoom: 1, roof: true },      // stick 摇杆在哪边：left | right | off；zoom 画面放大几倍；roof 人在外头时显示整栋楼，false 是一直露着一楼
   });
 
   // ---- 派生数值 ----
@@ -86,11 +111,13 @@
   G.fishCap = (s) => G.BUILDINGS.storage.cap[s.buildings.storage] + (G.has(s, 'basket') ? 10 : 0);
   G.tableCount = (s) => G.BUILDINGS.restaurant.tables[s.buildings.restaurant];
   G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant] + (G.has(s, 'menu') ? 0.08 : 0);
+  /** 菜谱上的价钱；时令菜、节日菜跟着灶台长。 */
+  G.basePrice = (s, id) => { const r = G.RECIPES[id]; return r.price * (r.season || r.fest ? G.SEASONAL[s.buildings.stove] : 1); };
   G.menuPrice = (s, id) => {
     const r = G.RECIPES[id], card = G.card(s);
     const bonus = card === 'simple' && r.tier === 1 ? 0.25 : card === 'fine' && r.tier >= 3 ? 0.2 : 0;
-    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id) + G.Year.markup(s, id);
-    return Math.round(r.price * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1));
+    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id) + G.Year.markup(s, id) + G.Fest.markup(s);
+    return Math.round(G.basePrice(s, id) * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1));
   };
   G.fame = (s) => G.BUILDINGS.restaurant.fame[s.buildings.restaurant];
   G.tool = (s) => G.TOOLS[s.buildings.workshop];
@@ -165,6 +192,7 @@
     let data;
     try { data = JSON.parse(json); } catch (e) { return null; }
     if (!isObj(data) || typeof data.v !== 'number') return null;
+    if (data.news == null && data.day > 1) data.news = 1;      // 上一版玩过来的
     fill(data, G.newState());
     data.v = G.SAVE_VERSION;
     // 旧版的首单礼物（鱼篓扩容、菜价加成）就是现在的两张锦囊
@@ -174,6 +202,7 @@
     }
     data.perk = '';
     rename(data);
+    G.Flavor.clean(data);
     return data;
   };
   /** 熟客「渔夫阿舟」后来改叫老周，交情照旧；叫阿舟的居民也换个名字，免得和出门赶考的那位弄混。 */
