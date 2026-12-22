@@ -5,8 +5,8 @@ const { G } = require('./helpers');
 
 const ZONES = ['river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_far', 'beach'];
 
-test('菜谱共 27 道（15 道天生会做，12 道要试出来），档位在 1–5，材料都是已知物品', () => {
-  assert.equal(G.RECIPE_ORDER.length, 27);
+test('菜谱共 28 道（16 道天生会做，12 道要试出来），档位在 1–5，材料都是已知物品', () => {
+  assert.equal(G.RECIPE_ORDER.length, 28);
   assert.equal(G.RECIPE_ORDER.filter((id) => G.RECIPES[id].hidden).length, 12);
   for (const id of G.RECIPE_ORDER) {
     const r = G.RECIPES[id];
@@ -57,7 +57,7 @@ test('大杂烩能卖，但不在菜谱里', () => {
   assert.equal(G.RECIPES.hodgepodge.odd, true);
   assert.ok(!G.RECIPE_ORDER.includes('hodgepodge'));
   assert.ok(G.DISH_ORDER.includes('hodgepodge'));
-  assert.equal(G.DISH_ORDER.length, 28);
+  assert.equal(G.DISH_ORDER.length, 29);
 });
 
 test('13 种鱼，水域名合法，且都是计入生鲜上限的物品', () => {
@@ -194,4 +194,16 @@ test('水里的鱼：第一件抓得住它的渔具，射程要比它的警觉�
     assert.ok(tool, `${id} 没有渔具能抓`);
     assert.ok(tool.range > f.alert, `${f.name}：${tool.name}射程 ${tool.range} 格，警觉 ${f.alert} 格`);
   }
+});
+
+test('大锅鱼汤：开局就会，1 条小鲫鱼加 1 只溪虾出 3 份；一份料卖的钱和分开做差不多', () => {
+  const r = G.RECIPES.big_soup;
+  assert.equal(r.tier, 1);
+  assert.ok(!r.hidden);
+  assert.deepEqual(r.needs, { crucian: 1, shrimp: 1 });
+  assert.equal(r.serves, 3);
+  const apart = G.RECIPES.grilled_fish.price + G.RECIPES.salt_shrimp.price / 2;
+  const pot = r.price * r.serves;
+  assert.ok(pot >= apart && pot <= apart * 1.2, `一锅 ${pot}，分开 ${apart}`);
+  for (const id of G.RECIPE_ORDER) if (id !== 'big_soup') assert.equal(G.RECIPES[id].serves, undefined, id);
 });

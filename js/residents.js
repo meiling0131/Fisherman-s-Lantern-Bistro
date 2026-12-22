@@ -269,8 +269,8 @@
     const ids = G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id)).sort((a, b) => G.RECIPES[b].price - G.RECIPES[a].price);
     for (const id of ids) {
       let have = s.dishes[id] || 0;
-      for (const q of s.stove.queue) if (q === id) have++;
-      for (const slot of s.stove.slots) if (slot && slot.id === id) have++;
+      for (const q of s.stove.queue) if (q === id) have += G.serves(id);
+      for (const slot of s.stove.slots) if (slot && slot.id === id) have += G.serves(id);
       if (have >= target) continue;
       if (G.Cooking.enqueue(s, id, 1)) return id;
     }

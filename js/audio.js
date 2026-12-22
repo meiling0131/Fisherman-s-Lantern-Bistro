@@ -133,6 +133,9 @@
     reel: (t) => tone('square', 420 + (t || 0) * 6, 420 + (t || 0) * 6, 0.03, 0.03),
     snap: () => { noise(0.1, 0.3, 2400, 1); tone('triangle', 520, 110, 0.3, 0.12); },
     big: () => { noise(0.35, 0.26, 700, 0.7); run([G5, C6, E6, G6], 'square', 0.08, 0.14, 0.07); tone('triangle', G6, G6, 0.5, 0.1, 0.34); },
+    // 收鱼笼：哗啦一声提出水，竹篾磕两下，鱼虾落进篓里
+    haul: () => { noise(0.34, 0.26, 620, 0.7); noise(0.07, 0.22, 1300, 2, 0.16); noise(0.07, 0.18, 1050, 2, 0.26); for (let i = 0; i < 4; i++) tone('triangle', C5 + 130 * i, C5 + 200 * i, 0.07, 0.1, 0.3 + i * 0.07); },
+    rush: () => { tone('sine', C6, C6, 0.5, 0.11); tone('sine', C6 * 1.5, C6 * 1.5, 0.3, 0.04); tone('sine', G5, G5, 0.6, 0.11, 0.28); },
     // 馋猫
     meow: () => { tone('triangle', 620, 920, 0.12, 0.12); tone('triangle', 920, 520, 0.26, 0.12, 0.12); },
     hiss: () => noise(0.32, 0.13, 5200, 0.8, 0, 'highpass'),
@@ -213,6 +216,8 @@
     bus.on('glow:full', () => play('glowFull'));
     bus.on('glow:on', () => play('glowOn'));
     bus.on('glow:off', () => play('glowOff'));
+    bus.on('trap:haul', () => play('haul'));
+    bus.on('rush:soon', () => play('rush'));
     bus.on('run:start', () => play('horn'));
     bus.on('run:bonus', () => play('reward'));
     bus.on('run:end', (e) => { if (e.caught) play('chime'); });

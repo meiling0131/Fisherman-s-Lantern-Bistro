@@ -144,6 +144,16 @@
       const g = G.map.plots.garden;
       R.float((g.x + g.w / 2) * TILE, (g.y + 1) * TILE, '+' + e.amount, { icon: 'veg', color: '#d8f5b0', big: true, dur: 1.5 });
     });
+    bus.on('trap:haul', (e) => {
+      const o = G.map.objects.find((q) => q.act === 'trap'), b = G.UI.basket();
+      const x = (o.x + 0.5) * TILE, y = (o.y + 0.5) * TILE;
+      Object.keys(e.got).forEach((sp, i) => {
+        R.float(x, y - 14 - 11 * i, `+${e.got[sp]} ${G.FISH[sp].name}`, { icon: sp, big: true, color: '#fff6c8', dur: 1.8 });
+        catches.push({ sp, x: x + 6 * i - 6, y, t: 0, tx: (b.x + 16) / cssScale, ty: (b.y + 16) / cssScale });
+      });
+      rings.push({ x, y, t: 0, dur: 0.5, water: true });
+      burst(x, y, 16, [PAL.foam, '#bfeef2', '#8fe0df'], 46, 120, 0.65);
+    });
     bus.on('build:done', (e) => {
       const g = G.map.plots[e.id];
       const x = g ? (g.x + g.w / 2) * TILE : G.player.x, y = g ? (g.y + g.h / 2) * TILE : G.player.y;
@@ -175,7 +185,7 @@
     });
     bus.on('dish:cooked', (e) => {
       const st = G.map.restaurant.stoveStand;
-      R.float(st.x * TILE, st.y * TILE - 26, G.RECIPES[e.id].name + ' 好了', { icon: e.id, color: '#fff6c8', dur: 1.6 });
+      R.float(st.x * TILE, st.y * TILE - 26, G.RECIPES[e.id].name + (e.n > 1 ? ` ×${e.n}` : '') + ' 好了', { icon: e.id, color: '#fff6c8', dur: 1.6 });
     });
   }
 
@@ -665,7 +675,15 @@
     wg.fillStyle = '#ffe9a0'; wg.fillRect(x, y, k, 1);
   }
 
-  /** 工地上方的进度条；菜熟了，菜园上方飘一棵菜提醒去收。 */
+  /** 上方飘个气泡，提醒这里有东西可收。gold 是催得急一点。 */
+  function remind(cx, top, icon, gold) {
+    if (!onScreen(cx - 12, top - 6, 24, 30)) return;
+    const bob = Math.round(Math.sin(time * 4) * 1.5);
+    wg.drawImage(bubble(gold), sx(cx) - 11, sy(top) - 2 + bob);
+    wg.drawImage(G.Icons.get(icon), sx(cx) - 8, sy(top) - 1 + bob);
+  }
+
+  /** 工地上方的进度条；菜园熟了飘一棵菜，鱼笼过半飘一条鱼（满了是金色）。 */
   function drawSites() {
     const s = G.state;
     const site = s.construction;
@@ -682,12 +700,12 @@
     }
     if (s.buildings.garden > 0 && s.garden.ripe && !(site && site.id === 'garden')) {
       const g = G.map.plots.garden;
-      const cx = (g.x + g.w / 2) * TILE, top = g.y * TILE - 20;
-      if (onScreen(cx - 12, top - 6, 24, 30)) {
-        const bob = Math.round(Math.sin(time * 4) * 1.5);
-        wg.drawImage(bubble(), sx(cx) - 11, sy(top) - 2 + bob);
-        wg.drawImage(G.Icons.get('veg'), sx(cx) - 8, sy(top) - 1 + bob);
-      }
+      remind((g.x + g.w / 2) * TILE, g.y * TILE - 20, 'veg');
+    }
+    const caught = G.Trap.count(s);
+    if (caught * 2 >= G.Trap.CAP) {
+      const o = G.map.objects.find((q) => q.act === 'trap');
+      remind((o.x + 0.5) * TILE, o.y * TILE - 32, 'crucian', caught >= G.Trap.CAP);
     }
   }
 

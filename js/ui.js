@@ -77,6 +77,7 @@
       const a = el.service.dataset.action, waiting = G.Restaurant.waiting();
       if (a === 'cancel') G.Sim.cancel();
       else if (a === 'serve') { if (waiting.length) G.Sim.order(waiting[0]); }
+      else if (a === 'restock') G.Sim.navigate(G.Sim.restock());
       else if (a) G.Panels.open(a);
       sync();
     };
@@ -217,8 +218,10 @@
     }
     syncEvents(s);
     const waiting = G.Restaurant.waiting().length;
+    const restock = G.Sim.restock();
     const [act, label] = p.serve ? ['cancel', `${p.afterServe ? '送' : '送餐中 ·'} ${p.serve.customer.table + 1} 桌${p.orders.length ? '  排队 ' + p.orders.length : ''}${p.afterServe ? '  → 互动' : ''}  × 取消`]
       : waiting ? ['serve', `有 ${waiting} 桌等菜 · 去送餐`]
+      : restock ? ['restock', `出餐台空了 · ${restock.label}`]
       : G.Cards.offer(s).length ? ['cards', '今天还没抽签 · 抽一根']
       : G.Perks.pending(s) ? ['perk', '有锦囊可抽 · 三选一'] : ['', ''];
     set('service', act + label, () => {
@@ -343,6 +346,12 @@
     on('cat:steal', (e) => U.toast(`馋猫叼走了一份${name(e.id)}`, 'warn'));
     on('cat:home', () => U.toast('馋猫住下了，以后每天早上叼两条鱼来', 'good'));
     on('cat:gift', (e) => { if (e.n) U.toast(`猫叼来 ${e.n} 条${G.ITEMS[e.sp].name}`, 'good'); });
+    on('trap:haul', (e) => {
+      if (e.first) U.toast('正好煮一大锅鱼汤！笼子会自己进鱼，记得常来收', 'good');
+      if (e.left) U.toast(`鱼篓满了，笼里还剩 ${e.left} 条`, 'warn');
+      sync();
+    });
+    on('rush:soon', (e) => U.toast(`快到${e.key === 'lunch' ? '午市' : '晚市'}了，出餐台${e.n ? `有 ${e.n} 份菜` : '还空着，先备点菜'}`, e.n ? 'good' : 'warn'));
     on('tour:come', () => U.toast('旅行团到了，一队客人正往店里走', 'good'));
     on('fight:end', (e) => { if (!e.win) tell('tug', '大鱼跑了。它发力时要松手，等它消停了再拉', ''); });
     on('customer:served', sync);

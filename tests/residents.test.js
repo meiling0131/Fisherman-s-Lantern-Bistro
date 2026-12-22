@@ -454,3 +454,13 @@ test('第二天早上居民从家里出来', () => {
   assert.equal(n.inside, false);
   assert.deepEqual(tileOf(n), G.map.plots.house1.stands[0]);
 });
+
+test('厨师煮大锅鱼汤：一锅按 3 份算，不会越攒越多', () => noTravelers(() => {
+  const s = start({ restaurant: 2, stove: 2 });
+  G.Restaurant.setOpen(s, true);
+  s.inv = { crucian: 12, shrimp: 12 };
+  s.dishes = { grilled_fish: 9, salt_shrimp: 9 };          // 贵的两道已经够了
+  const target = R().stockTarget(s);
+  for (let i = 0; i < 40; i++) { R().chefCook(s); G.Cooking.update(s, 1); }
+  assert.ok(s.dishes.big_soup >= target && s.dishes.big_soup < target + 3, `${s.dishes.big_soup} 份，目标 ${target}`);
+}));

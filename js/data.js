@@ -67,9 +67,11 @@
   // ---- 菜谱：time 单位 真实秒（慢煮、灶台速度 ×1 时），style 是掌勺的手法 ----
   // heat 翻面：看准火候点；toss 颠勺：跟着拍子点；stew 看火：按住加火、松手降温
   // hidden 的菜要在「试菜」里试出来，或者由熟客教会
+  // serves 是一份料出几份菜，不写就是 1：大锅菜便宜，但一锅能喂饱好几桌
   G.RECIPES = {
     grilled_fish: { name: '烤小鱼', tier: 1, needs: { crucian: 1 }, time: 6, price: 16, style: 'heat' },
     salt_shrimp: { name: '盐焗溪虾', tier: 1, needs: { shrimp: 2 }, time: 6, price: 22, style: 'toss' },
+    big_soup: { name: '大锅鱼汤', tier: 1, needs: { crucian: 1, shrimp: 1 }, time: 10, price: 10, style: 'stew', serves: 3 },
     clam_soup: { name: '蛤蜊汤', tier: 1, needs: { clam: 2 }, time: 8, price: 20, style: 'stew' },
     steamed_crab: { name: '清蒸螃蟹', tier: 1, needs: { crab: 1 }, time: 7, price: 24, style: 'toss' },
     carp_soup: { name: '奶白鲤鱼汤', tier: 1, needs: { carp: 1 }, time: 8, price: 28, style: 'stew' },
@@ -102,6 +104,8 @@
   };
   G.DISH_ORDER = Object.keys(G.RECIPES);                               // 出餐台上可能有的菜
   G.RECIPE_ORDER = G.DISH_ORDER.filter((id) => !G.RECIPES[id].odd);    // 做得出来的菜
+  /** 一份料出几份菜。 */
+  G.serves = (id) => G.RECIPES[id].serves || 1;
 
   // ---- 货郎 ----
   G.SHOP = { veg: 5, rice: 6, spice: 8, wood: 4, stone: 6 };

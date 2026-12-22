@@ -50,6 +50,7 @@
     stove: { queue: [], slots: [] },
     nodes: { trees: {}, rocks: {} },   // 今天各棵树、各块石头被敲了几下
     garden: { ripe: false },
+    trap: { hauls: 0, t: 0, fish: {} },       // 鱼笼，见 trap.js
     shop: { wood: 0, stone: 0 },       // 今天已买的限量材料
     stats: {
       served: 0, lost: 0, cookedTotal: 0, cooked: {}, caught: {}, harvests: 0, totalEarned: 0, bestDay: 0,

@@ -249,11 +249,12 @@
     if (j.phase === 'pick') {
       const slow = Math.min(j.n, G.Cooking.maxCookable(s, j.id));
       const each = +(r.time / (G.stoveDef(s).speed * (G.has(s, 'ember') ? 1.25 : 1))).toFixed(1);
-      q('.wok-count b').textContent = j.n + ' 份';
+      const k = G.serves(j.id);
+      q('.wok-count b').textContent = j.n * k + ' 份';
       q('[data-a=less]').disabled = j.n <= 1;
       q('[data-a=more]').disabled = j.n >= j.max;
       tip.innerHTML = `<b>${HOW[r.style][0]}</b>${G.UI.phrases(HOW[r.style][1])}`;
-      foot.innerHTML = `<button class="act alt" data-a="slow" ${slow ? '' : 'disabled'}>慢煮${slow ? ' ×' + slow : ''}<small>${slow ? `不用看着，${each} 秒一份` : '灶眼排满了'}</small></button>
+      foot.innerHTML = `<button class="act alt" data-a="slow" ${slow ? '' : 'disabled'}>慢煮${slow ? ' ×' + slow * k : ''}<small>${slow ? `不用看着，${each} 秒${k > 1 ? ` ${k} 份` : '一份'}` : '灶眼排满了'}</small></button>
         <button class="act go" data-a="go">下锅<small>掌勺，马上出锅</small></button>`;
     } else if (j.phase === 'play') {
       tip.innerHTML = `<span>${G.UI.phrases(HOW[r.style][1])}</span>`;
@@ -326,7 +327,7 @@
 
   G.Panels.define('wok', {
     title: (arg) => G.RECIPES[arg.id].name,
-    sub: (arg) => `一份 ${G.menuPrice(G.state, arg.id)} 金币`,
+    sub: (arg) => `一份 ${G.menuPrice(G.state, arg.id)} 金币${G.serves(arg.id) > 1 ? ` · 一份料出 ${G.serves(arg.id)} 份` : ''}`,
     dialog: true,
     cls: 'wok-sheet',
     locked: () => !!job && job.phase === 'play',        // 下了锅就得做完
@@ -354,7 +355,7 @@
       if (!j || j.phase === 'play' || (j.phase === 'done' && j.doneT < 0.45)) return;      // 手还没停下来，先不认
       if (a === 'less' || a === 'more') { j.n = G.clamp(j.n + (a === 'more' ? 1 : -1), 1, j.max); j.bits = spread(j); show(); }
       else if (a === 'go' || a === 'again') { if (a === 'again') j.n = Math.max(j.n, 1); begin(); }
-      else if (a === 'slow') { const n = G.Cooking.enqueue(s, j.id, j.n); G.Panels.open('cook', { note: `慢煮着 ${G.RECIPES[j.id].name} ×${n}` }); }
+      else if (a === 'slow') { const n = G.Cooking.enqueue(s, j.id, j.n); G.Panels.open('cook', { note: `慢煮着 ${G.RECIPES[j.id].name} ×${n * G.serves(j.id)}` }); }
       else if (a === 'menu') G.Panels.open('cook');
       else G.Panels.close();
     },

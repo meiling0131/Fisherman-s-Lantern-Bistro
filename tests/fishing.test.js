@@ -29,7 +29,7 @@ function run(seconds, dt) {
 /** 河东岸的一个站位（岸上、挨着水），以及它西边的水面点。 */
 function bank() {
   if (!G.map) setup();
-  const spot = G.map.spots.fisherRiver[0];
+  const spot = G.map.spots.fisherRiver[2];              // 这一段浅水宽，鱼有地方逃
   return { x: spot.x * T + 8, y: spot.y * T + 8 };
 }
 

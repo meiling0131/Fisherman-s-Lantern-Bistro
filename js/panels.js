@@ -163,8 +163,8 @@
     const ids = G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id)).sort((a, b) => rank(a) - rank(b));
     let h = '';
     for (const id of ids) {
-      const n = G.Cooking.wokMax(s, id);
-      const badge = (asked.includes(id) ? '<span class="lv gold">有人点名</span>' : '') + (s.daily.special === id ? '<span class="lv">今日推荐</span>' : '');
+      const n = G.Cooking.wokMax(s, id) * G.serves(id);
+      const badge = (asked.includes(id) ? '<span class="lv gold">有人点名</span>' : '') + (G.serves(id) > 1 ? `<span class="lv">一份料出 ${G.serves(id)} 份</span>` : '') + (s.daily.special === id ? '<span class="lv">今日推荐</span>' : '');
       h += `<div class="row food${asked.includes(id) ? ' asked' : ''}">${ico(id, 'l')}<div>
         <div class="name">${esc(G.RECIPES[id].name)} ${price(G.menuPrice(s, id))} ${badge}</div>
         <div class="needs">${needsHtml(s, id)}</div>
@@ -242,7 +242,10 @@
     const s = G.state;
     const it = Object.keys(G.RECIPES[id].needs).find(k => (s.inv[k] || 0) < G.RECIPES[id].needs[k]);
     if (!it) return;
-    if (G.FISH[it]) {
+    if (G.Trap.fish(s)[it]) {                          // 笼里就有，去收更快
+      P.close();
+      G.Sim.visit(G.map.objects.find(o => o.act === 'trap'));
+    } else if (G.FISH[it]) {
       const f = G.Fishing.nearest(G.player.x, G.player.y, Infinity, f => f.sp === it && !G.Fishing.hidden(f));
       P.close();
       if (G.tool(s).tier < G.FISH[it].tier) return G.UI.toast('请先升级渔具台', 'warn');
@@ -699,8 +702,9 @@
         <div class="legend">
           <b>走路</b><span>点地面走过去，按住拖动一直走。点任务旁的箭头自动前往。</span>
           <b>抓鱼</b><span>徒手点鱼会走近抓一次，用鱼叉要在圈内瞄准。闪光的是大个头：按住往回拉，它发力时松手。</span>
+          <b>鱼笼</b><span>小馆西边的河里有只笼子，放着自己进鱼，过一夜准满。隔一会儿去收一趟。</span>
           <b>鱼汛</b><span>每天都来，看顶上的横幅。连抓五条多送一条，鱼篓满了也装得下。</span>
-          <b>掌勺</b><span>点灶台选菜，踩准火候马上出锅。「完美」的菜卖贵三成。不想动手就慢煮。</span>
+          <b>掌勺</b><span>点灶台选菜，踩准火候马上出锅。「完美」的菜卖贵三成。不想动手就慢煮。菜不够卖就煮大锅鱼汤，一份料出三份。</span>
           <b>送餐</b><span>连着点客人，会依次送过去。上菜越连贯，小费越多。拖动可以中断。</span>
           <b>渔火</b><span>上菜、好手艺、大鱼都给灯笼添火。满了点亮它，菜价翻倍，客人涌进来。</span>
           <b>点名</b><span>金色气泡是客人点名要的菜。店里没有，现做现端，付双倍。</span>

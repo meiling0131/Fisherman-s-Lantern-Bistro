@@ -248,3 +248,22 @@ test('深海和远海的鱼只在码头两侧 10 格以内活动，不会散到�
     }
   }
 });
+
+test('鱼笼沉在小馆西边的浅水里：哪一级小馆都走得到，鱼不往笼子里钻，也不挡叉鱼的路', () => {
+  for (const restaurant of [1, 3, 5]) {
+    const { map } = buildAt({ restaurant });
+    const trap = map.objects.find((o) => o.act === 'trap');
+    assert.ok(trap, '缺少鱼笼');
+    assert.ok(G.Map.isShallow(map, trap.x, trap.y));
+    assert.ok(reachableObj(map, trap), `小馆 ${restaurant} 级走不到`);
+    assert.equal(G.Map.zoneAtTile(map, trap.x, trap.y), 'none');
+    assert.ok(!map.zoneTiles.river_shallow.includes(trap.y * map.w + trap.x));
+  }
+});
+
+test('从灶台走到鱼笼不超过 6 步（露天小摊时）', () => {
+  const { map } = buildAt();
+  const trap = map.objects.find((o) => o.act === 'trap'), stove = map.restaurant.stoveStand;
+  const stand = G.Map.standTile(map, trap, center(stove).x, center(stove).y);
+  assert.ok(reach(map, stove, stand).length <= 6);
+});

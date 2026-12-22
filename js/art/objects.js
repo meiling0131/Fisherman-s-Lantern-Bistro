@@ -197,7 +197,7 @@
     grilled_fish: '#c88a4a', salt_shrimp: '#f08a5a', clam_soup: '#f2e8c8', braised_carp: '#c8552a', fried_sardine: '#e8b040',
     spicy_crab: '#d8452a', steamed_bass: '#f0ead8', bream_sushi: '#f29aa6', catfish_pot: '#b06a3a', squid_plate: '#e8d0e0',
     tuna_bowl: '#d8404a', lobster_feast: '#d8403a', trout_feast: '#f2c03a',
-    steamed_crab: '#f08a3a', carp_soup: '#fffaf0', crucian_soup: '#d8e0a8', shrimp_congee: '#f8dcd0', clam_rice: '#f0cf7a',
+    big_soup: '#ffe6b0', steamed_crab: '#f08a3a', carp_soup: '#fffaf0', crucian_soup: '#d8e0a8', shrimp_congee: '#f8dcd0', clam_rice: '#f0cf7a',
     spicy_shrimp: '#e2402a', crab_congee: '#ffd98a', sweet_carp: '#f0703a', sardine_rice: '#a8c0d8', seafood_rice: '#f0a83a',
     harbor_pot: '#f4aa55', spicy_bass: '#d8d06a', squid_rice: '#3a3444', lobster_congee: '#f0a090', hodgepodge: '#8fa04a',
   };
@@ -223,6 +223,24 @@
     b.r(4, 12, 5, 3, fc).p(3, 13, fc).p(9, 13, fc).p(10, 12, fc).p(10, 14, fc).p(5, 12, '#fff8e8');
     b.r(6, 0, 2, 1, '#f2c84a').ell(7, 4.5, 3.6, 3.6, col).ell(6, 3.5, 1.2, 1.8, lit(col, 0.4)).r(5, 8, 4, 1, open ? '#f2c84a' : '#6b6068');
     return out(b);
+  });
+  /** 鱼笼：半沉在水里的竹篓，拴在木桩上。full 是装了多少：0 空着，1 有几条，2 过半，3 满得冒尖。 */
+  const CATCH = [['crucian', 0, 7, 11], ['shrimp', 2.7, 4, 9], ['crucian', 3.5, 9, 8], ['shrimp', 5.6, 10, 6], ['crucian', 0.5, 5, 6]];     // 鱼种、朝向、位置
+  O.trap = (full, frame) => memo(`trap:${full}:${frame}`, () => {
+    const b = Px.brush(17, 22);
+    b.r(14, 3, 2, 18, WOODD).r(14, 3, 1, 18, WOOD).r(14, 3, 2, 1, WOODL).r(13, 7, 4, 1, '#e6cf9a').line(11, 10, 13, 8, '#e6cf9a');      // 木桩和绳
+    for (let y = 11; y < 20; y++) for (let x = y > 18 ? 2 : 1; x < (y > 18 ? 12 : 13); x++) b.p(x, y, (Math.floor(x / 2) + y) % 2 ? WOOD : WOODL);     // 竹篾
+    b.ell(7, 11.5, 6.4, 2.7, '#ecc48a').ell(7, 11.5, 5.2, 1.7, '#2c5a70');
+    CATCH.slice(0, [0, 1, 3, 5][full]).forEach(([sp, ang, x, y], i) => {
+      const f = S.fish(sp, ang, (frame + i) % 2);
+      b.put(f, Math.round(x - f.width / 2), Math.round(y - f.height / 2));
+    });
+    for (let x = 1; x < 13; x++) b.p(x, x < 3 || x > 10 ? 12 : 13, '#ecc48a');           // 篓口的前沿挡住鱼肚子
+    b.r(1, 16, 12, 1, WOODD);
+    const top = out(b), all = Px.brush(top.width, top.height);
+    all.put(top, 0, 0);
+    all.r(1 + frame, 20, 5, 1, '#c8f0f0').r(9 - frame, 21, 4, 1, '#c8f0f0').r(2, 22, 3, 1, '#8fdad8');      // 水面的波纹，不描边
+    return all.c;
   });
   function lanternPost(style) {
     const col = style === 'jade' ? '#58ceac' : style === 'red' ? '#fc6553' : '#ffe9a0';
@@ -441,6 +459,7 @@
 
   // ---------- 挑图与摆放 ----------
   const HIT_SHAKE = 0.18;
+  const trapFull = (s) => { const n = G.Trap.count(s), cap = G.Trap.CAP; return !n ? 0 : n >= cap ? 3 : n * 2 >= cap ? 2 : 1; };
   /**
    * 返回 { c 画布, x, y 左上角（逻辑像素）, sort 排序用的 y, flat 是否贴地 }。
    * env: { state, time, frame（0/1 闪动帧）, busy（灶台上正在做的份数）}
@@ -457,6 +476,7 @@
       case 'prep': c = memo('prep', prep); break;
       case 'counter': c = O.counter(Object.keys(st.dishes).filter((id) => st.dishes[id] > 0)); break;
       case 'sign': c = O.sign(st.open); break;
+      case 'trap': c = O.trap(trapFull(st), Math.floor(env.time * 1.6) % 2); break;
       case 'lantern': c = memo('lanternPost:' + st.lantern, () => lanternPost(st.lantern)); break;
       case 'wall': case 'fence': c = O.wall(o.stage, o.side, o.x); break;
       case 'cottage': c = memo('cottage', cottage); break;
@@ -508,6 +528,7 @@
     for (const s of ['A', 'B', 'C']) { list.push(['桌' + s, table(s), 'sand']); list.push(['椅' + s, chair(s), 'sand']); }
     list.push(['灶1', O.stove(1, 0, 0), 'sand'], ['灶1忙', O.stove(1, 1, 0), 'sand'], ['灶3', O.stove(3, 2, 1), 'sand'], ['灶5', O.stove(5, 3, 0), 'sand']);
     list.push(['备菜台', prep(), 'sand'], ['出餐台', O.counter(['grilled_fish', 'clam_soup', 'tuna_bowl']), 'sand']);
+    for (const n of [0, 1, 2, 3]) list.push(['鱼笼' + n, O.trap(n, n % 2), 'water']);
     list.push(['招牌开', O.sign(true)], ['招牌关', O.sign(false)], ['路灯', lanternPost()]);
     for (const s of ['B', 'C']) for (const side of ['back', 'front', 'left']) list.push([`${s}${side}`, O.wall(s, side, 1)]);
     list.push(['小屋', cottage()], ['货郎', stall()]);

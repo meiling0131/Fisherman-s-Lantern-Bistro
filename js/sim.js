@@ -16,6 +16,7 @@
   const NIGHT_HOURS = G.DAY_START;   // 24:00 到早上 6:00
   const SWIFT = 1.2;         // 「快腿」走路快几成
   const GLOW_WALK = 1.5;     // 渔火时刻里玩家和雇员走路快几成
+  const RESTOCK_HAUL = 3;    // 笼里有这么多条，才值得专门去收
   const GLOW_STOCK = 5;      // 出餐台不到这么多份菜，点亮渔火前提醒一声
 
   const tileX = (px) => Math.floor(px / TILE);
@@ -303,6 +304,9 @@
         S.toggleOpen();
         break;
       case 'shop': G.bus.emit('ui:open', { panel: 'shop' }); break;
+      case 'trap':
+        if (!G.Trap.haul(s)) toast(G.Trap.count(s) ? '鱼篓满了，先去做几道菜' : '笼里还没进鱼，过一会儿再来', 'warn');
+        break;
       case 'build':
         if (o.id === 'garden' && G.Building.harvestGarden(s) > 0) break;      // 菜熟了就直接收
         G.bus.emit('ui:open', { panel: 'build', id: o.id });
@@ -343,6 +347,27 @@
     const plot = G.map.objects.find(o => o.act === 'build' && o.id === (id === 'house' ? 'house1' : id));
     if (plot) return object(plot, '前往');
     return null;
+  };
+
+  /**
+   * 出餐台空了、灶上也没在煮：下一步该去哪补货，格式和 guide() 一样。用不着补货时返回 null。
+   * 料够一轮桌子、或者满满一锅，就去灶台；不够就先收鱼笼，凑一锅再做。鱼篓满着什么也收不了，不叫人白跑。
+   */
+  S.restock = () => {
+    const s = G.state;
+    if (!s.open || S.dayOver || G.Cooking.pending(s) || Object.values(s.dishes).some((n) => n > 0)) return null;
+    const object = (act, label) => {
+      const o = G.map.objects.find((q) => q.act === act);
+      return { x: (o.x + o.w / 2) * TILE, y: center(o.y), label, obj: o };
+    };
+    const full = G.fishCount(s) >= G.fishCap(s);
+    const can = G.Cooking.servings(s), caught = full ? 0 : G.Trap.count(s);
+    if (caught >= RESTOCK_HAUL && can < Math.min(G.tableCount(s), G.Cooking.batch(s))) return object('trap', '去收鱼笼');
+    if (can) return object('stove', '去灶台');
+    if (caught) return object('trap', '去收鱼笼');
+    if (full || nearRiver(G.player)) return null;
+    const t = G.map.spots.fisherRiver[1];
+    return { x: center(t.x), y: center(t.y), label: '去抓鱼' };
   };
 
   S.navigate = (target) => {
@@ -524,6 +549,7 @@
     G.Glow.update(dt);
     G.Events.update(dt, S.ctx);
     G.Fishing.update(dt, S.ctx);
+    G.Trap.update(s, dt);
     updatePlayer(dt);
     G.Residents.update(dt, S.ctx);
     G.Restaurant.update(dt, S.ctx);
@@ -543,6 +569,7 @@
     s.clock = G.DAY_START;
     Object.assign(s.stats, { earnedToday: 0, tipsToday: 0, servedToday: 0, lostToday: 0, caughtToday: 0 });
     G.Building.dailyReset(s);
+    G.Trap.overnight(s);
     s.flags.trout = G.chance(G.FISH.trout.daily);
     return G.Events.catGift(s);
   }

@@ -160,6 +160,8 @@ button.chip.gear { width: 36px; padding: 0; justify-content: center; }
 }
 .sheet .head .title { flex: 1; min-width: 0; }
 .sheet .head .sub { font-family: var(--font-body); font-size: 13px; color: #f2d8ae; }
+.wok-sheet .head .title { flex: 1 0 auto; }
+.wok-sheet .head .sub { text-align: right; word-break: keep-all; text-wrap: balance; }
 .sheet .head .x {
   width: 44px; height: 40px; border: 0; background: transparent; color: #fff3d6;
   font-size: 26px; line-height: 1; border-radius: 6px;

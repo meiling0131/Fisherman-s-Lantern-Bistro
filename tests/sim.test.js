@@ -1108,3 +1108,123 @@ test('老主顾：货郎半价，木头石头多卖一倍', () => {
   assert.equal(G.Building.shopBuy(s, 'spice', 3), 3);
   assert.equal(s.coins, 88);
 });
+
+// ---------- 鱼笼与补货 ----------
+
+const trapObj = () => G.map.objects.find((o) => o.act === 'trap');
+
+test('点鱼笼：走过去把鱼收进鱼篓', () => {
+  const s = start();
+  const log = record('trap:haul');
+  assert.equal(G.Sim.tap(cx(trapObj().x), cx(trapObj().y)), 'use');
+  assert.equal(log.length, 0, '走到了才收');
+  run(20, () => log.length);
+  assert.equal(s.inv.crucian, 4);
+  assert.equal(s.inv.shrimp, 4);
+});
+
+test('点空鱼笼、鱼篓满了：说清楚为什么收不到', () => {
+  const s = start();
+  placeAt(trapObj().stands[0]);
+  G.Trap.haul(s);
+  const log = record('toast');
+  G.Sim.tap(cx(trapObj().x), cx(trapObj().y));
+  run(0.2);
+  assert.match(log[0].p.text, /还没进鱼/);
+  G.Trap.overnight(s);
+  s.inv = { clam: G.fishCap(s) };
+  G.Sim.tap(cx(trapObj().x), cx(trapObj().y));
+  run(0.2);
+  assert.match(log[1].p.text, /鱼篓满了/);
+});
+
+test('鱼笼自己进鱼；睡一觉起来是满的；开着面板时不进', () => {
+  const s = start();
+  G.Trap.haul(s);
+  run(10.2);
+  assert.equal(G.Trap.count(s), 1);
+  G.Sim.paused = true;
+  run(30);
+  G.Sim.paused = false;
+  assert.equal(G.Trap.count(s), 1);
+  G.Sim.sleep();
+  G.Sim.nextDay();
+  assert.equal(G.Trap.count(s), 10);
+});
+
+/** 出餐台空了，下一步去哪：物件的种类，或者 'river'。 */
+const where = () => { const r = G.Sim.restock(); return r && (r.obj ? r.obj.act : 'river'); };
+
+test('出餐台空了：料够一轮桌子去灶台，不够就先收鱼笼，都没有去抓鱼', () => {
+  const s = start();
+  assert.equal(where(), null, '没开门不提示');
+  G.Restaurant.setOpen(s, true);
+  assert.equal(where(), 'trap', '笼里有鱼');
+  s.inv = { crucian: 3 };
+  assert.equal(where(), 'stove', '料够 3 张桌子');
+  s.inv = { crucian: 1 };
+  assert.equal(where(), 'trap', '料不够一轮，笼里还多');
+  s.trap = { hauls: 1, t: 0, fish: { shrimp: 2 } };
+  assert.equal(where(), 'stove', '笼里也没几条，先把手上的做了');
+  s.inv = {};
+  assert.equal(where(), 'trap');
+  s.trap.fish = {};
+  assert.equal(where(), 'river');
+});
+
+test('桌子比一锅出的份数还多时，料够满满一锅就去灶台', () => {
+  const s = start();
+  s.buildings.restaurant = 5;                      // 8 张桌子，1 级灶一锅只有 4 份
+  G.Restaurant.setOpen(s, true);
+  s.inv = { crucian: 4 };
+  assert.equal(where(), 'stove');
+  s.inv = { crucian: 3 };
+  assert.equal(where(), 'trap');
+});
+
+test('鱼篓满着收不了笼，就不叫人白跑一趟', () => {
+  const s = start();
+  G.Restaurant.setOpen(s, true);
+  s.inv = { catfish: 29, crucian: 1 };             // 鲶鱼要好灶台才做得了
+  assert.equal(G.fishCount(s), G.fishCap(s));
+  assert.equal(where(), 'stove', '先把能做的做了，腾出地方');
+  s.inv = { catfish: 30 };
+  assert.equal(where(), null, '收笼、抓鱼都装不下');
+});
+
+test('有菜、慢煮着、日结了，都不提示补货', () => {
+  const s = start();
+  G.Restaurant.setOpen(s, true);
+  s.dishes = { grilled_fish: 1 };
+  assert.equal(where(), null);
+  s.dishes = { grilled_fish: 0 };
+  assert.equal(where(), 'trap');
+  s.inv = { crucian: 1 };
+  G.Cooking.enqueue(s, 'grilled_fish', 1);
+  assert.equal(where(), null);
+  s.stove = { queue: [], slots: [] };
+  assert.equal(where(), 'trap');
+  G.Sim.sleep();
+  assert.equal(where(), null);
+});
+
+test('人已经在河边了，就不再催他去抓鱼', () => {
+  const s = start();
+  G.Restaurant.setOpen(s, true);
+  s.trap = { hauls: 1, t: 0, fish: {} };
+  assert.equal(where(), 'river');
+  placeAt(G.map.spots.fisherRiver[1]);
+  assert.equal(where(), null);
+});
+
+test('补货的提示点一下就去：收笼、去灶台', () => {
+  const s = start();
+  G.Restaurant.setOpen(s, true);
+  const log = record('trap:haul', 'ui:open');
+  G.Sim.navigate(G.Sim.restock());
+  run(20, () => log.length);
+  assert.equal(log[0].evt, 'trap:haul');
+  G.Sim.navigate(G.Sim.restock());
+  run(20, () => log.length > 1);
+  assert.equal(log[1].p.panel, 'cook');
+});

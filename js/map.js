@@ -29,6 +29,7 @@
   const STALL = { x: 36, y: 20, w: 2, h: 1, stands: [{ x: 36, y: 21 }, { x: 37, y: 21 }] };
   const SIGN = { x: 21, y: 21 };
   const LANTERNS = [{ x: 18, y: 23 }, { x: 30, y: 24 }, { x: 42, y: 21 }, { x: 23, y: 27 }];
+  const TRAP = { x: 13, y: 13, stands: [{ x: 14, y: 13 }] };    // 鱼笼：鱼汛最东游不到这一格，不挡着叉鱼
   const BRIDGE_ROWS = [18, 19];
   const SEA_TOP = 31;
   const SAND_TOP = 27;
@@ -235,6 +236,7 @@
         if (map.terrain[y * w + x] === T.SAND) map.zone[y * w + x] = Z.BEACH;
       }
     }
+    map.zone[TRAP.y * w + TRAP.x] = Z.NONE;                       // 鱼不往笼子上撞
     for (const name of G.ZONE_NAMES) if (name !== 'none') map.zoneTiles[name] = [];
     for (let i = 0; i < w * h; i++) if (map.zone[i]) map.zoneTiles[G.ZONE_NAMES[map.zone[i]]].push(i);
 
@@ -244,7 +246,7 @@
     map.spots.near = [{ x: 30, y: 22 }, { x: 30, y: 23 }, { x: 17, y: 22 }];       // 渔火时刻，客人从近处来
     map.spots.home = COTTAGE.stands[0];
     map.spots.wander = WANDER.map(([x, y]) => ({ x, y }));
-    map.spots.fisherRiver = [13, 21, 25].map((y) => {
+    map.spots.fisherRiver = [11, 21, 25].map((y) => {
       let x = Math.ceil(riverCenter(y));
       while (x < w - 1 && (map.terrain[y * w + x] === T.SHALLOW || map.terrain[y * w + x] === T.DEEP)) x++;
       return { x, y };
@@ -322,6 +324,8 @@
     light(map, ox + 1, oy, 44, -6);                       // 灶火
     if (stage !== 'A') { light(map, ox + 5, oy - 1, 52); light(map, ox + 10, oy - 1, 52); }
     if (stage === 'C') { light(map, DOOR[0].x - 1, DOOR[0].y, 40, -8); light(map, DOOR[1].x + 1, DOOR[1].y, 40, -8); }
+
+    add(map, Object.assign({ kind: 'trap', act: 'trap', tall: 6 }, TRAP));
 
     // 小屋、货郎摊、路灯
     add(map, Object.assign({ kind: 'cottage', act: 'sleep', tall: 14 }, COTTAGE));

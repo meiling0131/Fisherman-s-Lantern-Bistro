@@ -84,9 +84,9 @@
     });
   };
 
-  /** 客人能点名要的菜：会做、没现货，而且材料在手，或者这会儿抓得到、买得起。 */
+  /** 客人能点名要的菜：会做、没现货，而且材料在手，或者这会儿抓得到、买得起。大锅菜没人专门点。 */
   R.wishable = (s) => G.RECIPE_ORDER.filter((id) => {
-    if (!G.Cooking.unlocked(s, id) || s.dishes[id] > 0) return false;
+    if (!G.Cooking.unlocked(s, id) || s.dishes[id] > 0 || G.serves(id) > 1) return false;
     const needs = G.RECIPES[id].needs;
     let cost = 0;
     for (const it of Object.keys(needs)) {

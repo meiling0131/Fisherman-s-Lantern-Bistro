@@ -36,6 +36,8 @@
   /** 亲手掌勺，一锅最多几份。 */
   C.batch = (s) => G.WOK_BATCH[s.buildings.stove] + (G.has(s, 'ember') ? 2 : 0);
   C.wokMax = (s, id) => afford(s, id, C.batch(s));
+  /** 手上的料，一锅最多出几份菜（挑最出数的那道算）。 */
+  C.servings = (s) => Math.max(...G.RECIPE_ORDER.map((id) => C.wokMax(s, id) * G.serves(id)));
   /** 这一锅的判定有多宽松。 */
   C.wokOpts = (s) => ({
     easy: !s.stats.cookedTotal,
@@ -51,19 +53,19 @@
   const addTo = (o, id, n) => { if (n > 0) o[id] = (o[id] || 0) + n; };
 
   /**
-   * 掌勺出锅：扣材料，n 份菜立刻上出餐台。grade 是掌勺的成色（0 糊了点，1 不错，2 完美）。
-   * 返回 { n, extra 白得的份数, grade }；做不了返回 null。
+   * 掌勺出锅：下 n 份料，菜立刻上出餐台。grade 是掌勺的成色（0 糊了点，1 不错，2 完美）。
+   * 返回 { n 出了几份菜, extra 白得的份数, grade }；做不了返回 null。
    */
   C.wok = (s, id, n, grade) => {
-    const k = Math.min(n, C.wokMax(s, id));
+    const sets = Math.min(n, C.wokMax(s, id)), k = sets * G.serves(id);
     if (k <= 0) return null;
-    const fresh = freshOf(s, id, k);
-    G.takeItems(s, G.RECIPES[id].needs, k);
+    const fresh = freshOf(s, id, sets) * G.serves(id);
+    G.takeItems(s, G.RECIPES[id].needs, sets);
     const extra = G.has(s, 'double') && G.chance(0.3) ? 1 : 0;
     addTo(s.dishes, id, k + extra);
     addTo(s.daily.premium, id, fresh);
     s.stats.cookedTotal += k;
-    s.stats.cooked[id] = (s.stats.cooked[id] || 0) + k;
+    addTo(s.stats.cooked, id, k);
     if (grade === 2) { addTo(s.fine, id, k + extra); s.daily.perfect++; }
     if (grade) G.Glow.add(s, grade === 2 ? 4 : 2);
     G.bus.emit('wok:done', { id, n: k, extra, grade });
@@ -84,7 +86,7 @@
     }
   }
 
-  /** 小火慢煮 n 份：立即扣材料，空着的灶眼马上上菜，返回实际下单的份数。 */
+  /** 小火慢煮 n 份料：立即扣材料，空着的灶眼马上上菜，返回实际下单的份数。 */
   C.enqueue = (s, id, n) => {
     const k = Math.min(n, C.maxCookable(s, id));
     if (k <= 0) return 0;
@@ -108,15 +110,13 @@
       if (!cur) continue;
       cur.t += dt;
       if (cur.t >= cur.dur - 1e-9) {
+        const n = G.serves(cur.id);
         st.slots[i] = null;
-        s.dishes[cur.id] = (s.dishes[cur.id] || 0) + 1;
-        if (cur.freshDay === s.day) {
-          const premium = s.daily.premium;
-          premium[cur.id] = (premium[cur.id] || 0) + 1;
-        }
-        s.stats.cookedTotal++;
-        s.stats.cooked[cur.id] = (s.stats.cooked[cur.id] || 0) + 1;
-        G.bus.emit('dish:cooked', { id: cur.id });
+        addTo(s.dishes, cur.id, n);
+        if (cur.freshDay === s.day) addTo(s.daily.premium, cur.id, n);
+        s.stats.cookedTotal += n;
+        addTo(s.stats.cooked, cur.id, n);
+        G.bus.emit('dish:cooked', { id: cur.id, n });
       }
     }
     load(s);

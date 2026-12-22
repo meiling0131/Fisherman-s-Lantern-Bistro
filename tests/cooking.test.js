@@ -140,3 +140,47 @@ test('两个灶眼时，一次下三份：两份上灶，一份排队', () => {
   assert.ok(view.slots[0] && view.slots[1], '两个灶眼都上了菜');
   assert.deepEqual(view.queue, ['grilled_fish']);
 });
+
+// ---------- 大锅菜：一份料出好几份 ----------
+
+test('掌勺大锅鱼汤：一份料出 3 份，成色和鲜鱼每份都算', () => {
+  const s = fresh();
+  G.addItem(s, 'crucian', 4); G.addItem(s, 'shrimp', 4);
+  const log = record('wok:done');
+  assert.deepEqual(G.Cooking.wok(s, 'big_soup', 2, 2), { n: 6, extra: 0, grade: 2 });
+  assert.equal(s.inv.crucian, 2);
+  assert.equal(s.inv.shrimp, 2);
+  assert.equal(stock(s, 'big_soup'), 6);
+  assert.equal(s.fine.big_soup, 6);
+  assert.equal(s.daily.premium.big_soup, 6);
+  assert.equal(s.stats.cookedTotal, 6);
+  assert.equal(s.stats.cooked.big_soup, 6);
+  assert.equal(log[0].p.n, 6);
+});
+
+test('慢煮大锅鱼汤：占一个位置，煮好一次出 3 份', () => {
+  const s = fresh();
+  G.addItem(s, 'crucian', 1); G.addItem(s, 'shrimp', 1);
+  const log = record('dish:cooked');
+  assert.equal(G.Cooking.enqueue(s, 'big_soup', 5), 1);
+  assert.equal(G.Cooking.pending(s), 1);
+  steps(s, G.RECIPES.big_soup.time * 10 + 1);
+  assert.equal(stock(s, 'big_soup'), 3);
+  assert.equal(s.daily.premium.big_soup, 3);
+  assert.equal(s.stats.cookedTotal, 3);
+  assert.equal(s.stats.cooked.big_soup, 3);
+  assert.deepEqual(log.map((e) => e.p), [{ id: 'big_soup', n: 3 }]);
+});
+
+test('手上的料一锅最多出几份：挑最出数的那道菜算', () => {
+  const s = fresh();
+  assert.equal(G.Cooking.servings(s), 0);
+  s.inv.clam = 1;
+  assert.equal(G.Cooking.servings(s), 0, '一只蛤蜊做不成汤');
+  s.inv.crucian = 2;
+  assert.equal(G.Cooking.servings(s), 2);
+  s.inv.shrimp = 1;
+  assert.equal(G.Cooking.servings(s), 3);
+  s.inv.crucian = s.inv.shrimp = 9;
+  assert.equal(G.Cooking.servings(s), 12, '一锅最多 4 份料');
+});

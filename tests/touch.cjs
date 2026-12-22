@@ -165,6 +165,53 @@ async function thief({ p, touch }) {
   await p.waitForFunction(() => G.Events.cat && G.Events.cat.state === 'leave');
 }
 
+/** 断货了：跟着按钮收鱼笼、去灶台、煮一大锅；再用手指直接点笼子收一回。 */
+async function restock({ p, touch }) {
+  await p.evaluate(() => {
+    const s = G.state;
+    s.trap.hauls = 1;
+    s.trap.fish = { crucian: 5, shrimp: 5 };
+    s.clock = 8; s.open = true;
+    G.Actor.place(G.player, 24, 14);
+    G.UI.refresh();
+  });
+  const label = () => p.locator('.service').innerText();
+  assert.match(await label(), /去收鱼笼/);
+  await p.tap('.service');
+  await forward(p, () => G.state.trap.hauls === 2);
+  assert.deepEqual(await p.evaluate(() => [G.state.inv.crucian, G.state.inv.shrimp]), [5, 5]);
+  await p.waitForFunction(() => document.querySelector('.service').textContent.includes('去灶台'));
+  await p.tap('.service');
+  await forward(p, () => G.Panels.isOpen());
+  await p.waitForTimeout(400);
+  const make = p.locator('[data-a=make][data-id=big_soup]');
+  assert.match(await make.innerText(), /×12/);                         // 一锅放得下四份料，出十二份汤
+  await make.tap();
+  assert.match(await p.locator('.wok-count').innerText(), /12 份/);
+  await p.tap('.wok [data-a=slow]');
+  await p.waitForSelector('.kitchen');
+  await p.evaluate(() => G.Panels.close());
+  await forward(p, () => G.state.dishes.big_soup > 0);
+  assert.equal(await p.evaluate(() => G.state.dishes.big_soup), 3);
+  await p.waitForFunction(() => !document.querySelector('.service').getClientRects().length);      // 有菜了，按钮收起来
+
+  await p.evaluate(() => {
+    G.state.inv = {};
+    G.state.trap.fish = { shrimp: 6 };
+    const t = G.map.objects.find((o) => o.act === 'trap').stands[0];
+    G.Actor.place(G.player, t.x + 1, t.y - 1);
+  });
+  await settle(p);
+  const at = await p.evaluate(() => {
+    const o = G.map.objects.find((q) => q.act === 'trap'), a = G.Render.toWorld(0, 0), b = G.Render.toWorld(100, 100);
+    return { x: ((o.x + 0.5) * 16 - a.x) / (b.x - a.x) * 100, y: ((o.y + 0.5) * 16 - a.y) / (b.y - a.y) * 100 };
+  });
+  await touch('touchStart', at.x, at.y);
+  await touch('touchEnd');
+  await forward(p, () => G.state.trap.hauls === 3);
+  assert.equal(await p.evaluate(() => G.state.inv.shrimp), 6);
+}
+
 /** 灯笼满了，点一下就亮；再摆出最挤的画面，各种屏幕都看一遍。 */
 async function lantern({ p }) {
   await p.evaluate(() => {
@@ -198,7 +245,7 @@ async function lantern({ p }) {
   }
 }
 
-const PARTS = { '点、按、拖': presses, '从开局到首单': firstOrder, '拉大鱼': bigFish, '馋猫': thief, '渔火和各种屏幕的布局': lantern };
+const PARTS = { '点、按、拖': presses, '从开局到首单': firstOrder, '拉大鱼': bigFish, '馋猫': thief, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome' });

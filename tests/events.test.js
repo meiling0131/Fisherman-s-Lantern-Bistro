@@ -296,3 +296,46 @@ test('旅行团：中午和傍晚各来 6 位；没开门就不来', () => {
   run(20);
   assert.equal(G.customers.length, 0);
 });
+
+// ---------- 快到饭点了 ----------
+
+test('午市、晚市前各提醒一声，报出餐台还有几份菜', () => {
+  const s = start({ day: 2 });
+  s.daily.fired.am = s.daily.fired.pm = 1;
+  s.dishes = { grilled_fish: 2, big_soup: 3 };
+  const log = record('rush:soon');
+  s.clock = 10.35;
+  run(0.2);
+  assert.equal(log.length, 0);
+  s.clock = 10.41;
+  run(1);
+  assert.deepEqual(log.map((e) => e.p), [{ key: 'lunch', n: 5 }]);
+  s.dishes = {};
+  s.clock = 16.41;
+  run(1);
+  assert.deepEqual(log.map((e) => e.p).slice(1), [{ key: 'dinner', n: 0 }]);
+});
+
+test('鱼汛还没过去，午市的提醒先等等', () => {
+  const s = start();
+  const log = record('rush:soon');
+  s.clock = 9.81;
+  run(0.2);
+  assert.ok(E().run);
+  s.clock = 10.5;
+  run(1);
+  assert.equal(log.length, 0);
+  run(60, () => !E().run);
+  run(0.2);
+  assert.equal(log.length, 1);
+});
+
+test('读档时已经到了饭点，就不提醒了', () => {
+  const s = start({ day: 2 });
+  const log = record('rush:soon');
+  s.clock = 13;
+  run(1);
+  s.clock = 19;
+  run(1);
+  assert.equal(log.length, 0);
+});

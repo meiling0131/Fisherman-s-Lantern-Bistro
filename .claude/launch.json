@@ -4,7 +4,7 @@
     {
       "name": "yuhuo",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1"],
+      "runtimeArgs": ["-c", "from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer\nclass Fresh(SimpleHTTPRequestHandler):\n    def end_headers(self):\n        self.send_header('Cache-Control', 'no-cache')\n        super().end_headers()\nThreadingHTTPServer(('127.0.0.1', 8765), Fresh).serve_forever()"],
       "port": 8765
     }
   ]

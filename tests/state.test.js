@@ -213,6 +213,7 @@ test('有了任何进度就不是空白档', () => {
     '喂过猫': (s) => { s.cat.fed = 1; },
     '试出过菜': (s) => { s.known.clam_rice = 1; },
     '有锦囊': (s) => { s.perks.tray = 1; },
+    '收过鱼笼': (s) => { s.trap.hauls = 1; },
     '多了不认识的东西': (s) => { s.pets = ['cat']; },
   };
   for (const name of Object.keys(cases)) {

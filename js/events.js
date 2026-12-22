@@ -1,4 +1,4 @@
-// 一天里自己会来的事：鱼汛、馋猫、旅行团。不依赖 DOM。
+// 一天里自己会来的事：鱼汛、馋猫、旅行团，还有快到饭点时的一声提醒。不依赖 DOM。
 // 正在发生的都是运行时的（G.Events.run / cat / tour）；今天来过没有记在 state.daily.fired。
 (function (G) {
   'use strict';
@@ -247,9 +247,23 @@
     if (--t.left <= 0) E.tour = null;
   }
 
+  // ---------- 快到饭点了 ----------
+
+  const RUSH = [['lunch', 10.4], ['dinner', 16.4]];      // 午市 11 点、晚市 17 点，提前半个多小时说
+
+  function updateRush(s) {
+    for (const [key, at] of RUSH) {
+      if (s.clock < at || s.daily.fired[key] || E.run) continue;      // 鱼汛还没过去，等等再说
+      s.daily.fired[key] = 1;
+      if (s.clock > at + LATE) continue;
+      G.bus.emit('rush:soon', { key, n: G.DISH_ORDER.reduce((n, id) => n + (s.dishes[id] || 0), 0) });
+    }
+  }
+
   E.update = (dt, ctx) => {
     map = ctx.map;
     updateRun(dt, ctx.state);
+    updateRush(ctx.state);
     updateCat(dt, ctx.state);
     updateTour(dt, ctx.state);
   };
