@@ -57,11 +57,11 @@ test('三位熟客各三段心事，每段都有标题、台词和礼物', () =>
 test('来得够多才讲；讲过的不重复；一晚一段', () => {
   const s = fresh();
   assert.equal(E().story(s), null);
-  s.regulars['渔夫阿舟'] = 1;
+  s.regulars['渔夫老周'] = 1;
   assert.equal(E().story(s), null);
-  s.regulars['渔夫阿舟'] = 7;
+  s.regulars['渔夫老周'] = 7;
   const a = E().story(s);
-  assert.equal(a.name, '渔夫阿舟');
+  assert.equal(a.name, '渔夫老周');
   assert.equal(a.title, '一锅粥');
   assert.equal(s.known.shrimp_congee, 1);
   const b = E().story(s);
@@ -72,7 +72,7 @@ test('来得够多才讲；讲过的不重复；一晚一段', () => {
 
 test('几位都有话说时，讲得少的先讲', () => {
   const s = fresh();
-  Object.assign(s.regulars, { 渔夫阿舟: 20, 行商小满: 20, 食客云姐: 20 });
+  Object.assign(s.regulars, { 渔夫老周: 20, 行商小满: 20, 食客云姐: 20 });
   const names = [];
   for (let i = 0; i < 9; i++) names.push(E().story(s).name);
   assert.equal(new Set(names.slice(0, 3)).size, 3);
@@ -85,7 +85,7 @@ test('几位都有话说时，讲得少的先讲', () => {
 test('要教的菜已经会了，换成金币', () => {
   const s = fresh();
   s.known.shrimp_congee = 1;
-  s.regulars['渔夫阿舟'] = 2;
+  s.regulars['渔夫老周'] = 2;
   E().story(s);
   assert.equal(s.coins, 230);
 });

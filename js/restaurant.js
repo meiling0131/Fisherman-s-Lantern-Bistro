@@ -1,11 +1,14 @@
 // 营业：客流、桌位与排队、点菜、上菜、付钱、口碑。不依赖 DOM。
 // 客人是运行时实体：G.customers。状态：
-//   toSeat 走向座位 → decide 考虑 → wait 等菜（order 为空表示出餐台没货，还在等）→ eat 用餐 → leave 离开
+//   toSeat 走向座位 → decide 考虑 → wait 点了菜等着 → eat 用餐 → leave 离开
 //   toQueue 走向门口 → queue 排队（有空桌就入座）
+// 点了什么、做到哪一步（want、hint、order、stage），见 orders.js。
 // 与众不同的客人：
-//   wish 点名要一道店里没有的菜（菜做好才有 order，那之后 special 仍为真，付双倍）
+//   special 慕名来的，点名要一道现做的菜，付双倍
 //   mood 'rush' 急性子 | 'big' 大胃王（more 是还要几道） | 'critic' 美食家
-//   easy 没招待到也不扣口碑（点名的、渔火时刻里涌来的）
+//   easy 没招待到也不扣口碑（点名的、渔火时刻里涌来的、订桌的）
+//   party 早上订了桌的，见 booking.js
+//   msg 替阿舟捎话来的，home 阿舟自己，都见 tale.js
 (function (G) {
   'use strict';
 
@@ -14,7 +17,13 @@
   G.customers = [];
 
   const STUCK = 8;        // 走不动超过这么久，直接挪到目的地，免得卡死
-  const RECHECK = 1;      // 没货时多久再看一眼出餐台（秒）
+  const RECHECK = 1;      // 没得点的时候，多久再看一眼菜单（秒）
+  const CALM = 0.5;       // 看着锅在煮，耐心掉得慢多少
+  const SWAP = 3;         // 点的菜没料了，等这么久就改点别的（秒）
+  const LOOSE_FROM = 3;   // 接待满这么多位以后，才有人随口点
+  const LOOSE_CHANCE = 0.25;
+  const SOUP_AT = 0.4;    // 耐心掉到几成，自己去盛碗例汤
+  const SOUP_BACK = 0.5;  // 喝了汤，耐心回来几成
   const PICK_X = 12;      // 点客人的容差：左右
   const PICK_UP = 50;     //               头顶的气泡
   const PICK_DOWN = 22;   //               面前的桌子
@@ -25,11 +34,13 @@
   const WISH_WAIT = 90;   // 点名的客人愿意等多久（秒）
   const WISH_KEEP = 30;   // 菜做好以后，至少再等这么久
   const RUSH_WAIT = 20;   // 急性子
+  const FRIENDS = 0.2;    // 「呼朋唤友」：几成的客人带着伴
+  const PAIR = 0.7;       // 七夕：几成的客人带着伴
   const GLOW_FAST = 3;    // 渔火时刻里，想得快、吃得快的倍数
   const GLOW_EVERY = 1.3; // 渔火时刻里，每隔几秒来一位
+  const GLOW_MORE = 2;    //               队伍可以比快吃完的多排几位
   const GLOW_LINE = 5;    //               排队最多几人
   const GLOW_WALK = 1.7;  //               客人走路快几成
-  const PLAIN = 0.25;     // 大锅菜只兜底：台上有别的菜时，被点到的机会打几折
 
   let map = null;
   let state = null;
@@ -61,44 +72,25 @@
     for (const [from, to, n] of G.CUSTOMER.rates) if (clock >= from && clock < to) base = n;
     if (G.card(s) === 'night' && clock >= 17) base *= 1.7;
     if (G.Feast.phase(s) === 'day') base *= G.Feast.CROWD;
-    return base * R.appeal(s) * (s.daily.weather === '晴天' ? 1.2 : 1) * G.fame(s) * (0.5 + s.rep / 100) * G.BUILDINGS.pier.crowd[s.buildings.pier];
+    base *= G.Year.crowd(s);
+    return base * R.appeal(s) * G.Tale.crowd(s, clock) * (s.daily.weather === '晴天' ? 1.2 : 1) * G.fame(s) * (0.5 + s.rep / 100) * G.BUILDINGS.pier.crowd[s.buildings.pier];
   };
 
-  /** 香味招客：出餐台空着时客人少来，每多一种菜多一成，最多五成；摆着招牌菜再多些。 */
+  /** 菜单招客：点得到的菜每多一种，客人多一成，最多五成；点得到招牌菜再多些。一样都点不到就没人来。 */
   R.appeal = (s) => {
-    const kinds = G.DISH_ORDER.filter((id) => s.dishes[id] > 0).length;
-    if (!kinds) return G.Cooking.pending(s) || s.pot.n ? 1 : 0.3;
-    return 1 + 0.1 * Math.min(5, kinds - 1) + G.Craft.draw(s);
+    const ids = G.Orders.list(s);
+    return ids.length ? 1 + 0.1 * Math.min(5, ids.length - 1) + G.Craft.draw(s, ids) : 0;
   };
 
-  /** 只从出餐台有现货的菜里选，权重是售价的平方根，大锅菜没人抢。没货返回 null。 */
-  R.chooseDish = (s, c) => {
-    let ids = G.DISH_ORDER.filter((id) => (s.dishes[id] || 0) > 0);
-    if (!ids.length) return null;
-    if (c && c.mood === 'critic') {                      // 美食家专挑完美的
-      const best = ids.filter((id) => s.fine[id] > 0);
-      if (best.length) ids = best;
-    }
-    const guest = c && c.guest;
-    return G.weightedPick(ids, (id) => {
-      const recipe = G.RECIPES[id];
-      return Math.sqrt(recipe.price) * (G.serves(id) > 1 ? PLAIN : 1) * (s.daily.special === id ? 2 : 1) * (G.Feast.hot(s, id) ? G.Feast.LIKE : 1) * (guest && guest.likes(recipe) ? 3 : 1);
-    });
+  /** 能点名要的菜：现在就做得出来、还没有现成的，挑偏贵的那一半。大锅菜没人专门点。 */
+  R.wishable = (s) => {
+    const p = G.Orders.plan(s);
+    const ids = G.Orders.list(s, p).filter((id) => !p.have[id] && G.serves(id) === 1 && G.Cooking.unlocked(s, id))
+      .sort((a, b) => G.menuPrice(s, b) - G.menuPrice(s, a));
+    return ids.slice(0, Math.ceil(ids.length / 2));
   };
-
-  /** 客人能点名要的菜：会做、没现货，而且材料在手，或者这会儿抓得到、买得起。大锅菜没人专门点。 */
-  R.wishable = (s) => G.RECIPE_ORDER.filter((id) => {
-    if (!G.Cooking.unlocked(s, id) || s.dishes[id] > 0 || G.serves(id) > 1) return false;
-    const needs = G.RECIPES[id].needs;
-    let cost = 0;
-    for (const it of Object.keys(needs)) {
-      const lack = needs[it] - (s.inv[it] || 0);
-      if (lack <= 0) continue;
-      if (G.ITEMS[it].kind !== 'fish') cost += lack * G.Building.price(s, it);
-      else if (!G.Fishing.catchable(s, it)) return false;
-    }
-    return cost <= s.coins;
-  });
+  /** 这位是不是随口点，只说个大概。 */
+  R.loose = (s, c) => c.kind === 'traveler' && !c.mood && !c.guest && !c.easy && !c.ask && s.stats.served >= LOOSE_FROM && G.chance(LOOSE_CHANCE);
 
   /** 新来的旅客是哪一种；普通客人返回空串。 */
   R.pickMood = (s) => {
@@ -136,6 +128,7 @@
     if (c.fresh) tip += Math.ceil(recipe.price * (G.has(s, 'fresh') ? 0.3 : 0.1));
     if (c.guest && c.guest.likes(recipe)) tip += 5;
     if (G.has(s, 'night') && s.clock >= 18) tip *= 2;
+    tip *= G.Year.tip(s);
     return { price: Math.round(p.price * k) * (G.Glow.active() ? 2 : 1), tip };
   }
 
@@ -146,6 +139,10 @@
     for (let i = 0; i < n; i++) if (!seats[i]) return i;
     return -1;
   }
+  R.hasTable = () => freeTable() >= 0;
+  /** 店里还招呼得过来：有空桌，或者快吃完的比排队的多。每桌都还在等菜，路过的就不进来了。 */
+  R.welcome = () => R.hasTable()
+    || G.customers.filter((c) => c.slot >= 0).length < G.customers.filter((c) => c.state === 'eat' && c.more <= 0).length + (G.Glow.active() ? GLOW_MORE : 0);
   function freeSlot() {
     const n = Math.min(G.Glow.active() ? GLOW_LINE : G.CUSTOMER.queueMax, map.restaurant.queue.length);
     for (let i = 0; i < n; i++) if (!line[i]) return i;
@@ -190,7 +187,7 @@
 
   /**
    * 来一位客人。有空桌直接入座，否则排队；队伍也满了就不来了（返回 null）。
-   * opts: { residentId, seed, from: {x,y}（出发的格子）, actor（居民用自己的身体来吃饭）, mood, easy, guest }
+   * opts: { residentId, seed, from: {x,y}（出发的格子）, actor（居民用自己的身体来吃饭）, mood, easy, guest, party, msg, ask 想点哪道 }
    */
   R.spawn = (kind, opts) => {
     const o = opts || {};
@@ -206,12 +203,13 @@
       actor: o.actor || G.Actor.create('customer', center(from.x), center(from.y)),
       ownActor: !o.actor,
       state: '', table: -1, slot: -1,
-      order: null, patience: 0, patienceMax: 0,
+      ask: o.ask || '', want: '', hint: '', order: null, stage: '',
+      patience: 0, patienceMax: 0, lackT: 0, souped: false,
       t: 0, checkT: 0, stuck: 0, dest: null,
       server: null, carried: false, paid: null,
       guest: o.guest || null,
       mood: o.mood || '', more: o.mood === 'big' ? 2 : 0, ate: 0,
-      wish: '', special: false, easy: !!o.easy,
+      special: false, easy: !!o.easy, party: !!o.party, msg: o.msg || '', home: false,
       fresh: false, fine: false, fast: false,
     };
     G.customers.push(c);
@@ -220,48 +218,97 @@
     return c;
   };
 
+  /** 他回来那晚唯一的客人：已经坐在桌边，点好了一道菜，多久都等。 */
+  R.host = (s, dish) => {
+    const c = R.spawn('home', { easy: true, ask: dish }), at = map.restaurant.tables[c.table].chair;
+    G.Actor.place(c.actor, at.x, at.y);
+    c.actor.dir = 'down';
+    return Object.assign(c, { home: true, state: 'wait', want: dish, patience: 1, patienceMax: 1 });
+  };
+
   // ---------- 客人的一生 ----------
 
   /** 预留一份菜给这位客人。完美的、当天鲜鱼做的先端出去。 */
   function reserve(c, s, id) {
     s.dishes[id]--;
-    c.order = id;
+    c.order = c.want = id;
+    c.stage = 'ready';
     c.fresh = s.daily.premium[id] > 0;
     if (c.fresh) s.daily.premium[id]--;
     c.fine = s.fine[id] > 0;
     if (c.fine) s.fine[id]--;
-    if (c.wish) c.patience = Math.max(c.patience, WISH_KEEP);
+    if (c.special) c.patience = Math.max(c.patience, WISH_KEEP);
     G.bus.emit('customer:ordered', { customer: c, id });
   }
   /** 没吃上：连同成色一起退回出餐台。 */
   function giveBack(c, s) {
     if (c.state !== 'wait' || !c.order) return;
     s.dishes[c.order] = (s.dishes[c.order] || 0) + 1;
-    if (c.fresh) s.daily.premium[c.order]++;
-    if (c.fine) s.fine[c.order]++;
+    if (c.fresh) s.daily.premium[c.order] = (s.daily.premium[c.order] || 0) + 1;
+    if (c.fine) s.fine[c.order] = (s.fine[c.order] || 0) + 1;
   }
 
-  function tryOrder(c, s) {
+  /** 菜一做好就归点了它的人，最急的先；再看看每一单做到哪一步。面板开着的时候，出了锅也要叫一声。 */
+  R.settle = (s) => {
+    const list = G.Orders.hungry();
+    if (!list.length) return;
+    for (const c of list) { const id = G.Orders.ready(s, c); if (id) reserve(c, s, id); }
+    for (const [c, at] of G.Orders.plan(s).at) c.stage = at.stage;
+  };
+  /** 点菜。没得点返回 false。 */
+  function askFor(c, s) {
     c.checkT = RECHECK;
-    if (c.wish) { if (s.dishes[c.wish] > 0) reserve(c, s, c.wish); return; }
-    const id = R.chooseDish(s, c);
-    if (id) reserve(c, s, id);
+    const p = G.Orders.choose(s, c);
+    if (!p) return false;
+    c.want = p.want; c.hint = p.hint; c.lackT = 0;
+    G.bus.emit('customer:want', { customer: c, id: c.want, hint: c.hint });
+    R.settle(s);
+    return true;
   }
 
-  /** 坐下以后：要不要点名来一道店里没有的菜。 */
+  /** 坐下以后：是不是慕名来的，点名要一道现做的。 */
   function tryWish(c, s) {
-    if (c.kind !== 'traveler' || c.guest || c.mood || c.easy || s.stats.served < WISH_FROM) return false;
+    if (c.kind !== 'traveler' || c.guest || c.mood || c.easy || c.ask || s.stats.served < WISH_FROM) return false;
     const chance = WISH_CHANCE * (G.card(s) === 'wish' ? 2.5 : 1);
     if (s.flags.wished && !G.chance(chance)) return false;
-    if (G.customers.filter((q) => q.wish && q.state === 'wait').length >= (G.tableCount(s) >= 6 ? 2 : 1)) return false;
+    if (G.customers.filter((q) => q.special && q.state === 'wait').length >= (G.tableCount(s) >= 6 ? 2 : 1)) return false;
     const ids = R.wishable(s);
     if (!ids.length) return false;
     s.flags.wished = true;
-    c.wish = G.weightedPick(ids, (id) => Math.sqrt(G.RECIPES[id].price));
+    c.want = G.weightedPick(ids, (id) => Math.sqrt(G.RECIPES[id].price));
     c.special = c.easy = true;
     setPatience(c, s, WISH_WAIT);
-    G.bus.emit('wish:new', { customer: c, id: c.wish });
+    R.settle(s);
+    G.bus.emit('wish:new', { customer: c, id: c.want });
     return true;
+  }
+
+  /** 菜还没归他的这段时间：没得点就隔一会儿再看菜单；料没了就改点别的；等急了去盛碗例汤。 */
+  function starve(c, dt, s) {
+    if (!c.want && !c.hint) {
+      c.checkT -= dt;
+      if (c.checkT <= 0) askFor(c, s);
+      return;
+    }
+    c.lackT = c.stage === 'lack' ? c.lackT + dt : 0;
+    if (c.lackT >= SWAP && !c.party) {
+      const from = c.want;
+      c.want = c.hint = c.ask = c.stage = '';
+      if (askFor(c, s)) G.bus.emit('customer:swap', { customer: c, from, id: c.want, hint: c.hint });
+      return;
+    }
+    if (!c.souped && c.patience < c.patienceMax * SOUP_AT && s.dishes[G.Pot.DISH] > 0 && !G.Glow.active()) soup(c, s);
+  }
+  /** 例汤：自己盛一碗垫垫，付一碗的钱。 */
+  function soup(c, s) {
+    const id = G.Pot.DISH, amount = G.menuPrice(s, id);
+    s.dishes[id]--;
+    for (const pile of [s.fine, s.daily.premium]) if (pile[id] > s.dishes[id]) pile[id] = s.dishes[id];
+    c.souped = true;
+    c.patience = Math.min(c.patienceMax, c.patience + c.patienceMax * SOUP_BACK);
+    G.addCoins(s, amount, true);
+    s.daily.sales[id] = (s.daily.sales[id] || 0) + 1;
+    G.bus.emit('customer:soup', { customer: c, amount });
   }
 
   /** 吃完一道：付钱。last 为真时这位客人算招待完了。 */
@@ -273,6 +320,7 @@
     G.Feast.check(s);
     c.ate++;
     if (last) count(c, s);
+    if (last && c.msg) G.Tale.met(s, c.msg);
     G.bus.emit('coins', { amount: p.price + p.tip, tip: p.tip, x: c.actor.x, y: c.actor.y, customer: c });
   }
   function count(c, s) {
@@ -285,12 +333,13 @@
   function orderAgain(c, s) {
     c.more--;
     c.state = 'wait';
-    c.order = null; c.paid = null;
+    c.order = c.paid = null;
+    c.want = c.hint = c.stage = '';
     setPatience(c, s, waitOf(c));
-    tryOrder(c, s);
+    if (!askFor(c, s)) giveUp(c, s);           // 没得点了，也算吃饱
   }
 
-  /** reason: 'done' 吃完了 | 'angry' 等菜等走了 | 'nothing' 没货可点 | 'noSeat' 排不到座 | 'wish' 点名的没等到 */
+  /** reason: 'done' 吃完了 | 'angry' 等菜等走了 | 'nothing' 没得点 | 'noSeat' 排不到座 | 'wish' 点名的没等到 */
   function leave(c, s, reason) {
     giveBack(c, s);
     if (c.table >= 0) { seats[c.table] = null; c.table = -1; }
@@ -302,6 +351,7 @@
       G.addRep(s, c.mood === 'rush' ? G.REP.rush : G.REP[reason]);
       G.Glow.miss();
     }
+    if (c.msg && reason !== 'done') G.Tale.missed(s);
     c.server = null;
     c.carried = false;
     c.state = 'leave';
@@ -311,7 +361,7 @@
   /** 等菜等到没耐心了。大胃王吃过一道就算满意地走。 */
   function giveUp(c, s) {
     if (c.ate) { count(c, s); leave(c, s, 'done'); }
-    else leave(c, s, c.wish ? 'wish' : c.order ? 'angry' : 'nothing');
+    else leave(c, s, c.special ? 'wish' : c.order || ((c.want || c.hint) && c.stage !== 'lack') ? 'angry' : 'nothing');
   }
 
   /** 推进一位客人；返回 true 表示已经离开地图。 */
@@ -335,19 +385,22 @@
         if (c.t <= 1e-9) {
           c.state = 'wait';
           if (c.guest) G.bus.emit('guest:hello', { customer: c, again: !!s.regulars[c.guest.name] });
+          if (c.msg) G.bus.emit('tale:hello', { customer: c, text: G.Story.VISITORS.find((v) => v.id === c.msg).hello });
           if (tryWish(c, s)) break;
-          setPatience(c, s, waitOf(c));
-          tryOrder(c, s);
+          setPatience(c, s, c.party ? G.Booking.WAIT : waitOf(c));
+          c.loose = R.loose(s, c);
+          askFor(c, s);
         }
         break;
       case 'wait':
-        if (!c.order) { c.checkT -= dt; if (c.checkT <= 0) tryOrder(c, s); }
-        if (!c.carried && !glow) {
-          c.patience -= dt;
+        if (!c.order) starve(c, dt, s);
+        if (!c.carried && !glow && !c.home) {
+          c.patience -= dt * (c.stage === 'cooking' ? CALM : 1);
           if (c.patience <= 1e-9) giveUp(c, s);
         }
         break;
       case 'eat':
+        if (c.home) break;                     // 吃完也不走了
         c.t -= dt * (glow ? GLOW_FAST : 1);
         if (c.t <= 1e-9) {
           const last = c.more <= 0;
@@ -372,30 +425,36 @@
 
   /** 按客流来人。 */
   function arrive(dt, s) {
-    if (!s.open) return;
+    if (!G.Hours.admit(s) || G.Booking.seating(s) || !R.welcome()) return;
     if (G.Glow.active()) {
       nextGlow -= dt;
-      if (nextGlow > 0) return;
+      if (nextGlow > 0 || !G.Orders.room(s)) return;
       nextGlow = GLOW_EVERY;
       R.spawn('traveler', { from: G.pick(map.spots.near), easy: true });
       return;
     }
     nextGlow = 0;
-    // 头一天上午，有菜、店里又没人：门口马上来一位，别让新手干等
-    const soon = s.day === 1 && s.clock < G.CUSTOMER.soonUntil && Object.values(s.dishes).some((n) => n > 0) && G.customers.every((c) => c.state === 'leave');
+    const told = G.Tale.visitor(s);                           // 替阿舟捎话的，一开门就来
+    if (told && !G.customers.some((c) => c.msg) && G.Orders.room(s)) {
+      R.spawn('traveler', { seed: told.seed, easy: true, msg: told.id });
+      return;
+    }
+    // 头一天上午，有得点、店里又没人：门口马上来一位，别让新手干等
+    const soon = s.day === 1 && s.clock < G.CUSTOMER.soonUntil && G.customers.every((c) => c.state === 'leave');
     if (!soon && G.random() >= (R.arrivalRate(s, s.clock) * dt) / G.SEC_PER_HOUR) return;
+    if (!G.Orders.room(s)) return;                            // 料够几份，就只放几位进门
     const guest = nextRegular(s);
     const from = soon ? map.restaurant.door[0] : G.pick(map.spots.spawn);
     const c = R.spawn('traveler', { guest, seed: guest ? guest.seed : undefined, mood: guest ? '' : R.pickMood(s), from });
-    if (c && !soon && G.has(s, 'friends') && G.chance(0.2)) R.spawn('traveler', { from });
+    const pair = G.Year.pair(s) ? PAIR : G.has(s, 'friends') ? FRIENDS : 0;
+    if (c && !soon && pair && G.chance(pair) && G.Hours.admit(s)) R.spawn('traveler', { from });
   }
 
   R.update = (dt, ctx) => {
     const s = ctx.state;
     state = s;
     arrive(dt, s);
-    // 点名的菜一做好就归他，别人抢不走
-    for (const c of G.customers) if (c.wish && c.state === 'wait' && !c.order) tryOrder(c, s);
+    R.settle(s);
     for (;;) {
       const t = freeTable();
       const q = t >= 0 ? firstInLine() : null;
@@ -414,11 +473,11 @@
     .filter((c) => c.state === 'wait' && c.order && !c.server)
     .sort((a, b) => a.patience - b.patience);
 
-  /** 像素点上等菜的（或者点了名的）客人：身体、头顶气泡、面前的桌子都算。 */
+  /** 像素点上点了菜的客人：身体、头顶气泡、面前的桌子都算。 */
   R.pick = (x, y, assigned = false) => {
     let best = null, bestD = Infinity;
     for (const c of G.customers) {
-      if (c.state !== 'wait' || !(c.order || c.wish) || (!assigned && c.server)) continue;
+      if (c.state !== 'wait' || !(c.order || c.want || c.hint) || (!assigned && c.server)) continue;
       const dx = Math.abs(x - c.actor.x), dy = y - c.actor.y;
       if (dx > PICK_X || dy < -PICK_UP || dy > PICK_DOWN) continue;
       const d = Math.hypot(dx, Math.min(Math.abs(dy + 37), Math.abs(dy + 8), Math.abs(dy - 16)));
@@ -534,7 +593,7 @@
   /** 清场（日结时）：正在吃的照样付钱，没吃上的菜退回出餐台。 */
   R.clear = (s) => {
     for (const c of G.customers) {
-      if (c.state === 'eat') pay(c, s, true);
+      if (c.state === 'eat') { if (!c.home) pay(c, s, true); }
       else if (c.state === 'wait') { giveBack(c, s); if (c.ate) count(c, s); }
       if (c.server) c.server.serve = c.server.carry = c.server.carry2 = null;
       c.state = 'gone';

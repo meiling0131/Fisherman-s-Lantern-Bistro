@@ -29,11 +29,11 @@
     if (ptr || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
     if (!active()) return;
-    const w = G.Render.toWorld(e.clientX, e.clientY);
-    const obj = G.Map.pickObject(G.map, w.x, w.y, 4);
-    const fish = G.Fishing.nearest(w.x, w.y, 12, f => !G.Fishing.hidden(f));
-    const customer = G.Restaurant.pick(w.x, w.y, true);
-    const cat = G.Events.pickCat(w.x, w.y) && G.Events.catWild() ? G.Events.cat : null;      // 馋猫蹲在客人旁边，先点到它
+    const w = G.Render.toWorld(e.clientX, e.clientY), indoors = G.Home.inside;              // 在屋里只点得到屋里的东西
+    const obj = indoors ? G.Home.pick(w.x, w.y, 4) : G.Map.pickObject(G.map, w.x, w.y, 4);
+    const fish = indoors ? null : G.Fishing.nearest(w.x, w.y, 12, f => !G.Fishing.hidden(f));
+    const customer = indoors ? null : G.Restaurant.pick(w.x, w.y, true);
+    const cat = !indoors && G.Events.pickCat(w.x, w.y) && G.Events.catWild() ? G.Events.cat : null;      // 馋猫蹲在客人旁边，先点到它
     ptr = { cat, obj, fish, customer, w, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), holding: false };
     holdT = 0;
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* 有的浏览器不支持，不要紧 */ }

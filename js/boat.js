@@ -27,13 +27,16 @@
   const level = (s) => s.buildings.restaurant;
   const goal = (s, rate) => Math.round(G.Evening.EARN_GOAL[level(s)] * rate);
 
+  /** 白天抓得到、手上的渔具也抓得住的鱼。 */
+  B.pool = (s) => POOL[G.tool(s).tier];
+
   /** 一条鱼值多少：单独做成最便宜的菜能卖的钱。 */
   B.worth = (sp) => Math.min(...G.RECIPE_ORDER.map((id) => G.RECIPES[id])
     .filter((r) => r.needs[sp] && !r.hidden && !r.serves).map((r) => r.price / r.needs[sp]));
 
   /** 排一箱鱼：material 是 'wood' 或 'stone'，not 是不要再出的鱼。 */
   function crate(s, material, not) {
-    const pool = POOL[G.tool(s).tier].filter((id) => !not.includes(id));
+    const pool = B.pool(s).filter((id) => !not.includes(id));
     const free = pool.filter((id) => !G.Feast.wants(s, id));      // 鱼宴要用的鱼，不跟它抢
     const sp = G.pick(free.length ? free : pool);
     const n = Math.round(COUNT[sp] * (1 + 0.15 * (level(s) - 1)));

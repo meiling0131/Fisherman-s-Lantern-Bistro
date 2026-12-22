@@ -10,11 +10,11 @@
    */
   G.REGULARS = [
     {
-      name: '渔夫阿舟', seed: 131, wish: '来份家常菜吧', likes: (r) => r.tier === 1,
+      name: G.Story.FATHER, seed: 131, wish: '来份家常菜吧', likes: (r) => r.tier === 1,
       chapters: [
-        { need: 2, title: '一锅粥', lines: ['小时候每回出海，娘都先煮一锅溪虾粥。', '今天坐在你这儿，忽然又闻到那个味道了。'], gift: { recipe: 'shrimp_congee' } },
-        { need: 6, title: '旧船', lines: ['那条旧船漏得没法补，我把船板拆了。', '木头还结实，你盖房子用得上。'], gift: { wood: 20 } },
-        { need: 12, title: '靠岸', lines: ['夜里回港，远远望见你家的灯笼，', '我就知道，到岸了。'], gift: { draw: 1 } },
+        { need: 2, title: '一锅粥', lines: ['阿舟小时候嘴挑，就认他娘煮的溪虾粥。', '做法我还记得。你学会了，等他回来煮给他。'], gift: { recipe: 'shrimp_congee' } },
+        { need: 6, title: '旧船', lines: ['这条旧船，是教阿舟划桨的那条。', '漏得没法补了。船板还结实，你盖房子用。'], gift: { wood: 20 } },
+        { need: 12, title: '靠岸', lines: ['我嘴上说，他考不考得上都一样。', '其实每晚都绕过来，看看你门口那盏灯。'], gift: { draw: 1 } },
       ],
     },
     {
@@ -66,20 +66,27 @@
 
   // ---------- 熟客的心事 ----------
 
-  /** 收下熟客留的东西，返回界面上怎么说。 */
-  function accept(s, gift) {
-    if (gift.recipe) {
-      const name = G.RECIPES[gift.recipe].name;
-      if (s.known[gift.recipe]) { G.addCoins(s, KNOWN_ALREADY, false); return { icon: 'coin', text: `${name}你早就会了，留下 ${KNOWN_ALREADY} 金币` }; }
-      s.known[gift.recipe] = 1;
-      return { icon: gift.recipe, text: `学会了「${name}」` };
+  /** 礼物怎么说：{ icon, text }。礼物是一样东西：{ recipe | 食材 | wood | coins | draw | dress }。 */
+  E.gift = (s, gift) => {
+    const [kind] = Object.keys(gift), n = gift[kind];
+    if (kind === 'recipe') {
+      const name = G.RECIPES[n].name;
+      return s.known[n] ? { icon: 'coin', text: `${name}你早就会了，换成 ${KNOWN_ALREADY} 金币` } : { icon: n, text: `学会「${name}」` };
     }
-    if (gift.wood) { s.wood += gift.wood; return { icon: 'wood', text: `木头 ×${gift.wood}` }; }
-    if (gift.spice) { s.inv.spice = (s.inv.spice || 0) + gift.spice; return { icon: 'spice', text: `香料 ×${gift.spice}` }; }
-    if (gift.coins) { G.addCoins(s, gift.coins, false); return { icon: 'coin', text: `金币 ×${gift.coins}` }; }
-    s.bonusDraws += gift.draw;
-    return { icon: 'gift', text: '多抽一次锦囊' };
-  }
+    if (kind === 'draw') return { icon: 'gift', text: '多抽一次锦囊' };
+    if (kind === 'dress') return { icon: 'dress', text: '一块好料子，裁了身新衣裳' };
+    return { icon: kind.replace('coins', 'coin'), text: `${kind === 'coins' ? '金币' : kind === 'wood' ? '木头' : G.ITEMS[kind].name} ×${n}` };
+  };
+  /** 收下礼物，返回怎么说。 */
+  E.accept = (s, gift) => {
+    const say = E.gift(s, gift), [kind] = Object.keys(gift), n = gift[kind];
+    if (kind === 'recipe') { if (s.known[n]) G.addCoins(s, KNOWN_ALREADY, false); else s.known[n] = 1; }
+    else if (kind === 'draw') s.bonusDraws += n;
+    else if (kind === 'wood') s.wood += n;
+    else if (kind === 'coins') G.addCoins(s, n, false);
+    else if (G.ITEMS[kind]) s.inv[kind] = (s.inv[kind] || 0) + n;
+    return say;
+  };
 
   /** 今晚谁有话说：讲得最少的那位先讲，一晚一段。没有返回 null。会收下礼物。 */
   E.story = (s) => {
@@ -92,7 +99,7 @@
     }
     if (!who) return null;
     s.story[who.g.name] = who.at + 1;
-    return Object.assign({ name: who.g.name, seed: who.g.seed, title: who.ch.title, lines: who.ch.lines }, accept(s, who.ch.gift));
+    return Object.assign({ name: who.g.name, seed: who.g.seed, title: who.ch.title, lines: who.ch.lines }, E.accept(s, who.ch.gift));
   };
 
   /** 熟客还差几次来访才讲下一段；都讲完了返回 0。 */

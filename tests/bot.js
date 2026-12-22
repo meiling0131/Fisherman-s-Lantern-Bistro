@@ -4,8 +4,8 @@
 // 它反应慢、手不准，像个普通玩家：默认每 0.45 秒才动一下，点鱼有 ±3 像素的偏差。
 // createBot({ react, jitter, skill }) 可以调得更笨，用来估“手生的玩家”玩不玩得下去。
 // skill 是掌勺的水平：每一锅有多大机会完美（其余一半不错、一半糊了点）。
-// walk 是得走到灶台跟前才下锅（默认随手就下）；bag 是攒够这么多条鱼才往回走。两样都给，更像真人。
-// look 是只看出餐台上的现货，不数灶上在煮的；solo 是从不雇人；jobs 是雇人的先后。
+// walk 是点了单子得走到灶台跟前才下锅（默认随手就下）；bag 是出门补料，攒够这么多条鱼才算完。两样都给，更像真人。
+// solo 是从不雇人；jobs 是雇人的先后；book: false 是从不接订桌的条子。
 const { G } = require('./helpers');
 
 const T = 16;
@@ -26,10 +26,10 @@ function createBot(opts) {
   const REACT = o.react || 0.45;       // 多久动一下（秒）
   const JITTER = o.jitter == null ? 6 : o.jitter;   // 点鱼的落点误差（像素，直径）
   const SKILL = o.skill == null ? 0.45 : o.skill;
-  const WALK = !!o.walk, BAG = o.bag || 0, LOOK = !!o.look, SOLO = !!o.solo, JOBS = o.jobs || JOB_ORDER;
-  const bot = { days: [], lowest: Infinity, idle: 0, sea: 0, woks: 0, fights: 0, glows: 0, wishes: 0, hauls: 0, crates: 0 };
+  const WALK = !!o.walk, BAG = o.bag || 1, SOLO = !!o.solo, JOBS = o.jobs || JOB_ORDER, BOOK = o.book !== false;
+  const bot = { days: [], lowest: Infinity, idle: 0, sea: 0, woks: 0, fights: 0, glows: 0, hauls: 0, crates: 0, books: { done: 0, miss: 0 } };
   let cool = 0;
-  let out = false;                     // 正在外面备货，没攒够一篓不回来
+  let out = false;                     // 料用完了，正在外面补；没攒够 bag 条不算完
   let seen = [];                       // 拉锯时，眼睛看到的是一小会儿之前的样子
 
   const s = () => G.state;
@@ -50,6 +50,8 @@ function createBot(opts) {
     }
     const today = G.Cards.offer(st);
     if (today.length) G.Cards.choose(st, G.pick(today));
+    const notes = G.Booking.offer(st), worth = (q) => q.coins + q.wood * G.SHOP.wood + q.stone * G.SHOP.stone;
+    if (notes.length) G.Booking.choose(st, BOOK ? (worth(notes[0]) >= worth(notes[1]) ? 0 : 1) : -1);
     // 拿手菜的路子：头一道选大锅，不愁卖以后都选精做
     for (let id = G.Craft.pending(st); id; id = G.Craft.pending(st)) G.Craft.choose(st, id, Object.keys(st.forte).length ? 'fine' : 'big');
   }
@@ -92,6 +94,8 @@ function createBot(opts) {
       const want = Math.min(max, fish) - (st.inv[item] || 0);
       if (want > 0 && st.coins > 60 + want * G.SHOP[item]) G.Building.shopBuy(st, item, want);
     };
+    const lack = G.Booking.lack(st), book = G.Booking.reserve(st);
+    if (G.SHOP[lack] && st.coins > 40 + book[lack] * G.SHOP[lack]) G.Building.shopBuy(st, lack, book[lack] - (st.inv[lack] || 0));
     const tier = G.stoveDef(st).tier;
     if (Object.keys(st.known).length) { need('rice', ['shrimp', 'clam', 'crab'], 6); need('veg', ['crucian'], 4); }
     if (tier >= 2) need('spice', ['carp', 'crab', 'squid', 'lobster', 'trout'], 8);
@@ -107,60 +111,56 @@ function createBot(opts) {
   }
   const has = (job) => G.Residents.count(s(), job) > 0;
 
-  const atStove = () => { const t = G.Actor.tileOf(p()), q = G.map.restaurant.stoveStand; return Math.max(Math.abs(t.x - q.x), Math.abs(t.y - q.y)) <= 1; };
+  /** 掌勺一锅，按单子来的默认份数。玩一局小游戏的工夫里世界是停着的。 */
   function wok(id) {
     const r = G.random();
-    G.Cooking.wok(s(), id, 99, r < SKILL ? 2 : r < (1 + SKILL) / 2 ? 1 : 0);
+    if (!G.Cooking.wok(s(), id, G.Orders.batch(s(), id).n, r < SKILL ? 2 : r < (1 + SKILL) / 2 ? 1 : 0)) return false;
     bot.woks++;
+    return true;
   }
-  /** 亲手掌勺：台上菜少就先煮大锅，够卖了再从贵的做起，每道备够就换下一道。有了老汤锅，汤归它煮，只管做贵的。玩一局小游戏的工夫里世界是停着的。 */
-  const wished = () => G.customers.find((c) => c.wish && c.state === 'wait' && !c.order);
-  function cook() {
-    const st = s();
-    if (WALK && !atStove()) return;
-    const ids = G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(st, id))
-      .sort((a, b) => G.Feast.hot(st, b) - G.Feast.hot(st, a) || G.RECIPES[b].price - G.RECIPES[a].price);      // 鱼宴当天先做主题菜
-    const w = wished();
-    const enough = 3 + 2 * G.tableCount(st);
-    if (w) while (G.Cooking.wokMax(st, w.wish) > 0 && !st.dishes[w.wish]) wok(w.wish);
-    if (st.pot.got) for (const id of ids) while (id !== G.Pot.DISH && G.Cooking.wokMax(st, id) > 0 && good() < enough) wok(id);
-    while (G.Cooking.wokMax(st, G.Pot.DISH) > 0 && stock() < enough) wok(G.Pot.DISH);
-    for (const id of ids) while (G.Cooking.wokMax(st, id) > 0 && stock() < enough * 2) wok(id);
-  }
+  for (const k of ['done', 'miss']) G.bus.on('book:' + k, () => { bot.books[k]++; });
+  // 走到灶台，小窗自己打开：接着就做
+  if (WALK) G.bus.on('ui:open', (e) => { if (e.panel === 'wok') wok(e.id); });
 
-  const stock = () => Object.keys(s().dishes).reduce((n, id) => n + s().dishes[id], 0) + G.Cooking.pending(s());
-  /** 正经菜还有几份：有了老汤锅，汤不算数。 */
-  const good = () => stock() - (s().pot.got ? s().dishes[G.Pot.DISH] || 0 : 0) - (LOOK ? G.Cooking.pending(s()) : 0);
-  const cookable = () => G.RECIPE_ORDER.some((id) => G.Cooking.wokMax(s(), id) > 0);
-
-  function serve() {
+  /** 看店：先端做好的，再照单做，都没有就看看料够不够。返回 false 表示店里这会儿用不着人。 */
+  function mind() {
+    const st = s(), it = p().intent;
     if (p().serve) return true;
-    const c = G.Restaurant.waiting()[0];
-    if (!c) return false;
-    return G.Sim.tap(c.actor.x, c.actor.y - 8) === 'serve';
+    const step = G.Sim.next();
+    if (step && step.kind === 'serve') { G.Sim.navigate(step); return true; }
+    if (step) {
+      if (!WALK) while (G.Sim.next() && G.Sim.next().kind === 'cook' && wok(G.Sim.next().id)) { /* 一口气做完 */ }
+      else if (!(it && it.type === 'use' && it.obj.act === 'stove')) G.Sim.navigate(step);
+      return true;
+    }
+    const low = G.Sim.restock();
+    if (low) out = true;
+    if (G.fishCount(st) >= Math.max(BAG, G.tableCount(st))) out = false;
+    if (out) return haul() || fish();
+    return false;
   }
 
   const BEACH = { x: 19, y: 29 };
-  /** only：只抓这一种（点名的菜缺的那样）。 */
-  function fish(only) {
+  function fish() {
     const st = s(), tool = G.tool(st), run = G.Events.run;
     if (!run && G.fishCount(st) >= G.fishCap(st)) return false;
     // 有码头和鱼叉以后，下午去码头叉海鱼；鱼汛来了往鱼多的地方跑
     const pier = G.map.spots.fisherPier;
     const sea = !run && !!pier && !tool.hand && st.clock >= 13.9 && st.clock < 16.6;
-    const shore = only && !G.FISH[only].zones[0].startsWith('river');
-    const base = sea && !only ? pier : shore || (run && run.kind === 'sea') ? BEACH : G.map.spots.fisherRiver[1];
+    // 订桌缺的是海里的，专门跑一趟海边
+    const lack = G.Booking.lack(st), trip = !run && !!lack && !!G.FISH[lack] && !G.FISH[lack].zones.some((z) => z.startsWith('river')) && G.Fishing.nearest(p().x, p().y, Infinity, (f) => f.sp === lack && !G.Fishing.hidden(f));
+    const base = trip ? (G.FISH[lack].zones.includes('sea_deep') && pier) || BEACH : sea ? pier : run && run.kind === 'sea' ? BEACH : G.map.spots.fisherRiver[1];
     if (G.dist(p().x, p().y, cx(base.x), cx(base.y)) > 7 * T) {
       if (!p().moving) G.Sim.tap(cx(base.x), cx(base.y));
       return true;
     }
     if (sea) bot.sea += REACT;
-    const usable = (f) => !f.out && (!only || f.sp === only) && !G.Fishing.hidden(f) && (tool.hand ? f.def.hand > 0 : f.def.tier <= tool.tier);
+    const usable = (f) => !f.out && !G.Fishing.hidden(f) && (tool.hand ? f.def.hand > 0 : f.def.tier <= tool.tier);
     let best = null, bd = Infinity;
     for (const f of G.fish) {
       if (!usable(f)) continue;
-      const d = G.dist(f.x, f.y, p().x, p().y);
-      if (d < bd && d < (only ? 14 : 9) * T) { bd = d; best = f; }
+      const d = G.dist(f.x, f.y, p().x, p().y), far = f.sp === lack ? d / 3 : d;      // 订桌缺的鱼，远一点也去抓
+      if (far < bd && d < 9 * T) { bd = far; best = f; }
     }
     if (!best) {
       if (!p().moving) G.Sim.tap(cx(base.x), cx(base.y));
@@ -170,10 +170,10 @@ function createBot(opts) {
     return true;
   }
 
-  /** 收鱼笼：断货了，有几条就去；手上还有东西，攒了大半笼才去。 */
+  /** 收鱼笼：料用完了，有几条就去；手上还有料，攒了大半笼才去。 */
   function haul() {
     const st = s(), n = G.Trap.count(st);
-    if (n < (stock() || cookable() ? 8 : 3) || G.fishCap(st) - G.fishCount(st) < n) return false;
+    if (n < (G.Orders.meals(st) ? 8 : 1) || G.fishCap(st) - G.fishCount(st) < Math.min(n, 5)) return false;
     if (p().intent && p().intent.type === 'use') return true;
     if (G.Sim.visit(G.map.objects.find((x) => x.act === 'trap')) !== 'use') return false;
     bot.hauls++;
@@ -191,18 +191,6 @@ function createBot(opts) {
     }
     if (p().intent && p().intent.type === 'use') return true;
     return G.Sim.visit(o) === 'use';
-  }
-
-  /** 点名的菜还缺料：配菜马上买，鱼去现抓。 */
-  function fetch(id) {
-    const st = s(), needs = G.RECIPES[id].needs;
-    for (const it of Object.keys(needs)) {
-      const lack = needs[it] - (st.inv[it] || 0);
-      if (lack <= 0) continue;
-      if (G.ITEMS[it].kind !== 'fish') { G.Building.shopBuy(st, it, lack); continue; }
-      return fish(it);
-    }
-    return false;
   }
 
   /** 菜熟了、又没有杂工，就自己去收。 */
@@ -233,54 +221,54 @@ function createBot(opts) {
     return G.Sim.tap(cx(best.x), cx(best.y)) === 'use';
   }
 
+  /** 桌上的信、墙上的心愿单：看过就回信、收好。 */
+  function read() {
+    const st = s();
+    while (G.Tale.mail(st)) G.Tale.read(st, G.randInt(0, 1));
+    if (G.Year.nth(st) >= 2) st.flags.hopes = true;
+  }
+  /** 他回来那晚：跟着指引去接人、做汤、端上桌。 */
+  function tonight() {
+    const step = G.Sim.guide();
+    if (!step || p().serve || (p().intent && p().intent.type === 'use')) return;
+    if (step.kind === 'cook' && !WALK) wok(step.id); else G.Sim.navigate(step);
+  }
+
   function act() {
     const st = s();
     const h = st.clock;
     manage();
+    if (G.Home.inside) { read(); return G.Home.leave(); }        // 早上在屋里醒来：该看的看、该抽的抽，出门
+    if (G.Tale.night) return tonight();
     // 馋猫来了：有鱼就喂，没鱼就赶
     if (G.Events.catWild() && G.Events.cat.state === 'wait' && !G.Events.feed(st)) G.Events.shoo(st);
     if (h < 7 && st.day > 1) taste();
-    // 第 1 天跟着任务走：抓够三条就做菜开门；之后中午和傍晚营业，下午去备货
-    const early = st.day === 1 && st.stats.caughtToday >= 3 && h < 9.7;
-    const lunch = h >= 10.9 && h < 14, dinner = h >= 16.6 && h < 21;
-    const business = early || lunch || dinner;
-    if (business && (cookable() || G.Glow.active())) cook();
-    if (business && !st.open && stock() > 0) G.Restaurant.setOpen(st, true);
-    if (!business && st.open && !G.Glow.active()) G.Restaurant.setOpen(st, false);
-    if (business && st.glow >= 100 && stock() >= 6 && G.Sim.light()) bot.glows++;
-    // 鱼汛难得，手上没端菜就去抓
-    if (G.Events.run && !p().serve && !G.Restaurant.waiting().length) { fish(); return; }
+    // 第 1 天跟着任务走：抓够三条就试营业；之后中午和傍晚开门（到点自己会收），别的时候去备料、砍树
+    const trial = G.Hours.trial(st) && st.stats.caughtToday >= 3;
+    const lunch = h >= 10.9 && h < 14, dinner = h >= 16.6 && h < (G.Tale.due(st) ? 20 : 21);      // 他回来那晚早点收摊
+    const business = trial || lunch || dinner;
+    const inside = G.customers.some((c) => c.state !== 'leave');
+    if (business && !st.open && G.Orders.meals(st)) {
+      if (!WALK || G.Hours.canServe(st)) G.Restaurant.setOpen(st, true);
+      else if (G.Sim.door()) return;
+    }
+    if (!business && st.open && (has('waiter') || (h >= 20 && G.Tale.due(st)))) G.Restaurant.setOpen(st, false);
+    if (business && st.glow >= 100 && G.Orders.meals(st) >= 6 && G.Sim.light()) bot.glows++;
+    // 鱼汛难得，店里没人就去抓
+    if (G.Events.run && !p().serve && !inside) { fish(); return; }
 
-    // 像真人那样：断了货出门备一篓，攒够了才回灶台
-    if (BAG && business && !p().serve && (has('waiter') || !G.Restaurant.waiting().length)) {
-      if (G.fishCount(st) >= BAG) out = false;
-      else if (!stock() && !cookable()) out = true;
-      if (out && (haul() || fish())) return;
-      if (WALK && cookable() && good() < 2 && !atStove()) {
-        const q = G.map.restaurant.stoveStand;
-        if (!p().moving) G.Sim.tap(cx(q.x), cx(q.y));
-        return;
-      }
+    if ((st.open || inside) && mind()) return;
+    // 雇了服务员就不用自己守着店了；没雇的，在出餐台旁边等
+    if ((st.open || inside) && !has('waiter')) {
+      const q = G.map.restaurant.pickup[0], t = G.Actor.tileOf(p());
+      if (!p().moving && (t.x !== q.x || t.y !== q.y)) G.Sim.tap(cx(q.x), cx(q.y));
+      bot.idle += REACT;
+      return;
     }
-    // 雇了服务员就不用自己守着店了
-    if (!has('waiter')) {
-      if (serve()) return;
-      if (G.customers.length) {
-        // 店里还有客人：守在出餐台旁边
-        if (!p().moving && !p().intent) {
-          const pk = G.map.restaurant.pickup[0];
-          const t = G.Actor.tileOf(p());
-          if (stock() > 0 && (t.x !== pk.x || t.y !== pk.y)) G.Sim.tap(cx(pk.x), cx(pk.y));
-        }
-        const w = wished();
-        if (w && !G.Restaurant.waiting().length && fetch(w.wish)) return;
-        if (stock() > 0) return;
-      } else if (business && st.open && stock() > 0) { bot.idle += REACT; return; }      // 有菜卖，等客人
-    }
-    // 只剩点了名、菜还没影的客人，就不等了
-    if (h >= 21 && !G.customers.some((c) => c.state !== 'leave' && !(c.wish && !c.order))) {
+    if (h >= 21 && !inside) {
       const before = Object.assign({}, st.buildings);
       const sum = G.Sim.sleep() || G.Sim.summary;      // 拖过半夜，那一天已经自己结了
+      if (!sum) return;                                // 他今晚到，先别睡
       bot.days.push(Object.assign({
         level: before.restaurant, quest: st.quest.index, residents: st.residents.length,
         hired: st.residents.filter((r) => r.job).length, wood: st.wood, stone: st.stone,
@@ -290,6 +278,10 @@ function createBot(opts) {
       return;
     }
     if (h >= 21) return;
+    // 饭点前两个钟头，先把料备够
+    const next = h < 11 ? 11 : 17;
+    if (next - h < 2 && G.Orders.meals(st) < 2 * G.tableCount(st)) { if (haul() || fish()) return; }
+    if (!business && G.FISH[G.Booking.lack(st)] && fish()) return;       // 接了订桌的，先把缺的鱼抓够
     if (!business && ship()) return;
     if (haul()) return;
     if (harvest()) return;
@@ -319,8 +311,13 @@ function createBot(opts) {
   /** 从当前状态一直玩到第 n 天结束。 */
   bot.play = (untilDay) => {
     const dt = 0.05;
-    let guard = 0;
-    while (G.state.day <= untilDay && guard++ < 4e6) bot.step(dt);
+    let clock = -1, stuck = 0;
+    while (G.state.day <= untilDay) {
+      bot.step(dt);
+      stuck = G.state.clock === clock ? stuck + 1 : 0;
+      clock = G.state.clock;
+      if (stuck > 5000) throw new Error(`第 ${G.state.day} 天 ${clock.toFixed(1)} 点卡住了`);
+    }
     return bot;
   };
   return bot;

@@ -142,6 +142,24 @@
     b.p(6, 0, '#ffb43a').p(6, 13, '#ffb43a').p(0, 6, '#ffb43a').p(13, 6, '#ffb43a');
     b.ell(7, 7, 4.4, 4.4, '#ffc83a').ell(6.4, 6.4, 3, 3, '#ffe27a').p(5, 5, '#fff6c8');
   });
+  const cloud = (b, y, col) => b.ell(4.5, y + 3, 3.6, 2.6, col).ell(9, y + 2.4, 4, 3.2, col).r(2, y + 3, 11, 3, col).ell(8, y + 1.4, 2.2, 1.2, '#ffffff');
+  defs.breeze = () => draw((b) => {
+    b.ell(10, 4, 3.6, 3.6, '#ffc83a').ell(9.5, 3.5, 2.4, 2.4, '#ffe27a');
+    cloud(b, 5, '#eef4fa').r(1, 12, 8, 1, '#b9d4e6').r(10, 12, 3, 1, '#b9d4e6');
+  });
+  defs.rain = () => draw((b) => { cloud(b, 1, '#b7c4d2').r(3, 9, 1, 3, '#5aa4dc').r(6, 10, 1, 3, '#5aa4dc').r(9, 9, 1, 3, '#5aa4dc').r(12, 10, 1, 2, '#5aa4dc'); });
+  defs.snow = () => draw((b) => { cloud(b, 1, '#dce6f0').r(3, 9, 2, 2, '#ffffff').r(7, 11, 2, 2, '#ffffff').r(10, 9, 2, 2, '#ffffff'); });
+  /** 这会儿天上是什么：夜里看月亮，下雨下雪照样画。 */
+  I.sky = (s) => ({ 小雨: 'rain', 飘雪: 'snow' }[G.Year.sky(s)] || (s.clock >= 18.5 ? 'moon' : s.daily.weather === '和风' ? 'breeze' : 'sun'));
+  defs.lantern = () => fit(G.Extras.lamp());
+  defs.lotus = () => fit(G.Extras.float(0));
+  defs.letter = () => draw((b) => {
+    b.r(0, 3, 14, 9, '#fffaf0').r(0, 11, 14, 1, '#d6c49a').line(0, 3, 6, 8, '#d6c49a').line(13, 3, 7, 8, '#d6c49a').ell(7, 8, 2, 2, '#d8404a').p(6, 7, '#ff8a8a');
+  });
+  defs.dress = () => draw((b) => {
+    b.r(4, 1, 6, 5, '#fbe3d6').r(1, 1, 3, 4, '#fbe3d6').r(10, 1, 3, 4, '#fbe3d6').r(1, 4, 3, 1, '#e8b9a8').r(10, 4, 3, 1, '#e8b9a8').line(5, 1, 7, 4, '#e2483a').line(8, 1, 7, 4, '#e2483a');
+    b.r(3, 6, 8, 1, '#e2483a').r(3, 7, 8, 3, '#4f9d93').r(2, 10, 10, 3, '#4f9d93').r(5, 7, 1, 6, '#3f837a').r(8, 7, 1, 6, '#3f837a');
+  });
   defs.bed = () => draw((b) => {
     b.r(0, 3, 2, 10, PAL.wood).r(12, 6, 2, 7, PAL.wood).r(2, 8, 10, 3, '#d7a468');
     b.r(2, 5, 4, 3, '#fff8e8').r(6, 6, 6, 3, '#5a86c8').r(6, 6, 6, 1, '#8fb0e0').r(2, 11, 10, 1, PAL.woodDark);

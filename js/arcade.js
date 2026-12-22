@@ -249,14 +249,14 @@
     const tip = q('.wok-tip'), foot = q('.wok-foot'), grade = q('.wok-grade');
     grade.textContent = '';
     if (j.phase === 'pick') {
-      const slow = Math.min(j.n, G.Cooking.maxCookable(s, j.id));
+      const own = !!G.Tale.night, slow = own ? 0 : Math.min(j.n, G.Cooking.maxCookable(s, j.id));      // 阿舟那碗得亲手做
       const each = +(r.time / (G.stoveDef(s).speed * (G.has(s, 'ember') ? 1.25 : 1))).toFixed(1);
-      const k = G.serves(j.id);
+      const k = G.serves(j.id), spare = j.n * k - j.asked;
       q('.wok-count b').textContent = j.n * k + ' 份';
       q('[data-a=less]').disabled = j.n <= 1;
       q('[data-a=more]').disabled = j.n >= j.max;
-      tip.innerHTML = `<b>${HOW[r.style][0]}</b>${G.UI.phrases(HOW[r.style][1])}`;
-      foot.innerHTML = `<button class="act alt" data-a="slow" ${slow ? '' : 'disabled'}>慢煮${slow ? ' ×' + slow * k : ''}<small>${slow ? `不用看着，${each} 秒${k > 1 ? ` ${k} 份` : '一份'}` : '灶眼排满了'}</small></button>
+      tip.innerHTML = `<b>${j.asked ? `${j.asked} 桌点了${spare > 0 ? `，多做 ${spare} 份备着` : ''}` : HOW[r.style][0]}</b>${G.UI.phrases(HOW[r.style][1])}`;
+      foot.innerHTML = `<button class="act alt" data-a="slow" ${slow ? '' : 'disabled'}>慢煮${slow ? ' ×' + slow * k : ''}<small>${slow ? `不用看着，${each} 秒${k > 1 ? ` ${k} 份` : '一份'}` : own ? '这碗要亲手做' : '灶眼排满了'}</small></button>
         <button class="act go" data-a="go">下锅<small>掌勺，马上出锅</small></button>`;
     } else if (j.phase === 'play') {
       tip.innerHTML = `<span>${G.UI.phrases(HOW[r.style][1])}</span>`;
@@ -264,15 +264,16 @@
       pips();
     } else {
       const g = GRADE[j.g.grade], more = G.Cooking.wokMax(s, j.id) > 0;
-      const hungry = G.Restaurant.waiting().length || G.customers.some((x) => x.wish === j.id && x.state === 'wait');
+      const next = G.Orders.next(s), ready = G.Restaurant.waiting().length;      // 还有单就接着做，做好的一起端
       grade.className = 'wok-grade g' + j.g.grade;
       grade.textContent = g[0];
       const c = j.out.craft;
       tip.innerHTML = `<b>${G.UI.esc(r.name)} ×${j.out.n + j.out.extra}</b>${j.out.extra ? `白得 ${j.out.extra} 份。` : ''}${g[1]}
         ${c.up ? `<div class="craft-up">练成「${G.Craft.NAMES[c.level]}」了！${better(j.id, c.level)}</div>` : ''}<div class="gain"><em>+${c.gain}</em>${G.Panels.craftHtml(s, j.id) || '<div class="craft"><span>手艺到顶了</span></div>'}</div>`;
       foot.innerHTML = G.Craft.pending(s) === j.id ? '<button class="act go" data-a="forte">选条路子</button>'
-        : `<button class="act alt" data-a="${more ? 'again' : 'menu'}">${more ? '再来一锅' : '换道菜'}</button>
-        <button class="act go" data-a="done">${hungry ? '端菜去' : '好了'}</button>`;
+        : `${next ? `<button class="act alt" data-a="next">下一单<small>${G.UI.esc(G.RECIPES[next.id].name)}</small></button>`
+          : `<button class="act alt" data-a="${more ? 'again' : 'menu'}">${more ? '再来一锅' : '换道菜'}</button>`}
+        <button class="act go" data-a="${ready ? 'serve' : 'done'}">${ready ? `端菜去<small>${ready} 桌等着</small>` : '好了'}</button>`;
     }
   }
 
@@ -346,8 +347,8 @@
       <div class="wok-side"><div class="wok-tip"></div><div class="wok-foot"></div></div></div>`,
     onOpen: (body, arg) => {
       const s = G.state, root = body.querySelector('.wok'), cv = root.querySelector('canvas');
-      const max = G.Cooking.wokMax(s, arg.id);
-      job = { id: arg.id, items: Object.keys(G.RECIPES[arg.id].needs), max, n: max, phase: 'pick', root, cv, parts: [], fire: 0.5, hits: 0, hitT: 9, last: 0, doneT: 0, hiss: 0, g: null };
+      const { asked, n, max } = G.Orders.batch(s, arg.id);
+      job = { id: arg.id, items: Object.keys(G.RECIPES[arg.id].needs), asked, max, n, phase: 'pick', root, cv, parts: [], fire: 0.5, hits: 0, hitT: 9, last: 0, doneT: 0, hiss: 0, g: null };
       job.bits = spread(job);
       c = cv.getContext('2d');
       c.imageSmoothingEnabled = false;
@@ -363,6 +364,8 @@
       if (!j || j.phase === 'play' || (j.phase === 'done' && j.doneT < 0.45)) return;      // 手还没停下来，先不认
       if (a === 'less' || a === 'more') { j.n = G.clamp(j.n + (a === 'more' ? 1 : -1), 1, j.max); j.bits = spread(j); show(); }
       else if (a === 'go' || a === 'again') { if (a === 'again') j.n = Math.max(j.n, 1); begin(); }
+      else if (a === 'next') G.Panels.open('wok', { id: (G.Orders.next(s) || j).id });
+      else if (a === 'serve') { G.Panels.close(); G.Sim.serveAll(); }
       else if (a === 'slow') { const n = G.Cooking.enqueue(s, j.id, j.n); G.Panels.open('cook', { note: `慢煮着 ${G.RECIPES[j.id].name} ×${n * G.serves(j.id)}` }); }
       else if (a === 'menu') G.Panels.open('cook');
       else if (a === 'forte') G.Panels.open('forte', j.id);

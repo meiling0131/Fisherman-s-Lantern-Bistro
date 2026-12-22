@@ -30,8 +30,8 @@
   C.desc = (id, path) => (path === 'big' ? `亲手做，每锅再多得 ${BIG * G.serves(id)} 份` : `不管谁做，都卖贵 ${Math.round(FINE * 100)}%`);
   /** 这道菜因为精做多卖几成。 */
   C.markup = (s, id) => (s.forte[id] === 'fine' ? FINE : 0);
-  /** 台上的招牌菜一共多招来几成客人。 */
-  C.draw = (s) => DRAW * Math.min(DRAW_MAX, G.RECIPE_ORDER.filter((id) => s.dishes[id] > 0 && C.level(s, id) >= 3).length);
+  /** 点得到的菜里，招牌菜一共多招来几成客人。 */
+  C.draw = (s, ids) => DRAW * Math.min(DRAW_MAX, ids.filter((id) => C.level(s, id) >= 3).length);
 
   /** 掌勺出锅以后记一笔。返回 { gain 涨了几点, level 现在的称号, up 是不是刚升上来 }。 */
   C.practice = (s, id, grade) => {

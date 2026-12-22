@@ -24,15 +24,19 @@
       if (G.UI) G.UI.update(dt);
       if (G.Save) G.Save.update(dt);
     } catch (e) { report('update', e); }
-    try { G.Render.draw(dt); } catch (e) { report('draw', e); }
+    try { if (!G.Scenes.frame(dt)) G.Render.draw(dt); } catch (e) { report('draw', e); }
   }
 
   /** 用给定状态（或新游戏）开局。 */
   M.begin = (state) => {
+    G.Scenes.stop();
     G.Sim.init(state || G.newState());
     G.Render.reset();
-    if (G.UI) G.UI.refresh();
+    if (!G.UI.titleShown()) M.enter();
+    G.UI.refresh();
   };
+  /** 进到这一局里：正好是早上，就从小屋的床上醒来。 */
+  M.enter = () => { if (G.Home.morning(G.state) && !G.Home.inside) G.Home.wake(); };
 
   function start(hot) {
     if (started) return;
@@ -51,7 +55,7 @@
     if (G.Save) G.Save.init();
 
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && G.Save) G.Save.now('hidden');
+      if (document.hidden && G.Save && !G.UI.titleShown()) G.Save.now('hidden');       // 还在标题页，没什么好存的
     });
     last = performance.now();
     requestAnimationFrame(frame);

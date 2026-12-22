@@ -71,11 +71,12 @@ test('当天主题菜卖双倍；筹备的日子还是原价', () => {
 test('当天客人多来四分之一，也更爱点主题菜', () => {
   const s = feast('shrimp'), plain = at(6);
   s.daily.weather = plain.daily.weather;
+  s.stats.served = 9;
   s.dishes = { salt_shrimp: 5, clam_soup: 5 };
   plain.dishes = Object.assign({}, s.dishes);
   assert.ok(Math.abs(G.Restaurant.arrivalRate(s, 12) / G.Restaurant.arrivalRate(plain, 12) - 1.25) < 1e-9);
   let hot = 0;
-  for (let i = 0; i < 1000; i++) if (G.Restaurant.chooseDish(s) === 'salt_shrimp') hot++;
+  for (let i = 0; i < 1000; i++) if (G.Orders.choose(s, {}).want === 'salt_shrimp') hot++;
   assert.ok(hot > 680 && hot < 830, `1000 位里 ${hot} 位点了虾`);
 });
 

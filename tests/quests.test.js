@@ -70,7 +70,7 @@ test('进度显示不超过目标', () => {
   s.quest.index = 1;
   s.stats.caught.crucian = 7;
   const q = Q().current(s);
-  assert.equal(q.cur, 1);
+  assert.equal(q.cur, 3);
   assert.equal(q.done, true);
 });
 
@@ -147,4 +147,79 @@ test('每个任务都有一句怎么做的提示', () => {
     assert.equal(typeof q.hint, 'string', q.id);
     assert.ok(q.hint.length >= 6, q.id);
   }
+});
+
+test('任务要的楼已经在盖了：没事可做，箭头不再指着工地', () => {
+  const s = G.newState();
+  G.Sim.init(s);
+  Object.assign(s, { coins: 80, wood: 12 });
+  const at = (id, site) => {
+    s.quest = { index: G.QUESTS.findIndex((q) => q.id === id), done: false };
+    s.construction = site ? { id: site, toLevel: 1, hoursLeft: 1, hoursTotal: 1 } : null;
+    return G.Quests.building(s);
+  };
+  assert.equal(at('workshop'), false);
+  assert.equal(G.Sim.guide().obj.id, 'workshop');
+  assert.equal(at('workshop', 'workshop'), true);
+  assert.equal(G.Sim.guide(), null);
+  assert.equal(at('workshop', 'storage'), false, '盖的是别的楼');
+  assert.equal(at('rest2', 'restaurant'), true);
+  assert.equal(at('stove2', 'stove'), true);
+  assert.equal(at('house', 'house3'), true, '先盖哪一间都算');
+  assert.equal(at('wood12', 'workshop'), false);
+});
+
+test('叉鱼的任务：手上的叉子叉不住，先指着去升渔具台、修码头，够了才指着鱼', () => {
+  const s = G.newState();
+  G.Sim.init(s);
+  const at = (id) => { s.quest = { index: G.QUESTS.findIndex((q) => q.id === id), done: false }; return G.Quests.site(s); };
+  Object.assign(s, { coins: 1200, wood: 25, stone: 20 });
+  Object.assign(s.buildings, { restaurant: 2, workshop: 1, pier: 1 });
+  assert.equal(at('bream'), 'workshop');
+  assert.equal(G.Sim.guide().obj.id, 'workshop');
+  s.buildings.workshop = 2;
+  assert.equal(at('bream'), '');
+  s.buildings.restaurant = 3;
+  assert.equal(at('tuna'), 'pier', '远海先要码头 2 级');
+  s.buildings.pier = 2;
+  assert.equal(at('tuna'), 'workshop');
+  s.buildings.workshop = 3;
+  assert.equal(at('tuna'), '');
+});
+
+test('凑居民的任务：先盖新民居，小馆容不下更多间了再加盖，正盖着哪间都不催', () => {
+  const s = G.newState();
+  G.Sim.init(s);
+  s.quest = { index: G.QUESTS.findIndex((q) => q.id === 'res6'), done: false };
+  Object.assign(s.buildings, { restaurant: 2, house1: 1 });
+  assert.equal(G.Quests.site(s), 'house2');
+  s.construction = { id: 'house2', toLevel: 1, hoursLeft: 1, hoursTotal: 1 };
+  assert.equal(G.Quests.building(s), true);
+  s.construction = null;
+  s.buildings.house2 = 1;
+  assert.equal(G.Quests.site(s), 'house1', '2 级小馆只能有 2 间，给民居一加盖');
+  s.buildings.house1 = 2;
+  assert.equal(G.Quests.site(s), 'house2');
+  s.buildings.house2 = 2;
+  assert.equal(G.Quests.site(s), '', '都到顶了：先升小馆');
+  s.buildings.restaurant = 3;
+  assert.equal(G.Quests.site(s), 'house3');
+});
+
+test('盖楼的任务盖到了要的那一级，就不再当成盖楼：菜园熟了指去收，没熟什么都不指', () => {
+  const s = G.newState();
+  G.Sim.init(s);
+  s.quest = { index: G.QUESTS.findIndex((q) => q.id === 'garden'), done: false };
+  assert.equal(G.Quests.site(s), 'garden');
+  s.buildings.garden = 1;
+  assert.equal(G.Quests.site(s), '');
+  s.garden.ripe = false;
+  assert.equal(G.Sim.guide(), null, '别催着去凑下一级的料');
+  s.garden.ripe = true;
+  assert.equal(G.Sim.guide().obj.id, 'garden');
+  s.quest.index = G.QUESTS.findIndex((q) => q.id === 'rest6');
+  s.buildings.restaurant = 5;
+  assert.equal(G.Quests.site(s), 'restaurant');
+  s.buildings.restaurant = 6;
+  assert.equal(G.Quests.site(s), '');
 });

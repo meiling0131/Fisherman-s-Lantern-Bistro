@@ -15,6 +15,8 @@
     big: { sp: '', cm: 0 },  // 今天最大的鱼
     boat: { list: [], swaps: 1, gone: false },     // 今天的货船，见 boat.js
     medal: 0,                // 今天的鱼宴得到第几块匾
+    book: { list: [], pick: -1, left: 0, got: 0, state: '', told: false },      // 早上桌上的条子，见 booking.js
+    rested: false,           // 昨晚睡得足，见 home.js
   });
 
   G.newState = () => ({
@@ -56,6 +58,7 @@
     garden: { ripe: false },
     trap: { hauls: 0, t: 0, fish: {} },       // 鱼笼，见 trap.js
     pot: { got: false, line: 2, n: 0, t: 0 }, // 老汤锅，见 pot.js
+    menu: { off: {} },    // 从菜单上撤下的菜，见 orders.js
     boat: { loads: 0 },   // 货船满载过几次
     feast: { day: 0, theme: '' },      // 下一场（或刚办过的）鱼宴，见 feast.js
     plaques: {},          // 鱼宴得的匾：主题 -> 1 铜 2 银 3 金
@@ -65,7 +68,8 @@
       earnedToday: 0, tipsToday: 0, servedToday: 0, lostToday: 0, caughtToday: 0,
     },
     quest: { index: 0, done: false },
-    flags: { reachedRiver: false, trout: false, boat: false, told: 0 },      // boat 看过货船要什么，told 上次弹鱼宴告示是哪天
+    tale: { from: 0, read: 0, said: {}, met: {}, news: '', hopes: {}, lit: false, home: 0, grade: 1 },      // 一年的故事，见 year.js、tale.js
+    flags: { reachedRiver: false, trout: false, boat: false, told: 0, hopes: false, rested: false },      // boat 看过货船要什么，told 上次弹鱼宴告示是哪天，hopes 看过心愿单，rested 今晚睡得早
     settings: { sound: true, haptics: true },
   });
 
@@ -85,7 +89,7 @@
   G.menuPrice = (s, id) => {
     const r = G.RECIPES[id], card = G.card(s);
     const bonus = card === 'simple' && r.tier === 1 ? 0.25 : card === 'fine' && r.tier >= 3 ? 0.2 : 0;
-    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id);
+    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id) + G.Year.markup(s, id);
     return Math.round(r.price * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1));
   };
   G.fame = (s) => G.BUILDINGS.restaurant.fame[s.buildings.restaurant];
@@ -169,8 +173,18 @@
       data.draws = Math.max(1, data.draws);
     }
     data.perk = '';
+    rename(data);
     return data;
   };
+  /** 熟客「渔夫阿舟」后来改叫老周，交情照旧；叫阿舟的居民也换个名字，免得和出门赶考的那位弄混。 */
+  function rename(s) {
+    const OLD = '渔夫阿舟', now = G.Story.FATHER;
+    for (const o of [s.regulars, s.story]) if (o[OLD] != null) { o[now] = Math.max(o[now] || 0, o[OLD]); delete o[OLD]; }
+    for (const r of s.residents) {
+      if (r.name !== G.Story.HIM) continue;
+      r.name = G.NAMES.find((n) => !s.residents.some((q) => q.name === n)) || G.NAMES[0];
+    }
+  }
 
   // ---- 空白档 ----
   /** 两份纯数据内容是否相同（不看键的先后）。 */
@@ -201,7 +215,7 @@
       && Array.isArray(s.stove.slots) && s.stove.slots.every((x) => !x);
     const c = Object.assign({}, s, {
       v: n.v, savedAt: n.savedAt, clock: n.clock, open: n.open,
-      flags: n.flags, settings: n.settings, nodes: n.nodes, garden: n.garden, shop: n.shop,
+      flags: n.flags, settings: n.settings, nodes: n.nodes, garden: n.garden, shop: n.shop, tale: n.tale,      // 在屋里醒来、读过信，都不算
       quest: Object.assign({}, s.quest, { done: n.quest.done }),
       stove: idle ? n.stove : s.stove,
       inv: held(s.inv), dishes: held(s.dishes),

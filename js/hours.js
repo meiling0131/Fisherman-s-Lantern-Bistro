@@ -1,0 +1,93 @@
+// 营业的节奏：谁在看店、午市晚市什么时候收、第 1 天早上的试营业。不依赖 DOM。
+// 今天哪一市收过、试过营业没有，记在 state.daily.fired；正开着的这一场 H.shift 是运行时的。
+(function (G) {
+  'use strict';
+
+  const H = (G.Hours = { shift: null });
+  const NEAR = 6;                                // 小馆往外几格以内，算老板在店附近
+  const AWAY = 5;                                // 走远这么多秒，才说一声客人先不进门
+  const SOON = 0.6;                              // 饭点前多久就该回店了（游戏小时）
+  const LATE = 1;                                // 收市的钟点过了这么久才开着门，那是自己要开的，不管
+  const TRIAL = { until: 10.4, guests: 3 };      // 第 1 天早上：几点以前算试营业，来几位就收
+  const FULL = { from: 5, glow: 15 };            // 一场接待满几位、一位没怠慢，灯笼多添多少
+  const KEYS = ['lunch', 'dinner'];
+  /** 午市、晚市：[{ key, from, to }]。 */
+  H.MEALS = G.CUSTOMER.meals.map(([from, to], i) => ({ key: KEYS[i], from, to }));
+  let awayT = 0;
+
+  H.init = () => { H.shift = null; awayT = 0; };
+
+  // ---------- 谁在看店 ----------
+
+  /** 老板在不在店附近。 */
+  H.near = () => {
+    const p = G.player, r = G.map && G.map.restaurant;
+    if (!p || !r) return true;
+    const x = p.x / G.TILE, y = p.y / G.TILE;
+    return x > r.ox - NEAR && x < r.ox + r.w + NEAR && y > r.oy - NEAR && y < r.oy + r.h + NEAR;
+  };
+  const on = (s, job) => G.Residents.count(s, job) > 0;
+  /** 现在有没有人能照单做菜。 */
+  H.canCook = (s) => H.near() || on(s, 'chef');
+  /** 现在有没有人招呼客人。 */
+  H.canServe = (s) => H.near() || on(s, 'waiter');
+  /** 新客人现在进不进门。 */
+  H.admit = (s) => s.open && H.canServe(s) && !(H.trial(s) && H.shift && H.shift.came >= TRIAL.guests);
+
+  // ---------- 几点了 ----------
+
+  /** 现在是哪一市；不是饭点返回空串。 */
+  H.meal = (s) => { const m = H.MEALS.find((q) => s.clock >= q.from && s.clock < q.to); return m ? m.key : ''; };
+  /** 快到饭点（或者已经到了）还没开门，说是哪一市；用不着说返回空串。 */
+  H.due = (s) => {
+    const m = !s.open && !G.Tale.night && H.MEALS.find((q) => s.clock >= q.from - SOON && s.clock < q.to);
+    return m ? m.key : '';
+  };
+  /** 第 1 天早上开门算试营业，只有一场。 */
+  H.trial = (s) => s.day === 1 && s.clock < TRIAL.until && !s.daily.fired.trial;
+
+  // ---------- 这一场 ----------
+
+  /** 开门、关门的时候记一笔（由 sim.js 挂到事件上）。 */
+  H.changed = (s, open) => {
+    const st = s.stats;
+    if (open && !H.shift) H.shift = { key: '', came: 0, served: st.servedToday, lost: st.lostToday, earned: st.earnedToday };
+    if (open) H.shift.key = '';
+  };
+  H.came = () => { if (H.shift) H.shift.came++; };
+
+  function close(s, key) {
+    H.shift.key = key;
+    G.Restaurant.setOpen(s, false);
+    G.bus.emit('shift:close', { key });
+  }
+  /** 收了牌、最后一位也走了：算算这一场。 */
+  function finish(s) {
+    const a = H.shift, st = s.stats;
+    H.shift = null;
+    const n = st.servedToday - a.served, lost = st.lostToday - a.lost;
+    if (n <= 0) return;
+    const full = n >= FULL.from && !lost;
+    if (full) G.Glow.add(s, FULL.glow);
+    G.bus.emit('shift:end', { key: a.key, n, lost, earned: st.earnedToday - a.earned, full });
+  }
+
+  H.update = (dt, s) => {
+    if (s.open && !H.shift) H.changed(s, true);            // 读进来的时候店就开着
+    const fired = s.daily.fired;
+    for (const m of H.MEALS) {
+      const k = m.key + 'End';
+      if (s.clock < m.to || fired[k] || (s.open && G.Glow.active())) continue;      // 渔火亮着，等它灭
+      fired[k] = 1;
+      if (s.open && s.clock < m.to + LATE && !on(s, 'waiter')) close(s, m.key);
+    }
+    const inside = G.customers.some((c) => c.state !== 'leave');
+    if (s.open && H.trial(s) && !inside && H.shift && H.shift.came && (H.shift.came >= TRIAL.guests || !G.Orders.room(s))) {
+      fired.trial = 1;
+      close(s, 'trial');
+    }
+    if (H.shift && !s.open && !inside) finish(s);
+    awayT = s.open && !H.canServe(s) ? awayT + dt : 0;
+    if (awayT > AWAY && !fired.away) { fired.away = 1; G.bus.emit('boss:away', {}); }
+  };
+})(globalThis.G = globalThis.G || {});

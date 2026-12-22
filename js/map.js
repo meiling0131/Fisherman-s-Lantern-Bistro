@@ -333,10 +333,12 @@
     add(map, Object.assign({ kind: 'dock', act: 'boat', tall: 10 }, DOCK));
     add(map, { kind: 'planks', x: DOCK.x, y: BOAT.y, h: 2 }, false);
     if (G.Boat.here(state)) add(map, Object.assign({ kind: 'boat', act: 'boat', tall: 2 }, BOAT));
+    const night = G.Tale.night;                                    // 他回来那晚的船，停在同一个小湾里
+    if (night) add(map, Object.assign({ kind: 'skiff', act: 'skiff', tall: 14, empty: !!night.guest }, BOAT));
     add(map, Object.assign({ kind: 'board', act: 'feast', tall: 12 }, BOARD));
 
     // 小屋、货郎摊、路灯
-    add(map, Object.assign({ kind: 'cottage', act: 'sleep', tall: 14 }, COTTAGE));
+    add(map, Object.assign({ kind: 'cottage', act: 'home', tall: 14 }, COTTAGE));
     light(map, COTTAGE.x + 1, COTTAGE.y + 2, 36);
     add(map, Object.assign({ kind: 'stall', act: 'shop', tall: 18 }, STALL));
     light(map, STALL.x + 1, STALL.y, 40, -8);

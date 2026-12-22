@@ -14,6 +14,7 @@
   .cell.sand { background: #efd898; }
   .cell.paper { background: #f7e9c4; }
   .cell.dark { background: #33263a; }
+  .cell.cell-room { background: #c98d52; }
   .cap { color: #3a2434; font-size: 10px; text-align: center; }
   .dark .cap { color: #f7e9c4; }
 </style>
@@ -23,8 +24,13 @@
 <script src="js/core.js"></script>
 <script src="js/data.js"></script>
 <script src="js/state.js"></script>
+<script src="js/story.js"></script>
+<script src="js/year.js"></script>
 <script src="js/feast.js"></script>
 <script src="js/boat.js"></script>
+<script src="js/booking.js"></script>
+<script src="js/tale.js"></script>
+<script src="js/home.js"></script>
 <script src="js/map.js"></script>
 <script src="js/art/palette.js"></script>
 <script src="js/art/pixel.js"></script>
@@ -33,6 +39,8 @@
 <script src="js/art/tiles.js"></script>
 <script src="js/art/objects.js"></script>
 <script src="js/art/extras.js"></script>
+<script src="js/art/room.js"></script>
+<script src="js/art/scenery.js"></script>
 <script>
 (function () {
   const out = document.getElementById('out');
@@ -63,7 +71,7 @@
   let row;
 
   if ((row = section('chars', '角色'))) {
-    const looks = [S.PLAYER, S.MERCHANT];
+    const looks = [S.her(G.newState()), S.ZHOU, S.MERCHANT].concat(Object.values(S.CAST));
     for (let i = 1; i <= 8; i++) looks.push(S.look(i));
     for (const job of ['fisher', 'chef', 'waiter', 'laborer']) looks.push(S.jobLook(S.look(20 + looks.length), job));
     for (const look of looks) {
@@ -85,6 +93,9 @@
   }
   if ((row = section('extras', '馋猫与小记号')) && G.Extras) {
     for (const [cap, c] of G.Extras.gallery()) show(row, c, 5, '', cap);
+  }
+  if ((row = section('room', '小屋里面')) && G.Room) {
+    for (const [cap, c] of G.Room.gallery()) show(row, c, 3, 'cell-room', cap);
   }
   if ((row = section('objects', '物体')) && G.Objects && G.Objects.gallery) {
     for (const [cap, c, cls] of G.Objects.gallery()) show(row, c, 3, cls || '', cap);

@@ -173,15 +173,3 @@ test('慢煮大锅鱼汤：占一个位置，煮好一次出 3 份', () => {
   assert.deepEqual(log.map((e) => e.p), [{ id: 'big_soup', n: 3 }]);
 });
 
-test('手上的料一锅最多出几份：挑最出数的那道菜算', () => {
-  const s = fresh();
-  assert.equal(G.Cooking.servings(s), 0);
-  s.inv.clam = 1;
-  assert.equal(G.Cooking.servings(s), 0, '一只蛤蜊做不成汤');
-  s.inv.crucian = 2;
-  assert.equal(G.Cooking.servings(s), 2);
-  s.inv.shrimp = 1;
-  assert.equal(G.Cooking.servings(s), 3);
-  s.inv.crucian = s.inv.shrimp = 9;
-  assert.equal(G.Cooking.servings(s), 12, '一锅最多 4 份料');
-});

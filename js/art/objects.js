@@ -92,10 +92,37 @@
     return out(b);
   }
 
+  /** 落了雪：每一列最上面那几个像素盖成白的。thick 是雪有多厚。 */
+  function snowed(c, thick) {
+    const o = Px.make(c.width, c.height), g = o.getContext('2d');
+    g.drawImage(c, 0, 0);
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    for (let x = 0; x < c.width; x++) {
+      let y = 0;
+      while (y < c.height && d[(y * c.width + x) * 4 + 3] < 200) y++;
+      if (y > c.height - 6) continue;
+      let run = 0;                                                        // 这一列从顶上往下连着多少像素，太薄的地方雪也薄
+      while (y + run < c.height && d[((y + run) * c.width + x) * 4 + 3] >= 200) run++;
+      const n = Math.min(run - 3, thick + (G.hash2(x >> 1, c.width) < 0.4 ? 1 : 0));
+      if (n < 1) continue;
+      g.fillStyle = '#ffffff'; g.fillRect(x, y + 1, 1, n);
+      g.fillStyle = '#c6d6e6'; g.fillRect(x, y + 1 + n, 1, 1);
+    }
+    return o;
+  }
+
   // ---------- 树与石头 ----------
-  function tree(v) {
-    const b = Px.brush(24, 30);
-    const leaf = v === 2 ? PAL.pine : v === 1 ? '#6cb24a' : PAL.leaf;
+  // 每个季节三种树各是什么颜色；dot 是枝头点的花、果
+  const LEAVES = {
+    '': [{ leaf: PAL.leaf }, { leaf: '#6cb24a', dot: ['#e2483a', '#ff8a7a'] }],
+    spring: [{ leaf: '#8ccb5a' }, { leaf: '#f4a9c0', dot: ['#ffe4ec', '#ffffff'] }],
+    summer: [{ leaf: '#4c9c42' }, { leaf: '#58a546', dot: ['#f29a3a', '#ffd08a'] }],
+    autumn: [{ leaf: '#e0a03a' }, { leaf: '#d6603a', dot: ['#f0a04a', '#ffd08a'] }],
+    snow: [{ leaf: '#8f9c86' }, { leaf: '#a3978c', dot: ['#d8455a', '#ff8a9a'] }],
+  };
+  function tree(v, look) {
+    const b = Px.brush(24, 30), q = v === 2 ? { leaf: look === 'snow' ? '#5d9482' : PAL.pine } : (LEAVES[look] || LEAVES[''])[v];
+    const leaf = q.leaf;
     const dk = dim(leaf, 0.32), lt = lit(leaf, 0.3);
     b.r(10, 19, 4, 10, WOOD).r(10, 19, 1, 10, lit(WOOD, 0.25)).r(13, 19, 1, 10, WOODD).p(9, 28, WOOD).p(14, 28, WOODD);
     if (v === 2) {
@@ -115,7 +142,7 @@
       b.ell(8, 6.5, 4.2, 3, lt).ell(14, 4.5, 2.6, 1.6, lt).ell(5.5, 11.5, 2.4, 2, lt);
       b.ell(16, 15, 3.2, 2.2, dk).ell(9, 17, 3, 1.6, dk);
       b.p(11, 9, lt).p(13, 12, lt).p(7, 15, lt).p(17, 9, lt);
-      if (v === 1) for (const [x, y] of [[6, 9], [15, 7], [17, 14], [10, 14]]) b.r(x, y, 2, 2, '#e2483a').p(x, y, '#ff8a7a');
+      if (q.dot) for (const [x, y] of [[6, 9], [15, 7], [17, 14], [10, 14]]) b.r(x, y, 2, 2, q.dot[0]).p(x, y, q.dot[1]);
     }
     return out(b);
   }
@@ -281,6 +308,14 @@
     else b.line(18, step ? 14 : 17, 17, 46, '#c9b45a');
     b.put(S.char(S.BOATMAN)[south ? 'down' : 'right'][0], 2, south ? -4 : 22);
     return out(b);
+  });
+  /** 接他回来的船：不装货，船头挂一盏灯，他就站在灯下。empty 是人已经下船了。 */
+  O.skiff = (empty, step) => memo(`skiff:${empty ? 1 : 0}:${step}`, () => {
+    const boat = O.boat(0, step), up = 14, b = Px.brush(boat.width + 4, boat.height + up);
+    b.put(boat, 0, up);
+    b.r(19, up - 6, 1, 22, '#7a4c2c').r(18, up - 6, 3, 1, '#7a4c2c').put(G.Extras.lamp(), 15, up - 5);
+    if (!empty) b.put(S.char(S.ZHOU).right[0], 2, 0);
+    return b.c;
   });
   /** 渡口的牌子：木桩上钉一块画着船的板。 */
   function dockSign() {
@@ -539,11 +574,13 @@
    */
   /** 船上装了几箱货。 */
   O.cargo = (st) => st.daily.boat.list.filter((q) => q.done).length;
+  // 露天的东西，下雪天头上都顶着雪；店里的、水里的、会动的不顶
+  const OUTSIDE = new Set(['tree', 'rock', 'cottage', 'stall', 'plot', 'dock', 'board', 'lantern']);
   O.sprite = (o, env) => {
-    const st = env.state;
+    const st = env.state, look = env.look || '', white = look === 'snow' && (OUTSIDE.has(o.kind) || (o.kind === 'wall' && o.side === 'back'));
     let c = null, sortTop = false, flat = false, bob = 0;
     switch (o.kind) {
-      case 'tree': c = o.depleted ? memo('stump', stump) : memo('tree:' + o.variant, () => tree(o.variant)); break;
+      case 'tree': c = o.depleted ? memo('stump', stump) : memo(`tree:${o.variant}:${look}`, () => tree(o.variant, look)); break;
       case 'rock': c = o.depleted ? memo('rubble', rubble) : memo('rock:' + o.variant, () => rock(o.variant)); break;
       case 'table': c = memo('table:' + o.stage, () => table(o.stage)); break;
       case 'chair': c = memo('chair:' + o.stage, () => chair(o.stage)); sortTop = true; break;
@@ -553,6 +590,7 @@
       case 'sign': c = O.sign(st.open); break;
       case 'trap': c = O.trap(trapFull(st), Math.floor(env.time * 1.6) % 2); break;
       case 'boat': c = O.boat(O.cargo(st), 0); bob = Math.round(Math.sin(env.time * 1.7)); break;
+      case 'skiff': c = O.skiff(o.empty, Math.floor(env.time * 0.8) % 2); bob = Math.round(Math.sin(env.time * 1.7)); break;
       case 'dock': c = memo('dockSign', dockSign); break;
       case 'planks': c = memo('planks', planks); flat = true; break;
       case 'board': { const t = G.Feast.theme(st); c = O.board(t ? G.THEMES[t].fish[0] : ''); break; }
@@ -573,6 +611,7 @@
       }
       default: return null;
     }
+    if (white) c = c.snow || (c.snow = snowed(c, o.kind === 'tree' ? 3 : 2));
     const bottom = (o.y + o.h) * TILE;
     let x = o.x * TILE + Math.round((o.w * TILE - c.width) / 2);
     const y = bottom - c.height + 1 + bob;
@@ -600,7 +639,10 @@
   /** 图鉴用。 */
   O.gallery = () => {
     const list = [];
-    for (const v of [0, 1, 2]) list.push(['树' + v, tree(v)]);
+    for (const v of [0, 1, 2]) list.push(['树' + v, tree(v, '')]);
+    for (const [look, name] of [['spring', '春'], ['summer', '夏'], ['autumn', '秋']]) for (const v of [0, 1]) list.push([name + v, tree(v, look)]);
+    for (const v of [0, 1, 2]) list.push(['冬' + v, snowed(tree(v, 'snow'), 3)]);
+    list.push(['雪小屋', snowed(cottage(), 2)]);
     list.push(['树桩', stump()]);
     for (const v of [0, 1, 2]) list.push(['石' + v, rock(v)]);
     list.push(['碎石', rubble()]);
@@ -610,7 +652,7 @@
     for (const n of [0, 1, 2, 3]) list.push(['鱼笼' + n, O.trap(n, n % 2), 'water']);
     list.push(['老汤锅', O.prepPot(false, 0), 'sand'], ['煮着', O.prepPot(true, 0), 'sand'], ['煮着', O.prepPot(true, 1), 'sand']);
     for (const n of [0, 1, 3]) list.push([`货船${n}箱`, O.boat(n, 0), 'water']);
-    list.push(['货船回程', O.boat(3, 1, true), 'water']);
+    list.push(['货船回程', O.boat(3, 1, true), 'water'], ['他的船', O.skiff(false, 0), 'water'], ['空船', O.skiff(true, 0), 'water']);
     list.push(['渡口', dockSign()], ['跳板', planks()], ['告示', O.board('')], ['鱼宴告示', O.board('shrimp')], ['鱼宴告示', O.board('squid')]);
     list.push(['招牌开', O.sign(true)], ['招牌关', O.sign(false)], ['路灯', lanternPost()]);
     for (const s of ['B', 'C']) for (const side of ['back', 'front', 'left']) list.push([`${s}${side}`, O.wall(s, side, 1)]);

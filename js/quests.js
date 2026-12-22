@@ -14,6 +14,27 @@
     return { def, index: s.quest.index, goal: def.goal, cur: done ? def.goal : Math.min(raw, def.goal), done };
   };
 
+  const SITE = {                // 要先盖楼的任务：哪座楼、盖到几级，按先后
+    workshop: [['workshop', 1]], rest2: [['restaurant', 2]], stove2: [['stove', 2]], house: [['house1', 1]], storage: [['storage', 1]],
+    garden: [['garden', 1]], pier: [['pier', 1]], bream: [['workshop', 2]], rest3: [['restaurant', 3]], tuna: [['pier', 2], ['workshop', 3]], rest6: [['restaurant', 6]],
+  };
+  /** 再多住一位要盖哪间民居：先盖新的，不能再多盖了就给最矮的加盖；都到顶了返回空串。 */
+  const nextHouse = (s) => G.HOUSE_IDS
+    .filter((id) => !G.Building.canUpgrade(s, id).reasons.some((r) => ['max', 'houses', 'restaurant'].includes(r.code)))
+    .sort((a, b) => s.buildings[a] - s.buildings[b])[0] || '';
+  /** 眼下的任务还差哪座楼没盖（没升）到；用不着盖楼、已经盖到了，都返回空串。 */
+  Q.site = (s) => {
+    const def = G.QUESTS[s.quest.index];
+    if (def && def.id === 'res6') return nextHouse(s);
+    const step = ((def && SITE[def.id]) || []).find(([id, level]) => s.buildings[id] < level);
+    return step ? step[0] : '';
+  };
+  /** 它正盖着：眼下没事可做，等它盖好。 */
+  Q.building = (s) => {
+    const id = Q.site(s), at = s.construction && s.construction.id;
+    return !!id && !!at && (G.HOUSE_IDS.includes(id) ? G.HOUSE_IDS.includes(at) : at === id);
+  };
+
   /** 每帧看一眼：刚达成时记下来，并发一次 'quest:done'。 */
   Q.update = (s) => {
     if (s.quest.done) return;

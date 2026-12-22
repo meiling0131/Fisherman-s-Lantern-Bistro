@@ -1,19 +1,20 @@
-// 老汤锅：渔夫阿舟扛来的大砂锅，坐在备菜台上，不占灶眼，也不用人守。不依赖 DOM。
-// 营业中，店里的菜不到「备菜线」，就自己从鱼笼里捞鱼煮汤；够了就停。只兜底，不动鱼篓里的鱼。
-// state.pot = { got 送来了没有, line 每桌备几份（0 是歇火）, n 锅里正煮着几份, t 煮了多少秒 }
+// 老汤锅：渔夫老周扛来的大砂锅，坐在备菜台上，不占灶眼，也不用人守。不依赖 DOM。
+// 营业中，鱼汤不到「备汤线」，就自己从鱼笼里捞鱼煮；够了就停，不动鱼篓里的鱼。
+// 等急了的客人会自己盛一碗垫垫（例汤，见 restaurant.js），也有人就是来喝汤的。
+// state.pot = { got 送来了没有, line 每桌备几碗（0 是歇火）, n 锅里正煮着几碗, t 煮了多少秒 }
 (function (G) {
   'use strict';
 
   const P = (G.Pot = {});
   P.DISH = 'big_soup';
   P.TIME = 8;                    // 一锅煮多久（秒）
-  P.LINES = [0, 1, 2, 3];        // 备菜线可以选每桌几份
+  P.LINES = [0, 1, 2, 3];        // 备汤线可以选每桌几碗
   const FISH = 2;                // 一份料要几条鱼
   const SETS = 3;                // 一锅最多几份料
 
-  /** 店里一共有几份菜：台上、灶上、锅里。 */
-  P.supply = (s) => Object.values(s.dishes).reduce((a, b) => a + b, 0) + G.Cooking.making(s) + s.pot.n;
-  /** 备菜线：店里的菜不到这么多份就开煮。 */
+  /** 店里一共有几碗鱼汤：台上、灶上、锅里。 */
+  P.supply = (s) => (s.dishes[P.DISH] || 0) + G.Cooking.making(s, P.DISH) + s.pot.n;
+  /** 备汤线：鱼汤不到这么多碗就开煮。 */
   P.line = (s) => s.pot.line * G.tableCount(s);
   P.setLine = (s, n) => {
     if (!P.LINES.includes(n)) return false;
@@ -21,10 +22,10 @@
     return true;
   };
 
-  /** 该不该把锅送来：收过一次笼以后，头一回有人坐着没菜吃；最迟第 2 天开门时。 */
+  /** 该不该把锅送来：收过一次笼以后，头一回有人等急了；最迟第 2 天开门时。 */
   function due(s) {
     if (s.day >= 2) return true;
-    return s.trap.hauls > 0 && !P.supply(s) && G.customers.some((c) => c.state === 'wait' && !c.order && !c.wish);
+    return s.trap.hauls > 0 && G.customers.some((c) => c.state === 'wait' && !c.order && c.patience < c.patienceMax / 2);
   }
 
   function start(s) {

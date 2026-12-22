@@ -5,7 +5,8 @@
 <title>渔火小馆 封面图</title>
 <!--
   开发用，不发布：生成链接的封面图 thumb.png（1200×630）。
-  用游戏自己的渲染画一个傍晚营业中的小馆，上面叠标题，然后整页截图。
+  用游戏自己的渲染画一个秋天傍晚营业中的小馆，上面叠标题，然后整页截图：
+  把浏览器窗口开成 1200×630，等网页标题变成 ready 再截。
   不加载界面、存档和声音模块，所以不会动任何存档。
   画布默认画下整张地图（放大 2 倍），封面是从里面裁出来的一块。
   网址参数（都可以不给）：zoom 一个逻辑像素放大几倍；sw、sh 画布大小；ox、oy 从画布的哪里开始裁；
@@ -29,7 +30,7 @@
   }
   .cover[hidden] { display: none; }
   .cover .name { display: flex; align-items: center; justify-content: center; gap: 28px; }
-  .cover .lamp { width: 64px; height: 64px; margin-top: 10px; image-rendering: pixelated; }
+  .cover .side { width: 64px; height: 64px; margin-top: 10px; image-rendering: pixelated; }
   .cover h1 {
     margin: 0; font-family: var(--font-display); font-weight: normal;
     font-size: 132px; line-height: 1.05; letter-spacing: 0.06em; text-indent: 0.06em;
@@ -48,8 +49,8 @@
     <canvas id="fx"></canvas>
   </div>
   <div class="cover" id="cover" hidden>
-    <div class="name"><img class="lamp" alt=""><h1>渔火小馆</h1><img class="lamp" alt=""></div>
-    <p class="tag">抓鱼 · 做菜 · 开店 · 盖房子</p>
+    <div class="name"><img class="side" alt=""><h1>渔火小馆</h1><img class="side" alt=""></div>
+    <p class="tag">点一盏渔火，等一个人回来</p>
   </div>
 </div>
 
@@ -63,10 +64,10 @@
     sw: num('sw', 1536), sh: num('sh', 1344),
     ox: num('ox', 216), oy: num('oy', 100),
     px: num('px', 27), py: num('py', 18),
-    carry: Q.has('carry') ? Q.get('carry') : 'grilled_fish',
+    carry: Q.get('carry') || '',
     clock: num('clock', 19.2),
     run: num('run', 55),
-    seed: num('seed', 7),
+    seed: num('seed', 11),
     title: num('title', 1),
   };
   // w、h：整张图的大小（默认就是封面的 1200×630；看全景时可以放大）
@@ -82,15 +83,35 @@
 </script>
 <script src="js/data.js"></script>
 <script src="js/state.js"></script>
+<script src="js/story.js"></script>
+<script src="js/year.js"></script>
+<script src="js/perks.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/glow.js"></script>
 <script src="js/map.js"></script>
 <script src="js/pathfind.js"></script>
 <script src="js/actor.js"></script>
+<script src="js/fight.js"></script>
 <script src="js/fishing.js"></script>
+<script src="js/wok.js"></script>
+<script src="js/craft.js"></script>
 <script src="js/cooking.js"></script>
+<script src="js/trap.js"></script>
+<script src="js/pot.js"></script>
+<script src="js/lab.js"></script>
+<script src="js/evening.js"></script>
+<script src="js/orders.js"></script>
+<script src="js/hours.js"></script>
 <script src="js/restaurant.js"></script>
 <script src="js/building.js"></script>
+<script src="js/feast.js"></script>
+<script src="js/boat.js"></script>
 <script src="js/residents.js"></script>
 <script src="js/quests.js"></script>
+<script src="js/events.js"></script>
+<script src="js/booking.js"></script>
+<script src="js/tale.js"></script>
+<script src="js/home.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/art/palette.js"></script>
 <script src="js/art/pixel.js"></script>
@@ -98,19 +119,25 @@
 <script src="js/art/icons.js"></script>
 <script src="js/art/tiles.js"></script>
 <script src="js/art/objects.js"></script>
+<script src="js/art/extras.js"></script>
+<script src="js/art/room.js"></script>
+<script src="js/art/scenery.js"></script>
 <script src="js/render.js"></script>
 <script src="js/input.js"></script>
-<script src="js/main.js"></script>
 <script>
   window.addEventListener('load', () => {
-    // 一份经营到中后期的状态：小馆 4 级，雇了人，出餐台上有菜
+    // 一份经营到中后期的状态：白露，他快到家了；小馆 4 级，雇了人，出餐台上有菜，河灯亮了一串
     G.setSeed(OPT.seed);
+    G.UI = { basket: () => null };       // 渲染只问界面要这一样
     const s = G.newState();
-    s.day = 12; s.coins = 3860; s.rep = 84; s.quest.index = 18;
+    s.day = 23; s.tale.from = 1; s.coins = 3860; s.rep = 84; s.quest.index = 18;
     Object.assign(s.buildings, { restaurant: 4, stove: 3, workshop: 2, house1: 1, house2: 1, house3: 1, garden: 1, storage: 2, pier: 1 });
     s.dishes = { grilled_fish: 14, salt_shrimp: 10, clam_soup: 10, braised_carp: 8 };
     s.clock = OPT.clock - OPT.run / G.SEC_PER_HOUR;
-    G.Main.begin(s);
+    for (const h of G.Story.HOPES) if (h.id !== 'tower') s.tale.hopes[h.id] = 20;
+    G.Sim.init(s);
+    G.Render.init(document.getElementById('world'), document.getElementById('fx'));
+    G.Home.inside = false;
     const jobs = ['waiter', 'chef', 'fisher'];
     s.residents.forEach((r, i) => { if (jobs[i]) G.Residents.assign(s, r.id, jobs[i]); });
     G.Restaurant.setOpen(s, true);
@@ -137,9 +164,9 @@
     G.player.carry = OPT.carry || null;
     s.clock = OPT.clock;
     G.Sim.paused = true;
-    G.Render.draw = () => draw(0);       // 定格：之后每一帧都不再往前走
+    (function still() { draw(0); requestAnimationFrame(still); })();       // 定格：时间不再往前走，只是一直画着（窗口一变大小画布就空了）
 
-    for (const img of document.querySelectorAll('.lamp')) img.src = G.Icons.url('open');
+    for (const img of document.querySelectorAll('.side')) img.src = G.Icons.url('open');
     document.getElementById('cover').hidden = !OPT.title;
     window.__info = {
       customers: G.customers.length, residents: s.residents.map((r) => r.job),

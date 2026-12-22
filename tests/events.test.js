@@ -280,8 +280,33 @@ test('喂过三次就住下：不再偷菜，天天早上叼鱼来', () => {
 
 // ---------- 旅行团 ----------
 
+test('旅行团想吃同一道；料不够先在外头等，收市了就不来了', () => {
+  const s = start({ day: 2, card: 'tour', levels: { restaurant: 4 } });
+  s.inv = { crucian: 2, crab: 5 };
+  s.clock = 11.7;
+  G.Restaurant.setOpen(s, true);
+  const none = G.CUSTOMER.rates;
+  G.CUSTOMER.rates = [];
+  try {
+    run(12);
+    assert.equal(G.customers.length, 6);
+    assert.equal(G.customers.filter((c) => c.ask === 'steamed_crab').length, 6, '螃蟹做得出最多份');
+    G.customers.length = 0;
+    G.Restaurant.init(G.map, s);
+    s.inv = { crab: 2 };
+    s.clock = 18.1;
+    run(6);
+    assert.equal(G.customers.length, 2);
+    G.Restaurant.setOpen(s, false);
+    s.inv = { crab: 9 };
+    run(6);
+    assert.equal(G.customers.length, 2);
+  } finally { G.CUSTOMER.rates = none; }
+});
+
 test('旅行团：中午和傍晚各来 6 位；没开门就不来', () => {
   const s = start({ day: 2, card: 'tour', levels: { restaurant: 4 } });
+  s.inv.crucian = 20;
   G.Restaurant.setOpen(s, true);
   const log = record('tour:come', 'customer:arrive');
   s.clock = 11.7;

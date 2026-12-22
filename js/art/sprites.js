@@ -9,7 +9,7 @@
 
   // =====================================================================
   // 角色：二头身，内框 14 × 22（上面 3 行留给帽子），描边后 16 × 24。
-  // 字符：h 头发 k 头发暗部 s 皮肤 d 腮红 e 眼睛 c 上衣 v 上衣暗部
+  // 字符：h 头发 k 头发暗部 l 头发亮部 s 皮肤 d 腮红 e 眼睛 c 上衣 v 上衣暗部
   //       p 裤子 q 裤子暗部 b 鞋 w 围裙/白 x 白的暗部 t 帽子 u 帽子暗部
   // =====================================================================
   const HEAD = {
@@ -76,6 +76,25 @@
     ],
   };
   LEGS.up = LEGS.down;
+  // 裙子（襦裙）和长衫：下摆盖住腿，走起来只露出鞋尖。长衫连袖子也宽一圈，下摆和上衣一个颜色。
+  const SKIRT = {
+    down: [
+      ['..pppppppppp..', '..ppppppppqq..', '....bb..bb....'],
+      ['..pppppppppp..', '..ppppppppqq..', '....bb........'],
+      ['..pppppppppp..', '..ppppppppqq..', '........bb....'],
+    ],
+    right: [
+      ['...ppppppp....', '...pppppppq...', '.....bbb......'],
+      ['...ppppppp....', '..pppppppppq..', '...bb...bb....'],
+      ['...ppppppp....', '...pppppppq...', '......bbb.....'],
+    ],
+  };
+  SKIRT.up = SKIRT.down;
+  const ROBE = {
+    down: ['...ccwsswcc...', '..ccccwwcccc..', '.ccccccvcccvv.', '.scccccccvvvs.', '..qqqqqqqqqq..'],
+    up: ['...cccccccc...', '..cccccccccc..', '.ccccccccccvv.', '.sccccccccvvs.', '..qqqqqqqqqq..'],
+    right: ['....ccccws....', '...cccccwc....', '...cccvvcc....', '...cccvssc....', '....qqqqqq....'],
+  };
 
   // 发型：贴在整张图上的补丁 [起始行, 行...]
   const HAIR = {
@@ -95,12 +114,29 @@
       up: null,
       right: [7, '.khhhhhhhhhss.'],
     },
+    // 双髻，扎着头绳（头绳用帽子的颜色）
+    twin: {
+      down: [0, '.hhh......hhh.', 'hlhhh....hlhhk', 'hhhhk....hhhkk', '.tttt.hh.tttt.', 't..hhhhhhhh..t', '', '', '.hhhhhkhhhhhk.', '.hhhsssssshhk.', '', '', '', '.hh........kk.', '..h........k..'],
+      up: [0, '.hhh......hhh.', 'hlhhh....hlhhk', 'hhhhk....hhhkk', '.tttt.hh.tttt.', 't..hhhhhhhh..t', '', '', '', '', '', '', '', '..hhhhhhhhkk..', '...hhhhhhkk...'],
+      right: [0, '..hhh.........', '.hlhhh..hhh...', '.hhhhk..hhhk..', '..ttt.hh.tt...', '.t............', '', '', '.khhhhhhhhhhs.', '.khhhhhhssshs.', '', '', '', '.kkhh.........', '..kh..........'],
+    },
   };
   const HAT = {
     straw: [1, '....tttttt....', '...tttttttt...', '...uuuuuuuu...', 'tttttttttttttt', '.uuuuuuuuuuuu.'],
     chef: [0, '....wwwwww....', '...wwwwwwww...', '...wwwwwwwx...', '....wwwwwx....', '...wwwwwwwx...', '...xxxxxxxx...'],
     band: [5, '.tttttttttttt.', '.tuuuuuuuuuut.'],
     cap: [3, '...tttttttt...', '..tttttttttt..', '.tuuuuuuuuuut.'],
+    // 读书人的头巾，后面垂两根飘带
+    scholar: {
+      down: [1, '.....tttu.....', '...tttttttt...', '..tttttttttu..', '..tttttttttu..', '.uuuuuuuuuuuu.'],
+      up: [1, '.....tttu.....', '...tttttttt...', '..tttttttttu..', '..tttttttttu..', '.uuuuuuuuuuuu.', '.....tttt.....', '.....t..t.....', '.....t..t.....', '.....t..t.....', '.....t..t.....', '.....u..u.....'],
+      right: [1, '....tttu......', '...tttttttt...', '..tttttttttu..', '..tttttttttu..', '.uuuuuuuuuuuu.', 'tt............', 't.............', 't.............', 't.............', 't.............', 'u.............'],
+    },
+  };
+  const BEARD = {
+    down: [11, '...hssssssk...', '..shhhhhhhks..', '...hhhhhhkk...', '....hhhhkk....'],
+    up: null,
+    right: [11, '........ssh...', '......hhhhhk..', '......hhhhkk..', '.......hhkk...'],
   };
 
   const ROWS = 22, COLS = 14;
@@ -109,10 +145,10 @@
     const skin = PAL.skin[look.skin % PAL.skin.length];
     const hair = PAL.hair[look.hair % PAL.hair.length];
     const shirt = look.shirtColor || PAL.cloth[look.shirt % PAL.cloth.length];
-    const pants = PAL.pants[look.pants % PAL.pants.length];
+    const pants = look.pantsColor || PAL.pants[look.pants % PAL.pants.length];
     const hat = look.hatColor || PAL.thatch;
     return {
-      h: hair, k: C.dim(hair, 0.32), s: skin, d: C.mix(skin, '#e8806a', 0.42), e: PAL.line,
+      h: hair, k: C.dim(hair, 0.32), l: C.lit(hair, 0.22), s: skin, d: C.mix(skin, '#e8806a', 0.42), e: PAL.line,
       c: shirt, v: C.dim(shirt, 0.26), p: pants, q: C.dim(pants, 0.26), b: C.dim(pants, 0.6),
       w: look.apronColor || '#fff8e8', x: '#d6cfc4', t: hat, u: C.dim(hat, 0.3),
     };
@@ -130,13 +166,14 @@
     const grid = [];
     for (let y = 0; y < ROWS; y++) grid.push(new Array(COLS).fill('.'));
     stamp(grid, HEAD[dir], 3);
-    stamp(grid, BODY[dir], 14);
-    if (look.apron) stamp(grid, APRON[dir], 14);
-    stamp(grid, LEGS[dir][frame], 19);
+    stamp(grid, (look.cut === 'robe' ? ROBE : BODY)[dir], 14);
+    stamp(grid, (look.cut ? SKIRT : LEGS)[dir][frame], 19);
+    if (look.apron) { stamp(grid, APRON[dir], 14); if (look.cut && dir !== 'up') stamp(grid, [APRON[dir][4]], 19); }
     const hair = (HAIR[look.style] || HAIR.short)[dir];
     if (hair) stamp(grid, hair.slice(1), hair[0]);
-    const hat = look.hat && HAT[look.hat];
+    const hat = look.hat && (HAT[look.hat][dir] || HAT[look.hat]);
     if (hat) stamp(grid, hat.slice(1), hat[0]);
+    if (look.beard && BEARD[dir]) stamp(grid, BEARD[dir].slice(1), BEARD[dir][0]);
     return Px.outline(Px.map(grid.map((r) => r.join('')), charPal(look)), PAL.line);
   }
 
@@ -153,10 +190,25 @@
   const STYLES = ['short', 'long', 'bun', 'fringe'];
   /** 由一个整数种子得到固定的随机外观。 */
   S.look = (seed) => {
+    if (S.CAST[seed]) return S.CAST[seed];
     const r = (n, salt) => Math.floor(G.hash2(seed * 7919 + salt * 104729, seed * 31 + salt * 977) * n);
     return { skin: r(4, 1), hair: r(PAL.hair.length, 2), style: STYLES[r(4, 3)], shirt: r(PAL.cloth.length, 4), pants: r(PAL.pants.length, 5) };
   };
-  S.PLAYER = { skin: 0, hair: 0, style: 'short', shirt: 1, pants: 0, apron: true, hat: 'band', hatColor: '#e2634a' };
+  // 女主阿渔；换上他捎来的料子裁的新衣裳以后，是另一身
+  const HER = { skin: 0, hair: 0, style: 'twin', shirtColor: '#f6b25a', pantsColor: '#c94f48', cut: 'dress', apron: true, hatColor: '#e2483a' };
+  const HERS = [HER, Object.assign({}, HER, { shirtColor: '#fbe3d6', pantsColor: '#4f9d93' })];
+  S.her = (s) => HERS[s.tale.met.porter ? 1 : 0];
+  /** 阿舟：青衫、方巾。 */
+  S.ZHOU = { skin: 0, hair: 1, style: 'short', shirtColor: '#6f9fc4', pantsColor: '#5b88ae', cut: 'robe', hat: 'scholar', hatColor: '#4a4258' };
+  // 有名有姓的人，不管在哪儿都是同一副模样（按种子认）
+  S.CAST = {
+    131: { skin: 2, hair: 4, style: 'short', shirtColor: '#8a6a4a', pants: 1, hat: 'straw', beard: true },                                        // 老周
+    412: { skin: 1, hair: 4, style: 'bun', shirtColor: '#7f9a6a', pants: 1, beard: true },                                                         // 卖伞的老伯
+    233: { skin: 1, hair: 0, style: 'short', shirtColor: '#8b6fc0', pantsColor: '#76599f', cut: 'robe', hat: 'cap', hatColor: '#5a3f7a' },         // 京城来的客商
+    77: { skin: 0, hair: 1, style: 'short', shirtColor: '#c9b48a', pantsColor: '#a8926a', cut: 'robe', hat: 'scholar', hatColor: '#4a4258' },      // 落第的书生
+    640: { skin: 2, hair: 1, style: 'short', shirtColor: '#d9a45a', pants: 3, hat: 'band', hatColor: '#4f7fb0' },                                  // 送书箱的脚夫
+  };
+  S.OLD_ZHOU = S.CAST[131];
   S.MERCHANT = { skin: 1, hair: 4, style: 'short', shirt: 3, pants: 1, hat: 'straw' };
   S.BOATMAN = { skin: 2, hair: 1, style: 'short', shirt: 5, pants: 2, hat: 'straw' };
   /** 上班的居民换上工作服。 */

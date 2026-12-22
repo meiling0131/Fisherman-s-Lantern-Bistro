@@ -22,7 +22,7 @@
 
   function enter(s) {
     const pool = POOL[Math.min(G.tool(s).tier, POOL.length - 1)];
-    const sp = G.weightedPick(Object.keys(pool), (id) => pool[id] * (G.Feast.wants(s, id) ? 3 : 1));
+    const sp = G.weightedPick(Object.keys(pool), (id) => pool[id] * (G.Feast.wants(s, id) ? 3 : G.Year.fish(s) === id ? G.Year.MORE : 1));
     s.trap.fish[sp] = (s.trap.fish[sp] || 0) + 1;
   }
 

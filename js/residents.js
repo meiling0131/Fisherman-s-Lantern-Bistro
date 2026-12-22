@@ -207,7 +207,7 @@
         const hungry = G.chance(G.CUSTOMER.residentMeal);
         m = n.meal[i] = { at: hungry ? G.randRange(from, Math.max(from, to - 1)) : -1, done: false, retry: 0 };
       }
-      if (m.done || m.at < 0 || clock < m.at || !s.open) return false;
+      if (m.done || m.at < 0 || clock < m.at || !G.Hours.admit(s) || !G.Orders.room(s)) return false;
       m.retry -= dt;
       if (m.retry > 0) return false;
       const c = G.Restaurant.spawn('resident', { residentId: n.res.id, actor: n.actor, seed: n.res.look });
@@ -259,27 +259,26 @@
 
   // ---------- 厨师 ----------
 
-  /** 每种菜在出餐台上备几份。 */
+  /** 没有单子的时候，每种菜在出餐台上备几份。 */
   R.stockTarget = (s) => 2 + Math.floor(G.tableCount(s) / 2);
 
-  /** 厨师看一眼：有空灶眼时，先做鱼宴的主题菜，再按售价从高到低补一份。返回下锅的菜，没得做返回 null。 */
+  /**
+   * 厨师看一眼：有空灶眼时，先照单做最急的；没有单了再补货，主题菜在前，然后哪样最缺先补哪样，一样缺就先补贵的。
+   * 返回下锅的菜，没得做返回 null。
+   */
   R.chefCook = (s) => {
     if (G.Cooking.pending(s) >= G.stoveDef(s).slots) return null;
-    const target = R.stockTarget(s);
-    // 货船要的、鱼宴要攒的，不能动
-    const keep = G.Boat.reserve(s), feast = G.Feast.reserve(s);
+    const ticket = G.Orders.next(s);
+    if (ticket && G.Cooking.enqueue(s, ticket.id, 1)) return ticket.id;
+    // 补货只用没被点走的料；货船要的、鱼宴要攒的，也不能动
+    const inv = G.Orders.plan(s).inv, keep = G.Boat.reserve(s), feast = G.Feast.reserve(s);
     for (const sp of Object.keys(feast)) keep[sp] = (keep[sp] || 0) + feast[sp];
-    const spare = (id) => Object.keys(G.RECIPES[id].needs).every((it) => (s.inv[it] || 0) - (keep[it] || 0) >= G.RECIPES[id].needs[it]);
-    const ids = G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id) && spare(id))
-      .sort((a, b) => G.Feast.hot(s, b) - G.Feast.hot(s, a) || G.menuPrice(s, b) - G.menuPrice(s, a));
-    for (const id of ids) {
-      let have = s.dishes[id] || 0;
-      for (const q of s.stove.queue) if (q === id) have += G.serves(id);
-      for (const slot of s.stove.slots) if (slot && slot.id === id) have += G.serves(id);
-      if (have >= target) continue;
-      if (G.Cooking.enqueue(s, id, 1)) return id;
-    }
-    return null;
+    const spare = (id) => Object.keys(G.RECIPES[id].needs).every((it) => (inv[it] || 0) - (keep[it] || 0) >= G.RECIPES[id].needs[it]);
+    const have = (id) => (s.dishes[id] || 0) + G.Cooking.making(s, id);
+    const target = R.stockTarget(s);
+    const id = G.Orders.menu(s).filter((q) => have(q) < target && spare(q))
+      .sort((a, b) => G.Feast.hot(s, b) - G.Feast.hot(s, a) || have(a) - have(b) || G.menuPrice(s, b) - G.menuPrice(s, a))[0];
+    return id && G.Cooking.enqueue(s, id, 1) ? id : null;
   };
 
   function chef(n, dt, s) {
@@ -311,7 +310,7 @@
     n.wait -= dt;
     if (n.wait <= 0) {
       n.wait = 0.25;
-      const c = G.Restaurant.waiting()[0];            // 最着急的那位
+      const c = G.Restaurant.waiting().find((q) => !q.home);      // 最着急的那位；阿舟那碗汤让老板娘自己端
       if (c && G.Restaurant.startServe(a, c)) { n.dest = null; return; }
     }
     go(n, waiterSpot(n, s));

@@ -24,6 +24,23 @@
     tuft: C.hex2rgb('#3f7d3a'),
     pebble: C.hex2rgb('#8f7355'), shell: C.hex2rgb('#fff3dc'),
   };
+  // 四季的地面：没写的颜色照旧。speck 是散在草上的小点（花、落叶）；more 是草上点得多密。
+  const LOOKS = {
+    spring: { flowers: ['#ffc4d4', '#fff8e8', '#ffd65a', '#f7a2bc'], more: 0.8 },
+    summer: { grass: ['#84c653', '#68b045', '#52983e', '#3f7d38'], tuft: '#33702f' },
+    autumn: { grass: ['#d3c860', '#c5bb55', '#b6ad4d', '#83823f'], tuft: '#958c3e', flowers: ['#e2602f', '#f0a03a', '#d2452c', '#f2c24a'], more: 0.72 },
+    snow: {
+      grass: ['#fbfdff', '#edf3f8', '#d9e4ee', '#b3c4d4'], tuft: '#a3b4c0', flowers: ['#ffffff', '#ffffff', '#e2483a', '#ffffff'], more: 0.95,
+      dirt: ['#eee6dc', '#dccfc0', '#c4b19c', '#9f8a78'], sand: ['#f6f1e2', '#ebe2cc', '#d8cbb0', '#bfae92'], pebble: '#9c8f86',
+      shallow: ['#a4dde6', '#80c4d6', '#62a9c6'],
+    },
+  };
+  const NONE = Object.assign({ more: 0.9 }, P);
+  const palette = (look) => {
+    const out = Object.assign({}, NONE), q = LOOKS[look] || {};
+    for (const k of Object.keys(q)) out[k] = Array.isArray(q[k]) ? rgbs(q[k]) : typeof q[k] === 'string' ? C.hex2rgb(q[k]) : q[k];
+    return out;
+  };
   const dim = (c, t) => [c[0] + (58 - c[0]) * t, c[1] + (36 - c[1]) * t, c[2] + (52 - c[2]) * t];
 
   function vnoise(x, y, cell, salt) {
@@ -36,8 +53,9 @@
     return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
   }
 
-  /** 生成地面。返回 { frames: [4 张画布], deck: 画布 }。 */
-  Tl.build = (map) => {
+  /** 生成地面。look 是哪个季节的样子，见 G.Year.look。返回 { frames: [4 张画布], deck: 画布 }。 */
+  Tl.build = (map, look) => {
+    const P = palette(look);
     const W = map.w * TILE, H = map.h * TILE;
     const T = G.T;
     const rest = map.restaurant;
@@ -142,7 +160,7 @@
         const c = at(x, y);
         if (c === GRASS) {
           if (h1 < 0.55) { only(x, y, GRASS, P.tuft); only(x - 1, y - 1, GRASS, P.tuft); only(x + 1, y - 1, GRASS, P.tuft); }
-          else if (h1 > 0.9) {
+          else if (h1 > P.more) {
             const f = P.flowers[Math.floor(h2 * 4)];
             only(x, y, GRASS, f); only(x + 1, y, GRASS, f); only(x, y + 1, GRASS, f); only(x + 1, y + 1, GRASS, f);
             only(x, y + 2, GRASS, P.tuft);
@@ -192,7 +210,7 @@
       frames.push(cv);
     }
 
-    return { frames, deck: Tl.deck(map), stage, pier: map.pier.level };
+    return { frames, deck: Tl.deck(map), stage, pier: map.pier.level, look: look || '' };
   };
 
   /** 桥和码头的木板层（画在鱼的上面、人的下面）。 */
@@ -227,14 +245,14 @@
   Tl.gallery = () => {
     const state = G.newState();
     const out = [];
-    for (const [lv, pier] of [[1, 0], [3, 2]]) {
+    for (const [lv, pier, look, name] of [[1, 0, 'autumn', '秋'], [2, 1, 'snow', '冬'], [3, 2, 'spring', '春'], [6, 3, 'summer', '夏']]) {
       state.buildings.restaurant = lv; state.buildings.pier = pier;
       const map = G.Map.build(state);
-      const t = Tl.build(map);
+      const t = Tl.build(map, look);
       const full = Px.make(map.w * TILE, map.h * TILE);
       const g = full.getContext('2d');
       g.drawImage(t.frames[0], 0, 0); g.drawImage(t.deck, 0, 0);
-      out.push([`整张地图 小馆${lv}级`, full]);
+      out.push([`整张地图 小馆${lv}级 ${name}`, full]);
     }
     return out;
   };

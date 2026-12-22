@@ -182,7 +182,7 @@
   // ---- 岗位 ----
   G.JOBS = {
     fisher: { name: '渔夫', wage: 90, from: 8, to: 20, max: 3, desc: '8–20 点去抓鱼，鱼直接进鱼篓' },
-    chef: { name: '厨师', wage: 120, max: 1, desc: '营业时守着灶台，自动把菜备齐' },
+    chef: { name: '厨师', wage: 120, max: 1, desc: '营业时守着灶台，照单做菜，闲下来就备货' },
     waiter: { name: '服务员', wage: 90, max: 3, desc: '营业时自动上菜，先照顾最着急的' },
     laborer: { name: '杂工', wage: 75, from: 8, to: 20, max: 3, desc: '8–20 点砍柴采石，早上收菜园' },
   };
@@ -193,9 +193,9 @@
   // ---- 客人与口碑 ----
   G.CUSTOMER = {
     decide: 1.6, eat: 5,
-    patienceQueue: 25, patienceTraveler: 45, patienceResident: 55,
+    patienceQueue: 40, patienceTraveler: 45, patienceResident: 55,
     queueMax: 3,
-    tip: 0.25,
+    tip: 0.35,
     residentMeal: 0.8,
     // [起, 止, 每游戏小时旅客数]
     rates: [[6, 11, 4.5], [11, 14, 7], [14, 17, 4.5], [17, 21, 7.5], [21, 24, 4.5]],
@@ -211,7 +211,7 @@
 
   G.REP = { start: 30, served: 0.5, fast: 0.5, critic: 2, angry: -2, nothing: -1, rush: -1 };
 
-  G.NAMES = ['阿木', '小满', '秋生', '杏儿', '石头', '阿澄', '月牙', '大福', '小鹿', '茶茶', '阿舟', '苗苗', '冬青', '柚子', '阿拙', '禾禾'];
+  G.NAMES = ['阿木', '小栗', '秋生', '杏儿', '石头', '阿澄', '月牙', '大福', '小鹿', '茶茶', '阿麦', '苗苗', '冬青', '柚子', '阿拙', '禾禾'];
 
   // ---- 任务：cur(state) 返回当前进度，全部是对状态的纯函数 ----
   const caught = (s, ...ids) => ids.reduce((a, id) => a + (s.stats.caught[id] || 0), 0);
@@ -219,10 +219,10 @@
   G.QUESTS = [
     { id: 'river', text: '走到小河边', hint: '小河在小馆西边，沿着土路一直往左走就到了。', goal: 1, reward: 10, cur: (s) => (s.flags.reachedRiver ? 1 : 0) },
     // 保留旧任务标识与顺序，已有存档可继续。
-    { id: 'hand3', text: '抓 1 条小鲫鱼或 2 只溪虾', hint: '点浅水里的小鲫鱼或溪虾，走近后会自动抓一次。', goal: 1, reward: 20, cur: (s) => caught(s, 'crucian') + Math.floor(caught(s, 'shrimp') / 2) },
-    { id: 'cook2', text: '在灶台做第一道菜', hint: '点前往，走到灶台选一道菜。下锅后踩准火候，出锅的菜更值钱。', goal: 1, reward: 20, cur: (s) => s.stats.cookedTotal },
-    { id: 'serve3', text: '营业并接待第一位客人', hint: '开门后点客人头上的菜，端过去，等客人吃完付钱。', goal: 1, reward: 50, cur: (s) => s.stats.served },
-    { id: 'wood12', text: '收集 12 木头', hint: '点树就会去砍，一棵树砍 3 下得 3 木头。货郎那里也能买。', goal: 12, reward: 30, cur: (s) => s.wood },
+    { id: 'hand3', text: '抓 3 条小鲫鱼或溪虾', hint: '点浅水里的小鲫鱼或溪虾，走近后会自动抓一次。', goal: 3, reward: 20, cur: (s) => caught(s, 'crucian', 'shrimp') },
+    { id: 'cook2', text: '开门迎客，照单做第一道菜', hint: '点小馆门口的招牌开门。客人坐下会说想吃什么，点他，就去灶台做那一道。', goal: 1, reward: 20, cur: (s) => s.stats.cookedTotal },
+    { id: 'serve3', text: '把菜端给客人', hint: '菜做好了，点那位客人就端过去。等他吃完，会把钱付上。', goal: 1, reward: 50, cur: (s) => s.stats.served },
+    { id: 'wood12', text: '收集 12 木头', hint: '点树就会去砍，一棵树砍 3 下得 3 木头。店里没客人的时候再去，货郎那里也能买。', goal: 12, reward: 30, cur: (s) => s.wood },
     { id: 'workshop', text: '建造渔具台', hint: '点小馆西边那块空地，或者点底部的“建造”，选渔具台。', goal: 1, reward: 50, cur: (s) => s.buildings.workshop },
     { id: 'carp2', text: '用鱼叉叉到 2 条鲤鱼', hint: '有了竹叉，圈变大了。点圈里的鲤鱼；叉子飞过去要一点时间，瞄它前面一点。', goal: 2, reward: 60, cur: (s) => caught(s, 'carp') },
     { id: 'stone10', text: '收集 10 石头', hint: '点石头就会去敲，一块石头敲 3 下得 3 石头。货郎那里也能买。', goal: 10, reward: 40, cur: (s) => s.stone },
@@ -237,7 +237,7 @@
     { id: 'rest3', text: '小馆升到 3 级', hint: '继续接待客人、攒材料，在“建造”里升级小馆。', goal: 3, reward: 1000, cur: (s) => s.buildings.restaurant },
     { id: 'star3', text: '口碑达到 3 星', hint: '上菜快一点，别让客人空等，口碑就会涨。', goal: 3, reward: 800, cur: (s) => G.stars(s) },
     { id: 'res6', text: '居民达到 6 人', hint: '多盖几间民居，或者给民居加盖：每升一级多住一位。', goal: 6, reward: 1500, cur: (s) => s.residents.length },
-    { id: 'day1500', text: '单日收入达到 8000', hint: '多备些贵的菜，雇厨师和服务员帮忙，一天卖够 8000。', goal: 8000, reward: 2000, cur: (s) => Math.max(s.stats.bestDay, s.stats.earnedToday) },
+    { id: 'day1500', text: '单日收入达到 8000', hint: '把便宜的菜撤下菜单，雇厨师和服务员帮忙，一天卖够 8000。', goal: 8000, reward: 2000, cur: (s) => Math.max(s.stats.bestDay, s.stats.earnedToday) },
     { id: 'tuna', text: '叉到一条金枪鱼', hint: '金枪鱼在远海，要码头 2 级，还要三齿钢叉（渔具台 3 级）。', goal: 1, reward: 2500, cur: (s) => caught(s, 'tuna') },
     { id: 'rest6', text: '小馆升到 6 级', hint: '把小馆一路升到 6 级，变成海边大餐馆。', goal: 6, reward: 6000, cur: (s) => s.buildings.restaurant },
     { id: 'gold', text: '挂上一块金匾', hint: '鱼宴隔几天办一场，提前两天贴告示。先把鱼攒够，当天多卖主题菜。', goal: 1, reward: 4000, cur: (s) => Object.values(s.plaques).filter((m) => m === 3).length },

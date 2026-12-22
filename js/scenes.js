@@ -1,0 +1,147 @@
+// 放故事：整屏的画（scenery.js）配底下的字幕。点一下走一句，随时能跳过；放的时候外面的世界停着。
+// 标题页的背景也在这里画。
+(function (G) {
+  'use strict';
+
+  const Sc = (G.Scenes = {});
+  const SPEED = 26;                // 一秒出几个字
+  const GUARD = 160;               // 连着两下点得太近，第二下不算（毫秒）
+  const VEIL = 0.5;                // 每换一幅，从黑里亮起来要多久（秒）
+  const CUES = { sail: [0.3, 'oar'], door: [1, 'lit'], ferry: [0.3, 'oar'] };      // 画到第几秒，该出个声
+  let layer = null;
+  let cur = null;                  // 正在放的：{ id, lines, i 第几句, stops, view 给 scenery 的参数, shown 出了几个字, done, … }
+  let back = null;                 // 标题页的背景：{ canvas, g, view }
+
+  Sc.on = () => !!cur;
+
+  // ---------- 画布：整屏，一个像素放大成好几个 ----------
+  function fit(o) {
+    const w = window.innerWidth, h = window.innerHeight, k = Math.max(1, Math.round(Math.min(w / 100, h / 150)));
+    if (o.w === w && o.h === h) return;
+    o.w = w; o.h = h;
+    o.canvas.width = Math.ceil(w / k); o.canvas.height = Math.ceil(h / k);
+    o.canvas.style.width = o.canvas.width * k + 'px';
+    o.canvas.style.height = o.canvas.height * k + 'px';
+    o.g = o.canvas.getContext('2d');
+  }
+  function paint(o, dt) {
+    fit(o);
+    const cue = CUES[o.view.pic], t = o.view.t;
+    o.view.dt = dt; o.view.t += dt; o.view.lt += dt;
+    if (cue && t < cue[0] && o.view.t >= cue[0]) G.bus.emit('scene:cue', { name: cue[1] });
+    G.Scenery.draw(o.g, o.canvas.width, o.canvas.height, o.view);
+    if (o.view.t < VEIL) { o.g.fillStyle = `rgba(18,14,30,${1 - o.view.t / VEIL})`; o.g.fillRect(0, 0, o.canvas.width, o.canvas.height); }
+  }
+
+  // ---------- 一幕 ----------
+
+  /** 放一幕，放完（或者跳过）调 done。 */
+  Sc.play = (id, done, opts) => {
+    Sc.stop();
+    const s = G.state, lines = G.Story.scene(id, s, opts);
+    const node = G.UI.node(`<div class="scene" role="dialog" aria-label="故事">
+      <canvas></canvas><button class="scene-skip" data-a="skip">跳过</button>
+      <div class="scene-box"><b></b><p></p><i class="next"></i></div></div>`);
+    cur = {
+      id, lines, done, node, i: -1, shown: 0, last: 0, canvas: node.querySelector('canvas'),
+      who: node.querySelector('b'), p: node.querySelector('p'), more: node.querySelector('.next'),
+      view: { s, stops: [...new Set(lines.map((l) => l.hope).filter(Boolean))] },
+    };
+    node.addEventListener('click', (e) => { if (e.target.closest('[data-a=skip]')) finish(); else step(); });
+    layer.appendChild(node);
+    G.Sim.paused = true;
+    G.bus.emit('scene:start', { id });
+    line(0);
+    paint(cur, 0);
+  };
+  function line(i) {
+    const l = cur.lines[i], v = cur.view;
+    if (l.pic !== v.pic) Object.assign(v, { pic: l.pic, t: 0, i: -1, mem: {} });
+    cur.i = i; cur.text = l.text; cur.shown = 0;
+    v.i++; v.lt = 0; v.who = l.who; v.hope = l.hope || v.hope;
+    cur.who.textContent = l.who;
+    cur.who.className = { [G.Story.HER]: 'her', [G.Story.HIM]: 'him' }[l.who] || '';
+    cur.node.classList.toggle('told', !l.who);          // 旁白：没有名字，字居中
+    cur.p.textContent = '';
+    cur.clauses = G.UI.clauses(l.text).map((text) => {   // 按标点分段，一段尽量不拆到两行
+      const el = cur.p.appendChild(G.UI.node('<i class="ph"><span></span><span class="off"></span></i>'));
+      return { text, k: -1, on: el.firstChild, off: el.lastChild };
+    });
+    write(0);
+    G.bus.emit('scene:line', { who: l.who });
+  }
+  /** 露出前 n 个字；没露的先占着位置，换行不会跳。 */
+  function write(n) {
+    cur.shown = n;
+    let from = 0;
+    for (const c of cur.clauses) {
+      const k = G.clamp(n - from, 0, c.text.length);
+      from += c.text.length;
+      if (k === c.k) continue;
+      c.k = k;
+      c.on.textContent = c.text.slice(0, k);
+      c.off.textContent = c.text.slice(k);
+    }
+    cur.more.hidden = n < cur.text.length;
+  }
+  /** 点一下：字还没出完就全出来，出完了走下一句。 */
+  function step() {
+    const now = performance.now();
+    if (now - cur.last < GUARD) return;
+    cur.last = now;
+    if (cur.shown < cur.text.length) write(cur.text.length);
+    else if (cur.i + 1 < cur.lines.length) line(cur.i + 1);
+    else finish();
+  }
+  function finish() {
+    const c = cur;
+    if (!c) return;
+    Sc.stop();
+    if (!G.Panels.isOpen() && !G.UI.titleShown()) G.Sim.paused = false;
+    if (c.done) c.done();
+  }
+  Sc.skip = finish;
+  /** 不放了，也不往下走（换了一局的时候）。 */
+  Sc.stop = () => {
+    if (!cur) return;
+    const { node, id } = cur;
+    cur = null;
+    node.classList.add('out');
+    setTimeout(() => node.remove(), 260);
+    G.bus.emit('scene:end', { id });
+  };
+  /** 再看一遍：一幕接一幕放，什么都不改。 */
+  Sc.again = (ids) => {
+    const [id, ...rest] = ids;
+    if (id) Sc.play(id, () => Sc.again(rest), { grade: G.state.tale.grade });
+  };
+
+  /** 标题页的背景画在这张画布上；给 null 就收起来。 */
+  Sc.backdrop = (canvas) => { back = canvas && { canvas, view: { pic: 'title', t: 0, lt: 0, i: 0, mem: {} } }; };
+
+  /** 每帧调用。画面占满了屏幕（外面的世界不用画）就返回 true。 */
+  Sc.frame = (dt) => {
+    if (cur) {
+      const n = Math.min(cur.text.length, Math.floor((cur.view.lt + dt) * SPEED));
+      if (n > cur.shown) write(n);
+      paint(cur, dt);
+      return true;
+    }
+    if (!back) return false;
+    back.view.s = G.state;
+    paint(back, dt);
+    return true;
+  };
+
+  Sc.init = (root) => {
+    layer = root;
+    G.Tale.show = Sc.play;
+    window.addEventListener('keydown', (e) => {
+      if (!cur || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'Escape') finish();
+      else if ([' ', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.key)) step();
+      else return;
+      e.preventDefault();
+    });
+  };
+})(globalThis.G = globalThis.G || {});

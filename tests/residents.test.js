@@ -465,6 +465,52 @@ test('厨师煮大锅鱼汤：一锅按 3 份算，不会越攒越多', () => no
   assert.ok(s.dishes.big_soup >= target && s.dishes.big_soup < target + 3, `${s.dishes.big_soup} 份，目标 ${target}`);
 }));
 
+/** 几位点好了菜的客人，不经过入座。 */
+function ordered(...list) {
+  G.customers.length = 0;
+  list.forEach(([want, patience], i) => G.customers.push({ id: i + 1, state: 'wait', want, hint: '', order: null, stage: 'todo', patience, patienceMax: 45 }));
+}
+
+test('厨师有单先做单：最急的、还没人做的在前，做着的不重复做', () => noTravelers(() => {
+  const s = start({ stove: 3 });
+  s.inv = { crucian: 9, crab: 9 };
+  ordered(['grilled_fish', 30], ['grilled_fish', 10], ['steamed_crab', 20]);
+  assert.equal(R().chefCook(s), 'grilled_fish');
+  assert.equal(R().chefCook(s), 'steamed_crab', '螃蟹那桌比第二份烤鱼急');
+  assert.equal(R().chefCook(s), null, '两个灶眼都占着');
+  G.customers.length = 0;
+}));
+
+test('厨师补货只用没被点走的料，撤下的菜不补；单子要的，留给货船的鱼也照做', () => noTravelers(() => {
+  const s = start({ stove: 3 });
+  s.inv = { crucian: 1, crab: 1 };
+  ordered(['grilled_fish', 30]);
+  G.Cooking.enqueue(s, 'steamed_crab', 1);
+  s.inv.crab = 1;
+  G.Orders.toggle(s, 'steamed_crab');
+  assert.equal(R().chefCook(s), 'grilled_fish');
+  s.stove = { queue: [], slots: [] };
+  G.customers.length = 0;
+  s.inv = { crab: 1 };
+  assert.equal(R().chefCook(s), null, '螃蟹撤下了');
+  s.day = 2; s.daily = G.newDaily(2); s.clock = 9;
+  s.daily.boat.list = [{ kind: 'fish', sp: 'crucian', n: 5, needs: { crucian: 5 }, coins: 1, wood: 1, done: false }];
+  s.inv = { crucian: 3 };
+  assert.equal(R().chefCook(s), null);
+  ordered(['grilled_fish', 30]);
+  assert.equal(R().chefCook(s), 'grilled_fish');
+  G.customers.length = 0;
+}));
+
+test('厨师补货先补最缺的：每样先有一份，再备第二份', () => noTravelers(() => {
+  const s = start({ stove: 1 });
+  s.inv = { crucian: 9, crab: 9 };
+  const order = [];
+  for (let i = 0; i < 4; i++) { order.push(R().chefCook(s)); G.Cooking.update(s, 60); }
+  assert.deepEqual(order.slice(0, 2), ['steamed_crab', 'grilled_fish']);
+  assert.deepEqual(order.slice(2).sort(), ['grilled_fish', 'steamed_crab']);
+}));
+
 test('厨师把货船要的鱼留出来，多的才下锅；船走了就不留', () => noTravelers(() => {
   const s = start({ stove: 1 });
   s.day = 2; s.daily = G.newDaily(2); s.clock = 9;

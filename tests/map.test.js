@@ -69,7 +69,7 @@ test('从小馆门口能走到河边浅水、沙滩和海边浅水', () => {
 
 test('小屋、货郎摊、招牌、灶台、出餐台都能走到跟前', () => {
   const { map } = buildAt();
-  for (const act of ['sleep', 'shop', 'sign', 'stove', 'counter']) {
+  for (const act of ['home', 'shop', 'sign', 'stove', 'counter']) {
     const obj = map.objects.find((o) => o.act === act);
     assert.ok(obj, `缺少 ${act}`);
     assert.ok(reachableObj(map, obj), `${act} 走不到`);

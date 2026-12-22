@@ -36,13 +36,15 @@
   ];
   let coming = [];                      // 这一汛还没露面的鱼：{ at 第几秒, sp, big, school, off }
 
-  /** 今天的鱼汛：[{ key, at 几点 }]。同一天每次算都一样。 */
-  function schedule(day, card) {
+  /** 今天的鱼汛：[{ key, at 几点 }]。同一天每次算都一样。fair 是端午，一早多一趟。 */
+  function schedule(day, card, fair) {
     const list = day === 1 ? [{ key: 'am', at: 9.8 }]
       : [{ key: 'am', at: 8.5 + 2 * G.hash2(day, 11) }, { key: 'pm', at: 14 + 2 * G.hash2(day, 23) }];
+    if (fair) list.unshift({ key: 'fair', at: 7.4 });
     if (card === 'run') list.unshift({ key: 'early', at: 7.2 });
     return list;
   }
+  const today = (s) => schedule(s.day, G.card(s), G.Year.run(s));
   E.runTimes = (day, card) => schedule(day, card).map((x) => x.at);
   /** 这一汛走河里还是海边。鱼宴快到了，就走主题鱼那一路。 */
   function route(s, key) {
@@ -50,12 +52,13 @@
     return feast ? feast.kind : key === 'pm' && s.day >= 3 && G.tool(s).tier > 0 ? 'sea' : 'river';
   }
 
-  const MEALS = [['lunch', 11, 14], ['dinner', 17, 21]];      // 客人最多的两段，和 G.CUSTOMER.rates 一致
-  /** 今天的日程，早的在前：{ kind: 'boat' | 'run' | 'lunch' | 'dinner', from, to }；鱼汛没有 to，多一个 sea。 */
+  /** 今天的日程，早的在前：{ kind: 'boat' | 'run' | 'lunch' | 'dinner' | 'book', from, to }；鱼汛、订桌没有 to，各多一个 sea、note。 */
   E.timetable = (s) => {
-    const list = MEALS.map(([kind, from, to]) => ({ kind, from, to }));
+    const list = G.Hours.MEALS.map(({ key, from, to }) => ({ kind: key, from, to }));
     if (s.day >= G.Boat.DAY) list.push({ kind: 'boat', from: G.Boat.FROM, to: G.Boat.TO });
-    for (const r of schedule(s.day, G.card(s))) list.push({ kind: 'run', from: r.at, sea: route(s, r.key) === 'sea' });
+    for (const r of today(s)) list.push({ kind: 'run', from: r.at, sea: route(s, r.key) === 'sea' });
+    const note = G.Booking.today(s);
+    if (note) list.push({ kind: 'book', from: note.at, note });
     return list.sort((a, b) => a.from - b.from);
   };
 
@@ -94,7 +97,7 @@
   }
 
   function updateRun(dt, s) {
-    for (const r of schedule(s.day, G.card(s))) {
+    for (const r of today(s)) {
       if (E.run || s.clock < r.at || s.daily.fired[r.key]) continue;
       s.daily.fired[r.key] = 1;
       if (r.key !== 'early' && s.clock > r.at + LATE) continue;
@@ -171,7 +174,7 @@
   function updateCat(dt, s) {
     let c = E.cat;
     if (!c) {
-      if (s.cat.home || s.daily.fired.cat || s.clock < catHour(s.day) || s.clock > 21 || !stock(s).length) return;
+      if (s.cat.home || s.daily.fired.cat || s.clock < catHour(s.day) || s.clock > 21 || G.Tale.night || !stock(s).length) return;
       s.daily.fired.cat = 1;
       c = E.cat = newCat(CAT_DOOR, 'come');
       catTo(c, CAT_SPOT, 'come');
@@ -251,32 +254,40 @@
     if (G.card(s) === 'tour') {
       for (const [key, at] of TOUR.at) {
         if (s.clock < at || s.daily.fired[key]) continue;
-        if (!s.open && s.clock < at + TOUR.late) continue;            // 还没开门，等一等
+        if (!G.Hours.admit(s) && s.clock < at + TOUR.late) continue;  // 还没开门、老板没回来，等一等
         s.daily.fired[key] = 1;
-        if (!s.open) continue;
-        E.tour = { left: TOUR.size, t: 0 };
+        if (!G.Hours.admit(s)) continue;
+        E.tour = { left: TOUR.size, t: 0, ask: tourDish(s) };
         G.bus.emit('tour:come', {});
       }
     }
     const t = E.tour;
     if (!t) return;
+    if (!s.open) { E.tour = null; return; }            // 收市了，剩下的不来了
     t.t -= dt;
-    if (t.t > 0) return;
+    if (t.t > 0 || !G.Orders.room(s) || !G.Restaurant.welcome()) return;       // 料不够、坐不下，先在外头等一等
     t.t = TOUR.gap;
-    G.Restaurant.spawn('traveler', { easy: true });
+    G.Restaurant.spawn('traveler', { easy: true, ask: t.ask });
     if (--t.left <= 0) E.tour = null;
+  }
+  /** 一队人想吃同一道：手上的料做得出最多份的那道，一样多就挑贵的。 */
+  function tourDish(s) {
+    const inv = G.Orders.plan(s).inv;
+    const n = (id) => Math.min(TOUR.size, ...Object.keys(G.RECIPES[id].needs).map((it) => Math.floor((inv[it] || 0) / G.RECIPES[id].needs[it])));
+    return G.Orders.menu(s).filter((id) => G.serves(id) === 1).sort((a, b) => n(b) - n(a) || G.menuPrice(s, b) - G.menuPrice(s, a))[0] || '';
   }
 
   // ---------- 快到饭点了 ----------
 
-  const RUSH = MEALS.map(([key, from]) => [key, from - 0.6]);      // 提前半个多小时说
+  const EARLY = 0.6;                    // 提前半个多小时说
 
   function updateRush(s) {
-    for (const [key, at] of RUSH) {
+    for (const { key, from } of G.Hours.MEALS) {
+      const at = from - EARLY;
       if (s.clock < at || s.daily.fired[key] || E.run) continue;      // 鱼汛还没过去，等等再说
       s.daily.fired[key] = 1;
       if (s.clock > at + LATE) continue;
-      G.bus.emit('rush:soon', { key, n: G.DISH_ORDER.reduce((n, id) => n + (s.dishes[id] || 0), 0) });
+      G.bus.emit('rush:soon', { key, n: G.Orders.meals(s) });
     }
   }
 

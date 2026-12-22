@@ -22,6 +22,7 @@
   let flash = 0;                    // 点亮渔火那一下的闪光
   let warmth = 0;                   // 渔火时刻的暖光，渐入渐出（0–1）
   let sail = null;                  // 货船正在路上：{ t 走了几秒, out 是不是开走, cargo 装了几箱 }
+  let veil = 0;                     // 进出屋子那一下的黑幕（1 全黑，渐渐揭开）
 
   R.cam = cam;
   R.view = () => ({ w: viewW, h: viewH, scale: cssScale });
@@ -58,15 +59,17 @@
     return { x: cam.x + (clientX - rect.left) / cssScale, y: cam.y + (clientY - rect.top) / cssScale };
   };
 
-  R.rebuild = () => { ground = G.Tiles.build(G.map); };
-  /** 换了一局：上一局还在路上的船、没飘完的字都不要了。 */
-  R.reset = () => { sail = null; floats.length = 0; R.rebuild(); };
+  R.rebuild = () => { ground = G.Tiles.build(G.map, G.Year.look(G.state)); };
+  /** 没飘完的字、没落地的水花都不要了。 */
+  const sweep = () => { for (const a of [floats, parts, marks, rings, catches]) a.length = 0; };
+  /** 换了一局：上一局还在路上的船也不要了。 */
+  R.reset = () => { sail = null; sweep(); R.rebuild(); };
 
   // ---------- 效果 ----------
-  /** 飘字。opts: { color, icon, dur, big } */
+  /** 飘字。opts: { color, icon, dur, big, size 字号（逻辑像素） } */
   R.float = (x, y, text, opts) => {
     const o = opts || {};
-    floats.push({ x, y, text, color: o.color || '#fff8e8', icon: o.icon || null, t: 0, dur: o.dur || 1.2, big: !!o.big });
+    floats.push({ x, y, text, color: o.color || '#fff8e8', icon: o.icon || null, t: 0, dur: o.dur || 1.2, size: o.size || (o.big ? 9 : 7) });
     if (floats.length > 14) floats.shift();
   };
   function burst(x, y, n, colors, speed, grav, life) {
@@ -82,6 +85,15 @@
   function hook() {
     const bus = G.bus;
     bus.on('tap:move', (e) => { marks.length = 0; marks.push({ x: e.x, y: e.y, t: 0 }); });
+    // 进屋、出屋、醒来：换了地方，先前的字和水花都收掉
+    for (const evt of ['home:enter', 'home:leave', 'home:wake']) bus.on(evt, () => { sweep(); veil = 1; });
+    bus.on('home:wake', (e) => {
+      const s = G.state, Y = G.Year, term = Y.term(s), fest = Y.fest(s);
+      const say = !term ? '' : s.tale.home ? (fest ? `${fest.name}：${fest.desc}` : '') : G.Story.MORNINGS[Y.of(s) - 1];
+      R.float(72, 102, `第 ${e.day} 天${term ? ' · ' + term : ''}`, { size: 15, color: GOLD, dur: 3.6 });
+      if (say) R.float(72, 118, say, { size: 8, color: '#fff6c8', dur: 3.6 });
+      if (e.rested) R.float(72, say ? 130 : 118, '睡得足，中午前走路快两成', { color: '#d8f0ff', dur: 3.6 });
+    });
     bus.on('splash', (e) => {
       rings.push({ x: e.x, y: e.y, t: 0, dur: 0.45, water: e.water });
       if (e.water) burst(e.x, e.y, 7, [PAL.foam, '#bfeef2', '#8fe0df'], 34, 120, 0.5);
@@ -102,13 +114,25 @@
     bus.on('guest:hello', ({ customer: c, again }) => {
       R.float(c.actor.x, c.actor.y - 48, c.guest.name + (again ? '：我又来啦！' : '：' + c.guest.wish), { dur: 2 });
     });
+    // 一年的故事：捎话的客人坐下说一句；心愿做成；他点灯、搭话
+    bus.on('tale:hello', ({ customer: c, text }) => R.float(c.actor.x, c.actor.y - 50, text, { color: GOLD, dur: 2.6 }));
+    bus.on('tale:hope', (e) => {
+      const p = G.player, list = G.Story.HOPES.filter((h) => e.ids.includes(h.id)).slice(0, 4);
+      list.forEach((h, i) => R.float(p.x, p.y - 46 - 13 * i, h.text, { icon: 'lotus', big: true, color: GOLD, dur: 2.8 }));
+      burst(p.x, p.y - 26, 20, ['#ffb0c4', '#ffd65a', '#fff6c8'], 62, 70, 1.3);
+    });
+    bus.on('tale:lamp', (e) => { R.float(e.x, e.y - 30, '点上了', { icon: 'lantern', big: true, color: GOLD, dur: 2.2 }); burst(e.x, e.y - 22, 10, ['#ffd65a', '#fff6c8'], 40, 40, 1); });
+    bus.on('tale:chat', (e) => R.float(e.x, e.y - 30, e.text, { color: '#d8f0ff', dur: 2.4 }));
     bus.on('customer:served', ({ customer: c }) => {
-      const say = c.special ? '就想吃这口！' : c.fine ? '太香了！' : c.fresh ? '好新鲜！' : '';
+      const say = c.home ? '' : c.special ? '就想吃这口！' : c.fine ? '太香了！' : c.fresh ? '好新鲜！' : '';
       R.float(c.actor.x, c.actor.y - 22, say ? '♥ ' + say : '♥', { color: c.special || c.fine ? GOLD : '#ffbc92' });
       if (c.fine || c.special) burst(c.actor.x, c.actor.y - 8, 7, ['#ffd65a', '#fff6c8'], 34, 90, 0.6);
     });
     bus.on('combo', (e) => R.float(e.x, e.y - 38, `连上 ${e.n} 单`, { big: e.n >= 5, color: e.n >= 5 ? '#ff9a3c' : '#ffd9a0', dur: 1.1 }));
-    bus.on('wish:new', ({ customer: c, id }) => R.float(c.actor.x, c.actor.y - 50, `想吃${G.RECIPES[id].name}！`, { color: GOLD, dur: 2.4 }));
+    bus.on('wish:new', ({ customer: c, id }) => R.float(c.actor.x, c.actor.y - 50, `专程来吃${G.RECIPES[id].name}！`, { color: GOLD, dur: 2.4 }));
+    bus.on('customer:want', ({ customer: c, hint }) => { if (hint) R.float(c.actor.x, c.actor.y - 50, G.Orders.HINTS[hint], { dur: 1.8 }); });
+    bus.on('customer:swap', ({ customer: c, id }) => R.float(c.actor.x, c.actor.y - 50, id ? `那来份${G.RECIPES[id].name}` : '那换一道', { color: '#ffd9a0', dur: 1.8 }));
+    bus.on('customer:soup', ({ customer: c, amount }) => R.float(c.actor.x, c.actor.y - 50, `先喝碗汤 +${amount}`, { icon: 'big_soup', color: '#ffe0b0', dur: 1.6 }));
     bus.on('fish:escaped', (e) => R.float(e.x, e.y - 6, e.big ? '挣脱了！' : e.hand ? '滑走了' : `叉不住${G.FISH[e.sp].name}`, { color: '#ffb48a', big: !!e.big }));
     // 鱼汛、馋猫、渔火
     bus.on('run:bonus', (e) => {
@@ -131,7 +155,7 @@
       R.float(e.x, e.y - 22, '+' + e.amount, { icon: 'coin', color: '#ffe27a', big: true, dur: 1.5 });
       burst(e.x, e.y - 14, 6, ['#ffd65a', '#fff6c8', '#e8a92e'], 30, 110, 0.5);
     });
-    const SAY = { angry: '等太久，不吃了', nothing: '没菜可点…', noSeat: '排不上，走了', wish: '没吃着，下回吧' };
+    const SAY = { angry: '等太久，不吃了', nothing: '没得点，走了', noSeat: '排不上，走了', wish: '没吃着，下回吧' };
     bus.on('customer:left', (e) => {
       if (SAY[e.reason]) R.float(e.customer.actor.x, e.customer.actor.y - 26, SAY[e.reason], { color: '#ffb0a0', dur: 1.8 });
     });
@@ -169,6 +193,11 @@
       burst(p.x - 14, p.y - 6, 10, ['#d7a468', '#ffd65a', '#fff6c8'], 40, 110, 0.7);
     });
     bus.on('boat:full', () => R.float(G.player.x, G.player.y - 66, '满载！', { icon: 'boat', big: true, color: GOLD, dur: 2.4 }));
+    bus.on('book:done', (e) => {
+      const [icon, n] = e.note.coins ? ['coin', e.note.coins] : e.note.wood ? ['wood', e.note.wood] : ['stone', e.note.stone];
+      R.float(e.x, e.y - 40, `谢礼 +${n}`, { icon, big: true, color: GOLD, dur: 2.4 });
+      burst(e.x, e.y - 20, 14, ['#ffd65a', '#fff6c8', '#8fd46a'], 50, 90, 0.9);
+    });
     bus.on('feast:medal', (e) => {
       const r = G.map.restaurant;
       R.float(G.player.x, G.player.y - 52, `${G.THEMES[e.theme].name} · ${G.Feast.MEDALS[e.medal]}！`, { icon: 'plaque' + e.medal, big: true, color: GOLD, dur: 2.8 });
@@ -335,6 +364,30 @@
     return 0;
   }
 
+  // ---------- 河灯 ----------
+  const FLOAT_ROWS = [21, 24, 16, 27, 14, 20, 12, 25, 9, 17, 28, 7];      // 一盏一盏往外排，先亮离小馆近的
+  const FLOATS_AT = 17.5;                                                // 几点以后放河灯
+  let floating = [];                                                    // 这一帧亮着的：{ x, y, r }
+  /** 做成几桩心愿，傍晚以后河上就漂着几盏灯；元宵和中秋整条河都是。 */
+  function drawLamps() {
+    const s = G.state, f = G.Year.fest(s);
+    const n = s.clock < FLOATS_AT ? 0 : f && f.clear ? FLOAT_ROWS.length : G.Tale.count(s);
+    floating = [];
+    const skiff = G.Tale.night && G.map.objects.find((o) => o.kind === 'skiff');
+    if (skiff) floating.push({ x: (skiff.x + 1) * TILE, y: skiff.y * TILE, r: 46 });      // 他船头那盏灯
+    for (let i = 0; i < n; i++) {
+      const row = FLOAT_ROWS[i], side = i % 2 ? 1 : -1;
+      const x = (G.Map.riverCenter(row) + 0.5 + side * 1.75) * TILE + Math.sin(time * 0.5 + i * 2.1) * 3, y = (row + 0.5) * TILE + Math.sin(time * 0.8 + i) * 1.5;
+      floating.push({ x, y, r: 26 });
+      if (!onScreen(x - 8, y - 8, 16, 16)) continue;
+      const c = X.float(Math.floor(time * 5 + i) % 5 === 0);
+      wg.globalAlpha = Math.min(1, (s.clock - FLOATS_AT) * 3 + 0.2);
+      ellipse(sx(x), sy(y) + 4, 7, 2, 'rgba(255,214,120,0.35)');
+      wg.drawImage(c, sx(x) - (c.width >> 1), sy(y) - (c.height >> 1));
+      wg.globalAlpha = 1;
+    }
+  }
+
   /** 鱼汛经过的水面：一道道白浪往前赶。 */
   function drawRush() {
     const run = G.Events.run;
@@ -413,7 +466,7 @@
     const hx = p.x + (p.dir === 'left' ? -5 : p.dir === 'right' ? 5 : 0), hy = p.y - 9;
     pline(sx(hx), sy(hy) + 1, sx(x), sy(y) + 1, 'rgba(58,36,52,0.5)');
     pline(sx(hx), sy(hy), sx(x), sy(y), col);
-    const spr = S.fishGiant(f.sp, ang, Math.floor(time * (wild ? 16 : 7)) % 2);
+    const step = Math.floor(time * (wild ? 16 : 7)) % 2, spr = S.FISH_ART[f.sp] ? S.fishGiant(f.sp, ang, step) : S.shellGiant(f.sp, step);
     wg.drawImage(spr, sx(x - spr.width / 2), sy(y - spr.height / 2));
     thrash -= dt;
     if (thrash <= 0) {
@@ -567,14 +620,14 @@
     }
   }
 
-  function drawNight(alpha) {
+  /** 夜色压下来，灯照到的地方亮着。lit：亮着的灯 [{ x, y, r }]；own：主角身边那一小圈，躺在床上时没有。 */
+  function drawNight(alpha, lit, own) {
     lg.globalCompositeOperation = 'source-over';
     lg.clearRect(0, 0, viewW, viewH);
     lg.fillStyle = `rgba(22,24,66,${alpha})`;
     lg.fillRect(0, 0, viewW, viewH);
     lg.globalCompositeOperation = 'destination-out';
-    const lit = G.map.lights.filter((_, i) => G.state.clock < 18 || G.state.clock >= 18 + i * 0.08);
-    const lights = lit.concat([{ x: G.player.x, y: G.player.y - 10, r: 30 }]);
+    const lights = own === false ? lit : lit.concat([{ x: G.player.x, y: G.player.y - 10, r: 30 }]);
     for (const l of lights) {
       if (!onScreen(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2)) continue;
       const x = l.x - cam.x, y = l.y - cam.y;
@@ -608,7 +661,7 @@
       f.t += dt;
       if (f.t > f.dur) { floats.splice(i, 1); continue; }
       const k = f.t / f.dur;
-      const px = Math.round((f.big ? 9 : 7) * unit);
+      const px = Math.round(f.size * unit);
       fg.font = `${px}px "ZCOOL KuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif`;
       const w = fg.measureText(f.text).width, iw = f.icon ? 10 * unit : 0;
       const x = (f.x - cam.x) * unit - (w + iw) / 2;
@@ -631,7 +684,7 @@
   const SIT = { sit: true };
   const isSitting = (c) => c.state === 'decide' || c.state === 'wait' || c.state === 'eat';
   let bubbleArt = null;
-  /** 头顶的气泡。gold 为真时是金色的：点了名要的菜。 */
+  /** 头顶的气泡。gold 为真时是金色的：菜好了，等着端。 */
   function bubble(gold) {
     if (!bubbleArt) {
       bubbleArt = [['#fff8e8', '#eadfc8'], ['#ffe27a', '#e8b23a']].map(([col, low]) => {
@@ -655,7 +708,7 @@
   function queueCustomers() {
     const tables = G.map.restaurant.tables;
     for (const c of G.customers) {
-      if (!c.lookObj) c.lookObj = S.look(c.seed);
+      if (!c.lookObj) c.lookObj = c.home ? S.ZHOU : S.look(c.seed);
       queueActor(c.actor, c.lookObj, isSitting(c) ? SIT : null);
       if (c.state === 'eat' && c.order && tables[c.table] && G.Icons.has(c.order)) {
         const t = tables[c.table];
@@ -687,31 +740,33 @@
         wg.fillStyle = PAL.line;
         for (let i = 0; i < n; i++) wg.fillRect(x - 5 + i * 4, y - 37, 2, 2);
       } else if (c.state === 'wait') {
-        const asking = c.wish && !c.order;                      // 点了名，菜还没做
-        const bob = c.server ? 0 : Math.floor(time * (asking ? 4 : 2) + c.id) % 2;
+        const cooking = !c.order && c.stage === 'cooking';
+        const bob = c.server || cooking ? 0 : Math.floor(time * (c.order ? 4 : 2) + c.id) % 2;
         if (c.server) wg.globalAlpha = 0.6;                     // 已经有人去上菜了
-        wg.drawImage(bubble(c.special), x - 11, y - 47 - bob);
+        wg.drawImage(bubble(!!c.order), x - 11, y - 47 - bob);
         if (c.order) {
           wg.drawImage(G.Icons.get(c.order), x - 8, y - 46 - bob);
           if (c.fine) wg.drawImage(X.mark('fine'), x + 3, y - 36 - bob);
-        } else if (asking) {
-          wg.drawImage(G.Icons.get(c.wish), x - 8, y - 46 - bob);
-          wg.fillStyle = '#e2483a'; wg.fillRect(x + 5, y - 45 - bob, 2, 5); wg.fillRect(x + 5, y - 39 - bob, 2, 2);
+        } else if (c.want || c.hint) {
+          const sway = cooking ? Math.floor(time * 6 + c.id) % 2 : 0;      // 灶上做着：菜跟着锅颠
+          wg.drawImage(G.Icons.get(c.want || (c.hint === 'soup' ? 'pot' : c.hint)), x - 8, y - 46 - bob - sway);
+          if (cooking) for (let i = 0; i < 3; i++) { wg.fillStyle = 'rgba(255,255,255,0.9)'; wg.fillRect(x - 6 + i * 5 + Math.round(Math.sin(time * 5 + i * 2)), y - 50 - Math.floor((time * 6 + i * 2) % 5), 2, 2); }
+          else wg.drawImage(X.mark(c.hint ? 'maybe' : c.stage === 'lack' ? 'none' : 'todo'), x + 2, y - 37 - bob);
         } else {
-          // 没货可点：空盘子加一个红色叹号
+          // 一样都点不到：空盘子加一个红色叹号
           wg.fillStyle = '#d6c8ac'; wg.fillRect(x - 6, y - 36 - bob, 9, 2);
           wg.fillStyle = '#efe4cc'; wg.fillRect(x - 5, y - 38 - bob, 7, 2);
           wg.fillStyle = '#e2483a'; wg.fillRect(x + 4, y - 43 - bob, 2, 5); wg.fillRect(x + 4, y - 36 - bob, 2, 2);
         }
         wg.globalAlpha = 1;
-        if (c.mood || c.guest) wg.drawImage(X.mark(c.mood || 'guest'), x - 14, y - 50 - bob);
+        if (c.special || c.mood || c.guest) wg.drawImage(X.mark(c.special ? 'star' : c.mood || 'guest'), x - 14, y - 50 - bob);
         if (c.server || G.player.orders.includes(c)) {
           wg.fillStyle = '#317444';
           wg.fillRect(x + 4, y - 49, 10, 10);
           wg.fillStyle = '#fff8d2';
           for (let i = 0; i < 7; i++) wg.fillRect(x + 6 + i, y - 43 - Math.abs(i - 2), 1, 2);
         }
-        patienceBar(x - 8, y - 30 - bob, 16, c.patience / c.patienceMax);
+        if (!c.home) patienceBar(x - 8, y - 30 - bob, 16, c.patience / c.patienceMax);
       }
     }
   }
@@ -848,8 +903,45 @@
     }
   }
 
+  /** 过节那天，沿后墙挂一串红灯笼；还没有墙的时候挂在竹竿上。 */
+  function garland(r) {
+    const y = r.oy * TILE - 27, x0 = r.ox * TILE + 2, w = r.w * TILE - 4, n = Math.round(w / 24), c = X.lamp();
+    for (let i = 0; i < n; i++) {
+      const x = sx(x0 + (i + 0.5) * w / n), sway = Math.round(Math.sin(time * 1.6 + i));
+      if (r.stage === 'A') { wg.fillStyle = PAL.line; wg.fillRect(x - 1, sy(y) - 2, 3, 28); wg.fillStyle = '#c9b45a'; wg.fillRect(x, sy(y) - 1, 1, 26); }
+      wg.drawImage(c, x - 4 + sway, sy(y));
+    }
+  }
+  const wrap = (v, n) => ((v % n) + n) % n;
+  const PETAL = { spring: ['#ffc4d4', '#ffdfe8'], autumn: ['#e2602f', '#f0a03a'] };
+  /** 四季在空中飘的：雪花、花瓣、落叶；夏天夜里是萤火虫。跟着地面走，不粘在屏幕上。 */
+  function drift(look, sky, clock) {
+    const at = (i, vx, vy, sway) => [Math.floor(wrap(i * 97.3 + time * vx + Math.sin(time * 1.3 + i) * sway - cam.x, viewW)), Math.floor(wrap(i * 53.7 + time * vy - cam.y, viewH))];
+    if (sky === '飘雪') {
+      for (let i = 0; i < 64; i++) {
+        const [x, y] = at(i, -9 - i % 5, 24 + i % 7 * 3, 5), big = i % 3 === 0 ? 2 : 1;
+        wg.fillStyle = 'rgba(255,255,255,0.92)';
+        wg.fillRect(x, y, big, big);
+      }
+    } else if (PETAL[look] && sky !== '小雨') {
+      for (let i = 0; i < 9; i++) {
+        const [x, y] = at(i, 14 + i % 4 * 4, 11 + i % 3 * 4, 9), turn = Math.floor(time * 3 + i) % 2;
+        wg.fillStyle = PETAL[look][i % 2];
+        wg.fillRect(x, y, turn ? 2 : 1, turn ? 1 : 2);
+      }
+    } else if (look === 'summer' && clock >= 18.5) {
+      for (let i = 0; i < 12; i++) {
+        const [x, y] = at(i, 3, 2, 14), a = Math.sin(time * 2 + i * 1.7);
+        if (a < 0) continue;
+        wg.fillStyle = `rgba(216,255,130,${0.3 * a})`; wg.fillRect(x - 1, y - 1, 3, 3);
+        wg.fillStyle = `rgba(240,255,170,${a})`; wg.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+
   function atmosphere(env) {
-    const r = G.map.restaurant;
+    const r = G.map.restaurant, fest = G.Year.fest(env.state);
+    if (fest) garland(r);
     // 门边挂旗，等级越高越长，配色跟随玩家选的街灯。
     const level = env.state.buildings.restaurant;
     const trim = env.state.lantern === 'red' ? '#ed6951' : env.state.lantern === 'jade' ? '#56be9c' : '#ffca50';
@@ -871,7 +963,7 @@
         wg.fillRect(sx(r.ox * TILE + 10 + i * 5 + Math.sin(k / 3) * 2), sy(r.oy * TILE - 8 - k), 2, 4);
       }
     }
-    if (G.state.daily.weather === '小雨') {
+    if (G.Year.sky(G.state) === '小雨') {
       wg.fillStyle = 'rgba(197,229,255,.55)';
       for (let i = 0; i < 48; i++) {
         const x = (i * 97 + time * 22) % viewW, y = (i * 53 + time * 116) % viewH;
@@ -880,10 +972,75 @@
     }
   }
 
+  /** 按前后顺序画一队东西。 */
+  function paint(queue) {
+    queue.sort((a, b) => a.sort - b.sort);
+    for (const it of queue) {
+      if (it.actor) {
+        if (!it.actor.wade && !(it.opts && it.opts.sit)) ellipse(sx(it.actor.x), sy(it.actor.y), 5, 2, PAL.shadow);
+        drawActor(it);
+      } else {
+        if (it.alpha != null && it.alpha < 1) wg.globalAlpha = it.alpha;
+        wg.drawImage(it.c, it.x - cam.x, it.y - cam.y);
+        wg.globalAlpha = 1;
+      }
+    }
+  }
+  function drawVeil(dt) {
+    if (veil <= 0) return;
+    veil = Math.max(0, veil - dt * 2.6);
+    wg.fillStyle = `rgba(36,27,44,${veil})`;
+    wg.fillRect(0, 0, viewW, viewH);
+  }
+
+  // ---------- 小屋里面 ----------
+  const TOP_BAR = 76, FOOT = 96;    // 上头顶栏、下头大按钮占的高度（CSS 像素）
+  const ZED = ['111', '001', '010', '100', '111'];
+  /** 一边够宽就摆在正中，不够就跟着人走。 */
+  const frameAt = (lo, size, view, at) => (size <= view + 10 ? lo - Math.round((view - size) / 2) : G.clamp(Math.round(at) - (view >> 1), lo - 4, lo + size + 4 - view));
+
+  function drawInside(dt) {
+    const s = G.state, p = G.player, Rm = G.Room, H = G.Home, box = Rm.BOX;
+    const top = Math.round(TOP_BAR / cssScale), free = viewH - top - Math.round(FOOT / cssScale);
+    cam.x = frameAt(box.x, box.w, viewW, p.x);
+    cam.y = box.h <= free + 14 ? box.y - Math.round((free - box.h) / 2) - top : frameAt(box.y, box.h, viewH, p.y);
+
+    const abed = H.waking > 0 || H.asleep, who = !abed ? '' : H.asleep || H.waking > 0.8 ? 'asleep' : 'awake';
+    const env = { state: s, time, who };
+    const left = box.x - cam.x, roof = box.y - cam.y;
+    wg.drawImage(Rm.shell(), left, roof);
+    const things = H.map.objects.map((o) => Rm.sprite(o, env));
+    paint(things.filter((q) => q.sort < 0));                  // 挂墙上的、铺地上的
+    Rm.beam(wg, cam.x, cam.y, s);
+    list.length = 0;
+    list.push(...things.filter((q) => q.sort >= 0));
+    if (!abed) queueActor(p, S.her(s));
+    paint(list);
+
+    drawEffects(dt);
+    // 天刚亮的时候一点点亮起来；天黑以后靠油灯和炉火
+    const dawn = H.waking > 0 ? 0.5 * Math.min(1, H.waking / 1.2) : 0;
+    const dark = H.asleep ? 0.6 : Math.max(dawn, s.clock >= 18 ? nightAlpha(s.clock) * 0.8 : 0);
+    if (dark > 0.01) drawNight(dark, abed ? [] : H.map.lights, !abed);
+    wg.fillStyle = '#241b2c';                                 // 墙外面一片黑，灯光也漏不出去
+    wg.fillRect(0, 0, viewW, roof); wg.fillRect(0, roof + box.h, viewW, viewH);
+    wg.fillRect(0, 0, left, viewH); wg.fillRect(left + box.w, 0, viewW, viewH);
+    if (who === 'asleep') for (let i = 0; i < 3; i++) {       // 呼噜
+      const k = (time * 0.45 + i / 3) % 1, x = Math.round(sx(38 + k * 9 + Math.sin(k * 7) * 2)), y = Math.round(sy(36 - k * 22));
+      wg.fillStyle = `rgba(255,248,232,${k < 0.15 ? k / 0.15 : 1 - k})`;
+      ZED.forEach((row, j) => [...row].forEach((c, n) => { if (c === '1') wg.fillRect(x + n, y + j, 1, 1); }));
+    }
+    drawFeedback(dt);
+    drawVeil(dt);
+    drawFloats(dt);
+  }
+
   R.draw = (dt) => {
     if (!wg || !G.map || !G.player) return;
     time += dt;
-    if (!ground || ground.stage !== G.map.restaurant.stage) R.rebuild();
+    if (G.Home.inside) return drawInside(dt);
+    const look = G.Year.look(G.state);
+    if (!ground || ground.stage !== G.map.restaurant.stage || ground.look !== look) R.rebuild();
     else if (ground.pier !== G.map.pier.level) { ground.deck = G.Tiles.deck(G.map); ground.pier = G.map.pier.level; }
 
     const p = G.player;
@@ -895,11 +1052,12 @@
 
     list.length = 0;
     drawRush();
+    drawLamps();
     drawFish(true);                                           // 水里的鱼在木板下面
     wg.drawImage(ground.deck, cam.x, cam.y, viewW, viewH, 0, 0, viewW, viewH);
     drawFish(false);                                          // 沙滩上的排进队列
 
-    const env = { state: G.state, time, frame: Math.floor(time * 5) % 2, busy: G.state.stove.slots.filter(Boolean).length };
+    const env = { state: G.state, time, look, frame: Math.floor(time * 5) % 2, busy: G.state.stove.slots.filter(Boolean).length };
     queueBoat(dt);
     for (const o of G.map.objects) {
       if (o.kind === 'boat' && sail) continue;                // 还没靠稳，由 queueBoat 画
@@ -913,23 +1071,14 @@
       list.push({ sort: s.sort, c: s.c, x: s.x, y: s.y });
     }
 
-    queueActor(p, S.PLAYER, p.carry ? { carry: p.carry, carry2: p.carry2 } : null);
+    queueActor(p, S.her(G.state), p.carry ? { carry: p.carry, carry2: p.carry2 } : null);
     queueCustomers();
     queueResidents();
+    if (G.Tale.zhou) queueActor(G.Tale.zhou.actor, S.ZHOU);
     queueCat();
     for (const fn of R.actors) fn(queueActor);
 
-    list.sort((a, b) => a.sort - b.sort);
-    for (const it of list) {
-      if (it.actor) {
-        if (!it.actor.wade && !(it.opts && it.opts.sit)) ellipse(sx(it.actor.x), sy(it.actor.y), 5, 2, PAL.shadow);
-        drawActor(it);
-      } else {
-        if (it.alpha != null && it.alpha < 1) wg.globalAlpha = it.alpha;
-        wg.drawImage(it.c, it.x - cam.x, it.y - cam.y);
-        wg.globalAlpha = 1;
-      }
-    }
+    paint(list);
 
     atmosphere(env);
     drawTwinkles();
@@ -944,9 +1093,11 @@
     for (const fn of R.overlays) fn(wg, cam, time, dt);
 
     const na = nightAlpha(G.state.clock);
-    if (na > 0.01) drawNight(na);
+    if (na > 0.01) drawNight(na, G.map.lights.filter((_, i) => G.state.clock < 18 || G.state.clock >= 18 + i * 0.08).concat(floating));      // 灯一盏盏亮起来
+    drift(look, G.Year.sky(G.state), G.state.clock);
     drawGlow(dt);
     drawFeedback(dt);
+    drawVeil(dt);
     drawFloats(dt);
   };
 

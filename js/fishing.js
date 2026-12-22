@@ -87,6 +87,7 @@
       if (n && state.daily.weather === '小雨' && d.zones.includes('river_shallow')) n += 2;
       if (G.card(state) === 'tide' && d.zones.includes('beach')) n *= 2;
       if (d.daily && !state.flags[sp]) n = 0;
+      if (G.Year.fish(state) === sp) n = Math.round(n * G.Year.MORE);
       out[sp] = G.Feast.wants(state, sp) ? n * G.Feast.TIMES : n;
     }
     return out;

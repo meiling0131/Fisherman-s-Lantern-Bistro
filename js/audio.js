@@ -81,6 +81,61 @@
     src.start(t0, Math.random() * 0.6);
     src.stop(t0 + dur + 0.03);
   }
+  // ---------- 故事里的曲子 ----------
+  // 五声小调，[音高（离 A4 几个半音，null 是歇着）, 几拍]。走单独的音量，收的时候慢慢淡掉。
+  const TUNES = {
+    away: {
+      beat: 0.5, bass: [-12, -19, -14, -12, -12, -9, -14, -19, -9, -14, -19, -9, -19, -14, -12, -12],
+      notes: [[7, 2], [5, 1], [3, 1], [5, 4], [3, 2], [0, 1], [-2, 1], [0, 4], [0, 1], [3, 1], [5, 2], [7, 3], [10, 1], [7, 2], [5, 1], [3, 1], [5, 4],
+        [7, 2], [10, 1], [12, 1], [10, 3], [7, 1], [5, 2], [3, 1], [0, 1], [3, 4], [5, 1], [7, 1], [5, 1], [3, 1], [0, 3], [-2, 1], [0, 6], [null, 2]],
+    },
+    home: {
+      beat: 0.42, bass: [-9, -14, -19, -9, -9, -14, -12, -9, -9, -12, -14, -9, -9, -19, -9, -9],
+      notes: [[7, 1], [10, 1], [12, 2], [10, 2], [7, 2], [5, 1], [7, 1], [10, 2], [7, 4], [3, 1], [5, 1], [7, 2], [10, 1], [7, 1], [5, 2], [3, 1], [5, 1], [0, 2], [3, 4],
+        [7, 1], [10, 1], [15, 2], [12, 2], [10, 2], [12, 1], [10, 1], [7, 1], [5, 1], [7, 4], [10, 1], [7, 1], [5, 1], [3, 1], [5, 2], [0, 2], [3, 6], [null, 2]],
+    },
+  };
+  let tune = null;          // 正放着的：{ name, out, at 下一遍从什么时候起 }
+  function pluck(type, semi, t0, dur, vol, out) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.value = 440 * Math.pow(2, semi / 12);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g);
+    g.connect(out);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
+  }
+  /** 快到头了就把下一遍排上。 */
+  function keepUp(me) {
+    if (tune !== me) return;
+    try {
+      if (ctx && ctx.state === 'running') {
+        if (!me.out) { me.out = ctx.createGain(); me.out.gain.value = 1; me.out.connect(master); me.at = ctx.currentTime + 0.3; }
+        if (ctx.currentTime > me.at - 1.5) {
+          const { beat, bass, notes } = TUNES[me.name];
+          let t = Math.max(me.at, ctx.currentTime + 0.05);
+          bass.forEach((n, i) => pluck('sine', n, t + i * 4 * beat, 3.4 * beat, 0.1, me.out));
+          for (const [n, len] of notes) { if (n != null) pluck('triangle', n, t, Math.max(1.1, len * beat * 1.5), 0.085, me.out); t += len * beat; }
+          me.at = t;
+        }
+      }
+    } catch (e) { /* 出不了声就算了 */ }
+    setTimeout(() => keepUp(me), 300);
+  }
+  /** 放一支曲子；同一支正放着就接着放；空串是停。 */
+  A.tune = (name) => {
+    if ((tune ? tune.name : '') === (name || '')) return;
+    const old = tune;
+    tune = null;
+    try {
+      if (old && old.out) { old.out.gain.setValueAtTime(1, ctx.currentTime); old.out.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.8); setTimeout(() => old.out.disconnect(), 1000); }
+    } catch (e) { /* 忽略 */ }
+    if (TUNES[name]) keepUp(tune = { name, out: null, at: 0 });
+  };
+
   const run = (freqs, type, step, dur, vol) => freqs.forEach((f, i) => tone(type, f, f, dur, vol, i * step));
 
   // 音高（Hz）
@@ -152,6 +207,13 @@
     found: () => { run([C5, G5, C6, E6], 'triangle', 0.1, 0.32, 0.14); tone('sine', G6, G6, 0.5, 0.07, 0.42); },
     bubble: () => { tone('sine', 300, 520, 0.08, 0.13); tone('sine', 260, 440, 0.09, 0.13, 0.11); },
     wish: () => { tone('sine', D6, D6, 0.18, 0.1); tone('sine', G6, G6, 0.32, 0.08, 0.1); },
+    // 木门：吱呀一声，合上时轻轻一碰
+    door: () => { tone('sawtooth', 190, 300, 0.16, 0.035); noise(0.05, 0.26, 420, 1.2, 0.17); tone('triangle', 130, 90, 0.08, 0.1, 0.17); },
+    // 说一句话：她高，他低，老周更低；点上一盏灯
+    say: (f) => tone('triangle', f, f * 1.12, 0.08, 0.1),
+    lit: () => { noise(0.18, 0.08, 4200, 0.8); run([G5, C6, E6], 'sine', 0.12, 0.7, 0.12); },
+    // 客人点菜：笔划两下，单子往杆上一夹
+    order: () => { noise(0.05, 0.12, 3400, 1.6); noise(0.05, 0.12, 3900, 1.6, 0.07); tone('square', A5, A5, 0.04, 0.05, 0.16); tone('square', D6, D6, 0.07, 0.05, 0.2); },
   };
 
   /** 播一个音效。vol 是这一次的音量倍率（默认 1），arg 交给会变调的那几个。 */
@@ -250,7 +312,29 @@
     bus.on('card:chosen', () => play('reward'));
     bus.on('lab:test', (e) => play(e.fresh ? 'found' : e.ok ? 'good' : 'bubble'));
     bus.on('wish:new', () => play('wish'));
-    bus.on('day:start', () => play('morning'));
+    bus.on('customer:want', (e) => play('order', at(e.customer.actor.x, e.customer.actor.y)));
+    bus.on('customer:swap', (e) => play('pop', 0.6 * at(e.customer.actor.x, e.customer.actor.y)));
+    bus.on('customer:soup', (e) => play('bubble', 0.7 * at(e.customer.actor.x, e.customer.actor.y)));
+    bus.on('shift:end', () => play('chime'));
+    bus.on('book:chosen', () => play('order'));
+    bus.on('book:come', () => play('rush', 0.8));
+    bus.on('book:short', () => play('warn', 0.8));
+    bus.on('book:done', () => play('reward'));
+    bus.on('home:wake', () => play('morning'));
+    // 一年的故事
+    const PITCH = { [G.Story.HER]: 620, [G.Story.HIM]: 370, 老周: 240 };
+    bus.on('scene:start', (e) => A.tune(e.id === 'prologue' ? 'away' : 'home'));
+    bus.on('scene:end', () => setTimeout(() => { if (!G.Scenes.on() && !G.Tale.night) A.tune(''); }, 150));      // 接着还有一幕、或者他正等着汤，曲子就不停
+    bus.on('scene:line', (e) => { if (PITCH[e.who]) play('say', 1, PITCH[e.who]); });
+    bus.on('scene:cue', (e) => play(e.name, 0.8));
+    bus.on('tale:hello', () => play('wish'));
+    bus.on('tale:hope', () => { play('glowFull'); setTimeout(() => play('reward'), 500); });
+    bus.on('tale:boat', () => { play('oar'); setTimeout(() => play('rush'), 900); });
+    bus.on('tale:fish', () => play('haul'));
+    bus.on('tale:home', () => play('fanfare'));
+    bus.on('tale:lamp', (e) => play('lit', at(e.x, e.y)));
+    bus.on('tale:chat', () => play('say', 1, 370));
+    for (const evt of ['home:enter', 'home:leave']) bus.on(evt, () => play('door'));
     bus.on('toast', (e) => { if (e && e.kind === 'warn') play('warn', 0.8); });
   };
 })(globalThis.G = globalThis.G || {});

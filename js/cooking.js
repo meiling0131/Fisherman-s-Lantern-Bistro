@@ -15,8 +15,9 @@
 
   /** 排队加上正在做的份数。 */
   C.pending = (s) => s.stove.queue.length + busy(s);
-  /** 灶上的（排队的、在煮的）一共能出几份菜。 */
-  C.making = (s) => s.stove.queue.concat(s.stove.slots.filter(Boolean).map((x) => x.id)).reduce((n, id) => n + G.serves(id), 0);
+  /** 灶上的（排队的、在煮的）一共能出几份菜；给了 only 就只数那一道。 */
+  C.making = (s, only) => s.stove.queue.concat(s.stove.slots.filter(Boolean).map((x) => x.id))
+    .reduce((n, id) => n + (!only || id === only ? G.serves(id) : 0), 0);
 
   C.recommend = (s, id) => {
     if (s.daily.special || !G.RECIPE_ORDER.includes(id) || !C.unlocked(s, id)) return false;
@@ -38,8 +39,6 @@
   /** 亲手掌勺，一锅最多几份。 */
   C.batch = (s) => G.WOK_BATCH[s.buildings.stove] + (G.has(s, 'ember') ? 2 : 0);
   C.wokMax = (s, id) => afford(s, id, C.batch(s));
-  /** 手上的料，一锅最多出几份菜（挑最出数的那道算）。 */
-  C.servings = (s) => Math.max(...G.RECIPE_ORDER.map((id) => C.wokMax(s, id) * G.serves(id)));
   /** 这一锅的判定有多宽松。 */
   C.wokOpts = (s) => ({
     easy: !s.stats.cookedTotal,
