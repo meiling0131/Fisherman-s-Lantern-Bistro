@@ -6,6 +6,9 @@ const { pathToFileURL } = require('node:url');
 const { resolve } = require('node:path');
 const { chromium } = require('playwright-core');
 
+const PAGE = pathToFileURL(resolve(__dirname, '../index.html')).href;
+const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+
 /** 屏幕上的零件有没有互相压住、有没有跑出屏幕（在页面里执行）。 */
 function layout() {
   const names = ['.time', '.stars', '.gear', '.coin', '.wood', '.stone', '.res.fish', '.quest', '.route', '.ev.glow', '.ev.run', '.ev.wish', '.ev.feast', '.lamp-art', '.combo b', '.service', '.btn.open', '.btn.build', '.btn.people', '.btn.bag'];
@@ -26,12 +29,11 @@ function layout() {
 
 /** 新开一局。返回 { p 页面, touch 发一个触摸事件, close 确认没报错再关掉 }。 */
 async function open(browser) {
-  const p = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const p = await browser.newPage(PHONE);
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
-  p.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) errors.push(m.text()); });
-  await p.route('https://**', r => r.abort());
-  await p.goto(pathToFileURL(resolve(__dirname, '../index.html')).href);
+  p.on('console', m => { if (m.type() === 'error' && !/ERR_(FAILED|INTERNET_DISCONNECTED|NAME_NOT_RESOLVED)/.test(m.text())) errors.push(m.text()); });      // 只有字体要联网，取不到不算错
+  await p.goto(PAGE);
   p.setDefaultTimeout(20000);
   await p.tap('[data-a=start]');
   const cdp = await p.context().newCDPSession(p);
@@ -239,13 +241,29 @@ async function lantern({ p }) {
     await p.setViewportSize({ width, height });
     await p.waitForTimeout(300);
     await p.waitForFunction(() => !document.getAnimations().some((x) => ['slide-in', 'bump'].includes(x.animationName) && x.playState === 'running'));      // 横幅滑进来停稳了再量
-    const res = await p.evaluate(layout);
-    assert.deepEqual(res.bad, [], `${width}×${height}`);
-    assert.ok(res.count >= 15, `${width}×${height} 只看到 ${res.count} 个零件`);
+    for (const font of ['标题字体', '系统字体']) {
+      await p.evaluate((off) => { for (const s of document.styleSheets) if (/googleapis/.test(s.href)) s.disabled = off; }, font === '系统字体');
+      const res = await p.evaluate(layout);
+      assert.deepEqual(res.bad, [], `${width}×${height}，${font}`);
+      assert.ok(res.count >= 15, `${width}×${height}，${font}，只看到 ${res.count} 个零件`);
+    }
   }
 }
 
-const PARTS = { '点、按、拖': presses, '从开局到首单': firstOrder, '拉大鱼': bigFish, '馋猫': thief, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
+/** 有的网络连不上谷歌字体，请求发出去一直没有回应：照样要能开局，字体晚到了再换上。 */
+async function slowFont({ p }) {
+  const q = await p.context().browser().newPage(PHONE);
+  let held = null;
+  await q.route(/^https:/, (r) => { if (r.request().resourceType() === 'stylesheet') held = r; });
+  await q.goto(PAGE, { waitUntil: 'commit' });
+  await q.tap('[data-a=start]', { timeout: 5000 });
+  assert.ok(held, '没有去要字体');
+  await held.fulfill({ contentType: 'text/css', body: '@font-face { font-family: "ZCOOL KuaiLe"; src: local("Arial"); }' });
+  await q.waitForFunction(() => [...document.fonts].some((f) => f.family.includes('ZCOOL KuaiLe')), null, { timeout: 5000 });
+  await q.close();
+}
+
+const PARTS = { '连不上字体也能开局': slowFont, '点、按、拖': presses, '从开局到首单': firstOrder, '拉大鱼': bigFish, '馋猫': thief, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome' });

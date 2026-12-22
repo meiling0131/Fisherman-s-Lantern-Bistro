@@ -74,7 +74,7 @@ npm install --no-save --no-package-lock playwright-core
 node tests/touch.cjs
 ```
 
-测试会同时开几个独立页面模拟触摸：各种按法、从开局到首单、拉大鱼、赶馋猫、断货补货、点渔火，并在七种屏幕尺寸下检查界面有没有互相压住。只跑某一段：`node tests/touch.cjs 馋猫`。
+测试会同时开几个独立页面模拟触摸：各种按法、从开局到首单、拉大鱼、赶馋猫、断货补货、点渔火、连不上字体时开局，并在七种屏幕尺寸下检查界面有没有互相压住。只跑某一段：`node tests/touch.cjs 馋猫`。
 
 ## 目录
 
@@ -90,4 +90,4 @@ node tests/touch.cjs
 
 ## 说明
 
-美术、角色、地图和界面都是原创。标题用的字体 ZCOOL KuaiLe 通过 Google Fonts 加载。
+美术、角色、地图和界面都是原创。标题用的字体 ZCOOL KuaiLe 通过 Google Fonts 加载；连不上的时候用系统字体，不影响玩。

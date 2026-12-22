@@ -11,7 +11,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap">
+<script>
+  // 标题字体单独加载，不挡画面：有的网络连不上谷歌字体，那就先用系统字体开局，字体到了再换上。
+  (function () {
+    var font = document.createElement('link');
+    font.rel = 'stylesheet';
+    font.href = 'https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap';
+    document.head.appendChild(font);
+  })();
+</script>
 <link rel="stylesheet" href="css/ui.css">
 </head>
 <body>
