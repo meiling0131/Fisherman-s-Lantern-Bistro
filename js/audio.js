@@ -135,6 +135,12 @@
     big: () => { noise(0.35, 0.26, 700, 0.7); run([G5, C6, E6, G6], 'square', 0.08, 0.14, 0.07); tone('triangle', G6, G6, 0.5, 0.1, 0.34); },
     // 收鱼笼：哗啦一声提出水，竹篾磕两下，鱼虾落进篓里
     haul: () => { noise(0.34, 0.26, 620, 0.7); noise(0.07, 0.22, 1300, 2, 0.16); noise(0.07, 0.18, 1050, 2, 0.26); for (let i = 0; i < 4; i++) tone('triangle', C5 + 130 * i, C5 + 200 * i, 0.07, 0.1, 0.3 + i * 0.07); },
+    // 货船：篙子点水三下；货箱落到舱板上；鱼宴敲锣；手艺长一截
+    oar: () => { for (let i = 0; i < 3; i++) { noise(0.24, 0.17, 520 + 90 * (i % 2), 0.7, i * 0.42); noise(0.05, 0.12, 1500, 2, i * 0.42); } },
+    crate: () => { noise(0.1, 0.36, 260, 1); tone('square', 150, 96, 0.09, 0.08); noise(0.07, 0.24, 480, 1.4, 0.11); tone('square', 988, 988, 0.05, 0.05, 0.2); tone('square', E6, E6, 0.16, 0.05, 0.25); },
+    gong: () => { tone('sine', 196, 188, 1.5, 0.2); tone('sine', 294, 285, 1.1, 0.1); tone('triangle', 523, 500, 0.7, 0.05); noise(0.5, 0.1, 900, 0.7); },
+    skill: () => run([G5, C6, D6, G6], 'triangle', 0.08, 0.26, 0.12),
+    potIn: () => { noise(0.14, 0.4, 200, 1); tone('triangle', 130, 90, 0.2, 0.16); run([E5, G5, C6], 'triangle', 0.1, 0.24, 0.12); },
     rush: () => { tone('sine', C6, C6, 0.5, 0.11); tone('sine', C6 * 1.5, C6 * 1.5, 0.3, 0.04); tone('sine', G5, G5, 0.6, 0.11, 0.28); },
     // 馋猫
     meow: () => { tone('triangle', 620, 920, 0.12, 0.12); tone('triangle', 920, 520, 0.26, 0.12, 0.12); },
@@ -217,6 +223,16 @@
     bus.on('glow:on', () => play('glowOn'));
     bus.on('glow:off', () => play('glowOff'));
     bus.on('trap:haul', () => play('haul'));
+    bus.on('pot:new', () => play('potIn'));
+    bus.on('pot:start', () => play('bubble', 0.5 * at(G.map.restaurant.stoveStand.x * G.TILE, G.map.restaurant.stoveStand.y * G.TILE)));
+    bus.on('pot:done', () => play('cooked', 0.6 * at(G.map.restaurant.stoveStand.x * G.TILE, G.map.restaurant.stoveStand.y * G.TILE)));
+    bus.on('boat:come', () => play('oar'));
+    bus.on('boat:leave', () => play('oar', 0.8));
+    bus.on('boat:deliver', () => play('crate'));
+    bus.on('boat:full', () => play('fanfare'));
+    bus.on('feast:medal', () => play('gong'));
+    bus.on('craft:up', () => setTimeout(() => play('skill'), 650));      // 等出锅那一声响完
+    bus.on('craft:chosen', () => play('reward'));
     bus.on('rush:soon', () => play('rush'));
     bus.on('run:start', () => play('horn'));
     bus.on('run:bonus', () => play('reward'));

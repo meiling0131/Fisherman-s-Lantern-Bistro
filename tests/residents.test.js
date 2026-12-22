@@ -464,3 +464,27 @@ test('厨师煮大锅鱼汤：一锅按 3 份算，不会越攒越多', () => no
   for (let i = 0; i < 40; i++) { R().chefCook(s); G.Cooking.update(s, 1); }
   assert.ok(s.dishes.big_soup >= target && s.dishes.big_soup < target + 3, `${s.dishes.big_soup} 份，目标 ${target}`);
 }));
+
+test('厨师把货船要的鱼留出来，多的才下锅；船走了就不留', () => noTravelers(() => {
+  const s = start({ stove: 1 });
+  s.day = 2; s.daily = G.newDaily(2); s.clock = 9;
+  s.daily.boat.list = [{ kind: 'fish', sp: 'carp', n: 3, needs: { carp: 3 }, coins: 1, wood: 1, done: false }];
+  s.inv = { carp: 3 };
+  assert.equal(R().chefCook(s), null);
+  s.inv.carp = 4;
+  assert.equal(R().chefCook(s), 'carp_soup');
+  assert.equal(s.inv.carp, 3);
+  s.stove = { queue: [], slots: [] };
+  s.clock = 17;
+  assert.equal(R().chefCook(s), 'carp_soup');
+}));
+
+test('鱼宴前两天，厨师给鱼宴攒着主题鱼；当天先做主题菜', () => noTravelers(() => {
+  const s = start({ stove: 1 });
+  s.day = 4; s.daily = G.newDaily(4); s.feast = { day: 5, theme: 'shrimp' };
+  s.inv = { shrimp: 6 };
+  assert.equal(R().chefCook(s), null);
+  s.day = 5; s.daily = G.newDaily(5);
+  s.inv.carp = 2;
+  assert.equal(R().chefCook(s), 'salt_shrimp', '平时鲤鱼汤贵，会先做它');
+}));

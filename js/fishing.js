@@ -87,7 +87,7 @@
       if (n && state.daily.weather === '小雨' && d.zones.includes('river_shallow')) n += 2;
       if (G.card(state) === 'tide' && d.zones.includes('beach')) n *= 2;
       if (d.daily && !state.flags[sp]) n = 0;
-      out[sp] = n;
+      out[sp] = G.Feast.wants(state, sp) ? n * G.Feast.TIMES : n;
     }
     return out;
   };
@@ -120,12 +120,17 @@
     for (const sp of Object.keys(want)) for (let i = 0; i < want[sp]; i++) spawn(sp, null);
   };
 
-  /** 手上的渔具，这会儿抓不抓得到这种鱼（快收工的不算）。 */
-  F.catchable = (s, sp) => {
+  /** 手上的渔具对付得了、人也去得到（不管钟点）。 */
+  F.reachable = (s, sp) => {
     const d = G.FISH[sp], tool = G.tool(s);
     if (tool.hand ? !d.hand : d.tier > tool.tier) return false;
-    if (s.clock < d.from || s.clock >= d.to - 1 || (d.daily && !s.flags[sp])) return false;
     return d.zones.some((z) => z !== 'sea_far' || s.buildings.pier >= 2);
+  };
+  /** 这会儿抓不抓得到这种鱼（快收工的不算）。 */
+  F.catchable = (s, sp) => {
+    const d = G.FISH[sp];
+    if (s.clock < d.from || s.clock >= d.to - 1 || (d.daily && !s.flags[sp])) return false;
+    return F.reachable(s, sp);
   };
 
   F.inRange = (player, x, y, tool) => G.dist(player.x, player.y, x, y) <= tool.range * TILE + 1e-6;

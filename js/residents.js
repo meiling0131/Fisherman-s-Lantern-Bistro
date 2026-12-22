@@ -262,11 +262,16 @@
   /** 每种菜在出餐台上备几份。 */
   R.stockTarget = (s) => 2 + Math.floor(G.tableCount(s) / 2);
 
-  /** 厨师看一眼：有空灶眼时，按售价从高到低补一份。返回下锅的菜，没得做返回 null。 */
+  /** 厨师看一眼：有空灶眼时，先做鱼宴的主题菜，再按售价从高到低补一份。返回下锅的菜，没得做返回 null。 */
   R.chefCook = (s) => {
     if (G.Cooking.pending(s) >= G.stoveDef(s).slots) return null;
     const target = R.stockTarget(s);
-    const ids = G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id)).sort((a, b) => G.RECIPES[b].price - G.RECIPES[a].price);
+    // 货船要的、鱼宴要攒的，不能动
+    const keep = G.Boat.reserve(s), feast = G.Feast.reserve(s);
+    for (const sp of Object.keys(feast)) keep[sp] = (keep[sp] || 0) + feast[sp];
+    const spare = (id) => Object.keys(G.RECIPES[id].needs).every((it) => (s.inv[it] || 0) - (keep[it] || 0) >= G.RECIPES[id].needs[it]);
+    const ids = G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id) && spare(id))
+      .sort((a, b) => G.Feast.hot(s, b) - G.Feast.hot(s, a) || G.menuPrice(s, b) - G.menuPrice(s, a));
     for (const id of ids) {
       let have = s.dishes[id] || 0;
       for (const q of s.stove.queue) if (q === id) have += G.serves(id);

@@ -30,6 +30,9 @@
   const SIGN = { x: 21, y: 21 };
   const LANTERNS = [{ x: 18, y: 23 }, { x: 30, y: 24 }, { x: 42, y: 21 }, { x: 23, y: 27 }];
   const TRAP = { x: 13, y: 13, stands: [{ x: 14, y: 13 }] };    // 鱼笼：鱼汛最东游不到这一格，不挡着叉鱼
+  const BOAT = { x: 14, y: 22, w: 1, h: 3, stands: [{ x: 15, y: 22 }, { x: 15, y: 23 }] };   // 东岸凹进去的一小湾，货船停这儿，不占鱼的地方
+  const DOCK = { x: 15, y: 24, stands: [{ x: 16, y: 24 }, { x: 15, y: 23 }] };               // 渡口的牌子
+  const BOARD = { x: 26, y: 21 };                               // 告示牌，和招牌一左一右
   const BRIDGE_ROWS = [18, 19];
   const SEA_TOP = 31;
   const SAND_TOP = 27;
@@ -208,6 +211,7 @@
       }
     }
     for (const y of BRIDGE_ROWS) for (let x = 0; x < w; x++) if (map.zone[y * w + x] === Z.RIVER_SHALLOW || map.zone[y * w + x] === Z.RIVER_DEEP) map.deck[y * w + x] = 1;
+    for (let y = BOAT.y; y < BOAT.y + BOAT.h; y++) map.terrain[y * w + BOAT.x] = T.SHALLOW;
     for (const [x0, y0, x1, y1] of DIRT) {
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (map.terrain[y * w + x] === T.GRASS) map.terrain[y * w + x] = T.DIRT;
     }
@@ -326,6 +330,10 @@
     if (stage === 'C') { light(map, DOOR[0].x - 1, DOOR[0].y, 40, -8); light(map, DOOR[1].x + 1, DOOR[1].y, 40, -8); }
 
     add(map, Object.assign({ kind: 'trap', act: 'trap', tall: 6 }, TRAP));
+    add(map, Object.assign({ kind: 'dock', act: 'boat', tall: 10 }, DOCK));
+    add(map, { kind: 'planks', x: DOCK.x, y: BOAT.y, h: 2 }, false);
+    if (G.Boat.here(state)) add(map, Object.assign({ kind: 'boat', act: 'boat', tall: 2 }, BOAT));
+    add(map, Object.assign({ kind: 'board', act: 'feast', tall: 12 }, BOARD));
 
     // 小屋、货郎摊、路灯
     add(map, Object.assign({ kind: 'cottage', act: 'sleep', tall: 14 }, COTTAGE));

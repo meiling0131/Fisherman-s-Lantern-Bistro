@@ -13,6 +13,8 @@
     fired: {},               // 今天已经来过的事：鱼汛、馋猫、旅行团……（时间自己走也会变）
     perfect: 0, combo: 0,    // 完美出锅几次、最高连上几单
     big: { sp: '', cm: 0 },  // 今天最大的鱼
+    boat: { list: [], swaps: 1, gone: false },     // 今天的货船，见 boat.js
+    medal: 0,                // 今天的鱼宴得到第几块匾
   });
 
   G.newState = () => ({
@@ -30,6 +32,8 @@
     known: {},            // 试出来（或学来）的隐藏菜
     tried: {},            // 试菜时试过的组合
     records: {},          // 每种鱼抓到过的最大个头（厘米）
+    craft: {},            // 每道菜的手艺点数，见 craft.js
+    forte: {},            // 拿手菜选的路子
     glow: 0,              // 渔火槽 0–100
     cat: { fed: 0, home: false },
     lastCard: '',         // 昨天选的签，今天不再摆
@@ -51,13 +55,17 @@
     nodes: { trees: {}, rocks: {} },   // 今天各棵树、各块石头被敲了几下
     garden: { ripe: false },
     trap: { hauls: 0, t: 0, fish: {} },       // 鱼笼，见 trap.js
+    pot: { got: false, line: 2, n: 0, t: 0 }, // 老汤锅，见 pot.js
+    boat: { loads: 0 },   // 货船满载过几次
+    feast: { day: 0, theme: '' },      // 下一场（或刚办过的）鱼宴，见 feast.js
+    plaques: {},          // 鱼宴得的匾：主题 -> 1 铜 2 银 3 金
     shop: { wood: 0, stone: 0 },       // 今天已买的限量材料
     stats: {
       served: 0, lost: 0, cookedTotal: 0, cooked: {}, caught: {}, harvests: 0, totalEarned: 0, bestDay: 0,
       earnedToday: 0, tipsToday: 0, servedToday: 0, lostToday: 0, caughtToday: 0,
     },
     quest: { index: 0, done: false },
-    flags: { reachedRiver: false, trout: false },
+    flags: { reachedRiver: false, trout: false, boat: false, told: 0 },      // boat 看过货船要什么，told 上次弹鱼宴告示是哪天
     settings: { sound: true, haptics: true },
   });
 
@@ -77,7 +85,8 @@
   G.menuPrice = (s, id) => {
     const r = G.RECIPES[id], card = G.card(s);
     const bonus = card === 'simple' && r.tier === 1 ? 0.25 : card === 'fine' && r.tier >= 3 ? 0.2 : 0;
-    return Math.round(r.price * (1 + G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0)));
+    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id);
+    return Math.round(r.price * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1));
   };
   G.fame = (s) => G.BUILDINGS.restaurant.fame[s.buildings.restaurant];
   G.tool = (s) => G.TOOLS[s.buildings.workshop];

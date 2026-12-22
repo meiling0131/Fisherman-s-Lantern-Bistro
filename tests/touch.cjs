@@ -8,7 +8,7 @@ const { chromium } = require('playwright-core');
 
 /** 屏幕上的零件有没有互相压住、有没有跑出屏幕（在页面里执行）。 */
 function layout() {
-  const names = ['.time', '.stars', '.gear', '.coin', '.wood', '.stone', '.res.fish', '.quest', '.route', '.ev.glow', '.ev.run', '.ev.wish', '.lamp-art', '.combo b', '.service', '.btn.open', '.btn.build', '.btn.people', '.btn.bag'];
+  const names = ['.time', '.stars', '.gear', '.coin', '.wood', '.stone', '.res.fish', '.quest', '.route', '.ev.glow', '.ev.run', '.ev.wish', '.ev.feast', '.lamp-art', '.combo b', '.service', '.btn.open', '.btn.build', '.btn.people', '.btn.bag'];
   const seen = [];
   for (const n of names) {
     const el = document.querySelector('#hud ' + n), r = el && el.getBoundingClientRect();

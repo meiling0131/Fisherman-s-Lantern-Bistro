@@ -30,7 +30,7 @@
   /** 用给定状态（或新游戏）开局。 */
   M.begin = (state) => {
     G.Sim.init(state || G.newState());
-    G.Render.rebuild();
+    G.Render.reset();
     if (G.UI) G.UI.refresh();
   };
 

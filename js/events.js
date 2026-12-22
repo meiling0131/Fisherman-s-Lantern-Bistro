@@ -44,18 +44,38 @@
     return list;
   }
   E.runTimes = (day, card) => schedule(day, card).map((x) => x.at);
+  /** 这一汛走河里还是海边。鱼宴快到了，就走主题鱼那一路。 */
+  function route(s, key) {
+    const feast = G.Feast.run(s);
+    return feast ? feast.kind : key === 'pm' && s.day >= 3 && G.tool(s).tier > 0 ? 'sea' : 'river';
+  }
+
+  const MEALS = [['lunch', 11, 14], ['dinner', 17, 21]];      // 客人最多的两段，和 G.CUSTOMER.rates 一致
+  /** 今天的日程，早的在前：{ kind: 'boat' | 'run' | 'lunch' | 'dinner', from, to }；鱼汛没有 to，多一个 sea。 */
+  E.timetable = (s) => {
+    const list = MEALS.map(([kind, from, to]) => ({ kind, from, to }));
+    if (s.day >= G.Boat.DAY) list.push({ kind: 'boat', from: G.Boat.FROM, to: G.Boat.TO });
+    for (const r of schedule(s.day, G.card(s))) list.push({ kind: 'run', from: r.at, sea: route(s, r.key) === 'sea' });
+    return list.sort((a, b) => a.from - b.from);
+  };
 
   E.startRun = (kind) => {
     const s = G.state;
     const def = (kind === 'sea' ? SEA : RIVER)[G.tool(s).tier];
     const total = RUN.count + (G.has(s, 'tide') ? RUN.more : 0) + (G.card(s) === 'run' ? RUN.more : 0);
-    const kinds = Object.keys(def.pool);
+    // 鱼宴快到了：这一汛六成是主题鱼
+    const pool = Object.assign({}, def.pool), feast = G.Feast.run(s);
+    if (feast && feast.kind === kind) {
+      const rest = Object.values(pool).reduce((a, b) => a + b, 0);
+      for (const sp of feast.fish) pool[sp] = (1.5 * rest) / feast.fish.length;
+    }
+    const kinds = Object.keys(pool);
     const last = Math.ceil(total / RUN.school) - 1;
     coming = [];
     let school = null;
     for (let i = 0; i < total; i++) {
       const k = Math.floor(i / RUN.school), n = i % RUN.school, big = i === total - 1;
-      if (!n) school = { sp: G.weightedPick(kinds, (sp) => def.pool[sp]), lane: G.random(), v: G.random(), phase: G.random() * 6 };
+      if (!n) school = { sp: G.weightedPick(kinds, (sp) => pool[sp]), lane: G.random(), v: G.random(), phase: G.random() * 6 };
       coming.push({ at: (RUN.spread * k) / last + n * 0.24, sp: big ? def.big : school.sp, big, school, off: ROW[n] });
     }
     E.run = { kind, t: 0, dur: RUN.dur, total, caught: 0, streak: 0, best: 0 };
@@ -78,7 +98,7 @@
       if (E.run || s.clock < r.at || s.daily.fired[r.key]) continue;
       s.daily.fired[r.key] = 1;
       if (r.key !== 'early' && s.clock > r.at + LATE) continue;
-      E.startRun(r.key === 'pm' && s.day >= 3 && G.tool(s).tier > 0 ? 'sea' : 'river');
+      E.startRun(route(s, r.key));
     }
     const run = E.run;
     if (!run) return;
@@ -249,7 +269,7 @@
 
   // ---------- 快到饭点了 ----------
 
-  const RUSH = [['lunch', 10.4], ['dinner', 16.4]];      // 午市 11 点、晚市 17 点，提前半个多小时说
+  const RUSH = MEALS.map(([key, from]) => [key, from - 0.6]);      // 提前半个多小时说
 
   function updateRush(s) {
     for (const [key, at] of RUSH) {

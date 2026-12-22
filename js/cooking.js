@@ -15,6 +15,8 @@
 
   /** 排队加上正在做的份数。 */
   C.pending = (s) => s.stove.queue.length + busy(s);
+  /** 灶上的（排队的、在煮的）一共能出几份菜。 */
+  C.making = (s) => s.stove.queue.concat(s.stove.slots.filter(Boolean).map((x) => x.id)).reduce((n, id) => n + G.serves(id), 0);
 
   C.recommend = (s, id) => {
     if (s.daily.special || !G.RECIPE_ORDER.includes(id) || !C.unlocked(s, id)) return false;
@@ -54,22 +56,23 @@
 
   /**
    * 掌勺出锅：下 n 份料，菜立刻上出餐台。grade 是掌勺的成色（0 糊了点，1 不错，2 完美）。
-   * 返回 { n 出了几份菜, extra 白得的份数, grade }；做不了返回 null。
+   * 返回 { n 出了几份菜, extra 白得的份数, grade, craft 手艺涨了多少 }；做不了返回 null。
    */
   C.wok = (s, id, n, grade) => {
     const sets = Math.min(n, C.wokMax(s, id)), k = sets * G.serves(id);
     if (k <= 0) return null;
     const fresh = freshOf(s, id, sets) * G.serves(id);
     G.takeItems(s, G.RECIPES[id].needs, sets);
-    const extra = G.has(s, 'double') && G.chance(0.3) ? 1 : 0;
+    const extra = (G.has(s, 'double') && G.chance(0.3) ? 1 : 0) + G.Craft.extra(s, id) * G.serves(id);
     addTo(s.dishes, id, k + extra);
     addTo(s.daily.premium, id, fresh);
     s.stats.cookedTotal += k;
     addTo(s.stats.cooked, id, k);
     if (grade === 2) { addTo(s.fine, id, k + extra); s.daily.perfect++; }
     if (grade) G.Glow.add(s, grade === 2 ? 4 : 2);
-    G.bus.emit('wok:done', { id, n: k, extra, grade });
-    return { n: k, extra, grade };
+    const out = { n: k, extra, grade, craft: G.Craft.practice(s, id, grade) };
+    G.bus.emit('wok:done', Object.assign({ id }, out));
+    return out;
   };
 
   /** 把排队的菜放上空着的灶眼。 */

@@ -21,6 +21,7 @@
   const GOLD = '#ffd342';
   let flash = 0;                    // 点亮渔火那一下的闪光
   let warmth = 0;                   // 渔火时刻的暖光，渐入渐出（0–1）
+  let sail = null;                  // 货船正在路上：{ t 走了几秒, out 是不是开走, cargo 装了几箱 }
 
   R.cam = cam;
   R.view = () => ({ w: viewW, h: viewH, scale: cssScale });
@@ -58,6 +59,8 @@
   };
 
   R.rebuild = () => { ground = G.Tiles.build(G.map); };
+  /** 换了一局：上一局还在路上的船、没飘完的字都不要了。 */
+  R.reset = () => { sail = null; floats.length = 0; R.rebuild(); };
 
   // ---------- 效果 ----------
   /** 飘字。opts: { color, icon, dur, big } */
@@ -153,6 +156,23 @@
       });
       rings.push({ x, y, t: 0, dur: 0.5, water: true });
       burst(x, y, 16, [PAL.foam, '#bfeef2', '#8fe0df'], 46, 120, 0.65);
+    });
+    // 老汤锅、货船、鱼宴、手艺
+    const atPot = () => { const o = G.map.objects.find((q) => q.kind === 'prep'); return { x: (o.x + 0.5) * TILE, y: o.y * TILE - 10 }; };
+    bus.on('pot:new', () => { const q = atPot(); R.float(q.x, q.y - 10, '老汤锅送来了！', { icon: 'pot', big: true, color: GOLD, dur: 2.6 }); burst(q.x, q.y, 14, ['#fff8e8', '#ffd65a', '#ffe0a0'], 44, 70, 1); });
+    bus.on('pot:done', (e) => { const q = atPot(); R.float(q.x, q.y - 8, `鱼汤 ×${e.n}`, { icon: G.Pot.DISH, color: '#fff6c8', dur: 1.6 }); });
+    bus.on('boat:come', () => { sail = { t: 0, out: false, cargo: 0 }; });
+    bus.on('boat:leave', () => { sail = { t: 0, out: true, cargo: G.Objects.cargo(G.state) }; });
+    bus.on('boat:deliver', (e) => {
+      const p = G.player, got = [['coin', e.coins, '#ffe27a'], ['wood', e.wood, '#f2e2c0'], ['stone', e.stone, '#f2e2c0']].filter((q) => q[1]);
+      got.forEach(([icon, n, color], i) => R.float(p.x, p.y - 26 - 12 * i, '+' + n, { icon, big: true, color, dur: 1.9 }));
+      burst(p.x - 14, p.y - 6, 10, ['#d7a468', '#ffd65a', '#fff6c8'], 40, 110, 0.7);
+    });
+    bus.on('boat:full', () => R.float(G.player.x, G.player.y - 66, '满载！', { icon: 'boat', big: true, color: GOLD, dur: 2.4 }));
+    bus.on('feast:medal', (e) => {
+      const r = G.map.restaurant;
+      R.float(G.player.x, G.player.y - 52, `${G.THEMES[e.theme].name} · ${G.Feast.MEDALS[e.medal]}！`, { icon: 'plaque' + e.medal, big: true, color: GOLD, dur: 2.8 });
+      for (let i = 0; i < 3; i++) burst((r.ox + r.w * (i + 0.5) / 3) * TILE, r.oy * TILE, 14, ['#ff6a5a', '#ffd65a', '#fff6c8', '#8fd46a'], 66, 80, 1.2);
     });
     bus.on('build:done', (e) => {
       const g = G.map.plots[e.id];
@@ -329,6 +349,36 @@
         const ty = 9 + ((i * 0.6 + time * 2.7) % 18), x = (G.Map.riverCenter(ty) + 0.4 + 1.8 * k) * TILE + 8, y = ty * TILE + 8;
         if (onScreen(x, y, 1, len)) wg.fillRect(sx(x), sy(y), 1, len);
       }
+    }
+  }
+
+  // ---------- 货船 ----------
+  const SAIL = 5.5;                    // 从海上撑到渡口要几秒
+  const SEA_Y = 37;                    // 从哪一行露面（格）
+  /** 船走到第 k 段（0 在海上，1 靠了岸）时，船身中心在哪。先顺着河道，快到了再拐进水湾。 */
+  function course(k, berth) {
+    const y = G.lerp(SEA_Y * TILE, berth.y, k), row = y / TILE - 0.5;
+    const turn = G.clamp((27.5 - row) / 3.5, 0, 1), ease = turn * turn * (3 - 2 * turn);
+    return { x: G.lerp(G.Map.riverCenter(row) * TILE + 30, berth.x, ease), y };
+  }
+  function queueBoat(dt) {
+    if (!sail) return;
+    sail.t += dt;
+    const t = sail.t / SAIL;
+    if (t >= 1) { sail = null; return; }
+    const dock = G.map.objects.find((q) => q.kind === 'dock'), berth = { x: (dock.x - 0.5) * TILE, y: (dock.y - 0.5) * TILE };
+    const k = sail.out ? 1 - t * t : 1 - (1 - t) * (1 - t);
+    const at = course(k, berth), stroke = Math.floor(sail.t * 2.4) % 2;
+    const c = G.Objects.boat(sail.cargo, stroke, sail.out);
+    const x = Math.round(at.x - c.width / 2), y = Math.round(at.y - c.height / 2 + Math.sin(time * 2));
+    list.push({ sort: y + c.height - 2, c, x, y });
+    // 船尾拖着两道白浪
+    const stern = sail.out ? y + 2 : y + c.height - 3, away = sail.out ? -1 : 1;
+    wg.fillStyle = 'rgba(240,253,255,0.8)';
+    for (let i = 0; i < 4; i++) {
+      const d = 2 + i * 4 + (Math.floor(time * 8) % 3), w = 5 - i;
+      wg.fillRect(sx(at.x - 5 - i * 2), sy(stern + away * d), w, 1);
+      wg.fillRect(sx(at.x + 2 + i * 2), sy(stern + away * d), w, 1);
     }
   }
 
@@ -703,30 +753,36 @@
       remind((g.x + g.w / 2) * TILE, g.y * TILE - 20, 'veg');
     }
     const caught = G.Trap.count(s);
-    if (caught * 2 >= G.Trap.CAP) {
+    if (caught * 2 >= G.Trap.cap(s)) {
       const o = G.map.objects.find((q) => q.act === 'trap');
-      remind((o.x + 0.5) * TILE, o.y * TILE - 32, 'crucian', caught >= G.Trap.CAP);
+      remind((o.x + 0.5) * TILE, o.y * TILE - 32, 'crucian', caught >= G.Trap.cap(s));
+    }
+    const ready = sail ? -1 : s.daily.boat.list.findIndex((q, i) => G.Boat.ready(s, i));      // 船要的货，有一箱齐了
+    if (ready >= 0) {
+      const o = G.map.objects.find((q) => q.kind === 'boat');
+      if (o) remind((o.x + 0.5) * TILE, o.y * TILE - 26, s.daily.boat.list[ready].sp || 'gift', true);
     }
   }
 
-  /** 灶眼上方的小进度条。 */
+  /** 灶眼和老汤锅上方的小进度条。 */
   function drawStoveBars() {
     const s = G.state, r = G.map.restaurant;
     const def = G.stoveDef(s);
     const x0 = r.ox * TILE, y0 = r.oy * TILE - 20;
-    if (!onScreen(x0, y0, 32, 8)) return;
-    for (let i = 0; i < def.slots; i++) {
-      const cur = s.stove.slots[i];
-      if (!cur) continue;
-      const cx = Math.round(x0 + ((i + 0.5) * 32) / def.slots);
-      const w = def.slots > 2 ? 6 : 10;
+    if (!onScreen(x0, y0, 48, 8)) return;
+    const bar = (cx, w, frac) => {
       wg.fillStyle = PAL.line;
       wg.fillRect(sx(cx - w / 2) - 1, sy(y0) - 1, w + 2, 4);
       wg.fillStyle = '#6b5560';
       wg.fillRect(sx(cx - w / 2), sy(y0), w, 2);
       wg.fillStyle = '#ffc44d';
-      wg.fillRect(sx(cx - w / 2), sy(y0), Math.max(1, Math.round(w * G.clamp(cur.t / cur.dur, 0, 1))), 2);
+      wg.fillRect(sx(cx - w / 2), sy(y0), Math.max(1, Math.round(w * G.clamp(frac, 0, 1))), 2);
+    };
+    for (let i = 0; i < def.slots; i++) {
+      const cur = s.stove.slots[i];
+      if (cur) bar(Math.round(x0 + ((i + 0.5) * 32) / def.slots), def.slots > 2 ? 6 : 10, cur.t / cur.dur);
     }
+    if (s.pot.n) bar(x0 + 40, 10, s.pot.t / G.Pot.TIME);       // 老汤锅在灶台右边那一格
   }
 
   /** 外部模块（营业、建造）往这一帧里加东西：气泡、进度条等。 */
@@ -766,6 +822,32 @@
     }
   }
 
+  const FLAGS = ['#e2483a', '#ffd342', '#56be9c', '#5a9ad8'];
+  /** 鱼宴当天：沿后墙拉两串三角彩旗；还没有墙的时候，挂在三根竹竿上。 */
+  function bunting(r) {
+    const y = r.oy * TILE - 25, x0 = r.ox * TILE + 2, w = (r.w * TILE - 4) / 2;
+    if (r.stage === 'A') for (let i = 0; i < 3; i++) {
+      wg.fillStyle = PAL.line; wg.fillRect(sx(x0 + i * w) - 1, sy(y) - 3, 4, 28);
+      wg.fillStyle = '#c9b45a'; wg.fillRect(sx(x0 + i * w), sy(y) - 2, 2, 26);
+    }
+    for (let side = 0; side < 2; side++) {
+      const from = x0 + side * w;
+      let last = null;
+      for (let i = 0; i <= w; i++) {
+        const k = i / w, sag = Math.round(4 * k * (1 - k) * 11);
+        const px = sx(from + i), py = sy(y + sag);
+        wg.fillStyle = PAL.line;
+        wg.fillRect(px, last == null ? py : Math.min(py, last), 1, last == null ? 1 : Math.abs(py - last) + 1);
+        last = py;
+        const n = Math.floor(i / 8), at = i % 8;
+        if (at > 5) continue;
+        const wave = Math.floor(time * 3 + n) % 2, h = [2, 5, 7, 6, 4, 1][at] + (at > 1 && at < 5 ? wave : 0);
+        wg.fillStyle = FLAGS[(n + side) % FLAGS.length];
+        wg.fillRect(px, py + 1, 1, h);
+      }
+    }
+  }
+
   function atmosphere(env) {
     const r = G.map.restaurant;
     // 门边挂旗，等级越高越长，配色跟随玩家选的街灯。
@@ -781,6 +863,7 @@
       wg.fillStyle = '#ab4532';
       for (let i = 0; i < level; i++) wg.fillRect(x - 2 + i % 3 * 2, y - 4 + Math.floor(i / 3) * 3, 1, 2);
     }
+    if (G.Feast.phase(env.state) === 'day') bunting(r);
     if (env.busy) {
       for (let i = 0; i < 3; i++) {
         const k = (time * 10 + i * 6) % 18;
@@ -817,7 +900,9 @@
     drawFish(false);                                          // 沙滩上的排进队列
 
     const env = { state: G.state, time, frame: Math.floor(time * 5) % 2, busy: G.state.stove.slots.filter(Boolean).length };
+    queueBoat(dt);
     for (const o of G.map.objects) {
+      if (o.kind === 'boat' && sail) continue;                // 还没靠稳，由 queueBoat 画
       if (!onScreen(o.x * TILE - 8, o.y * TILE - 40, o.w * TILE + 16, o.h * TILE + 44)) continue;
       if (o.shake > 0) o.shake = Math.max(0, o.shake - dt);
       const s = G.Objects.sprite(o, env);

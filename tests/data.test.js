@@ -142,8 +142,8 @@ test('灶台各级的灶眼、速度与菜谱档', () => {
   assert.deepEqual(G.WOK_BATCH.slice(1), [4, 5, 6, 8, 10], '一锅的份数跟着灶台走');
 });
 
-test('任务共 22 个，奖励为正，都能对开局状态算出进度', () => {
-  assert.equal(G.QUESTS.length, 22);
+test('任务共 26 个，奖励为正，都能对开局状态算出进度', () => {
+  assert.equal(G.QUESTS.length, 26);
   const s = G.newState();
   for (const q of G.QUESTS) {
     assert.ok(q.reward > 0, q.id);

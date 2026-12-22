@@ -5,8 +5,9 @@
   'use strict';
 
   const T = (G.Trap = {});
-  T.CAP = 10;                                   // 最多几条
-  T.EVERY = 10;                                 // 几秒进一条
+  // 笼子跟着小馆长大：装得更多，进得更快
+  T.cap = (s) => G.BUILDINGS.restaurant.trap[s.buildings.restaurant];             // 最多几条
+  T.every = (s) => G.BUILDINGS.restaurant.trapEvery[s.buildings.restaurant];      // 几秒进一条
   T.FIRST = { crucian: 4, shrimp: 4 };          // 头一回收，正好够一整锅大锅鱼汤
   // 下标是渔具的档：手上抓得住的，笼里才进
   const POOL = [
@@ -21,7 +22,7 @@
 
   function enter(s) {
     const pool = POOL[Math.min(G.tool(s).tier, POOL.length - 1)];
-    const sp = G.weightedPick(Object.keys(pool), (id) => pool[id]);
+    const sp = G.weightedPick(Object.keys(pool), (id) => pool[id] * (G.Feast.wants(s, id) ? 3 : 1));
     s.trap.fish[sp] = (s.trap.fish[sp] || 0) + 1;
   }
 
@@ -45,20 +46,35 @@
     return { got, left };
   };
 
+  const CHEAP = ['crucian', 'shrimp', 'carp', 'bass'];
+  /** 从笼里舀 n 条去煮汤，先用便宜的，鱼宴要用的留到最后。不够返回 false，什么都不动。 */
+  T.scoop = (s, n) => {
+    if (T.count(s) < n) return false;
+    if (!s.trap.hauls) { s.trap.hauls = 1; s.trap.fish = Object.assign({}, T.FIRST); }
+    const fish = s.trap.fish;
+    for (const sp of CHEAP.slice().sort((a, b) => G.Feast.wants(s, a) - G.Feast.wants(s, b))) {
+      const k = Math.min(n, fish[sp] || 0);
+      if (!k) continue;
+      n -= k;
+      if (k < fish[sp]) fish[sp] -= k; else delete fish[sp];
+    }
+    return true;
+  };
+
   T.update = (s, dt) => {
     const t = s.trap;
     if (!t.hauls) return;
-    if (T.count(s) >= T.CAP) { t.t = 0; return; }
+    if (T.count(s) >= T.cap(s)) { t.t = 0; return; }
     t.t += dt;
-    if (t.t < T.EVERY) return;
-    t.t -= T.EVERY;
+    if (t.t < T.every(s)) return;
+    t.t -= T.every(s);
     enter(s);
   };
 
   /** 过了一夜：笼子满了。 */
   T.overnight = (s) => {
     if (!s.trap.hauls) return;
-    while (T.count(s) < T.CAP) enter(s);
+    while (T.count(s) < T.cap(s)) enter(s);
     s.trap.t = 0;
   };
 })(globalThis.G = globalThis.G || {});

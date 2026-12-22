@@ -16,7 +16,8 @@
   const NIGHT_HOURS = G.DAY_START;   // 24:00 到早上 6:00
   const SWIFT = 1.2;         // 「快腿」走路快几成
   const GLOW_WALK = 1.5;     // 渔火时刻里玩家和雇员走路快几成
-  const RESTOCK_HAUL = 3;    // 笼里有这么多条，才值得专门去收
+  const RESTOCK_HAUL = 3;    // 断货了，笼里有这么多条就去收
+  const SOON_HAUL = 8;       // 菜还没卖完，要攒到这么多条才值得专门跑一趟
   const GLOW_STOCK = 5;      // 出餐台不到这么多份菜，点亮渔火前提醒一声
 
   const tileX = (px) => Math.floor(px / TILE);
@@ -26,6 +27,8 @@
   const hooks = [
     ['build:start', () => G.Map.refresh(G.map, G.state)],     // 搭起脚手架
     ['build:done', () => { G.Map.refresh(G.map, G.state); G.Residents.sync(G.state); }],   // 新房子、新桌子、码头、新居民
+    ['boat:come', () => G.Map.refresh(G.map, G.state)],       // 货船靠岸、开走
+    ['boat:leave', () => G.Map.refresh(G.map, G.state)],
   ];
 
   let warned = false;        // 菜不够就想点渔火，已经提醒过了
@@ -53,6 +56,7 @@
     S.dayOver = false;
     S.summary = null;
     G.Glow.reset();
+    G.Feast.plan(state);
     G.Fishing.init(G.map, state);
     G.Restaurant.init(G.map, state);
     G.Residents.sync(state);
@@ -307,6 +311,11 @@
       case 'trap':
         if (!G.Trap.haul(s)) toast(G.Trap.count(s) ? '鱼篓满了，先去做几道菜' : '笼里还没进鱼，过一会儿再来', 'warn');
         break;
+      case 'boat':
+        if (G.Boat.here(s)) G.bus.emit('ui:open', { panel: 'boat' });
+        else toast(G.Boat.next(s));
+        break;
+      case 'feast': G.bus.emit('ui:open', { panel: 'plan' }); break;
       case 'build':
         if (o.id === 'garden' && G.Building.harvestGarden(s) > 0) break;      // 菜熟了就直接收
         G.bus.emit('ui:open', { panel: 'build', id: o.id });
@@ -344,30 +353,40 @@
       const nodes = G.map.objects.filter(o => o.act === (id === 'wood12' ? 'tree' : 'rock') && !o.depleted);
       return object(nodes.sort((a,b) => dist(a) - dist(b))[0] || find('shop'), '取材');
     }
+    const place = { gold: ['feast', '告示牌'], plaques7: ['feast', '告示牌'], sign: ['stove', '灶台'], ship10: ['boat', '渡口'] }[id];
+    if (place) return object(find(place[0]), place[1]);
     const plot = G.map.objects.find(o => o.act === 'build' && o.id === (id === 'house' ? 'house1' : id));
     if (plot) return object(plot, '前往');
     return null;
   };
 
   /**
-   * 出餐台空了、灶上也没在煮：下一步该去哪补货，格式和 guide() 一样。用不着补货时返回 null。
-   * 料够一轮桌子、或者满满一锅，就去灶台；不够就先收鱼笼，凑一锅再做。鱼篓满着什么也收不了，不叫人白跑。
+   * 该补货了：下一步去哪，格式和 guide() 一样，多一句 say 说还剩多少。用不着时返回 null。
+   * 台上空着、灶上锅里也没在煮，是真断货：有一点料也去做，没料就去收笼、抓鱼。
+   * 只是快没了（有了老汤锅，鱼汤不算数）：料够一轮桌子或满满一锅、笼里攒得够多才说，免得人白跑。
+   * 鱼篓满着什么也收不了，不提收笼和抓鱼。
    */
   S.restock = () => {
     const s = G.state;
-    if (!s.open || S.dayOver || G.Cooking.pending(s) || Object.values(s.dishes).some((n) => n > 0)) return null;
+    if (!s.open || S.dayOver) return null;
+    const left = Object.values(s.dishes).reduce((a, b) => a + b, 0), soup = s.pot.got ? s.dishes[G.Pot.DISH] || 0 : 0;
+    const out = !left && !G.Cooking.pending(s) && !s.pot.n;
+    if (!out && left - soup + G.Cooking.making(s) > G.tableCount(s) / 2) return null;
+    const say = !left ? '出餐台空了' : left === soup ? '只剩鱼汤了' : `只剩 ${left - soup} 份菜`;
     const object = (act, label) => {
       const o = G.map.objects.find((q) => q.act === act);
-      return { x: (o.x + o.w / 2) * TILE, y: center(o.y), label, obj: o };
+      return { x: (o.x + o.w / 2) * TILE, y: center(o.y), label, say, obj: o };
     };
     const full = G.fishCount(s) >= G.fishCap(s);
     const can = G.Cooking.servings(s), caught = full ? 0 : G.Trap.count(s);
-    if (caught >= RESTOCK_HAUL && can < Math.min(G.tableCount(s), G.Cooking.batch(s))) return object('trap', '去收鱼笼');
+    if (can >= Math.min(G.tableCount(s), G.Cooking.batch(s))) return object('stove', '去灶台');
+    if (caught >= (out ? RESTOCK_HAUL : SOON_HAUL)) return object('trap', '去收鱼笼');
+    if (!out) return null;
     if (can) return object('stove', '去灶台');
     if (caught) return object('trap', '去收鱼笼');
     if (full || nearRiver(G.player)) return null;
     const t = G.map.spots.fisherRiver[1];
-    return { x: center(t.x), y: center(t.y), label: '去抓鱼' };
+    return { x: center(t.x), y: center(t.y), label: '去抓鱼', say };
   };
 
   S.navigate = (target) => {
@@ -548,12 +567,14 @@
     G.Building.update(s, dt / G.SEC_PER_HOUR);
     G.Glow.update(dt);
     G.Events.update(dt, S.ctx);
+    G.Boat.update(s);
     G.Fishing.update(dt, S.ctx);
     G.Trap.update(s, dt);
     updatePlayer(dt);
     G.Residents.update(dt, S.ctx);
     G.Restaurant.update(dt, S.ctx);
     G.Cooking.update(s, dt);
+    G.Pot.update(s, dt);
     if (!s.flags.reachedRiver && nearRiver(G.player)) s.flags.reachedRiver = true;
     G.Quests.update(s);
     if (s.clock >= G.DAY_END) S.sleep();
@@ -569,6 +590,7 @@
     s.clock = G.DAY_START;
     Object.assign(s.stats, { earnedToday: 0, tipsToday: 0, servedToday: 0, lostToday: 0, caughtToday: 0 });
     G.Building.dailyReset(s);
+    G.Feast.plan(s);
     G.Trap.overnight(s);
     s.flags.trout = G.chance(G.FISH.trout.daily);
     return G.Events.catGift(s);
@@ -593,7 +615,7 @@
     const story = G.Evening.story(s);
     const sum = {
       grade: review.grade, score: review.score, bonus: review.bonus, parts: review.parts,
-      perfect: s.daily.perfect, combo: s.daily.combo, big: s.daily.big, story,
+      perfect: s.daily.perfect, combo: s.daily.combo, big: s.daily.big, story, feast: G.Feast.today(s),
       best: Object.keys(s.daily.sales).sort((a, b) => s.daily.sales[b] - s.daily.sales[a])[0],
       day: s.day, hour: s.clock,
       earned: s.stats.earnedToday, tips: s.stats.tipsToday,

@@ -1192,19 +1192,59 @@ test('鱼篓满着收不了笼，就不叫人白跑一趟', () => {
   assert.equal(where(), null, '收笼、抓鱼都装不下');
 });
 
-test('有菜、慢煮着、日结了，都不提示补货', () => {
+test('菜还够卖、没什么可做的、日结了，都不提示补货', () => {
   const s = start();
   G.Restaurant.setOpen(s, true);
-  s.dishes = { grilled_fish: 1 };
-  assert.equal(where(), null);
-  s.dishes = { grilled_fish: 0 };
-  assert.equal(where(), 'trap');
+  s.dishes = { grilled_fish: 2 };
+  assert.equal(where(), null, '3 张桌子，还有 2 份');
+  s.dishes = {};
+  s.trap = { hauls: 1, t: 0, fish: {} };
   s.inv = { crucian: 1 };
   G.Cooking.enqueue(s, 'grilled_fish', 1);
-  assert.equal(where(), null);
+  assert.equal(where(), null, '灶上那份马上就好，也没别的可做');
   s.stove = { queue: [], slots: [] };
-  assert.equal(where(), 'trap');
+  assert.equal(where(), 'river');
   G.Sim.sleep();
+  assert.equal(where(), null);
+});
+
+test('快断货了先说一声：料够满满一锅，或者笼里攒了 8 条才说', () => {
+  const s = start();
+  G.Restaurant.setOpen(s, true);
+  s.trap = { hauls: 1, t: 0, fish: { shrimp: 7 } };
+  s.dishes = { grilled_fish: 1 };
+  assert.equal(where(), null, '两头都不值得专门跑一趟');
+  s.inv = { crucian: 3 };
+  assert.equal(where(), 'stove', '料够 3 张桌子');
+  assert.equal(G.Sim.restock().say, '只剩 1 份菜');
+  s.inv = {};
+  s.trap.fish = { shrimp: 8 };
+  assert.equal(where(), 'trap');
+  s.trap.fish = {};
+  assert.equal(where(), null, '台上还有菜，不催着去抓鱼');
+});
+
+test('台上空着、灶上只煮着一份：手上料够一锅，照样叫去灶台', () => {
+  const s = start();
+  G.Restaurant.setOpen(s, true);
+  s.trap = { hauls: 1, t: 0, fish: {} };
+  s.inv = { crucian: 4 };
+  G.Cooking.enqueue(s, 'grilled_fish', 1);
+  assert.equal(where(), 'stove');
+  assert.equal(G.Sim.restock().say, '出餐台空了');
+});
+
+test('有了老汤锅以后，汤只算兜底：只剩鱼汤也提醒做菜', () => {
+  const s = start();
+  G.Restaurant.setOpen(s, true);
+  s.trap = { hauls: 1, t: 0, fish: {} };
+  s.inv = { carp: 3 };
+  s.dishes = { big_soup: 9 };
+  assert.equal(where(), null, '还没有老汤锅，这是自己煮的，够卖');
+  s.pot.got = true;
+  assert.equal(where(), 'stove');
+  assert.equal(G.Sim.restock().say, '只剩鱼汤了');
+  s.dishes.carp_soup = 2;
   assert.equal(where(), null);
 });
 
@@ -1227,4 +1267,116 @@ test('补货的提示点一下就去：收笼、去灶台', () => {
   G.Sim.navigate(G.Sim.restock());
   run(20, () => log.length > 1);
   assert.equal(log[1].p.panel, 'cook');
+});
+
+test('每天早上排鱼宴；开宴那天的日结报出得了什么匾', () => {
+  const s = start();
+  s.day = 2;
+  G.Sim.sleep(); G.Sim.nextDay();
+  assert.equal(s.day, 3);
+  assert.deepEqual(s.feast, { day: 5, theme: 'shrimp' });
+  assert.equal(G.Sim.sleep().feast, null, '还没开宴');
+  G.Sim.nextDay();
+  G.Sim.sleep(); G.Sim.nextDay();
+  assert.equal(s.day, 5);
+  s.daily.sales.salt_shrimp = 4;
+  s.stats.servedToday = 4;
+  G.Feast.check(s);
+  const sum = G.Sim.sleep();
+  assert.deepEqual(sum.feast, { theme: 'shrimp', sold: 4, goals: [3, 6, 12], medal: 1 });
+});
+
+test('读旧存档接着玩：正赶上鱼宴的日子也会排好', () => {
+  const s = fresh();
+  s.day = 5; s.daily = G.newDaily(5);
+  G.Sim.init(s);
+  assert.equal(G.Feast.phase(s), 'day');
+});
+
+test('客人吃完主题菜付了钱，才算卖出一份', () => {
+  const s = fresh();
+  s.day = 5; s.daily = G.newDaily(5);
+  s.stats.served = 100; s.flags.wished = true;
+  G.Sim.init(s);
+  s.clock = 12;
+  s.dishes = { salt_shrimp: 1 };
+  const c = G.Restaurant.spawn('traveler');
+  G.Restaurant.setOpen(s, true);
+  c.easy = true;
+  run(30, () => c.order);
+  assert.equal(G.Feast.today(s).sold, 0);
+  G.Sim.order(c);
+  const coins = s.coins;
+  run(30, () => c.state === 'leave');
+  assert.equal(G.Feast.today(s).sold, 1);
+  assert.ok(s.coins - coins >= 44, '卖双倍价');
+});
+
+/** 第 2 天上午，船刚靠岸。 */
+function docked() {
+  const s = fresh();
+  s.day = 2; s.daily = G.newDaily(2); s.daily.plan = 'lamp';
+  G.Sim.init(s);
+  s.clock = 8.01;
+  run(0.1);
+  return s;
+}
+
+test('船到了：地图上多一条船，走过去打开交货的面板', () => {
+  docked();
+  const boat = G.map.objects.find((o) => o.kind === 'boat');
+  assert.ok(boat, '船靠岸了');
+  const log = record('ui:open');
+  assert.equal(G.Sim.tap(cx(boat.x), cx(boat.y + 1)), 'use');
+  run(20, () => log.length);
+  assert.deepEqual(log[0].p, { panel: 'boat' });
+  const t = tile();
+  assert.ok(boat.stands.some((q) => q.x === t.x && q.y === t.y));
+});
+
+test('船没来、或者走了：点渡口的牌子，说一声什么时候有船', () => {
+  const say = (day, clock) => {
+    const s = fresh();
+    s.day = day; s.daily = G.newDaily(day); s.daily.plan = 'lamp';
+    G.Sim.init(s);
+    s.clock = clock;
+    const dock = G.map.objects.find((o) => o.kind === 'dock');
+    placeAt(dock.stands[0]);
+    const log = record('toast', 'ui:open');
+    G.Sim.visit(dock);
+    run(3, () => log.length);
+    assert.equal(log[0].evt, 'toast');
+    return log[0].p.text;
+  };
+  assert.match(say(1, 9), /明天早上 8 点/);
+  assert.match(say(2, 6.5), /早上 8 点靠岸/);
+  assert.match(say(2, 18), /明早 8 点/);
+});
+
+test('站在水里正好碰上船靠岸：人还走得开', () => {
+  const s = fresh();
+  s.day = 2; s.daily = G.newDaily(2); s.daily.plan = 'lamp';
+  G.Sim.init(s);
+  placeAt({ x: 14, y: 24 });
+  s.clock = 8.01;
+  run(0.1);
+  assert.equal(G.Sim.tap(cx(16), cx(22)), 'move');
+  run(10, arrived);
+  assert.deepEqual(tile(), { x: 16, y: 22 });
+});
+
+test('点告示牌打开日程', () => {
+  start();
+  const board = G.map.objects.find((o) => o.act === 'feast');
+  const log = record('ui:open');
+  G.Sim.visit(board);
+  run(20, () => log.length);
+  assert.deepEqual(log[0].p, { panel: 'plan' });
+});
+
+test('后期任务旁的箭头带去告示牌、灶台和渡口', () => {
+  const s = G.newState();
+  G.Sim.init(s);
+  const to = (id) => { s.quest.index = G.QUESTS.findIndex((q) => q.id === id); return G.Sim.guide().obj.act; };
+  assert.deepEqual(['gold', 'sign', 'ship10', 'plaques7'].map(to), ['feast', 'stove', 'boat', 'feast']);
 });

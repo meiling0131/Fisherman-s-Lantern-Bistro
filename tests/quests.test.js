@@ -29,6 +29,10 @@ const SATISFY = {
   day1500: (s) => { s.stats.earnedToday = 8000; },
   tuna: (s) => { s.stats.caught.tuna = 1; },
   rest6: (s) => { s.buildings.restaurant = 6; },
+  gold: (s) => { s.plaques.shrimp = 3; },
+  sign: (s) => { s.craft.salt_shrimp = 28; },
+  ship10: (s) => { s.boat.loads = 10; },
+  plaques7: (s) => { for (const id of Object.keys(G.THEMES)) s.plaques[id] = s.plaques[id] || 1; },
 };
 
 test('开局的任务是第一个，还没完成', () => {
@@ -70,10 +74,10 @@ test('进度显示不超过目标', () => {
   assert.equal(q.done, true);
 });
 
-test('22 个任务按顺序逐个完成，全部领完后没有任务了', () => {
+test('26 个任务按顺序逐个完成，全部领完后没有任务了', () => {
   const s = fresh();
   let coins = s.coins;
-  assert.equal(G.QUESTS.length, 22);
+  assert.equal(G.QUESTS.length, 26);
   for (let i = 0; i < G.QUESTS.length; i++) {
     const def = G.QUESTS[i];
     const q = Q().current(s);
@@ -88,6 +92,14 @@ test('22 个任务按顺序逐个完成，全部领完后没有任务了', () =>
   }
   assert.equal(Q().current(s), null);
   assert.equal(Q().claim(s), 0);
+});
+
+test('旧存档里已经全部做完的，接着做新加在末尾的', () => {
+  const s = fresh();
+  s.quest.index = 22;
+  assert.equal(Q().current(s).def.id, 'gold');
+  s.plaques = { shrimp: 2, shell: 2 };
+  assert.equal(Q().current(s).done, false, '银匾不算');
 });
 
 test('后面的任务不会被提前完成的条件跳过', () => {

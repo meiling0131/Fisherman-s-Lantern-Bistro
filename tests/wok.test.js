@@ -136,14 +136,15 @@ test('掌勺立刻出锅：扣材料，菜直接上出餐台', () => {
   s.inv.crucian = 5;
   const log = record('wok:done', 'dish:cooked');
   const r = G.Cooking.wok(s, 'grilled_fish', 3, 0);
-  assert.deepEqual(r, { n: 3, extra: 0, grade: 0 });
+  const craft = { gain: 1, level: 0, up: false };
+  assert.deepEqual(r, { n: 3, extra: 0, grade: 0, craft });
   assert.equal(s.inv.crucian, 2);
   assert.equal(s.dishes.grilled_fish, 3);
   assert.equal(s.stats.cookedTotal, 3);
   assert.equal(s.stats.cooked.grilled_fish, 3);
   assert.equal(G.Cooking.pending(s), 0, '不占灶眼');
   assert.deepEqual(log.map((e) => e.evt), ['wok:done']);
-  assert.deepEqual(log[0].p, { id: 'grilled_fish', n: 3, extra: 0, grade: 0 });
+  assert.deepEqual(log[0].p, { id: 'grilled_fish', n: 3, extra: 0, grade: 0, craft });
   assert.equal(s.fine.grilled_fish || 0, 0);
   assert.equal(s.glow, 0);
 });
@@ -217,6 +218,7 @@ test('一锅双喜：大约三成的锅多出一份，完美的锅多出来的�
   let extra = 0;
   for (let i = 0; i < 300; i++) {
     s.inv.crucian = 1;
+    s.craft = {};                                  // 练熟了也会多出份数，这里只看锦囊
     extra += G.Cooking.wok(s, 'grilled_fish', 1, 2).extra;
   }
   assert.ok(extra > 65 && extra < 115, `多出 ${extra} 份`);

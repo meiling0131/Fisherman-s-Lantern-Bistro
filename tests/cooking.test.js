@@ -147,7 +147,8 @@ test('掌勺大锅鱼汤：一份料出 3 份，成色和鲜鱼每份都算', ()
   const s = fresh();
   G.addItem(s, 'crucian', 4); G.addItem(s, 'shrimp', 4);
   const log = record('wok:done');
-  assert.deepEqual(G.Cooking.wok(s, 'big_soup', 2, 2), { n: 6, extra: 0, grade: 2 });
+  const r = G.Cooking.wok(s, 'big_soup', 2, 2);
+  assert.deepEqual([r.n, r.extra, r.grade], [6, 0, 2]);
   assert.equal(s.inv.crucian, 2);
   assert.equal(s.inv.shrimp, 2);
   assert.equal(stock(s, 'big_soup'), 6);

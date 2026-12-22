@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const ORDER = [
   'core', 'data', 'state', 'perks', 'cards', 'glow', 'map', 'pathfind', 'actor',
-  'fight', 'fishing', 'wok', 'cooking', 'trap', 'lab', 'evening', 'restaurant', 'building', 'residents', 'quests', 'events', 'sim', 'cloudsync',
+  'fight', 'fishing', 'wok', 'craft', 'cooking', 'trap', 'pot', 'lab', 'evening', 'restaurant', 'building', 'feast', 'boat', 'residents', 'quests', 'events', 'sim', 'cloudsync',
 ];
 
 for (const name of ORDER) {

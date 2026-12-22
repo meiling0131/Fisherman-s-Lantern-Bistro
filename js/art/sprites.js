@@ -158,6 +158,7 @@
   };
   S.PLAYER = { skin: 0, hair: 0, style: 'short', shirt: 1, pants: 0, apron: true, hat: 'band', hatColor: '#e2634a' };
   S.MERCHANT = { skin: 1, hair: 4, style: 'short', shirt: 3, pants: 1, hat: 'straw' };
+  S.BOATMAN = { skin: 2, hair: 1, style: 'short', shirt: 5, pants: 2, hat: 'straw' };
   /** 上班的居民换上工作服。 */
   S.jobLook = (look, job) => {
     if (job === 'fisher') return Object.assign({}, look, { hat: 'straw' });

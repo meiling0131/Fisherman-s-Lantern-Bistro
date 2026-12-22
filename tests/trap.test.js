@@ -62,6 +62,26 @@ test('满着的时候不攒时间：收完要重新等', () => {
   assert.equal(G.Trap.count(s), 0);
 });
 
+test('小馆升级，笼子跟着变大、进得更快', () => {
+  const s = emptied();
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map((lv) => { s.buildings.restaurant = lv; return G.Trap.cap(s); }), [10, 14, 18, 22, 26, 30]);
+  s.buildings.restaurant = 4;                     // 5 秒一条
+  wait(s, 20.2);
+  assert.equal(G.Trap.count(s), 4);
+  G.Trap.overnight(s);
+  assert.equal(G.Trap.count(s), 22);
+});
+
+test('舀鱼：先用便宜的；没收过的笼子舀一次，从此自己进鱼', () => {
+  const s = fresh();
+  assert.equal(G.Trap.scoop(s, 9), false, '笼里只有 8 条');
+  assert.equal(s.trap.hauls, 0);
+  assert.equal(G.Trap.scoop(s, 2), true);
+  assert.equal(G.Trap.count(s), 6);
+  assert.equal(s.trap.hauls, 1);
+  assert.deepEqual(G.Trap.FIRST, { crucian: 4, shrimp: 4 }, '开局的数目不能跟着变');
+});
+
 test('过一夜必定是满的', () => {
   const s = emptied();
   wait(s, 25);
@@ -117,4 +137,11 @@ test('旧存档没有鱼笼：读进来是没收过的样子', () => {
   const s = G.deserialize(JSON.stringify(old));
   assert.equal(s.day, 5);
   assert.equal(G.Trap.count(s), 8);
+});
+
+test('捞光一种鱼，笼里就不再记着它', () => {
+  const s = G.newState();
+  s.trap = { hauls: 1, t: 0, fish: { crucian: 2, shrimp: 3 } };
+  assert.equal(G.Trap.scoop(s, 2), true);
+  assert.deepEqual(s.trap.fish, { shrimp: 3 });
 });

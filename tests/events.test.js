@@ -135,9 +135,9 @@ test('鱼一路在河里，顺着东岸走，离岸够得着', () => {
   assert.ok(all > 0 && far === 0);
 });
 
-test('第 3 天起有鱼叉，下午那次在浅海', () => {
-  const s = start({ day: 3, levels: { workshop: 1 } });
-  s.clock = E().runTimes(3, '')[1] + 0.01;
+test('第 3 天起有鱼叉，下午那次在浅海（没有鱼宴的日子）', () => {
+  const s = start({ day: 6, levels: { workshop: 1 } });
+  s.clock = E().runTimes(6, '')[1] + 0.01;
   s.daily.fired.am = 1;
   G.fish.length = 0;
   run(3);
@@ -338,4 +338,38 @@ test('读档时已经到了饭点，就不提醒了', () => {
   s.clock = 19;
   run(1);
   assert.equal(log.length, 0);
+});
+
+// ---------- 日程 ----------
+
+test('日程：一天的事按钟点排好，货船第 2 天起才有', () => {
+  const s = fresh();
+  G.Sim.init(s);
+  assert.deepEqual(G.Events.timetable(s).map((x) => x.kind), ['run', 'lunch', 'dinner'], '第 1 天');
+  s.day = 2; s.daily = G.newDaily(2);
+  const list = G.Events.timetable(s);
+  assert.deepEqual(list.filter((x) => x.kind === 'boat').map((x) => [x.from, x.to]), [[G.Boat.FROM, G.Boat.TO]]);
+  assert.deepEqual(list.filter((x) => x.kind === 'run').map((x) => x.from), G.Events.runTimes(2, ''));
+  assert.deepEqual(list.map((x) => x.from), list.map((x) => x.from).sort((a, b) => a - b), '早的在前');
+  s.daily.plan = 'run';
+  assert.equal(G.Events.timetable(s).filter((x) => x.kind === 'run').length, 3, '抽到鱼汛签多一次');
+});
+
+test('日程里写着鱼汛去河里还是海边，和真来的一样', () => {
+  for (const [day, workshop, theme, day0] of [[6, 1, '', 0], [3, 0, '', 0], [7, 2, 'sea', 9], [8, 2, 'river', 9]]) {
+    const s = fresh();
+    s.day = day; s.daily = G.newDaily(day); s.buildings.workshop = workshop;
+    if (theme) s.feast = { day: day0, theme };
+    G.Sim.init(s);
+    if (theme) s.feast = { day: day0, theme };
+    const log = record('run:start');
+    for (const x of G.Events.timetable(s).filter((q) => q.kind === 'run')) {
+      log.length = 0;
+      G.Events.run = null;
+      s.clock = x.from;
+      G.Events.update(0.01, G.Sim.ctx);
+      assert.equal(log.length, 1, `第 ${day} 天 ${x.from.toFixed(1)} 点`);
+      assert.equal(x.sea, log[0].p.kind === 'sea', `第 ${day} 天 ${x.from.toFixed(1)} 点去哪`);
+    }
+  }
 });

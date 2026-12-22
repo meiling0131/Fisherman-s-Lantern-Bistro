@@ -122,6 +122,8 @@
       tables: [0, 3, 4, 5, 6, 8, 10],
       bonus: [0, 0, 0.05, 0.10, 0.15, 0.20, 0.30],
       fame: [0, 1, 1.4, 1.8, 2.5, 3.2, 4],
+      trap: [0, 10, 14, 18, 22, 26, 30],          // 鱼笼最多几条
+      trapEvery: [0, 10, 8, 6.5, 5, 4, 4],        // 鱼笼几秒进一条
     },
     stove: {
       name: '灶台', max: 5, start: 1,
@@ -164,7 +166,7 @@
   G.buildingEffect = (id, lv) => {
     if (lv <= 0) return '';
     const def = G.buildingDef(id);
-    if (id === 'restaurant') return `${def.tables[lv]} 张桌` + (def.bonus[lv] ? `，菜价 +${Math.round(def.bonus[lv] * 100)}%` : '');
+    if (id === 'restaurant') return `${def.tables[lv]} 张桌` + (def.bonus[lv] ? `，菜价 +${Math.round(def.bonus[lv] * 100)}%，鱼笼装 ${def.trap[lv]} 条` : '');
     if (id === 'stove') {
       const s = G.STOVE[lv];
       return `${s.tier} 档菜谱，一锅 ${G.WOK_BATCH[lv]} 份，${s.slots} 个灶眼` + (s.speed > 1 ? `，慢煮 ×${s.speed}` : '');
@@ -238,5 +240,9 @@
     { id: 'day1500', text: '单日收入达到 8000', hint: '多备些贵的菜，雇厨师和服务员帮忙，一天卖够 8000。', goal: 8000, reward: 2000, cur: (s) => Math.max(s.stats.bestDay, s.stats.earnedToday) },
     { id: 'tuna', text: '叉到一条金枪鱼', hint: '金枪鱼在远海，要码头 2 级，还要三齿钢叉（渔具台 3 级）。', goal: 1, reward: 2500, cur: (s) => caught(s, 'tuna') },
     { id: 'rest6', text: '小馆升到 6 级', hint: '把小馆一路升到 6 级，变成海边大餐馆。', goal: 6, reward: 6000, cur: (s) => s.buildings.restaurant },
+    { id: 'gold', text: '挂上一块金匾', hint: '鱼宴隔几天办一场，提前两天贴告示。先把鱼攒够，当天多卖主题菜。', goal: 1, reward: 4000, cur: (s) => Object.values(s.plaques).filter((m) => m === 3).length },
+    { id: 'sign', text: '练成一道招牌菜', hint: '同一道菜亲手掌勺，先成拿手菜，再练就是招牌。火候越准，练得越快。', goal: 1, reward: 4000, cur: (s) => Object.keys(s.craft).filter((id) => G.Craft.level(s, id) >= 3).length },
+    { id: 'ship10', text: '货船满载 10 次', hint: '货船早上 8 点靠岸，17 点开走。三箱都交齐，就算一次满载。', goal: 10, reward: 6000, cur: (s) => s.boat.loads },
+    { id: 'plaques7', text: '七种鱼宴的匾都挂上', hint: '每场鱼宴换一个主题，没得过匾的先轮到。点顶上的日期，看还差哪几块。', goal: 7, reward: 12000, cur: (s) => Object.keys(s.plaques).length },
   ];
 })(globalThis.G = globalThis.G || {});

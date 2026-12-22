@@ -72,6 +72,16 @@ test('只会选有现货的菜，贵的更受欢迎', () => {
   assert.ok(count.tuna_bowl > count.grilled_fish * 2, '按售价平方根加权，贵的明显更多');
 });
 
+test('台上有别的菜时，很少有人点大锅菜；只剩它了才都点它', () => {
+  const s = start();
+  s.dishes = { grilled_fish: 1, big_soup: 1 };
+  let soup = 0;
+  for (let i = 0; i < 2000; i++) if (R().chooseDish(s) === 'big_soup') soup++;
+  assert.ok(soup > 220 && soup < 440, `2000 位里 ${soup} 位点了汤，应该在一成半左右`);
+  s.dishes = { big_soup: 1 };
+  assert.equal(R().chooseDish(s), 'big_soup');
+});
+
 test('收入含小馆加成，小费随剩余耐心', () => {
   const s = start();
   assert.deepEqual(R().payment(s, 'grilled_fish', 1), { price: 16, tip: 4 });

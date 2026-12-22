@@ -193,6 +193,20 @@
     b.r(13, 3, 1, 5, '#d8dce4').r(13, 8, 1, 2, WOODD);
     return out(b);
   }
+  /** 备菜台上坐着老汤锅。on 是锅里在煮，step 是冒汽的两帧。 */
+  O.prepPot = (on, step) => memo(`prepPot:${on ? 1 : 0}:${on ? step : 0}`, () => {
+    const b = Px.brush(16, 31), clay = '#8a5a3c';
+    b.r(1, 21, 2, 10, WOODD).r(13, 21, 2, 10, WOODD);
+    b.r(0, 20, 16, 3, WOOD).r(0, 15, 16, 5, WOODL).r(0, 15, 16, 1, '#ecc48a');
+    b.r(1, 8, 14, 7, clay).ell(8, 15, 6.4, 2.4, clay).r(2, 9, 2, 6, lit(clay, 0.25)).r(12, 9, 2, 6, dim(clay, 0.3));
+    b.r(0, 9, 1, 3, dim(clay, 0.2)).r(15, 9, 1, 3, dim(clay, 0.2));
+    b.ell(8, 8, 7.6, 2.8, '#b07a50').ell(8, 8.1, 6.2, 1.9, on ? '#ffe0a0' : '#e0b880');
+    if (on) {
+      b.p(5, 8, '#fff8e8').p(9, 7, '#fff8e8').r(6 + step * 3, 8, 2, 1, '#f4aa55').p(11 - step * 4, 8, '#6fbf55');
+      for (const [x, y] of step ? [[4, 3], [5, 2], [8, 4], [8, 1], [11, 3], [12, 2]] : [[4, 4], [4, 1], [7, 3], [8, 2], [11, 4], [11, 1]]) b.p(x, y, '#fff8e8');
+    } else b.p(6, 8, '#6fbf55').p(10, 8, '#f4aa55');
+    return out(b);
+  });
   const FOOD = {
     grilled_fish: '#c88a4a', salt_shrimp: '#f08a5a', clam_soup: '#f2e8c8', braised_carp: '#c8552a', fried_sardine: '#e8b040',
     spicy_crab: '#d8452a', steamed_bass: '#f0ead8', bream_sushi: '#f29aa6', catfish_pot: '#b06a3a', squid_plate: '#e8d0e0',
@@ -242,6 +256,65 @@
     all.r(1 + frame, 20, 5, 1, '#c8f0f0').r(9 - frame, 21, 4, 1, '#c8f0f0').r(2, 22, 3, 1, '#8fdad8');      // 水面的波纹，不描边
     return all.c;
   });
+  // ---------- 货船和渡口 ----------
+  /** 乌篷船：船头朝北，船尾站着船老大；south 是往回撑，人换到北头。cargo 是装了几箱货，step 是撑篙的两帧。 */
+  O.boat = (cargo, step, south) => memo(`boat:${cargo}:${step}:${south ? 1 : 0}`, () => {
+    const b = Px.brush(20, 48), mid = 10;
+    const half = (y) => Math.round(y < 9 ? 3.4 + y * 0.5 : y > 38 ? 8 - (y - 38) * 0.5 : 8);           // 两头尖
+    for (let y = 0; y < 48; y++) {
+      const h = half(y);
+      b.r(mid - h, y, h * 2, 1, WOOD).r(mid - h, y, 1, 1, WOODL).r(mid + h - 1, y, 1, 1, WOODD);
+      if (h > 3) b.r(mid - h + 2, y, h * 2 - 4, 1, y % 4 === 0 ? '#5f3b24' : '#8a5a36');              // 舱底
+    }
+    b.r(mid - 3, 0, 6, 2, WOODL);
+    const top = south ? 17 : 13, load = south ? 31 : 0;                                                 // 乌篷和货跟着让位
+    const box = (x, y) => b.r(x, y, 6, 5, WOODL).r(x, y, 6, 1, '#ecc48a').r(x, y + 4, 6, 1, WOODD).r(x + 2, y + 1, 2, 3, WOOD);
+    if (cargo > 0) box(7, load + 4);
+    if (cargo > 1) box(4, load + 8);
+    if (cargo > 2) box(10, load + 8);
+    for (let y = top; y < top + 18; y++) for (let x = 2; x < 18; x++) {                                        // 乌篷：中间亮、两边暗
+      const d = Math.abs(x - 9.5) / 8;
+      b.p(x, y, (y - top) % 5 === 4 ? '#8d8494' : d > 0.8 ? '#2f2a36' : d > 0.45 ? '#453f4e' : (x + y) % 3 ? '#5b5364' : '#6a6274');
+    }
+    b.r(3, top - 1, 14, 1, '#8d8494').r(3, top + 18, 14, 1, '#2f2a36');
+    if (south) b.line(18, step ? 0 : 3, 17, 30, '#c9b45a');                                             // 竹篙
+    else b.line(18, step ? 14 : 17, 17, 46, '#c9b45a');
+    b.put(S.char(S.BOATMAN)[south ? 'down' : 'right'][0], 2, south ? -4 : 22);
+    return out(b);
+  });
+  /** 渡口的牌子：木桩上钉一块画着船的板。 */
+  function dockSign() {
+    const b = Px.brush(14, 21);
+    b.r(6, 9, 2, 12, WOODD).r(6, 9, 1, 12, WOOD);
+    b.r(0, 0, 14, 10, WOODL).r(0, 0, 14, 1, '#ecc48a').r(0, 9, 14, 1, WOODD);
+    b.ell(7, 5, 3.2, 2.4, '#453f4e').r(2, 5, 10, 2, '#7a4c2c').r(3, 7, 8, 1, '#7a4c2c').p(1, 4, '#7a4c2c').p(12, 4, '#7a4c2c').r(2, 8, 3, 1, '#4f9ed0').r(8, 8, 4, 1, '#4f9ed0');
+    return out(b);
+  }
+  /** 上船的跳板，贴着地。 */
+  function planks() {
+    const b = Px.brush(20, 24), pk = PAL.plank;
+    for (const y of [1, 13]) {
+      b.r(0, y, 20, 9, pk[1]);
+      for (let i = 0; i < 9; i += 3) b.r(0, y + i, 20, 1, pk[0]).r(0, y + i + 2, 20, 1, pk[2]);
+      b.r(0, y + 9, 20, 1, pk[3]).p(3, y + 4, pk[3]).p(16, y + 4, pk[3]);
+    }
+    return out(b);
+  }
+  /** 告示牌：平常贴两张旧告示；鱼宴前后换成大红的，画着主角。 */
+  O.board = (fish) => memo('board:' + fish, () => {
+    const b = Px.brush(20, 26);
+    b.r(2, 5, 2, 21, WOODD).r(16, 5, 2, 21, WOODD).r(2, 5, 1, 21, WOOD).r(16, 5, 1, 21, WOOD);
+    b.r(1, 4, 18, 15, WOOD).r(1, 18, 18, 1, WOODD);
+    b.r(0, 0, 20, 4, fish ? '#d8404a' : '#8a5a32').r(0, 0, 20, 1, fish ? '#f0707a' : '#b98952').r(0, 3, 20, 1, WOODD);
+    if (fish) b.r(2, 5, 16, 13, '#f2c84a').r(3, 6, 14, 11, '#c8353f').put(G.Icons.get(fish), 2, 3);
+    else {
+      b.r(3, 6, 6, 9, '#f7e9c4').r(11, 6, 6, 7, '#f0d8a8');
+      for (const [x, y] of [[4, 8], [4, 10], [4, 12], [12, 8], [12, 10]]) b.r(x, y, 4, 1, '#b9a58a');
+      b.p(6, 6, '#c8553d').p(14, 6, '#c8553d');
+    }
+    return out(b);
+  });
+
   function lanternPost(style) {
     const col = style === 'jade' ? '#58ceac' : style === 'red' ? '#fc6553' : '#ffe9a0';
     const b = Px.brush(10, 27);
@@ -459,24 +532,30 @@
 
   // ---------- 挑图与摆放 ----------
   const HIT_SHAKE = 0.18;
-  const trapFull = (s) => { const n = G.Trap.count(s), cap = G.Trap.CAP; return !n ? 0 : n >= cap ? 3 : n * 2 >= cap ? 2 : 1; };
+  const trapFull = (s) => { const n = G.Trap.count(s), cap = G.Trap.cap(s); return !n ? 0 : n >= cap ? 3 : n * 2 >= cap ? 2 : 1; };
   /**
    * 返回 { c 画布, x, y 左上角（逻辑像素）, sort 排序用的 y, flat 是否贴地 }。
    * env: { state, time, frame（0/1 闪动帧）, busy（灶台上正在做的份数）}
    */
+  /** 船上装了几箱货。 */
+  O.cargo = (st) => st.daily.boat.list.filter((q) => q.done).length;
   O.sprite = (o, env) => {
     const st = env.state;
-    let c = null, sortTop = false, flat = false;
+    let c = null, sortTop = false, flat = false, bob = 0;
     switch (o.kind) {
       case 'tree': c = o.depleted ? memo('stump', stump) : memo('tree:' + o.variant, () => tree(o.variant)); break;
       case 'rock': c = o.depleted ? memo('rubble', rubble) : memo('rock:' + o.variant, () => rock(o.variant)); break;
       case 'table': c = memo('table:' + o.stage, () => table(o.stage)); break;
       case 'chair': c = memo('chair:' + o.stage, () => chair(o.stage)); sortTop = true; break;
       case 'stove': c = O.stove(st.buildings.stove, env.busy || 0, env.frame); break;
-      case 'prep': c = memo('prep', prep); break;
+      case 'prep': c = st.pot.got ? O.prepPot(st.pot.n > 0, Math.floor(env.time * 2.5) % 2) : memo('prep', prep); break;
       case 'counter': c = O.counter(Object.keys(st.dishes).filter((id) => st.dishes[id] > 0)); break;
       case 'sign': c = O.sign(st.open); break;
       case 'trap': c = O.trap(trapFull(st), Math.floor(env.time * 1.6) % 2); break;
+      case 'boat': c = O.boat(O.cargo(st), 0); bob = Math.round(Math.sin(env.time * 1.7)); break;
+      case 'dock': c = memo('dockSign', dockSign); break;
+      case 'planks': c = memo('planks', planks); flat = true; break;
+      case 'board': { const t = G.Feast.theme(st); c = O.board(t ? G.THEMES[t].fish[0] : ''); break; }
       case 'lantern': c = memo('lanternPost:' + st.lantern, () => lanternPost(st.lantern)); break;
       case 'wall': case 'fence': c = O.wall(o.stage, o.side, o.x); break;
       case 'cottage': c = memo('cottage', cottage); break;
@@ -496,7 +575,7 @@
     }
     const bottom = (o.y + o.h) * TILE;
     let x = o.x * TILE + Math.round((o.w * TILE - c.width) / 2);
-    const y = bottom - c.height + 1;
+    const y = bottom - c.height + 1 + bob;
     if (o.shake > 0) x += Math.sin(o.shake / HIT_SHAKE * Math.PI * 3) > 0 ? 1 : -1;
     return { c, x, y, sort: sortTop ? o.y * TILE : flat ? o.y * TILE + 1 : bottom - 1, flat };
   };
@@ -529,6 +608,10 @@
     list.push(['灶1', O.stove(1, 0, 0), 'sand'], ['灶1忙', O.stove(1, 1, 0), 'sand'], ['灶3', O.stove(3, 2, 1), 'sand'], ['灶5', O.stove(5, 3, 0), 'sand']);
     list.push(['备菜台', prep(), 'sand'], ['出餐台', O.counter(['grilled_fish', 'clam_soup', 'tuna_bowl']), 'sand']);
     for (const n of [0, 1, 2, 3]) list.push(['鱼笼' + n, O.trap(n, n % 2), 'water']);
+    list.push(['老汤锅', O.prepPot(false, 0), 'sand'], ['煮着', O.prepPot(true, 0), 'sand'], ['煮着', O.prepPot(true, 1), 'sand']);
+    for (const n of [0, 1, 3]) list.push([`货船${n}箱`, O.boat(n, 0), 'water']);
+    list.push(['货船回程', O.boat(3, 1, true), 'water']);
+    list.push(['渡口', dockSign()], ['跳板', planks()], ['告示', O.board('')], ['鱼宴告示', O.board('shrimp')], ['鱼宴告示', O.board('squid')]);
     list.push(['招牌开', O.sign(true)], ['招牌关', O.sign(false)], ['路灯', lanternPost()]);
     for (const s of ['B', 'C']) for (const side of ['back', 'front', 'left']) list.push([`${s}${side}`, O.wall(s, side, 1)]);
     list.push(['小屋', cottage()], ['货郎', stall()]);

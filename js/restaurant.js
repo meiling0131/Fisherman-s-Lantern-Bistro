@@ -29,6 +29,7 @@
   const GLOW_EVERY = 1.3; // 渔火时刻里，每隔几秒来一位
   const GLOW_LINE = 5;    //               排队最多几人
   const GLOW_WALK = 1.7;  //               客人走路快几成
+  const PLAIN = 0.25;     // 大锅菜只兜底：台上有别的菜时，被点到的机会打几折
 
   let map = null;
   let state = null;
@@ -59,17 +60,18 @@
     let base = 0;
     for (const [from, to, n] of G.CUSTOMER.rates) if (clock >= from && clock < to) base = n;
     if (G.card(s) === 'night' && clock >= 17) base *= 1.7;
+    if (G.Feast.phase(s) === 'day') base *= G.Feast.CROWD;
     return base * R.appeal(s) * (s.daily.weather === '晴天' ? 1.2 : 1) * G.fame(s) * (0.5 + s.rep / 100) * G.BUILDINGS.pier.crowd[s.buildings.pier];
   };
 
-  /** 香味招客：出餐台空着时客人少来，每多一种菜多一成，最多五成。 */
+  /** 香味招客：出餐台空着时客人少来，每多一种菜多一成，最多五成；摆着招牌菜再多些。 */
   R.appeal = (s) => {
     const kinds = G.DISH_ORDER.filter((id) => s.dishes[id] > 0).length;
-    if (!kinds) return G.Cooking.pending(s) ? 1 : 0.3;
-    return 1 + 0.1 * Math.min(5, kinds - 1);
+    if (!kinds) return G.Cooking.pending(s) || s.pot.n ? 1 : 0.3;
+    return 1 + 0.1 * Math.min(5, kinds - 1) + G.Craft.draw(s);
   };
 
-  /** 只从出餐台有现货的菜里选，权重是售价的平方根。没货返回 null。 */
+  /** 只从出餐台有现货的菜里选，权重是售价的平方根，大锅菜没人抢。没货返回 null。 */
   R.chooseDish = (s, c) => {
     let ids = G.DISH_ORDER.filter((id) => (s.dishes[id] || 0) > 0);
     if (!ids.length) return null;
@@ -80,7 +82,7 @@
     const guest = c && c.guest;
     return G.weightedPick(ids, (id) => {
       const recipe = G.RECIPES[id];
-      return Math.sqrt(recipe.price) * (s.daily.special === id ? 2 : 1) * (guest && guest.likes(recipe) ? 3 : 1);
+      return Math.sqrt(recipe.price) * (G.serves(id) > 1 ? PLAIN : 1) * (s.daily.special === id ? 2 : 1) * (G.Feast.hot(s, id) ? G.Feast.LIKE : 1) * (guest && guest.likes(recipe) ? 3 : 1);
     });
   };
 
@@ -268,6 +270,7 @@
     G.addCoins(s, p.price + p.tip, true);
     s.stats.tipsToday += p.tip;
     s.daily.sales[c.order] = (s.daily.sales[c.order] || 0) + 1;
+    G.Feast.check(s);
     c.ate++;
     if (last) count(c, s);
     G.bus.emit('coins', { amount: p.price + p.tip, tip: p.tip, x: c.actor.x, y: c.actor.y, customer: c });

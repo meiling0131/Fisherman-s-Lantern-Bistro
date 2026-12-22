@@ -267,3 +267,61 @@ test('从灶台走到鱼笼不超过 6 步（露天小摊时）', () => {
   const stand = G.Map.standTile(map, trap, center(stove).x, center(stove).y);
   assert.ok(reach(map, stove, stand).length <= 6);
 });
+
+test('渡口的牌子一直在；船靠岸才占着水面，走了就让开', () => {
+  const s = fresh();
+  const map = G.Map.build(s);
+  const boats = () => map.objects.filter((o) => o.act === 'boat').map((o) => o.kind);
+  assert.deepEqual(boats(), ['dock']);
+  s.day = 2; s.daily = G.newDaily(2); s.clock = 9;
+  G.Boat.update(s);
+  G.Map.refresh(map, s);
+  assert.deepEqual(boats(), ['dock', 'boat']);
+  const boat = map.objects.find((o) => o.kind === 'boat');
+  for (let y = boat.y; y < boat.y + boat.h; y++) for (let x = boat.x; x < boat.x + boat.w; x++) {
+    assert.ok(G.Map.isWater(map, x, y), `(${x},${y}) 应该是水面`);
+    assert.equal(G.Map.walkable(map, x, y), false);
+    assert.equal(G.Map.zoneAtTile(map, x, y), 'none', '鱼不往船底下钻');
+  }
+  for (const t of boat.stands) {
+    assert.ok(G.Map.walkable(map, t.x, t.y) && !G.Map.isWater(map, t.x, t.y), `站位 (${t.x},${t.y}) 在岸上`);
+    assert.ok(G.Path.find(map, map.spots.home.x, map.spots.home.y, t.x, t.y), '从家走得到');
+  }
+  s.clock = 17; G.Boat.update(s);
+  G.Map.refresh(map, s);
+  assert.deepEqual(boats(), ['dock']);
+  assert.ok(G.Map.walkable(map, boat.x, boat.y), '船走了，浅水又能蹚');
+});
+
+test('船停在岸边凹进去的一小湾，鱼汛从旁边过，不钻船底', () => {
+  const s = fresh();
+  s.day = 2; s.daily = G.newDaily(2); s.daily.plan = 'lamp';
+  G.Sim.init(s);
+  s.clock = 9;
+  G.Sim.update(0.05);
+  const boat = G.map.objects.find((o) => o.kind === 'boat');
+  G.fish.length = 0;
+  G.Events.startRun('river');
+  let n = 0;
+  for (let i = 0; i < 1500 && G.Events.run; i++) {
+    G.Sim.update(0.05);
+    for (const f of G.fish) {
+      const y = f.y / T;
+      if (!f.run || f.out || y < boat.y || y >= boat.y + boat.h) continue;
+      n++;
+      assert.ok(f.x / T < boat.x, `(${(f.x / T).toFixed(2)},${y.toFixed(2)}) 钻到船底下了`);
+    }
+  }
+  assert.ok(n > 50);
+});
+
+test('告示牌立在小馆门前，不挡客人进门的路', () => {
+  const s = fresh();
+  const map = G.Map.build(s);
+  const board = map.objects.find((o) => o.act === 'feast');
+  assert.ok(board);
+  assert.ok(G.Map.standTile(map, board, 24 * 16, 22 * 16));
+  const from = map.spots.spawn[0], door = map.restaurant.door[0];
+  const path = G.Path.find(map, from.x, from.y, door.x, door.y, { avoidWater: true });
+  assert.ok(path && path.length < 30, `进门要走 ${path && path.length} 格`);
+});

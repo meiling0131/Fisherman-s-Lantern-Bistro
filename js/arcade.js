@@ -222,6 +222,8 @@
     stew: ['看火', '按住加火，松手降温，白线别出绿框。'],
   };
   const GRADE = [['有点糊', '能卖，下回踩准一点'], ['不错', '香喷喷出锅'], ['完美！', '每份卖贵三成']];
+  /** 练到熟手、拿手、招牌有什么好处。 */
+  const better = (id, level) => ['', `以后每锅多得 ${G.serves(id)} 份`, '来挑一条路子', '摆上出餐台，客人多来 8%'][level];
 
   const q = (sel) => job.root.querySelector(sel);
   const styleOf = (id) => G.RECIPES[id].style;
@@ -265,8 +267,11 @@
       const hungry = G.Restaurant.waiting().length || G.customers.some((x) => x.wish === j.id && x.state === 'wait');
       grade.className = 'wok-grade g' + j.g.grade;
       grade.textContent = g[0];
-      tip.innerHTML = `<b>${G.UI.esc(r.name)} ×${j.out.n + j.out.extra}</b>${j.out.extra ? '一锅双喜，多得 1 份。' : ''}${g[1]}`;
-      foot.innerHTML = `<button class="act alt" data-a="${more ? 'again' : 'menu'}">${more ? '再来一锅' : '换道菜'}</button>
+      const c = j.out.craft;
+      tip.innerHTML = `<b>${G.UI.esc(r.name)} ×${j.out.n + j.out.extra}</b>${j.out.extra ? `白得 ${j.out.extra} 份。` : ''}${g[1]}
+        ${c.up ? `<div class="craft-up">练成「${G.Craft.NAMES[c.level]}」了！${better(j.id, c.level)}</div>` : ''}<div class="gain"><em>+${c.gain}</em>${G.Panels.craftHtml(s, j.id) || '<div class="craft"><span>手艺到顶了</span></div>'}</div>`;
+      foot.innerHTML = G.Craft.pending(s) === j.id ? '<button class="act go" data-a="forte">选条路子</button>'
+        : `<button class="act alt" data-a="${more ? 'again' : 'menu'}">${more ? '再来一锅' : '换道菜'}</button>
         <button class="act go" data-a="done">${hungry ? '端菜去' : '好了'}</button>`;
     }
   }
@@ -327,7 +332,10 @@
 
   G.Panels.define('wok', {
     title: (arg) => G.RECIPES[arg.id].name,
-    sub: (arg) => `一份 ${G.menuPrice(G.state, arg.id)} 金币${G.serves(arg.id) > 1 ? ` · 一份料出 ${G.serves(arg.id)} 份` : ''}`,
+    sub: (arg) => {
+      const s = G.state, k = G.serves(arg.id), more = G.Craft.extra(s, arg.id) * k;
+      return `一份 ${G.menuPrice(s, arg.id)} 金币${k > 1 ? ` · 一份料出 ${k} 份` : ''}${more ? ` · 每锅多得 ${more} 份` : ''}`;
+    },
     dialog: true,
     cls: 'wok-sheet',
     locked: () => !!job && job.phase === 'play',        // 下了锅就得做完
@@ -357,6 +365,7 @@
       else if (a === 'go' || a === 'again') { if (a === 'again') j.n = Math.max(j.n, 1); begin(); }
       else if (a === 'slow') { const n = G.Cooking.enqueue(s, j.id, j.n); G.Panels.open('cook', { note: `慢煮着 ${G.RECIPES[j.id].name} ×${n * G.serves(j.id)}` }); }
       else if (a === 'menu') G.Panels.open('cook');
+      else if (a === 'forte') G.Panels.open('forte', j.id);
       else G.Panels.close();
     },
   });
