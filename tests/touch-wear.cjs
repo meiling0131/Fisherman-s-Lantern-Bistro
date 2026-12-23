@@ -2,15 +2,20 @@
 // 触屏：衣橱——屋里的箭头指过去，试穿、裁一身、戴头饰；人家送的，大按钮一点就换上；穿得应景，客人夸一句。
 module.exports = ({ assert, forward, says }) => {
   async function wardrobe({ p }) {
-    await p.evaluate(() => {
-      const s = G.state;
-      G.Home.leave();
-      s.day = 4; s.daily = G.newDaily(4); s.coins = 900; s.stats.served = 9; s.draws = 99; s.flags.wished = true; s.flags.hopes = 1; s.tale.read = 1;
-      G.Year.clear(s); s.daily.offer = [];
+    // 睡到第 4 天早上：说一声衣橱来了
+    const told = await p.evaluate(() => {
+      const s = G.state, toast = G.UI.toast, out = [];
+      s.day = 3; s.daily = G.newDaily(3); s.stats.served = 9; s.draws = 99; s.flags.wished = true; s.flags.hopes = 1; s.tale.read = 1;
+      G.Year.clear(s);
       G.Sim.init(s);
-      G.Home.enter();
+      G.UI.toast = (text, kind) => { out.push(text); toast(text, kind); };
+      G.Sim.sleep(); G.Sim.nextDay(); G.Panels.close();
+      G.UI.toast = toast;
+      s.coins = 900;
       G.Cards.offer = () => []; G.Booking.offer = () => []; G.Tale.mail = () => null;
+      return out;
     });
+    assert.ok(told.some((text) => text.includes('衣橱')), told.join(' / '));
     await says(p, '看看新来的衣橱');
     await forward(p, () => G.Panels.current() === 'wear', 15);
     await p.waitForTimeout(400);

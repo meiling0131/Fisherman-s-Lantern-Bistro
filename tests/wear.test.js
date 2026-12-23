@@ -52,7 +52,7 @@ test('每身衣裳都长得不一样；标签都认得，每样标签都有衣�
 // ---------- 买、送、换 ----------
 
 test('阿锦的衣裳：付了钱就换上，记在老地方；钱不够、有了的、布庄的、送的都买不成', () => {
-  const s = fresh(1), first = by('jin')[0], log = record('wear:buy');
+  const s = onDay(5), first = by('jin')[0], log = record('wear:buy');
   s.coins = 100;
   assert.equal(G.Wear.buy(s, first), 'poor');
   s.coins = 1000;
@@ -69,7 +69,7 @@ test('阿锦的衣裳：付了钱就换上，记在老地方；钱不够、有�
 });
 
 test('头饰：买了就戴上，和衣裳随便搭；再点一下摘掉', () => {
-  const s = fresh(1);
+  const s = onDay(5);
   s.coins = 1e5;
   assert.equal(G.Wear.buy(s, 'bow'), 'ok');
   assert.equal(s.wear.own.bow, 1);
@@ -94,7 +94,7 @@ test('换衣裳：有的才换得上，空串是平常那身', () => {
 });
 
 test('有的要等一等：猫耳朵等猫住下，凤冠等他回来', () => {
-  const s = fresh(1);
+  const s = onDay(5);
   s.coins = 1e6;
   assert.equal(G.Wear.buy(s, 'catears'), 'lock');
   assert.ok(G.Wear.whyNot(s, 'catears'));
@@ -115,51 +115,48 @@ test('送的：四身都送得出，报一声；送过的不再送；头饰也�
   assert.equal(s.bazaar.clothes.nosuch, undefined);
 });
 
-test('衣橱到了日子才开', () => {
-  const s = fresh(1), why = G.Gate.why;
-  assert.equal(G.Wear.why(s), '');
-  G.Gate.why = (q, key) => (key === 'wardrobe' ? '第 4 天，阿锦上门' : '');
-  try {
-    assert.equal(G.Wear.why(s), '第 4 天，阿锦上门');
+test('衣橱到了日子才开：第 4 天起；早先的存档不用等', () => {
+  for (const n of [1, 2, 3]) {
+    const s = onDay(n);
     s.coins = 1e5;
+    assert.ok(G.Wear.why(s).includes('衣橱'), G.Wear.why(s));
     assert.equal(G.Wear.buy(s, 'bow'), 'lock');
     s.wear.own.bow = 1;
     assert.equal(G.Wear.why(s), '', '手里已经有头饰、衣裳的，照样换得了');
-  } finally { G.Gate.why = why; }
+  }
+  const s = onDay(4), old = onDay(2);
+  s.coins = old.coins = 1e5; old.gate.free = 1;
+  for (const q of [s, old]) assert.deepEqual([G.Wear.why(q), G.Wear.buy(q, 'bow')], ['', 'ok']);
 });
 
 test('小屋里：第 4 天早上添了衣橱，出门前指过去，走到跟前打开衣橱；看过就不再指', () => {
-  const why = G.Gate.why, H = G.Home;
-  G.Gate.why = (q, key) => (key === 'wardrobe' && q.day < 4 ? '第 4 天，阿锦上门' : '');
-  try {
-    const s = fresh(1), box = () => H.map.objects.find((o) => o.act === 'wardrobe');
-    const run = (seconds, cond) => { for (let t = 0; t < seconds; t += 0.05) { G.Sim.update(0.05); if (cond()) return true; } return false; };
-    s.day = 3; s.daily = G.newDaily(3); s.tale.from = 1; s.tale.read = 9; s.flags.hopes = 1; s.stats.served = 9;
-    G.Sim.init(s);
-    H.enter();
-    assert.equal(box(), undefined, '还没到日子');
-    G.Sim.sleep(); G.Sim.nextDay();
-    H.wake();
-    assert.ok(run(5, () => !(H.waking > 0)));
-    assert.equal(s.day, 4);
-    assert.ok(H.map.blocked[box().y * H.map.w + box().x], '摆好了，占着地方，走不过去');
-    G.Cards.choose(s, G.Cards.offer(s)[0]);                      // 先把签和条子办了
-    G.Booking.choose(s, -1);
-    const to = G.Sim.guide(), log = record('ui:open');
-    assert.deepEqual([to.obj, to.label], [box(), '看看新来的衣橱']);
-    G.Sim.navigate(to);
-    assert.ok(run(10, () => log.length > 0), '该走得到跟前');
-    assert.equal(log[0].p.panel, 'wear');
-    s.wear.seen = 1;
-    assert.equal(G.Sim.guide().obj.act, 'door');
-  } finally { G.Gate.why = why; }
+  const s = onDay(3), H = G.Home, box = () => H.map.objects.find((o) => o.act === 'wardrobe');
+  const run = (seconds, cond) => { for (let t = 0; t < seconds; t += 0.05) { G.Sim.update(0.05); if (cond()) return true; } return false; };
+  s.tale.read = 9; s.flags.hopes = 1; s.stats.served = 9;
+  G.Sim.init(s);
+  H.enter();
+  assert.equal(box(), undefined, '还没到日子');
+  G.Sim.sleep(); G.Sim.nextDay();
+  H.wake();
+  assert.ok(run(5, () => !(H.waking > 0)));
+  assert.equal(s.day, 4);
+  assert.ok(H.map.blocked[box().y * H.map.w + box().x], '摆好了，占着地方，走不过去');
+  G.Cards.choose(s, G.Cards.offer(s)[0]);                      // 先把签和条子办了
+  G.Booking.choose(s, -1);
+  const to = G.Sim.guide(), log = record('ui:open');
+  assert.deepEqual([to.obj, to.label], [box(), '看看新来的衣橱']);
+  G.Sim.navigate(to);
+  assert.ok(run(10, () => log.length > 0), '该走得到跟前');
+  assert.equal(log[0].p.panel, 'wear');
+  s.wear.seen = 1;
+  assert.equal(G.Sim.guide().obj.act, 'door');
 });
 
 test('大集的任务只数布庄裁的', () => {
-  const s = fresh(1), q = G.ERRANDS.find((x) => x.id === 'suit');
+  const s = onDay(5), q = G.ERRANDS.find((x) => x.id === 'suit');
   s.coins = 1e6;
   G.Wear.give(s, 'padded');
-  G.Wear.buy(s, by('jin')[0]);
+  assert.equal(G.Wear.buy(s, by('jin')[0]), 'ok');
   assert.equal(q.cur(s), 0);
   G.Bazaar.dress(s, 'indigo');
   assert.equal(q.cur(s), 1);
@@ -221,7 +218,7 @@ test('草帽这类帽子占着头，头饰先让一让，也就不算应景', ()
 });
 
 test('按标签问：换没换上雨天的、喜庆的（新鲜事用）', () => {
-  const s = onDay(2);
+  const s = onDay(12);
   assert.equal(G.Wear.wears(s, 'rain'), false);
   s.coins = 1e5;
   G.Wear.buy(s, 'straw');
