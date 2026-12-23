@@ -87,11 +87,11 @@
   /** 手艺几级（1–5）；老存档里的人都从学徒算起。 */
   const skill = R.skill = (r) => r.lv || 1;
   const rank = (r) => (r ? skill(r) - 1 : 0);
-  /** 再练一级要多少金币；练满了是 0。 */
-  R.trainCost = (r) => { const next = G.SKILLS[skill(r) + 1]; return next ? next.cost : 0; };
+  /** 再练一级要多少金币；练满了是 0。抽到名师，半价。 */
+  R.trainCost = (r, s) => { const next = G.SKILLS[skill(r) + 1]; return next ? Math.ceil(next.cost / (s && G.Cards.has(s, 'master') ? 2 : 1)) : 0; };
   /** 花钱练一级。钱不够、练满了返回 false。 */
   R.train = (s, id) => {
-    const r = s.residents.find((x) => x.id === id), cost = r ? R.trainCost(r) : 0;
+    const r = s.residents.find((x) => x.id === id), cost = r ? R.trainCost(r, s) : 0;
     if (!cost || s.coins < cost) return false;
     s.coins -= cost;
     r.lv = skill(r) + 1;
@@ -142,7 +142,7 @@
   const dueJob = (r) => r.shift || r.job;
 
   /** 这个岗位今天多少工钱（帮厨日减半）。 */
-  const wageOf = (s, job) => (G.card(s) === 'crew' ? Math.ceil(G.JOBS[job].wage / 2) : G.JOBS[job].wage);
+  const wageOf = (s, job) => (G.Cards.has(s, 'crew') ? Math.ceil(G.JOBS[job].wage / 2) : G.JOBS[job].wage);
   /** 今天日结要发的工资总额。 */
   R.wageBill = (s) => s.residents.reduce((n, r) => n + (dueJob(r) ? wageOf(s, dueJob(r)) : 0), 0);
 
@@ -512,7 +512,7 @@
     const r = n.res, a = n.actor;
     if (r.job) r.shift = r.job;
     a.speed = G.Actor.SPEED[r.job ? 'worker' : 'resident'];
-    if (r.job && G.card(s) === 'crew') a.speed *= CREW;
+    if (r.job && G.Cards.has(s, 'crew')) a.speed *= CREW;
     if (r.job === 'waiter' || r.job === 'page') a.speed *= 1 + WALK_SKILL * rank(r);
     a.boost = G.Glow.active() ? GLOW_WALK : 1;
 

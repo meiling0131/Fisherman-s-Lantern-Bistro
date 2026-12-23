@@ -170,11 +170,7 @@
       case 'calendar': open('plan'); break;
       case 'medals': open('plan'); break;
       case 'hopes': open('hopes'); break;
-      case 'lots':
-        if (G.Cards.offer(s).length) open('cards');
-        else if (G.card(s)) say(`今天抽的是「${G.CARDS[G.card(s)].name}」：${G.CARDS[G.card(s)].desc}`);
-        else say('一筒竹签。明天早上起，每天能抽一根');
-        break;
+      case 'lots': open('cards'); break;
       case 'table': {
         const note = G.Booking.today(s);
         if (G.Tale.mail(s)) open('letter');
@@ -210,7 +206,7 @@
     const [act, label] = s.clock >= EVENING ? ['bed', G.Tale.due(s) ? '他今晚就到' : '上床睡觉']
       : G.Tale.mail(s) ? ['table', '看看桌上的信']
       : !s.flags.hopes && G.Year.nth(s) >= 2 ? ['hopes', '看看墙上的灯']
-      : G.Cards.offer(s).length ? ['lots', '抽今天的签']
+      : s.lots > 0 && !G.Cards.live(s).length ? ['lots', '抽一支签']
       : G.Booking.offer(s).length ? ['table', '看看桌上的条子'] : ['door', '出门'];
     const o = thing(act);
     return { x: (o.x + o.w / 2) * TILE, y: o.y * TILE + 8, label, obj: o };

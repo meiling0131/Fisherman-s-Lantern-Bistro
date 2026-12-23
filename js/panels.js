@@ -1054,7 +1054,7 @@
   const SKILL = { fisher: '抓鱼快两成半', laborer: '干活快两成半', chef: '灶上熟得快一成', waiter: '走路快一成，老师傅一趟端两盘', page: '走路快一成' };
 
   function personRow(r, focus) {
-    const s = G.state, Rs = G.Residents, cost = Rs.trainCost(r);
+    const s = G.state, Rs = G.Residents, cost = Rs.trainCost(r, s);
     const job = r.job ? G.JOBS[r.job] : null;
     let jobs = `<button class="job${r.job ? '' : ' on'}" data-a="job" data-id="${r.id}" data-job="">歇着</button>`;
     for (const id of jobList(s)) {

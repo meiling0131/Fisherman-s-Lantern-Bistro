@@ -922,17 +922,16 @@ test('旧存档补齐经营数据和在排队的菜', () => {
   assert.deepEqual(s.daily.premium, {});
 });
 
-test('帮厨日：雇员快三成，工钱减半；第二天恢复', () => {
+test('帮厨：雇员快三成，工钱减半；过了日子恢复', () => {
   const s = start({ house1: 1 });
   G.Residents.assign(s, s.residents[0].id, 'waiter');
-  s.daily.plan = 'crew';
+  s.cards.on.crew = s.day;
   s.coins = 500;
   run(0.2);
   assert.ok(Math.abs(G.npcs[0].actor.speed - G.Actor.SPEED.worker * 1.3) < 1e-9);
   assert.equal(G.Residents.wageBill(s), Math.ceil(G.JOBS.waiter.wage / 2));
   assert.equal(G.Sim.sleep().wages, Math.ceil(G.JOBS.waiter.wage / 2));
   G.Sim.nextDay();
-  assert.equal(s.lastCard, 'crew');
   assert.equal(G.card(s), '');
   assert.equal(G.Residents.wageBill(s), G.JOBS.waiter.wage);
 });

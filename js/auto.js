@@ -117,7 +117,7 @@
   function work(s, id, hours, got) {
     const lv = s.buildings[id];
     if (!lv) return;
-    got[id] = (got[id] || 0) + def(id).rate[lv] * hours;
+    got[id] = (got[id] || 0) + def(id).rate[lv] * hours * G.Cards.haul(s);
     while (got[id] >= 1) {
       const it = A.count(s, id) < A.cap(s, id) ? choose(s, id) : '';
       if (!it) { got[id] = 0; return; }                    // 满着、歇着的时候不攒时间

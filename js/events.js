@@ -44,7 +44,7 @@
     if (card === 'run') list.unshift({ key: 'early', at: 7.2 });
     return list;
   }
-  const today = (s) => schedule(s.day, G.card(s), G.Year.run(s) || G.Fest.run(s));
+  const today = (s) => schedule(s.day, G.Cards.has(s, 'run') && 'run', G.Year.run(s) || G.Fest.run(s));
   E.runTimes = (day, card) => schedule(day, card).map((x) => x.at);
   /** 这一汛走河里还是海边。鱼宴快到了，就走主题鱼那一路。 */
   function route(s, key) {
@@ -65,7 +65,7 @@
   E.startRun = (kind) => {
     const s = G.state;
     const def = (kind === 'sea' ? SEA : RIVER)[G.tool(s).tier];
-    const total = RUN.count + (G.has(s, 'tide') ? RUN.more : 0) + (G.card(s) === 'run' ? RUN.more : 0);
+    const total = RUN.count + (G.has(s, 'tide') ? RUN.more : 0) + (G.Cards.has(s, 'run') ? RUN.more : 0);
     // 鱼宴快到了：这一汛六成是主题鱼
     const pool = Object.assign({}, def.pool), feast = G.Feast.run(s);
     if (feast && feast.kind === kind) {
@@ -254,7 +254,7 @@
   const TOUR = { at: [['noon', 11.6], ['dusk', 18]], size: 6, gap: 0.8, late: 2 };
 
   function updateTour(dt, s) {
-    if (G.card(s) === 'tour') {
+    if (G.Cards.has(s, 'tour')) {
       for (const [key, at] of TOUR.at) {
         if (s.clock < at || s.daily.fired[key]) continue;
         if (!G.Hours.admit(s) && s.clock < at + TOUR.late) continue;  // 还没开门、老板没回来，等一等

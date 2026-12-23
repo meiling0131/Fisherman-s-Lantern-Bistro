@@ -72,7 +72,7 @@
   R.arrivalRate = (s, clock) => {
     let base = 0;
     for (const [from, to, n] of G.CUSTOMER.rates) if (clock >= from && clock < to) base = n;
-    if (G.card(s) === 'night' && clock >= 17) base *= 1.7;
+    base *= G.Cards.crowd(s, clock);
     if (G.Feast.phase(s) === 'day') base *= G.Feast.CROWD;
     base *= G.Year.crowd(s) * G.Fest.crowd(s) * G.Flavor.crowd(s) * G.Bazaar.crowd(s, clock);
     return base * R.appeal(s) * G.Tale.crowd(s, clock) * (s.daily.weather === '晴天' ? 1.2 : 1) * G.fame(s) * (0.5 + s.rep / 100) * G.BUILDINGS.pier.crowd[s.buildings.pier];
@@ -99,7 +99,7 @@
     let r = G.random();
     for (const id of Object.keys(G.MOODS)) {
       const m = G.MOODS[id];
-      const p = id === 'critic' && G.card(s) === 'critic' ? 0.4 : s.stats.served >= m.from ? m.chance : 0;
+      const p = id === 'critic' && G.Cards.has(s, 'critic') ? 0.4 : s.stats.served >= m.from ? m.chance : 0;
       if (r < p) return id;
       r -= p;
     }
@@ -107,7 +107,7 @@
   };
 
   /** 客人的耐心：迎客茶、趴在店里的猫、大堂里的摆设都让人更愿意等。 */
-  const patienceOf = (s, base) => base * (G.has(s, 'tea') ? 1.3 : 1) * (s.cat.home ? 1.1 : 1) * G.Bazaar.patience(s);
+  const patienceOf = (s, base) => base * (G.has(s, 'tea') ? 1.3 : 1) * (G.Cards.has(s, 'calm') ? 1.4 : 1) * (s.cat.home ? 1.1 : 1) * G.Bazaar.patience(s);
   function setPatience(c, s, base) { c.patience = c.patienceMax = patienceOf(s, base); }
   const waitOf = (c) => (c.mood === 'rush' ? RUSH_WAIT : c.kind === 'resident' ? G.CUSTOMER.patienceResident : G.CUSTOMER.patienceTraveler);
 
@@ -125,12 +125,13 @@
     const recipe = G.RECIPES[c.order];
     const p = R.payment(s, c.order, frac);
     let k = !c.fine ? 1 : c.mood === 'critic' ? CRITIC : FINE;
-    if (c.special) k *= (G.has(s, 'wish') ? 3 : 2) + (G.card(s) === 'wish' ? 1 : 0);
+    if (c.special) k *= (G.has(s, 'wish') ? 3 : 2) + (G.Cards.has(s, 'wish') ? 1 : 0);
+    k *= G.Cards.pay(s, c);
     let tip = p.tip * (c.mood === 'rush' ? 3 : 1) + bonus;
     if (c.fresh) tip += Math.ceil(recipe.price * (G.has(s, 'fresh') ? 0.3 : 0.1));
     if (c.guest && c.guest.likes(recipe)) tip += 5;
     if (G.has(s, 'night') && s.clock >= 18) tip *= 2;
-    tip = Math.round(tip * G.Year.tip(s) * G.Fest.tip(s) * G.Bazaar.tip(s));      // 摆设、看戏多的是几成，收钱只收整的
+    tip = Math.round(tip * G.Year.tip(s) * G.Fest.tip(s) * G.Bazaar.tip(s) * G.Cards.tip(s));      // 摆设、看戏多的是几成，收钱只收整的
     const extra = c.town ? G.Flavor.extra(s, c.town, c.order, p.price) : 0;
     return { price: Math.round(p.price * k) * (G.Glow.active() ? 2 : 1), tip: tip + extra, extra };
   }
@@ -272,7 +273,7 @@
   /** 坐下以后：是不是慕名来的，点名要一道现做的。 */
   function tryWish(c, s) {
     if (c.kind !== 'traveler' || c.guest || c.mood || c.easy || c.ask || c.town || s.stats.served < WISH_FROM) return false;
-    const chance = WISH_CHANCE * (G.card(s) === 'wish' ? 2.5 : 1);
+    const chance = WISH_CHANCE * (G.Cards.has(s, 'wish') ? 2.5 : 1);
     if (s.flags.wished && !G.chance(chance)) return false;
     if (G.customers.filter((q) => q.special && q.state === 'wait').length >= (G.tableCount(s) >= 6 ? 2 : 1)) return false;
     const ids = R.wishable(s);

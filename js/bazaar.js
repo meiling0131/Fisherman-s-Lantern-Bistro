@@ -67,7 +67,9 @@
   Z.quota = (s) => RULES.quota * (Z.market(s) ? 2 : 1);
   /** 急收的还收几件。 */
   Z.wantLeft = (s, id) => (Z.wants(s).includes(id) ? Math.max(0, Z.quota(s) - (s.daily.bazaar.sold[id] || 0)) : 0);
-  Z.price = (s, id) => (Z.wantLeft(s, id) > 0 ? Z.hot(id) : Z.plain(id));
+  /** 不急收的时候给什么价：抽到鱼价涨，鱼一律按急收的价。 */
+  const calm = (s, id) => (isFish(id) && G.Cards.has(s, 'dear') ? Z.hot(id) : Z.plain(id));
+  Z.price = (s, id) => (Z.wantLeft(s, id) > 0 ? Z.hot(id) : calm(s, id));
   /** 能卖的东西：急收的在前，再按价钱排。 */
   Z.sellable = (s) => {
     const want = Z.wants(s);
@@ -78,7 +80,7 @@
   /** 卖 n 件能得几个金币：急收的那几件按急收价，剩下的按平价。 */
   Z.quote = (s, id, n) => {
     const k = Math.max(0, Math.min(Math.floor(n), Z.stock(s, id))), hot = Math.min(k, Z.wantLeft(s, id));
-    return hot * Z.hot(id) + (k - hot) * Z.plain(id);
+    return hot * Z.hot(id) + (k - hot) * calm(s, id);
   };
   /** 大集上卖货的钱：算营业收入，也记一笔当天的账。 */
   function earn(s, coins) { G.addCoins(s, coins, true); s.daily.bazaar.coins += coins; }

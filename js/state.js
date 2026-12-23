@@ -8,8 +8,7 @@
 
   /** 只管一天的经营数据：每天早上换新的。 */
   G.newDaily = (day) => ({
-    plan: '',                // 今天抽到的签（G.CARDS 的 id）
-    cards: [],               // 今早摆出来的三张签
+    plan: '', cards: [],     // 旧版每天抽一回的签：老存档当天抽的那一支还算数，见 cards.js
     weather: day === 1 ? '和风' : day % 2 ? '晴天' : '小雨',
     special: '', fresh: {}, premium: {}, sales: {},
     fired: {},               // 今天已经来过的事：鱼汛、馋猫、旅行团……（时间自己走也会变）
@@ -59,14 +58,14 @@
     cat: { fed: 0, home: false, love: 0, name: '' },      // 馋猫：喂过几次、住下了没有、亲密度、叫什么，见 cats.js
     cats: [],             // 收养的小猫：{ id, name, coat, temper, love, day }
     lots: 0,              // 手里有几支签，见 cards.js
-    cards: { bag: [], offer: [], on: {}, seen: {} },      // 抽签：洗牌袋、正摆着的三张、签 -> 管用到第几天、见过哪几种
+    cards: { bag: [], gone: [], offer: [], swap: 0, on: {}, left: {}, only: '', seen: {}, last: 1, wait: [] },      // 抽签，每一项是什么见 cards.js 开头
     terms: {},            // 二十四节气食单：菜 -> 第几天头一回做出来，见 terms.js
     taught: {},           // 教会了厨师的菜，见 craft.js
     gate: { free: 0 },    // 自动的东西按日子放开；free 是早先的存档，一律不拦，见 gates.js
     home: { own: {}, put: [], wall: '', floor: '' },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y }、墙纸、地板，见 decor.js
     wear: { own: {}, hat: '' },      // 头饰：有哪几样、戴着哪一样（衣裳在 bazaar 里），见 wear.js
     days: { seen: {}, pick: {}, bag: [] },      // 新鲜事：哪件 -> 1 做成了 | 2 没赶上，选过的话，委托的洗牌袋，见 days.js
-    lastCard: '',         // 昨天选的签，今天不再摆
+    lastCard: '',         // 旧版的，不用了；留着，没玩过的老存档才认得出来
     daily: G.newDaily(1),
     clock: G.DAY_START,
     coins: 30,
@@ -123,19 +122,17 @@
   };
   /** 有没有这张锦囊（G.PERKS 的 id）。 */
   G.has = (s, perk) => !!s.perks[perk];
-  /** 今天抽到的签（G.CARDS 的 id），没抽是空串。 */
-  G.card = (s) => s.daily.plan;
+  /** 眼下管着用的头一支签（G.CARDS 的 id），没有是空串。要问某一支管不管用，用 G.Cards.has。 */
+  G.card = (s) => (G.Cards.live(s)[0] || { id: '' }).id;
   G.fishCap = (s) => G.BUILDINGS.storage.cap[s.buildings.storage] + (G.has(s, 'basket') ? 10 : 0);
   G.tableCount = (s) => G.BUILDINGS.restaurant.tables[s.buildings.restaurant];
   G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant] + (G.has(s, 'menu') ? 0.08 : 0);
   /** 菜谱上的价钱；时令菜、节日菜、节气菜跟着灶台长。 */
   G.basePrice = (s, id) => { const r = G.RECIPES[id]; return r.price * (r.season || r.fest || r.term ? G.SEASONAL[s.buildings.stove] : 1); };
   G.menuPrice = (s, id) => {
-    const r = G.RECIPES[id], card = G.card(s);
-    const bonus = card === 'simple' && r.tier === 1 ? 0.25 : card === 'fine' && r.tier >= 3 ? 0.2 : 0;
-    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id)
+    const more = G.priceBonus(s) + G.Cards.markup(s, id) + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id)
       + Math.max(G.Year.markup(s, id) + G.Fest.markup(s), G.Terms.markup(s, id));      // 当季、许的愿和节气，取大的那边，不叠上去
-    return Math.round(G.basePrice(s, id) * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1));
+    return Math.round(G.basePrice(s, id) * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1) * G.Cards.times(s, id));
   };
   G.fame = (s) => G.BUILDINGS.restaurant.fame[s.buildings.restaurant];
   G.tool = (s) => G.TOOLS[s.buildings.workshop];
@@ -183,7 +180,7 @@
     s.stone -= c.stone || 0;
     return true;
   };
-  G.addRep = (s, delta) => { s.rep = G.clamp(s.rep + delta, 0, 100); };
+  G.addRep = (s, delta) => { s.rep = G.clamp(s.rep + delta * (delta > 0 && G.Cards.has(s, 'scent') ? 2 : 1), 0, 100); };
 
   // ---- 序列化 ----
   const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);

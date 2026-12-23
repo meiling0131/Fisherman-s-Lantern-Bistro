@@ -6,7 +6,7 @@
   const B = (G.Building = {});
   B.HITS = 3;                 // 一棵树（一块石头）敲几下，也是给几份材料
   /** 采一处能得几份：好斧头多 2 份，丰收日翻倍。 */
-  B.nodeYield = (s) => (B.HITS + (G.has(s, 'axe') ? 2 : 0)) * (G.card(s) === 'harvest' ? 2 : 1);
+  B.nodeYield = (s) => (B.HITS + (G.has(s, 'axe') ? 2 : 0)) * (G.Cards.has(s, 'harvest') ? 2 : 1);
 
   B.level = (s, id) => s.buildings[id] || 0;
 
@@ -14,7 +14,7 @@
   B.nextCost = (s, id) => {
     const def = G.buildingDef(id);
     const next = B.level(s, id) + 1;
-    return next > def.max ? null : def.levels[next];
+    return next > def.max ? null : G.Cards.cost(s, def.levels[next]);
   };
 
   B.houseCount = (s) => G.HOUSE_IDS.filter((id) => s.buildings[id] > 0).length;
@@ -61,6 +61,7 @@
     if (!B.canUpgrade(s, id).ok) return false;
     const cost = B.nextCost(s, id);
     G.spend(s, cost);
+    G.Cards.use(s, 'timber');
     s.construction = { id, toLevel: B.level(s, id) + 1, hoursLeft: cost.hours, hoursTotal: cost.hours };
     G.bus.emit('build:start', { id, toLevel: s.construction.toLevel, hours: cost.hours });
     return true;
@@ -148,8 +149,11 @@
     if (!LIMITED[item] && !term) return Infinity;
     return Math.max(0, (term ? G.Terms.limit(s, item) : B.shopLimit(s)) - (s.shop[item] || 0));
   };
-  /** 货郎今天的价钱：老主顾半价。 */
-  B.price = (s, item) => (G.has(s, 'bargain') ? Math.ceil(G.SHOP[item] / 2) : G.SHOP[item]);
+  /** 货郎今天的价钱：老主顾半价，抽到货郎让利再半价；两样都有，也不低于收货摊急收的价，省得倒买倒卖。 */
+  B.price = (s, item) => {
+    const k = (G.has(s, 'bargain') ? 2 : 1) * (G.Cards.has(s, 'sale') ? 2 : 1);
+    return Math.max(k > 2 ? G.Bazaar.hot(item) : 1, Math.ceil(G.SHOP[item] / k));
+  };
   /** 现在最多买得起、买得到几份。 */
   B.shopMax = (s, item) => (G.SHOP[item] ? Math.min(B.shopLeft(s, item), Math.floor(s.coins / B.price(s, item))) : 0);
 
@@ -171,7 +175,7 @@
   B.harvestGarden = (s) => {
     const lv = s.buildings.garden;
     if (!lv || !s.garden.ripe) return 0;
-    const amount = G.BUILDINGS.garden.yield[lv] * (G.card(s) === 'harvest' ? 2 : 1);
+    const amount = G.BUILDINGS.garden.yield[lv] * (G.Cards.has(s, 'harvest') ? 2 : 1);
     s.inv.veg = (s.inv.veg || 0) + amount;
     s.garden.ripe = false;
     s.stats.harvests++;

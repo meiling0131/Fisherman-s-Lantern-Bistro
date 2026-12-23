@@ -37,12 +37,12 @@
   C.maxCookable = (s, id) => afford(s, id, G.STOVE_QUEUE_MAX - C.pending(s));
 
   /** 亲手掌勺，一锅最多几份。 */
-  C.batch = (s) => G.WOK_BATCH[s.buildings.stove] + (G.has(s, 'ember') ? 2 : 0);
+  C.batch = (s) => G.WOK_BATCH[s.buildings.stove] + (G.has(s, 'ember') ? 2 : 0) + (G.Cards.has(s, 'blaze') ? 3 : 0);
   C.wokMax = (s, id) => afford(s, id, C.batch(s));
   /** 这一锅的判定有多宽松。 */
   C.wokOpts = (s) => ({
     easy: !s.stats.cookedTotal,
-    wide: 1 + (G.has(s, 'hands') ? 0.5 : 0) + (G.card(s) === 'steady' ? 0.5 : 0),
+    wide: 1 + (G.has(s, 'hands') ? 0.5 : 0) + (G.Cards.has(s, 'steady') ? 0.5 : 0),
   });
 
   /** 从 k 份里算出几份用的是当天的鲜鱼。 */
@@ -62,7 +62,8 @@
     if (k <= 0) return null;
     const fresh = freshOf(s, id, sets) * G.serves(id);
     G.takeItems(s, G.RECIPES[id].needs, sets);
-    const extra = (G.has(s, 'double') && G.chance(0.3) ? 1 : 0) + G.Craft.extra(s, id) * G.serves(id);
+    if (G.Cards.use(s, 'divine')) grade = 2;
+    const extra = (G.has(s, 'double') && G.chance(0.3) ? 1 : 0) + (G.Craft.extra(s, id) + (G.Cards.has(s, 'more') ? 1 : 0)) * G.serves(id);
     addTo(s.dishes, id, k + extra);
     addTo(s.daily.premium, id, fresh);
     s.stats.cookedTotal += k;
@@ -85,7 +86,7 @@
     for (let i = 0; i < def.slots && st.queue.length; i++) {
       if (st.slots[i]) continue;
       const id = st.queue.shift();
-      st.slots[i] = { id, freshDay: st.freshDays.shift(), t: 0, dur: G.RECIPES[id].time / (def.speed * (G.has(s, 'ember') ? 1.25 : 1)) };
+      st.slots[i] = { id, freshDay: st.freshDays.shift(), t: 0, dur: G.RECIPES[id].time / (def.speed * (G.has(s, 'ember') ? 1.25 : 1) * (G.Cards.has(s, 'blaze') ? 1.5 : 1)) };
     }
   }
 

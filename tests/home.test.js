@@ -166,25 +166,15 @@ test('每样东西点了都有回应', () => {
   }
 });
 
-test('签筒：第 1 天还没有签；第 2 天起抽一根；抽过了说抽的是什么', () => {
-  start();
-  wake();
-  const log = record('ui:open', 'toast');
-  G.Sim.visit(thing('lots'));
-  assert.ok(run(10, () => log.length > 0));
-  assert.deepEqual([log[0].evt, /明天/.test(log[0].p.text)], ['toast', true]);
-
-  const s = start({ day: 2 });
-  wake();
-  const log2 = record('ui:open', 'toast');
-  G.Sim.visit(thing('lots'));
-  run(10, () => log2.length > 0);
-  assert.equal(log2[0].p.panel, 'cards');
-  G.Cards.choose(s, G.Cards.offer(s)[0]);
-  G.Sim.visit(thing('lots'));
-  run(10, () => log2.length > 1);
-  assert.equal(log2[1].evt, 'toast');
-  assert.ok(log2[1].p.text.includes(G.CARDS[s.daily.plan].name));
+test('签筒：点开就是抽签的面板，手里没有签也看得到册子', () => {
+  for (const day of [1, 5]) {
+    start({ day });
+    wake();
+    const log = record('ui:open');
+    G.Sim.visit(thing('lots'));
+    assert.ok(run(10, () => log.length > 0));
+    assert.equal(log[0].p.panel, 'cards');
+  }
 });
 
 test('猫窝：猫住下以前空着，住下以后能摸', () => {
@@ -229,8 +219,9 @@ test('第 1 天早上：先看桌上的信，看过了出门', () => {
   assert.deepEqual([log[1].p.panel, log[1].p.i], ['letter', 0], '读过的还能再看');
 });
 
-test('第 2 天早上：先看墙上的灯，再抽签，再出门', () => {
+test('早上：先看墙上的灯，手里有签再抽一支，再出门；还有签管着用就不催', () => {
   const s = start({ day: 2 });
+  s.lots = 2;
   Object.assign(s.tale, { from: 1, read: 1 });
   wake();
   assert.equal(G.Sim.guide().obj, thing('hopes'));
@@ -241,6 +232,7 @@ test('第 2 天早上：先看墙上的灯，再抽签，再出门', () => {
   s.flags.hopes = true;
   assert.equal(G.Sim.guide().obj, thing('lots'));
   G.Cards.choose(s, G.Cards.offer(s)[0]);
+  assert.equal(s.lots, 1);
   if (G.Sim.guide().obj === thing('table')) return;            // 桌上还有条子要看，见 booking.test.js
   assert.equal(G.Sim.guide().obj, thing('door'));
 });

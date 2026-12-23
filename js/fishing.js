@@ -38,7 +38,7 @@
   /** 新来的鱼有多大机会是大个头。 */
   F.bigChance = (s) => {
     if (s.day === 1 && s.clock < BIG_FROM) return 0;
-    return BIG_CHANCE * (G.has(s, 'bigfish') ? 2 : 1) * (G.card(s) === 'giant' ? 3 : 1);
+    return BIG_CHANCE * (G.has(s, 'bigfish') ? 2 : 1) * (G.Cards.has(s, 'giant') ? 3 : 1);
   };
   /** 这条鱼多长（厘米）。 */
   F.sizeOf = (f) => Math.max(1, Math.round(f.def.cm * f.k));
@@ -86,7 +86,7 @@
       const d = G.FISH[sp];
       let n = clock >= d.from && clock < d.to ? d.count : 0;
       if (n && state.daily.weather === '小雨' && d.zones.includes('river_shallow')) n += 2;
-      if (G.card(state) === 'tide' && d.zones.includes('beach')) n *= 2;
+      if (G.Cards.has(state, 'tide') && d.zones.includes('beach')) n *= 2;
       if (d.daily && !state.flags[sp]) n = 0;
       if (G.Year.fish(state) === sp) n = Math.round(n * G.Year.MORE);
       out[sp] = G.Feast.wants(state, sp) ? n * G.Feast.TIMES : n;

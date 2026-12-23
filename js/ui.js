@@ -396,7 +396,7 @@
       : G.Boat.list(s).some((o, i) => G.Boat.ready(s, i)) ? ['boat', '货船要的货齐了 · 去交货']
       : G.Boat.here(s) && !s.flags.boat ? ['boat', '收鱼的货船来了 · 去看看']
       : G.Craft.pending(s) ? ['forte', `${G.RECIPES[G.Craft.pending(s)].name}练到拿手了 · 选条路子`]
-      : G.Cards.offer(s).length ? ['cards', '今天还没抽签 · 抽一根']
+      : s.lots > 0 && !G.Cards.live(s).length ? ['cards', `手里有 ${s.lots} 支签 · 抽一支`]
       : G.Fest.today(s) && !G.Fest.played(s) ? ['fair', `${G.FESTS[G.Fest.today(s)].name}到了 · 去${G.FESTS[G.Fest.today(s)].play}`]
       : G.Perks.pending(s) ? ['perk', '有锦囊可抽 · 三选一']
       : martNews(s) ? ['mart', martNews(s).say]
@@ -570,7 +570,6 @@
     /** 这次打开游戏以来头一回，说 long；之后说 short（没有就不说）。 */
     const tell = (key, long, short, kind) => { const text = told[key] ? short : long; told[key] = 1; if (text) U.toast(text, kind); };
     on('perk:chosen', (e) => U.toast(`得到锦囊「${G.PERKS[e.id].name}」：${G.PERKS[e.id].desc}`, 'good'));
-    on('card:chosen', (e) => U.toast(`今天是「${G.CARDS[e.id].name}」：${G.CARDS[e.id].desc}`, 'good'));
     on('run:start', (e) => { U.toast(e.kind === 'sea' ? '海边来鱼汛了！快去抓' : '河里来鱼汛了！快去抓', 'good'); sync(); });
     on('run:end', (e) => U.toast(e.caught ? `鱼汛过去了，抓到 ${e.caught} 条${e.best > 1 ? `，最多连抓 ${e.best} 条` : ''}` : '鱼汛过去了，下回早点去', e.caught ? 'good' : ''));
     on('glow:full', () => { tell('glow', '灯笼攒满了！点它一下，菜价翻倍，客人涌进来', '灯笼满了，挑个好时候点亮', 'good'); sync(); });
