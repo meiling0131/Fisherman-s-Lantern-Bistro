@@ -2,6 +2,8 @@
 // 可选的 Chrome 触摸回归测试。运行前在仓库根目录 npm install --no-save playwright-core
 // 分成互不相干的几段，各开一个页面同时跑。只跑某一段：node tests/touch.cjs 馋猫
 const assert = require('node:assert/strict');
+const { createServer } = require('node:http');
+const { readFileSync } = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { resolve } = require('node:path');
 const { chromium } = require('playwright-core');
@@ -491,6 +493,127 @@ async function slowFont({ p }) {
   await held.fulfill({ contentType: 'text/css', body: '@font-face { font-family: "ZCOOL KuaiLe"; src: local("Arial"); }' });
   await q.waitForFunction(() => [...document.fonts].some((f) => f.family.includes('ZCOOL KuaiLe')), null, { timeout: 5000 });
   await q.close();
+}
+
+/**
+ * 一个会出错的网站。fate(文件, 第几回要它) 说这一回怎么样：
+ * 0 照常给，数字是出错的状态码，'cut' 给一半就断，'junk' 给的是别的东西，'boom' 一跑就错，'hold' 先压着，等 release(文件, 这时怎么样)。
+ * 每个脚本跑到底了，就在页面的 ran 里记一笔。返回 { url, asked 每个文件被要过几回, release, close }。
+ */
+async function flaky(fate) {
+  const asked = {}, held = {};
+  const TYPE = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png' };
+  const server = createServer((q, r) => {
+    const file = new URL(q.url, 'http://x').pathname.slice(1) || 'index.html', kind = file.split('.').pop();
+    asked[file] = (asked[file] || 0) + 1;
+    const type = { 'content-type': TYPE[kind], 'cache-control': 'max-age=600' };      // 和 GitHub Pages 一样，存十分钟
+    const give = (body) => { r.writeHead(200, type); r.end(body); };
+    const real = () => give(kind === 'js' ? readFileSync(resolve(__dirname, '..', file), 'utf8') + `\n(globalThis.ran = globalThis.ran || []).push('${file}');` : readFileSync(resolve(__dirname, '..', file)));
+    const answer = (how) => {
+      if (how === 'hold') held[file] = answer;
+      else if (how === 'cut') { r.writeHead(200, { ...type, 'content-length': 99999 }); r.write('(function (G) {'); setTimeout(() => r.destroy(), 30); }
+      else if (how === 'junk') give('<!DOCTYPE html><title>请先登录</title>');
+      else if (how === 'boom') give("(function (G) { throw new TypeError('这里坏了'); })(globalThis.G = globalThis.G || {});");
+      else if (how || !TYPE[kind]) { r.writeHead(how || 404); r.end(); }
+      else real();
+    };
+    answer(fate(file, asked[file]));
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  server.unref();                                 // 中途查出错来，别让它拖着不退
+  return { url: `http://127.0.0.1:${server.address().port}/`, asked, release: (file, how) => { const go = held[file]; delete held[file]; go(how); }, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
+/** 有文件没下载下来：自己补，每个脚本只跑一遍；补不回来就写明是哪个、为什么，点一下接着补；慢也说一声。 */
+async function missing({ p }) {
+  const browser = p.context().browser();
+  const LIST = [...readFileSync(resolve(__dirname, '../index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  const visit = async (fate, plugin) => {
+    const site = await flaky(fate), q = await browser.newPage(PHONE), box = q.locator('#boot');      // 不拦字体：一拦，浏览器就不存文件了，和真的不一样
+    await q.clock.install();                      // 等重试、等「太慢了」都拨快着走
+    if (plugin) await q.addInitScript((src) => {
+      new MutationObserver((_, me) => { if (document.head) { me.disconnect(); document.head.append(Object.assign(document.createElement('script'), { src })); } }).observe(document, { childList: true, subtree: true });
+    }, plugin);
+    await q.goto(site.url, { waitUntil: 'commit' });
+    const until = async (what, ok) => {
+      for (let i = 0; i < 80; i++) { if (await ok()) return; await q.clock.runFor(250); await q.waitForTimeout(25); }
+      assert.fail(`没等到：${what}。页面上写着「${await q.evaluate(() => document.documentElement.innerText)}」`);
+    };
+    /** 提示上有这几个词。要不要有按钮：补不回来了才有。 */
+    const says = (button, ...words) => until(`写明「${words.join('」「')}」`, async () => {
+      if (!await box.count()) return false;
+      const text = await box.innerText();
+      return words.every((w) => text.includes(w)) && !!await box.locator('button').isVisible() === button;
+    });
+    /** 好好地开了局：标题在，提示收了，样式在，画面铺满，每个脚本照着先后跑过一遍、也只跑一遍。 */
+    const opened = async (when) => {
+      await until(`${when}，出标题`, () => q.locator('[data-a=start]').isVisible());
+      await until(`${when}，提示收起来`, async () => !await box.count());
+      assert.deepEqual(await q.evaluate(() => ran), LIST, `${when}，脚本没有照着先后各跑一遍`);
+      const look = await q.evaluate(() => { const w = document.querySelector('#world').getBoundingClientRect(); return { hud: getComputedStyle(document.querySelector('#hud')).position, wide: w.width >= innerWidth, tall: w.height >= innerHeight }; });
+      assert.deepEqual(look, { hud: 'absolute', wide: true, tall: true }, `${when}，样子不对`);
+      await q.locator('[data-a=start]').tap();
+      assert.equal(await q.evaluate(() => G.Scenes.on()), true, `${when}，点开始没反应`);
+    };
+    return { q, box, until, says, opened, site, close: async () => { await q.close(); site.close(); } };
+  };
+
+  let v = await visit(() => 0, 'http://127.0.0.1:9/js/inject.js');      // 浏览器插件塞进来的脚本断了，不关游戏的事
+  await v.opened('一切正常');
+  assert.deepEqual(Object.entries(v.site.asked).filter(([, n]) => n !== 1), [], '好好的时候，每个文件只要一回');
+  await v.close();
+
+  v = await visit((f, n) => (f === 'js/fishing.js' && n < 4 ? [503, 'cut', 'junk'][n - 1] : f === 'css/ui.css' && n < 3 ? [503, 'junk'][n - 1] : f === 'js/main.js' && n < 2 ? 503 : 0));
+  await v.opened('中间、最后一个脚本和样式都断过');
+  assert.equal(v.site.asked['js/fishing.js'], 4);
+  await v.close();
+
+  v = await visit((f, n) => (f === 'js/core.js' && n < 2 ? 'junk' : 0));
+  await v.opened('头一个脚本给错了，还被浏览器存了下来');
+  assert.deepEqual(Object.entries(v.site.asked).filter(([, n]) => n !== 1), [['js/core.js', 2]], '只该重新下载断了的那个');
+  await v.close();
+
+  let bad = 503;
+  const broken = (f) => (f === 'js/fishing.js' ? bad : 0);
+  v = await visit(broken);
+  await v.says(true, 'js/fishing.js', '下载不下来', '进度');
+  const fits = await v.box.evaluate((e) => { const r = e.firstElementChild.getBoundingClientRect(), b = e.querySelector('button').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && b.height >= 44; });
+  assert.ok(fits, '提示要整个在屏幕里，按钮够手指按');
+  assert.equal(await v.q.locator('[data-a=start]').count(), 0, '文件没齐，不该开局');
+  await v.q.context().setOffline(true);
+  await v.box.locator('button').tap();
+  await v.says(true, '没连上网');
+  bad = 0;
+  await v.q.context().setOffline(false);          // 网一回来就自己接着补，不用点
+  await v.opened('连上网以后');
+  await v.close();
+
+  bad = 'junk';
+  v = await visit(broken);
+  await v.says(true, 'js/fishing.js', '读不懂');
+  bad = 0;
+  await v.box.locator('button').tap();
+  await v.opened('点一下接着补');
+  await v.close();
+
+  v = await visit((f) => (/^(css\/ui\.css|js\/fishing\.js)$/.test(f) ? 'hold' : 0));
+  for (const f of ['css/ui.css', 'js/fishing.js']) {
+    await v.says(false, '还在下载', f);
+    v.site.release(f);
+  }
+  await v.opened('慢慢下完了');
+  await v.close();
+
+  v = await visit((f, n) => (f === 'css/ui.css' && n < 2 ? 'hold' : 0));      // 样式最后才断：脚本早下好了，一口气跑完，断了的消息反而在后头
+  await v.until('脚本都下好了', () => Object.keys(v.site.asked).length > LIST.length);
+  await v.q.waitForTimeout(300);
+  v.site.release('css/ui.css', 503);
+  await v.opened('样式最后才断');
+  await v.close();
+
+  v = await visit((f) => (f === 'js/works.js' ? 'boom' : 0));
+  await v.says(false, '没能打开', '这里坏了');
+  await v.close();
 }
 
 /** 只打开看一眼、没点开始就切走：不存档。不然没玩过的人下次来也会看到「继续游戏」。 */
@@ -1109,7 +1232,7 @@ async function evening({ p }) {
 
 firstOrder.indoors = true;
 tale.opening = true;
-const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '标题页不存档': peek, '老存档换新版': whatsNew, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '歇业去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
+const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '标题页不存档': peek, '老存档换新版': whatsNew, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '歇业去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome' });

@@ -20,6 +20,151 @@
     document.head.appendChild(font);
   })();
 </script>
+<script>
+  // 有文件没下载下来就自己补：从断的那个起，隔一会儿重新下载；补不回来，就写明是哪个、为什么。
+  // 它自己不能是单独的文件，要赶在头一个文件前面，写法也要老浏览器读得懂。一个都没断的时候，它什么也不做。
+  (function () {
+    var doc = document, win = window, CSS = 'css/ui.css';
+    var WAIT = [500, 1500, 3000, 5000];       // 每次重试之前等多久（毫秒）
+    var SLOW = 3000;                           // 等了这么久还没开局，就说一声
+    var todo = [], left = Infinity;            // 还没跑的脚本，照先后排；这一轮还差几个没回音（头一轮是网页自己的标签，不数，念完为止）
+    var got = 0, tries = 0, last = '';         // 跑了几个；眼下缺哪个、重试过几次
+    var STOP = {}, kept, cut = false;          // 断了一个，后面的都靠它，先拦着
+    var mending = false, over = false, full = false, since = Date.now();
+    var unread = '', junk = false, oops = '', box, clock;      // 哪个文件读不懂；这一轮是不是因为读不懂；别的错
+    var home = doc.createElement('a');
+    home.href = 'js/';
+
+    /** 自己的文件叫什么。别人的（像浏览器插件塞进来的）不归这里管，回空的。 */
+    function name(url) { return url === CSS ? CSS : (url || '').indexOf(home.href) === 0 ? 'js/' + url.slice(home.href.length).split('?')[0] : ''; }
+    /** 样式真的用上了没有。不靠消息：Safari 里样式断了，消息比脚本跑完还晚。 */
+    function styled() { return !!win.getComputedStyle(doc.documentElement).getPropertyValue('--paper'); }
+    /** 眼下缺的是哪个：先要样式，再要排头的脚本。 */
+    function need() { return styled() ? todo[0] : CSS; }
+
+    /** 每个脚本头一件事都是读 globalThis.G：拦着的时候一读就停，等于没跑。 */
+    function shut(url) {
+      cut = mending = true;
+      kept = win.G;
+      Object.defineProperty(win, 'G', { configurable: true, get: function () { throw STOP; } });
+      say('有个文件没下载下来', '这就重新下载。', name(url));
+    }
+    function reopen() { cut = false; delete win.G; if (kept) win.G = kept; }
+
+    /** 一个脚本跑完了，或者没下载下来。 */
+    function note(e) {
+      var el = e.target, url = el.from || el.src;
+      if (el.tagName !== 'SCRIPT' || !name(url)) return;
+      if (cut) todo.push(url);
+      else if (e.type === 'error' || el.src === unread) { junk = e.type === 'load'; todo.push(url); shut(url); }
+      else if (!got++ && !styled()) shut(CSS);
+      if (!--left) settle();
+    }
+    /** 脚本里头出的错：是我拦下的就不声张；读不懂的，等于没下载下来。 */
+    function trouble(e) {
+      if (e.error === STOP) e.preventDefault();
+      else if (e.error && e.error.name === 'SyntaxError') unread = e.filename;
+      else oops = oops || e.message + '（' + (name(e.filename) || '网页') + ' 第 ' + e.lineno + ' 行）';
+    }
+    /** 一轮下来，都到齐了就等开局；没到齐，歇一会儿再要。 */
+    function settle() {
+      if (cut) reopen();
+      var url = need();
+      if (!url) { full = true; mending = false; since = Date.now(); return; }
+      if (url !== last) { last = url; tries = 0; }      // 前一个补上了，又缺一个：重新数起
+      if (navigator.onLine === false || tries === WAIT.length) return giveUp(name(url));
+      retry(WAIT[tries]);
+    }
+    function retry(wait) {
+      say('有个文件没下载下来', '正在重试，第 ' + ++tries + ' 次。', name(last));
+      setTimeout(step, wait);
+    }
+    function step() {
+      var files = todo, css;
+      junk = false;
+      oops = '';
+      if (!styled()) {
+        css = doc.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = fresh(CSS);
+        css.onload = css.onerror = function (e) {
+          if (styled()) { tries = 0; step(); } else { junk = e.type === 'load'; settle(); }
+        };
+        doc.head.appendChild(css);
+        return;
+      }
+      todo = [];
+      left = files.length;
+      files.forEach(function (url, i) {
+        var el = doc.createElement('script');
+        el.async = false;                      // 一起下载，照先后跑
+        el.from = url;
+        el.src = i ? url : fresh(url);
+        doc.body.appendChild(el);
+      });
+    }
+    /** 第一、三次重试换个全新的网址，免得老拿到浏览器存坏了的那一份；第二、四次用原来的。 */
+    function fresh(url) { return tries % 2 ? url + (url.indexOf('?') < 0 ? '?' : '&') + 'r=' + Date.now() : url; }
+    function giveUp(file) {
+      over = true;
+      if (navigator.onLine === false) say('没连上网', '还差几个文件，连上网就接着下载。\n玩过的进度不会丢。', '还差 ' + file, true);
+      else if (junk) say('有个文件读不懂', '多半是浏览器太旧，更新一下系统再试。\n玩过的进度不会丢。', file, true);
+      else say('有个文件一直下载不下来', '多半是网络不稳，或者网站正在更新。\n过一会儿再试，玩过的进度不会丢。', file, true);
+    }
+    function again() {
+      if (!over) return;
+      over = false;
+      tries = 0;
+      retry(0);
+    }
+
+    /** 隔一会儿看一眼走到哪了：开了局就收摊；老不开局，说一声在等什么。 */
+    function look() {
+      var hud = doc.getElementById('hud'), i = doc.scripts.length, wait = '';
+      if (full && hud.firstElementChild) return finish();
+      if (mending || Date.now() - since < SLOW) return;      // 正在补的话，话已经说过了
+      if (full) say('游戏没能打开', '先刷新一下页面。还是不行的话，\n多半是浏览器太旧，要更新一下系统。', oops);
+      else {
+        while (!wait && i--) wait = name(doc.scripts[i].src);      // 网页念到哪个脚本，就是在等哪个
+        say('网络有点慢，还在下载', (got ? '已经好了 ' + got + ' 个文件。\n' : '') + '一直停在这里的话，刷新一下页面。', '正在等 ' + (styled() ? wait : CSS));
+      }
+    }
+    function finish() {
+      clearInterval(clock);
+      doc.removeEventListener('load', note, true);
+      doc.removeEventListener('error', note, true);
+      win.removeEventListener('error', trouble);
+      win.removeEventListener('online', again);
+      if (box) box.parentNode.removeChild(box);
+    }
+
+    /** 盖在最上面的一张纸条。样式也可能没到，所以样子都写在这里。 */
+    function say(title, text, file, button) {
+      var words = [title, text, file], card, i;
+      if (!box) {
+        box = doc.createElement('div');
+        box.id = 'boot';
+        box.setAttribute('role', 'status');
+        box.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:99;display:flex;align-items:center;justify-content:center;padding:16px;background:#2b2233;-webkit-user-select:none;user-select:none';
+        box.innerHTML = '<div style="box-sizing:border-box;width:100%;max-width:340px;padding:18px 18px 20px;background:#f7e9c4;color:#4a2f27;border:3px solid #5a3520;border-radius:12px;text-align:center;white-space:pre-line;text-wrap:balance;font:16px/1.6 -apple-system,BlinkMacSystemFont,\'PingFang SC\',\'Hiragino Sans GB\',\'Microsoft YaHei\',sans-serif">'
+          + '<b style="font-size:19px;color:#5a3520"></b><div style="margin-top:6px"></div><div style="margin-top:8px;font-size:13px;color:#8a6a55;overflow-wrap:anywhere"></div>'
+          + '<button style="display:none;width:100%;min-height:48px;margin-top:14px;font:inherit;font-size:18px;color:#fff8e8;background:#c8553d;border:2px solid #5a3520;border-radius:7px;box-shadow:0 3px 0 #7a2f22;touch-action:manipulation;cursor:pointer">再试一次</button></div>';
+        box.querySelector('button').onclick = again;
+        doc.documentElement.appendChild(box);
+      }
+      card = box.firstChild.children;
+      for (i = 0; i < 3; i++) if (card[i].textContent !== words[i]) card[i].textContent = words[i];
+      card[3].style.display = button ? 'block' : 'none';
+    }
+
+    doc.addEventListener('load', note, true);
+    doc.addEventListener('error', note, true);
+    win.addEventListener('error', trouble);
+    win.addEventListener('online', again);
+    doc.addEventListener('DOMContentLoaded', settle);
+    clock = setInterval(look, 250);
+  })();
+</script>
 <link rel="stylesheet" href="css/ui.css">
 </head>
 <body>
