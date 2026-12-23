@@ -1167,8 +1167,9 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 .sea-say {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(256px + var(--safe-b)); z-index: 1;
   display: flex; align-items: center; gap: 8px; width: max-content; max-width: min(calc(100% - 24px), 460px); padding: 6px 14px 7px 8px; pointer-events: none !important;
-  background: var(--paper); color: var(--ink); border: 2px solid var(--wood-dark); border-radius: 9px; box-shadow: 0 3px 0 rgba(18, 14, 30, 0.5), inset 0 0 0 1px #fff6dc; animation: toast-in 0.2s ease-out;
+  background: var(--paper); color: var(--ink); border: 2px solid var(--wood-dark); border-radius: 9px; box-shadow: 0 3px 0 rgba(18, 14, 30, 0.5), inset 0 0 0 1px #fff6dc; animation: say-in 0.2s ease-out;
 }
+@keyframes say-in { from { opacity: 0; transform: translate(-50%, 8px); } }      /* 居中靠 transform，toast-in 会把它甩到右边去 */
 .sea-say.off { visibility: hidden; }
 .sea-say p { margin: 0; font-size: 15px; line-height: 1.35; }
 .sea-say b { display: block; font: normal 14px/1.2 var(--font-display); color: var(--lantern); }
