@@ -5,7 +5,7 @@
 
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, X = G.Extras, I = G.Icons;
   const A = (G.SeaArt = {});
-  const { lit, dim } = C;
+  const { lit, dim } = C, TILE = G.TILE;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', LINE = PAL.line, GOLD = '#ffd65a';
   const cache = {};
   const memo = (k, fn) => cache[k] || (cache[k] = fn());
@@ -167,11 +167,12 @@
   /**
    * 斜着往下看一个立体的东西：u 往船头，v 往右舷，z 往上。同一个像素上留离眼睛近的（靠南的、高的）。
    * emit(dot, man) 里用 dot(u, v, z, 颜色) 堆出船来（后面再给个 1 是细绳子，外头不描边）；man(u, v, z, 画布) 让一个人立在那儿。人自己带着描边，别处描一圈。
+   * front(u, v, z) 说哪些是靠眼前的（近处的船帮）：单另剪一张放在画布的 front 上，剧情画里先画船、再画人、最后盖上它。
    */
-  function solid(w, h, ox, oy, ang, emit) {
+  function solid(w, h, ox, oy, ang, emit, front) {
     const cos = Math.cos(ang), sin = Math.sin(ang), near = new Float32Array(w * h).fill(-1e9), col = new Array(w * h), own = new Uint8Array(w * h);
     const set = (x, y, deep, c, k) => { const i = y * w + x; if (x < 0 || y < 0 || x >= w || y >= h || deep < near[i]) return; near[i] = deep; col[i] = c; own[i] = k; };
-    const dot = (u, v, z, c, thin) => { const y = u * sin + v * cos; set(Math.round(ox + u * cos - v * sin), Math.round(oy + y - z), y + z, c, thin || 0); };
+    const dot = (u, v, z, c, thin) => { const y = u * sin + v * cos; set(Math.round(ox + u * cos - v * sin), Math.round(oy + y - z), y + z, c, (thin || 0) + (front && front(u, v, z) ? 2 : 0)); };
     const man = (u, v, z, src, up) => {
       const d = src.getContext('2d').getImageData(0, 0, src.width, src.height).data, x0 = Math.round(ox + u * cos - v * sin) - (src.width >> 1), y = u * sin + v * cos, foot = up == null ? 2 : up;
       for (let j = 0; j < src.height; j++) for (let i = 0; i < src.width; i++) {
@@ -180,12 +181,13 @@
       }
     };
     emit(dot, man, { cos, sin });
-    const rgb = {}, line = C.hex2rgb(LINE), body = (x, y) => x >= 0 && y >= 0 && x < w && y < h && col[y * w + x] && !own[y * w + x];
-    return Px.gen(w, h, (x, y) => {
+    const rgb = {}, line = C.hex2rgb(LINE), of = (c) => rgb[c] || (rgb[c] = C.hex2rgb(c)), at = (x, y) => (x >= 0 && y >= 0 && x < w && y < h && col[y * w + x] ? own[y * w + x] : 1), body = (x, y) => !(at(x, y) & 1);
+    const out = Px.gen(w, h, (x, y) => {
       const c = col[y * w + x];
-      if (c) return rgb[c] || (rgb[c] = C.hex2rgb(c));
-      return body(x - 1, y) || body(x + 1, y) || body(x, y - 1) || body(x, y + 1) ? line : null;
+      return c ? of(c) : body(x - 1, y) || body(x + 1, y) || body(x, y - 1) || body(x, y + 1) ? line : null;
     });
+    if (front) out.front = Px.gen(w, h, (x, y) => (col[y * w + x] ? (own[y * w + x] & 2 ? of(col[y * w + x]) : null) : at(x, y - 1) === 2 || at(x - 1, y) === 2 || at(x + 1, y) === 2 ? line : null));
+    return out;
   }
   /** 从 a 到 b 每隔 step 一下。 */
   const span = (a, b, step, fn) => { const n = Math.max(1, Math.round((b - a) / step)); for (let i = 0; i <= n; i++) fn(a + (b - a) * i / n, i / n); };
@@ -253,12 +255,12 @@
   A.HEADINGS = 16;
   const BOX = 92, OX = 46, OY = 58;                                      // 船的画布多大、船心在哪
   /**
-   * 她的船。o = { lv 船坞几级, ang 朝向, step 划桨 0–3（不划是 -1）, her 她的样子, mate 同船的人的样子, food 舱里看得见几只食盒 0–3 }
+   * 她的船。o = { lv 船坞几级, ang 朝向, step 划桨 0–3（不划是 -1）, her 她的样子, mate 同船的人的样子, food 舱里看得见几只食盒 0–3, furl 帆收着, front 近处的船帮单剪一张（剧情画用） }
    * 返回 { c, ax, ay 船心, lamp 船灯在画布哪儿, fire 炉子在哪儿 }
    */
   A.boat = (o) => {
     const n = A.HEADINGS, i = ((Math.round(o.ang / (Math.PI * 2 / n)) % n) + n) % n;
-    const key = ['boat', o.lv, i, o.step, o.food || 0, o.her ? JSON.stringify(o.her) : '', o.mate ? JSON.stringify(o.mate) : ''].join(':');
+    const key = ['boat', o.lv, i, o.step, o.food || 0, (o.furl ? 1 : 0) + (o.front ? 2 : 0), o.her ? JSON.stringify(o.her) : '', o.mate ? JSON.stringify(o.mate) : ''].join(':');
     return memo(key, () => {
       const ang = i * Math.PI * 2 / n, lv = o.lv, q = RIG[lv], face = facing(ang);
       const at = (u, v, z) => ({ x: Math.round(OX + u * Math.cos(ang) - v * Math.sin(ang)), y: Math.round(OY + u * Math.sin(ang) + v * Math.cos(ang) - z) });
@@ -278,7 +280,7 @@
           pole(dot, [m, 0, 1], [m, 0, peak + 1.5], WOODD, 1);
           const cu = -Math.cos(tilt), cv = side * Math.sin(tilt), face2 = (cu * f.sin + cv * f.cos) > 0;
           span(0, 1, 0.012, (a) => {
-            const reach = len * a, up = boom + (peak - boom) * (1 - a), belly = Math.sin(a * Math.PI) * 2.2 * side;
+            const reach = len * a, up = o.furl ? boom + 3.4 - Math.abs(Math.sin(a * 16)) : boom + (peak - boom) * (1 - a), belly = Math.sin(a * Math.PI) * 2.2 * side;
             span(boom - 1, up, 0.45, (z) => { const u = m + cu * reach, v = cv * reach + belly * Math.sin((z - boom) / (peak - boom) * Math.PI); dot(u, v, z, z > up - 1.3 ? '#d8b878' : z < boom ? WOOD : a > 0.92 || Math.floor((z - boom) / 5) % 2 === 0 && (z - boom) % 5 < 0.6 ? '#e2cf9e' : lv >= 5 && z > boom + 3 && z < boom + 8 ? '#d8503e' : face2 ? '#fffaf0' : '#f2e4c4'); });
           });
           span(0, 5, 0.4, (k) => dot(m + cu * k, cv * k, peak + 1.4 - Math.abs(Math.sin(k)) * 0.8, '#e2483a'));      // 桅顶一面小旗
@@ -302,7 +304,7 @@
         }
         if (o.mate) man(lv >= 2 ? R * 0.58 : R * 0.42, 0, 1.4, S.char(o.mate)[face === 'up' ? 'up' : face === 'down' ? 'down' : face][0]);
         if (o.her) man(stand, 0, 1.4, S.char(o.her)[face][o.step < 0 ? 0 : [1, 0, 2, 0][o.step]]);
-      });
+      }, o.front ? (u, v) => v > 0 && Math.abs(v) > q.B * 0.3 : null);
       const fire = lv >= 4 ? at(R * 0.5, q.B * 0.3, 7) : null;
       return { c, ax: OX, ay: OY, lamp: at(lampAt[0] + 0.6, lampAt[1], lampAt[2]), fire, stern: at(stern, 0, 0) };
     });
@@ -325,7 +327,8 @@
   A.mate = (i) => Object.assign(CREW(i + 40, ['#54465a', '#6a4a44', '#46505f', '#5f5440'][i % 4]), { hatColor: '#2f2a3a' });
 
   // ---------- 六盏灯的船 ----------
-  const folk = (man, u, v, z, look, dir, step) => man(u, v, z, S.char(look)[dir][step || 0]);
+  let bare = false;                                                       // 正搭一条没有人的船（剧情画里人单画）
+  const folk = (man, u, v, z, look, dir, step) => bare || man(u, v, z, S.char(look)[dir][step || 0]);
   /** 挑着灯的杆：灯挂在 (u + 5, z1) 往下。 */
   function lantern(dot, man, u, v, z0, z1) {
     pole(dot, [u, v, z0], [u, v, z1 + 1], WOODD, 1); pole(dot, [u, v, z1 + 1], [u + 5, v, z1 + 1], WOODD);
@@ -344,7 +347,7 @@
         for (const [u, z] of [[-10.6, 18], [-7.4, 21], [-4.2, 24]]) { span(0, 4.4, 0.4, (q) => span(-1.2, 1.2, 0.4, (d) => { if (Math.abs(d) <= 1.3 - q * 0.12) dot(u + d, -2, z - q, q > 3 ? '#e3a8c4' : '#fdf0f6'); })); }      // 晒着的墨鱼
         folk(man, -5, 1.6, 1.6, A.WHO.郑伯, 'left'); folk(man, 9, 1.6, 1.6, A.WHO.郑婆, 'right');
         const bob = k ? 1.6 : 0;
-        for (const [u, s] of [[-7, -1], [11, 1]]) { cord(dot, [u, 8, 13], [u + s * 33, 10, 31 + bob * s], '#d9a45c'); cord(dot, [u, 8, 12.2], [u + s * 16, 9, 20], '#a8703f'); cord(dot, [u + s * 33, 10, 31 + bob * s], [u + s * 34, 12, 0], '#a9c8dc'); }
+        if (!bare) for (const [u, s] of [[-7, -1], [11, 1]]) { cord(dot, [u, 8, 13], [u + s * 33, 10, 31 + bob * s], '#d9a45c'); cord(dot, [u, 8, 12.2], [u + s * 16, 9, 20], '#a8703f'); cord(dot, [u + s * 33, 10, 31 + bob * s], [u + s * 34, 12, 0], '#a9c8dc'); }
         creel(dot, 22, -2, 1.6, 3.6, ['#fdf0f6', '#f0cfe0', '#d99cbb'], f);
       } };
     },
@@ -388,10 +391,10 @@
           const up = (i + k) % 3 === 0 ? 1.4 : 0;
           folk(man, u, v, deck + up, A.hand(i), i % 3 === 1 ? 'left' : i % 3 === 2 ? 'right' : 'down');
           const x = u + (i % 3 === 1 ? -4 : i % 3 === 2 ? 4 : 0);
-          span(-2.4, 2.4, 0.4, (a) => { dot(x + a, v + 6, deck + 13.4 + up, '#fff8e8'); dot(x + a * 0.9, v + 6, deck + 12.4 + up, '#6f9fc4'); dot(x + a * 0.6, v + 6, deck + 11.4 + up, '#4f7a9c'); });
+          if (!bare) span(-2.4, 2.4, 0.4, (a) => { dot(x + a, v + 6, deck + 13.4 + up, '#fff8e8'); dot(x + a * 0.9, v + 6, deck + 12.4 + up, '#6f9fc4'); dot(x + a * 0.6, v + 6, deck + 11.4 + up, '#4f7a9c'); });
         });
         folk(man, 8, 12, deck, A.WHO.钱管事, 'down');
-        span(-3, 3, 0.4, (a) => span(0, 3.4, 0.4, (z) => dot(8 + a, 18, deck + 10 + z, Math.abs(a) < 0.4 ? '#c8b48a' : '#fffaf0')));      // 手里的账本
+        if (!bare) span(-3, 3, 0.4, (a) => span(0, 3.4, 0.4, (z) => dot(8 + a, 18, deck + 10 + z, Math.abs(a) < 0.4 ? '#c8b48a' : '#fffaf0')));      // 手里的账本
         for (const [u, z] of [[-64, 46], [57, 40]]) lantern(dot, man, u, 0, u < 0 ? 25 : 16, z);
         span(0, 1, 0.02, (a) => { const u = -40 + a * 80; if (Math.round(a * 50) % 8 === 0) orb(dot, u, h.half(u) - 0.4, h.top(u) - 6 + 0.4, 1.8, 1.7, ['#ffe27a', '#ff8a3a', '#d8402e'], f); });      // 船帮上一溜小灯
       } };
@@ -407,7 +410,7 @@
         for (const [u, v, c] of [[-5, -2, '#4f8fb8'], [-4, -1, '#4f8fb8'], [-3, -1, '#4f8fb8'], [-2, 0, '#4f8fb8'], [-1, 1, '#4f8fb8'], [0, 1, '#4f8fb8'], [1, 2, '#4f8fb8'], [3, -2, '#7a9a7a'], [4, -2, '#7a9a7a'], [4, -1, '#7a9a7a'], [6, 1, '#e8a83a'], [5, 1, '#e8a83a'], [7, 1, '#e8a83a'], [6, 0, '#e8a83a'], [6, 2, '#e8a83a'], [-6, 2, '#c8553d'], [-5, 2, '#c8553d']]) span(0, 0.7, 0.35, (e) => dot(6 + u + e, 3 + v, 10.6, c));
         orb(dot, 15.4, 0, 10, 1.5, 1.2, ['#6a6a86', '#4a4a62', '#2f2f44'], f); pole(dot, [14, 5, 10], [17, 5.6, 15], '#e8dcc0');      // 砚台、笔
         folk(man, 2, -5.6, 3, A.WHO.墨先生, 'down');
-        cord(dot, [k ? 9 : 7, 3, 11], [6, 0, 17], '#5a3520');                  // 手里的笔一点一点地动
+        if (!bare) cord(dot, [k ? 9 : 7, 3, 11], [6, 0, 17], '#5a3520');                  // 手里的笔一点一点地动
         // 伞：撑在他头顶偏后
         const uu = 6, vv = -8, top = 42, r = 20;
         pole(dot, [uu, vv, 1.6], [uu, vv, top + 2], '#8a6430', 1);
@@ -434,10 +437,13 @@
       } };
     },
   };
-  /** 一盏灯的船。k 0/1 两帧，up 是阿螺上来了。返回 { c, ax, ay 船心, lamps:[{ x, y（离船心）, r }] }。 */
-  A.vessel = (id, k, up) => memo(['vessel', id, k ? 1 : 0, up ? 1 : 0].join(':'), () => {
-    const q = VESSEL[id](k ? 1 : 0, up), cos = Math.cos(q.ang), sin = Math.sin(q.ang);
-    return { c: solid(q.w, q.h, q.ox, q.oy, q.ang, q.emit), ax: q.ox, ay: q.oy, lamps: q.lamps.map(([u, v, z, r]) => ({ x: Math.round(u * cos - v * sin), y: Math.round(u * sin + v * cos - z), r })) };
+  /** 一盏灯的船。k 0/1 两帧，up 是阿螺上来了，empty 是不画人（近处的船帮另剪一张在 c.front 上）。返回 { c, ax, ay 船心, lamps:[{ x, y（离船心）, r }] }。 */
+  A.vessel = (id, k, up, empty) => memo(['vessel', id, k ? 1 : 0, up ? 1 : 0, empty ? 1 : 0].join(':'), () => {
+    const q = VESSEL[id](k ? 1 : 0, up), cos = Math.cos(q.ang), sin = Math.sin(q.ang), near = { zheng: 5, luo: 5, mo: 9.4, cai: 11, qian: 15 }[id];
+    bare = !!empty;
+    const c = solid(q.w, q.h, q.ox, q.oy, q.ang, q.emit, empty ? (u, v) => v > near : null);
+    bare = false;
+    return { c, ax: q.ox, ay: q.oy, lamps: q.lamps.map(([u, v, z, r]) => ({ x: Math.round(u * cos - v * sin), y: Math.round(u * sin + v * cos - z), r })) };
   });
 
   // ---------- 礁石、石头塔 ----------
@@ -577,10 +583,67 @@
     return glow ? [120, 236, 240, Math.max(0, 96 * step)] : [10, 34, 66, Math.max(0, 96 * step)];
   }));
 
+  // ---------- 沙滩上的船坞 ----------
+  const K = G.Objects.kit;
+  /** 船台：两根滑轨伸到水边，上头架着船底的木墩。bone 是造到一半的船骨架。 */
+  function slip(b, y, bone) {
+    for (let q = y - 15; q < y + 15; q += 5) b.r(25, q, 24, 3, '#9c6a3c').r(25, q, 24, 1, '#bd8850').r(25, q + 2, 24, 1, '#6b4430');      // 一根根枕木
+    for (const x of [29, 42]) b.r(x, y - 16, 3, 33, '#c89458').r(x, y - 16, 1, 33, PALE).r(x + 2, y - 16, 1, 33, WOODD);      // 两根滑轨，伸进水里
+    if (!bone) return;
+    for (const q of [-6, 2]) b.r(27, y + q, 20, 4, '#8a5630').r(27, y + q, 20, 1, WOODL);
+    // 龙骨和一根根肋骨，船帮上了几块板
+    for (let i = 0; i < 9; i++) { const k = (i - 4) / 4, h = Math.round(9 + Math.abs(k) * 4), x = 26 + i * 2.5; b.r(Math.round(x), y - 5 - h, 1, h + 2, PALE).r(Math.round(x) + 1, y - 5 - h, 1, h + 2, WOODD); }
+    for (let x = 24; x < 49; x++) { const k = Math.abs(x - 36.5) / 12.5, top = y - 7 - Math.round(6 * Math.pow(k, 2.4)); b.r(x, top, 1, 2, WOODL).p(x, top + 2, WOODD).r(x, y - 4 - Math.round(3 * Math.pow(k, 3)), 1, 3, WOOD); if (x > 30) b.r(x, top + 5, 1, 2, '#c89458'); }
+  }
+  const rope = (b, x, y) => b.ell(x, y, 3.4, 2.2, '#c9a86a').ell(x, y, 1.6, 0.9, '#7a5a34').r(x - 3, y - 1, 6, 1, '#ecd8a0');
+  const boards = (b, x, y, n) => { for (let i = 0; i < n; i++) b.r(x + (i % 2), y - i * 2, 13, 2, i % 2 ? '#d7a468' : '#c08a54').r(x + (i % 2), y - i * 2, 13, 1, PALE).p(x + 12, y - i * 2 + 1, WOODD); };
+  /** 船坞的棚子：一级一个样。k 是火光、旗子的两帧。底边对着格子底。 */
+  A.dock = (lv, k, site) => memo(`dock:${lv}:${k ? 1 : 0}:${site ? 1 : 0}`, () => {
+    const W = 50, H = 76, b = Px.brush(W, H), y = H - 17;                    // 滑轨比格子底多伸出去一截
+    slip(b, y, site && !lv);
+    if (!lv) {                                                            // 头一回开工：棚子还没有，只有板子、锯架和一只墨斗
+      boards(b, 3, y + 3, 4); b.r(3, y - 11, 2, 9, WOODD).r(14, y - 11, 2, 9, WOODD).r(1, y - 13, 17, 3, WOODL).r(1, y - 13, 17, 1, PALE).r(6, y - 17, 6, 4, '#4a4654').r(7, y - 18, 4, 1, '#8d8494');
+      b.r(20, y - 3, 1, 6, WOODD).r(18, y - 6, 5, 4, PAL.iron).r(18, y - 6, 5, 1, '#b8b4c8');
+    } else {
+      const wall = [0, '#e6cf9a', '#d9b884', '#d9b884', '#e0cbb0', '#ecdcc0'][lv], x0 = 1, wy = y - 21;
+      b.r(x0, wy, 22, 24, wall);
+      for (let x = x0 + 3; x < x0 + 22; x += 4) b.r(x, wy, 1, 24, dim(wall, 0.18));
+      b.r(x0, wy, 2, 24, WOOD).r(x0 + 20, wy, 2, 24, WOODD).r(x0, y + 1, 22, 2, dim(wall, 0.35));
+      b.r(x0 + 5, wy + 7, 12, 17, '#5f3b2c').r(x0 + 5, wy + 7, 12, 3, '#46291f');      // 敞着的工棚，里头挂着家伙
+      b.r(x0 + 7, wy + 10, 1, 6, PALE).r(x0 + 6, wy + 15, 3, 3, PAL.iron).r(x0 + 11, wy + 10, 1, 4, PALE).r(x0 + 10, wy + 14, 4, 2, '#b8b4c8').r(x0 + 6, wy + 20, 10, 1, WOODL).r(x0 + 6, wy + 21, 10, 3, WOOD);
+      if (lv < 3) K.roofAt(b, x0 - 1, wy - 11, 24, 13, 3, lv === 1 ? PAL.thatch : '#b98958', lv === 1 ? 'thatch' : 'wood');
+      else K.roofAt(b, x0 - 1, wy - 13, 24, 15, 4, ['#6f8fa8', '#6f8fa8', '#c8553d'][lv - 3], 'tile');
+      if (lv >= 2) { rope(b, 28, y - 11); boards(b, 34, y - 13, 3); } else boards(b, 27, y - 10, 2);
+      if (lv >= 3) {                                                       // 晾着的帆
+        b.r(26, 14, 2, y - 26, WOODD).r(46, 14, 2, y - 26, WOODD).r(26, 14, 22, 2, WOOD).r(26, 14, 22, 1, WOODL);
+        for (let x = 29; x < 46; x++) { const h = 17 + Math.round(1.5 * Math.sin((x + (k ? 3 : 0)) * 0.6)); b.r(x, 16, 1, h, (x - 29) % 5 === 4 ? '#e2cf9e' : '#fffaf0').p(x, 16 + h, '#d8b878'); }
+        if (lv >= 5) for (let x = 29; x < 46; x++) b.r(x, 23, 1, 4, '#d8503e');
+      }
+      if (lv >= 4) {                                                       // 打铁的炉子
+        b.r(24, y - 5, 9, 8, '#8a5a4a').r(24, y - 5, 9, 1, '#c08a70').r(26, y - 2, 5, 4, k ? '#ffb84a' : '#ff8a2e').r(27, y - 1, 3, 2, '#fff2a0').r(26, y - 12, 4, 8, '#6b5048').r(26, y - 12, 4, 1, '#a88878');
+        b.p(28 + (k ? 1 : 0), y - 15, '#e8e0e8').p(29 - (k ? 1 : 0), y - 17, '#e8e0e8');
+      }
+      if (lv >= 5) { b.r(47, y - 24, 2, 26, '#a8741e').r(47, y - 24, 1, 26, '#e8b23a').r(43, y - 25, 6, 1, '#e8b23a').put(X.lamp(), 39, y - 25); for (let i = 0; i < 5; i++) b.r(3 + i * 4, wy - 14 + (i % 2) + (k ? 1 : 0), 3, 3, i % 2 ? GOLD : '#4f8fb8'); }
+    }
+    if (site) {                                                            // 工地：竹架子和一把锤子
+      const c = '#c9b45a'; for (const x of [0, 22, 48]) b.r(x, 8, 1, H - 19, c).r(x + 1, 8, 1, H - 19, '#94803a');
+      for (const q of [20, 40]) b.r(0, q, 50, 1, c).r(0, q + 1, 50, 1, '#94803a');
+    }
+    const c = out(b); c.down = 10;
+    return c;
+  });
+  /** 停在船坞跟前的那条船：船头朝外海，轻轻地晃。 */
+  A.moored = (o, env) => {
+    const q = A.boat({ lv: o.level, ang: 0.2, step: -1, furl: true }), cx = (o.x + o.w / 2) * TILE + 2, cy = (o.y + 1) * TILE + 9 + Math.round(Math.sin(env.time * 1.5));
+    return { c: q.c, x: Math.round(cx - q.ax), y: cy - q.ay, sort: (o.y + 1) * TILE + 9, flat: false };
+  };
+
   /** 图鉴用。 */
   A.gallery = () => {
     const her = S.her(G.state), list = [];
     for (const lv of [1, 2, 3, 4, 5]) for (const i of [0, 3, 6, 9, 12]) list.push([`船 ${lv} 级`, A.boat({ lv, ang: i * Math.PI / 8, step: i % 4, her, food: 2 }).c]);
+    for (const lv of [0, 1, 2, 3, 4, 5]) list.push([lv ? `船坞 ${lv} 级` : '头一回开工', A.dock(lv, lv % 2, !lv), 'sand']);
+    list.push(['扩建', A.dock(2, 0, true), 'sand']);
     list.push(['头一趟', A.boat({ lv: 1, ang: 0.4, step: 0, her, mate: S.OLD_ZHOU }).c]);
     for (const [id, name] of [['zheng', '郑伯郑婆'], ['luo', '阿螺的船'], ['mo', '墨先生'], ['cai', '海上飞'], ['qian', '广顺号']]) list.push([name, A.vessel(id, 0).c]);
     list.push(['阿螺上来了', A.vessel('luo', 0, true).c], ['石头塔', A.tower(0, false).c], ['夜里', A.tower(0, true).c]);
