@@ -54,7 +54,7 @@
   Z.FARE = { zheng: 80, luo: 160, qian: 300, mo: 400, cai: 500, feng: 800 };       // 送齐了另给的路费
   // 平时送齐了，临走塞给她的
   const THANKS = { zheng: { hairtail: 2 }, luo: { urchin: 2 }, qian: { pepper: 2, croaker: 1 }, mo: { flyfish: 3 }, cai: { grouper: 1 }, feng: { sailfish: 1 } };
-  Z.MOST = 3;                                  // 一天最多几盏灯点菜
+  Z.MOST = [0, 3, 3, 3, 4, 5];                 // 一天最多几盏灯点菜，下标是船坞等级：船大了，才顾得过来
   Z.ROUTES = {
     zheng: { cost: 3000, coins: 300, goods: { hairtail: 3 } }, luo: { cost: 6000, coins: 500, goods: { urchin: 2 } },
     qian: { cost: 12000, coins: 900, goods: { pepper: 4, croaker: 2 } }, mo: { cost: 18000, coins: 800, goods: { flyfish: 4 } },
@@ -95,14 +95,14 @@
 
   /**
    * 眼下谁在等菜：[{ id, story 是不是单子上的, parts: [{ kind, n, got }] }]。
-   * 单子上的下一盏排头一个；听过故事的灯轮着点，加起来一天最多 MOST 盏，送过的不再点。
+   * 单子上的下一盏排头一个；听过故事的灯轮着点，加起来一天最多 MOST 盏（看船多大），送过的不再点。
    */
   Z.orders = (s) => {
     if (!G.Side.past(s, 'sea2')) return [];
     const heard = Z.known(s), next = Z.next(s), out = [];
     const order = (id, story) => ({ id, story, parts: (story ? Z.ASK : Z.USUAL)[id].map((p, i) => ({ kind: p.kind, n: p.n, got: (s.sea.got[id] || [])[i] || 0 })) });
     if (next) out.push(order(next, true));
-    const turn = Math.min(heard.length, Z.MOST - out.length), from = s.day * 2, picked = heard.filter((id, i) => (i - from % heard.length + heard.length) % heard.length < turn);
+    const turn = Math.min(heard.length, Z.MOST[level(s)] - out.length), from = s.day * 2, picked = heard.filter((id, i) => (i - from % heard.length + heard.length) % heard.length < turn);
     for (const id of picked) if (!s.daily.sea.fed[id]) out.push(order(id, false));
     return out;
   };
