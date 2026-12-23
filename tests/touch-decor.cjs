@@ -156,6 +156,19 @@ module.exports = ({ assert, forward, says, onScreen }) => {
     const say = await p.evaluate(() => { const r = document.querySelector('.home-say').getBoundingClientRect(); return { ok: r.left >= 0 && r.right <= innerWidth && r.top >= 0, text: document.querySelector('.home-say').textContent }; });
     assert.ok(say.ok, '话出了屏幕');
     assert.match(say.text, /老周/);
+    // 手下的居民来串门：画得出来，还穿着干活那身
+    const drew = await p.evaluate(() => {
+      const s = G.state, S = G.Sprites, char = S.char, looks = [];
+      s.residents.push({ id: 77, name: '春生', look: 52341, house: 'house1', job: 'chef', shift: null });
+      s.daily.decor.call = 'r77'; s.daily.decor.gave = 'wood';
+      G.Home.wake(); G.Home.up();
+      S.char = (look) => { looks.push(look); return char(look); };
+      let err = '';
+      try { G.Render.draw(1 / 30); } catch (e) { err = e.message; }
+      S.char = char;
+      return { err, chef: looks.some((q) => q.hat === 'chef') };
+    });
+    assert.deepEqual(drew, { err: '', chef: true });
   }
   living.indoors = true;
 

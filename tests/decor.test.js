@@ -538,7 +538,7 @@ test('温馨度不到，没人来串门', () => {
 test('串门的话：每位都有话说，不超过 44 个字；说到的家具都在册子里', () => {
   const s = start({ day: 7 });
   cosy(s, 100);
-  s.residents = [{ id: 1, name: '春生', look: G.makeLook ? G.makeLook() : null, house: 'house1', job: '' }];
+  s.residents = [{ id: 1, name: '春生', look: 52341, house: 'house1', job: 'chef' }];
   for (const id of ['father', 'xiaoman', 'yunjie', 'r1']) for (let day = 1; day < 40; day++) {
     s.day = day;
     s.daily.decor.call = id;
@@ -546,7 +546,19 @@ test('串门的话：每位都有话说，不超过 44 个字；说到的家具�
     assert.ok(c && c.name && c.lines.length === 2, id);
     for (const t of c.lines) assert.ok(t && t.length <= 44, t);
     assert.ok(G.ITEMS[c.gift[0]] || c.gift[0] === 'wood');
+    assert.ok(Number.isInteger(c.seed) && !c.look, `${id} 长什么样按编号认，别的都画不出来：${JSON.stringify(c)}`);
   }
+});
+
+test('手下的居民来串门，还是村里那副长相、那身行头', () => {
+  const s = start({ day: 7 });
+  cosy(s, 25);
+  s.residents = [{ id: 4, name: '春生', look: 52341, house: 'house1', job: 'chef' }];
+  s.daily.decor.call = 'r4';
+  s.daily.decor.gave = 'wood';
+  H().wake();
+  const a = H().guest.actor;
+  assert.deepEqual([H().guest.name, a.seed, a.job, a.look], ['春生', 52341, 'chef', null]);
 });
 
 test('70 点：每五天早上多一支签，一天只给一支', () => {

@@ -1192,7 +1192,7 @@
     list.length = 0;
     list.push(...things.filter((q) => q.sort >= 0));
     if (!abed && !frame) queueSeated(p, S.her(s), H.seat);    // 布置的时候人先躲开
-    if (H.guest && !frame) queueSeated(H.guest.actor, H.guest.actor.look || S.look(H.guest.actor.seed), H.guest.on);
+    if (H.guest && !frame) queueSeated(H.guest.actor, S.jobLook(S.look(H.guest.actor.seed), H.guest.actor.job), H.guest.on);
     paint(list);
     for (const fn of R.rooms) fn(wg, cam, time, true);
 

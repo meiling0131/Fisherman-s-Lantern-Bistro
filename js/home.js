@@ -278,8 +278,8 @@
   /** 来串门的：站在说起的那件家具跟前（能坐的就坐上去），等着人来打招呼。c 见 D.caller。 */
   function welcome(c) {
     if (!c) return;
-    const g = H.guest = { name: c.name, lines: c.lines, near: c.near, n: 0, on: null, actor: G.Actor.create('resident', 0, 0, c.look || null) };
-    g.actor.seed = c.seed;
+    const g = H.guest = { name: c.name, lines: c.lines, near: c.near, n: 0, on: null, actor: G.Actor.create('resident', 0, 0) };
+    Object.assign(g.actor, { seed: c.seed, job: c.job || '' });
     seat(g);
   }
   function seat(g) {

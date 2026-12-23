@@ -407,14 +407,14 @@
   };
   const PLAIN = ['你这屋子，越来越像个家了', '路过，看见灯亮着就进来了', '鞋上有泥，我就站这儿', '屋里真暖和，我都不想走了'];
 
-  /** 来的是谁、说什么、带了什么。同一天怎么读档都是同一位。 */
+  /** 来的是谁、长什么样（seed 是长相的编号，job 是手上的差事）、说什么、带了什么。同一天怎么读档都是同一位。 */
   D.caller = (s) => {
     const k = s.daily.decor.call;
     if (!k) return null;
     const one = k[0] === 'r' ? s.residents.find((r) => 'r' + r.id === k) : null, f = FOLK.find((q) => q.id === k);
     const seen = s.home.put.map((q) => q.id).filter((id) => REMARK[id]), pick = Math.floor(G.hash2(s.day, 91) * 997);
     const near = seen.length ? seen[pick % seen.length] : '';
-    if (one) return { id: k, name: one.name, look: one.look, gift: ['wood', 8], near, lines: [near ? REMARK[near] : PLAIN[pick % PLAIN.length], '劈柴多出来的，放门口了'] };
+    if (one) return { id: k, name: one.name, seed: one.look, job: one.job || '', gift: ['wood', 8], near, lines: [near ? REMARK[near] : PLAIN[pick % PLAIN.length], '劈柴多出来的，放门口了'] };
     if (!f) return null;
     const gave = s.daily.decor.gave, swap = f.other && (gave ? gave === f.other[0] : G.fishCount(s) + f.gift[1] > G.fishCap(s));
     return { id: k, name: f.name(), seed: f.seed, gift: swap ? f.other : f.gift, near, lines: [near ? REMARK[near] : PLAIN[pick % PLAIN.length], swap ? f.swap : f.bye] };
