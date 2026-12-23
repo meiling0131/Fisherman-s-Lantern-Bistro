@@ -83,6 +83,7 @@
       fish: home || up ? null : G.Fishing.nearest(w.x, w.y, 12, (f) => !G.Fishing.hidden(f)),
       customer: home || up ? null : G.Restaurant.pick(w.x, w.y, true),
       cat: !home && !up && G.Events.pickCat(w.x, w.y) && G.Events.catWild() && G.Sim.seen(G.Events.cat.actor) ? G.Events.cat : null,      // 馋猫蹲在客人旁边，先点到它
+      pet: G.Cats.at(w.x, w.y),                                                          // 家里的猫，排在客人后头
     };
   }
 
@@ -136,6 +137,7 @@
   function tap(p) {
     if (p.cat) G.Sim.touchCat();
     else if (p.customer) G.Sim.order(p.customer);
+    else if (p.pet) G.Cats.touch(p.pet);
     else if (p.obj) G.Sim.visit(p.obj);
     else if (p.fish && !p.fish.out && G.tool(G.state).hand) G.Sim.tap(p.fish.x, p.fish.y);
     else G.Sim.tap(p.w.x, p.w.y);

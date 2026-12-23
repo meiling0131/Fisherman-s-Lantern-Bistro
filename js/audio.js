@@ -339,7 +339,12 @@
     bus.on('cat:wait', () => play('meow'));
     bus.on('cat:steal', () => play('hiss'));
     bus.on('cat:shoo', () => play('hiss'));
-    for (const evt of ['cat:fed', 'cat:home', 'cat:pet']) bus.on(evt, () => play('purr'));
+    for (const evt of ['cat:fed', 'cat:home', 'cat:pet', 'cat:eat', 'cat:round']) bus.on(evt, () => play('purr'));
+    for (const evt of ['cat:play', 'cat:kitten']) bus.on(evt, () => play('meow'));
+    bus.on('cat:adopt', () => { play('fanfare'); setTimeout(() => play('meow'), 700); });
+    bus.on('cat:heart', () => play('wish'));
+    bus.on('cat:grown', () => play('chime'));
+    bus.on('cat:oops', () => { play('clink'); setTimeout(() => play('tear', 0.6), 90); });
     bus.on('perk:chosen', () => play('reward'));
     bus.on('card:chosen', () => play('reward'));
     bus.on('lab:test', (e) => play(e.fresh ? 'found' : e.ok ? 'good' : 'bubble'));
@@ -387,6 +392,9 @@
     bus.on('bazaar:redeem', () => play('reward'));
     bus.on('bazaar:dress', () => play('snip'));
     bus.on('bazaar:wear', () => play('sheet', 0.6));
+    bus.on('wear:buy', () => play('snip'));
+    bus.on('wear:hat', () => play('sheet', 0.5));
+    bus.on('wear:got', () => play('reward'));
     bus.on('bazaar:gong', () => play('curtain'));
     bus.on('bazaar:line', (e) => play('say', 1, e.who ? 330 : 494));
     bus.on('bazaar:show', () => play('fanfare', 0.8));

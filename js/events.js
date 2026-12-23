@@ -176,6 +176,7 @@
 
   function updateCat(dt, s) {
     let c = E.cat;
+    if (c && c.state === 'home') return;      // 住下以后归 cats.js 管
     if (!c) {
       if (G.Town.at || s.cat.home || s.daily.fired.cat || s.clock < catHour(s.day) || s.clock > 21 || G.Tale.night || !stock(s).length) return;
       s.daily.fired.cat = 1;
@@ -198,11 +199,6 @@
         break;
       case 'leave':
         if (there) E.cat = null;
-        break;
-      case 'home':                      // 住下以后：睡一会儿，换个地方再睡
-        if (!there) { c.t = G.randRange(8, 20); break; }
-        c.t -= dt;
-        if (c.t <= 0) { catTo(c, G.pick(NAPS), 'home'); c.t = G.randRange(8, 20); }
         break;
     }
   }
@@ -231,9 +227,8 @@
     const at = { x: E.cat.actor.x, y: E.cat.actor.y };
     if (s.cat.fed >= CAT_TAME) {
       s.cat.home = true;
-      E.cat.t = 4;
+      s.cat.love = CAT_TAME;
       E.cat.state = 'home';
-      E.cat.dest = G.Actor.tileOf(E.cat.actor);
       G.Actor.stop(E.cat.actor);
       G.bus.emit('cat:home', at);
     } else {
@@ -242,11 +237,11 @@
     }
     return true;
   };
-  /** 住下的猫每天早上叼两条鱼来。返回 { sp, n }，没有返回 null。 */
+  /** 住下的猫每天早上叼两条鱼来，养大的小猫每只多叼一条。返回 { sp, n }，没有返回 null。 */
   E.catGift = (s) => {
     if (!s.cat.home) return null;
     const sp = G.tool(s).tier > 0 && G.chance(0.5) ? 'carp' : 'crucian';
-    return { sp, n: G.addItem(s, sp, 2, true) };
+    return { sp, n: G.addItem(s, sp, 2 + G.Cats.grown(s), true) };
   };
 
   // ---------- 旅行团（签） ----------

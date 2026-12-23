@@ -214,7 +214,8 @@
         : why ? `<span class="maxed">${words(why)}</span>` : `<button class="act go" data-a="dress" data-id="${id}" ${poor ? 'disabled' : ''}>裁一身<small>${d.coins} 金币</small></button>`;
       return `<div class="bz-suit${on ? ' on' : ''}${why ? ' shut' : ''}"><img src="${url('suit:' + id + (s.tale.met.porter ? 1 : 0), () => S.char(S.dressed(s, id)).down[0])}" alt="" draggable="false"><b>${id ? d.name : '平常那身'}</b><p>${words(id ? d.desc : '系着围裙，干活最顺手')}</p>${btn}</div>`;
     };
-    return `${P.wallet()}<div class="bz-suits">${[''].concat(Object.keys(G.CLOTHES)).map(suit).join('')}</div>`;
+    return `${P.wallet()}<div class="bz-suits">${[''].concat(Object.keys(G.CLOTHES).filter((id) => G.CLOTHES[id].from === 'mart')).map(suit).join('')}</div>
+      <button class="act alt wide" data-a="closet">打开衣橱，看看别的<small>阿锦裁的、人家送的，还有头饰</small></button>`;
   }
 
   const PAGE = { buy: buyPage, fresh: freshPage, prize: prizePage, cloth: clothPage };
@@ -230,6 +231,7 @@
       else if (a === 'redeem') Z.redeem(s, d.id);
       else if (a === 'dress') Z.dress(s, d.id);
       else if (a === 'wear') Z.wear(s, d.id);
+      else if (a === 'closet') { P.open('wear'); return; }
       P.redraw();
       G.UI.refresh();
     },

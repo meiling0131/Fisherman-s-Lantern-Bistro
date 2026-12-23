@@ -11,6 +11,7 @@
   // 角色：二头身，内框 14 × 22（上面 3 行留给帽子），描边后 16 × 24。
   // 字符：h 头发 k 头发暗部 l 头发亮部 s 皮肤 d 腮红 e 眼睛 c 上衣 v 上衣暗部
   //       p 裤子 q 裤子暗部 b 鞋 w 围裙/白 x 白的暗部 t 帽子 u 帽子暗部
+  //       r 滚边 z 腰带 i 花纹 I 花的叶子 j 袖子 f 毛领 g 毛领暗部 y 披的 Y 披的暗部 o 披的亮部；数字是头饰自己的颜色
   // =====================================================================
   const HEAD = {
     down: [
@@ -96,6 +97,87 @@
     right: ['....ccccws....', '...cccccwc....', '...cccvvcc....', '...cccvssc....', '....qqqqqq....'],
   };
 
+  // 袄：鼓一圈，下摆盖住胯，底下露一截裤腿。
+  const COAT = {
+    down: ['..cccccccccc..', '.cccccccccccc.', '.cccccccccccv.', '.scccccccccvs.', '..ccccccccvv..', '..ffffffffgg..'],
+    up: ['..cccccccccc..', '.cccccccccccc.', '.cccccccccccv.', '.scccccccccvs.', '..ccccccccvv..', '..ffffffffgg..'],
+    right: ['...cccccccc...', '...cccvvccc...', '...cccvvccc...', '...cccsscvv...', '...cccccccv...', '...ffffffgg...'],
+  };
+  // 广袖：两只大袖子垂到裙子边上，手拢在里头。
+  const FAIRY = {
+    down: ['...ccrssrcc...', '..ccccrrcccc..', '.cccccrccccvv.', '.cccccccccvvv.', 'cccczzzzzzvvvv', 'rrrrppppppqrrr'],
+    up: ['...cccccccc...', '..cccccccccc..', '.cccccccccccv.', '.cccccccccvvv.', 'cccczzzzzzvvvv', 'rrrrppppppqrrr'],
+    right: ['....ccccrs....', '...ccccccr....', '...cccvvvcc...', '...ccvvvvvc...', '..zzcvvvvvv...', '...pprrrrrr...'],
+  };
+  // 大摆的裙子：盖住鞋，走起来左右晃；灯笼裙中间鼓、底下收。
+  const GOWN = {
+    down: [
+      ['..pppppppppp..', '.ppppppppppqq.', '.ppppppppppqq.'],
+      ['..pppppppppp..', '.pppppppppqqq.', 'pppppppppppqq.'],
+      ['..pppppppppp..', '.pppppppppppq.', '.ppppppppppqqq'],
+    ],
+    right: [
+      ['...ppppppp....', '..pppppppqq...', '..ppppppppqq..'],
+      ['...ppppppp....', '..pppppppqq...', '.pppppppppqq..'],
+      ['...ppppppp....', '..ppppppppqq..', '...ppppppppqq.'],
+    ],
+  };
+  GOWN.up = GOWN.down;
+  const PUFF = {
+    down: [
+      ['.pppppppppppq.', 'pppppppppppqqq', '..rrrrrrrrrr..'],
+      ['.pppppppppppq.', 'ppppppppppppqq', '.rrrrrrrrrr...'],
+      ['.pppppppppppq.', 'ppppppppppqqqq', '...rrrrrrrrrr.'],
+    ],
+    right: [
+      ['..ppppppppq...', '.ppppppppppqq.', '...rrrrrrrr...'],
+      ['..ppppppppq...', '.pppppppppppq.', '..rrrrrrrr....'],
+      ['..ppppppppq...', '.pppppppppqqq.', '....rrrrrrrr..'],
+    ],
+  };
+  PUFF.up = PUFF.down;
+  /** 剪裁：上身、下身各用哪一套。没写的是短打。 */
+  const CUT = {
+    dress: [BODY, SKIRT], robe: [ROBE, SKIRT], coat: [COAT, LEGS], gown: [BODY, GOWN], fairy: [FAIRY, GOWN], puff: [BODY, PUFF],
+  };
+  // 披的：蓑衣一层压一层，边上毛毛的；斗篷前头敞着，后头盖到脚跟。[起始行, 行...]，走起来最底下一行跟着晃。
+  const CAPE = {
+    straw: {
+      down: [14, '..oyyyyyyyyy..', '.oyyYyyYyyYyy.', 'oyYyyYyyYyyYyY', 'yyYyyYyyYyyYyY', 'Y.yY.Yyy.Yy.YY', '.oyYyyYyyYyYy.', '.Y.yY.Yy.yY.Y.'],
+      up: [14, '..oyyyyyyyyy..', '.oyyYyyYyyYyy.', 'oyYyyYyyYyyYyY', 'yyYyyYyyYyyYyY', 'YyyYYyyYYyyYYY', '.oyYyyYyyYyYy.', '.Y.yY.Yy.yY.Y.'],
+      right: [14, '...oyyyyyy....', '..oyyYyyYyy...', '..yYyyYyyYyY..', '.oyYyyYyyYyY..', '.Y.yY.Yy.YyY..', '..oyYyyYyYy...', '..Y.yY.Yy.Y...'],
+    },
+    cloak: {
+      down: [13, '..f........f..', '.fffffzzfffff.', '.oyyyz..zyyyY.', '.oyyy....yyyY.', 'oyyy......yyyY', 'oyyy......yyyY', 'oyyy......yyyY', 'yyyY......yyYY', 'YYY........YYY'],
+      up: [14, '.ffffffffffff.', '.oyyyyyyyyyyY.', '.oyyyyYyyyyyY.', 'oyyyyyYyyyyyyY', 'oyyyyyYyyyyyyY', 'oyyyyYYyyyyyYY', 'yyyyyYyyyyyyYY', '.YYYYYYYYYYYY.'],
+      right: [14, '..fffffffzz...', '..oyyyyyyy....', '..oyyyyyyyy...', '.oyyyyYyyyy...', '.oyyyyYyyyy...', '.oyyyYyyyyy...', 'oyyyyYyyyyy...', '.YYYYYYYYY....'],
+    },
+  };
+
+  // 花纹：fn(x, y, dir) 说这一格印不印（1 印，2 印叶子的颜色）；on 是上身（top）、下身（skirt）还是都有（all）。
+  /** 几朵小花：[x, y] 是花的左上角，2 × 2 一朵，右下带一片叶子。 */
+  const blooms = (list) => (x, y) => (list.some(([a, b]) => (x === a || x === a + 1) && (y === b || y === b + 1)) ? 1 : list.some(([a, b]) => x === a + 2 && y === b + 1) ? 2 : 0);
+  const BIG = { down: blooms([[3, 15], [8, 16], [5, 18]]), up: blooms([[3, 16], [8, 15], [6, 18]]), right: blooms([[5, 15], [8, 17]]) };
+  const FEW = { down: blooms([[9, 15], [3, 19], [8, 20]]), up: blooms([[4, 15], [9, 19], [3, 20]]), right: blooms([[5, 15], [7, 19]]) };
+  const MAPLE = [[3, 19], [2, 20], [4, 20], [3, 21], [8, 19], [7, 20], [9, 20], [8, 21], [11, 20], [5, 21], [11, 21]];
+  const PRINT = {
+    dots: (x, y) => (x + (y % 2) * 2) % 4 === 1,
+    bands: (x, y) => y % 2 === 1,
+    bars: (x) => x % 3 === 1,
+    check: (x, y) => x % 4 === 3 || y === 16 || y === 19,
+    calico: (x, y) => (y % 2 ? x % 4 === 1 : x % 4 === 0 || x % 4 === 2) && (y + (x >> 2)) % 3 !== 0,
+    flower: (x, y, dir) => BIG[dir](x, y),
+    plum: (x, y, dir) => FEW[dir](x, y) === 1,
+    leaf: (x, y) => (x + y * 2) % 5 === 0 || (x + y * 2) % 5 === 3 && y === 20,
+    petal: (x, y) => (y === 21 ? x % 2 === 0 : y === 20 && x % 4 === 0),
+    maple: (x, y) => MAPLE.some(([a, b]) => a === x && b === y),
+    hem: (x, y) => y === 20 && x % 2 === 0,
+    stars: (x, y) => (x * 5 + y * 3) % 11 === 0,
+    gold: (x, y) => (x * 3 + y * 5) % 7 === 0,
+    fu: (x, y, dir) => dir !== 'right' && ((y === 15 || y === 17) && (x === 6 || x === 7) || y === 16 && (x === 5 || x === 8)),
+    buttons: (x, y, dir) => (dir === 'down' ? (x === 5 || x === 8) : dir === 'right' && x === 9) && (y === 15 || y === 17),
+  };
+
   // 发型：贴在整张图上的补丁 [起始行, 行...]
   const HAIR = {
     short: { down: null, up: null, right: null },
@@ -120,6 +202,12 @@
       up: [0, '.hhh......hhh.', 'hlhhh....hlhhk', 'hhhhk....hhhkk', '.tttt.hh.tttt.', 't..hhhhhhhh..t', '', '', '', '', '', '', '', '..hhhhhhhhkk..', '...hhhhhhkk...'],
       right: [0, '..hhh.........', '.hlhhh..hhh...', '.hhhhk..hhhk..', '..ttt.hh.tt...', '.t............', '', '', '.khhhhhhhhhhs.', '.khhhhhhssshs.', '', '', '', '.kkhh.........', '..kh..........'],
     },
+  };
+  // 帽子把两个髻盖住的时候，只留刘海和鬓角
+  const LOCKS = {
+    down: [7, '.hhhhhkhhhhhk.', '.hhhsssssshhk.', '', '', '', '.hh........kk.', '..h........k..'],
+    up: [12, '..hhhhhhhhkk..', '...hhhhhhkk...'],
+    right: [7, '.khhhhhhhhhhs.', '.khhhhhhssshs.', '', '', '', '.kkhh.........', '..kh..........'],
   };
   const HAT = {
     straw: [1, '....tttttt....', '...tttttttt...', '...uuuuuuuu...', 'tttttttttttttt', '.uuuuuuuuuuuu.'],
@@ -161,11 +249,16 @@
     const hat = look.hatColor || PAL.thatch;
     return {
       h: hair, k: C.dim(hair, 0.32), l: C.lit(hair, 0.22), s: skin, d: C.mix(skin, '#e8806a', 0.42), e: PAL.line,
-      c: shirt, v: C.dim(shirt, 0.26), p: pants, q: C.dim(pants, 0.26), b: C.dim(pants, 0.6),
+      c: shirt, v: look.shade || C.dim(shirt, 0.26), p: pants, q: C.dim(pants, 0.26), b: C.dim(pants, 0.6),
       w: look.apronColor || '#fff8e8', x: '#d6cfc4', t: hat, u: C.dim(hat, 0.3),
+      r: look.trim || C.dim(shirt, 0.26), z: look.sash || C.dim(shirt, 0.26), i: look.print && look.print.ink, I: look.print && (look.print.leaf || shirt), j: look.sleeve,
+      f: look.fur || look.trim || C.dim(shirt, 0.26), g: C.dim(look.fur || look.trim || C.dim(shirt, 0.26), 0.18),
+      y: look.capeColor, Y: look.capeColor && C.dim(look.capeColor, 0.3), o: look.capeColor && C.lit(look.capeColor, 0.3),
     };
   }
 
+  S.pal = charPal;
+  S.PRINT = PRINT;
   function stamp(grid, rows, top) {
     rows.forEach((row, i) => {
       const y = top + i;
@@ -174,19 +267,64 @@
     });
   }
 
+  /** 把 [x, y] 这几格改成 ch；only 是原来得是哪几种才改。 */
+  function dab(grid, cells, ch, only) {
+    for (const [x, y] of cells) if (!only || only.includes(grid[y][x])) grid[y][x] = ch;
+  }
+  const row = (y, x0, x1) => Array.from({ length: x1 - x0 + 1 }, (_, i) => [x0 + i, y]);
+  /** 衣裳上的讲究：袖子、滚边、花纹、腰带。 */
+  function tailor(grid, look, dir) {
+    const side = dir === 'right', wide = look.cut === 'robe' || look.cut === 'coat' || look.cut === 'fairy';
+    if (look.sleeve) {                                             // 挽起来，或者另外一个颜色
+      const bare = look.sleeve === 'bare';
+      const arm = side ? [[7, 15], [7, 16]] : [2, 3, 10, 11].flatMap((x) => [[x, 15], [x, 16]]).concat([[3, 14], [10, 14]]);
+      if (bare) dab(grid, side ? [[7, 16]] : [[2, 16], [11, 16]], 's'); else dab(grid, arm, 'j', 'cv');
+    }
+    if (look.print) {
+      const { kind, on } = look.print, ok = (on === 'top' ? 'c' : on === 'skirt' ? 'p' : 'cp');
+      for (let y = 14; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        const k = ok.includes(grid[y][x]) && +PRINT[kind](x, y, dir);
+        if (k) grid[y][x] = k === 2 ? 'I' : 'i';
+      }
+    }
+    if (look.trim && look.cut !== 'fairy') {
+      if (dir === 'down') { dab(grid, [[6, 14], [7, 14]], 's'); dab(grid, [[5, 14], [6, 15], [7, 16], [8, 17], [8, 14], [7, 15]], 'r', 'cvi'); }      // 交领：左边压着右边
+      else dab(grid, side ? [[9, 14], [8, 15]] : row(14, 5, 8), 'r');
+      if (look.sleeve !== 'bare') dab(grid, side ? [[wide ? 6 : 7, 16], [7, 16]] : wide ? [[1, 16], [12, 16]] : [[2, 16], [11, 16]], 'r', 'cvi');
+    }
+    if (look.trim && look.cut && look.cut !== 'coat' && look.cut !== 'puff') {      // 裙子下摆
+      const y = [21, 20].find((k) => grid[k].some((c) => 'pqi'.includes(c)));
+      if (y) dab(grid, row(y, 0, COLS - 1), 'r', 'pqi');
+    }
+    if (look.sash && look.cut !== 'fairy') {
+      dab(grid, row(18, side ? 4 : 3, side ? 9 : 10), 'z', 'cvpqi');
+      if (dir !== 'up') dab(grid, side ? [[8, 19]] : [[8, 19], [8, 20]], 'z', 'pqibcv'); else dab(grid, [[6, 19], [8, 19], [6, 20], [8, 20]], 'z', 'pqi');
+    }
+  }
+  /** 披上斗篷、蓑衣；迈步的时候底下一行往后一晃。 */
+  function drape(grid, look, dir, frame) {
+    const art = CAPE[look.cape][dir], rows = art.slice(1);
+    if (frame) { const n = rows.length - 1, r = rows[n]; rows[n] = frame === 1 ? r.slice(1) + '.' : '.' + r.slice(0, -1); }
+    stamp(grid, rows, art[0]);
+  }
+
   function charFrame(look, dir, frame) {
     const grid = [];
     for (let y = 0; y < ROWS; y++) grid.push(new Array(COLS).fill('.'));
+    const [top, under] = CUT[look.cut] || [BODY, LEGS], pin = !look.hat && G.Pins && G.Pins[look.pin];
     stamp(grid, HEAD[dir], 3);
-    stamp(grid, (look.cut === 'robe' ? ROBE : BODY)[dir], 14);
-    stamp(grid, (look.cut ? SKIRT : LEGS)[dir][frame], 19);
+    stamp(grid, under[dir][frame], 19);
+    stamp(grid, top[dir], 14);
+    tailor(grid, look, dir);
     if (look.apron) { stamp(grid, APRON[dir], 14); if (look.cut && dir !== 'up') stamp(grid, [APRON[dir][4]], 19); }
-    const hair = (HAIR[look.style] || HAIR.short)[dir];
+    if (look.cape) drape(grid, look, dir, frame);
+    const hair = (pin && pin.cap && look.style === 'twin' ? LOCKS : HAIR[look.style] || HAIR.short)[dir];
     if (hair) stamp(grid, hair.slice(1), hair[0]);
     const hat = look.hat && (HAT[look.hat][dir] || HAT[look.hat]);
     if (hat) stamp(grid, hat.slice(1), hat[0]);
+    if (pin && pin[dir]) stamp(grid, pin[dir].slice(1), pin[dir][0]);
     if (look.beard && BEARD[dir]) stamp(grid, BEARD[dir].slice(1), BEARD[dir][0]);
-    return Px.outline(Px.map(grid.map((r) => r.join('')), charPal(look)), PAL.line);
+    return Px.outline(Px.map(grid.map((r) => r.join('')), Object.assign(charPal(look), pin && pin.pal)), PAL.line);
   }
 
   /** 角色的全部帧：{ down: [站, 迈左, 迈右], up, right, left }，每帧 16 × 24，脚底在 (8, 22)。 */
@@ -209,13 +347,15 @@
   };
   // 女主阿渔；换上他捎来的料子裁的新衣裳以后，是另一身
   const HER = { skin: 0, hair: 0, style: 'twin', shirtColor: '#f6b25a', pantsColor: '#c94f48', cut: 'dress', apron: true, hatColor: '#e2483a' };
-  const HERS = [HER, Object.assign({}, HER, { shirtColor: '#fbe3d6', pantsColor: '#4f9d93' })];
-  /** 女主现在的样子：布庄买的衣裳盖在平常那身上，见 G.CLOTHES。 */
-  S.her = (s) => S.dressed(s, s.bazaar.wear);
+  const HERS = (S.HERS = [HER, Object.assign({}, HER, { shirtColor: '#fbe3d6', pantsColor: '#4f9d93' })]);
+  /** 女主现在的样子：衣裳盖在平常那身上，见 G.CLOTHES；头饰见 G.HATS，画在 art/wear.js。 */
+  S.her = (s) => S.dressed(s, s.bazaar.wear, s.wear.hat);
   const worn = {};
-  S.dressed = (s, id) => {
+  S.dressed = (s, id, hat) => {
     const base = s.tale.met.porter ? 1 : 0;
-    return id ? worn[id + base] || (worn[id + base] = Object.assign({}, HERS[base], G.CLOTHES[id].look)) : HERS[base];
+    if (!id && !hat) return HERS[base];
+    const key = [base, id, hat || ''].join('|');
+    return worn[key] || (worn[key] = Object.assign({}, HERS[base], id && G.CLOTHES[id] && G.CLOTHES[id].look, hat && { pin: hat }));
   };
   /** 阿舟：青衫、方巾。 */
   S.ZHOU = { skin: 0, hair: 1, style: 'short', shirtColor: '#6f9fc4', pantsColor: '#5b88ae', cut: 'robe', hat: 'scholar', hatColor: '#4a4258' };

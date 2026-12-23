@@ -32,7 +32,7 @@
     sea: { fed: {}, morning: {}, coins: 0 },      // 出海：今天哪几盏灯送过了、今早航线带回什么、今天在海上挣了多少，见 sea.js
     early: 0, late: 0,       // 今天午市早开、晚市晚收几小时（早市、夜宵这些签，最长的一天），见 hours.js
     event: { id: '', st: '', n: 0, step: 0, foe: 0 },      // 今天的新鲜事：哪一件，'' 还没开始 | on 做着 | done | late，做了几个、第几步、对头做了几个，见 days.js
-    cats: {},                // 今天和猫做过什么：哪只 -> { pet, fed, play }，见 cats.js
+    cats: {},                // 今天和猫做过什么：哪只 -> { pet, fed, play }，还有 lot、oops、came，见 cats.js
     sold: {},                // 今天每道菜卖了几份：卖多了会吃腻，见 restaurant.js
     bazaar: { sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 bazaar.js
   });
@@ -56,15 +56,15 @@
     craft: {},            // 每道菜的手艺点数，见 craft.js
     forte: {},            // 拿手菜选的路子
     glow: 0,              // 渔火槽 0–100
-    cat: { fed: 0, home: false, love: 0, name: '' },      // 馋猫：喂过几次、住下了没有、亲密度、叫什么，见 cats.js
-    cats: [],             // 收养的小猫：{ id, name, coat, temper, love, day }
+    cat: { fed: 0, home: false, love: 0, name: '', kits: [] },      // 馋猫：喂过几次、住下了没有、亲密度、叫什么、带来还没挑的小猫，见 cats.js
+    cats: [],             // 收养的小猫：{ id, name, coat, temper, fish, love, day }
     lots: 0,              // 手里有几支签，见 cards.js
     cards: { bag: [], offer: [], on: {}, seen: {} },      // 抽签：洗牌袋、正摆着的三张、签 -> 管用到第几天、见过哪几种
     terms: {},            // 二十四节气食单：菜 -> 第几天头一回做出来，见 terms.js
     taught: {},           // 教会了厨师的菜，见 craft.js
     gate: { free: 0 },    // 自动的东西按日子放开；free 是早先的存档，一律不拦，见 gates.js
     home: { own: {}, put: [], wall: '', floor: '' },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y }、墙纸、地板，见 decor.js
-    wear: { own: {}, hat: '' },      // 头饰：有哪几样、戴着哪一样（衣裳在 bazaar 里），见 wear.js
+    wear: { own: {}, hat: '', seen: 0 },      // 头饰：有哪几样、戴着哪一样（衣裳在 bazaar 里）；seen 开过衣橱没有，见 wear.js
     days: { seen: {}, pick: {}, bag: [] },      // 新鲜事：哪件 -> 1 做成了 | 2 没赶上，选过的话，委托的洗牌袋，见 days.js
     lastCard: '',         // 昨天选的签，今天不再摆
     daily: G.newDaily(1),

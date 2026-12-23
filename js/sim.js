@@ -540,7 +540,7 @@
     const s = G.state, p = G.player;
     if (!p || G.Town.muted || S.paused || S.dayOver || G.Fight.cur) return null;
     if (G.Home.inside) return G.Home.near();
-    if (p.floor === 2) return beside();
+    if (p.floor === 2) return beside() || extra('near', p);
     return (!G.Town.at && people(p)) || (p.serve ? null : (!G.Town.at && extra('near', p)) || around(s, p));
   };
   /** 跟前的馋猫、等着上菜的客人。 */
@@ -735,13 +735,13 @@
 
   // ---------- 输入 ----------
 
-  /** 点到猫：没赶走之前问「赶走还是喂它」，住下以后摸摸头。 */
+  /** 点到馋猫：没赶走之前问「赶走还是喂它」，住下以后摸摸头（见 cats.js）。 */
   S.touchCat = () => {
     const cat = G.Events.cat;
     if (!cat || G.Town.at || S.paused || S.dayOver) return 'none';
     if (G.Events.catWild()) G.bus.emit('ui:open', { panel: 'cat' });
-    else if (cat.state === 'home') G.bus.emit('cat:pet', { x: cat.actor.x, y: cat.actor.y });
-    else return 'none';
+    else if (cat.state !== 'home') return 'none';
+    else if (G.Cats.touch('cat') === 'none') G.bus.emit('cat:pet', { x: cat.actor.x, y: cat.actor.y });
     return 'cat';
   };
 
@@ -840,6 +840,7 @@
   /** 人在二楼时点了一下。二楼画得高一截；点到楼外头，就是要下楼过去。 */
   function upstairs(x, y) {
     const wy = y + G.Inn.LIFT, o = S.pick(x, y);
+    if (extra('pick', x, y)) return 'extra';
     if (!G.Inn.over(x, wy)) return onFloor(1, () => S.tap(x, y));
     return o ? use(o) : moveTo(x, wy, true);
   }
