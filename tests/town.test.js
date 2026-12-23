@@ -145,8 +145,9 @@ test('太晚了不走；店里还有客人、又没雇齐人，不走；他今�
 
 // ---------- 去 ----------
 
-test('去镇上：换成镇子的地图，站在车边，路上过了半个钟头；没雇人就先关门', () => {
+test('去镇上：换成镇子的地图，站在车边，路上过了半个钟头；没雇人的，牌子还挂着，客人先不进门', () => {
   const s = begin(), log = record('town:ride', 'town:arrive'), village = G.map;
+  s.inv.crucian = 9;
   s.open = true;
   assert.equal(G.Town.go('sand'), true);
   assert.equal(G.Town.at, 'sand');
@@ -155,9 +156,16 @@ test('去镇上：换成镇子的地图，站在车边，路上过了半个钟�
   assert.equal(G.Sim.ctx.map, G.map);
   assert.deepEqual(G.Actor.tileOf(G.player), G.map.spots.start);
   assert.ok(Math.abs(s.clock - 12.5) < 0.02, `现在 ${s.clock}`);
-  assert.equal(s.open, false);
+  run(HOUR * 0.5);
+  assert.equal(s.open, true);
+  assert.equal(G.customers.length, 0, '没人照应');
+  assert.equal(G.Town.news(s).idle, true);
+  G.Town.back();
+  G.Actor.place(G.player, 23, 22);
+  run(HOUR * 0.4);
+  assert.ok(G.customers.length > 0, '回到店门口就有人进门，不用再去挂牌');
   assert.equal(s.towns.sand.been, 1);
-  assert.deepEqual(log.map((q) => q.evt), ['town:ride', 'town:arrive']);
+  assert.deepEqual(log.map((q) => q.evt), ['town:ride', 'town:arrive', 'town:ride']);
   assert.equal(log[1].p.first, true);
 });
 
@@ -207,10 +215,11 @@ test('人在镇上，到了饭点家里自己开门：出门时关着，午市�
   assert.equal(s.open, false, '还没到饭点');
   run(HOUR * 1.2);                                           // 十点到，过了十一点
   assert.equal(s.open, true, '午市开门');
-  assert.deepEqual(log.map((e) => e.p), [{ key: 'lunch' }]);
+  assert.deepEqual(log.map((e) => e.p), [{ key: 'lunch', away: false }]);
+  assert.equal(G.Town.news(s).idle, false);
   run(HOUR * 1.5);
   assert.ok(s.stats.earnedToday > 100, `午市进账 ${s.stats.earnedToday}`);
-  G.Sim.door();                                              // 自己收了牌，这一市就不再开
+  G.Sim.toggleOpen();                                        // 自己收了牌，这一市就不再开
   assert.equal(s.open, false);
   run(HOUR * 0.5);
   assert.equal(s.open, false);
@@ -220,19 +229,19 @@ test('人在镇上，到了饭点家里自己开门：出门时关着，午市�
   assert.deepEqual(log.map((e) => e.p.key), ['lunch', 'dinner']);
 });
 
-test('没雇齐人的家里一直歇着；人在村里也不替她开门', () => {
-  let s = begin();
-  s.clock = 10.9;
-  G.Town.go('sand');
-  run(HOUR * 0.5);
-  assert.equal(s.open, false, '没雇齐');
-  s = begin();
-  staff(s);
-  s.clock = 10.9;
-  run(HOUR * 0.5);
-  assert.equal(s.open, false, '人在村里，开不开自己定');
-  G.Town.go('sand');
-  assert.equal(s.open, true, '这一市还没开过，走了就替她开');
+test('没雇齐人的，家里也到点开门：说一声没人照应；只有服务员没有厨师，客人也不进门，免得白等', () => {
+  for (const jobs of [[], ['waiter'], ['chef']]) {
+    const s = begin();
+    staff(s);
+    s.residents.forEach((r) => { if (!jobs.includes(r.job)) r.job = null; });
+    s.inv.crucian = 20;
+    s.clock = 10.3;
+    const log = record('shift:open', 'customer:arrive');
+    G.Town.go('sand');
+    run(HOUR * 1.2);
+    assert.equal(s.open, true);
+    assert.deepEqual(log.map((e) => [e.evt, e.p.away]), [['shift:open', true]], jobs.join() || '一个人也没有');
+  }
 });
 
 test('人不在的时候：没有鱼汛，馋猫不来，也不报走远了', () => {
@@ -506,23 +515,18 @@ test('家里那一遍里有人问该去哪、跟前有什么：答没有，不�
   assert.ok(asked.every((q) => q === null));
 });
 
-test('在镇上按开门：雇齐了人就远远地开、远远地关；没雇齐只说一声，不报错', () => {
+test('在镇上点小馆的按钮：翻开的是同一块牌子；饭点里远远地也能收、能开', () => {
   const s = begin();
-  G.Town.go('sand');
-  assert.equal(s.open, false);
-  const log = record('toast');
-  G.Sim.door();
-  assert.equal(s.open, false);
-  assert.equal(log.length, 1);
-  assert.match(log[0].p.text, /回村/);
-  G.Town.back();
   staff(s);
-  s.open = true;
   G.Town.go('sand');
   assert.equal(s.open, true);
-  G.Sim.door();
+  const log = record('ui:open');
+  assert.equal(G.Sim.door(), 'panel');
+  assert.equal(log[0].p.panel, 'door');
+  assert.equal(s.open, true);
+  G.Sim.toggleOpen();
   assert.equal(s.open, false);
-  G.Sim.door();
+  G.Sim.toggleOpen();
   assert.equal(s.open, true);
 });
 

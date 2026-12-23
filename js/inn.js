@@ -14,7 +14,6 @@
   const OUT = [6.5, 8.5];                        // 早上几点退房
   const HAPPY = 1.25, DISH = 1.5;                // 要的东西送到了，房钱多给；热菜按菜价的几倍付
   const ASKS = 0.75;                             // 几成的住客会开口要东西
-  const BREAKFAST = 0.6;                         // 几成的住客吃了早饭再走
   const GAP = [6, 16];                           // 两位住客前后隔几秒
   const BOOK = 12;                               // 留言簿留最近几条
   const FOOT = { x: 24, y: 13 }, LANDING = { x: 24, y: 14 };      // 楼梯底下、楼梯口站的地方
@@ -220,7 +219,6 @@
     if (g.stage === 'go') {
       if (!walk(a, I.map, LANDING.x, LANDING.y)) return true;
       I.down(a);
-      if (G.chance(BREAKFAST) && G.Hours.admit(s) && G.Orders.room(s) && G.Restaurant.spawn('traveler', { from: FOOT, seed: g.seed, town: g.town, easy: true })) return false;      // 吃了早饭再走
       g.stage = 'away';
       return true;
     }

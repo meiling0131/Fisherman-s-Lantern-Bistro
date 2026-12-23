@@ -382,13 +382,19 @@ test('出餐台上的菜被端走以后，厨师接着补', () => noTravelers(()
   assert.equal(s.inv.crucian, 5);
 }));
 
-test('打烊时厨师不做菜', () => {
+test('打烊时厨师不做菜；开门前一个钟头先备几份', () => {
   const s = start({ house1: 1 });
   s.inv.crucian = 10;
   R().assign(s, s.residents[0].id, 'chef');
+  s.day = 3; s.clock = 8;
   run(40);
   assert.equal(s.inv.crucian, 10);
   assert.equal(G.Cooking.pending(s), 0);
+  assert.equal(R().status(s, s.residents[0]), '等小馆开门');
+  s.clock = 10.05;
+  run(20, () => s.dishes.grilled_fish > 0);
+  assert.ok(s.dishes.grilled_fish > 0);
+  assert.equal(R().status(s, s.residents[0]), '在灶台备菜');
 });
 
 test('厨师先做贵的；没解锁、没材料的不做', () => noTravelers(() => {

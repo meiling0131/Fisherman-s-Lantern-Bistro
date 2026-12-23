@@ -27,11 +27,13 @@ function run(seconds, cond) {
 // ---------- 鱼汛 ----------
 
 test('鱼汛的时刻：第 1 天只有一次；之后上午下午各一次；鱼汛日一早就先来一次', () => {
+  const LONG = 36 / G.SEC_PER_HOUR;                    // 一汛多久（游戏小时）
   assert.deepEqual(E().runTimes(1, ''), [9.8]);
+  for (let d = 1; d < 60; d++) for (const at of E().runTimes(d, 'run')) assert.ok(at + LONG <= 11 || (at >= 14 && at + LONG <= 17), `第 ${d} 天 ${at.toFixed(2)} 点那趟和开门撞上了`);
   for (let d = 2; d < 30; d++) {
     const t = E().runTimes(d, '');
     assert.equal(t.length, 2);
-    assert.ok(t[0] >= 8.5 && t[0] <= 10.5 && t[1] >= 14 && t[1] <= 16, t.join());
+    assert.ok(t[0] >= 8 && t[1] >= 14.4, '早上别太早；午市的客人走了再来：' + t.join());
     assert.deepEqual(E().runTimes(d, ''), t, '同一天每次算都一样');
     assert.equal(E().runTimes(d, 'run').length, 3);
     assert.ok(E().runTimes(d, 'run')[0] < 7.5);
@@ -366,6 +368,27 @@ test('读档时已经到了饭点，就不提醒了', () => {
 });
 
 // ---------- 日程 ----------
+
+test('早市、夜宵的日子，日程跟着改；上午那趟鱼汛也提前，不和开门撞上', () => {
+  const s = fresh();
+  s.day = 2; s.daily = G.newDaily(2);
+  G.Sim.init(s);
+  const row = (kind) => G.Events.timetable(s).find((x) => x.kind === kind), run = row('run').from;
+  s.daily.early = 1; s.daily.late = 1;
+  assert.deepEqual([row('lunch').from, row('lunch').to, row('dinner').from, row('dinner').to], [10, 14, 17, 23]);
+  assert.equal(row('run').from, run - 1);
+});
+
+test('他回来那天，日程里没有晚市，也不提醒备料', () => {
+  const s = fresh();
+  s.tale.from = 1; s.day = 24; s.daily = G.newDaily(24);
+  G.Sim.init(s);
+  assert.deepEqual(G.Events.timetable(s).map((x) => x.kind).filter((k) => k === 'lunch' || k === 'dinner'), ['lunch']);
+  const log = record('rush:soon');
+  s.clock = 16.6;
+  run(1);
+  assert.equal(log.filter((e) => e.p.key === 'dinner').length, 0);
+});
 
 test('日程：一天的事按钟点排好，货船第 2 天起才有', () => {
   const s = fresh();

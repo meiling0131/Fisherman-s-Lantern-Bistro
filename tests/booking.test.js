@@ -176,10 +176,11 @@ test('料不够：先在外头等，说一次还差几份；补齐了就进来',
   assert.deepEqual(log.map((e) => e.evt), ['book:short', 'book:come']);
 }));
 
-test('没开门：等到这一市结束；开了门就来，一直没开就改天，什么都不扣', () => quiet(() => {
+test('自己收了牌：约好的人等到这一市结束；再开门就来，一直没开就改天，什么都不扣', () => quiet(() => {
   let s = start({ clock: 13 });
   booked(s);
   s.inv.crucian = 9;
+  s.daily.fired.lunchShut = 1;
   run(2);
   assert.equal(party().length, 0);
   G.Restaurant.setOpen(s, true);
@@ -187,6 +188,7 @@ test('没开门：等到这一市结束；开了门就来，一直没开就改�
   s = start({ clock: 13.9 });
   booked(s);
   s.inv.crucian = 9;
+  s.daily.fired.lunchShut = 1;
   const log = record('book:miss'), rep = s.rep, coins = s.coins;
   run(6);
   assert.equal(log.length, 1);

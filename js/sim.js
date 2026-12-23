@@ -348,29 +348,33 @@
     return 'queued';
   };
 
+  const board = () => { G.bus.emit('ui:open', { panel: 'door' }); return 'panel'; };
+  /** 开门、收牌：饭点里随她，头一天早上是试菜。别的钟点开不了，翻开门口的牌子，上头写着几点开。 */
   S.toggleOpen = () => {
     if (S.dayOver || S.paused || G.Home.inside) return;
     const s = G.state;
     if (G.Tale.night) return toast('今晚只招待一位客人');
+    if (!s.open && !G.Hours.canOpen(s)) return board();
     G.Restaurant.setOpen(s, !s.open);
-    if (!s.open) return toast('打烊了');
+    if (!s.open) return toast('收了牌，客人先不进门。想开随时再开');
     if (!G.Orders.meals(s)) return toast('开门了，可是没料：抓几条鱼，客人才有得点', 'warn');
-    toast(G.Hours.trial(s) ? '试营业：先接待三位客人' : '开门营业啦', 'good');
+    toast(G.Hours.trial(s) ? '试菜：先请三位街坊尝尝' : '开门营业啦', 'good');
   };
-  /** 底部的开门按钮：有人看店就当场开关；离得远，先走回招牌再开。 */
+  /** 底部的小馆按钮、门口的招牌：翻开牌子看，要开要收在牌子上点。试菜是头一回，直接就开；离得远，先走回招牌。 */
   S.door = () => {
     if (S.dayOver || S.paused || G.Home.inside) return 'none';
     const s = G.state;
-    if (s.open || G.Hours.canServe(s)) { S.toggleOpen(); return 'door'; }
-    if (G.Town.at) { toast('店里没人照应，回村再开门'); return 'none'; }
-    toast('回店开门去');
+    if (s.open || !G.Hours.trial(s) || G.Town.at) return board();
+    if (G.Hours.near()) { S.toggleOpen(); return 'door'; }
+    toast('回店试菜去');
     return S.visit(find('sign'));
   };
 
-  /** 点亮渔火。料太少时先提醒一次，再点一次照样点亮；没开门就顺便开门。 */
+  /** 点亮渔火。料太少时先提醒一次，再点一次照样点亮；自己收了牌的就顺便开门，不是营业的钟点不点。 */
   S.light = () => {
     const s = G.state;
     if (S.dayOver || S.paused || G.Home.inside || G.Town.at || G.Fight.cur || s.glow < 100 || G.Glow.active() || G.Tale.night) return false;
+    if (!s.open && !G.Hours.canOpen(s)) { toast(`这会儿没客人，等 ${G.Hours.at(G.Hours.next(s).at)}开门再点`); return false; }
     const n = G.Orders.meals(s);
     if (n < GLOW_STOCK && !warned) {
       warned = true;
@@ -433,9 +437,7 @@
         break;
       case 'counter': G.bus.emit('ui:open', { panel: 'bag' }); break;
       case 'home': G.Home.enter(); break;
-      case 'sign':
-        S.toggleOpen();
-        break;
+      case 'sign': S.door(); break;
       case 'shop': G.bus.emit('ui:open', { panel: 'shop' }); break;
       case 'fair': G.bus.emit('ui:open', { panel: 'fair' }); break;
       case 'trap':
@@ -499,7 +501,7 @@
         return { label: cook ? step.label : '灶台', arg: cook ? { id: step.hint ? '' : step.id, hint: step.hint || '' } : undefined };
       }
       case 'home': return { label: '进屋' };
-      case 'sign': return s.open || G.Tale.night ? null : { label: '开门' };       // 打烊不放在这儿，免得手滑
+      case 'sign': return G.Tale.night ? null : !s.open && G.Hours.trial(s) ? { label: '试菜' } : { label: '看牌子', late: 6 };
       case 'shop': return { label: '货郎' };
       case 'fair': return { label: o.ready ? G.FESTS[o.id].play : '节庆台', late: G.Fest.played(s) ? 6 : 0 };
       case 'trap': return G.Trap.count(s) ? { label: '收鱼' } : null;
@@ -614,7 +616,7 @@
 
   /**
    * 箭头指哪儿：店里有事先指店里的；客人在想、在吃，什么都不指；都没有才指任务。
-   * 店开着、任务又得出门，多带一个 close：点了先挂上歇业的牌子再走。正是饭点就不提。
+   * 店开着、有得卖，得出门的任务先不提；收了市再说。
    */
   S.guide = () => {
     if (G.Home.inside) return G.Home.guide();
@@ -629,9 +631,7 @@
     const q = G.Quests.now(s);
     if (!q || q.done || G.Quests.building(s)) return null;
     const t = questTarget(q.def.id);
-    if (!t || !s.open || minded || !(OUTSIDE.includes(q.def.id) || t.away)) return t;
-    if (G.Hours.meal(s) && G.Orders.list(s).length) return null;
-    return Object.assign(t, { close: true });
+    return t && s.open && !minded && (OUTSIDE.includes(q.def.id) || t.away) && G.Orders.list(s).length ? null : t;
   };
 
   /** 这个任务该往哪走。 */
@@ -647,7 +647,7 @@
         species.includes(q.sp) && !G.Fishing.hidden(q) && (id !== 'hand3' || findStand(q.x, q.y, G.tool(s).range * TILE - 2)));
       return f && { x: f.x, y: f.y, fish: f, label: f.def.name };
     }
-    if (id === 'cook2' || id === 'serve3') return s.open ? S.restock() : thing(find('sign'), '开门');
+    if (id === 'cook2' || id === 'serve3') return !s.open && G.Hours.canOpen(s) ? thing(find('sign'), G.Hours.trial(s) ? '试菜' : '开门') : S.restock();
     if (id === 'wood12' || id === 'stone10') return nearestNode(id === 'wood12' ? 'tree' : 'rock');
     const place = { gold: ['feast', '告示牌'], plaques7: ['feast', '告示牌'], sign: ['stove', '灶台'], ship10: ['boat', '渡口'], taste: ['stove', '灶台'], fest: ['fair', '节庆台'] }[id];
     if (place) return thing(find(place[0]), place[1]);
@@ -691,25 +691,25 @@
 
   /**
    * 该补料了：下一步去哪，格式和 guide() 一样，多一句 say 说还剩多少。用不着时返回 null。
-   * 店开着、或者快到饭点了才看。有人点了的料不算富余。
+   * 店开着、或者快开门了才看。有人点了的料不算富余。
    * 用完了：笼里有几条先收笼，没有就去抓鱼。快用完了：笼里攒得够多才说，免得人白跑。
-   * 鱼篓满着什么也收不了，都不提。
+   * 还没开门的时候走得开：不够一桌一份，就催着去收、去抓。鱼篓满着什么也收不了，都不提。
    */
   S.restock = () => {
     const s = G.state;
     if (S.dayOver || G.Home.inside || G.Town.at || G.Tale.night || !(s.open || G.Hours.due(s))) return null;
-    const n = G.Orders.room(s);
-    if (n > G.tableCount(s) / 2 || G.fishCount(s) >= G.fishCap(s)) return null;
-    const say = n ? `料只够做 ${n} 份` : '料用完了';
+    const n = G.Orders.room(s), few = G.tableCount(s);
+    if ((s.open ? n > few / 2 : n >= few) || G.fishCount(s) >= G.fishCap(s)) return null;
+    const say = (s.open ? '' : `${G.Hours.at(G.Hours.next(s).at)}开门，`) + (n ? `料只够做 ${n} 份` : s.open ? '料用完了' : '还没备料');
     // 没接上运输线的笼子、机器，攒了鱼就去收，挑近的
-    const p = G.player, least = n ? SOON_HAUL : 1, boxes = [];
+    const p = G.player, least = n && s.open ? SOON_HAUL : 1, boxes = [];
     if (!G.Auto.linked(s, 'trap') && G.Trap.count(s) >= least) boxes.push(thing(nearTrap(), '收鱼笼'));
     for (const [id, label] of [['wheel', '收水车'], ['net', '收渔网']]) {
       if (s.buildings[id] && !G.Auto.linked(s, id) && G.Auto.count(s, id) >= least) boxes.push(thing(G.map.objects.find((o) => o.act === 'build' && o.id === id), label));
     }
     const far = (t) => G.dist(t.x, t.y, p.x, p.y);
     if (boxes.length) return Object.assign(boxes.sort((a, b) => far(a) - far(b))[0], { say });
-    if (n || nearRiver(G.player) || S.needed()) return null;       // 鱼笼就在店边上；去河里就远了，有客人等着不去
+    if ((n && s.open) || nearRiver(G.player) || S.needed()) return null;       // 鱼笼就在店边上；去河里就远了，有客人等着不去
     return Object.assign(spot(G.map.spots.fisherRiver[1], '抓鱼'), { say });
   };
 
@@ -719,10 +719,6 @@
     if (G.player.floor === 2 && !(target.obj && target.obj.floor === 2)) return onFloor(1, () => S.navigate(target));      // 楼下、外头的事，先下楼
     if (target.kind === 'serve') return S.serveAll() ? 'serve' : 'none';
     if (target.kind === 'cook') return S.cook(target.id, target.hint);
-    if (target.close && G.state.open) {
-      G.Restaurant.setOpen(G.state, false);
-      toast('挂上歇业的牌子，放心去吧');
-    }
     if (target.obj) return S.visit(target.obj);
     if (G.player.serve) return toast('送完餐后再出发吧');
     if (target.fish) {
