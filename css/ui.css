@@ -1260,6 +1260,7 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
   .lots-sheet .duo > div + div .sec { margin-top: 0; }
 }
 @media (max-width: 619px) {
+  #hud.with-lots .ev { max-width: min(calc(100vw - 78px - var(--safe-l) - var(--safe-r)), 340px); }      /* 任务条收起来时横幅顶到第一排，给签筒让出一格 */
   .picks.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .picks.n5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .picks.n5 .pick { grid-column: span 2; }
