@@ -15,12 +15,14 @@ function told(s, id, day) {
   for (const q of arc().steps) { s.side.seen[q.id] = stamp(day == null ? s.day - 2 : day, 12); if (q.id === id) break; }
   s.side.open.sea = stamp(1, 6);
 }
-/** 能出海的一局：小船 lv 级，前 n 盏灯底下的故事听过了，站在村里。 */
+/** 今天两市她都自己收了牌：到了饭点，店也不自己开门。 */
+const shut = (s) => { s.open = false; s.daily.fired.lunchShut = s.daily.fired.dinnerShut = 1; };
+/** 能出海的一局：小船 lv 级，前 n 盏灯底下的故事听过了，站在村里，店今天歇着。 */
 function begin(o) {
   const q = Object.assign({ lv: 1, n: 0, clock: 18, day: 9, seed: 1, rest: 5 }, o);
   const s = fresh(q.seed);
   Object.assign(s.buildings, { restaurant: q.rest, stove: 5, storage: 3, pier: 1, dock: q.lv });
-  s.day = q.day; s.clock = q.clock; s.daily = G.newDaily(q.day);
+  s.day = q.day; s.clock = q.clock; s.daily = G.newDaily(q.day); shut(s);
   s.tale.from = 1; s.coins = 5000; s.stats.served = 200;
   told(s, q.n ? 'light' + q.n : 'sea2');
   G.Tale.show = null;
@@ -806,12 +808,12 @@ function voyage(s, id) {
   Z().back('');
   return s.clock - from;
 }
-const night = (s) => { G.Sim.sleep(); G.Sim.nextDay(); if (G.Home.inside) G.Home.leave(); };
+const night = (s) => { G.Sim.sleep(); G.Sim.nextDay(); shut(s); if (G.Home.inside) G.Home.leave(); };
 
 test('从漂来的那盏灯，到六盏灯靠岸：一段一段走得通，中间不用碰存档', () => {
   const s = fresh(3);
   Object.assign(s.buildings, { restaurant: 5, stove: 5, storage: 3, pier: 1 });
-  s.day = 9; s.clock = 9; s.daily = G.newDaily(9); s.tale.from = 1; s.side.free = 1; s.coins = 3e5; s.wood = s.stone = 5000; s.stats.served = 200;
+  s.day = 9; s.clock = 9; s.daily = G.newDaily(9); shut(s); s.tale.from = 1; s.side.free = 1; s.coins = 3e5; s.wood = s.stone = 5000; s.stats.served = 200;
   for (const id of ['spicy_crab', 'sweet_carp']) s.known[id] = 1;
   G.Tale.show = null; G.Sim.init(s); if (G.Home.inside) G.Home.leave();
   const log = [], began = s.day;
@@ -820,7 +822,7 @@ test('从漂来的那盏灯，到六盏灯靠岸：一段一段走得通，中�
   const stand = (x, y) => { G.Actor.place(G.player, x, y); run(0.2); };
   stand(24, 22); hear();
   assert.deepEqual(log, ['sea1'], '老存档当天就看得见');
-  assert.equal(G.Building.start(s, 'dock'), true); G.Building.rush(s); run(0.2);
+  assert.equal(G.Building.start(s, 'dock'), true); G.Building.rush(s, 'dock'); run(0.2);
   assert.equal(s.buildings.dock, 1);
   stand(56, 29); assert.notEqual(G.Side.due(s), 'sea2', '人在海湾，不会隔空下水');
   stand(38, 28); hear();

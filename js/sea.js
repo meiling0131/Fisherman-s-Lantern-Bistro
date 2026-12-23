@@ -173,7 +173,7 @@
     if (s.clock >= LAST) return '太晚了，明天再出海';
     if (G.Sim.hosting()) return '店里还有客人，招呼完再走';
     const meal = s.open && !G.Sim.staffed(s) && G.Hours.MEALS.find((m) => m.key === G.Hours.meal(s));
-    if (meal) return `${meal.name}还没收，店里离不开人。收了市再走，或者请齐厨师和服务员`;
+    if (meal) return `${meal.name}还开着，店里离不开人。先收牌再走，或者请齐厨师和服务员`;
     return '';
   };
   /** 出海。load 是装哪几样菜：{ 菜: 几份 }。 */
