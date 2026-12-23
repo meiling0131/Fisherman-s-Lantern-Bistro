@@ -117,11 +117,14 @@
   });
 
   // ---- 派生数值 ----
-  G.fishCount = (s) => {
+  /** 一堆东西里有几条鱼。 */
+  G.fishIn = (inv) => {
     let n = 0;
-    for (const id of Object.keys(s.inv)) if (G.ITEMS[id] && G.ITEMS[id].kind === 'fish') n += s.inv[id];
+    for (const id of Object.keys(inv)) if (G.ITEMS[id] && G.ITEMS[id].kind === 'fish') n += inv[id];
     return n;
   };
+  /** 家里的鱼篓装着几条。人在外头背着的不算，见 G.Town.fishes。 */
+  G.fishCount = (s) => G.fishIn(s.inv);
   /** 有没有这张锦囊（G.PERKS 的 id）。 */
   G.has = (s, perk) => !!s.perks[perk];
   /** 今天抽到的签（G.CARDS 的 id），没抽是空串。 */
@@ -155,15 +158,20 @@
   G.stars = (s) => Math.min(5, 1 + Math.floor(s.rep / 20));
 
   // ---- 物品 ----
-  /** 加入物品，返回实际加入的数量。鱼受生鲜上限约束；over 为真时（鱼汛、大鱼）装得下。 */
+  /** 放进家里的鱼篓、柜子，不管满没满。 */
+  G.stow = (s, id, n) => {
+    s.inv[id] = (s.inv[id] || 0) + n;
+    if (G.ITEMS[id].kind === 'fish') s.daily.fresh[id] = (s.daily.fresh[id] || 0) + n;
+  };
+  /**
+   * 加入物品，返回实际加入的数量。人在外头时背在自己身上（G.Town.pack），回村才放进鱼篓。
+   * 鱼受生鲜上限约束；over 为真时（鱼汛、大鱼）装得下。
+   */
   G.addItem = (s, id, n, over) => {
+    const pack = G.Town.away() ? G.Town.pack : null;
     let add = n;
-    if (G.ITEMS[id].kind === 'fish' && !over) add = Math.max(0, Math.min(n, G.fishCap(s) - G.fishCount(s)));
-    if (add > 0) s.inv[id] = (s.inv[id] || 0) + add;
-    if (add > 0 && G.ITEMS[id].kind === 'fish') {
-      const fresh = s.daily.fresh;
-      fresh[id] = (fresh[id] || 0) + add;
-    }
+    if (G.ITEMS[id].kind === 'fish' && !over) add = Math.max(0, Math.min(n, G.fishCap(s) - G.fishIn(pack || s.inv)));
+    if (add > 0) { if (pack) pack[id] = (pack[id] || 0) + add; else G.stow(s, id, add); }
     return add;
   };
   G.hasItems = (s, needs, times) => {

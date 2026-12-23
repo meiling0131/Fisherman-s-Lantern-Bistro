@@ -338,8 +338,8 @@
     set('coins', s.coins, (v, first) => { el.coin.textContent = v; bump(el.coinChip, first); });
     set('wood', s.wood, (v, first) => { el.wood.textContent = v; bump(el.woodChip, first); });
     set('stone', s.stone, (v, first) => { el.stone.textContent = v; bump(el.stoneChip, first); });
-    const n = G.fishCount(s), cap = G.fishCap(s);
-    set('fish', n + '/' + cap, (v, first) => {
+    const out = !!G.Town.at, n = out ? G.Town.fishes() : G.fishCount(s), cap = G.fishCap(s);      // 人在外头，看自己背着几条
+    set('fish', out ? '背着 ' + n : n + '/' + cap, (v, first) => {
       el.fish.textContent = v;
       el.fishChip.classList.toggle('full', n >= cap);
       bump(el.fishChip, first);
@@ -568,6 +568,7 @@
     const told = {};
     /** 这次打开游戏以来头一回，说 long；之后说 short（没有就不说）。 */
     const tell = (key, long, short, kind) => { const text = told[key] ? short : long; told[key] = 1; if (text) U.toast(text, kind); };
+    far('fish:gone', (e) => U.toast(`最后一条${G.ITEMS[e.sp].name}下锅了，做的是${name(e.id)}`));
     on('perk:chosen', (e) => U.toast(`得到锦囊「${G.PERKS[e.id].name}」：${G.PERKS[e.id].desc}`, 'good'));
     on('card:chosen', (e) => U.toast(`今天是「${G.CARDS[e.id].name}」：${G.CARDS[e.id].desc}`, 'good'));
     on('run:start', (e) => { U.toast(e.kind === 'sea' ? '海边来鱼汛了！快去抓' : '河里来鱼汛了！快去抓', 'good'); sync(); });
