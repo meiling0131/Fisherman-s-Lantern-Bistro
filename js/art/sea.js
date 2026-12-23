@@ -163,6 +163,31 @@
     b.r(6, 0, 2, 1, '#ff9a7a').r(10, 0, 2, 4, '#8a5a44');
   });
 
+  // 灯底下的人想吃哪种菜：气泡、单子、船坞面板上都是这几样
+  const dishOf = (b, top) => { b.ell(7, 10, 6.6, 3.4, '#6f9fc4').r(1, 8, 12, 2, '#6f9fc4').ell(7, 8, 6, 2, '#eaf2f8').ell(7, 8, 5, 1.4, top).r(4, 13, 6, 1, '#4f7ba0'); };
+  I.define('ask_hot', (b) => { dishOf(b, '#c8402e'); b.r(3, 4, 4, 3, '#e2342a').r(6, 3, 4, 3, '#e2342a').r(9, 2, 2, 3, '#e2342a').r(2, 5, 1, 1, '#b8241e').r(4, 4, 3, 1, '#ff7a5a').r(11, 1, 1, 2, '#4fa04a').r(10, 1, 2, 1, '#6fbf55'); });
+  I.define('ask_mild', (b) => { dishOf(b, '#e8dca8'); b.ell(6, 5, 3.4, 2.4, '#6fbf55').ell(9, 4, 2.6, 2.2, '#8fd46a').line(4, 6, 8, 3, '#3f8a44').p(10, 3, '#d8f5b0').p(5, 4, '#d8f5b0'); });
+  I.define('ask_soup', (b) => { bowl(b, '#6f9fc4', '#f2d08a'); b.r(4, 3, 1, 2, '#fff8e8').p(5, 2, '#fff8e8').p(4, 1, '#fff8e8').r(7, 2, 1, 2, '#fff8e8').p(8, 1, '#fff8e8').p(7, 0, '#fff8e8').r(10, 3, 1, 2, '#fff8e8').p(11, 2, '#fff8e8'); });
+  I.define('ask_dry', (b) => { plate(b, '#eaf2f8'); for (const [y, c] of [[8, '#d8923a'], [6, '#e8a94a'], [4, '#f2c06a']]) b.ell(7, y, 4.6, 1.6, dim(c, 0.2)).ell(7, y - 0.8, 4.6, 1.4, c); b.r(5, 3, 2, 1, '#ffe0a0'); });
+  I.define('ask_sweet', (b) => { plate(b, '#eaf2f8'); b.r(3, 4, 8, 5, '#fff0d8').r(3, 6, 8, 1, '#e88aa8').r(3, 8, 8, 1, '#e8c890').ell(7, 4, 4, 1.4, '#ffc4d4').r(6, 1, 2, 2, '#e2483a').p(6, 1, '#ff9a8a'); });
+  I.define('ask_any', (b) => { dishOf(b, '#e8b86a'); b.ell(5, 5.6, 3, 2, '#d8604a').ell(9, 5.6, 3, 2, '#8fd46a').ell(7, 3.8, 3, 2, '#ffd65a').p(6, 3, '#fff0b0').p(4, 5, '#ff9a7a'); });
+  I.defineMap('bowlmark', [
+    '..............',
+    '..........kk..',
+    '........kk....',
+    '....www..k.k..',
+    '...wwwwwkwk...',
+    '..wwwwwwwww...',
+    '.rrrrrrrrrrrr.',
+    '.oooooooooooo.',
+    '..rrrrrrrrrr..',
+    '..drrrrrrrrd..',
+    '...ddrrrrdd...',
+    '.....dddd.....',
+    '..............',
+    '..............',
+  ], { w: '#fffdf4', k: '#d7a468', r: '#e2604a', o: '#ffe0b0', d: '#a8362e' });
+
   // ---------- 船：先搭成一堆点，再从那个朝向看过去 ----------
   /**
    * 斜着往下看一个立体的东西：u 往船头，v 往右舷，z 往上。同一个像素上留离眼睛近的（靠南的、高的）。
@@ -584,6 +609,141 @@
     const k = Math.pow(1 - d, 0.8), step = Math.ceil((k + (((x + y * 2) % 4) - 1.5) * 0.05) * 4) / 4;
     return glow ? [120, 236, 240, Math.max(0, 96 * step)] : [10, 34, 66, Math.max(0, 96 * step)];
   }));
+
+  // ---------- 海水 ----------
+  /** 平滑的杂点，0–1：p 像素一格。wrap 是隔几格从头来（要循环的贴图才接得上），不给就不循环。 */
+  A.fuzz = (x, y, p, salt, wx, wy) => {
+    const fx = x / p, fy = y / p, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const u0 = wx ? (x0 % wx + wx) % wx : x0, u1 = wx ? (u0 + 1) % wx : x0 + 1, v0 = wy ? (y0 % wy + wy) % wy : y0, v1 = wy ? (v0 + 1) % wy : y0 + 1;
+    const a = G.hash2(u0 + salt, v0 - salt), b = G.hash2(u1 + salt, v0 - salt), c = G.hash2(u0 + salt, v1 - salt), d = G.hash2(u1 + salt, v1 - salt);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+  const fuzz = A.fuzz, SM = G.SeaMap, clamp01 = (v) => Math.max(0, Math.min(1, v));
+  // 由浅到深。村子地图最南边那片外海正好是第 6 个，两张图接得上
+  const DEPTH = ['#8fe0df', '#6ccdd6', '#4fb5cb', '#3f9cc4', '#2f84b4', '#2a72a8', '#215c92', '#1b4a7c', '#163d6c', '#12325c'].map((c) => C.hex2rgb(c));
+  // 每片海的颜色偏哪边：[往哪个颜色偏, 偏几成, 离灯几格以内, 浅几档]
+  const HUE = { luo: [[36, 190, 178], 0.34, 15, 2.5], qian: [[24, 84, 150], 0.2, 20, 0], mo: [[120, 142, 166], 0.3, 22, 0.3], cai: [[36, 112, 100], 0.34, 22, 0.8], feng: [[16, 24, 78], 0.4, 24, -0.6] };
+  const EDGE_Y = (G.MAP_H + SM.HOME.y) * TILE;                             // 村子的地图到哪一行为止
+  const CORAL = ['#ff9ab0', '#ffb87a', '#b49af0', '#8af0c0', '#ffe08a'], KELP = ['#1f6a5a', '#2a7f5f', '#175248'];
+  /** 海底的样子，128 像素见方一块，画好了收着。cx、cy 是第几块。 */
+  const CHUNK = (A.CHUNK = 128), chunks = new Map();
+  function water(cx, cy) {
+    const X0 = cx * CHUNK, Y0 = cy * CHUNK, img = new ImageData(CHUNK, CHUNK), d = img.data, mid = { x: (X0 + CHUNK / 2) / TILE, y: (Y0 + CHUNK / 2) / TILE };
+    const rocks = SM.ROCKS.filter((r) => Math.hypot(r.x - mid.x, r.y - mid.y) < r.r + 10), zones = SM.LIGHTS.filter((l) => HUE[l.id] && Math.hypot(l.x - mid.x, l.y - mid.y) < HUE[l.id][2] + 6).map((l) => ({ l, h: HUE[l.id] }));
+    const lagoon = zones.find((z) => z.l.id === 'luo'), tower = zones.find((z) => z.l.id === 'feng');
+    for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+      const x = X0 + i, y = Y0 + j, tx = x / TILE, ty = y / TILE, off = clamp01((y - EDGE_Y) / 150);
+      const small = fuzz(x, y, 37, 9) - 0.5, bend = fuzz(x, y, 29, 13) - 0.5, big = fuzz(x + bend * 70, y * 1.3 + small * 70, 170, 3) - 0.5, grain = fuzz(x, y, 7, 5) - 0.5;
+      let t = 6 + clamp01((ty - 40) / 80) * 1.9 + off * (big * 2.1 + small * 0.7) + Math.min(off * 3, 1) * grain * 0.34;
+      if (big > 0.26) t -= off * (big - 0.26) * 14;                        // 水底下的沙洲
+      let r = 0, g = 0, b = 0, k = 0;
+      for (const { l, h } of zones) {
+        const w = clamp01((h[2] - Math.hypot(tx - l.x, (ty - l.y) * 1.1) + small * 7) / 9);
+        if (!w) continue;
+        t -= h[3] * w; const q = Math.ceil(w * h[1] * 12) / 12; r += h[0][0] * q; g += h[0][1] * q; b += h[0][2] * q; k += q;
+      }
+      if (tower) { const q = Math.hypot((tx - tower.l.x) / 1.35, ty - tower.l.y - 0.6) - tower.l.r; if (q < 3) t -= (3 - Math.max(0, q)) * 1.1 + small; }
+      for (const q of rocks) { const e = Math.hypot(tx - q.x, (ty - q.y) * 1.15) - q.r + small * 0.9; if (e < 2.6) t = Math.min(t, 2.6 + Math.max(0, e) * 1.55 + grain * 0.8); }
+      const n = Math.max(0, Math.min(18, Math.round(t * 2))), a = DEPTH[n >> 1], c = n & 1 ? DEPTH[(n >> 1) + 1] : a, o = (j * CHUNK + i) * 4;
+      d[o] = (a[0] + c[0]) / 2 * (1 - k) + r; d[o + 1] = (a[1] + c[1]) / 2 * (1 - k) + g; d[o + 2] = (a[2] + c[2]) / 2 * (1 - k) + b; d[o + 3] = 255;
+    }
+    const c = Px.make(CHUNK, CHUNK), g = c.getContext('2d');
+    g.putImageData(img, 0, 0);
+    // 水底下长的东西：珠湾是珊瑚，礁石边上是海草
+    for (let v = Math.floor(Y0 / 18) - 1; v * 18 < Y0 + CHUNK; v++) for (let u = Math.floor(X0 / 18) - 1; u * 18 < X0 + CHUNK; u++) {
+      const h = G.hash2(u * 3 + 1, v * 5 + 2), x = Math.round((u + G.hash2(u, v * 7)) * 18), y = Math.round((v + G.hash2(u * 7, v)) * 18), tx = x / TILE, ty = y / TILE;
+      if (y < EDGE_Y + 60) continue;
+      if (lagoon && Math.hypot(tx - lagoon.l.x, ty - lagoon.l.y) < 11.5 && h < 0.5) {
+        g.globalAlpha = 0.42;
+        for (let i = 0; i < 5 + h * 12; i++) { const a = G.hash2(u + i * 3, v - i) * 6.3, e = G.hash2(u - i, v + i * 5) * 6; g.fillStyle = CORAL[Math.floor(h * 997) % 5]; g.fillRect(Math.round(x - X0 + Math.cos(a) * e), Math.round(y - Y0 + Math.sin(a) * e * 0.7), 2 + (i % 2), 1 + (i % 3 ? 1 : 0)); }
+      } else if (h < 0.55 && rocks.some((q) => { const e = Math.hypot(tx - q.x, ty - q.y) - q.r; return e > 0.7 && e < 3; })) {
+        g.globalAlpha = 0.4;
+        for (let i = 0; i < 6; i++) { const e = Math.round((G.hash2(u + i, v * 3) - 0.5) * 12); g.fillStyle = KELP[i % 3]; for (let q = 0; q < 6; q++) g.fillRect(x - X0 + e + Math.round(Math.sin(q * 0.9 + i)), y - Y0 + (i % 3) * 2 - q, 1, 1); }
+      }
+    }
+    return c;
+  }
+  /** 这一块画好了就给，没画好返回 null；make 为真当场画。 */
+  A.water = (cx, cy, make) => {
+    const k = cy * 512 + cx;
+    let c = chunks.get(k);
+    if (c) { chunks.delete(k); chunks.set(k, c); return c; }               // 用过的挪到最后，满了先扔最久没用的
+    if (!make) return null;
+    chunks.set(k, c = water(cx, cy));
+    if (chunks.size > 72) chunks.delete(chunks.keys().next().value);
+    return c;
+  };
+  /** 水面上一道道短横纹，和村里的水一个画法：四张一轮，288 × 192 一循环。 */
+  A.ripple = (f) => memo('ripple:' + f, () => Px.gen(288, 192, (x, y) => {
+    const row = (y / 6) | 0, off = ((G.hash2(row, 7) * 64) | 0) + f * 3;
+    if (y % 6 === 2) { const k = (x + off) % 288; if (k % 24 < 6 && G.hash2((k / 24) | 0, row) < 0.5) return [69, 180, 234, 62]; }
+    if (y % 6 === 5) { const k = (x + off * 2 + 13) % 288; if (k % 36 < 5 && G.hash2((k / 36) | 0, row + 99) < 0.38) return [9, 20, 58, 62]; }
+    return null;
+  }));
+  /** 慢慢涌过去的水，256 见方一循环，叠着走，快慢、方向错开：0 一片亮一片暗，1 水面上牵着的一丝丝白沫。 */
+  A.swell = (i) => memo('swell:' + i, () => Px.gen(256, 256, (x, y) => {
+    const u = x + (fuzz(x, y, 32, 5 + i, 8, 8) - 0.5) * 34 + (fuzz(x, y, 16, 15 + i, 16, 16) - 0.5) * 12, v = y + (fuzz(x, y, 32, 25 + i, 8, 8) - 0.5) * 20;
+    const a = fuzz(u, v * 3, 64, 21, 4, 12) * 0.6 + fuzz(u, v * 3, 32, 33, 8, 24) * 0.4;
+    if (!i) return a > 0.72 ? [150, 222, 240, 30] : a > 0.6 ? [140, 214, 236, 16] : a < 0.28 ? [4, 14, 48, 40] : a < 0.4 ? [4, 14, 48, 20] : null;
+    const w = fuzz(u, v * 2.5, 32, 91, 8, 20) * 0.7 + fuzz(u, v * 2.5, 16, 73, 16, 40) * 0.3, d = Math.abs(w - 0.5), thick = Math.max(0, a - 0.36) * 0.075;
+    return d < thick * 0.6 ? [190, 238, 248, 62] : d < thick ? [170, 230, 244, 34] : null;
+  }));
+  /** 冒起来的一道浪花：size 0–2 大小，f 0–4 起来、碎掉。 */
+  A.crest = (size, f) => memo(`crest:${size}:${f}`, () => {
+    const w = [9, 14, 21][size], b = Px.brush(w + 2, 7), grow = [0.36, 0.74, 1, 1, 0.9][f];
+    for (let x = 0; x < w; x++) {
+      const k = Math.abs(x - (w - 1) / 2) / (w / 2); if (k > grow) continue;
+      const y = 3 - Math.round(Math.cos(k * 1.5) * [1, 1.6, 2.2][size]), gap = f > 2 && G.hash2(x + f * 7, size) < (f === 3 ? 0.36 : 0.72);
+      if (f < 4) b.p(x + 1, y + 2, 'rgba(8,24,66,0.26)');
+      if (gap) continue;
+      b.p(x + 1, y + 1, f === 2 && k < 0.6 ? 'rgba(240,253,255,0.86)' : 'rgba(168,226,240,0.6)');
+      if (f === 2 && k < 0.42 || (f === 3 && k < 0.5)) b.p(x + 1, y, 'rgba(240,253,255,0.6)');
+    }
+    return b.c;
+  });
+  /** 一点反光，一闪就没。 */
+  A.glint = (f) => memo('glint:' + f, () => { const b = Px.brush(7, 7), r = [0, 1, 3, 1][f], c = 'rgba(255,255,255,0.85)'; b.r(3 - r, 3, r * 2 + 1, 1, c).r(3, 3 - Math.min(2, r), 1, Math.min(2, r) * 2 + 1, c); return b.c; });
+  /** 云落在海上的影子。 */
+  A.cloud = (i) => memo('cloud:' + i, () => Px.gen(260, 130, (x, y) => {
+    let k = 0; for (let q = 0; q < 6; q++) { const cx = 60 + G.hash2(q, i * 3) * 140, cy = 45 + G.hash2(i * 5, q) * 40, r = 34 + G.hash2(q + 9, i) * 30; k = Math.max(k, 1 - Math.hypot((x - cx) / r, (y - cy) / (r * 0.62))); }
+    k += (fuzz(x, y, 13, 40 + i) - 0.5) * 0.26;
+    return k > 0.24 ? [6, 16, 52, 34] : k > 0.06 ? [6, 16, 52, 17] : null;
+  }));
+  /** 雾里头的样子：一团深、一团浅。256 见方一循环。 */
+  A.haze = () => memo('haze', () => Px.gen(256, 256, (x, y) => {
+    const v = fuzz(x, y * 1.5, 64, 61, 4, 6) * 0.55 + fuzz(x, y * 2, 32, 71, 8, 16) * 0.3 + fuzz(x, y, 16, 81, 16, 16) * 0.15, q = Math.round(v * 9) / 9;
+    return [188 + q * 52, 204 + q * 42, 218 + q * 32, 255];
+  }));
+  const lands = new WeakMap();
+  /** 村子那张底图里的陆地：把水抠掉。盖在浪花上头，浪就不会爬上沙滩。 */
+  A.land = (ground) => {
+    let c = lands.get(ground);
+    if (c) return c;
+    const from = ground.frames[0], img = from.getContext('2d').getImageData(0, 0, from.width, from.height), d = img.data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 2] - d[i] > 40 || (d[i] === 240 && d[i + 1] === 253)) d[i + 3] = 0;      // 蓝的是水，白的是岸边的沫
+    c = Px.make(from.width, from.height);
+    c.getContext('2d').putImageData(img, 0, 0);
+    lands.set(ground, c);
+    return c;
+  };
+  /** 屏幕边上指方向的光点：一滴灯火，尖头朝着 ang。home 是家的，lit 是点着的。 */
+  A.pointer = (ang, home, lit) => { const n = ((Math.round(ang / (Math.PI / 12)) % 24) + 24) % 24; return memo(`pointer:${n}:${home ? 1 : 0}:${lit ? 1 : 0}`, () => {
+    const a = n * Math.PI / 12, cos = Math.cos(a), sin = Math.sin(a), R = home ? 4.1 : 3.5, cols = (home ? ['#fffdf0', '#ffe894', '#f2b93a'] : lit ? ['#fff2c8', '#ffb45a', '#ee6a30'] : ['#fff6e4', '#f2d2a4', '#c89a6a']).map((q) => C.hex2rgb(q));
+    return Px.outline(Px.gen(21, 21, (x, y) => {
+      const dx = x - 10, dy = y - 10, u = dx * cos + dy * sin, v = Math.abs(-dx * sin + dy * cos), r = Math.hypot(dx, dy);
+      if (r <= R) return cols[r < R * 0.5 ? 0 : r < R * 0.8 ? 1 : 2];
+      return u > 0 && u < R + 4.4 && v < (R + 4.4 - u) * 0.62 ? cols[2] : null;
+    }), LINE);
+  }); };
+  /** 海鸥，扇着翅膀飞过去：f 0–2 翅膀抬着、平着、压着。 */
+  A.gull = (f, left) => memo(`gull:${f}:${left ? 1 : 0}`, () => {
+    const b = Px.brush(19, 13), W = '#ffffff', D = '#a9b8c8', K = '#4a4a5c', up = [-3, 0, 2][f];
+    b.r(6, 6, 7, 3, W).r(7, 8, 5, 1, D).r(12, 5, 3, 3, W).p(15, 6, '#f2a83a').p(16, 6, '#f2a83a').p(13, 6, K).r(3, 7, 3, 2, D).r(2, 7, 1, 1, W);
+    for (let i = 0; i < 6; i++) { const y = 6 + Math.round(up * i / 5 * (i > 3 ? 0.8 : 1)); b.r(8 - Math.round(i * 0.5), y - (f === 2 ? 0 : 1), 3, 1, i > 4 ? K : i % 2 ? W : D); }
+    b.r(4, 5 + up, 4, 1, W).r(3, 5 + up + (f === 1 ? 0 : 1), 2, 1, K);
+    const c = Px.outline(b.c, LINE);
+    return left ? Px.flipX(c) : c;
+  });
 
   // ---------- 沙滩上的船坞 ----------
   const K = G.Objects.kit;
