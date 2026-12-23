@@ -142,10 +142,10 @@
       praised = s.day;
       G.Render.float(c.actor.x, c.actor.y - 38, W.praise(s, Math.random()), { color: '#ffe9a8', dur: 2.6 });
     });
-    // 底下的大按钮：人家刚送的，一点就换上；阿锦来了，去看看
+    // 底下的大按钮：人家刚送的，一点就换上；阿锦来了，去看看（在楼上忙着就先不提）
     G.UI.asks.later.push((s) => {
       if (gift && W.has(s, gift) && s.bazaar.wear !== gift && s.wear.hat !== gift) return { act: 'wear-new', label: `换上${thing(gift).name}`, go: () => { W.put(s, gift); gift = ''; } };
-      return s.day >= 4 && !s.wear.seen && !W.why(s) ? { act: 'wear', label: '看看阿锦送来的衣橱', go: () => P.open('wear') } : null;
+      return s.day >= 4 && !s.wear.seen && !W.why(s) && G.player.floor !== 2 ? { act: 'wear', label: '看看阿锦送来的衣橱', go: () => P.open('wear') } : null;
     });
   };
   U.update = (dt) => { if (P.current() === 'wear') twirl(dt); };
