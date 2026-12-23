@@ -85,9 +85,9 @@ function createDays(does) {
     }
   }
 
-  /** 先顾别的：在屋里、有鱼汛、端着菜；有客人等着自己；到点了店里又没雇齐人。 */
+  /** 先顾别的：在屋里、端着菜、来了鱼汛（事情做到一半的先做完）；有客人等着自己；到点了店里又没雇齐人。 */
   function busy(s) {
-    if (G.Home.inside || G.Town.at || G.Tale.night || G.Fight.cur || G.Events.run || G.player.serve) return true;
+    if (G.Sim.dayOver || G.Home.inside || G.Town.at || G.Tale.night || G.Fight.cur || G.player.serve || (G.Events.run && s.daily.event.st !== 'on')) return true;
     if (G.Sim.next() || G.Sim.hosting()) return true;
     return !G.Sim.staffed(s) && G.CUSTOMER.meals.some(([a, b]) => s.clock >= a - 0.4 && s.clock < b);
   }

@@ -327,9 +327,8 @@ function createBot(opts) {
     if (G.Fight.cur) { tug(dt); G.Sim.update(dt); if (!G.Fight.cur) bot.fights++; return; }
     seen = [];
     if (days && !s().tale.from) G.Tale.begin(s(), () => {});
-    const off = days && days.step(dt);
     G.Sim.update(dt);
-    const st = s();
+    const st = s(), off = days && days.step(dt);
     bot.lowest = Math.min(bot.lowest, st.coins);
     cool -= dt;
     if (cool > 0 || off) return;

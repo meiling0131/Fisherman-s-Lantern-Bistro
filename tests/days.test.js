@@ -622,6 +622,20 @@ test('steps：一步一步来，每步前头的话人过来说；读档停在第
 // ---------- 谁来说、谁在那儿 ----------
 
 const stepped = (a, b, event) => { const said = heard(), s = world([make(Object.assign({ until: 23, task: { kind: 'steps', list: [a, b] } }, event))], { show: D.show }); assert.ok(until(() => ev(s).st === 'on', 5)); return { s, said }; };
+
+test('做到一半来了鱼汛：接下来的话照说，不叫她干等一汛；还没开头的，等鱼汛过了再开口', () => {
+  const next = Object.assign(gather('still', { goal: 1 }), { say: [['豆包', '还有一个']] });
+  const { s, said } = stepped(gather('still', { goal: 1 }), next);
+  G.Events.startRun('river');
+  visit(); go(0.2);
+  assert.equal(ev(s).step, 1);
+  assert.ok(until(() => said.at(-1) === '还有一个', 5), '鱼汛里也接着说');
+  assert.ok(G.Events.run, '鱼汛还在');
+  const t = world([make({ until: 23 })]);
+  G.Events.startRun('river');
+  assert.ok(!until(() => ev(t).st === 'on', 10), '正抓鱼呢，先不来找');
+  assert.ok(until(() => ev(t).st === 'on', 40), '鱼汛过了再说');
+});
 const sweep1 = (o) => gather('sweep', Object.assign({ prop: 'snow', goal: 1, spots: [[44, 22]] }, o));
 
 test('每步前头的话：来叫她的人先开口，他就跑过来说；别人开口、旁白，当场就说', () => {
