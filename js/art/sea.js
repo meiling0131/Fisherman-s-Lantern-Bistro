@@ -880,7 +880,7 @@
 
   /** 图鉴用。 */
   A.gallery = () => {
-    const her = S.her(G.state), list = [];
+    const her = S.her(G.state || G.newState()), list = [];
     for (const lv of [1, 2, 3, 4, 5]) for (const i of [0, 3, 6, 9, 12]) list.push([`船 ${lv} 级`, A.boat({ lv, ang: i * Math.PI / 8, step: i % 4, her, food: 2 }).c]);
     for (const lv of [0, 1, 2, 3, 4, 5]) list.push([lv ? `船坞 ${lv} 级` : '头一回开工', A.dock(lv, lv % 2, !lv), 'sand']);
     list.push(['扩建', A.dock(2, 0, true), 'sand']);
@@ -893,6 +893,7 @@
     for (const q of [0, 1, 2]) list.push(['饿了的小船', A.skiff(q, q % 2).c]);
     for (const a of [-0.8, 0, 0.8]) list.push(['海豚', A.dolphin(a, a >= 0)]);
     for (const p of [0, 0.3, 0.6, 0.9]) list.push(['水花', A.splash(p)]);
+    for (const l of G.SeaMap.LIGHTS) list.push(['村里望过去', A.speck(l.id).c]);
     list.push(['浪花', A.foam(18, 14, 0)], ['鱼影', A.shade(26, 18)], ['夜里的鱼群', A.shade(26, 18, true)]);
     return list;
   };
