@@ -1067,7 +1067,7 @@ async function trip({ p, touch }) {
   await p.tap('.dest [data-a=go][data-id=sand]');
   assert.equal(await p.evaluate(() => G.Town.at), 'sand');
   assert.ok(await p.isVisible('.scene canvas'), '路上该有几秒画面');
-  await p.waitForSelector('.scene', { state: 'detached', timeout: 6000 });      // 不用点，自己走完
+  await p.waitForSelector('.scene', { state: 'detached', timeout: 20000 });      // 不用点，自己走完；机器忙的时候画得慢，画面里的钟也跟着慢
   assert.equal(await p.evaluate(() => G.Sim.paused), false);
   assert.equal(await p.isVisible('.lamp'), false, '外镇点不着家里的灯笼');
   await p.waitForFunction(() => /家里/.test(document.querySelector('.ev.trip').textContent) && !document.querySelector('.ev.trip').hidden);
