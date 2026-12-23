@@ -109,7 +109,7 @@ test('存档往返后状态相同', () => {
   G.addItem(s, 'carp', 3);
   s.dishes.grilled_fish = 2;
   s.residents.push({ id: 1, name: '阿木', look: { hair: 2 }, house: 'house1', job: 'waiter' });
-  s.construction = { id: 'storage', toLevel: 1, hoursLeft: 0.5, hoursTotal: 1 };
+  s.sites = [{ id: 'storage', toLevel: 1, hoursLeft: 0.5, hoursTotal: 1 }];
   const back = G.deserialize(G.serialize(s));
   assert.deepEqual(back, s);
 });
@@ -220,7 +220,7 @@ test('有了任何进度就不是空白档', () => {
     '灶上有菜': (s) => { s.stove.slots = [{ id: 'grilled_fish', t: 0, dur: 10 }]; },
     '有菜在排队': (s) => { s.stove.queue = ['grilled_fish']; },
     '升过级': (s) => { s.buildings.stove = 2; },
-    '正在施工': (s) => { s.construction = { id: 'workshop', toLevel: 1, hoursLeft: 3, hoursTotal: 4 }; },
+    '正在施工': (s) => { s.sites = [{ id: 'workshop', toLevel: 1, hoursLeft: 3, hoursTotal: 4 }]; },
     '来了居民': (s) => { s.residents.push({ id: 1, name: '阿木', look: { hair: 2 }, house: 'house1', job: null }); },
     '招待过客人': (s) => { s.stats.served = 1; },
     '抓鱼有记录': (s) => { s.stats.caught.crucian = 2; },
