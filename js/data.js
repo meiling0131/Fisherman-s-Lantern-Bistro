@@ -401,7 +401,7 @@
     { id: 'rest2', text: '小馆升到 2 级', hint: '在“建造”里升级小馆，要先累计接待 15 位客人。', goal: 2, reward: 150, cur: (s) => s.buildings.restaurant },
     { id: 'stove2', text: '灶台升到 2 级并做一份红烧鲤鱼', hint: '在“建造”里升级灶台。红烧鲤鱼要鲤鱼和香料，香料找货郎买。', goal: 1, reward: 200, cur: (s) => (s.buildings.stove >= 2 && (s.stats.cooked.braised_carp || 0) >= 1 ? 1 : 0) },
     { id: 'house', text: '盖第一间民居', hint: '点东边村子里的空地盖一间民居，盖好就会搬来一位居民。', goal: 1, reward: 200, cur: (s) => Math.min(1, maxHouse(s)) },
-    { id: 'hire', text: '雇一位居民上班', hint: '点底部的“居民”，给他安排一个岗位。', goal: 1, reward: 200, cur: (s) => (s.residents.some((r) => r.job) ? 1 : 0) },
+    { id: 'hire', text: '雇一位居民上班', hint: '点底部的“居民”，给他安排一个岗位。', goal: 1, reward: 200, cur: (s) => (s.residents.some((r) => r.job) ? 1 : 0), wait: (s) => G.Gate.why(s, 'waiter', 1) },      // wait：日子没到，先做后面的，见 quests.js
     { id: 'storage', text: '建造仓库', hint: '在“建造”里盖仓库，鱼篓就能装更多。', goal: 1, reward: 200, cur: (s) => s.buildings.storage },
     { id: 'garden', text: '建造菜园并收获一次', hint: '在“建造”里盖菜园。菜熟了以后，点菜园收菜。', goal: 1, reward: 300, cur: (s) => (s.buildings.garden >= 1 && s.stats.harvests >= 1 ? 1 : 0) },
     { id: 'pier', text: '建造码头', hint: '码头的牌子立在沙滩上。盖好就能走到海面上去，要小馆 2 级。', goal: 1, reward: 600, cur: (s) => s.buildings.pier },
@@ -424,6 +424,8 @@
   // 支线：故事讲到能盖它了（小馆还得到几级）、讲过哪一段、正等着哪一步
   const told = (id, lv, rest) => (s) => s.buildings.restaurant >= rest && !G.Side.why(s, id, lv), past = (id) => (s) => +G.Side.past(s, id), on = (id) => (s) => s.tale.from > 0 && G.Side.at(s, id);
   G.ERRANDS = [
+    // 主线里日子没到、放了一放的那一步（late 是主线里的哪一件）
+    { id: 'helper', late: 'hire', icon: 'people', text: '雇一位居民上班', hint: '第 4 天起请得到服务员。点底部的“居民”，给他安排一个岗位。', goal: 1, reward: 200, when: (s) => !!(s.quest.later || {}).hire, now: (s) => G.Residents.openings(s).length > 0, cur: (s) => (s.residents.some((r) => r.job) ? 1 : 0) },
     { id: 'wheel', icon: 'wheel', text: '造一架捞鱼水车', hint: '在“建造”的“渔具和机器”里。它自己捞河里的鱼虾，攒在箱子里等你收。', goal: 1, reward: 150, when: at('restaurant', 2), cur: (s) => s.buildings.wheel },
     // 支线走到这儿，要动手的几步，见 side.js
     { id: 'bazaar', icon: 'market', text: '把海湾的棚子支起来', hint: '出村口往南那片沙滩，从前逢三赶集。招牌就立在那儿，点它开工。', goal: 1, reward: 150, when: told('bazaar', 1, 2), cur: (s) => s.buildings.bazaar },

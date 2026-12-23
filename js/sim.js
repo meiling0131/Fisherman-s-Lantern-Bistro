@@ -686,7 +686,7 @@
   /** 眼下的任务是雇人，村里又有闲着的居民：返回这一位，不然返回 null。 */
   S.hire = () => {
     const s = G.state, q = G.Quests.now(s);
-    return (q && !q.done && q.def.id === 'hire' && s.residents.find((r) => !r.job)) || null;
+    return (q && !q.done && (q.def.late || q.def.id) === 'hire' && G.Residents.openings(s).length && s.residents.find((r) => !r.job)) || null;
   };
 
   /**

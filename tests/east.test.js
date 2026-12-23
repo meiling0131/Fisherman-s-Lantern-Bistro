@@ -9,6 +9,7 @@ const plot = (map, id) => map.objects.find((o) => o.act === 'build' && o.id === 
 
 function begin(levels, seed) {
   const s = fresh(seed);
+  s.gate.free = 1;                                   // 第几天放开什么，见 gates.test.js
   Object.assign(s.buildings, { restaurant: 3, storage: 3 }, levels || {});
   G.Sim.init(s);
   s.clock = 12;

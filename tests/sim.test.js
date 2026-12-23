@@ -924,6 +924,7 @@ test('旧存档补齐经营数据和在排队的菜', () => {
 
 test('帮厨日：雇员快三成，工钱减半；第二天恢复', () => {
   const s = start({ house1: 1 });
+  s.gate.free = 1;
   G.Residents.assign(s, s.residents[0].id, 'waiter');
   s.daily.plan = 'crew';
   s.coins = 500;
@@ -1576,6 +1577,7 @@ test('要升级小馆、灶台的任务：没有工地可指，料凑齐了由�
 test('雇人的任务：村里有闲着的居民，大按钮说请谁；没人闲着、不是这个任务就不说', () => {
   const s = start();
   s.quest = { index: G.QUESTS.findIndex((q) => q.id === 'hire'), done: false };
+  s.gate.free = 1;
   assert.equal(G.Sim.hire(), null, '村里还没人');
   s.buildings.house1 = 1;
   G.Residents.sync(s);

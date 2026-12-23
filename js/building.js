@@ -58,13 +58,13 @@
 
   /** 盖它之前要先有什么：{ 建筑: 几级 }。 */
   B.needs = (id, toLevel) => { const def = G.buildingDef(id); return Object.assign({}, def.needs, (def.needsAt || {})[toLevel]); };
-  /** 这块空地该不该立牌子：前头的都有了，就差花钱。故事带出来的（story），讲到了才立。 */
+  /** 这块空地该不该立牌子：前头的都有了、日子到了，就差花钱。故事带出来的（story），讲到了才立。 */
   B.known = (s, id) => {
     const def = G.buildingDef(id);
-    return s.buildings.restaurant >= (def.reqRestaurant || 0) && Object.entries(def.needs || {}).every(([dep, n]) => B.level(s, dep) >= n) && !(def.story && G.Side.why(s, id, 1));
+    return s.buildings.restaurant >= (def.reqRestaurant || 0) && Object.entries(def.needs || {}).every(([dep, n]) => B.level(s, dep) >= n) && !(def.story && G.Side.why(s, id, 1)) && !G.Gate.why(s, id, 1);
   };
 
-  /** 能不能开工。reasons 里每条是 { code, text }；code: max going busy restaurant story need houses served coins wood stone */
+  /** 能不能开工。reasons 里每条是 { code, text }；code: max going busy gate restaurant story need houses served coins wood stone */
   B.canUpgrade = (s, id) => {
     const reasons = [];
     const no = (code, text) => reasons.push({ code, text });
@@ -74,6 +74,8 @@
     const lv = B.level(s, id);
     const rest = s.buildings.restaurant;
     if (s.sites.length >= B.crews(s)) no('busy', `工匠都忙着。${B.crewTip(s)}`);
+    const wait = G.Gate.why(s, id, lv + 1);
+    if (wait) no('gate', wait);                              // 日子还没到，见 gates.js
     const need = B.needRestaurant(id, lv + 1);
     if (rest < need) no('restaurant', `要先把小馆升到 ${need} 级`);
     else { const why = G.Side.why(s, id, lv + 1); if (why) no('story', why); }      // 故事还没讲到，见 side.js

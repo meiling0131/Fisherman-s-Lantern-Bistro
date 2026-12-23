@@ -68,7 +68,10 @@
   /** 这个岗位最多几个人：工匠看工棚几级。 */
   R.max = (s, job) => (job === 'builder' ? G.BUILDINGS.yard.crew[s.buildings.yard] : G.JOBS[job].max);
 
-  /** 指派岗位；job 传 null 是让他歇着。岗位满员、查无此人时返回 false。 */
+  /** 这会儿请得到的岗位：日子到了、没满员、要的楼也有了。 */
+  R.openings = (s) => G.JOB_ORDER.filter((job) => (!G.JOBS[job].needs || s.buildings[G.JOBS[job].needs] > 0) && R.count(s, job) < R.max(s, job) && !G.Gate.why(s, job, R.count(s, job) + 1));
+
+  /** 指派岗位；job 传 null 是让他歇着。岗位满员、日子没到、查无此人时返回 false。 */
   R.assign = (s, id, job) => {
     const r = s.residents.find((x) => x.id === id);
     if (!r) return false;
@@ -79,7 +82,7 @@
     const def = G.JOBS[job];
     if (!def || (def.needs && !s.buildings[def.needs])) return false;
     if (r.job === job) return true;
-    if (R.count(s, job) >= R.max(s, job)) return false;
+    if (R.count(s, job) >= R.max(s, job) || G.Gate.why(s, job, R.count(s, job) + 1)) return false;
     R.unload(s, r, true);          // 手上的先交了再换岗
     r.job = job;
     G.bus.emit('resident:job', { resident: r, job });

@@ -109,7 +109,7 @@
       served: 0, lost: 0, cookedTotal: 0, cooked: {}, caught: {}, harvests: 0, totalEarned: 0, bestDay: 0,
       earnedToday: 0, tipsToday: 0, servedToday: 0, lostToday: 0, caughtToday: 0,
     },
-    quest: { index: 0, done: false, side: {}, pin: '' },      // 主线做到第几个；side 见识：1 做好了、2 领过了；pin 自己挑出来先做的那件
+    quest: { index: 0, done: false, side: {}, pin: '', later: {} },      // 主线做到第几个；side 见识：1 做好了、2 领过了；pin 自己挑出来先做的那件
     tale: { from: 0, read: 0, said: {}, met: {}, news: '', hopes: {}, lit: false, home: 0, grade: 1 },      // 一年的故事，见 year.js、tale.js
     side: { free: 0, seen: {}, open: {}, news: '', came: 0, pick: {}, how: {}, box: 0, told: {} },      // 支线「十年前那场雨」讲到哪了，见 side.js
     flags: { reachedRiver: false, trout: false, boat: false, told: 0, hopes: false, rested: false, forage: {} },      // boat 看过货船要什么，told 上次弹鱼宴告示是哪天，hopes 看过心愿单，rested 今晚睡得早，forage 头一回捡到过哪几样时令料

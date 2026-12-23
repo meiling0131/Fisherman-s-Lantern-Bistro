@@ -7,6 +7,7 @@ const R = () => G.Residents;
 
 function start(levels, seed) {
   const s = fresh(seed);
+  s.gate.free = 1;                                   // 第几天请得到谁，见 gates.test.js
   Object.assign(s.buildings, levels || {});
   G.Sim.init(s);
   return s;
@@ -90,6 +91,7 @@ test('读档后，居民都有自己的小人', () => {
 
 test('指派和取消岗位', () => {
   const s = fresh();
+  s.day = 4;
   s.buildings.house1 = 1;
   const [r] = R().sync(s);
   assert.equal(R().assign(s, r.id, 'waiter'), true);
@@ -103,6 +105,7 @@ test('指派和取消岗位', () => {
 
 test('厨师只要一位', () => {
   const s = fresh();
+  s.day = 10;
   s.buildings.house1 = 2;
   const [a, b] = R().sync(s);
   assert.equal(R().assign(s, a.id, 'chef'), true);

@@ -91,6 +91,7 @@ test('进度显示不超过目标', () => {
 
 test('26 个任务按顺序逐个完成，全部领完后没有任务了', () => {
   const s = fresh();
+  s.day = 4;                                         // 这天起请得到人，见 gates.test.js
   let coins = s.coins;
   assert.equal(G.QUESTS.length, 26);
   for (let i = 0; i < G.QUESTS.length; i++) {

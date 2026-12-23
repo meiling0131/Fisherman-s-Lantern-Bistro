@@ -60,6 +60,7 @@
     const main = Q.current(s), list = Q.errands(s);
     if (main && main.done) return main;
     return list.find((e) => e.done) || list.find((e) => e.def.id === s.quest.pin)
+      || list.find((e) => e.def.late && ripe(s, e.def))
       || (main && s.quest.index <= EASED ? main : list.find((e) => ripe(s, e.def)) || main || list[0] || null);
   };
   /** 挑一件见识先做；再点一下放下。 */
@@ -67,7 +68,11 @@
 
   /** 每帧看一眼：刚达成时记下来，并发一次 'quest:done'。 */
   Q.update = (s) => {
-    const def = G.QUESTS[s.quest.index];
+    let def = G.QUESTS[s.quest.index];
+    while (def && def.wait && !s.quest.done && progress(s, def) < def.goal && def.wait(s)) {      // 日子没到的先放一放，到了日子挪到见识那边再做
+      (s.quest.later || (s.quest.later = {}))[def.id] = 1;      // 见 G.ERRANDS 里带 late 的
+      def = G.QUESTS[++s.quest.index];
+    }
     if (!s.quest.done && def && progress(s, def) >= def.goal) {
       s.quest.done = true;
       G.bus.emit('quest:done', { id: def.id, index: s.quest.index, reward: def.reward });
