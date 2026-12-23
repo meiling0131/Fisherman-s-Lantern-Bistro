@@ -235,6 +235,18 @@ test('第 1 天早上：先看桌上的信，看过了出门', () => {
   assert.deepEqual([log[1].p.panel, log[1].p.i], ['letter', 0], '读过的还能再看');
 });
 
+test('墙上还没挂鱼的时候，站在跟前大按钮也不提它；挂了才写「看大鱼」；直接点那块空板照旧有话', () => {
+  const s = start();
+  wake();
+  const board = thing('trophy'), t = board.stands[0], said = record('toast');
+  G.Actor.place(G.player, t.x, t.y);
+  assert.notEqual((H().near() || {}).label, '看大鱼');
+  H().use(board);
+  assert.match(said.at(-1).p.text, /这儿空着/);
+  s.records.carp = 42;
+  assert.equal(H().near().label, '看大鱼');
+});
+
 test('早上：先看墙上的灯、桌上的条子，手里有签再抽一支，再出门；还有签管着用就不催', () => {
   const s = start({ day: 2 });
   s.lots = 2;

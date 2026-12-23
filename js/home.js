@@ -192,7 +192,7 @@
     if (H.seat) return { kind: 'thing', label: '起来', target: { act: 'up', x: H.seat.x, y: H.seat.y, w: H.seat.w, h: H.seat.h, tall: H.seat.tall } };
     let best = null, bestD = 26;                       // 站在它的站位上，或者差半步
     for (const o of H.map.objects) {
-      if (!o.act || !o.stands || (o.act === 'bed' && G.state.clock < BEDTIME)) continue;      // 早上刚起来，不催人再躺下
+      if (!o.act || !o.stands || (o.act === 'bed' && G.state.clock < BEDTIME) || (o.act === 'trophy' && !H.biggest(G.state))) continue;      // 早上刚起来，不催人再躺下；还没挂上鱼的空板也不提
       for (const t of o.stands) {
         const d = G.dist(p.x, p.y, t.x * TILE + 8, t.y * TILE + 8) + (o.act === 'door' ? 0 : 1) + (o.tall > 20 || o.on === 'wall' ? 3 : 0);
         if (d < bestD) { bestD = d; best = o; }
