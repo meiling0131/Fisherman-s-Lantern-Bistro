@@ -29,7 +29,7 @@ function run(seconds, cond) {
 test('鱼汛的时刻：第 1 天只有一次；之后上午下午各一次；鱼汛日一早就先来一次', () => {
   const LONG = 36 / G.SEC_PER_HOUR;                    // 一汛多久（游戏小时）
   assert.deepEqual(E().runTimes(1, ''), [9.8]);
-  for (let d = 1; d < 60; d++) for (const at of E().runTimes(d, 'run')) assert.ok(at + LONG <= 11 || (at >= 14 && at + LONG <= 17), `第 ${d} 天 ${at.toFixed(2)} 点那趟和开门撞上了`);
+  for (let d = 1; d < 60; d++) for (const at of E().runTimes(d, 'run')) assert.ok(at + LONG <= 11 || (at >= 15 && at + LONG <= 17), `第 ${d} 天 ${at.toFixed(2)} 点那趟和开门撞上了`);      // 14 点收牌，留一个钟头送走客人
   for (let d = 2; d < 30; d++) {
     const t = E().runTimes(d, '');
     assert.equal(t.length, 2);

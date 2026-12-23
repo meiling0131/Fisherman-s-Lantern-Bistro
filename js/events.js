@@ -39,7 +39,7 @@
   /** 今天的鱼汛：[{ key, at 几点 }]。同一天每次算都一样。fair 是端午，或者昨晚河灯上许了愿：一早多一趟。 */
   function schedule(day, card, fair) {
     const list = day === 1 ? [{ key: 'am', at: 9.8 }]
-      : [{ key: 'am', at: 8.3 + 1.5 * G.hash2(day, 11) }, { key: 'pm', at: 14.5 + 1.3 * G.hash2(day, 23) }];      // 都在开门以前过完
+      : [{ key: 'am', at: 8.3 + 1.5 * G.hash2(day, 11) }, { key: 'pm', at: 15 + 0.8 * G.hash2(day, 23) }];      // 都在开门以前过完；下午那趟，等午市的客人走得差不多
     if (fair) list.unshift({ key: 'fair', at: 7.4 });
     if (card === 'run') list.unshift({ key: 'early', at: 7.2 });
     return list;

@@ -65,7 +65,7 @@
     cls: 'door-sheet',
     render: () => {
       const s = G.state;
-      return `<div class="duo"><div>${why(s, s.day)}${flow(s)}${stock(s)}</div><div>${loved(s)}${why(s, s.day + 1)}${acts(s)}</div></div>`;
+      return `<div class="duo"><div>${why(s, s.day)}${flow(s)}</div><div>${loved(s)}${why(s, s.day + 1)}${stock(s)}</div></div>${acts(s)}`;
     },
     on: (a) => {
       if (a === 'menu') return G.Panels.open('menu');
@@ -94,11 +94,11 @@
 
   // ---------- 歇到开门 ----------
 
-  /** 没别的事了，大按钮说什么：料差得多就去备，不然歇到开门。有任务可走的时候不说。 */
+  /** 没别的事了，大按钮说什么：料不够就去备，不然歇到开门。头两天任务还有路可走的，先不提：任务条上的箭头正领着她认路。 */
   CU.ask = (s) => {
     const plan = G.Sim.restPlan();
     if (plan.kind === 'wait') return G.Sim.restWhy() ? null : ['rest', '去渡口等他 · 天黑船就到'];
-    if (G.UI.target) return null;
+    if (G.UI.target && s.day < 3) return null;
     const prep = !s.open && G.Sim.restock(true);
     return prep ? ['prep', `${prep.say} · ${prep.label}`] : G.Sim.restWhy() ? null : ['rest', restLabel(plan)];
   };

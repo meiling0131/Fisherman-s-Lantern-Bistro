@@ -1165,7 +1165,6 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 @media (orientation: landscape) and (min-width: 700px) {      /* 横着放得下两栏：左边今天，右边爱点的菜和明天 */
   .sheet.dialog.door-sheet { width: min(calc(100% - 32px), 700px); }
   .door-sheet .duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; }
-  .door-sheet .duo > div + div { display: flex; flex-direction: column; justify-content: space-between; }
   .door-sheet .duo > div + div .sec:first-child { margin-top: 0; }
   .door-sheet .duo > div + div > .why.next:first-child { margin-top: 0; }
 }
