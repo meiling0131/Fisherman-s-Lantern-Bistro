@@ -354,7 +354,7 @@ test('在镇上翻建造面板、加急完工：改的是村里的地图，镇�
   G.Town.go('sand');
   const map = G.map, n = map.objects.length;
   assert.ok(G.Building.start(s, 'garden'));
-  assert.ok(G.Building.rush(s));
+  assert.ok(G.Building.rush(s, 'garden'));
   assert.equal(G.map, map);
   assert.equal(map.objects.length, n);
   assert.equal(village.objects.find((o) => o.id === 'garden' && o.act === 'build').level, 1);

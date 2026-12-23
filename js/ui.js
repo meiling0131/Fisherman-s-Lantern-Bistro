@@ -228,7 +228,7 @@
   }
 
   // ---------- 点单条 ----------
-  const STAGE = { ready: '端', todo: '做', cooking: '在做', lack: '没料' };
+  const STAGE = { ready: '端', todo: '做', cooking: '在做', lack: '没料', own: '厨师不会' };
   const HINT = { spice: '要辣的', rice: '带饭的', veg: '带青菜', soup: '要热汤' };
   const slips = new Map();               // 单子的 key -> 节点；换样子不换节点，免得手指按着的时候没了
   U.hintName = (h) => HINT[h] || G.ITEMS[h].name + '就行';
@@ -257,12 +257,13 @@
         node = U.node(`<button class="slip" data-key="${t.key}">${ico(t.icon || t.id || hintIcon(t.hint), 'l')}<b></b><span>${t.name || (t.id ? G.RECIPES[t.id].name : U.hintName(t.hint))}</span><i></i><em></em></button>`);
         slips.set(t.key, node);
       }
-      set('tk:' + t.key, [t.stage, t.n, t.special, t.party, t.left < 0.3].join(), (v, first) => {
-        node.className = `slip ${t.stage}${t.hint ? ' loose' : ''}${t.special ? ' special' : t.party ? ' party' : ''}${t.left < 0.3 && t.stage !== 'ready' ? ' hurry' : ''}`;
+      const own = t.own && t.stage === 'todo';                 // 请了厨师，可这道得自己做
+      set('tk:' + t.key, [t.stage, t.n, t.special, t.party, t.left < 0.3, own].join(), (v, first) => {
+        node.className = `slip ${t.stage}${t.hint ? ' loose' : ''}${t.special ? ' special' : t.party ? ' party' : ''}${own ? ' own' : ''}${t.left < 0.3 && t.stage !== 'ready' ? ' hurry' : ''}`;
         node.querySelector('b').textContent = t.n > 1 ? '×' + t.n : '';
-        const say = t.say || STAGE[t.stage];
+        const say = t.say || STAGE[own ? 'own' : t.stage];
         node.querySelector('em').textContent = say;
-        node.setAttribute('aria-label', `${node.querySelector('span').textContent}，${t.icon ? '' : t.n + ' 桌，'}${say}`);
+        node.setAttribute('aria-label', `${node.querySelector('span').textContent}，${t.icon ? '' : t.n + ' 桌，'}${own ? '厨师还不会，自己做' : say}`);
         if (t.stage === 'ready') bump(node, first);
       });
       node.querySelector('i').style.width = Math.round(100 * t.left) + '%';
@@ -347,12 +348,10 @@
     set('stars', G.stars(s), (v) => { el.stars.innerHTML = U.starsHtml(v); });
     set('open', s.open, (v) => { el.open.classList.toggle('on', v); el.openIco.src = url(v ? 'open' : 'closed'); });
     set('sign', G.Hours.short(s), (v) => { el.openLabel.textContent = v; });
-    set('building', s.construction ? Math.ceil(s.construction.hoursLeft * 10) : -1, (v) => {
-      el.buildDot.textContent = v < 0 ? '' : '…';
-    });
+    set('building', s.sites.length, (v) => { el.buildDot.textContent = v ? '…' : ''; });
     set('stage', G.Bazaar.show(s), (v, first) => { if (v && !first) U.toast(`戏台开锣了，今晚唱《${G.PLAYS[v].name}》`, 'good'); });
-    // 有人闲着：居民按钮上标出人数
-    set('idle', s.residents.reduce((k, r) => k + (r.job ? 0 : 1), 0), (v) => { el.peopleDot.textContent = v > 0 ? v : ''; });
+    // 有人闲着、又有岗位请得到人：居民按钮上标出人数
+    set('idle', G.Residents.openings(s).length ? s.residents.reduce((k, r) => k + (r.job ? 0 : 1), 0) : 0, (v) => { el.peopleDot.textContent = v > 0 ? v : ''; });
 
     const q = G.Quests.now(s);
     const p = G.player;
@@ -526,7 +525,7 @@
           <button class="act wide go" data-a="start">${hasSave ? `继续游戏<small>第 ${s.day} 天${G.Year.term(s) ? ' · ' + G.Year.term(s) : ''}</small>` : '开始游戏'}</button>
           ${hasSave ? '<button class="act wide alt" data-a="new">重新开始</button>' : ''}
         </div>
-        <p class="foot">进度会自动保存</p>
+        <p class="foot">${G.VERSION} ${G.VERSIONS[0].name}　进度会自动保存</p>
       </div>`);
     titleNode.addEventListener('click', (e) => {
       const b = e.target.closest('[data-a]');
@@ -580,7 +579,20 @@
     on('book:come', ({ note: o }) => { U.toast(`${o.who}带着人来了，${o.n} 位都吃${name(o.dish)}`, 'good'); sync(); });
     far('book:done', ({ note: o }) => { U.toast(`${o.who}那桌都端上了，谢礼 ${o.coins ? `${o.coins} 金币` : o.wood ? `${o.wood} 根木头` : `${o.stone} 块石头`}`, 'good'); sync(); });
     far('book:miss', ({ note: o }) => { U.toast(`${o.who}这回没吃成，改天再来`); sync(); });
-    on('customer:swap', (e) => { if (e.from) tell('swap', `${name(e.from)}的料用完了，客人改点了${e.id ? name(e.id) : '别的'}`, '', ''); sync(); });
+    on('customer:swap', (e) => {
+      const now = e.id ? name(e.id) : '别的';
+      if (e.novice) tell('novice', `厨师还不会做${name(e.from)}，客人改点了${now}`, '', '');
+      else if (e.from) tell('swap', `${name(e.from)}的料用完了，客人改点了${now}`, '', '');
+      sync();
+    });
+    /** 这份存档头一回才说。 */
+    const once = (flag, text, kind) => { const s = G.state; if (s.flags[flag]) return; s.flags[flag] = true; U.toast(text, kind); };
+    on('teach:done', (e) => {
+      if (G.Residents.count(G.state, 'chef')) { G.state.flags.teach = true; U.toast(`厨师学会做${name(e.id)}了`, 'good'); }
+      else once('teach', `${name(e.id)}做熟了！往后请了厨师，做熟的菜他都会`, 'good');
+      sync();
+    });
+    on('dish:stale', (e) => once('stale', `${name(e.id)}今天卖了 ${e.n} 份，大家有点吃腻了：再卖一份比一份便宜，明天就好`, ''));
     on('customer:soup', () => tell('soup', '客人等急了，自己先盛了碗鱼汤垫垫', ''));
     on('boss:away', () => U.toast('你走远了，新客人先不进门。回到店附近就好', 'warn'));
     far('shift:end', (e) => {
@@ -678,6 +690,11 @@
       U.refresh();
     });
     G.bus.on('customer:ordered', sync);
+    G.bus.on('day:start', () => {                             // 今天新放开的，早上说一声；眼下还缺别的、用不上的不提
+      const s = G.state, cash = ['coins', 'wood', 'stone', 'busy'], open = G.Residents.openings(s);
+      const list = G.Gate.today(s).filter(({ key }) => (G.JOBS[key] ? s.residents.length && open.includes(key) : G.BUILDINGS[key] && G.Building.canUpgrade(s, key).reasons.every((r) => cash.includes(r.code))));
+      if (list.length) U.toast(`今天起能${list.map((q) => q.text).join('、')}`, 'good');
+    });
     G.bus.on('quest:done', (e) => { U.toast(`任务做好了，赏 ${e.reward} 金币`, 'good'); U.refresh(); });
     G.bus.on('build:done', (e) => {
       const gives = G.buildingDef(e.id).gives;

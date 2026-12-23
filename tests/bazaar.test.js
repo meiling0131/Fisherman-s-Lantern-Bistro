@@ -2,7 +2,7 @@
 // 海湾大集：沙湾的地形、分级开出来的摊子、收货鲜货、讲价、彩头、衣裳、戏台、灯塔和游艺的账。
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { G, fresh, record } = require('./helpers');
+const { G, fresh, record, schooled } = require('./helpers');
 
 const T = 16;
 const Z = () => G.Bazaar;
@@ -395,7 +395,7 @@ test('摆设让客人更愿意等、多给小费，真的算进店里', () => {
 });
 
 test('小费多了几成，收的还是整数：摆设、看过戏、放过烟花叠在一起，每一笔都没有小数', () => {
-  const s = begin(5, 7, { house1: 2 });
+  const s = schooled(begin(5, 7, { house1: 2 }));
   G.Residents.sync(s);
   s.residents[0].job = 'chef';
   s.residents[1].job = 'waiter';

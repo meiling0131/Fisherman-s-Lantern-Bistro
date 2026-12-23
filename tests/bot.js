@@ -11,15 +11,15 @@ const { G } = require('./helpers');
 const T = 16;
 const cx = (t) => t * T + 8;
 
-// 想要的建筑顺序：一次只盯着一个目标攒钱攒料
+// 想要的建筑顺序：给排在最前面、还差钱的那处攒着，攒够以外的富余才去盖后面的；几处能同时盖就同时盖
 const PLAN = [
   ['workshop', 1], ['restaurant', 2], ['stove', 2], ['house1', 1], ['storage', 1], ['workshop', 2],
-  ['restaurant', 3], ['garden', 1], ['house2', 1], ['stove', 3], ['house1', 2], ['storage', 2], ['workshop', 3],
-  ['restaurant', 4], ['house3', 1], ['pier', 1], ['stove', 4], ['house2', 2], ['pier', 2], ['house4', 1],
-  ['restaurant', 5], ['stove', 5], ['workshop', 4], ['storage', 3], ['restaurant', 6],
+  ['restaurant', 3], ['garden', 1], ['house2', 1], ['stove', 3], ['yard', 1], ['house1', 2], ['storage', 2], ['workshop', 3],
+  ['restaurant', 4], ['house3', 1], ['pier', 1], ['stove', 4], ['storage2', 1], ['house2', 2], ['pier', 2], ['house4', 1], ['yard', 2],
+  ['restaurant', 5], ['stove', 5], ['workshop', 4], ['storage', 3], ['storage2', 2], ['yard', 3], ['restaurant', 6], ['storage3', 1],
 ];
-// 第 n 个雇的人干什么
-const JOB_ORDER = ['waiter', 'chef', 'fisher', 'laborer', 'fisher', 'laborer', 'waiter', 'fisher', 'laborer', 'waiter'];
+// 人手照这个先后排；日子没到、位子满了的先跳过，到了日子再从排在后头的人里匀出来
+const JOB_ORDER = ['waiter', 'chef', 'fisher', 'laborer', 'waiter', 'builder', 'fisher', 'laborer', 'waiter', 'fisher', 'laborer', 'builder'];
 
 function createBot(opts) {
   const o = opts || {};
@@ -35,9 +35,41 @@ function createBot(opts) {
   const s = () => G.state;
   const p = () => G.player;
 
-  function goal() {
-    for (const [id, lv] of PLAN) if ((s().buildings[id] || 0) < lv) return id;
-    return null;
+  /** 接下来想盖哪些，照 PLAN 的先后；正在盖的、日子没到的跳过。 */
+  function goals() {
+    const st = s(), out = [];
+    for (const [id, lv] of PLAN) {
+      if ((st.buildings[id] || 0) >= lv || out.includes(id) || G.Building.site(st, id)) continue;
+      if (!G.Gate.why(st, id, (st.buildings[id] || 0) + 1)) out.push(id);
+    }
+    return out;
+  }
+  const MONEY = ['coins', 'wood', 'stone'];
+  /** 开工：排在前头的先盖；差钱差料的那处先把钱留出来，剩下的富余够了才动后面的。 */
+  function build() {
+    const st = s();
+    let keep = 0;                                    // 给前头差钱的那几处留着的金币
+    for (const id of goals()) {
+      if (st.sites.length >= G.Building.crews(st)) return;
+      const can = G.Building.canUpgrade(st, id), cost = G.Building.nextCost(st, id);
+      if (can.ok) {
+        if (st.coins - keep >= cost.coins && G.Building.start(st, id)) continue;
+        keep += cost.coins;
+        continue;
+      }
+      if (!can.reasons.every((r) => MONEY.includes(r.code))) continue;       // 差的是客人、小馆级数：钱帮不上，先看后面的
+      // 只差木头石头、手头又宽裕时，去货郎那里补
+      if (!keep && can.reasons.every((r) => r.code !== 'coins')) {
+        for (const item of ['wood', 'stone']) {
+          const lack = cost[item] - st[item];
+          if (lack <= 0) continue;
+          const spare = st.coins - cost.coins - G.Residents.wageBill(st) - 30;
+          const n = Math.min(lack, Math.floor(spare / G.SHOP[item]));
+          if (n > 0) G.Building.shopBuy(st, item, n);
+        }
+      }
+      keep += cost.coins;
+    }
   }
 
   /** 锦囊和签：摆出来就选，偏爱当下用得上的。 */
@@ -69,25 +101,7 @@ function createBot(opts) {
     const st = s();
     while (G.Quests.claim(st)) { /* 一口气领完 */ }
     draw();
-    const id = goal();
-    if (id && !st.construction) {
-      const can = G.Building.canUpgrade(st, id);
-      if (can.ok) G.Building.start(st, id);
-      else {
-        // 只差木头石头、手头又宽裕时，去货郎那里补
-        const cost = G.Building.nextCost(st, id);
-        const only = can.reasons.every((r) => r.code === 'wood' || r.code === 'stone');
-        if (only && cost) {
-          for (const item of ['wood', 'stone']) {
-            const lack = cost[item] - st[item];
-            if (lack <= 0) continue;
-            const spare = st.coins - cost.coins - G.Residents.wageBill(st) - 30;
-            const n = Math.min(lack, Math.floor(spare / G.SHOP[item]));
-            if (n > 0) G.Building.shopBuy(st, item, n);
-          }
-        }
-      }
-    }
+    build();
     // 配菜：有鱼等着用才买
     const need = (item, fishIds, max) => {
       const fish = fishIds.reduce((n, f) => n + (st.inv[f] || 0), 0);
@@ -100,13 +114,25 @@ function createBot(opts) {
     if (Object.keys(st.known).length) { need('rice', ['shrimp', 'clam', 'crab'], 6); need('veg', ['crucian'], 4); }
     if (tier >= 2) need('spice', ['carp', 'crab', 'squid', 'lobster', 'trout'], 8);
     if (tier >= 3) { need('veg', ['bass', 'catfish', 'lobster', 'trout'], 8); need('rice', ['bream', 'tuna'], 8); }
-    // 派活：付得起工资才雇
-    if (!SOLO) for (const r of st.residents.filter((x) => !x.job)) {
-      if (st.coins < G.Residents.wageBill(st) + 80) break;
-      const hired = st.residents.filter((x) => x.job).length;
-      for (let k = 0; k < JOBS.length; k++) {
-        if (G.Residents.assign(st, r.id, JOBS[(hired + k) % JOBS.length])) break;
-      }
+    if (!SOLO) staff();
+  }
+  /** 排班：这会儿请得到的岗位照 JOBS 的先后排满；多出来的人换到还缺的岗上。付得起工资才添人。 */
+  function staff() {
+    const st = s(), n = {}, want = [], spare = [];
+    for (const job of JOBS) {
+      const k = (n[job] || 0) + 1, needs = G.JOBS[job].needs;
+      if (want.length >= st.residents.length) break;
+      if ((needs && !st.buildings[needs]) || k > G.Residents.max(st, job) || G.Gate.why(st, job, k)) continue;
+      n[job] = k;
+      want.push(job);
+    }
+    for (const r of st.residents) {
+      const i = r.job ? want.indexOf(r.job) : -1;
+      if (i >= 0) want.splice(i, 1); else spare.push(r);
+    }
+    for (const r of spare) {
+      if (!want.length || (!r.job && st.coins < G.Residents.wageBill(st) + 80)) return;
+      if (G.Residents.assign(st, r.id, want[0])) want.shift();
     }
   }
   const has = (job) => G.Residents.count(s(), job) > 0;
@@ -202,15 +228,13 @@ function createBot(opts) {
     return G.Sim.tap(cx(g.x + 1), cx(g.y + 1)) === 'use';
   }
 
-  /** 目标建筑还缺木头或石头，就去采。 */
+  /** 眼下能同时盖的那几处还缺木头或石头，就去采：排在前头的先凑。更后面的不急，别耽误抓鱼。 */
   function gather() {
     const st = s();
     if (p().intent && p().intent.type === 'gather') return true;
-    const id = goal();
-    const cost = id ? G.Building.nextCost(st, id) : null;
-    if (!cost) return false;
-    const kind = st.wood < cost.wood ? 'tree' : st.stone < cost.stone ? 'rock' : null;
-    if (!kind) return false;
+    const lack = goals().slice(0, G.Building.crews(st)).map((id) => G.Building.nextCost(st, id)).find((c) => c && (st.wood < c.wood || st.stone < c.stone));
+    if (!lack) return false;
+    const kind = st.wood < lack.wood ? 'tree' : 'rock';
     let best = null, bd = Infinity;
     for (const ob of G.map.objects) {
       if (ob.act !== kind || ob.depleted) continue;
@@ -256,8 +280,8 @@ function createBot(opts) {
     if (G.Events.run && !p().serve && !inside) { fish(); return; }
 
     if ((st.open || inside) && mind()) return;
-    // 雇了服务员就不用自己守着店了；没雇的，在出餐台旁边等
-    if ((st.open || inside) && !has('waiter')) {
+    // 服务员、厨师都雇了，才不用自己守着店；缺一样就在出餐台旁边等着
+    if ((st.open || inside) && !(has('waiter') && has('chef'))) {
       const q = G.map.restaurant.pickup[0], t = G.Actor.tileOf(p());
       if (!p().moving && (t.x !== q.x || t.y !== q.y)) G.Sim.tap(cx(q.x), cx(q.y));
       bot.idle += REACT;

@@ -55,14 +55,14 @@
 
   /**
    * 掌勺出锅：下 n 份料，菜立刻上出餐台。grade 是掌勺的成色（0 糊了点，1 不错，2 完美）。
-   * 返回 { n 出了几份菜, extra 白得的份数, grade, craft 手艺涨了多少 }；做不了返回 null。
+   * 返回 { n 出了几份菜, extra 白得的份数, grade, craft 手艺涨了多少, taught 厨师是不是刚学会 }；做不了返回 null。
    */
   C.wok = (s, id, n, grade) => {
     const sets = Math.min(n, C.wokMax(s, id)), k = sets * G.serves(id);
     if (k <= 0) return null;
     const fresh = freshOf(s, id, sets) * G.serves(id);
     G.takeItems(s, G.RECIPES[id].needs, sets);
-    const extra = (G.has(s, 'double') && G.chance(0.3) ? 1 : 0) + G.Craft.extra(s, id) * G.serves(id);
+    const extra = (G.has(s, 'double') && G.chance(0.3) ? 1 : 0) + G.Craft.extra(s, id) * G.serves(id), before = s.stats.cooked[id] || 0;
     addTo(s.dishes, id, k + extra);
     addTo(s.daily.premium, id, fresh);
     s.stats.cookedTotal += k;
@@ -71,6 +71,7 @@
     if (grade) G.Glow.add(s, grade === 2 ? 4 : 2);
     const out = { n: k, extra, grade, craft: G.Craft.practice(s, id, grade) };
     G.bus.emit('wok:done', Object.assign({ id }, out));
+    out.taught = G.Craft.teach(s, id, before, grade === 2);
     return out;
   };
 
@@ -116,9 +117,11 @@
         st.slots[i] = null;
         addTo(s.dishes, cur.id, n);
         if (cur.freshDay === s.day) addTo(s.daily.premium, cur.id, n);
+        const before = s.stats.cooked[cur.id] || 0;
         s.stats.cookedTotal += n;
         addTo(s.stats.cooked, cur.id, n);
         G.bus.emit('dish:cooked', { id: cur.id, n });
+        G.Craft.teach(s, cur.id, before);
       }
     }
     load(s);

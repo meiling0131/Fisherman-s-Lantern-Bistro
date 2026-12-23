@@ -86,11 +86,11 @@ test('歇着的时候世界照走：工地、笼子、机器、帮手的收获�
     for (const seed of [1, 2, 3, 4]) {
       const s = start(6.5, { seed, b: { wheel: 1, storage: 4, restaurant: 3 }, inv: { crucian: 20 } });
       staff(s, 'fisher', 'laborer', 'fisher');
-      s.construction = { id: 'storage', toLevel: 5, hoursLeft: 9, hoursTotal: 9 };
+      s.sites = [{ id: 'storage', toLevel: 5, hoursLeft: 9, hoursTotal: 9 }];
       const from = G.fishCount(s), wood = s.wood;
       if (rest) { S().rest(); doze(); } else run(20 * HOUR, () => s.clock >= 10.89);
       assert.ok(s.clock > 10.85 && s.clock < 11);
-      sum.hours += s.construction.hoursLeft;
+      sum.hours += s.sites[0].hoursLeft;
       sum.trap += G.Trap.count(s);
       sum.wheel += G.Auto.count(s, 'wheel');
       sum.fish += G.fishCount(s) - from + s.residents.reduce((n, r) => n + G.Residents.bag(r), 0);

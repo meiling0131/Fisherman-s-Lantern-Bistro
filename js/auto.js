@@ -9,6 +9,8 @@
   A.cargo = [];                                  // { from 从哪来, load: { 东西: 件数 }, t 走了几秒, dur 一共几秒 }
   A.floats = [];                                 // { customer, id, at 一路的拐点, t, dur }
 
+  A.KEEP = [0, 20, 40, 80, 140, 220];            // 机器一天的保养费（金币），按级数
+
   const FULL = 0.85;                             // 机器最多把鱼篓装到几成，剩下的留给手抓的
   const POT_KEEP = 6;                            // 接上水槽以后，笼里留几条给老汤锅
   const RARE = { tuna: 0.3 };                    // 稀罕的鱼，只备别的几成
@@ -209,6 +211,17 @@
 
   /** 路上的一下子都到站（睡觉的时候）。 */
   A.settle = (s) => { for (const c of A.cargo.splice(0)) arrive(s, c); };
+  /** 一天下来修机器，返回花了多少。钱不够的那架先欠着：不罚，也不停工。 */
+  A.maintain = (s) => {
+    let paid = 0;
+    for (const id of A.IDS) {
+      const n = A.KEEP[s.buildings[id]] || 0;
+      if (!n || s.coins < n) continue;
+      G.addCoins(s, -n, false);
+      paid += n;
+    }
+    return paid;
+  };
   /** 存档：路上的回箱子，货郎还没送到的不算买了。 */
   A.giveBack = (snap) => { for (const c of A.cargo) if (c.from !== 'shop') for (const it of Object.keys(c.load)) back(snap, c.from, it, c.load[it]); };
 

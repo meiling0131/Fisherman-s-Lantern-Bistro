@@ -78,8 +78,9 @@
     buildings: {
       restaurant: 1, stove: 1, workshop: 0, house1: 0, house2: 0, house3: 0, house4: 0, garden: 0, storage: 0, pier: 0,
       traps: 0, wheel: 0, net: 0, line: 0, road: 0, lumber: 0, quarry: 0, inn: 0, bazaar: 0, dock: 0,
+      yard: 0, storage2: 0, storage3: 0,
     },
-    construction: null,   // { id, toLevel, hoursLeft, hoursTotal }
+    sites: [],            // 正在盖的几处：{ id, toLevel, hoursLeft, hoursTotal }，见 building.js
     residents: [],        // { id, name, look, house, job }
     nextResidentId: 1,
     rep: G.REP.start,
@@ -108,7 +109,7 @@
       served: 0, lost: 0, cookedTotal: 0, cooked: {}, caught: {}, harvests: 0, totalEarned: 0, bestDay: 0,
       earnedToday: 0, tipsToday: 0, servedToday: 0, lostToday: 0, caughtToday: 0,
     },
-    quest: { index: 0, done: false, side: {}, pin: '' },      // 主线做到第几个；side 见识：1 做好了、2 领过了；pin 自己挑出来先做的那件
+    quest: { index: 0, done: false, side: {}, pin: '', later: {} },      // 主线做到第几个；side 见识：1 做好了、2 领过了；pin 自己挑出来先做的那件
     tale: { from: 0, read: 0, said: {}, met: {}, news: '', hopes: {}, lit: false, home: 0, grade: 1 },      // 一年的故事，见 year.js、tale.js
     side: { free: 0, seen: {}, open: {}, news: '', came: 0, pick: {}, how: {}, box: 0, told: {} },      // 支线「十年前那场雨」讲到哪了，见 side.js
     flags: { reachedRiver: false, trout: false, boat: false, told: 0, hopes: false, rested: false, forage: {} },      // boat 看过货船要什么，told 上次弹鱼宴告示是哪天，hopes 看过心愿单，rested 今晚睡得早，forage 头一回捡到过哪几样时令料
@@ -125,16 +126,28 @@
   G.has = (s, perk) => !!s.perks[perk];
   /** 今天抽到的签（G.CARDS 的 id），没抽是空串。 */
   G.card = (s) => s.daily.plan;
-  G.fishCap = (s) => G.BUILDINGS.storage.cap[s.buildings.storage] + (G.has(s, 'basket') ? 10 : 0);
+  /** 一共放得下多少生鲜：几座仓库加在一起。 */
+  G.fishCap = (s) => G.STORE_IDS.reduce((n, id) => n + G.BUILDINGS[id].cap[s.buildings[id]], 0) + (G.has(s, 'basket') ? 10 : 0);
   G.tableCount = (s) => G.BUILDINGS.restaurant.tables[s.buildings.restaurant];
   G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant] + (G.has(s, 'menu') ? 0.08 : 0);
   /** 菜谱上的价钱；时令菜、节日菜跟着灶台长。 */
   G.basePrice = (s, id) => { const r = G.RECIPES[id]; return r.price * (r.season || r.fest ? G.SEASONAL[s.buildings.stove] : 1); };
-  G.menuPrice = (s, id) => {
+  /** 菜单上写的价，也是收的价。fresh 为真时不算吃腻，也不算今天爱点：别处的客人、明天的鱼宴用。 */
+  G.menuPrice = (s, id, fresh) => {
     const r = G.RECIPES[id], card = G.card(s);
     const bonus = card === 'simple' && r.tier === 1 ? 0.25 : card === 'fine' && r.tier >= 3 ? 0.2 : 0;
-    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id) + G.Year.markup(s, id) + G.Fest.markup(s) + G.Crowd.markup(s, id);
-    return Math.round(G.basePrice(s, id) * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1));
+    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id) + G.Year.markup(s, id) + G.Fest.markup(s) + (fresh ? 0 : G.Crowd.markup(s, id));
+    return Math.round(G.basePrice(s, id) * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1) * (fresh ? 1 : 1 - G.stale(s, id)));
+  };
+  // 吃腻了：同一道菜一天卖过 STALE.free 份，往后每多一份便宜几成，第二天重新算
+  G.STALE = { free: 10, step: 0.03, max: 0.45 };
+  /** 这道菜的下一份要便宜几成（0–0.45）。鱼宴的主题菜不算：客人就是冲它来的。 */
+  G.stale = (s, id) => (G.Feast.hot(s, id) ? 0 : G.clamp(((s.daily.sold[id] || 0) - G.STALE.free + 1) * G.STALE.step, 0, G.STALE.max));
+  /** 卖出去 n 份菜，记到今天的数上（例汤是自己盛的，不记）。刚卖到吃腻的份数，喊一声。 */
+  G.sold = (s, id, n) => {
+    const was = G.stale(s, id);
+    s.daily.sold[id] = (s.daily.sold[id] || 0) + n;
+    if (!was && G.stale(s, id)) G.bus.emit('dish:stale', { id, n: s.daily.sold[id] });
   };
   G.fame = (s) => G.BUILDINGS.restaurant.fame[s.buildings.restaurant];
   G.tool = (s) => G.TOOLS[s.buildings.workshop];
@@ -211,10 +224,13 @@
     if (!isObj(data) || typeof data.v !== 'number') return null;
     if (!(data.day > 1)) data.news = G.NEWS; else if (data.news == null) data.news = 1;      // 头一天的什么都是新的，不用说；1 是还不记这个的时候玩过来的
     const before = data.side == null;                          // 还没有支线的时候存的：盖什么都不用等故事
+    const self = data.taught == null;                          // 厨师还不用教的时候存的：做过的都算教过
     const early = data.gate == null && data.day > 1;           // 2.0 以前存的：自动的东西不用等日子，签从今天攒起，先送两支
+    oldSite(data);
     fill(data, G.newState());
     if (before && data.buildings.restaurant > 1) data.side.free = 1;
     if (early) { data.gate.free = 1; data.lots = 2; }
+    if (self) for (const id of Object.keys(data.stats.cooked)) if (data.stats.cooked[id] > 0) data.taught[id] = 1;
     data.v = G.SAVE_VERSION;
     // 旧版的首单礼物（鱼篓扩容、菜价加成）就是现在的两张锦囊
     if (data.perk === 'basket' || data.perk === 'menu') {
@@ -226,6 +242,12 @@
     G.Flavor.clean(data);
     return data;
   };
+  /** 2.0 以前一次只盖一处，记在 construction 里：搬成 sites 里的一条，工期照旧。坏的就不要了。 */
+  function oldSite(data) {
+    const c = data.construction, ok = isObj(c) && G.BUILDING_IDS.includes(c.id) && [c.toLevel, c.hoursLeft, c.hoursTotal].every(Number.isFinite);
+    if (!Array.isArray(data.sites)) data.sites = ok ? [{ id: c.id, toLevel: c.toLevel, hoursLeft: c.hoursLeft, hoursTotal: c.hoursTotal }] : [];
+    delete data.construction;
+  }
   /** 熟客「渔夫阿舟」后来改叫老周，交情照旧；叫阿舟的居民也换个名字，免得和出门赶考的那位弄混。 */
   function rename(s) {
     const OLD = '渔夫阿舟', now = G.Story.FATHER;

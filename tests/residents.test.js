@@ -1,12 +1,14 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { G, fresh, record } = require('./helpers');
+const { G, fresh, record, schooled } = require('./helpers');
 
 const R = () => G.Residents;
 
 function start(levels, seed) {
   const s = fresh(seed);
+  s.gate.free = 1;                                   // 第几天请得到谁，见 gates.test.js
+  schooled(s);                                       // 厨师会什么，见 teach.test.js
   Object.assign(s.buildings, levels || {});
   G.Sim.init(s);
   return s;
@@ -71,7 +73,7 @@ test('民居盖好的那一刻，居民就搬来了，站在自家门口', () =>
   const s = start();
   Object.assign(s, { coins: 9999, wood: 999, stone: 999 });
   G.Building.start(s, 'house1');
-  s.construction.hoursLeft = 0.001;
+  s.sites[0].hoursLeft = 0.001;
   run(0.2);
   assert.equal(s.residents.length, 1);
   const n = npcOf(s.residents[0]);
@@ -91,6 +93,7 @@ test('读档后，居民都有自己的小人', () => {
 
 test('指派和取消岗位', () => {
   const s = fresh();
+  s.day = 4;
   s.buildings.house1 = 1;
   const [r] = R().sync(s);
   assert.equal(R().assign(s, r.id, 'waiter'), true);
@@ -104,6 +107,7 @@ test('指派和取消岗位', () => {
 
 test('厨师只要一位', () => {
   const s = fresh();
+  s.day = 10;
   s.buildings.house1 = 2;
   const [a, b] = R().sync(s);
   assert.equal(R().assign(s, a.id, 'chef'), true);
@@ -396,6 +400,23 @@ test('打烊时厨师不做菜；开门前一个钟头先备几份', () => {
   assert.ok(s.dishes.grilled_fish > 0);
   assert.equal(R().status(s, s.residents[0]), '在灶台备菜');
 });
+
+test('打了烊，客人等的那道厨师还没学过：他不拿余料备菜；教会了就接着做', () => noTravelers(() => {
+  const s = start({ house1: 1 });
+  Object.assign(s.inv, { crucian: 10, shrimp: 10 });
+  R().assign(s, s.residents[0].id, 'chef');
+  delete s.taught.salt_shrimp;
+  G.Restaurant.setOpen(s, true);
+  s.day = 3; s.clock = 14.2;
+  const c = G.Restaurant.spawn('traveler', { ask: 'salt_shrimp' });
+  G.Restaurant.setOpen(s, false);
+  run(20);
+  assert.equal(c.want, 'salt_shrimp');
+  assert.equal(s.inv.crucian, 10, '收了牌，不备别的菜');
+  s.taught.salt_shrimp = 1;
+  run(10, () => s.inv.shrimp < 10);
+  assert.ok(s.inv.shrimp < 10, '学会了，客人点的照样做完');
+}));
 
 test('厨师先做贵的；没解锁、没材料的不做', () => noTravelers(() => {
   const s = start({ house1: 1 });

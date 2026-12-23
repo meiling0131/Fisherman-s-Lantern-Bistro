@@ -121,10 +121,7 @@ test('建筑各级花费随等级不减', () => {
 
 test('建筑数值与设计文档一致（抽查）', () => {
   assert.deepEqual(G.BUILDINGS.restaurant.tables.slice(1), [3, 4, 5, 6, 8, 10]);
-  assert.equal(G.BUILDINGS.restaurant.levels[2].served, 15);
-  assert.equal(G.BUILDINGS.workshop.levels[1].coins, 80);
-  assert.deepEqual(G.BUILDINGS.restaurant.levels.slice(2).map((c) => c.coins), [400, 3000, 9000, 21000, 48000]);
-  assert.deepEqual(G.BUILDINGS.stove.levels.slice(2).map((c) => c.coins), [500, 2600, 8000, 20000]);
+  assert.equal(G.BUILDINGS.workshop.levels[1].coins, 80);          // 其余的造价、接待人数都在 costs.test.js
   assert.deepEqual(G.BUILDINGS.storage.cap, [30, 50, 90, 160, 250, 400]);
   assert.deepEqual(G.BUILDINGS.garden.yield, [0, 4, 8, 14]);
   assert.equal(G.BUILDINGS.pier.reqRestaurant, 2);

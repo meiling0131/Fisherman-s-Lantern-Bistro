@@ -224,6 +224,7 @@ test('爱点的菜卖贵一成，别的不变', () => {
     assert.ok(G.Crowd.likes(s, hot));
     assert.equal(G.menuPrice(s, hot), Math.round(G.basePrice(s, hot) * 1.1));
     assert.equal(G.menuPrice(s, mild), a[1]);
+    assert.equal(G.menuPrice(s, hot, true), a[0], '别处的客人、明天的鱼宴，不跟着今天贵');
   });
   assert.equal(G.menuPrice(s, hot), a[0]);
 });

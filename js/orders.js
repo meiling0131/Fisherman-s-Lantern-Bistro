@@ -56,16 +56,18 @@
   const add = (o, id, n) => { if (n) o[id] = (o[id] || 0) + n; };
   const KEEP = 6;              // 灶上那份已经算给他了，别人要急过他这么多秒才让出来：省得两桌来回换
   const hurry = (c) => c.patience - (c.stage === 'cooking' ? KEEP : 0);
+  /** 哪些菜这会儿没人会做：只有厨师在，他又没学过的。 */
+  const beyond = (s) => (G.Hours.left(s) ? (id) => !G.Craft.taught(s, id) : () => false);
   /** 点了菜、菜还没归他的客人，最急的在前。 */
   O.hungry = () => G.customers.filter((c) => c.state === 'wait' && !c.order && (c.want || c.hint)).sort((a, b) => hurry(a) - hurry(b));
 
   /**
    * 给每位等菜的客人找好着落：先看台上，再看灶上锅里，再看手上的料。最急的先挑。
-   * 返回 { at: Map(客人 -> { stage, id }), have 台上没主的, coming 灶上没主的, extra 照单做也会多出来的, inv 没被点走的料 }。
+   * 返回 { at: Map(客人 -> { stage, id }), have 台上没主的, coming 灶上没主的, extra 照单做也会多出来的, inv 没被点走的料, chef 有没有厨师, beyond(菜) 这会儿没人会做 }。
    * skip(c) 为真的客人当他不在。
    */
   O.plan = (s, skip) => {
-    const p = { at: new Map(), have: Object.assign({}, s.dishes), coming: {}, extra: {}, inv: stock(s) };
+    const p = { at: new Map(), have: Object.assign({}, s.dishes), coming: {}, extra: {}, inv: stock(s), chef: G.Residents.count(s, 'chef') > 0, beyond: beyond(s) };
     for (const id of s.stove.queue) add(p.coming, id, G.serves(id));
     for (const slot of s.stove.slots) if (slot) add(p.coming, slot.id, G.serves(slot.id));
     add(p.coming, G.Pot.DISH, s.pot.n);
@@ -79,7 +81,8 @@
       const id = ids.find((q) => pile[q] > 0);
       if (id) { pile[id]--; return { stage, id }; }
     }
-    const id = ids.find((q) => (c.want || O.on(s, q)) && sets(p.inv, q) > 0);
+    const can = ids.filter((q) => (c.want || O.on(s, q)) && sets(p.inv, q) > 0 && (c.party || !p.beyond(q)));      // 约好的那桌等老板娘回来
+    const id = (p.chef && !c.want && can.find((q) => G.Craft.taught(s, q))) || can[0];                              // 随口点的，厨师会哪样就算哪样
     if (!id) return { stage: 'lack', id: c.want };
     const needs = G.RECIPES[id].needs;
     for (const it of Object.keys(needs)) p.inv[it] -= needs[it];
@@ -94,10 +97,10 @@
     return dear(s, G.DISH_ORDER.filter((id) => s.dishes[id] > 0 && O.match(c.hint, id)))[0] || '';
   };
 
-  /** 现在点得到的菜：有没着落的现货，或者有人能下厨、没被点走的料也够。 */
+  /** 现在点得到的菜：有没着落的现货，或者有人会做、没被点走的料也够。 */
   O.list = (s, plan) => {
     const p = plan || O.plan(s), cook = G.Hours.canCook(s);
-    return G.DISH_ORDER.filter((id) => p.have[id] > 0 || p.coming[id] > 0 || p.extra[id] > 0 || (cook && O.on(s, id) && sets(p.inv, id) > 0));
+    return G.DISH_ORDER.filter((id) => p.have[id] > 0 || p.coming[id] > 0 || p.extra[id] > 0 || (cook && O.on(s, id) && !p.beyond(id) && sets(p.inv, id) > 0));
   };
 
   /**
@@ -124,7 +127,7 @@
     return {
       want: G.weightedPick(pool, (id) => {
         const recipe = G.RECIPES[id];
-        return Math.sqrt(G.basePrice(s, id)) * (G.serves(id) > 1 ? PLAIN : 1) * (s.daily.special === id ? 2 : 1)
+        return Math.sqrt(G.basePrice(s, id)) * (G.serves(id) > 1 ? PLAIN : 1) * (s.daily.special === id ? 2 : 1) * (1 - G.stale(s, id))
           * (G.Feast.hot(s, id) || G.Year.liked(s, id) ? G.Feast.LIKE : 1) * (G.Crowd.likes(s, id) ? G.Crowd.LIKE : 1) * (c.guest && c.guest.likes(recipe) ? LIKE : 1)
           * (c.town ? 1 + G.Flavor.stars(s, c.town, id) : 1);                          // 外地客人：越合口味越想点
       }),
@@ -136,29 +139,31 @@
 
   /**
    * 顶上那排单子：同一道菜并成一张，先来的在前。正有人端过去的不算。
-   * 每张 { key, id, hint, n 几桌, stage, left 最急那位还剩几成耐心, special 有慕名来的, party 有订了桌的, list }。
+   * 每张 { key, id, hint, n 几桌, stage, left 最急那位还剩几成耐心, special 有慕名来的, party 有订了桌的, own 请了厨师、可他还不会做, list }。
    */
   O.tickets = (s) => {
-    const at = O.plan(s).at, groups = new Map();
+    const { at, chef } = O.plan(s), groups = new Map();
     for (const c of G.customers) {
       if (c.state !== 'wait' || c.server || !(c.order || c.want || c.hint)) continue;
       const id = c.order || c.want, key = id || '?' + c.hint;
-      if (!groups.has(key)) groups.set(key, { key, id, hint: id ? '' : c.hint, n: 0, stage: '', left: 1, special: false, party: false, list: [], stages: {} });
+      if (!groups.has(key)) groups.set(key, { key, id, hint: id ? '' : c.hint, n: 0, stage: '', left: 1, special: false, party: false, own: false, list: [], stages: {} });
       const t = groups.get(key);
       t.n++;
       t.list.push(c);
       t.left = Math.min(t.left, Math.max(0, c.patience / c.patienceMax));
       t.special = t.special || c.special;
       t.party = t.party || c.party;
-      t.stages[c.order ? 'ready' : at.get(c).stage] = 1;
+      const a = c.order ? { stage: 'ready' } : at.get(c);
+      t.own = t.own || (chef && a.stage === 'todo' && !G.Craft.taught(s, a.id));
+      t.stages[a.stage] = 1;
     }
     for (const t of groups.values()) t.stage = ['ready', 'todo', 'cooking', 'lack'].find((x) => t.stages[x]);
     return [...groups.values()];
   };
 
-  /** 下一张该做的单：最急的、料够、还没人做的。{ id 做哪道, hint, customer }；没有返回 null。 */
-  O.next = (s) => {
-    for (const [c, a] of O.plan(s).at) if (a.stage === 'todo') return { id: a.id, hint: c.want ? '' : c.hint, customer: c };
+  /** 下一张该做的单：最急的、料够、还没人做的。{ id 做哪道, hint, customer }；没有返回 null。ok(菜) 挑哪些菜，不写就是都行。 */
+  O.next = (s, ok) => {
+    for (const [c, a] of O.plan(s).at) if (a.stage === 'todo' && (!ok || ok(a.id))) return { id: a.id, hint: c.want ? '' : c.hint, customer: c };
     return null;
   };
 
@@ -178,9 +183,9 @@
 
   /** 大约还够招待几份：现成的、灶上锅里的，加上手上的料（贵的先算，大锅菜垫底）。 */
   O.meals = (s) => {
-    const inv = stock(s);
+    const inv = stock(s), no = beyond(s);
     let n = Object.values(s.dishes).reduce((a, b) => a + b, 0) + G.Cooking.making(s) + s.pot.n;
-    for (const id of dear(s, O.menu(s)).sort((a, b) => G.serves(a) - G.serves(b))) {
+    for (const id of dear(s, O.menu(s).filter((q) => !no(q))).sort((a, b) => G.serves(a) - G.serves(b))) {
       const k = sets(inv, id), needs = G.RECIPES[id].needs;
       n += k * G.serves(id);
       for (const it of Object.keys(needs)) if (k) inv[it] -= k * needs[it];
