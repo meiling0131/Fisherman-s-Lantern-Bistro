@@ -505,7 +505,8 @@ async function slowFont({ p }) {
 
 /**
  * 一个会出错的网站。fate(文件, 第几回要它) 说这一回怎么样：
- * 0 照常给，数字是出错的状态码，'cut' 给一半就断，'junk' 给的是别的东西，'boom' 一跑就错，'hold' 先压着，等 release(文件, 这时怎么样)。
+ * 0 照常给，数字是出错的状态码，'cut' 给一半就断，'junk' 给的是别的东西，'boom' 一跑就错，'hold' 先压着，等 release(文件, 这时怎么样)，
+ * 'old' 给上一版的：版次不一样，跑到底记的是「旧 文件」，样式里多一条旧规矩。
  * 每个脚本跑到底了，就在页面的 ran 里记一笔。返回 { url, asked 每个文件被要过几回, release, close }。
  */
 async function flaky(fate) {
@@ -521,8 +522,9 @@ async function flaky(fate) {
       if (how === 'hold') held[file] = answer;
       else if (how === 'cut') { r.writeHead(200, { ...type, 'content-length': 99999 }); r.write('(function (G) {'); setTimeout(() => r.destroy(), 30); }
       else if (how === 'junk') give('<!DOCTYPE html><title>请先登录</title>');
+      else if (how === 'old' && /^(html|js|css)$/.test(kind)) give(readFileSync(resolve(__dirname, '..', file), 'utf8').replace(/(BUILD = ')[^']+/, '$1上一版') + (kind === 'js' ? `\n(globalThis.ran = globalThis.ran || []).push('旧 ${file}');` : kind === 'css' ? '\n:root { --stale: 1; }' : ''));
       else if (how === 'boom') give("(function (G) { throw new TypeError('这里坏了'); })(globalThis.G = globalThis.G || {});");
-      else if (how || !TYPE[kind]) { r.writeHead(how || 404); r.end(); }
+      else if (how > 0 || !TYPE[kind]) { r.writeHead(how > 0 ? how : 404); r.end(); }
       else real();
     };
     answer(fate(file, asked[file]));
@@ -622,6 +624,44 @@ async function missing({ p }) {
   v = await visit((f) => (f === 'js/works.js' ? 'boom' : 0));
   await v.says(false, '没能打开', '这里坏了');
   await v.close();
+}
+
+/** 网站换版的那十分钟：网页是新的，程序还是浏览器存着的旧的。认出来，整套换新；网站上也还是旧的，就照旧开局。 */
+async function swap({ p }) {
+  const LIST = [...readFileSync(resolve(__dirname, '../index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  const build = readFileSync(resolve(__dirname, '../index.html'), 'utf8').match(/var BUILD = '([^']+)'/)[1];
+  let now = 'old';
+  const site = await flaky((f, n) => (typeof now === 'function' ? now(f, n) : now)), q = await p.context().browser().newPage(PHONE);
+  const ready = () => q.waitForFunction(() => document.querySelector('[data-a=start]') && !document.querySelector('#boot'), null, { timeout: 15000 });
+  const seen = () => q.evaluate(() => ({ ran, build: G.BUILD, stale: getComputedStyle(document.documentElement).getPropertyValue('--stale').trim() }));
+  await q.goto(site.url);
+  await ready();
+  assert.deepEqual(await seen(), { ran: LIST.map((f) => '旧 ' + f), build: '上一版', stale: '1' }, '上一版自己是一整套，该照常开');
+
+  now = 0;                                        // 站上换成新的，马上刷新
+  await q.addInitScript(() => { const said = window.said = []; setInterval(() => { const b = document.querySelector('#boot'); if (b && !said.includes(b.innerText)) said.push(b.innerText); }, 10); });
+  await q.reload();
+  await ready();
+  assert.match((await q.evaluate(() => said)).join(), /网站刚更新过.*进度不会丢/s, '换的时候该说一声');
+  assert.deepEqual(await seen(), { ran: ['旧 js/core.js', ...LIST], build, stale: '' }, '该整套换成新的，旧样式也撤掉');
+  await q.tap('[data-a=start]');
+  assert.equal(await q.evaluate(() => G.Scenes.on()), true, '点开始没反应');
+
+  // 换新的时候又断了一个：接着补的也得是新的，不能退回去拿存着的旧的
+  let cut = 0;
+  now = (f) => (f === 'js/fishing.js' && !cut++ ? 503 : 0);
+  await q.reload();
+  await ready();
+  const o = await seen();
+  assert.deepEqual([o.ran.filter((f) => /^旧 /.test(f)), o.build, cut > 1], [['旧 js/core.js'], build, true]);
+
+  // 站上的程序迟迟没换过来：不拦着，照旧开局
+  now = (f) => (f === 'index.html' ? 0 : 'old');
+  await q.reload();
+  await ready();
+  assert.equal((await seen()).build, '上一版');
+  await q.close();
+  site.close();
 }
 
 /** 只打开看一眼、没点开始就切走：不存档。不然没玩过的人下次来也会看到「继续游戏」。 */
@@ -1421,7 +1461,7 @@ async function evening({ p }) {
 
 firstOrder.indoors = true;
 tale.opening = true;
-const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '标题页不存档': peek, '老存档换新版': whatsNew, '支线故事': side, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '收了市去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
+const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '换版那一刻': swap, '标题页不存档': peek, '老存档换新版': whatsNew, '支线故事': side, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '收了市去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
 
 // 别的段落各自放一个文件：tests/touch-名字.cjs 导出 (kit) => ({ '段名': async ({ p, touch, fingers }) => { … } })，函数上可以挂 indoors、opening
 const KIT = { assert, WIDE, TALL, skip, open, forward, settle, onScreen, says };

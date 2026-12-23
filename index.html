@@ -24,6 +24,7 @@
   // 有文件没下载下来就自己补：从断的那个起，隔一会儿重新下载；补不回来，就写明是哪个、为什么。
   // 它自己不能是单独的文件，要赶在头一个文件前面，写法也要老浏览器读得懂。一个都没断的时候，它什么也不做。
   (function () {
+    var BUILD = '2.0';                         // 版次，和 js/core.js 里的 G.BUILD 一样。每上线一回就一起换一个
     var doc = document, win = window, CSS = 'css/ui.css';
     var WAIT = [500, 1500, 3000, 5000];       // 每次重试之前等多久（毫秒）
     var SLOW = 3000;                           // 等了这么久还没开局，就说一声
@@ -31,6 +32,7 @@
     var got = 0, tries = 0, last = '';         // 跑了几个；眼下缺哪个、重试过几次
     var STOP = {}, kept, cut = false;          // 断了一个，后面的都靠它，先拦着
     var mending = false, over = false, full = false, since = Date.now();
+    var tail = '', renewing = false, renewed = 0;               // 整套换新：往后网址都带着的记号；等着换；换过几回
     var unread = '', junk = false, oops = '', box, clock;      // 哪个文件读不懂；这一轮是不是因为读不懂；别的错
     var home = doc.createElement('a');
     home.href = 'js/';
@@ -50,6 +52,21 @@
       say('有个文件没下载下来', '这就重新下载。', name(url));
     }
     function reopen() { cut = false; delete win.G; if (kept) win.G = kept; }
+    /**
+     * 网页是新的，程序和样式还是浏览器存着的旧的：网站刚换过版，十分钟里来过的人一刷新就是这样。
+     * 新旧混着跑会坏，从头一个脚本起整套重新下载。换两回还是旧的，就照旧开局，不拦着。
+     */
+    function renew(url) {
+      var old = doc.querySelectorAll('link[href^="' + CSS + '"]'), i;
+      renewing = true;
+      renewed++;
+      tail = '?r=' + Date.now();
+      delete win.G;
+      todo.push(url);
+      shut(url);
+      say('网站刚更新过', '正在换上新的。\n玩过的进度不会丢。', '');
+      for (i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+    }
 
     /** 一个脚本跑完了，或者没下载下来。 */
     function note(e) {
@@ -57,6 +74,7 @@
       if (el.tagName !== 'SCRIPT' || !name(url)) return;
       if (cut) todo.push(url);
       else if (e.type === 'error' || el.src === unread) { junk = e.type === 'load'; todo.push(url); shut(url); }
+      else if (name(url) === 'js/core.js' && win.G && win.G.BUILD !== BUILD && renewed < 2) renew(url);
       else if (!got++ && !styled()) shut(CSS);
       if (!--left) settle();
     }
@@ -69,6 +87,7 @@
     /** 一轮下来，都到齐了就等开局；没到齐，歇一会儿再要。 */
     function settle() {
       if (cut) reopen();
+      if (renewing) return setTimeout(step, renewed > 1 ? WAIT[1] : 0);
       var url = need();
       if (!url) { full = true; mending = false; since = Date.now(); return; }
       if (url !== last) { last = url; tries = 0; }      // 前一个补上了，又缺一个：重新数起
@@ -76,12 +95,13 @@
       retry(WAIT[tries]);
     }
     function retry(wait) {
+      if (tries === WAIT.length - 1) { tail = ''; renewed = 2; }      // 带记号的网址老不行，最后一次用原来的
       say('有个文件没下载下来', '正在重试，第 ' + ++tries + ' 次。', name(last));
       setTimeout(step, wait);
     }
     function step() {
       var files = todo, css;
-      junk = false;
+      renewing = junk = false;
       oops = '';
       if (!styled()) {
         css = doc.createElement('link');
@@ -99,12 +119,14 @@
         var el = doc.createElement('script');
         el.async = false;                      // 一起下载，照先后跑
         el.from = url;
-        el.src = i ? url : fresh(url);
+        el.src = i ? at(url) : fresh(url);
         doc.body.appendChild(el);
       });
     }
+    /** 整套换新以后，原来的网址存着的是旧的，都带上记号。 */
+    function at(url) { return tail ? url.split('?')[0] + tail : url; }
     /** 第一、三次重试换个全新的网址，免得老拿到浏览器存坏了的那一份；第二、四次用原来的。 */
-    function fresh(url) { return tries % 2 ? url + (url.indexOf('?') < 0 ? '?' : '&') + 'r=' + Date.now() : url; }
+    function fresh(url) { return tries % 2 || tries && tail ? url + (url.indexOf('?') < 0 ? '?' : '&') + 'r=' + Date.now() : at(url); }
     function giveUp(file) {
       over = true;
       if (navigator.onLine === false) say('没连上网', '还差几个文件，连上网就接着下载。\n玩过的进度不会丢。', '还差 ' + file, true);

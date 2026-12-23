@@ -2,6 +2,7 @@
 // 网页怎么把脚本一个个叫起来：名单齐不齐，断了一个能不能拦住后面的。
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const { readFileSync, readdirSync } = require('node:fs');
 const { resolve } = require('node:path');
 
@@ -27,6 +28,24 @@ test('补文件的那段写在网页里，赶在头一个自己的文件前面',
   const guard = page.indexOf("addEventListener('error'");
   assert.ok(guard > 0, '没有补文件的那段');
   assert.ok(guard < page.indexOf('href="css/ui.css"') && guard < page.indexOf('<script src='));
+});
+
+/** 这一版的版次。网页和头一个脚本上各写一个，浏览器拿它认出「网页是新的，程序还是存着的旧的」。 */
+const build = (html) => (html.match(/var BUILD = '([^']+)'/) || [])[1];
+test('网页和头一个脚本写着同一个版次，以版本号开头', () => {
+  const { G } = require('./helpers');
+  assert.equal(listed[0], 'js/core.js');
+  assert.ok(build(page), '网页上没写版次');
+  assert.equal(G.BUILD, build(page));
+  assert.ok(build(page) === G.VERSION || build(page).startsWith(G.VERSION + '.'), `版次 ${build(page)} 对不上版本 ${G.VERSION}`);
+});
+
+test('程序改过，版次就得换：不换的话，刚来过的人刷新以后新旧混着跑', (t) => {
+  const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 });
+  let live;
+  try { live = git('show', 'origin/main:index.html'); } catch (e) { return t.skip('不知道线上是哪一版'); }
+  if (!git('diff', '--name-only', 'origin/main', '--', 'index.html', 'css', 'js').trim()) return;
+  assert.notEqual(build(page), build(live), '比线上多了改动，把 index.html 的 BUILD 和 js/core.js 的 G.BUILD 一起换一个');
 });
 
 test('图标一个名字只画一次：重名的，后头那个会把前头的盖掉', () => {
