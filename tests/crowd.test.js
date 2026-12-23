@@ -127,6 +127,26 @@ test('怎么说：旺淡、爱点什么、小费、等得住，一样一句', ()
   assert.ok(how('scholar').includes('爱点实惠的'));
 });
 
+test('报由头：名字加一句话；寻常日子、过节、鱼宴各有各的说法，这儿不重复', () => {
+  const s = on(1);
+  assert.equal(G.Crowd.say(s, 1), '');
+  assert.equal(G.Crowd.say(s, 5), `${G.CROWDS.snow.name}：${G.CROWDS.snow.line}`);
+  for (let n = 1; n <= 30; n++) {
+    const q = G.Crowd.of(s, n);
+    assert.equal(!!G.Crowd.say(s, n), !!G.CROWDS[q.id] && q.id !== 'plain', `第 ${n} 天 ${q.id}`);
+  }
+});
+
+test('一市一句：人多人少、爱点什么；照常的那一市不说', () => {
+  const meal = (id, key, more) => G.Crowd.meal(Object.assign({ id }, G.CROWDS[id], more), key);
+  assert.equal(meal('plain', 'lunch'), '');
+  assert.equal(meal('caravan', 'lunch'), '人很多，爱点辣的');
+  assert.equal(meal('caravan', 'dinner'), '爱点辣的');
+  assert.equal(meal('opera', 'lunch'), '人少');
+  assert.equal(meal('snow', 'dinner'), '人很少');
+  assert.equal(meal('plain', 'dinner', { more: 1.25 }), '人多', '鱼宴、过节多出来的也算');
+});
+
 // ---------- 四季的底子 ----------
 
 const SEASONS = { autumn: 1, winter: 3, spring: 12, summer: 15 };      // 每季拿一天
@@ -267,4 +287,12 @@ test('一天的客流：两市每半个钟头一根，越旺越高；过节、�
   assert.ok(bars.every((b) => b.n > 0 && (b.key === 'lunch' || b.key === 'dinner')));
   const sum = (list) => list.reduce((a, b) => a + b.n, 0);
   assert.ok(sum(G.Crowd.flow(s, 25)) > 1.2 * sum(G.Crowd.flow(s, 1)), '鱼宴那天人多');
+});
+
+test('今天早开、晚收的，客流图也跟着长；别的日子不变', () => {
+  const s = on(3), ends = (day) => { const b = G.Crowd.flow(s, day); return [b[0].t, b[b.length - 1].t]; };
+  s.daily.early = 1; s.daily.late = 1;
+  assert.deepEqual(ends(3), [10, 22.5]);
+  assert.deepEqual(ends(), [10, 22.5], '不写哪天就是今天');
+  assert.deepEqual(ends(4), [11, 21.5]);
 });

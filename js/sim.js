@@ -700,13 +700,14 @@
    * 店开着、或者快开门了才看。有人点了的料不算富余。
    * 用完了：笼里有几条先收笼，没有就去抓鱼。快用完了：笼里攒得够多才说，免得人白跑。
    * 还没开门的时候走得开：不够一桌一份，就催着去收、去抓。鱼篓满着什么也收不了，都不提。
+   * early：离开门还早也看（闲着没事的时候问的）。
    */
-  S.restock = () => {
-    const s = G.state;
-    if (S.dayOver || G.Home.inside || G.Town.at || G.Tale.night || !(s.open || G.Hours.due(s))) return null;
+  S.restock = (early) => {
+    const s = G.state, next = G.Hours.next(s), soon = early ? next.day === s.day && !G.Hours.off(s, next.key) : G.Hours.due(s);
+    if (S.dayOver || G.Home.inside || G.Town.at || G.Tale.night || !(s.open || soon)) return null;
     const n = G.Orders.room(s), few = G.tableCount(s);
     if ((s.open ? n > few / 2 : n >= few) || G.fishCount(s) >= G.fishCap(s)) return null;
-    const say = (s.open ? '' : `${G.Hours.at(G.Hours.next(s).at)}开门，`) + (n ? `料只够做 ${n} 份` : s.open ? '料用完了' : '还没备料');
+    const say = (s.open ? '' : `${G.Hours.at(next.at)}开门，`) + (n ? `料只够做 ${n} 份` : s.open ? '料用完了' : '还没备料');
     // 没接上运输线的笼子、机器，攒了鱼就去收，挑近的
     const p = G.player, least = n && s.open ? SOON_HAUL : 1, boxes = [];
     if (!G.Auto.linked(s, 'trap') && G.Trap.count(s) >= least) boxes.push(thing(nearTrap(), '收鱼笼'));
@@ -1050,7 +1051,7 @@
     const held = !!p.steer;
     S.cancel();
     p.steer = null;
-    S.resting = Object.assign(plan, { v: 3, held, had: things(s), run: !!G.Events.run, prep: plan.at - s.clock <= NAP.prep });
+    S.resting = Object.assign(plan, { from: s.clock, v: 3, held, had: things(s), run: !!G.Events.run, prep: plan.at - s.clock <= NAP.prep });
     const o = plan.kind === 'wait' ? G.map.objects.find((q) => q.kind === 'dock') : !G.Home.inside && !G.Hours.near() && find('sign');
     if (o) { const t = G.Map.standTile(G.map, o, p.x, p.y); onFloor(1, () => moveTo(center(t.x), center(t.y), false)); }
     G.bus.emit('rest:start', { kind: plan.kind, name: plan.name, at: plan.at });

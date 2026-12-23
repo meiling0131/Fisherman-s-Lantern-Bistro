@@ -159,7 +159,7 @@
     const p = s.pot;
     if (!p.got) return '';
     const now = p.n ? `正煮着 ${p.n} 碗鱼汤，还要 ${Math.ceil(G.Pot.TIME - p.t)} 秒` : !p.line ? '歇着火，不会自己煮'
-      : G.Trap.count(s) < 2 ? '鱼笼里没鱼了，进了鱼再煮' : `营业时汤不到 ${G.Pot.line(s)} 碗就自己煮。客人等急了，会先盛一碗垫垫`;
+      : G.Trap.count(s) < 2 ? '鱼笼里没鱼了，进了鱼再煮' : `开门前和营业的时候，汤不到 ${G.Pot.line(s)} 碗就自己煮。客人等急了，会先盛一碗垫垫`;
     return `<div class="potline">${ico('pot')}<b>老汤锅</b><span>每桌备</span>
       <div class="seg" role="group" aria-label="每桌备几碗汤">${G.Pot.LINES.map((n) => `<button data-a="pot" data-n="${n}" class="${n === p.line ? 'selected' : ''}">${n ? n + ' 碗' : '歇火'}</button>`).join('')}</div>
       <small>${now}</small></div>`;
@@ -200,6 +200,8 @@
     }).join('');
   };
 
+  /** 今天大家都爱点的菜。 */
+  const likeTag = (s, id) => (G.Crowd.likes(s, id) ? '<span class="lv red">今天爱点</span>' : '');
   /** 会做的菜：有人点的排最前，再是合随口点那几位的、鱼宴的主题菜、别的料齐的，最后是缺料的。 */
   function recipes(s) {
     const { n: want, fit } = asked(s), hot = cur.hint;
@@ -208,7 +210,7 @@
     let h = '';
     for (const id of ids) {
       const n = G.Cooking.wokMax(s, id) * G.serves(id);
-      const badge = seasonTag(id) + (want[id] ? `<span class="lv gold">${want[id]} 桌点了</span>` : fit[id] ? `<span class="lv gold">「${fit[id]}」配得上</span>` : '') + (G.Orders.on(s, id) ? '' : '<span class="lv off">没上架</span>') + (G.serves(id) > 1 ? `<span class="lv">一份料出 ${G.serves(id)} 份</span>` : '') + (G.Feast.hot(s, id) ? '<span class="lv red">鱼宴 双倍价</span>' : '') + (s.daily.special === id ? '<span class="lv">今日推荐</span>' : '') + craftBadge(s, id);
+      const badge = seasonTag(id) + (want[id] ? `<span class="lv gold">${want[id]} 桌点了</span>` : fit[id] ? `<span class="lv gold">「${fit[id]}」配得上</span>` : '') + (G.Orders.on(s, id) ? '' : '<span class="lv off">没上架</span>') + (G.serves(id) > 1 ? `<span class="lv">一份料出 ${G.serves(id)} 份</span>` : '') + (G.Feast.hot(s, id) ? '<span class="lv red">鱼宴 双倍价</span>' : '') + likeTag(s, id) + (s.daily.special === id ? '<span class="lv">今日推荐</span>' : '') + craftBadge(s, id);
       h += `<div class="row food${want[id] || fit[id] ? ' asked' : ''}">${ico(id, 'l')}<div>
         <div class="name">${esc(G.RECIPES[id].name)} ${price(G.menuPrice(s, id))} ${badge}</div>
         <div class="needs">${needsHtml(s, id)}</div>${P.craftHtml(s, id)}
@@ -226,7 +228,7 @@
     for (const id of ids) {
       const up = on.includes(id);
       h += `<div class="row food${up ? '' : ' off'}">${ico(id, 'l')}<div>
-        <div class="name">${esc(G.RECIPES[id].name)} ${price(G.menuPrice(s, id))} ${seasonTag(id)}${s.daily.special === id ? '<span class="lv">今日推荐</span>' : ''}</div>
+        <div class="name">${esc(G.RECIPES[id].name)} ${price(G.menuPrice(s, id))} ${seasonTag(id)}${likeTag(s, id)}${s.daily.special === id ? '<span class="lv">今日推荐</span>' : ''}</div>
         <div class="needs">${needsHtml(s, id)}</div></div>
         <div class="acts"><button class="act ${up ? 'go' : 'alt'}" data-a="shelf" data-id="${id}" aria-pressed="${up}">${up ? '上架中' : '没上架'}</button></div></div>`;
     }
@@ -483,7 +485,7 @@
         <div class="ask center">${G.UI.phrases('中秋了，他今晚就到。先别睡，去渡口等他。')}</div>
         <div class="btns"><button class="act alt" data-a="no">再等等</button><button class="act go" data-a="yes">去渡口</button></div>`;
       return `<div class="stars-row">${ico('bed', 'xl')}</div>
-        <div>现在是${G.fmtTime(s.clock)}。${s.clock < 20 ? '天还早，' : ''}睡觉会直接结束今天。没卖完的菜和鱼都会留到明天。</div>
+        <div>现在是${G.fmtTime(s.clock)}。${s.open ? '店还开着门呢，' : s.clock < 20 ? '天还早，' : ''}睡觉会直接结束今天。没卖完的菜和鱼都会留到明天。</div>
         <div class="note">${s.clock <= G.Home.REST_BY ? '现在睡，能睡足：明天中午前走路快两成。' : `${hm(G.Home.REST_BY)} 以前睡下，第二天中午前走路快两成。`}</div>
         <div class="btns"><button class="act alt" data-a="no">再等等</button><button class="act go" data-a="yes">睡觉</button></div>`;
     },
@@ -713,7 +715,8 @@
   /** 明天什么节气、什么天气、过什么节。 */
   const tomorrow = (s) => {
     const t = G.Year.next(s), q = G.Year.SEASONS[t.season];
-    return `明天${t.term ? t.term + '，' : ''}${SKY[t.sky]}。${q ? `入${q.name[0]}了，${itemName(q.fish)}正当季。` : ''}${t.fest ? `${t.fest.name}：${t.fest.desc}。` : ''}${G.Bazaar.market(s, s.day + 1) ? '赶集的日子，多备点东西去摆摊。' : ''}`;
+    const why = G.Crowd.say(s, s.day + 1);
+    return `明天${t.term ? t.term + '，' : ''}${SKY[t.sky]}。${why ? why + '。' : ''}${q ? `入${q.name[0]}了，${itemName(q.fish)}正当季。` : ''}${t.fest ? `${t.fest.name}：${t.fest.desc}。` : ''}${G.Bazaar.market(s, s.day + 1) ? '赶集的日子，多备点东西去摆摊。' : ''}`;
   };
   /** 一年的日历：二十四格，一格一个节气，底色是四季。 */
   function yearHtml(s) {
@@ -754,7 +757,7 @@
     const [icon, text] = x.kind === 'run' ? ['wave', (x.sea ? '海边来鱼汛' : '河里来鱼汛') + (run && run.run === (x.sea ? 'sea' : 'river') ? `，多是${fishOf(G.Feast.theme(s))}` : '')]
       : x.kind === 'book' ? [x.note.dish, `${x.note.who}来 ${x.note.n} 位，都吃${G.RECIPES[x.note.dish].name}${{ done: '。都端上了', miss: '。没吃成', in: '。已经来了' }[x.note.state] || ''}`]
       : x.kind === 'boat' ? ['boat', boat.gone ? `货船开走了，装了 ${boat.list.filter((o) => o.done).length} 箱` : '货船靠岸，来收三箱鱼']
-      : ['open', x.kind === 'lunch' ? '午市，客人多' : '晚市，客人最多'];
+      : ['open', [x.kind === 'lunch' ? '午市' : '晚市', G.Crowd.meal(G.Crowd.of(s), x.kind)].filter(Boolean).join('，')];
     return `<div class="when${past ? ' past' : s.clock >= x.from ? ' on' : ''}"><b>${hm(x.from)}${x.to ? `<small>到 ${hm(x.to)}</small>` : ''}</b>${ico(icon)}<span>${esc(text)}</span></div>`;
   }
   /** 日程里过节和赶集的几行：全天的排最上头，烟花、戏台按钟点插进去。返回 [全天的, 有钟点的 { from, html }]。 */
@@ -777,7 +780,7 @@
       if (theme) feast += poster(s, theme) + (t ? `<div class="note">已经卖出 ${t.sold} 份主题菜。</div>` : `<div class="note">${fishOf(theme)}正多，先攒着。开宴那天，这些菜卖双倍价。</div>`) + themeDishes(s, theme) + goalsHtml(s);
       else feast += `<div class="note">下一场在第 ${next} 天，提前两天贴告示，说办什么宴。</div>`;
       const [all, timed] = extraRows(s), rows = G.Events.timetable(s).map((x) => ({ from: x.from, html: timeRow(s, x) })).concat(timed).sort((x, y) => x.from - y.from);
-      return `<div class="duo"><div><div class="sec">今天</div>${all}${rows.map((x) => x.html).join('')}
+      return `<div class="duo"><div><div class="sec">今天</div>${G.CrowdUI.row(s)}${all}${rows.map((x) => x.html).join('')}
         <div class="note">${tomorrow(s)}</div></div><div>${yearHtml(s)}${feast}</div></div>
         <div class="sec">挂着的匾 <small>让这类菜一直卖得贵</small></div>
         <div class="plaques">${Object.keys(G.THEMES).map((id) => { const m = s.plaques[id] || 0; return `<div class="${m ? '' : 'off'}">${ico('plaque' + m, 'l')}<b>${G.THEMES[id].name}</b><small>${m ? '+' + pct(G.Feast.MARKUP[m]) : '还没得'}</small></div>`; }).join('')}</div>`;
@@ -1177,7 +1180,7 @@
       ['看别处', '右半边拖一拖，能看遍整个村子，一走动就回来。两根手指捏一捏，画面放大缩小。'],
       ['抓鱼', '徒手点鱼会走近抓一次，用鱼叉要在圈内瞄准。闪光的是大个头：按住往回拉，它发力时松手。'],
       ['楼上楼下', '小馆 3 级以后盖起屋顶：人在外头看见整栋楼，走进门就掀开屋顶，上了二楼就看二楼。在外头点一下楼，就走进店里。'],
-      ['小屋', '每天在这儿醒来，夜里回来上床，结束这一天。22 点半以前躺下，明天中午前走路快两成。'],
+      ['小屋', '每天在这儿醒来，夜里回来上床，结束这一天。23 点半以前躺下，明天中午前走路快两成。'],
       ['任务', '屏幕上那张条子就是眼下要做的，点一下看怎么做，点旁边的箭头带你去。支线讲到哪儿、在等什么，也写在任务里。小馆 3 级往后还多一串「见识」：不分先后，挑喜欢的先做。'],
     ]],
     stock: ['备料', [
@@ -1196,10 +1199,12 @@
       ['菜单', '在灶台的「菜单」里撤下不想卖的菜，客人就不点它。料够做几份，才放几位进门。'],
       ['掌勺', '踩准火候马上出锅，「完美」的菜卖贵三成。不想动手就慢煮。'],
       ['手艺', '同一道菜亲手做得多，就成了拿手菜：每锅多得几份，还能挑一条路子。'],
-      ['老汤锅', '营业时自己捞鱼笼里的鱼煮汤。客人等急了先盛一碗垫垫，肯多等一会儿。在灶台里定每桌备几碗。'],
+      ['老汤锅', '开门前和营业的时候，自己捞鱼笼里的鱼煮汤。客人等急了先盛一碗垫垫，肯多等一会儿。在灶台里定每桌备几碗。'],
       ['送餐', '连着点客人，会依次送过去。上菜越连贯，小费越多。拖动可以中断。'],
       ['点名', '金边的单子是慕名来的，专点一道现做的菜，付双倍。'],
-      ['收市', '没雇服务员的时候，午市、晚市到点自己收牌子，空下来好去砍柴、盖房子；你走远了，客人也先不进门。雇了服务员，就一直开着。'],
+      ['钟点', '午市 11 点到 14 点，晚市 17 点到 22 点，到点自己开门、自己收牌，雇没雇人都一样。你走远了、又没服务员，客人先不进门。点底下的灯笼看牌子，饭点里也能提早收。'],
+      ['由头', '一天一个样：商队过境，中午人多、爱吃辣；下雨天人少，来了坐得住。今天爱点的菜点的人多，还卖贵一成。牌子上、日程里都写着明天的。四季也不同，夏天要到天黑才热闹。'],
+      ['歇一歇', '离开门还早，又没别的事，就点「歇到开门」，几秒就过去了。鱼笼、工地、帮手一样不耽误，点一下就起来。'],
       ['渔火', '上菜、好手艺、大鱼都给灯笼添火。满了点亮它，菜价翻倍，客人涌进来。'],
       ['订桌', '第 2 天起，早上桌上有两张条子，挑一张接下。到点来一桌人，都吃说好的那道菜，全端上了另给谢礼。'],
       ['货船', '第 2 天起每天早上 8 点靠在小河东岸，拿木头、石头和金币换三箱鱼。'],
@@ -1222,7 +1227,7 @@
       ['衣裳', '大集 3 级开布庄，买了就换上，随时换回来。去过外镇，那边的衣裳也能裁。'],
       ['看戏', '大集 4 级搭起戏台，赶集和过节的晚上 6 点开锣。看完一出，当晚小费多三成。'],
       ['观海轮', '大集升到 5 级转起来，一天能坐一回，看得见官道的尽头。坐过了，当天走路都轻快。'],
-      ['邻镇', '东山路一段一段往外修，故事讲到哪儿，路就能修到哪儿：2 级通到沙漠里的月牙镇，3 级通到雪山下的云顶镇，坐村东驿站的车。镇上能问口味、买当地的料、叉当地的鱼、跟掌勺的学菜。单程半个钟头，厨师和服务员都雇齐了，你出门以后，小馆到了饭点自己开门。'],
+      ['邻镇', '东山路一段一段往外修，故事讲到哪儿，路就能修到哪儿：2 级通到沙漠里的月牙镇，3 级通到雪山下的云顶镇，坐村东驿站的车。镇上能问口味、买当地的料、叉当地的鱼、跟掌勺的学菜。单程半个钟头。你出门以后，小馆到了饭点照样开门，厨师和服务员都雇齐了，客人才有人照应。'],
       ['改良', '去过外镇，那边的人就会来小馆吃饭、住店。在灶台翻到「改良」，挑一道菜加一到三样料，请人尝尝。五样味道越接近那边的口味，星越多，一颗星多付两成。'],
       ['分店', '在一个镇攒够 15 颗星，镇上的空铺子就能盘下来开分店。每天早上送账来，还捎当地的鱼和料；菜改得越合口味，账越多。'],
     ]],

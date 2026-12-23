@@ -1384,6 +1384,20 @@ test('开门前一个钟头：说几点开门、料够几份，催着备料，�
   assert.equal(G.Sim.restock().say, '17 点开门，还没备料');
 });
 
+test('闲着的时候问一声：还早也说得出料差多少，好趁早去备', () => {
+  const s = start(), early = () => G.Sim.restock(true);
+  s.day = 3; s.clock = 7;
+  assert.equal(where(), null, '不闲的时候不催');
+  assert.equal(early().obj.act, 'trap');
+  assert.equal(early().say, '11 点开门，还没备料');
+  s.inv = { crucian: G.tableCount(s) };
+  assert.equal(early(), null, '料够了');
+  s.clock = 14.5; s.inv = {};
+  assert.equal(early().say, '17 点开门，还没备料');
+  s.clock = 22.5;
+  assert.equal(early(), null, '两市都完了，明天的明天再说');
+});
+
 test('鱼篓满着收不了笼，就不叫人白跑一趟', () => {
   const s = start();
   G.Restaurant.setOpen(s, true);

@@ -243,16 +243,14 @@ function createBot(opts) {
     // 馋猫来了：有鱼就喂，没鱼就赶
     if (G.Events.catWild() && G.Events.cat.state === 'wait' && !G.Events.feed(st)) G.Events.shoo(st);
     if (h < 7 && st.day > 1) taste();
-    // 第 1 天跟着任务走：抓够三条就试营业；之后中午和傍晚开门（到点自己会收），别的时候去备料、砍树
-    const trial = G.Hours.trial(st) && st.stats.caughtToday >= 3;
-    const lunch = h >= 10.9 && h < 14, dinner = h >= 16.6 && h < (G.Tale.due(st) ? 20 : 21);      // 他回来那晚早点收摊
-    const business = trial || lunch || dinner;
+    // 午市、晚市到点自己开门、自己收牌，不用管；只有第 1 天早上的试菜要自己挂牌，跟着任务走，抓够三条就开。别的时候去备料、砍树
+    const trial = G.Hours.trial(st) && st.stats.caughtToday >= 3, meal = G.Hours.now(st), next = G.Hours.next(st);
+    const business = trial || (!!meal && !G.Hours.off(st, meal.key)), over = !meal && next.day > st.day;
     const inside = G.customers.some((c) => c.state !== 'leave');
-    if (business && !st.open && G.Orders.meals(st)) {
+    if (trial && !st.open && G.Orders.meals(st)) {
       if (!WALK || G.Hours.canServe(st)) G.Restaurant.setOpen(st, true);
       else if (G.Sim.door()) return;
     }
-    if (!business && st.open && (has('waiter') || (h >= 20 && G.Tale.due(st)))) G.Restaurant.setOpen(st, false);
     if (business && st.glow >= 100 && G.Orders.meals(st) >= 6 && G.Sim.light()) bot.glows++;
     // 鱼汛难得，店里没人就去抓
     if (G.Events.run && !p().serve && !inside) { fish(); return; }
@@ -265,7 +263,7 @@ function createBot(opts) {
       bot.idle += REACT;
       return;
     }
-    if (h >= 21 && !inside) {
+    if (over && !inside) {
       const before = Object.assign({}, st.buildings);
       const sum = G.Sim.sleep() || G.Sim.summary;      // 拖过半夜，那一天已经自己结了
       if (!sum) return;                                // 他今晚到，先别睡
@@ -277,10 +275,9 @@ function createBot(opts) {
       G.Sim.nextDay();
       return;
     }
-    if (h >= 21) return;
+    if (over) return;
     // 饭点前两个钟头，先把料备够
-    const next = h < 11 ? 11 : 17;
-    if (next - h < 2 && G.Orders.meals(st) < 2 * G.tableCount(st)) { if (haul() || fish()) return; }
+    if (next.day === st.day && next.left < 2 && G.Orders.meals(st) < 2 * G.tableCount(st)) { if (haul() || fish()) return; }
     if (!business && G.FISH[G.Booking.lack(st)] && fish()) return;       // 接了订桌的，先把缺的鱼抓够
     if (!business && ship()) return;
     if (haul()) return;

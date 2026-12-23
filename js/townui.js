@@ -40,7 +40,7 @@
             : `${why ? `<div class="note warn">${why}</div>` : ''}<button class="act go wide" data-a="go" data-id="${id}" ${why ? 'disabled' : ''}>坐车去</button>`}
         </div>`;
       }).join('')}</div>
-      <div class="note">${G.Sim.staffed(s) ? '厨师和服务员都在，你出门以后，小馆到了饭点自己开门，回来再数钱。' : '厨师和服务员还没请齐，你一走小馆就先打烊。请齐了，人在外头也有进账。'}</div>`;
+      <div class="note">${G.Sim.staffed(s) ? '厨师和服务员都在，你出门以后，小馆到了饭点照样开门，回来再数钱。' : '厨师和服务员还没请齐，你不在，客人先不进门。请齐了，人在外头也有进账。'}</div>`;
     },
     on: (a, d) => {
       if (a === 'road') return P.open('build', { id: 'road' });

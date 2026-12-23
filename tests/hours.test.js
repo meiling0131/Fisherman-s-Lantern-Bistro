@@ -440,6 +440,19 @@ test('门口的牌子怎么写', () => {
   assert.equal(at(18, (s) => { s.tale.from = 1; s.day = 24; }), '今晚不开门');
 });
 
+test('底下那个按钮地方小，写得短', () => {
+  const at = (clock, fn, day) => { const s = start(clock, day); if (fn) fn(s); return H().short(s); };
+  const open = (s) => R().setOpen(s, true);
+  assert.equal(at(7, null, 1), '试菜');
+  assert.equal(at(9), '11 点开');
+  assert.equal(at(9, (s) => { s.daily.early = 1; }), '10 点开');
+  assert.equal(at(12, open), '营业中');
+  assert.equal(at(12, (s) => { open(s); R().setOpen(s, false); }), '收了牌');
+  assert.equal(at(15), '17 点开');
+  assert.equal(at(22.5), '打烊了');
+  assert.equal(at(18, (s) => { s.tale.from = 1; s.day = 24; }), '今晚不开');
+});
+
 test('到了收市的钟点，灶上、桌上的都招待完：厨师接着做客人点了的，不再备菜', () => quiet(() => {
   const s = start(13.98, 3, { crucian: 30 });
   staff(s, 'chef', 'waiter');

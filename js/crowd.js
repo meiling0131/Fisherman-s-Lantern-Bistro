@@ -124,6 +124,8 @@
   // ---------- 给界面看的 ----------
 
   const LOVE = { spice: '辣的', rice: '带饭的', veg: '带青菜的', soup: '热汤', cheap: '实惠的' };
+  /** 「爱点辣的」；没有特别爱点的是空串。 */
+  C.love = (q) => (q.like ? '爱点' + (LOVE[q.like] || G.ITEMS[q.like].name) : '');
   const level = (k) => (k >= 1.35 ? '很旺' : k >= 1.1 ? '旺' : k > 0.9 ? '' : k > 0.65 ? '淡' : '很淡');
   const TIPS = { 1.5: '小费多一半', 1.3: '小费多三成' };
   /** 这个由头带来什么变化，一样一句：['午市很旺', '爱点辣的']。 */
@@ -132,16 +134,21 @@
     if (a && a === b) out.push('午市晚市都' + a);
     else { if (a) out.push('午市' + a); if (b) out.push('晚市' + b); }
     if (!out.length) out.push('客人照常');
-    if (q.like) out.push('爱点' + (LOVE[q.like] || G.ITEMS[q.like].name));
+    if (q.like) out.push(C.love(q));
     if (TIPS[q.tip]) out.push(TIPS[q.tip]);
     if (q.calm > 1) out.push('坐得住，不催菜');
     return out;
   };
+  /** 报由头：「商队过境：骆驼铃响了一早上……」。寻常日子没什么可报；过节、鱼宴另有人说，是空串。 */
+  C.say = (s, day) => { const q = C.of(s, day); return q.id !== 'plain' && G.CROWDS[q.id] ? `${q.name}：${q.line}` : ''; };
+  const MANY = { 很旺: '人很多', 旺: '人多', 淡: '人少', 很淡: '人很少' };
+  /** 这一市怎么样，key 是 lunch | dinner：「人很多，爱点辣的」。照常是空串。 */
+  C.meal = (q, key) => [MANY[level(q.k[key === 'dinner' ? 1 : 0] * (q.more || 1))], C.love(q)].filter(Boolean).join('，');
   /** 那天的客流：两市每半个钟头一根 { key, t 几点, n 每个钟头来几位 }，由头、节日、鱼宴都算上。 */
   C.flow = (s, day) => {
     const q = C.of(s, day), season = G.Year.season(s, day), out = [];
-    G.CUSTOMER.meals.forEach(([from, to], i) => {
-      for (let t = from; t < to; t += 0.5) out.push({ key: i ? 'dinner' : 'lunch', t, n: C.base(season, t + 0.25) * q.k[i] * q.more });
+    (day == null || day === s.day ? G.Hours.of(s) : G.Hours.MEALS).forEach(({ key, from, to }, i) => {
+      for (let t = from; t < to; t += 0.5) out.push({ key, t, n: C.base(season, t + 0.25) * q.k[i] * q.more });
     });
     return out;
   };

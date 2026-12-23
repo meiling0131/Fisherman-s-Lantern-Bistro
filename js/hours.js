@@ -79,6 +79,13 @@
     if (H.off(s, m ? m.key : n.key)) return '今晚不开门';
     return m ? '收了牌 · 还能再开' : `打烊 · ${n.day > s.day ? '明天 ' : ''}${H.at(n.at)}开门`;
   };
+  /** 底下那个按钮上写得下的：「营业中」「17 点开」。 */
+  H.short = (s) => {
+    const m = H.now(s), n = H.next(s);
+    if (s.open || H.trial(s)) return s.open ? '营业中' : '试菜';
+    if (H.off(s, m ? m.key : n.key)) return '今晚不开';
+    return m ? '收了牌' : n.day > s.day ? '打烊了' : `${H.at(n.at)}开`;
+  };
 
   // ---------- 这一场 ----------
 
