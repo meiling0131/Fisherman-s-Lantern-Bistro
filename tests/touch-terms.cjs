@@ -111,6 +111,14 @@ module.exports = ({ assert, forward, says }) => {
       await p.locator('.year .ate').tap();
       await p.waitForSelector('.terms-sheet .mid-pic.done');
       assert.match(await p.textContent('.mid'), /第 6 天盖的戳/);
+
+      // 平常的节气，大按钮也带去买料；新来的衣橱这种点一下就完的，先让它说
+      await p.evaluate(() => G.Panels.close());
+      await at(p, 4);
+      await p.waitForFunction(() => /衣橱/.test(document.querySelector('.service').textContent));
+      await p.evaluate(() => { G.state.wear.seen = 1; });
+      await says(p, '今天小雪 · 买豆腐做白菜豆腐锅');
+      await forward(p, () => G.Panels.current() === 'shop');
     },
   };
 };

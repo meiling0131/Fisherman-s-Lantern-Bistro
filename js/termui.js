@@ -176,6 +176,12 @@
     return lack ? { act: 'term', label: big ? '冬至喝羊肉汤 · 去买羊肉' : `今天${G.Year.term(s)} · 买${P.itemName(lack)}做${dish(id)}`, go: () => P.seek(lack) } : null;
   }
 
+  /** 平常的节气：这句能挂大半天，客房的活儿、别处一点就完的事（换上新衣裳、给猫起名）先说。 */
+  const daily = (s) => {
+    const inn = s.inn.rooms.length && !G.Residents.count(s, 'page') && G.Inn.todo(s).length;
+    return inn || G.UI.asks.later.some((fn) => fn !== daily && fn(s)) ? null : errand(s, false);
+  };
+
   // ---------- 右上角的签筒 ----------
   let btn = null, top = null, shown = -1;
   function sync() {
@@ -194,7 +200,7 @@
     btn.addEventListener('click', () => { play('tap'); P.open('cards'); });
     hud.querySelector('.top').appendChild(btn);
     G.UI.asks.soon.push((s) => (G.Hours.due(s) ? null : errand(s, true)));
-    G.UI.asks.later.push((s) => (s.inn.rooms.length && !G.Residents.count(s, 'page') && G.Inn.todo(s).length ? null : errand(s, false)));      // 客房的活儿先做
+    G.UI.asks.later.push(daily);
     news();
   };
   U.update = (dt) => {
