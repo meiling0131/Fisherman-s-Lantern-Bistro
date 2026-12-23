@@ -182,8 +182,9 @@
   }
 
   function checkout(s, g) {
-    const r = s.inn.rooms[g.room], coins = Math.round(I.price(s) * (r.happy ? HAPPY : 1) * (r.town ? FAR : 1));
-    const text = G.pick(NOTES[r.town || (r.happy ? 'happy' : 'plain')].filter((t) => !s.inn.notes.slice(0, 4).some((n) => n.text === t)));
+    const r = s.inn.rooms[g.room], coins = Math.round(I.price(s) * (r.happy ? HAPPY : 1) * (r.town ? FAR : 1) * G.Cats.rent(s));
+    const plain = G.pick(NOTES[r.town || (r.happy ? 'happy' : 'plain')].filter((t) => !s.inn.notes.slice(0, 4).some((n) => n.text === t)));
+    const text = G.Cats.note(s, g.room) || plain;      // 有时候写的是猫
     G.addCoins(s, coins, true);
     s.daily.inn += coins;
     s.inn.stays++;

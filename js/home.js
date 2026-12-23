@@ -29,6 +29,7 @@
     { kind: 'heater', act: 'heater', x: 7, y: 2, tall: 12, lv: 5, stands: [{ x: 6, y: 3 }] },
     { kind: 'lamps', act: 'hopes', x: 1, y: 0, w: 7, tall: 26, stands: [{ x: 4, y: 2 }, { x: 5, y: 2 }] },
     { kind: 'palace', act: 'palace', x: 1, y: 7, tall: 18, lv: 6, stands: [{ x: 2, y: 7 }, { x: 1, y: 6 }] },
+    { kind: 'wardrobe', act: 'wardrobe', x: 2, y: 7, tall: 22, when: (s) => !G.Wear.why(s), stands: [{ x: 3, y: 7 }, { x: 2, y: 6 }] },
     Object.assign({ kind: 'door', act: 'door', solid: false, stands: [DOOR] }, DOOR),
   ];
 
@@ -38,7 +39,7 @@
     const block = (x, y) => { map.blocked[y * SIZE + x] = 1; };
     for (let i = 0; i < SIZE; i++) { block(0, i); block(SIZE - 1, i); block(i, 0); block(i, 1); if (i !== DOOR.x) block(i, SIZE - 1); }
     for (const t of THINGS) {
-      if ((t.lv || 1) > s.buildings.restaurant) continue;
+      if ((t.lv || 1) > s.buildings.restaurant || (t.when && !t.when(s))) continue;
       const o = Object.assign({ w: 1, h: 1 }, t);
       if (o.solid !== false) for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) block(x, y);
       map.objects.push(o);
@@ -132,7 +133,7 @@
   const BEDTIME = 17;                                 // 几点以后，站在床边动作键才是「睡觉」；早了也能直接点床
   const LABELS = {
     bed: '睡觉', calendar: '看年历', window: '看窗外', medals: '看牌匾', lots: '竹签', table: '小桌', basket: '猫窝', trophy: '看大鱼',
-    plant: '看看花', shelf: '鱼册', heater: '暖炉', hopes: '心愿灯', palace: '宫灯', door: '出门',
+    plant: '看看花', shelf: '鱼册', heater: '暖炉', hopes: '心愿灯', palace: '宫灯', wardrobe: '换衣裳', door: '出门',
   };
   /** 动作键：身边最近的那样东西。没有返回 null。 */
   H.near = () => {
@@ -186,8 +187,7 @@
       }
       case 'window': say(`窗外${SKY[G.Year.sky(s)]}`); break;
       case 'basket':
-        if (s.cat.home) G.bus.emit('cat:pet', { x: (o.x + 0.5) * TILE, y: (o.y + 0.5) * TILE });
-        else say('空着的窝，要是有只猫就好了');
+        if (!G.Cats.nest(s, (o.x + 0.5) * TILE, (o.y + 0.5) * TILE)) say(s.cat.home ? '窝里一个圆圆的坑，还热着。猫都在客栈里玩呢' : '空着的窝，要是有只猫就好了');
         break;
       case 'trophy': {
         const b = H.biggest(s);
@@ -195,6 +195,7 @@
         break;
       }
       case 'shelf': open('bag', { tab: 'fish' }); break;
+      case 'wardrobe': open('wear'); break;
       case 'plant': say('叶子又长了一片'); break;
       case 'palace': say('宫灯一点，满屋子都亮堂'); break;
       case 'heater': say('炉子烧得正旺，屋里暖烘烘的'); break;
@@ -211,7 +212,8 @@
       : G.Tale.mail(s) ? ['table', '看看桌上的信']
       : !s.flags.hopes && G.Year.nth(s) >= 2 ? ['hopes', '看看墙上的灯']
       : G.Cards.offer(s).length ? ['lots', '抽今天的签']
-      : G.Booking.offer(s).length ? ['table', '看看桌上的条子'] : ['door', '出门'];
+      : G.Booking.offer(s).length ? ['table', '看看桌上的条子']
+      : s.day >= 4 && !s.wear.seen && thing('wardrobe') ? ['wardrobe', '看看新来的衣橱'] : ['door', '出门'];
     const o = thing(act);
     return { x: (o.x + o.w / 2) * TILE, y: o.y * TILE + 8, label, obj: o };
   };

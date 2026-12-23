@@ -308,13 +308,13 @@
   const FAR = 5;                         // 拖着画面看出去这么多格，动作键就变成「回到身边」
   const KEY = {
     stove: 'pan', home: 'bed', sign: 'open', shop: 'bag', trap: 'basket', boat: 'boat', skiff: 'boat', feast: 'plaque3', build: 'hammer',
-    bed: 'bed', calendar: 'plan', window: 'sun', medals: 'plaque3', lots: 'lots', table: 'tea', basket: 'cat', trophy: 'basket', plant: 'veg', shelf: 'book', heater: 'flame', hopes: 'lantern', palace: 'lantern', door: 'boots',
+    bed: 'bed', calendar: 'plan', window: 'sun', medals: 'plaque3', lots: 'lots', table: 'tea', basket: 'cat', trophy: 'basket', plant: 'veg', shelf: 'book', heater: 'flame', hopes: 'lantern', palace: 'lantern', door: 'boots', wardrobe: 'dress',
     stairs: 'up', down: 'down', desk: 'key', station: 'cart', cart: 'cart', market: 'basket', folk: 'chat', chat: 'chat', camel: 'heart', branch: 'lantern',
   };
   const MART = { buy: 'coin', fresh: 'basket', mine: 'chat', toss: 'ring', scoop: 'goldfish', prize: 'token', cloth: 'dress', crab: 'crab', stage: 'mask', sky: 'skywheel' };      // 大集的摊子
   const lookingAway = () => !G.Home.inside && G.Render.away() > FAR;
   const holding = (id) => G.Auto.IDS.includes(id) && G.Auto.count(G.state, id) > 0;
-  const keyIcon = (n) => (n.kind === 'cat' ? 'cat' : n.target.kind === 'camel' ? 'heart' : n.target.act === 'bazaar' ? MART[n.target.id] : n.target.act === 'race' ? n.target.id : n.target.act === 'master' ? G.TOWNS[G.Town.at].dish : n.target.act === 'fair' ? G.FestArt.emblem(n.target.id) : n.kind === 'serve' ? 'tray' : n.kind === 'tree' ? 'wood' : n.kind === 'rock' ? 'stone'
+  const keyIcon = (n) => (n.kind === 'cat' ? 'cat' : n.kind === 'light' ? 'lantern' : n.kind === 'dash' || n.label === '出海' ? 'sloop' : n.target.kind === 'camel' ? 'heart' : n.target.act === 'bazaar' ? MART[n.target.id] : n.target.act === 'race' ? n.target.id : n.target.act === 'master' ? G.TOWNS[G.Town.at].dish : n.target.act === 'fair' ? G.FestArt.emblem(n.target.id) : n.kind === 'serve' ? 'tray' : n.kind === 'tree' ? 'wood' : n.kind === 'rock' ? 'stone'
     : n.target.act === 'room' ? WANT[G.state.inn.rooms[n.target.id].ask] || 'bed' : n.target.sp ? n.target.sp : n.target.id === 'garden' && G.state.garden.ripe ? 'veg' : n.target.act === 'build' && holding(n.target.id) ? { lumber: 'wood', quarry: 'stone' }[n.target.id] || 'basket' : KEY[n.target.act] || 'hand');
   /** 动作键上画什么、写什么：跟着身边的东西变。 */
   function syncKey() {
@@ -338,8 +338,8 @@
     set('coins', s.coins, (v, first) => { el.coin.textContent = v; bump(el.coinChip, first); });
     set('wood', s.wood, (v, first) => { el.wood.textContent = v; bump(el.woodChip, first); });
     set('stone', s.stone, (v, first) => { el.stone.textContent = v; bump(el.stoneChip, first); });
-    const n = G.fishCount(s), cap = G.fishCap(s);
-    set('fish', n + '/' + cap, (v, first) => {
+    const out = !!G.Town.at, n = out ? G.Town.fishes() : G.fishCount(s), cap = G.fishCap(s);      // 人在外头，看自己背着几条
+    set('fish', out ? (G.Town.at === 'sea' ? '船上 ' : '背着 ') + n : n + '/' + cap, (v, first) => {
       el.fish.textContent = v;
       el.fishChip.classList.toggle('full', n >= cap);
       bump(el.fishChip, first);
@@ -442,7 +442,7 @@
     return `${t.n > 1 ? `${t.n} 桌` : `${step.customer.table + 1} 桌`}点了${G.RECIPES[step.id].name} · 去做`;
   }
 
-  // ---------- 自己弹出来的：捎来的话、支线、鱼宴告示、练成的菜、够数的锦囊 ----------
+  // ---------- 自己弹出来的：捎来的话、支线、鱼宴告示、练成的菜、够数的锦囊、门口的小猫 ----------
   const QUIET = 0.7;                        // 手上没事这么久才弹（秒）
   let quiet = 0, idle = 0, seen = null, asked = { draws: -1, forte: '' };
   /** 忙着的时候先等等；弹过一次、玩家关掉了，就不再追着弹（按钮还留着）。 */
@@ -464,6 +464,7 @@
     else if (G.Feast.news(s)) G.Panels.open('feast');
     else if (asked.forte !== G.Craft.pending(s) && G.Craft.pending(s)) G.Panels.open('forte', G.Craft.pending(s));
     else if (asked.draws !== s.draws && G.Perks.pending(s)) { asked.draws = s.draws; G.Panels.open('perk'); }
+    else if (G.CatUI.due(s)) G.CatUI.play(s);
   }
 
   U.refresh = () => { cache = {}; sync(); };
@@ -568,6 +569,7 @@
     const told = {};
     /** 这次打开游戏以来头一回，说 long；之后说 short（没有就不说）。 */
     const tell = (key, long, short, kind) => { const text = told[key] ? short : long; told[key] = 1; if (text) U.toast(text, kind); };
+    far('fish:gone', (e) => U.toast(`最后一条${G.ITEMS[e.sp].name}下锅了，做的是${name(e.id)}`));
     on('perk:chosen', (e) => U.toast(`得到锦囊「${G.PERKS[e.id].name}」：${G.PERKS[e.id].desc}`, 'good'));
     on('card:chosen', (e) => U.toast(`今天是「${G.CARDS[e.id].name}」：${G.CARDS[e.id].desc}`, 'good'));
     on('run:start', (e) => { U.toast(e.kind === 'sea' ? '海边来鱼汛了！快去抓' : '河里来鱼汛了！快去抓', 'good'); sync(); });
@@ -606,8 +608,8 @@
     });
     on('cat:come', () => tell('cat', '一只馋猫溜过来了，点它一下', '馋猫又来了'));
     on('cat:steal', (e) => U.toast(`馋猫叼走了一份${name(e.id)}`, 'warn'));
-    on('cat:home', () => U.toast('馋猫住下了，以后每天早上叼两条鱼来', 'good'));
-    on('cat:gift', (e) => { if (e.n) U.toast(`猫叼来 ${e.n} 条${G.ITEMS[e.sp].name}`, 'good'); });
+    on('cat:home', () => U.toast('它跟你回家了，以后每天早上叼两条鱼来', 'good'));
+    on('cat:gift', (e) => { if (e.n) U.toast(`${G.Cats.all(G.state)[0].name}叼来 ${e.n} 条${G.ITEMS[e.sp].name}`, 'good'); });
     on('trap:haul', (e) => {
       if (e.first) U.toast('正好煮一大锅鱼汤！笼子会自己进鱼，记得常来收', 'good');
       if (e.left) U.toast(`鱼篓满了，笼里还剩 ${e.left} 条`, 'warn');

@@ -1078,23 +1078,35 @@ async function trip({ p, touch }) {
   await p.evaluate(() => { G.Fishing.bigChance = () => 0; for (const f of G.fish) f.big = false; });
   await says(p, '叉银鳅 0/3');
   await forward(p, () => !G.player.moving && !G.player.intent, 20);
-  for (let i = 0; i < 60 && (await p.evaluate(() => G.state.inv.loach || 0)) < 3; i++) {
+  for (let i = 0; i < 60 && (await p.evaluate(() => G.Town.fishes())) < 3; i++) {
     const near = await p.evaluate(() => { const n = G.Sim.near(); return n && n.kind; });
     if (near === 'fish') await p.tap('.act-key'); else { await p.evaluate(() => { const f = G.Fishing.nearest(G.player.x, G.player.y, Infinity, (q) => !G.Fishing.hidden(q)); if (f) G.Sim.navigate({ fish: f }); }); }
     await p.waitForTimeout(40);                                                   // 按键要过一帧才起作用
     await p.evaluate(() => { const q = G.player; let t = 0; do { G.Sim.update(1 / 60); t += 1 / 60; } while (t < 20 && (t < 0.5 || q.moving || q.intent || q.swing > 0 || G.spears.length)); });      // 至少让这一下做完
   }
-  assert.ok(await p.evaluate(() => G.state.inv.loach >= 3), '叉不到银鳅');
+  assert.ok(await p.evaluate(() => G.Town.pack.loach >= 3), '叉不到银鳅');
+  // 顶栏写的是背着几条，背包里和家里的鱼篓分开
+  await p.waitForFunction(() => document.querySelector('.res.fish b').textContent === `背着 ${G.Town.fishes()}`);
+  assert.deepEqual((await settled()).bad, []);
+  await p.evaluate(() => G.Panels.open('bag'));
+  assert.match(await p.textContent('.sheet .body'), /背在身上的[\s\S]*银鳅[\s\S]*家里的鱼篓/);
+  await p.tap('.sheet .x');
   await says(p, '找麻婶学菜');
   await forward(p, () => G.Panels.isOpen(), 40);
   await p.tap('.sheet [data-a=learn]');
-  assert.ok(await p.evaluate(() => G.state.known.cumin_loach && G.state.inv.cumin === 3));
+  assert.ok(await p.evaluate(() => G.state.known.cumin_loach && G.Town.pack.cumin === 3));
   await p.tap('.sheet [data-a=ok]');
   await says(p, '逛逛市集');
   await forward(p, () => G.Panels.isOpen(), 40);
   await p.tap('.sheet [data-id=cumin][data-n="10"]');
-  assert.equal(await p.evaluate(() => G.state.inv.cumin), 13);
+  assert.equal(await p.evaluate(() => G.Town.pack.cumin), 13);
   await p.tap('.sheet .x');
+
+  // 学会了菜，料也有了：再叉几条，家里的厨师开着店也拿不到
+  await p.evaluate(() => { G.state.inv.cumin = 20; G.addItem(G.state, 'loach', 9); });
+  const mine = await p.evaluate(() => G.Town.fishes());
+  await p.evaluate(() => { const from = G.state.clock; while (G.state.clock < from + 0.5) G.Sim.update(1 / 30); });
+  assert.deepEqual(await p.evaluate(() => [G.Town.fishes(), G.state.inv.loach || 0]), [mine, 0], '人还在镇上，鱼就让家里的厨师用掉了');
 
   // 人在外头这一阵，家里没停
   assert.ok(await p.evaluate(() => G.state.open && G.state.stats.servedToday > 0), '家里没接着开');
@@ -1119,8 +1131,13 @@ async function trip({ p, touch }) {
   await p.tap('.sheet [data-a=back]');
   assert.equal(await p.evaluate(() => G.Town.at), '');
   await p.tap('.scene:not(.out) [data-a=skip]');                                  // 路上也能跳过
-  await p.waitForFunction(() => /这趟带回/.test(document.querySelector('.toasts').textContent));
+  assert.equal(await p.evaluate(() => G.state.inv.loach), mine, '带回来的鱼少了');
+  await p.waitForFunction((n) => document.querySelector('.toasts').textContent.includes(`这趟带回银鳅 ×${n}`), mine);
   await p.waitForSelector('.scene', { state: 'detached' });
+  assert.match(await p.textContent('.res.fish b'), /^\d+\/\d+$/);
+  // 客人点了才用；用到最后一条，说一声下了哪道锅
+  await p.evaluate(() => { const s = G.state; s.inv.loach = 1; s.inv.cumin = 5; G.Cooking.enqueue(s, 'cumin_loach', 1); });
+  await p.waitForFunction(() => /最后一条银鳅下锅了，做的是孜然烤鳅/.test(document.querySelector('.toasts').textContent));
   assert.equal(await p.evaluate(() => G.Sim.paused), false);
   assert.ok(await p.evaluate(() => Math.hypot(G.player.x - 62.5 * 16, G.player.y - 21.5 * 16) < 40), '该站在驿站跟前');
   assert.deepEqual((await settled()).bad, []);

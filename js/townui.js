@@ -57,7 +57,7 @@
     sub: '半个钟头到家',
     dialog: true,
     render: () => {
-      const s = G.state, t = here(), n = G.Town.news(s), got = G.Town.haul(s), ids = Object.keys(got), heard = G.Town.heard(s, G.Town.at), todo = [];
+      const s = G.state, t = here(), n = G.Town.news(s), got = G.Town.haul(), ids = Object.keys(got), heard = G.Town.heard(s, G.Town.at), todo = [];
       if (heard < 5) todo.push(`口味问了 ${heard}/5`);
       if (!s.known[t.dish]) todo.push(`${t.master.name}的手艺还没学`);
       if (!s.towns[G.Town.at].trade) todo.push('市集还没逛');
@@ -82,7 +82,7 @@
       const s = G.state, t = here();
       return P.wallet() + Object.keys(t.goods).map((it) => {
         const p = G.Town.price(s, it), max = Math.floor(s.coins / p), dish = G.RECIPES[t.dish].needs[it] ? `做${name(t.dish)}要用，` : '';
-        return `<div class="row">${ico(it, 'l')}<div><div class="name">${esc(name(it))} ${P.price(p)}</div><div class="desc">${dish}现有 ${s.inv[it] || 0}</div></div>
+        return `<div class="row">${ico(it, 'l')}<div><div class="name">${esc(name(it))} ${P.price(p)}</div><div class="desc">${dish}现有 ${G.Town.have(s, it)}</div></div>
           <div class="acts"><button class="act" data-a="buy" data-id="${it}" data-n="1" ${max < 1 ? 'disabled' : ''}>买 1</button>
           <button class="act alt" data-a="buy" data-id="${it}" data-n="10" ${max < 2 ? 'disabled' : ''}>买 ${Math.max(2, Math.min(10, max))}</button></div></div>`;
       }).join('') + `<div class="note">${s.towns[G.Town.at].trade ? '跟这儿搭上线了，村里的货郎也捎得来，只是贵一半。' : '在这儿买过一回，村里的货郎以后也肯捎，只是贵一半。'}</div>`;
@@ -103,7 +103,7 @@
     render: (arg) => {
       // got 刚学会的那样；q 下一样；两样都会了就只聊聊
       const s = G.state, t = here(), q = arg.got || G.Town.lesson(s), id = q ? q.dish : t.second.dish, R = G.RECIPES[id];
-      const have = s.inv[t.fish] || 0, stars = G.Flavor.total(s, G.Town.at), wait = q && !arg.got && stars < q.star;
+      const have = G.Town.have(s, t.fish), stars = G.Flavor.total(s, G.Town.at), wait = q && !arg.got && stars < q.star;
       const gift = `${name(Object.keys(R.needs).find((it) => t.goods[it]))} ×${G.Town.LESSON}`;
       return `${speaker(G.TownArt.MASTER[G.Town.at], t.master.name, arg.got ? q.done : !q || wait ? t.master.known : q.ask)}
         <div class="row${arg.got ? ' focus' : ''}">${ico(id, 'xl')}<div><div class="name">${esc(R.name)} ${P.price(R.price)} <span class="lv leaf">当地菜</span></div>
@@ -140,7 +140,7 @@
   });
 
   // ---------- 路上的画面和提示 ----------
-  let later = [], brought = false;          // 等车停了再说的话；昨晚是不是被连夜送回来的
+  let later = [], brought = '';             // 等车停了再说的话；昨晚是从哪儿连夜回来的
   const tell = (text, kind) => { if (later) later.push([text, kind]); else G.UI.toast(text, kind); };
   function stopped() {
     const id = G.Side.due(G.state), list = later;
@@ -155,13 +155,13 @@
     later = null;
     on('town:ride', (e) => { later = []; G.Scenes.play('ride', stopped, e); });
     on('town:arrive', ({ id, first }) => { if (first) tell(`头一回来${G.TOWNS[id].name}。跟镇民聊聊，就知道外地客人爱吃什么`, 'good'); });
-    on('town:back', ({ how, got }) => {
+    on('town:back', ({ id, how, got }) => {
       const ids = Object.keys(got);
-      brought = how === 'night';
-      if (how === 'due') tell('他今晚就到，赶着车回来了', 'good');
-      if (ids.length) tell(`这趟带回${ids.map((it) => `${name(it)} ×${got[it]}`).join('、')}`, 'good');
+      brought = how === 'night' ? id : '';
+      if (how === 'due') tell(id === 'sea' ? '他今晚就到，掉头回来了' : '他今晚就到，赶着车回来了', 'good');
+      if (ids.length) tell(`这趟带回${ids.map((it) => `${name(it)} ×${got[it]}`).join('、')}，都放好了`, 'good');
     });
-    on('home:wake', () => { if (brought) toast('昨晚太晚了，车夫连夜把你送回来的'); brought = false; });
+    on('home:wake', () => { if (brought) toast(brought === 'sea' ? '昨晚在海上待到半夜，是认着家里那盏灯回来的' : '昨晚太晚了，车夫连夜把你送回来的'); brought = ''; });
     on('town:heard', ({ id, n }) => { if (n === 5) toast(`${G.TOWNS[id].name}的口味全问到了。回灶台翻到「改良」，照着加料`, 'good'); });
     on('town:buy', ({ first }) => { if (first) toast('跟市集搭上线了，货郎以后也会捎这儿的料', 'good'); });
   };
