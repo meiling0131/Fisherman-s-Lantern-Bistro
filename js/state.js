@@ -14,6 +14,7 @@
     special: '', fresh: {}, premium: {}, sales: {},
     fired: {},               // 今天已经来过的事：鱼汛、馋猫、旅行团……（时间自己走也会变）
     perfect: 0, combo: 0,    // 完美出锅几次、最高连上几单
+    lamps: 0,                // 点过几回渔火：点得越多越难攒满，见 glow.js
     big: { sp: '', cm: 0 },  // 今天最大的鱼
     boat: { list: [], swaps: 1, gone: false },     // 今天的货船，见 boat.js
     medal: 0,                // 今天的鱼宴得到第几块匾
