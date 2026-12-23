@@ -556,13 +556,16 @@ test('一锅多出：掌勺每锅多得一份料的菜', () => {
 });
 
 test('早市、夜宵：午市早开一小时、晚市晚收一小时，第二天也是', () => {
-  const s = world(rich(1, 1, 10), 7);
+  const s = world(rich(1, 1, 10), 7), hours = () => G.Hours.of(s).map((m) => [m.from, m.to]);
+  assert.deepEqual(hours(), [[11, 14], [17, 22]]);
   draw(s, 'dawn'); draw(s, 'supper');
-  assert.deepEqual([s.daily.early, s.daily.late], [1, 1]);
+  assert.deepEqual(hours(), [[10, 14], [17, 23]], '抽到当天就照新的钟点');
+  s.clock = 10.2;
+  assert.ok(G.Hours.canOpen(s));
   G.Sim.sleep(); G.Sim.nextDay();
-  assert.deepEqual([s.daily.early, s.daily.late], [1, 1]);
+  assert.deepEqual(hours(), [[10, 14], [17, 23]]);
   G.Sim.sleep(); G.Sim.nextDay();
-  assert.deepEqual([s.daily.early, s.daily.late], [0, 0]);
+  assert.deepEqual(hours(), [[11, 14], [17, 22]]);
 });
 
 test('独沽一味：抽的时候菜单上最贵的那道，卖贵六成；过了季就换一道', () => {

@@ -347,17 +347,17 @@ async function morning({ p }) {
   await forward(p, () => G.Panels.current() === 'hopes');
   await p.waitForTimeout(600);
   await p.tap('.sheet .x');
-  await says(p, '抽一支签');
-  await p.waitForSelector('.lots-sheet .pick');
-  await p.waitForTimeout(700);
-  await p.locator('.pick').first().tap();
-  await p.tap('.lots-sheet [data-a=ok]');
   await says(p, '看看桌上的条子');
   await p.waitForSelector('.pick.book');
   await p.waitForTimeout(700);
   assert.equal(await p.locator('.pick.book').count(), 2);
   await p.locator('.pick.book').first().tap();
   assert.equal(await p.evaluate(() => G.Booking.today(G.state).at), 12);
+  await says(p, '抽一支签');
+  await p.waitForSelector('.lots-sheet .pick');
+  await p.waitForTimeout(700);
+  await p.locator('.pick').first().tap();
+  await p.tap('.lots-sheet [data-a=ok]');
   await says(p, '出门');
   await forward(p, () => !G.Home.inside);
   await p.waitForFunction(() => G.Talk.on(), null, { timeout: 9000 });      // 豆包在门口等着说话，听完再忙订桌的事

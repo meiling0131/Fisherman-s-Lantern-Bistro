@@ -9,7 +9,7 @@ module.exports = ({ assert, forward, says, onScreen }) => {
     G.Year.clear(s);
     Object.assign(s.buildings, o || {});
     G.Sim.init(s);
-    G.Cards.offer = () => []; G.Booking.offer = () => []; G.Tale.mail = () => null;
+    s.lots = 0; G.Booking.offer = () => []; G.Tale.mail = () => null;
     G.Home.enter();
   }, more);
   const home = (p) => p.evaluate(() => ({ put: G.state.home.put, own: G.state.home.own, coins: G.state.coins, cosy: G.Decor.cosy(G.state) }));
