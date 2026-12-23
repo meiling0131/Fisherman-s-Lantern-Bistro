@@ -14,6 +14,7 @@
   const CHEF_THINK = 0.5;        // 厨师多久看一眼出餐台（秒）
   const STINT = [18, 36];        // 杂工在一棵树（一块石头）旁干多久（秒）
   const SWING = 0.9;             // 杂工多久抡一下
+  const TAP = 0.45, REST = 2.2, TAPS = 4;            // 工匠连着敲几下（隔多久一下），再歇多久（秒）
   const WOOD_PER_STONE = 1.3;    // 盖房子木头比石头费，杂工照这个比例备
   const NEAR_SITES = 8;          // 杂工只去离村子最近的这么多处
   const FISHER_BAG = 6, LABORER_BAG = 8;             // 背满这么多件，往回送一趟
@@ -533,10 +534,10 @@
     G.Actor.face(n.actor, x, y);
     n.swing -= dt;
     if (n.swing > 0) return;
-    n.swing = SWING;
-    n.actor.act = { type: 'chop', t: 0, dur: 0.3 };
     const w = book(s, n.res);
     w.hit = (w.hit || 0) + 1;
+    n.swing = w.hit % TAPS ? TAP : REST;
+    n.actor.act = { type: 'chop', t: 0, dur: 0.3 };
     G.bus.emit('site:hit', { id: n.works, resident: n.res, x, y });
   }
 

@@ -364,6 +364,9 @@
       if (e.kind === 'tree') burst(e.x, e.y - 8, 3, ['#d7a468', '#9a6238', '#7fbf5a'], 32, 150, 0.4);
       else burst(e.x, e.y - 4, 3, ['#c9c4d0', '#8a8496', '#fff8e8'], 28, 150, 0.35);
     });
+    bus.on('site:hit', (e) => {                              // 工匠敲一下，蹦几点木屑
+      if (onScreen(e.x - 8, e.y - 8, 16, 16)) burst(e.x, e.y - 8, 3, ['#ecc48a', '#d9c7a8', '#fff6c8'], 30, 150, 0.35);
+    });
     bus.on('wok:done', (e) => {
       const st = G.map.restaurant.stoveStand, { x, y } = spot(st.x * TILE + 8, st.y * TILE - 22);
       R.float(x, y, `${G.RECIPES[e.id].name} ×${e.n + e.extra}`, { icon: e.id, big: true, color: e.grade === 2 ? GOLD : '#fff6c8', dur: 2 });

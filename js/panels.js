@@ -1039,6 +1039,7 @@
     if (add(w.cook)) out.push(`做菜 ${add(w.cook)}`);
     if (w.serve) out.push(`上菜 ${w.serve}`);
     if (w.room) out.push(`客房 ${w.room} 趟`);
+    if (w.hit) out.push(`工地敲了 ${w.hit} 下`);
     return out.map((t) => `<em>${t}</em>`).join(' ');
   }
   /** 居民面板里的「今天」：带回来的、做的，一样样列出来。 */
@@ -1048,6 +1049,7 @@
     let h = list(w.got).map((it) => chip(it, w.got[it])).join('') + list(w.cook).slice(0, 6).map((id) => chip(id, w.cook[id])).join('');
     if (w.serve) h += `<span>端了 ${w.serve} 盘</span>`;
     if (w.room) h += `<span>客房 ${w.room} 趟</span>`;
+    if (w.hit) h += `<span>工地敲了 ${w.hit} 下</span>`;
     return h ? `<div class="did"><i>今天</i>${h}</div>` : r.job ? '<div class="did none"><i>今天</i><span>还没忙出成果</span></div>' : '';
   }
   /** 手艺好了有什么用，按岗位说。 */
