@@ -147,5 +147,17 @@ module.exports = ({ assert, forward, settle }) => {
     assert.equal(v.id, two[1]);
     assert.equal(await p.evaluate(() => G.Panels.isOpen()), false);
   }
-  return { '新鲜事：听人说话': talk, '新鲜事：横幅带路': strip, '新鲜事：送热的': carry, '新鲜事：小游戏再来一局': game, '新鲜事：挑一张委托': jobs };
+  /** 手上正做着的时候，鱼宴告示先等等；停下来好一会儿了再弹。 */
+  async function notice({ p }) {
+    await day(p, 11);
+    await talking(p);
+    await p.evaluate(() => { G.state.flags.told = 10; });
+    await begin(p);
+    const wait = (sec) => p.evaluate((n) => { for (let i = 0; i < n * 20; i++) G.UI.update(0.05); return [G.Feast.news(G.state), G.Panels.current() || '']; }, sec);
+    assert.deepEqual(await wait(4), ['prep', ''], '刚接下来，正要去赶虫子');
+    await p.evaluate(() => G.bus.emit('day:got', { id: 'x', n: 1 }));
+    assert.deepEqual(await wait(15), ['prep', ''], '又赶走一只，还没停手');
+    assert.equal((await wait(10))[1], 'feast', '停手好一会儿了');
+  }
+  return { '新鲜事：告示先等等': notice, '新鲜事：听人说话': talk, '新鲜事：横幅带路': strip, '新鲜事：送热的': carry, '新鲜事：小游戏再来一局': game, '新鲜事：挑一张委托': jobs };
 };

@@ -654,10 +654,10 @@
   const HOT = 40;                      // 装上以后几秒之内送到算热乎（没写 secs 的时候）
   const THANKS = ['真香！', '趁热吃', '多谢掌柜', '暖到脚底了', '还冒着气呢', '我拿碗去'];
   const thing = (act, label) => { const o = G.map.objects.find((q) => q.act === act); return o && { x: center(o.x + (o.w - 1) / 2), y: center(o.y + o.h - 1), obj: o, label }; };
-  /** 比到几点：[几点起, 几点止]。写了哪一市照那一市，没写就到 until。 */
+  /** 比到几点：[几点起, 几点止]。写了哪一市照那一市今天真正的钟点（签能让它早开晚收），没写就到 until。 */
   function span(t, e) {
-    const i = ['lunch', 'dinner'].indexOf(t.meal), m = i >= 0 ? G.CUSTOMER.meals[i] : null;
-    return [m ? m[0] : 0, t.until || (m ? m[1] : end(e))];
+    const m = t.meal && G.Hours.of(G.state).find((q) => q.key === t.meal);
+    return [m ? m.from : 0, t.until || (m ? m.to : end(e))];
   }
   /** 对头也在忙：一小时 pace 个，时快时慢。 */
   function rival(dt, s, t, e) {

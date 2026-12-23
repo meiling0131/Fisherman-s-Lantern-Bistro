@@ -481,6 +481,17 @@ test('serve：只数那一市的客人；开着店也不收起来', () => {
   assert.equal(ev(s).grade, 1);
 });
 
+test('serve：签让午市早开、晚市晚收，招呼客人的事跟着今天真正的钟点走', () => {
+  const a = began({ kind: 'serve', goal: 3, meal: 'lunch' }, { until: 14 }, { clock: 10.2 });
+  a.daily.early = 1;
+  serve(a);
+  assert.equal(ev(a).n, 1, '10 点就开了午市');
+  const b = began({ kind: 'serve', goal: 3, meal: 'dinner' }, { until: 24 }, { clock: 21.5 });
+  b.daily.late = 1; b.clock = 22.6;
+  go(1);
+  assert.equal(ev(b).st, 'on', '23 点才收市，不算没赶上');
+});
+
 test('serve：限定了点哪类菜，别的不算', () => {
   const s = began({ kind: 'serve', goal: 2, hint: 'shrimp' }, {}, { clock: 12 });
   const shrimp = G.DISH_ORDER.find((id) => G.Orders.match('shrimp', id)), other = G.DISH_ORDER.find((id) => !G.Orders.match('shrimp', id));

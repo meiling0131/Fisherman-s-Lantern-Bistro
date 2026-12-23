@@ -564,6 +564,14 @@ test('70 点：每五天早上多一支签，一天只给一支', () => {
 
 // ---------- 碰一下 ----------
 
+test('春联写的是哪一副，看看就念哪一副；没亲手写过的照旧', () => {
+  const s = start({ lv: 6 }), q = G.DayLore.COUPLETS[2];
+  s.days.pick.couplet = 2;
+  assert.equal(D().line(s, 'couplet', 0), `${q.up}，${q.down.join('')}`);
+  delete s.days.pick.couplet;
+  assert.equal(D().line(s, 'couplet', 0), '墨早干了，看着还像刚写的');
+});
+
 test('每件家具碰了都有动静；坐上去的能起来', (t) => {
   const old = G.Sim.rest;                          // 躺椅「歇到开门」另有一条测试，这儿只看坐上去、起来
   delete G.Sim.rest;
