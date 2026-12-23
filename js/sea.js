@@ -158,7 +158,7 @@
     if (h.n <= 0) delete hold[id];
     return fine;
   }
-  /** 菜钱现在是原价的几倍：刚出锅翻倍，凉透了是 1。连做菜的工夫算上，出一趟海比同样时间守在店里多挣一到三成。 */
+  /** 菜钱现在是原价的几倍：刚出锅翻倍，凉透了是 1。连做菜的工夫算上，每秒挣的和守在店里差不多，捞的鱼是白得的。 */
   Z.rate = () => 1 + Z.trip.warm / 100;
   /** 一份菜现在卖多少。 */
   Z.price = (s, id, fine) => Math.round(G.menuPrice(s, id) * Z.rate() * (fine ? FINE : 1));

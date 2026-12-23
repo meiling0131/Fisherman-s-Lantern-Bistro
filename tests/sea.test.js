@@ -881,7 +881,7 @@ test('海上卖的算进今天的账：每道菜卖了几份、日结单上的�
   assert.equal(log[0].p.sea, sea);
 });
 
-test('一趟满舱：比原价多卖五六成，算上做菜的工夫比守着店多挣一两成；一天的单子就那么几份，刷不出钱', () => {
+test('一趟满舱：比原价多卖五六成，做菜的工夫算上，和守着店差不多；一天的单子就那么几份，刷不出钱', () => {
   const s = begin({ lv: 2, n: 3 });
   for (const d of ['spicy_crab', 'sweet_carp']) s.known[d] = 1;
   while (!Z().orders(s).some((o) => o.id === 'qian') || !Z().orders(s).some((o) => o.id === 'zheng')) s.day++;      // 挑一天点得满的
