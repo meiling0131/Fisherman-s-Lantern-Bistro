@@ -1153,7 +1153,7 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 .ev.sea { background: #245c7e; }
 .btn.homeward, #hud.sea .btn.open { display: none; }
 #hud.sea .btn.homeward { display: flex; }
-#hud.sea.homing .service { display: none; }
+#hud.sea.homing .service, #hud.sea.homing .route { display: none; }
 #hud.sea .ev.day, #hud.sea .ev.book, #hud.sea .ev.feast { display: none; }      /* 都是村里的事，回去再说 */
 .act-key.cooling::after {                           /* 加把劲：歇过来多少，转一圈 */
   content: ''; position: absolute; inset: 3px; border-radius: 50%; pointer-events: none;

@@ -1009,7 +1009,7 @@
       }
     }
     const g = G.UI.target;
-    if (g && !p.serve && !G.Sim.paused) {
+    if (g && !g.home && !p.serve && !G.Sim.paused) {
       const at = g.fish || g, q = g.obj && g.obj.floor === 2 ? { x: at.x, y: at.y - lift(g.obj) } : spot(at.x, at.y), there = q.x === at.x;      // 屋顶盖着、隔着楼板，就指门口、指楼梯
       const x = sx(q.x);
       const y = sy(q.y) - (!there ? 0 : g.customer ? 53 : g.obj ? 14 + (g.obj.tall || 0) : g.light ? MAST[g.light] + 24 : 10) + Math.round(Math.sin(time * 5) * 2);
@@ -1382,7 +1382,9 @@
   }
 
   /** 礁石、灯底下的船和塔、漂着的东西、她的船，都排进队里。返回这一帧亮着的灯 [{ x, y, r, home? }]。 */
-  function queueSea(t, s, lit) {
+  const TALL = { qian: [30, 94], mo: [26, 38], cai: [26, 44], feng: [34, 42] };      // 有帆、有伞、有塔的：船心往上多高开始是高出来的那截，往两边多宽（像素）
+  let thin = {};                    // 高出来的那截现在多实（1 是不透）
+  function queueSea(dt, t, s, lit) {
     const A = G.SeaArt, M = G.SeaMap, p = G.player, k = Math.floor(time * 2) % 2, lamps = [];
     const add = (sort, q, x, y, bob) => list.push({ sort, c: q.c, x: Math.round(x - q.ax), y: Math.round(y - q.ay) + (bob || 0) });
     for (const r of M.ROCKS) {
@@ -1400,7 +1402,13 @@
       if (l.id === 'feng') { const f = A.foam(40, 26, Math.floor(time * 2.2) % 4, true); wg.drawImage(f, sx(x) - (f.width >> 1), sy(y) - (f.height >> 1) + 4); }
       else { const c = A.shade(Math.round(l.r * l.wide * TILE * 1.15 + 8), Math.round(l.r * TILE * 0.8 + 6)); wg.drawImage(c, sx(x) - (c.width >> 1), sy(y) - (c.height >> 1) + 5); }
       if (l.id === 'luo' && far >= 7) bubbles(x + 16, y + 26);
-      add(y, q, x, y, l.id === 'feng' ? 0 : bob);
+      const high = TALL[l.id], up = high ? q.ay - high[0] : 0, hid = high && p.y < y + 6 && p.y - 4 > y - q.ay && Math.abs(p.x - x) < high[1], was = thin[l.id] == null ? 1 : thin[l.id];
+      const a = thin[l.id] = was + ((hid ? 0.42 : 1) - was) * Math.min(1, dt * 7);
+      if (a > 0.98) add(y, q, x, y, l.id === 'feng' ? 0 : bob);
+      else {                                                                                          // 她的船在帆后头、塔后头：高出来的那截变淡，看得见自己
+        const b = l.id === 'feng' ? 0 : bob, parts = q.parts || (q.parts = [[0, up], [up, q.c.height - up]].map(([y0, h]) => { const c = document.createElement('canvas'); c.width = q.c.width; c.height = h; c.getContext('2d').drawImage(q.c, 0, -y0); return c; }));
+        list.push({ sort: y, c: parts[0], x: Math.round(x - q.ax), y: Math.round(y - q.ay) + b, alpha: a }, { sort: y, c: parts[1], x: Math.round(x - q.ax), y: Math.round(y - q.ay) + b + up });
+      }
       if (lit) for (const e of q.lamps) lamps.push({ x: x + e.x, y: y + e.y + (l.id === 'feng' ? 0 : bob), r: e.r * 1.35, foot: y + (l.id === 'feng' ? 30 : 12) });
     }
     for (const q of t.things) {
@@ -1499,39 +1507,41 @@
   const PLATES = ['.chip', '.quest', '.route', '.ev', '.service', '.bottom .btn', '.act-key', '.stick', '.lamp', '.lots-tube', '.homeward'].map((q) => '#hud ' + q).join();
   let plates = [];
   function readPlates() {
-    const box = world.getBoundingClientRect(), pad = 9;
+    const box = world.getBoundingClientRect();
     plates = [];
     for (const n of document.querySelectorAll(PLATES)) {
       const r = n.getBoundingClientRect();
-      if (r.width) plates.push([(r.left - box.left) / cssScale - pad, (r.top - box.top) / cssScale - pad, (r.right - box.left) / cssScale + pad, (r.bottom - box.top) / cssScale + pad]);
+      if (r.width) plates.push([(r.left - box.left) / cssScale, (r.top - box.top) / cssScale, (r.right - box.left) / cssScale, (r.bottom - box.top) / cssScale]);
     }
   }
-  const covered = (x, y) => plates.some((q) => x > q[0] && y > q[1] && x < q[2] && y < q[3]);
-  let shown = {};                   // 每颗光点这一帧画在哪
-  /** 从船往 (ux, uy) 那边看过去，光点停在画面边上哪儿：正好让按钮挡住了，就往里挪、往两边让，挑近的。 */
+  const covered = (x, y, pad) => plates.some((q) => x > q[0] - pad && y > q[1] - pad && x < q[2] + pad && y < q[3] + pad);
+  const crowded = (list, x, y, gap) => list.some((q) => Math.hypot(q.x - x, q.y - y) < gap);
+  let shown = {}, spots = [], bowls = [];                 // 每颗光点这一帧画在哪；它们要去的地方；小碗都摆在哪
+  /** 从船往 (ux, uy) 那边看过去，光点停在画面边上哪儿：让按钮、让别的光点占了，就往里挪、往两边让，挑近的。 */
   function berth(me, ux, uy, x0, y0, x1, y1) {
     const kx = ux > 0 ? (x1 - me.x) / ux : ux < 0 ? (x0 - me.x) / ux : 1e9, ky = uy > 0 ? (y1 - me.y) / uy : uy < 0 ? (y0 - me.y) / uy : 1e9, k = Math.min(kx, ky), x = me.x + ux * k, y = me.y + uy * k, flat = ky <= kx;
-    for (let n = 0; n < 70; n++) {
+    const free = (a, b) => a >= x0 && a <= x1 && b >= y0 && b <= y1 && !covered(a, b, 11) && !crowded(spots, a, b, 22);
+    for (let n = 0; n < 90; n++) {
       const e = n * 3, a = k - e;
-      if (a > 58 && !covered(me.x + ux * a, me.y + uy * a)) return { x: me.x + ux * a, y: me.y + uy * a };
-      for (const s of [1, -1]) {
-        const px = flat ? x + s * e : x, py = flat ? y : y + s * e;
-        if (px >= x0 && px <= x1 && py >= y0 && py <= y1 && !covered(px, py)) return { x: px, y: py };
-      }
+      if (a > 52 && free(me.x + ux * a, me.y + uy * a)) return { x: me.x + ux * a, y: me.y + uy * a };
+      for (const s of [1, -1]) { const px = flat ? x + s * e : x, py = flat ? y : y + s * e; if (free(px, py)) return { x: px, y: py }; }
     }
     return { x, y };
   }
+  const ROUND = [[1, 0], [0.7, 0.7], [0.7, -0.7], [0, 1], [0, -1], [-0.7, 0.7], [-0.7, -0.7]];      // 小碗先摆在光点里侧，再往两边绕
   /** 屏幕边上的光点：看不见的那盏灯在哪边。船在晃，灯都跟着晃；家的那颗不晃。 */
   function drawPoints(dt, s) {
     pointsT -= dt;
     if (pointsT <= 0) { points = G.Sea.points(s); pointsT = 0.25; readPlates(); }
     const lit = G.Sea.lit(s), x0 = 12, x1 = viewW - 13, y0 = 12, y1 = viewH - 13, me = { x: G.clamp(G.player.x - cam.x, x0 + 20, x1 - 20), y: G.clamp(G.player.y - cam.y, y0 + 20, y1 - 20) };
+    spots = []; bowls = [];
+    const marks = [];
     points.forEach((q, i) => {
       const home = q.id === 'home', tx = q.x - cam.x, ty = q.y - 10 - cam.y, was = shown[q.id];
       if (tx > 4 && tx < viewW - 4 && ty > 4 && ty < viewH - 4) { delete shown[q.id]; return; }
       const dx = tx - me.x, dy = ty - me.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
       const at = berth(me, ux, uy, x0, y0, x1, y1), k = was ? 1 - Math.exp(-dt * 9) : 1, near = was || at;
-      for (let j = 0; j < i; j++) { const o = shown[points[j].id], gap = o ? Math.hypot(at.x - o.x, at.y - o.y) : 99; if (gap < 21) { at.x = G.clamp(at.x + uy * (21 - gap) * (at.x < o.x ? -1 : 1) * (uy < 0 ? -1 : 1), x0, x1); at.y = G.clamp(at.y + ux * (21 - gap) * (at.y < o.y ? -1 : 1) * (ux < 0 ? -1 : 1), y0, y1); } }      // 两颗挤在一处就错开
+      spots.push(at); q.spot = at;
       shown[q.id] = { x: near.x + (at.x - near.x) * k, y: near.y + (at.y - near.y) * k };
       const wob = home ? 0 : 1, x = Math.round(shown[q.id].x + wob * Math.sin(time * 1.7 + i * 2.1) * 2.6), y = Math.round(shown[q.id].y + wob * Math.cos(time * 1.3 + i * 1.4) * 2.2);
       const on = home ? 1 : (lit ? 0.72 : 0.42) + (lit ? 0.28 : 0.12) * Math.sin(time * 3.1 + i * 5), r = home || q.next ? 17 : 13, rgb = home ? '255,214,120' : lit ? '255,140,60' : '255,220,180';
@@ -1542,11 +1552,14 @@
       wg.globalCompositeOperation = 'source-over';
       const c = G.SeaArt.pointer(Math.atan2(ty - y, tx - x), home, lit);
       wg.drawImage(c, x - (c.width >> 1), y - (c.height >> 1));
-      if (q.next || q.ask) {                                                  // 等着吃饭的，边上一只小碗：摆在里侧，让按钮挡住了就摆到两边
-        const e = [[-ux * 15, -uy * 14], [-uy * 16, ux * 14], [uy * 16, -ux * 14]].find((v) => !covered(x + v[0], y + v[1])) || [-ux * 15, -uy * 14];
-        wg.drawImage(G.Icons.get('bowlmark'), Math.round(x + e[0]) - 8, Math.round(y + e[1]) - 8);
-      }
+      if (q.next || q.ask) marks.push([q, x, y, ux, uy]);
     });
+    for (const [q, x, y, ux, uy] of marks) {                                  // 等着吃饭的，边上一只小碗
+      const e = ROUND.map(([a, b]) => ({ x: x - (ux * a - uy * b) * 15, y: y - (uy * a + ux * b) * 14 })).find((v) => v.x > 8 && v.y > 8 && v.x < viewW - 8 && v.y < viewH - 8 && !covered(v.x, v.y, 7) && !crowded(bowls, v.x, v.y, 15) && !spots.some((o) => o !== q.spot && Math.hypot(o.x - v.x, o.y - v.y) < 13));
+      if (!e) continue;
+      bowls.push(e);
+      wg.drawImage(G.Icons.get('bowlmark'), Math.round(e.x) - 8, Math.round(e.y) - 8);
+    }
   }
 
   /** 灯底下的人要什么：靠近了，头顶冒个气泡，一样一个图标。 */
@@ -1613,7 +1626,7 @@
     if (home) layHome(home.deck);
     const shore = home ? drawHome(dt, env, dark > 0.01) : [];
     list.length = 0;
-    const lamps = queueSea(t, s, G.Sea.lit(s));
+    const lamps = queueSea(dt, t, s, G.Sea.lit(s));
     paint(list);
     drawFight(dt);
     drawEffects(dt);

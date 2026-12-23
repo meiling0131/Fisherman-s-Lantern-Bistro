@@ -293,7 +293,7 @@
   V.update = (dt) => {
     const t = Z.trip, n = t && Z.near(), cool = n && n.wait ? n.wait.toFixed(2) : '';
     hud.classList.toggle('sea', !!t);
-    hud.classList.toggle('homing', !!t && !!G.UI.target && G.UI.target.label === '返航');      // 没什么要送的了：左下角有「返航」，大按钮不用再说一遍
+    hud.classList.toggle('homing', !!t && !!G.UI.target && G.UI.target.label === '返航');      // 没什么要送的了：左下角有「返航」，大按钮和路标不用再说一遍
     if (cool !== was) { was = cool; key.classList.toggle('cooling', !!cool); key.style.setProperty('--wait', cool || 0); }
     talk(dt);
   };
