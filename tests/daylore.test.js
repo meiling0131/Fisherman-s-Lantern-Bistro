@@ -349,7 +349,7 @@ test('引擎接得住：第 2 天到第 30 天，天天推得开门、说得上�
   for (const e of E) {
     const s = world(e.day, e.day > 24 ? { home: true, seen: 1 } : { seen: 1 }), heard = [];
     G.Days.show = (lines, done) => { heard.push(...said(run(s, lines, 0))); done(); };
-    s.daily.fired = { am: 1, pm: 1, cat: 1, fair: 1, lunch: 1, dinner: 1 };
+    s.daily.fired = { am: 1, pm: 1, cat: 1, fair: 1, lunch: 1, dinner: 1, lunchShut: 1, dinnerShut: 1 };
     s.clock = e.at;
     G.Days.morning(s);
     assert.equal(s.daily.event.id, e.id, `第 ${e.day} 天`);
@@ -408,7 +408,7 @@ function play(e, o) {
   if (!e.day && e.when) while (!e.when(old(day))) assert.ok(++day < 56, e.id + ' 哪天都轮不到');                          // 委托：头一个合适的日子
   const s = old(day), legs = [];
   if (e.day) G.Days.morning(s); else { s.daily.event.id = e.id; }
-  s.daily.fired = { am: 1, pm: 1, cat: 1, fair: 1, lunch: 1, dinner: 1 };
+  s.daily.fired = { am: 1, pm: 1, cat: 1, fair: 1, lunch: 1, dinner: 1, lunchShut: 1, dinnerShut: 1 };
   s.clock = e.at;
   assert.equal(s.daily.event.id, e.id);
   G.Sim.init(s); G.Home.reset();

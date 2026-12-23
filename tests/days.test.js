@@ -27,7 +27,7 @@ function world(list, o) {
   D.show = p.show || null; D.play = p.play || null;
   s.day = p.day; s.tale.from = 1; s.tale.read = 1;
   s.daily = G.newDaily(s.day);
-  s.daily.fired = { am: 1, pm: 1, cat: 1, fair: 1, lunch: 1, dinner: 1 };      // 鱼汛、馋猫都先不来
+  s.daily.fired = { am: 1, pm: 1, cat: 1, fair: 1, lunch: 1, dinner: 1, lunchShut: 1, dinnerShut: 1 };      // 鱼汛、馋猫都先不来，午市晚市也不自己开门
   s.clock = p.clock;
   if (p.with) p.with(s);
   D.morning(s);
