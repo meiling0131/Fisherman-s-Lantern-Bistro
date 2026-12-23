@@ -14,6 +14,7 @@
   const CHEF_THINK = 0.5;        // 厨师多久看一眼出餐台（秒）
   const STINT = [18, 36];        // 杂工在一棵树（一块石头）旁干多久（秒）
   const SWING = 0.9;             // 杂工多久抡一下
+  const TAP = 0.45, REST = 2.2, TAPS = 4;            // 工匠连着敲几下（隔多久一下），再歇多久（秒）
   const WOOD_PER_STONE = 1.3;    // 盖房子木头比石头费，杂工照这个比例备
   const NEAR_SITES = 8;          // 杂工只去离村子最近的这么多处
   const FISHER_BAG = 6, LABORER_BAG = 8;             // 背满这么多件，往回送一趟
@@ -64,7 +65,13 @@
 
   R.count = (s, job) => s.residents.reduce((n, r) => n + (r.job === job ? 1 : 0), 0);
 
-  /** 指派岗位；job 传 null 是让他歇着。岗位满员、查无此人时返回 false。 */
+  /** 这个岗位最多几个人：工匠看工棚几级。 */
+  R.max = (s, job) => (job === 'builder' ? G.BUILDINGS.yard.crew[s.buildings.yard] : G.JOBS[job].max);
+
+  /** 这会儿请得到的岗位：日子到了、没满员、要的楼也有了。 */
+  R.openings = (s) => G.JOB_ORDER.filter((job) => (!G.JOBS[job].needs || s.buildings[G.JOBS[job].needs] > 0) && R.count(s, job) < R.max(s, job) && !G.Gate.why(s, job, R.count(s, job) + 1));
+
+  /** 指派岗位；job 传 null 是让他歇着。岗位满员、日子没到、查无此人时返回 false。 */
   R.assign = (s, id, job) => {
     const r = s.residents.find((x) => x.id === id);
     if (!r) return false;
@@ -75,7 +82,7 @@
     const def = G.JOBS[job];
     if (!def || (def.needs && !s.buildings[def.needs])) return false;
     if (r.job === job) return true;
-    if (def.max && R.count(s, job) >= def.max) return false;
+    if (R.count(s, job) >= R.max(s, job) || G.Gate.why(s, job, R.count(s, job) + 1)) return false;
     R.unload(s, r, true);          // 手上的先交了再换岗
     r.job = job;
     G.bus.emit('resident:job', { resident: r, job });
@@ -109,11 +116,11 @@
   // ---------- 每个人今天的账 ----------
 
   const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
-  const NOTHING = { got: {}, cook: {}, serve: 0, room: 0 };
-  /** 这个人今天干了多少：got 带回来什么，cook 做了什么菜，serve 端了几盘，room 客房里忙了几趟。只看不改。 */
+  const NOTHING = { got: {}, cook: {}, serve: 0, room: 0, hit: 0 };
+  /** 这个人今天干了多少：got 带回来什么，cook 做了什么菜，serve 端了几盘，room 客房里忙了几趟，hit 在工地敲了几下。只看不改。 */
   R.work = (s, r) => s.daily.work[r.id] || NOTHING;
   /** 记账用的那一页。 */
-  const book = R.book = (s, r) => s.daily.work[r.id] || (s.daily.work[r.id] = { got: {}, cook: {}, serve: 0, room: 0 });
+  const book = R.book = (s, r) => s.daily.work[r.id] || (s.daily.work[r.id] = { got: {}, cook: {}, serve: 0, room: 0, hit: 0 });
   /** 身上背着几件。 */
   R.bag = (r) => sum(r.load);
   const isFish = (it) => !!G.ITEMS[it] && G.ITEMS[it].kind === 'fish';
@@ -141,22 +148,23 @@
   /** 收工、过夜：背着的都算数。 */
   R.settle = (s) => { for (const r of s.residents) R.unload(s, r, true); };
 
-  const dueJob = (r) => r.shift || r.job;
+  /** 今天该领哪份工钱：上过什么班领什么。工匠没工地的日子不要钱。 */
+  const dueJob = (s, r) => r.shift || (r.job === 'builder' && !s.sites.length ? null : r.job);
 
-  /** 这个岗位今天多少工钱（帮厨日减半）。 */
-  const wageOf = (s, job) => (G.Cards.has(s, 'crew') ? Math.ceil(G.JOBS[job].wage / 2) : G.JOBS[job].wage);
+  /** 这个人干这份工，今天多少工钱：手艺越好越贵，抽到帮厨减半。 */
+  const wageOf = R.wage = (s, r, job) => { const n = Math.round(G.JOBS[job].wage * G.SKILLS[skill(r)].wage); return G.Cards.has(s, 'crew') ? Math.ceil(n / 2) : n; };
   /** 今天日结要发的工资总额。 */
-  R.wageBill = (s) => s.residents.reduce((n, r) => n + (dueJob(r) ? wageOf(s, dueJob(r)) : 0), 0);
+  R.wageBill = (s) => s.residents.reduce((n, r) => { const job = dueJob(s, r); return n + (job ? wageOf(s, r, job) : 0); }, 0);
 
   /** 发工资。钱不够时，没领到的人离岗。返回 { paid, quit: [名字] }。 */
   R.payWages = (s) => {
     let paid = 0;
     const quit = [];
     for (const r of s.residents) {
-      const job = dueJob(r);
+      const job = dueJob(s, r);
       r.shift = null;
       if (!job) continue;
-      const wage = wageOf(s, job);
+      const wage = wageOf(s, r, job);
       if (s.coins >= wage) { s.coins -= wage; paid += wage; }
       else if (r.job) { r.job = null; quit.push(r.name); }
     }
@@ -181,6 +189,7 @@
       water: '',           // 渔夫：这一篓去河边还是码头
       haul: false, out: 0, // 正背着东西往回送；上一趟以后出来多久了
       site: null, stint: 0, swing: 0, wood: 0, stone: 0,   // 杂工
+      works: '', foot: null,   // 工匠：在盖哪座楼、站在哪儿敲（swing 和杂工合用）
       think: 0,            // 隔一会儿想一下的事
     };
     n.actor.dir = 'down';
@@ -220,10 +229,12 @@
     if (r.job === 'chef' || r.job === 'waiter') return s.open ? (r.job === 'chef' ? '在灶台忙着' : '在店里招呼客人') : '等小馆开门';
     const def = r.job && G.JOBS[r.job];
     const n0 = R.bag(r);
+    if (r.job === 'builder' && !s.sites.length) return '等着开工，没工地不要工钱';
     if (n && n.haul) return n0 && [...Object.keys(r.load)].some(isFish) && G.fishCount(s) >= G.fishCap(s) ? `鱼篓满了，背着 ${n0} 条等着放` : `背着 ${n0} 件往回送`;
     if (def) {
       if (clock < def.from) return `${Math.floor(def.from)} 点${def.from % 1 ? '半' : ''}上工`;
       if (clock >= def.to) return '收工了';
+      if (r.job === 'builder') return `在给${G.buildingName((n && n.works) || s.sites[0].id)}敲敲打打`;
       if (r.job === 'page') return G.Inn.todo(s).length ? '在楼上忙着' : '在二楼楼梯口候着';
       return (r.job === 'fisher' ? '在水边抓鱼' : '在砍柴采石') + (n0 ? `，手上有 ${n0} 件` : '');
     }
@@ -384,7 +395,7 @@
    */
   R.chefCook = (s) => {
     if (G.Cooking.pending(s) >= G.stoveDef(s).slots) return null;
-    const ticket = G.Orders.next(s);
+    const know = (q) => G.Craft.taught(s, q), ticket = G.Orders.next(s, know);      // 没教过的留给老板娘
     if (ticket && G.Cooking.enqueue(s, ticket.id, 1)) return ticket.id;
     // 补货只用没被点走的料；货船要的、鱼宴要攒的，也不能动
     const inv = G.Orders.plan(s).inv, keep = G.Boat.reserve(s), feast = G.Feast.reserve(s);
@@ -392,7 +403,7 @@
     const spare = (id) => Object.keys(G.RECIPES[id].needs).every((it) => (inv[it] || 0) - (keep[it] || 0) >= G.RECIPES[id].needs[it]);
     const have = (id) => (s.dishes[id] || 0) + G.Cooking.making(s, id);
     const target = R.stockTarget(s);
-    const id = G.Orders.menu(s).filter((q) => have(q) < target && spare(q))
+    const id = G.Orders.menu(s).filter((q) => know(q) && have(q) < target && spare(q))
       .sort((a, b) => G.Feast.hot(s, b) - G.Feast.hot(s, a) || have(a) - have(b) || G.menuPrice(s, b) - G.menuPrice(s, a))[0];
     return id && G.Cooking.enqueue(s, id, 1) ? id : null;
   };
@@ -508,11 +519,38 @@
     }
   }
 
+  // ---------- 工匠 ----------
+
+  /** 去哪一处：手上这处没盖好就接着盖，不然去人手最少的那处。都没有是空串。 */
+  function pickSite(n, s) {
+    if (s.sites.some((c) => c.id === n.works)) return n.works;
+    const hands = (id) => G.npcs.reduce((k, q) => k + (q !== n && q.res.job === 'builder' && q.works === id ? 1 : 0), 0);
+    const next = s.sites.slice().sort((a, b) => hands(a.id) - hands(b.id))[0];
+    n.dest = null;
+    n.foot = next ? G.Building.foot(map, next.id, n.actor, hands(next.id)) : null;
+    return next ? next.id : '';
+  }
+  function builder(n, dt, s) {
+    n.works = pickSite(n, s);
+    if (!n.foot) { wander(n, dt); return; }
+    go(n, n.foot);
+    if (!there(n, dt)) return;
+    const { x, y } = n.foot.to;
+    G.Actor.face(n.actor, x, y);
+    n.swing -= dt;
+    if (n.swing > 0) return;
+    const w = book(s, n.res);
+    w.hit = (w.hit || 0) + 1;
+    n.swing = w.hit % TAPS ? TAP : REST;
+    n.actor.act = { type: 'chop', t: 0, dur: 0.3 };
+    G.bus.emit('site:hit', { id: n.works, resident: n.res, x, y });
+  }
+
   // ---------- 每帧 ----------
 
   function step(n, dt, s, clock) {
     const r = n.res, a = n.actor;
-    if (r.job) r.shift = r.job;
+    if (r.job && (r.job !== 'builder' || s.sites.length)) r.shift = r.job;
     a.speed = G.Actor.SPEED[r.job ? 'worker' : 'resident'];
     if (r.job) a.speed *= R.pace(s);
     if (r.job === 'waiter' || r.job === 'page') a.speed *= 1 + WALK_SKILL * rank(r);
@@ -546,7 +584,7 @@
     const def = r.job ? G.JOBS[r.job] : null;
     if (def && def.from != null && clock >= def.to && haul(n, dt, s, 1)) return;             // 收工了，手上的先送回去
     if (def && def.from != null && clock >= def.from && clock < def.to) {
-      if (r.job === 'fisher') fisher(n, dt, s, clock); else if (r.job === 'laborer') laborer(n, dt, s); else wander(n, dt);
+      if (r.job === 'fisher') fisher(n, dt, s, clock); else if (r.job === 'laborer') laborer(n, dt, s); else if (r.job === 'builder') builder(n, dt, s); else wander(n, dt);
       return;
     }
     if (clock >= HOME_HOUR) { goHome(n, dt); return; }

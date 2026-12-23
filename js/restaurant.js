@@ -296,9 +296,9 @@
     }
     c.lackT = c.stage === 'lack' ? c.lackT + dt : 0;
     if (c.lackT >= SWAP && !c.party) {
-      const from = c.want;
+      const from = c.want, novice = G.Hours.left(s) && !!from && !G.Craft.taught(s, from);      // 只有厨师在，他还不会做
       c.want = c.hint = c.ask = c.stage = '';
-      if (askFor(c, s)) G.bus.emit('customer:swap', { customer: c, from, id: c.want, hint: c.hint });
+      if (askFor(c, s)) G.bus.emit('customer:swap', { customer: c, from, id: c.want, hint: c.hint, novice });
       return;
     }
     if (!c.souped && c.patience < c.patienceMax * SOUP_AT && s.dishes[G.Pot.DISH] > 0 && !G.Glow.active()) soup(c, s);
@@ -593,6 +593,7 @@
     c.helper = actor.kind !== 'player';
     const bonus = G.Glow.serve(s, c);
     c.paid = bill(s, c, frac, bonus);
+    if (!c.home) G.sold(s, c.order, 1);                // 算完账才记：账单和菜单上写的一个价
     G.Glow.paid(c.paid.price + c.paid.tip);
     G.addRep(s, G.REP.served + (c.fast ? G.REP.fast : 0) + (c.mood === 'critic' && c.fine ? G.REP.critic : 0));
     c.state = 'eat';

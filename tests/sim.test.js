@@ -653,11 +653,11 @@ test('开工后地块搭起脚手架（地图刷新）', () => {
 
 test('小馆升级完工：多一张桌子，正在等菜的客人不受影响', () => {
   const s = start();
-  const c = waitingCustomer(s);
-  Object.assign(s, { coins: 400, wood: 20, stone: 10 });
-  s.stats.served = 15;
+  const c = waitingCustomer(s), cost = G.BUILDINGS.restaurant.levels[2];
+  Object.assign(s, { coins: cost.coins, wood: cost.wood, stone: cost.stone });
+  s.stats.served = cost.served;
   assert.equal(G.Building.start(s, 'restaurant'), true);
-  s.construction.hoursLeft = 0.01;
+  s.sites[0].hoursLeft = 0.01;
   run(1);
   assert.equal(s.buildings.restaurant, 2);
   assert.equal(G.map.restaurant.tables.length, 4);
@@ -674,12 +674,12 @@ test('睡觉时施工继续：夜里 6 小时，加上提前睡掉的时间', ()
   const s = start();
   Object.assign(s, { coins: 9999, wood: 999, stone: 999 });
   G.Building.start(s, 'house1');          // 2 小时
-  s.construction.hoursLeft = 7.5;
+  s.sites[0].hoursLeft = 7.5;
   s.clock = 22;                           // 睡到早上一共 8 小时
   const log = record('day:end');
   G.Sim.sleep();
   assert.equal(s.buildings.house1, 1);
-  assert.equal(s.construction, null);
+  assert.deepEqual(s.sites, []);
   assert.equal(log[0].p.built, '民居一');
 });
 
@@ -687,12 +687,12 @@ test('工期比一夜长：睡醒还差一截', () => {
   const s = start();
   Object.assign(s, { coins: 9999, wood: 999, stone: 999 });
   G.Building.start(s, 'house1');
-  s.construction.hoursLeft = 7;
+  s.sites[0].hoursLeft = 7;
   s.clock = 23.5;                         // 睡到早上一共 6.5 小时
   const log = record('day:end');
   G.Sim.sleep();
   assert.equal(s.buildings.house1, 0);
-  assert.ok(Math.abs(s.construction.hoursLeft - 0.5) < 1e-9);
+  assert.ok(Math.abs(s.sites[0].hoursLeft - 0.5) < 1e-9);
   assert.equal(log[0].p.built, undefined);
 });
 
@@ -924,6 +924,7 @@ test('旧存档补齐经营数据和在排队的菜', () => {
 
 test('帮厨：雇员快三成，工钱减半；过了日子恢复', () => {
   const s = start({ house1: 1 });
+  s.gate.free = 1;
   G.Residents.assign(s, s.residents[0].id, 'waiter');
   s.cards.on.crew = s.day;
   s.coins = 500;
@@ -1107,6 +1108,7 @@ test('有厨师就不催玩家做菜，有服务员就不催端菜；客人快�
   s.dishes.grilled_fish = 1;
   const a = guest('grilled_fish'), b = guest('steamed_crab');
   s.residents[0].job = 'chef'; s.residents[1].job = 'waiter';
+  s.taught.steamed_crab = 1;
   assert.equal(G.Sim.next(), null);
   b.patience = b.patienceMax * 0.3;
   assert.equal(G.Sim.next().kind, 'cook');
@@ -1180,6 +1182,7 @@ test('不用出门的任务，开着店也照常指', () => {
 test('有服务员和厨师看着店，箭头照常指任务', () => {
   const s = start({ house1: 2 });
   s.stats.served = 1;
+  s.taught.steamed_crab = 1;
   s.residents[0].job = 'chef'; s.residents[1].job = 'waiter';
   s.quest.index = G.QUESTS.findIndex((q) => q.id === 'stone10');
   s.clock = 12;
@@ -1523,27 +1526,28 @@ test('后期任务旁的箭头带去告示牌、灶台和渡口', () => {
 
 // ---------- 空档里该做什么：盖楼的任务先凑料 ----------
 
+const HOUSE = G.BUILDINGS.house.levels[1];          // 头一间民居：25 木头、10 石头
 test('盖楼的任务缺料：先指砍树，再指采石；料够了才指工地', () => {
   const s = start({ workshop: 0 });
   s.quest = { index: G.QUESTS.findIndex((q) => q.id === 'house'), done: false };
-  s.clock = 15; s.wood = 0; s.stone = 0; s.coins = 400;
+  s.clock = 15; s.wood = 0; s.stone = 0; s.coins = HOUSE.coins;
   assert.equal(G.Sim.guide().obj.act, 'tree');
   s.wood = 25;
   assert.equal(G.Sim.guide().obj.act, 'rock');
   s.stone = 10;
   assert.equal(G.Sim.guide().obj.id, 'house1');
-  s.coins = 399;
+  s.coins--;
   assert.equal(G.Sim.guide(), null, '只差钱：做生意去，工地上没事可做');
 });
 
 test('钱够连料带工钱一起付：箭头指去货郎那里买，不用挂歇业；货郎卖完了才去砍', () => {
   const s = start({ workshop: 0 });
   s.quest = { index: G.QUESTS.findIndex((q) => q.id === 'house'), done: false };
-  Object.assign(s, { clock: 15, wood: 5, stone: 0, coins: 400 + 20 * G.SHOP.wood + 10 * G.SHOP.stone });
+  Object.assign(s, { clock: 15, wood: 5, stone: 0, coins: HOUSE.coins + 20 * G.SHOP.wood + 10 * G.SHOP.stone });
   G.Restaurant.setOpen(s, true);
   s.inv = { crucian: 9 };
   assert.deepEqual([G.Sim.guide().obj.act, G.Sim.guide().label, !!G.Sim.guide().close], ['shop', '买木头', false]);
-  s.wood = 25; s.coins = 400 + 10 * G.SHOP.stone;
+  s.wood = 25; s.coins = HOUSE.coins + 10 * G.SHOP.stone;
   assert.equal(G.Sim.guide().label, '买石头');
   s.coins--;
   assert.equal(G.Sim.guide().obj.act, 'rock', '买了料就付不起工钱了');
@@ -1555,19 +1559,20 @@ test('钱够连料带工钱一起付：箭头指去货郎那里买，不用挂�
 test('要升级小馆、灶台的任务：没有工地可指，料凑齐了由大按钮提醒', () => {
   const s = start();
   const at = (id) => { s.quest = { index: G.QUESTS.findIndex((q) => q.id === id), done: false }; };
+  const cost = G.BUILDINGS.restaurant.levels[2];
   at('rest2');
-  s.clock = 15; s.wood = 0; s.stone = 0; s.coins = 400; s.stats.served = 15;
+  s.clock = 15; s.wood = 0; s.stone = 0; s.coins = cost.coins; s.stats.served = cost.served;
   assert.equal(G.Sim.guide().obj.act, 'tree');
   assert.equal(G.Sim.upgrade(), '');
   Object.assign(s, { wood: 20, stone: 10 });
   assert.equal(G.Sim.guide(), null);
   assert.equal(G.Sim.upgrade(), 'restaurant');
-  s.stats.served = 14;
+  s.stats.served--;
   assert.equal(G.Sim.upgrade(), '', '接待的客人还不够');
-  s.stats.served = 15;
+  s.stats.served++;
   G.Building.start(s, 'restaurant');
   assert.equal(G.Sim.upgrade(), '', '已经动工了');
-  s.construction = null;
+  s.sites = [];
   at('wood12');
   assert.equal(G.Sim.upgrade(), '', '眼下的任务不是它');
 });
@@ -1575,6 +1580,7 @@ test('要升级小馆、灶台的任务：没有工地可指，料凑齐了由�
 test('雇人的任务：村里有闲着的居民，大按钮说请谁；没人闲着、不是这个任务就不说', () => {
   const s = start();
   s.quest = { index: G.QUESTS.findIndex((q) => q.id === 'hire'), done: false };
+  s.gate.free = 1;
   assert.equal(G.Sim.hire(), null, '村里还没人');
   s.buildings.house1 = 1;
   G.Residents.sync(s);

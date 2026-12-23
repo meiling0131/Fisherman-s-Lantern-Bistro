@@ -661,10 +661,16 @@ async function whatsNew({ p }) {
   await q.waitForSelector('.row.news', { timeout: 5000 });
   assert.equal(await q.evaluate(() => document.querySelector('.sheet .body').scrollWidth <= document.querySelector('.sheet .body').clientWidth), true, '单子横着出了界');
   assert.deepEqual(await q.evaluate(() => G.ERRANDS.map((e) => e.icon).filter((n) => !G.Icons.has(n))), [], '见识里有图标没画');
-  assert.equal(await q.evaluate(() => [...document.querySelectorAll('.row.news img')].filter((i) => i.naturalWidth).length), 10, '单子上有图标没画');
-  await q.tap('.row.news:has-text("海湾大集")');
+  assert.deepEqual(await q.evaluate(() => G.VERSIONS.flatMap((v) => v.groups.flatMap(([, list]) => list.map((x) => x[0]))).filter((n) => !G.Icons.has(n))), [], '公告上有图标没画');
+  assert.match(await q.textContent('.sheet'), new RegExp('2.0 第七盏渔火'));
+  await q.tap('.row.news:has-text("小屋能扩建了")');
   await q.waitForSelector('.row.build.focus');
-  assert.match(await q.textContent('.row.build.focus'), /海湾大集/);
+  assert.match(await q.textContent('.row.build.focus'), /小屋/);
+  await q.tap('.sheet .x');
+  await q.waitForSelector('.row.news', { timeout: 5000 });
+  await q.tap('.sheet [data-a=older]');
+  await q.tap('.row.ver:has-text("山海之间")');
+  assert.match(await q.textContent('.ver-body'), /海湾大集/, '从前的更新翻不开');
   await q.tap('.sheet .x');
   await q.waitForSelector('.row.news', { timeout: 5000 });
   await q.tap('.sheet [data-a=ok]');
@@ -675,12 +681,10 @@ async function whatsNew({ p }) {
   await q.tap('[data-a=start]');
   await q.waitForTimeout(1800);
   assert.equal(await q.locator('.row.news').count(), 0, '下回打开又说一遍');
-  // 上一版来过的，只说这一版新添的那样
-  await q.evaluate(() => { G.Panels.close(); G.state.news = 2; });
+  // 设置里随时能再看
+  await q.evaluate(() => G.Panels.open('settings'));
+  await q.tap('.sheet [data-a=versions]');
   await q.waitForSelector('.row.news', { timeout: 5000 });
-  assert.equal(await q.locator('.row.news').count(), 1, '说过的又说了一遍');
-  await q.tap('.row.news:has-text("支线")');
-  await q.waitForSelector('.sheet:has-text("任务")');
   await q.close();
 }
 
@@ -729,7 +733,7 @@ async function side({ p }) {
   await p.waitForFunction(() => G.Lore.TALK.camel.some((t) => window.heard.includes(t)));      // 话从它头顶冒出来
 
   // 能动工了：小馆还差几级的，一并说
-  assert.deepEqual(await p.evaluate(() => [4, 3].map((lv) => G.SideUI.open(Object.assign({}, G.state, { construction: null, buildings: Object.assign({}, G.state.buildings, { restaurant: lv, road: 1 }) }), { site: 'road', lv: 2 }))),
+  assert.deepEqual(await p.evaluate(() => [4, 3].map((lv) => G.SideUI.open(Object.assign({}, G.state, { sites: [], buildings: Object.assign({}, G.state.buildings, { restaurant: lv, road: 1 }) }), { site: 'road', lv: 2 }))),
     ['照着沙枣的脚印，东山路能修进大漠了', '照着沙枣的脚印，东山路能修进大漠了，要先把小馆升到 4 级']);
 
   // 任务里：讲到哪、在等什么；讲过的能回看，看的是当时选的那句
@@ -1101,7 +1105,7 @@ async function trip({ p, touch }) {
     await p.evaluate((what) => {
       const s = G.state, R = G.Render, float = R.float;
       s.coins += 5000;
-      s.construction = { id: what, toLevel: 1, hoursLeft: 1, hoursTotal: 3 };
+      s.sites = [{ id: what, toLevel: 1, hoursLeft: 1, hoursTotal: 3 }];
       R.float = (x, y, ...rest) => { globalThis.__float = [x - G.player.x, y - G.player.y].map(Math.round); R.float = float; float(x, y, ...rest); };
       G.Panels.open('build');
     }, id);

@@ -130,6 +130,15 @@ test('赶上鱼宴：主题菜已经卖两倍，节气只再加一成', () => {
   assert.equal(G.menuPrice(s, 'radish_crucian'), Math.round(base * 1.1 * 2));
 });
 
+test('当天的节气菜卖多少份都不算吃腻；前后两天、过了日子照旧会腻', () => {
+  const sold = (day, id, n) => { const s = at(day, { restaurant: 1 }); s.daily.sold[id] = n; return s; };
+  const day = sold(6, 'lamb_soup', 40), near = sold(7, 'lamb_soup', 40), other = sold(6, 'grilled_fish', 40);
+  assert.equal(G.stale(day, 'lamb_soup'), 0);
+  assert.equal(G.menuPrice(day, 'lamb_soup'), G.menuPrice(sold(6, 'lamb_soup', 0), 'lamb_soup'));
+  assert.equal(G.stale(near, 'lamb_soup'), 0.45);
+  assert.equal(G.stale(other, 'grilled_fish'), 0.45, '冬至当天的烤鱼照样会腻');
+});
+
 /** 400 位客人里，点这道的占几成。 */
 function share(s, id) {
   G.Sim.init(s);

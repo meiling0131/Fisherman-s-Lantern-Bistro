@@ -212,6 +212,7 @@
     const f = Z.fame(s);
     d.state = 'sold'; d.face = 0; d.line = G.pick(G.BUYERS[d.type].yes);
     take(s, d.item, d.n);
+    if (isDish(d.item)) G.sold(s, d.item, d.n);
     earn(s, d.offer);
     s.bazaar.sold += d.offer;
     G.bus.emit('bazaar:deal', { item: d.item, n: d.n, coins: d.offer, good: d.raises >= d.limit });

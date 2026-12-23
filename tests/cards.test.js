@@ -370,7 +370,9 @@ test('回头客：接下来 10 位付双倍，大胃王连吃几道算一位；�
   assert.equal(C().lasts(s, 'back'), '用完为止');
   assert.deepEqual(C().live(s), [{ id: 'back', text: '还有 10 位' }]);
   for (let i = 0; i < 10; i++) assert.equal(serveOne(s, 'steamed_bass').price, price * 2, `第 ${i + 1} 位`);
-  assert.equal(serveOne(s, 'steamed_bass').price, price);
+  const plain = G.menuPrice(s, 'steamed_bass');      // 卖过 10 份了，第 11 份起有吃腻的折扣
+  assert.ok(plain <= price);
+  assert.equal(serveOne(s, 'steamed_bass').price, plain, '第 11 位照单子上的价付');
   assert.equal(C().has(s, 'back'), false);
   draw(s, 'back');
   s.dishes.steamed_bass = 1;
