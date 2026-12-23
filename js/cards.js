@@ -208,18 +208,38 @@
     }
   };
 
+  /** 见识做成几件了，没领的也算。 */
+  const errands = (s) => G.ERRANDS.filter((e) => s.quest.side[e.id]).length;
   const SAME = { pick: 1, wish: 1 };                   // 抽红包、放河灯没有好坏，人人一样
   const HOOKS = [
     ['fest:done', (e) => { if (e.first) C.earn(G.state, e.grade === 2 && !SAME[G.FESTS[e.id].kind] ? 2 : 1, G.FESTS[e.id].name); }],
     ['feast:medal', (e) => { if (e.medal === 3) C.earn(G.state, 1, '鱼宴金匾'); }],
     ['build:done', (e) => { if (e.id === 'restaurant') C.earn(G.state, 1, `小馆升到 ${e.level} 级`); }],
     ['quest:done', (e) => {
-      const n = e.index === -1 ? G.ERRANDS.filter((q) => G.state.quest.side[q.id]).length : 0;
+      const n = e.index === -1 ? errands(G.state) : 0;
       if (n && n % EVERY === 0) C.earn(G.state, 1, `见识做成 ${n} 件`);
     }],
   ];
   /** 挂到事件上：重开一局、读档，都只挂一遍。 */
   C.init = () => { for (const [evt, fn] of HOOKS) { G.bus.off(evt, fn); G.bus.on(evt, fn); } };
+  /** 往后还能从哪儿得，各差多少，写给人看：[{ id, text, fest 哪个节 }]。做到头的不列。 */
+  C.ways = (s) => {
+    const out = [], add = (id, text, fest) => out.push({ id, text, fest: fest || '' });
+    const at = (day) => { const f = G.Year.fest(s, day); return f && G.FESTS[f.id] ? f.id : ''; };
+    if (G.Year.of(s)) {
+      let to = G.Fest.played(s) ? 1 : 0;
+      while (!at(s.day + to)) to++;
+      const id = at(s.day + to), name = G.FESTS[id].name;
+      add('fest', to ? `${name}，还有 ${to} 天` : `今天就是${name}`, id);
+    }
+    add('feast', G.Feast.today(s) ? '今天开宴，要得金匾' : `第 ${G.Feast.nextDay(s.day)} 天开宴，要得金匾`);
+    const more = (n, every, all) => { const k = every - (n % every); return n + k <= all ? k : 0; };      // 还差几个；剩下的凑不满就是 0
+    const stamps = more(G.Terms.count(s), G.Terms.EVERY, G.Terms.list.length), jobs = more(errands(s), EVERY, G.ERRANDS.length), lv = s.buildings.restaurant;
+    if (stamps) add('term', `再盖 ${stamps} 个戳`);
+    if (jobs) add('errand', `再做成 ${jobs} 件`);
+    if (lv < G.BUILDINGS.restaurant.max) add('build', `升到 ${lv + 1} 级`);
+    return out;
+  };
 
   // ---------- 各处来问（签和锦囊一起算好） ----------
 

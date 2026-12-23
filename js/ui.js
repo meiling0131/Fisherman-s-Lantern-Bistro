@@ -237,7 +237,7 @@
   /** n 张单子里挂得下几张；挂不下的留一截写 +几（宽度和 css 里的 .slip 对得上）。 */
   function slipRoom(n) {
     const w = window.innerWidth, h = window.innerHeight, big = w >= 700 && h >= 700, flat = w > h && h <= 520;
-    const room = w - 24 - (flat ? 76 : 0), one = big ? 83 : 62;
+    const room = w - 24 - (flat ? 76 : 0) - (G.state.lots && !(flat && w >= 620) ? 58 : 0), one = big ? 83 : 62;
     return n * one <= room ? n : Math.max(1, Math.floor((room - 40) / one));
   }
   const WANT = { water: 'kettle', dish: 'tray', bed: 'bed' };

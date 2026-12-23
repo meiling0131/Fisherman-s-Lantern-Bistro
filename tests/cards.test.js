@@ -608,3 +608,35 @@ test('大吉：另外两支签一起生效，写进册子', () => {
     }
   }
 });
+
+// ---------- 往后还能从哪儿得 ----------
+
+test('签从哪来：一条一条写明还差多少；今天有节先说今天的', () => {
+  const s = fresh(3);
+  s.tale.from = 1;
+  s.day = 4;
+  s.buildings.restaurant = 2;
+  const by = () => Object.fromEntries(C().ways(s).map((w) => [w.id, w.text]));
+  assert.deepEqual(by(), { fest: '冬至，还有 2 天', feast: '第 5 天开宴，要得金匾', term: '再盖 4 个戳', errand: '再做成 4 件', build: '升到 3 级' });
+  assert.equal(C().ways(s).find((w) => w.id === 'fest').fest, 'solstice', '哪个节，画图标用');
+  s.terms.tofu_pot = 4;
+  s.quest.side = { [G.ERRANDS[0].id]: 1, [G.ERRANDS[1].id]: 2 };
+  assert.deepEqual([by().term, by().errand], ['再盖 3 个戳', '再做成 2 件']);
+  s.day = 6;
+  s.daily = G.newDaily(6);
+  assert.equal(by().fest, '今天就是冬至');
+  s.daily.fest = Object.assign(s.daily.fest, { id: 'solstice' });
+  assert.equal(by().fest, '除夕，还有 2 天', '玩过了就说下一个');
+});
+
+test('签从哪来：做到头的不再列', () => {
+  const s = fresh(3);
+  s.tale.from = 1;
+  for (const id of G.Terms.list) s.terms[id] = 1;
+  s.buildings.restaurant = G.BUILDINGS.restaurant.max;
+  const whole = G.ERRANDS.length - (G.ERRANDS.length % 4);
+  G.ERRANDS.slice(0, whole).forEach((e) => { s.quest.side[e.id] = 2; });
+  assert.deepEqual(C().ways(s).map((w) => w.id), ['fest', 'feast'], '剩下的见识凑不满四件，也不列');
+  s.tale.from = 0;
+  assert.deepEqual(C().ways(s).map((w) => w.id), ['feast'], '日子还没起头，没有节');
+});
