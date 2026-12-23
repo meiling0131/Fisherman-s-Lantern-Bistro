@@ -484,7 +484,7 @@
         <div class="btns"><button class="act alt" data-a="no">再等等</button><button class="act go" data-a="yes">去渡口</button></div>`;
       return `<div class="stars-row">${ico('bed', 'xl')}</div>
         <div>现在是${G.fmtTime(s.clock)}。${s.clock < 20 ? '天还早，' : ''}睡觉会直接结束今天。没卖完的菜和鱼都会留到明天。</div>
-        <div class="note">${s.clock <= G.Home.REST_BY ? '现在睡，能睡足：明天中午前走路快两成。' : `${hm(G.Home.REST_BY)} 以前睡下，第二天中午前走路快两成。`}</div>
+        <div class="note">${s.clock <= G.Home.REST_BY ? `现在睡，能睡足：明天${G.Decor.restText(s)}。` : `${hm(G.Home.REST_BY)} 以前睡下，第二天${G.Decor.restText(s)}。`}</div>
         <div class="btns"><button class="act alt" data-a="no">再等等</button><button class="act go" data-a="yes">睡觉</button></div>`;
     },
     on: (a) => {

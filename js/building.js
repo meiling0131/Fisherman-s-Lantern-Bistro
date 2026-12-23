@@ -33,7 +33,7 @@
     return s.buildings.restaurant >= (def.reqRestaurant || 0) && Object.entries(def.needs || {}).every(([dep, n]) => B.level(s, dep) >= n) && !(def.story && G.Side.why(s, id, 1));
   };
 
-  /** 能不能开工。reasons 里每条是 { code, text }；code: max busy restaurant story need houses served coins wood stone */
+  /** 能不能开工。reasons 里每条是 { code, text }；code: max busy restaurant story day need houses served coins wood stone */
   B.canUpgrade = (s, id) => {
     const reasons = [];
     const no = (code, text) => reasons.push({ code, text });
@@ -45,6 +45,8 @@
     const need = B.needRestaurant(id, lv + 1);
     if (rest < need) no('restaurant', `要先把小馆升到 ${need} 级`);
     else { const why = G.Side.why(s, id, lv + 1); if (why) no('story', why); }      // 故事还没讲到，见 side.js
+    const wait = G.Gate.why(s, id, lv + 1);
+    if (wait) no('day', wait);                                                      // 还没到日子，见 gates.js
     for (const [dep, n] of Object.entries(B.needs(id, lv + 1))) {
       if (B.level(s, dep) < n) no('need', n > 1 ? `要先把${G.buildingName(dep)}升到 ${n} 级` : `要先有${G.buildingName(dep)}`);
     }

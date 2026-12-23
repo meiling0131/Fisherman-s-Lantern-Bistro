@@ -228,7 +228,7 @@
       const say = !term ? '' : s.tale.home ? (fest ? `${fest.name}：${fest.desc}` : '') : G.Story.MORNINGS[Y.of(s) - 1];
       R.float(72, 102, `第 ${e.day} 天${term ? ' · ' + term : ''}`, { size: 15, color: GOLD, dur: 3.6 });
       if (say) R.float(72, 118, say, { size: 8, color: '#fff6c8', dur: 3.6 });
-      if (e.rested) R.float(72, say ? 130 : 118, '睡得足，中午前走路快两成', { color: '#d8f0ff', dur: 3.6 });
+      if (e.rested) R.float(72, say ? 130 : 118, '睡得足，' + G.Decor.restText(G.state), { color: '#d8f0ff', dur: 3.6 });
     });
     bus.on('splash', (e) => {
       rings.push({ x: e.x, y: e.y, t: 0, dur: 0.45, water: e.water });

@@ -287,9 +287,17 @@
       gives: ['', '收货摊、鲜货摊、自家摊位，逢三赶集', '套圈、捞金鱼，玩出彩头能换摆设', '布庄卖衣裳，沙滩上赛螃蟹', '戏台，赶集的晚上唱戏', '观海轮，坐上去看海，晚上客人多两成'],
       done: ['', '海湾大集开张了', '套圈和捞金鱼开摊了', '布庄开张，螃蟹也上了跑道', '戏台搭好了，赶集的晚上有戏看', '观海轮转起来了'],
     },
+    // ---- 自己住的小屋，见 home.js、decor.js。size 是屋里几格宽、几格高（连墙算）；第几天能动工见 decor.js 的 D.wait ----
+    cottage: {
+      name: '小屋', max: 5, start: 1, req: [0, 1, 1, 3, 4, 5],
+      levels: [null, null, cost(600, 30, 10, 2), cost(5000, 90, 50, 3), cost(22000, 160, 120, 5), cost(70000, 260, 220, 7)],
+      size: [null, [9, 9], [12, 9], [12, 12], [15, 12], [17, 13]],
+      gives: ['', '一张床，一张桌，转得开身', '往右宽出三格，后墙多三处能挂东西', '往下深三格，大件摆得开', '再宽三格，后墙能挂六处', '屋里最大，多一扇看海的落地窗'],
+      done: ['', '', '小屋往右宽出了三格', '小屋往下深了三格', '小屋又宽了三格', '小屋盖到最大，多了一扇看海的落地窗'],
+    },
   };
   G.HOUSE_IDS = ['house1', 'house2', 'house3', 'house4'];
-  G.BUILDING_IDS = ['restaurant', 'stove', 'workshop', 'house1', 'house2', 'house3', 'house4', 'garden', 'storage', 'pier', 'traps', 'wheel', 'net', 'line', 'road', 'lumber', 'quarry', 'inn', 'bazaar', 'dock'];
+  G.BUILDING_IDS = ['restaurant', 'stove', 'workshop', 'house1', 'house2', 'house3', 'house4', 'garden', 'storage', 'pier', 'traps', 'wheel', 'net', 'line', 'road', 'lumber', 'quarry', 'inn', 'bazaar', 'dock', 'cottage'];
   G.buildingDef = (id) => (id.indexOf('house') === 0 ? G.BUILDINGS.house : G.BUILDINGS[id]);
   G.buildingName = (id) => {
     const i = G.HOUSE_IDS.indexOf(id);
@@ -302,6 +310,7 @@
     if (id === 'line') return G.BUILDINGS.line.parts[lv] + '通了';
     if (id === 'road') return ['', '东山路修通了', '大漠路修通了', '雪岭路修通了'][lv];
     if (id === 'bazaar') return G.BUILDINGS.bazaar.done[lv];
+    if (id === 'cottage') return G.BUILDINGS.cottage.done[lv];
     if (id === 'dock') return lv > 1 ? `船上添了${G.BUILDINGS.dock.parts[lv]}` : '船造好了';
     if (id === 'inn') return lv > 1 ? `客栈翻新好了，住一晚 ${G.BUILDINGS.inn.price[lv]} 金币` : '二楼客栈开张了';
     return G.buildingName(id) + (lv > 1 ? `升到 ${lv} 级了` : '建好了');
@@ -323,6 +332,7 @@
     if (id === 'traps') return `一共 ${lv + 1} 只，收一只就全收`;
     if (id === 'line') return `${def.parts[lv]}：${def.gives[lv]}`;
     if (id === 'road' || id === 'bazaar') return def.gives[lv];
+    if (id === 'cottage') return def.gives[lv];
     if (id === 'dock') return `${def.parts[lv]}：${def.gives[lv]}`;
     if (id === 'inn') return `${def.rooms[lv]} 间客房，住一晚 ${def.price[lv]} 金币`;
     if (def.unit) return `每小时 ${def.rate[lv]} ${def.unit}${def.thing}，箱子装 ${def.cap[lv]} ${def.unit}`;

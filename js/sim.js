@@ -891,7 +891,7 @@
     const p = G.player, map = here(), still = hushed(p);
     if (p.act) { p.act.t += dt; if (p.act.t >= p.act.dur) p.act = null; }
 
-    const s = G.state, rest = G.Home.REST;
+    const s = G.state, rest = G.Decor.rest(s);
     p.boost = (G.has(s, 'swift') ? SWIFT : 1) * (G.Glow.active() ? GLOW_WALK : 1) * (s.daily.rested && s.clock < rest.until ? rest.boost : 1) * G.Town.boost(p, s);
     if (p.swing > 0) p.swing -= dt;
     if (p.steer) {
