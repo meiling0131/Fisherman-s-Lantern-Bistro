@@ -1256,6 +1256,24 @@
       const x = (i + G.hash2(i + n * 3, j)) * 41, y = (j + G.hash2(i, j + n * 5)) * 34, c = A.glint(Math.min(3, Math.floor(q * 4)));
       if (y > SHORE) wg.drawImage(c, sx(x), sy(y));
     }
+    drawWind(w);
+  }
+  /** 风：几缕白丝顺着风跑，跑到头打个小卷。看得出今天往哪边吹。 */
+  function drawWind(w) {
+    for (let i = 0; i < 4; i++) {
+      const t = time * 0.21 + i * 0.27, n = Math.floor(t), q = (t - n) * 2.1;
+      if (q > 1) continue;
+      const x0 = wrapAt(G.hash2(n * 5 + i, 7) * 1400 - cam.x, viewW + 80) - 40, y0 = wrapAt(G.hash2(n * 3 + i, 9) * 1100 - cam.y, viewH) , run = 150 * q, fade = Math.sin(Math.PI * q);
+      for (let k = 0; k < 34; k++) {
+        const u = run - k * 2, c = Math.max(0, u - 118) / 9, bend = Math.sin(u * 0.045 + i * 2) * 4;
+        if (u < 0) break;
+        const fx = u - Math.max(0, u - 118) * 0.55 + Math.sin(c) * 4, fy = bend + (1 - Math.cos(c)) * -5;
+        const x = Math.round(x0 + fx * w.x - fy * w.y), y = Math.round(y0 + fx * w.y + fy * w.x);
+        if (y + cam.y < SHORE) continue;
+        wg.fillStyle = `rgba(255,255,255,${(0.34 * fade * (1 - k / 34)).toFixed(3)})`;
+        wg.fillRect(x, y, Math.abs(w.x) > 0.5 ? 2 : 1, 1);
+      }
+    }
   }
   /** 晚霞：水染得发紫，上头暖一点。 */
   function drawDusk(warm) {
@@ -1524,7 +1542,10 @@
       wg.globalCompositeOperation = 'source-over';
       const c = G.SeaArt.pointer(Math.atan2(ty - y, tx - x), home, lit);
       wg.drawImage(c, x - (c.width >> 1), y - (c.height >> 1));
-      if (q.next || q.ask) wg.drawImage(G.Icons.get('bowlmark'), Math.round(x - ux * 15) - 8, Math.round(y - uy * 14) - 8);      // 等着吃饭的，边上一只小碗
+      if (q.next || q.ask) {                                                  // 等着吃饭的，边上一只小碗：摆在里侧，让按钮挡住了就摆到两边
+        const e = [[-ux * 15, -uy * 14], [-uy * 16, ux * 14], [uy * 16, -ux * 14]].find((v) => !covered(x + v[0], y + v[1])) || [-ux * 15, -uy * 14];
+        wg.drawImage(G.Icons.get('bowlmark'), Math.round(x + e[0]) - 8, Math.round(y + e[1]) - 8);
+      }
     });
   }
 
@@ -1599,7 +1620,7 @@
     drawGulls(dt, clock);
     drawFog(dt);
     drawSky(G.Year.sky(s));
-    drawDusk(warm);
+    drawDusk(warm * G.clamp((cam.y + viewH * 0.55 - SHORE) / 340, 0.3, 1));      // 挨着村子淡一点，和岸上的天色接得上
     if (dark > 0.01) {
       const k = Math.min(1, dark / 0.6), r = G.map.village.restaurant;
       drawNight(dark, shore.concat(lamps), false, 0.1);
@@ -1662,11 +1683,9 @@
     });
     bus.on('sea:lost', (e) => R.float(e.x, e.y - 8, '挣脱了！', { big: true, color: '#ffb48a' }));
     bus.on('sea:sight', (e) => { if (e.first) { const q = top(e.id); R.float(q.x, q.y - 26, '就是那盏灯', { color: GOLD, dur: 2.6 }); } });
-    bus.on('sea:say', (e) => { const q = top(e.id); if (e.text) R.float(q.x, q.y - 12, e.text, { size: 8, color: '#fff3d6', dur: 3 }); });
     bus.on('sea:fed', (e) => {
       const q = top(e.id), p = G.player;
       coins(p.x, p.y - 40, e.coins);
-      if (e.text) R.float(q.x, q.y - 12, e.text, { size: 8, color: '#fff3d6', dur: 3 });
       if (e.done) burst(q.x, q.y + 26, 16, ['#ff9ab0', '#ffd65a', '#fff6c8'], 56, 80, 1);
       if (e.gift) R.gather(p.x, p.y - 12, e.gift);
     });

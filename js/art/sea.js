@@ -173,20 +173,20 @@
   I.define('ask_any', (b) => { dishOf(b, '#e8b86a'); b.ell(5, 5.6, 3, 2, '#d8604a').ell(9, 5.6, 3, 2, '#8fd46a').ell(7, 3.8, 3, 2, '#ffd65a').p(6, 3, '#fff0b0').p(4, 5, '#ff9a7a'); });
   I.defineMap('bowlmark', [
     '..............',
-    '..........kk..',
-    '........kk....',
-    '....www..k.k..',
-    '...wwwwwkwk...',
-    '..wwwwwwwww...',
+    '....s...s.....',
+    '...s...s...s..',
+    '....s...s.....',
+    '..............',
+    '...fgffgfff...',
+    '.wwffffgffffw.',
+    '.wwwwwwwwwwww.',
     '.rrrrrrrrrrrr.',
-    '.oooooooooooo.',
-    '..rrrrrrrrrr..',
-    '..drrrrrrrrd..',
-    '...ddrrrrdd...',
-    '.....dddd.....',
+    '..wwwwwwwwww..',
+    '...wwwwwwww...',
+    '....dddddd....',
     '..............',
     '..............',
-  ], { w: '#fffdf4', k: '#d7a468', r: '#e2604a', o: '#ffe0b0', d: '#a8362e' });
+  ], { s: '#ffffff', w: '#fff6e2', r: '#d8523e', f: '#f0a63c', g: '#7fb04a', d: '#c9b08a' });
 
   // ---------- 船：先搭成一堆点，再从那个朝向看过去 ----------
   /**
@@ -574,7 +574,8 @@
       const s = q % 2 ? 1 : -1;                                          // 举起来的一只手
       pole(dot, [s * 5, 1, 10 + (k ? 1 : 0)], [s * (k ? 9 : 7.4), 1, 17 + (k ? 2 : 0)], look.shirtColor || PAL.cloth[look.shirt], 1); orb(dot, s * (k ? 9 : 7.4) + 0.5, 1.2, 17 + (k ? 2 : 0), 1.2, 1, ['#f9d9b4', PAL.skin[look.skin], PAL.skin[look.skin]], f);
       orb(dot, -11, 0, 1.6, 2.6, 1, ['#f2e2c0', '#d2b486', '#a8885c'], f);      // 空篓子
-    }), ax: 28, ay: 38 };
+      lantern(dot, man, 11, 0, 3, 19);
+    }), ax: 28, ay: 38, lamps: [{ x: Math.round(16 * Math.cos(0.2 - (q % 3) * 0.2)), y: Math.round(16 * Math.sin(0.2 - (q % 3) * 0.2)) - 13 }] };
   });
   /** 海豚，侧着看：ang 是头往上（负）往下（正）仰多少，right 朝右。 */
   A.dolphin = (ang, right) => { const i = Math.round(ang / (Math.PI / 12)); return memo(`dolphin:${i}:${right ? 1 : 0}`, () => {
