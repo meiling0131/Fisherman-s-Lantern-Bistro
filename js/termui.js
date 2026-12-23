@@ -87,7 +87,7 @@
       <div class="btns">${s.lots ? `<button class="act alt" data-a="again">再抽一支</button>` : ''}<button class="act go" data-a="ok">收下</button></div>`;
   }
   /** 签从哪来，各差多少。 */
-  const ways = (s) => `<div class="sec">签从哪来</div><div class="lot-ways">${C.ways(s).map((w) => { const [icon, name] = w.fest ? [G.FestArt.emblem(w.fest), '过节'] : WAY[w.id]; return `<div>${ico(icon)}<b>${name}</b><span>${w.text}</span></div>`; }).join('')}<div>${ico('cat')}<b>还有</b><span>门口的新鲜事，猫叼来的，小屋够温馨</span></div></div>`;
+  const ways = (s) => `<div class="sec">签从哪来</div><div class="lot-ways">${C.ways(s).map((w) => { const [icon, name] = w.fest ? [G.FestArt.emblem(w.fest), '过节'] : WAY[w.id]; return `<div>${ico(icon)}<b>${name}</b><span>${w.text}</span></div>`; }).join('')}<div>${ico('cat')}<b>还有</b><span>${say('门口的新鲜事，猫叼来的，小屋够温馨')}</span></div></div>`;
   /** 册子：见过的看得到图，抽过的描金边，没见过的是问号。 */
   function album(s) {
     const all = C.album(s), q = all.find((x) => x.id === eye), card = G.CARDS[eye];
@@ -105,7 +105,7 @@
     render: () => {
       const s = G.state, live = C.live(s);
       if (got) return drawn(s);
-      const top = s.lots ? table(s) : `<div class="note center lot-none">${G.UI.phrases('做成了事就有签：过节玩一回，鱼宴得金匾，食单、见识攒够数。攒着随时能抽。')}</div>`;
+      const top = s.lots ? table(s) : `<div class="note center lot-none">${say('做成了事就有签：街坊的新鲜事，过节，鱼宴，节气菜都算。攒着随时能抽。')}</div>`;
       dealt = true;
       return `${top}<div class="duo"><div>${live.length ? `<div class="sec">眼下管着用的</div>${live.map((q) => line(q.id, q.text)).join('')}` : ''}${ways(s)}</div><div>${album(s)}</div></div>`;
     },
@@ -131,7 +131,7 @@
   function fresh() { at = performance.now(); dealt = false; if (G.state.lots) play('deal'); }
 
   // ---------- 说一声 ----------
-  const GAP = 0.7;                         // 一句一句说，隔这么久（秒）
+  const GAP = 0.7, TITLE = 2.6;            // 一句一句说，隔这么久；早上先让「第几天」那几个大字露个脸（秒）
   const queue = [];                        // 攒着没说的：[文字, 颜色]
   let wait = 0, seen = null, told = false;       // told：说过「签筒在右上角」没有
   /** 正开着面板、天已经过完的时候说了也看不见，先攒着。 */
@@ -142,6 +142,7 @@
   function morning() {
     const s = G.state, id = T.now(s);
     if (!id || !G.Cooking.unlocked(s, id)) return;
+    wait = TITLE;
     const need = list(G.RECIPES[id].needs);
     if (id === 'lamb_soup') tell(`冬至，家家喝羊肉汤！要${need}，摆在货郎摊最前头。今天一碗卖 ${G.menuPrice(s, id)}，客人抢着点`);
     else tell(`今天${G.Year.term(s)}，该吃${dish(id)}，要${need}。今天卖贵一半，客人抢着点`);
