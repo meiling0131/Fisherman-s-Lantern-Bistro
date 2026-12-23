@@ -1,18 +1,456 @@
 // 小屋的家具：有几件、摆在哪儿、屋里有多温馨。不依赖 DOM。
-// state.home = { own: { 家具 -> 手里几件（摆出去的也算）}, put: [{ id, x, y }], wall 墙纸, floor 地板 }
+// state.home = { own: { 家具 -> 手里几件（摆出去的也算）}, put: [{ id, x, y, r 朝左, off 熄了 }], wall 墙纸, floor 地板, top 温馨度到过第几档 }
+// state.daily.decor = { bought 今天买的 -> 几件（当天能退）, call 今早来串门的, gave 他放下的是什么, lot 今早给过签没有 }
 (function (G) {
   'use strict';
 
   const D = (G.Decor = {});
-  G.FURNITURE = {};
+
+  // ---------- 家具表 ----------
+  // on：floor 落地 | rug 铺在地上，能踩 | wall 挂墙 | paper 墙纸 | board 地板。w、h 占几格，tall 比占的格子高出多少像素。
+  // price 0 是只送不卖。cosy 温馨度。turn 能转向。lamp 灯照多远（像素），点着才亮。
+  // use 碰一下怎样：sit 坐（how：rock 摇、swing 荡、lie 靠）| flip 点着、熄掉 | move 动一阵 | tune 出声 | open 开面板 | rest 躺下歇着 | look 看看
+  // say 轮着说的话，可以是函数 (s, o) => 一句话。
+  const F = (G.FURNITURE = {});
+  G.FURN_TABS = [['home', '家常'], ['play', '好玩的'], ['glow', '灯火花草'], ['rug', '铺的'], ['wall', '墙上'], ['paper', '墙纸'], ['board', '地板']];
+  const add = (tab, on, id, name, w, h, tall, price, cosy, text, more) => { F[id] = Object.assign({ name, tab, on, w, h, tall, price, cosy, text }, more); };
+  const floor = (tab, ...a) => add(tab, 'floor', ...a);
+  const have = (s, it) => s.inv[it] || 0;
+  const FLOWER = { winter: '腊梅', spring: '桃花', summer: '荷花', autumn: '桂花' };      // 大瓷瓶里插什么，跟着季节
+  D.flower = (s) => FLOWER[G.Year.season(s)] || '桂花';
+
+  // 家常
+  floor('home', 'stool', '竹凳', 1, 1, 2, 60, 1, '矮矮一只，坐上去吱一声', { use: 'sit', label: '坐坐', say: ['坐下才觉出，今天走了多少路', '竹凳吱了一声，没散架'] });
+  floor('home', 'ricejar', '米缸', 1, 1, 8, 90, 1, '掀开盖子先闻到米香', { use: 'move', label: '看看米', say: [(s) => (have(s, 'rice') ? `缸里还有 ${have(s, 'rice')} 份米` : '米缸见底了，该找货郎了')] });
+  floor('home', 'vat', '酱缸', 1, 1, 8, 100, 1, '戴着竹斗笠，慢慢晒', { use: 'move', label: '搅搅酱', say: ['搅了三圈，酱香冒上来了', '再晒两天就成了。昨天也是这么说的'] });
+  floor('home', 'teatable', '矮几', 2, 1, 4, 120, 2, '一壶茶，两只杯子', { use: 'move', label: '倒杯茶', say: [(s) => (s.tale.home ? '两只杯子都倒满了' : '给对面那只杯子也倒了一点'), '茶还烫，先捧着暖手'] });
+  floor('home', 'bench', '长条凳', 2, 1, 2, 160, 2, '坐得下两个人，得一起起身', { use: 'sit', label: '坐坐', say: ['坐在这一头，另一头翘了翘', '长凳上还空着一半位子'] });
+  floor('home', 'mill', '石磨', 2, 1, 8, 300, 3, '推起来轰隆隆的', { use: 'move', label: '推磨', say: ['推了一圈，胳膊比磨盘先停', '磨出小半碗豆面'] });
+  floor('home', 'vanity', '妆台', 2, 1, 22, 650, 4, '镜子前头挑一样戴上', { use: 'open', label: '照镜子', open: { panel: 'wear', tab: 'hat' } });
+  floor('home', 'stovelet', '小灶台', 2, 1, 16, 700, 4, '自己屋里也能炖口热的', { use: 'flip', label: '生火', lamp: 46, say: ['咕嘟咕嘟，炖上了', '火压下去了，锅还热着'] });
+  floor('home', 'bookcase', '书架', 2, 1, 30, 800, 4, '看过的故事都收在这儿', { use: 'open', label: '翻旧事', open: { panel: 'stories' } });
+  floor('home', 'screen', '屏风', 3, 1, 24, 1000, 5, '四扇，画着一江春水', { use: 'look', label: '看看', say: ['屏风后头藏得下一个人，也藏得下没叠的衣裳', '画上的船，今天好像往前走了一点'] });
+  floor('home', 'daybed', '竹躺椅', 2, 1, 8, 1500, 5, '躺下歇到开门，谁也不催', { use: 'rest', label: '躺一躺', turn: true, say: ['竹子凉丝丝的，差点睡着', '翻个身，竹椅也跟着翻了个身'] });
+  floor('home', 'couch', '贵妃榻', 3, 1, 12, 4200, 8, '软垫绣着缠枝花', { use: 'sit', how: 'lie', label: '靠一靠', turn: true, say: ['靠上去就不想起来了', '贵妃有没有这么累，不知道'] });
+  floor('home', 'curio', '博古架', 2, 1, 32, 5200, 9, '高高低低，全是小玩意儿', { use: 'look', label: '看看', say: ['挪了挪那只小瓶，还是原来那样好看', '有一格空着，留给下回看中的'] });
+  // 好玩的
+  floor('play', 'rocker', '摇椅', 1, 1, 14, 600, 3, '晃一晃，一天就过去了', { use: 'sit', how: 'rock', label: '摇一摇', turn: true, say: ['摇一下，听见河水响一下', '再摇三下就起来。真的'] });
+  floor('play', 'swing', '秋千', 2, 1, 34, 3600, 7, '屋里荡秋千，脚别踢着灯', { use: 'sit', how: 'swing', label: '荡一荡', say: ['荡到最高，看见了柜子顶上的灰', '脚尖差一点就够着房梁'] });
+  floor('play', 'guqin', '琴桌', 2, 1, 6, 2200, 6, '一张老琴，七根弦', { use: 'tune', label: '弹一段', say: ['弹错一个音，好在没人听见', '弦还颤着，隔壁叫了声好'] });
+  floor('play', 'chess', '棋桌', 1, 1, 6, 1800, 5, '黑子先走，自己跟自己下', { use: 'move', label: '下一子', say: ['黑子落在角上', '白子不肯让', '黑子围了半边', '白子钻了出去', '数了数，和棋。跟自己下总是和棋'] });
+  floor('play', 'loom', '织机', 2, 1, 24, 2600, 6, '咔嗒咔嗒，布就长了', { use: 'move', label: '织几梭', say: ['咔嗒咔嗒，布长了一寸', '线断了一根，接上，看不出来', '又长了一寸，该换蓝线了'] });
+  floor('play', 'cattree', '猫爬架', 1, 1, 30, 900, 4, '三层，最高那层归猫', { use: 'look', label: '看看', say: [(s) => (s.cat.home ? '最高那层一圈猫毛，它常来' : '先占个位子，猫总会来的')] });
+  floor('play', 'cage', '鸟笼', 1, 1, 26, 420, 2, '里头一只黄雀，爱学人说话', { use: 'tune', label: '逗逗鸟', say: ['它叫了两声，像在说客官里面请', '吹声口哨，它歪着头想了想'] });
+  floor('play', 'tank', '鱼缸', 2, 1, 14, 1200, 5, '大集上捞的金鱼住这儿', { use: 'move', label: '喂喂鱼', say: [(s) => (Object.keys(s.bazaar.fish).length ? '撒一把食，全挤过来了' : '缸里是两条小河鱼。大集上能捞金鱼'), '有一条只看，不吃'] });
+  floor('play', 'globe', '浑天仪', 2, 1, 20, 7500, 10, '拨一下，满天星跟着转', { use: 'move', label: '拨一拨', say: [(s) => { const n = nextFest(s); return n ? `拨到了：再过 ${n.left} 天是${n.name}` : '铜环转了一圈，停在今天'; }] });
+  // 灯火花草
+  floor('glow', 'orchid', '兰花', 1, 1, 12, 150, 2, '不声不响开了三朵', { use: 'look', label: '浇点水', say: ['浇了一点水，不敢多', '凑近了才闻得到'] });
+  floor('glow', 'brazier', '火盆', 1, 1, 4, 240, 2, '红红一盆炭，围着就暖', { use: 'flip', label: '拨拨炭', lamp: 54, say: ['炭红起来了，埋个红薯正好', '拿灰盖上，明天接着用'] });
+  floor('glow', 'bamboo_pot', '一盆竹子', 1, 1, 26, 260, 2, '摆在窗下，影子好看', { use: 'look', label: '看看', say: ['风一过沙沙响，像外头在下雨', '又冒了一根笋，舍不得吃'] });
+  floor('glow', 'bonsai', '松盆景', 1, 1, 14, 380, 3, '一棵小松树，比你还老', { use: 'look', label: '剪一剪', say: ['剪了一根枝，又觉得不该剪', '歪得正好，不动它了'] });
+  floor('glow', 'censer', '香炉', 1, 1, 14, 1100, 4, '一缕烟，慢慢往上走', { use: 'flip', label: '点炷香', say: ['松香味，屋里一下子静了', '香灭了，味道还在'] });
+  floor('glow', 'lantern', '宫灯', 1, 1, 24, 1600, 5, '六面都画着花，暖黄的光', { use: 'flip', label: '点灯', lamp: 64, say: ['灯一亮，墙上开了六朵花', '熄了灯，先不睡'] });
+  floor('glow', 'vase', '大瓷瓶', 1, 1, 26, 2800, 6, '插什么花，跟着季节换', { use: 'look', label: '看看花', say: [(s) => `插的是${D.flower(s)}，开得正好`, '青花瓶，半人高，走过去都轻着脚'] });
+  floor('glow', 'runlamp', '走马灯', 1, 1, 26, 3000, 7, '点着了，马自己会跑', { use: 'flip', label: '点灯', lamp: 70, say: ['马跑起来了，一圈又一圈', '灯熄了，马停在半路'] });
+  floor('glow', 'pond', '假山鱼池', 2, 2, 16, 9000, 12, '水从石头缝里流下来', { use: 'move', label: '喂喂鱼', say: ['鲤鱼一翻身，溅了一袖子水', '水声不大，正好打瞌睡'] });
+  // 铺的
+  add('rug', 'rug', 'mat', '草席', 2, 2, 0, 80, 1, '自家稻草编的，还有点扎');
+  add('rug', 'rug', 'bluerug', '蓝印花毯', 3, 2, 0, 900, 4, '蓝底白花，踩上去软');
+  add('rug', 'rug', 'peonyrug', '牡丹大毯', 4, 3, 0, 4800, 9, '一大朵牡丹，铺开半间屋');
+  // 墙上
+  const wall = (...a) => add('wall', 'wall', ...a);
+  wall('chili', '辣椒串', 1, 1, 22, 60, 1, '晒得通红，看着就暖', { use: 'look', label: '看看', say: ['干透了，一碰哗啦响', '少了两只，不知道下了哪锅汤'] });
+  wall('hat', '斗笠', 1, 1, 22, 70, 1, '下雨天戴过，晾着', { use: 'look', label: '看看', say: ['戴上照了照，又挂回去', '边上还沾着一片柳叶'] });
+  wall('nianhua', '年画', 1, 1, 22, 100, 1, '胖娃娃抱着大鲤鱼', { use: 'look', label: '看看', say: ['胖娃娃年年都这么笑', '那条鲤鱼少说也有八斤'] });
+  wall('fan', '大折扇', 2, 1, 22, 300, 3, '打开来，是一江秋水', { use: 'look', label: '看看', say: ['扇面上一江水，一点帆', '太大了，扇不动，只好挂着'] });
+  wall('scroll', '字画', 1, 1, 26, 480, 3, '笔是好笔，字也还行', { use: 'look', label: '看看', say: ['上头写着：山月小，人火大', '落款的印章，盖倒了'] });
+  wall('tapestry', '挂毯', 2, 1, 26, 1900, 6, '西边来的，骆驼走在月亮下', { use: 'look', label: '看看', say: ['摸着厚墩墩的，挡风', '数了数，一共三峰骆驼'] });
+  // 墙纸、地板：买一回，随时换
+  const paper = (id, name, price, cosy, text) => add('paper', 'paper', id, name, 0, 0, 0, price, cosy, text);
+  paper('w_bamboo', '竹青', 300, 2, '淡淡的绿，画着几竿竹');
+  paper('w_peach', '桃花', 900, 3, '粉粉的一墙，春天不走');
+  paper('w_cloud', '天青云纹', 2000, 5, '像在云里头过日子');
+  paper('w_lotus', '荷塘', 3800, 6, '一池荷叶，藏着两只鹭');
+  paper('w_gold', '洒金', 6500, 8, '灯一照，满墙都在闪');
+  const board = (id, name, price, cosy, text) => add('board', 'board', id, name, 0, 0, 0, price, cosy, text);
+  board('f_ship', '旧船板', 260, 2, '在水上走过三十年');
+  board('f_brick', '青砖', 700, 3, '夏天光脚踩，凉到心里');
+  board('f_mat', '竹席地', 1500, 4, '一格一格，编得密密的');
+  board('f_tile', '花砖', 3200, 6, '四块拼一朵花');
+  board('f_lacquer', '红漆木', 6000, 8, '亮得照得见灯');
+  // 只送不卖
+  floor('home', 'term_screen', '节气屏风', 3, 1, 24, 0, 10, '二十四格，一格一个节气', { use: 'look', label: '看看', say: [(s) => (G.Year.term(s) ? `画到${G.Year.term(s)}这一格，正是今天` : '二十四格，一格是半个月'), '一年的日子，折起来就这么宽'] });
+  floor('glow', 'firefly_jar', '萤火瓶', 1, 1, 8, 0, 6, '一闪一闪，夏天在里头', { use: 'move', label: '看看', lamp: 40, say: ['晃一晃，亮了一下，又亮了一下', '瓶口没封，它们自己不走'] });
+  floor('play', 'snowman', '小雪人', 1, 1, 10, 0, 5, '进了屋也不化，问它也不说', { use: 'look', label: '碰碰它', say: ['胡萝卜鼻子凉凉的', '它好像比昨天胖了一点'] });
+  floor('play', 'ship_model', '小灯号船模', 1, 1, 14, 0, 8, '船头那盏灯真的会亮', { use: 'flip', label: '点船灯', lamp: 34, say: ['船头亮了一豆大的光', '靠岸了，熄灯'] });
+  floor('home', 'wine_jar', '一坛酒', 1, 1, 8, 0, 5, '泥封还没开，等人齐', { use: 'look', label: '闻闻', say: ['隔着泥封也闻得到一点', '红纸上写着日子，还早'] });
+  wall('kid_drawing', '豆包的画', 1, 1, 22, 0, 6, '有姐姐，有鱼，猫最大', { use: 'look', label: '看看', say: ['画上写着：姐姐，鱼，猫。猫最大', '太阳画了两个，说是一个不够暖'] });
+  wall('couplet', '春联', 2, 1, 26, 0, 6, '墨是自己磨的', { use: 'look', label: '看看', say: ['墨早干了，看着还像刚写的', '福字贴倒了，是故意的'] });
+  wall('village_photo', '全村合影', 2, 1, 22, 0, 12, '一个不少，都在上头', { use: 'look', label: '看看', say: ['全村都在，有一个在眨眼', '第二排那个，踮着脚'] });
+  wall('old_kite', '旧风筝', 2, 1, 24, 0, 6, '线断过，自己又回来了', { use: 'look', label: '看看', say: ['尾巴短了一截，还认得回家的路', '竹骨上刻着一个小小的名字'] });
+  wall('sea_chart', '海图', 2, 1, 22, 0, 8, '去过的地方，都点了一盏灯', { use: 'look', label: '看看', say: ['空白的那一角，还没去过', '手指头划过去，三天的水路'] });
+
+  /** 凑成一套，多出来的温馨度。 */
+  G.FURN_SETS = [
+    { id: 'kitchen', name: '灶前灶后', ids: ['ricejar', 'vat', 'stovelet', 'chili'], cosy: 3 },
+    { id: 'dress', name: '梳妆打扮', ids: ['vanity', 'screen', 'censer'], cosy: 4 },
+    { id: 'light', name: '满屋灯火', ids: ['brazier', 'lantern', 'runlamp'], cosy: 4 },
+    { id: 'rest', name: '怎么歇都行', ids: ['rocker', 'swing', 'daybed', 'couch'], cosy: 5 },
+    { id: 'garden', name: '院子搬进屋', ids: ['orchid', 'bamboo_pot', 'bonsai', 'pond'], cosy: 6 },
+    { id: 'scholar', name: '琴棋书画', ids: ['guqin', 'chess', 'bookcase', 'scroll'], cosy: 6 },
+  ];
+  D.setOf = (id) => G.FURN_SETS.find((q) => q.ids.includes(id)) || null;
+
+  /** 下一个节还有几天：{ name, left }；今天就是，或者故事还没开始，返回 null。 */
+  function nextFest(s) {
+    for (let k = 1; k <= G.Year.DAYS; k++) { const f = G.Year.fest(s, s.day + k); if (f) return { name: G.FESTS[f.id].name, left: k }; }
+    return null;
+  }
+
+  // ---------- 第几天起 ----------
+
+  /** 还不能扩建、不能买家具：返回一句话；能了返回空串。哪天放开记在 gates.js，早先的存档不拦。 */
+  D.wait = (s) => {
+    const n = G.Gate.day('cottage') - (G.Year.nth(s) || s.day);
+    return !G.Gate.why(s, 'cottage') ? '' : n > 1 ? `再过 ${n} 天，木匠忙完就能上门` : '明天木匠就能上门了';
+  };
+
+  // ---------- 手里几件 ----------
+
+  const owned = (s, id) => Math.max(0, Math.floor(+s.home.own[id]) || 0);
+  /** 摆着几件（墙纸、地板：用着就是 1）。 */
+  D.placed = (s, id) => (s.home.wall === id || s.home.floor === id ? 1 : s.home.put.reduce((n, q) => n + (q.id === id ? 1 : 0), 0));
+  /** 手里还有几件没摆。 */
+  D.left = (s, id) => Math.max(0, owned(s, id) - D.placed(s, id));
+  D.owns = (s, id) => owned(s, id) > 0;
+  /** 一共摆着几件（墙纸、地板不算）。 */
+  D.count = (s) => s.home.put.length;
+  /** 这样东西摆出来了没有。 */
+  D.has = (s, id) => D.placed(s, id) > 0;
+  /** 手里没摆的，按家具册的次序。 */
+  D.bag = (s) => Object.keys(F).filter((id) => D.left(s, id) > 0);
+  /** 屋里能布置了没有：能买家具了，或者手里有别人送的。 */
+  D.ready = (s) => !D.wait(s) || D.count(s) > 0 || D.bag(s).length > 0;
+  /**
+   * 家具册的一页，便宜的在前：[{ id, price 0 是送的, left 手里几件, placed 摆着几件（墙纸、地板：用着是 1）, short 还差多少金币, wait 还没到能买的日子 }]。
+   * tab 见 G.FURN_TABS，'mine' 是手里没摆的。送的到了手才列出来。墙纸、地板的头一格 id 是空串：原来那样。
+   */
+  D.shelf = (s, tab) => {
+    const mine = tab === 'mine', wait = !mine && !!D.wait(s);
+    const row = (id) => {
+      const price = F[id].price, paid = !F[id].w && D.owns(s, id);      // 墙纸、地板买一回就够
+      return { id, price: paid ? 0 : price, left: D.left(s, id), placed: D.placed(s, id), short: mine || paid ? 0 : Math.max(0, price - s.coins), wait: wait && !paid };
+    };
+    const ids = mine ? D.bag(s).filter((id) => F[id].w) : Object.keys(F).filter((id) => F[id].tab === tab && (F[id].price || D.owns(s, id))).sort((a, b) => F[a].price - F[b].price);
+    const plain = tab === 'paper' ? s.home.wall : tab === 'board' ? s.home.floor : null;
+    return (plain === null ? [] : [{ id: '', price: 0, left: 0, placed: plain ? 0 : 1, short: 0, wait: false }]).concat(ids.map(row));
+  };
+
   /** 送一件家具。 */
   D.give = (s, id, n) => {
     const k = n || 1;
     s.home.own[id] = (s.home.own[id] || 0) + k;
     G.bus.emit('decor:got', { id, n: k });
   };
-  /** 翻到第二天早上：只改数据。 */
-  D.morning = (s) => {};
-  /** 屋里有多温馨。 */
-  D.cosy = (s) => 0;
+  /** 买一件，放进手里。买不了返回 false。 */
+  D.buy = (s, id) => {
+    const f = F[id];
+    if (!f || !f.price || D.wait(s) || s.coins < f.price || (!f.w && D.owns(s, id))) return false;      // 墙纸、地板买一回就够
+    s.coins -= f.price;
+    s.home.own[id] = owned(s, id) + 1;
+    s.daily.decor.bought[id] = (s.daily.decor.bought[id] || 0) + 1;
+    G.bus.emit('decor:buy', { id, cost: f.price });
+    return true;
+  };
+  /** 今天买的，原价退。得先收回手里。 */
+  D.canRefund = (s, id) => !!s.daily.decor.bought[id] && D.left(s, id) > 0;
+  D.refund = (s, id) => {
+    if (!D.canRefund(s, id)) return false;
+    s.daily.decor.bought[id]--;
+    s.home.own[id] = owned(s, id) - 1;
+    G.addCoins(s, F[id].price, false);
+    G.bus.emit('decor:refund', { id, cost: F[id].price });
+    return true;
+  };
+
+  // ---------- 摆得下摆不下 ----------
+
+  const NAMES = {
+    bed: '床', trophy: '大鱼匾', calendar: '年历', window: '窗户', medals: '牌匾', lots: '签筒', table: '小桌', basket: '猫窝', plant: '盆栽',
+    shelf: '鱼册', heater: '暖炉', hopes: '心愿灯', palace: '宫灯', door: '门', seaview: '落地窗', wardrobe: '衣橱',
+  };
+  /** 一直得空着的格子：门里头那格、床边那格（早上从这儿起来）。 */
+  const keep = (h) => [{ x: 4, y: h - 2, why: '门口得留着' }, { x: 3, y: 3, why: '床边得留着' }];
+  const meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+  /**
+   * 屋里的格子图。grid 里 1 是走不了的：墙、原来就有的、摆上去的。skip 是正拿在手里的那件（put 里第几个）。
+   * 后来才添的那几样（小馆升级的、别人送的，挡路的）让着家具：地方被占了，或者一摆就堵了路，就先不摆。
+   */
+  function plan(s, skip) {
+    const [w, h] = G.Home.size(s), grid = new Uint8Array(w * h);
+    for (let x = 0; x < w; x++) { grid[x] = grid[w + x] = 1; if (x !== 4) grid[(h - 1) * w + x] = 1; }
+    for (let y = 0; y < h; y++) grid[y * w] = grid[y * w + w - 1] = 1;
+    const cover = (o, v) => { for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) grid[y * w + x] = v; };
+    const things = [], later = [], items = [];
+    for (const t of G.Home.layout(s)) ((t.lv > 1 || t.when) && t.solid !== false ? later : things).push(t);
+    for (const t of things) if (t.solid !== false) cover(t, 1);
+    s.home.put.forEach((q, i) => {
+      const f = F[q.id];
+      if (i === skip || !f) return;
+      const o = { i, id: q.id, on: f.on, x: q.x, y: q.y, w: f.w, h: f.h };
+      items.push(o);
+      if (f.on === 'floor') cover(o, 1);
+    });
+    const p = { w, h, grid, things, items };
+    for (const t of later) {
+      if (!clear(p, t)) continue;
+      cover(t, 1);
+      things.push(t);
+      if (stuck(p)) { things.pop(); cover(t, 0); }
+    }
+    return p;
+  }
+  D.plan = plan;
+  /** 这几格都空着吗。 */
+  function clear(p, o) {
+    for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) if (p.grid[y * p.w + x]) return false;
+    return true;
+  }
+  /** 从门口走一遍：有哪样走不到了，返回它的名字；都走得到是空串。 */
+  function stuck(p) {
+    const { w, h, grid } = p, seen = new Uint8Array(w * h), start = (h - 2) * w + 4, q = [start];
+    if (grid[start]) return NAMES.door;
+    seen[start] = 1;
+    for (let k = 0; k < q.length; k++) for (const d of [1, -1, w, -w]) { const n = q[k] + d; if (n >= 0 && n < grid.length && !grid[n] && !seen[n]) { seen[n] = 1; q.push(n); } }
+    if (!seen[3 * w + 3]) return NAMES.bed;
+    const bad = p.things.find((t) => t.act && t.stands && !t.stands.some((a) => seen[a.y * w + a.x]));
+    return bad ? NAMES[bad.act] || '那边' : '';
+  }
+
+  /** 照着格子图说：这儿摆不下的原因，摆得下是空串。 */
+  function judge(p, id, x, y) {
+    const f = F[id];
+    if (!f || !f.w) return '这件不是摆的';
+    if (!Number.isInteger(x) || !Number.isInteger(y)) return '没对准格子';
+    const o = { x, y, w: f.w, h: f.h };
+    if (f.on === 'wall') {
+      if (y !== 1) return '这件要挂在后墙上';
+      if (x < 1 || x + f.w > p.w - 1) return '出了屋子';
+      const wide = { x, y: 0, w: f.w, h: 2 };
+      if (p.things.some((t) => t.y < 2 && t.act !== 'hopes' && meet(t, wide)) || p.items.some((t) => t.on === 'wall' && meet(t, o))) return '墙上这儿挂着东西了';
+      return '';
+    }
+    if (x < 1 || y < 2 || x + f.w > p.w - 1 || y + f.h > p.h - 1) return y < 2 ? '这件要摆在地上' : '出了屋子';
+    if (f.on === 'rug') return p.items.some((t) => t.on === 'rug' && meet(t, o)) ? '这儿铺着毯子了' : '';
+    if (!clear(p, o)) return '这儿有东西了';
+    const k = keep(p.h).find((t) => meet(o, { x: t.x, y: t.y, w: 1, h: 1 }));
+    if (k) return k.why;
+    const cells = [];
+    for (let j = y; j < y + f.h; j++) for (let i = x; i < x + f.w; i++) { cells.push(j * p.w + i); p.grid[j * p.w + i] = 1; }
+    const lost = stuck(p);
+    for (const c of cells) p.grid[c] = 0;
+    return lost ? `这么摆，就走不到${lost}了` : '';
+  }
+  /** 这件摆在 (x, y) 行不行：不行返回一句话，行是空串。skip：正拿着的那件（put 里第几个）。 */
+  D.why = (s, id, x, y, skip) => judge(plan(s, skip), id, x, y);
+  /** 每一格行不行，给布置界面画格子：[{ x, y }]，都是摆得下的左上角。 */
+  D.spots = (s, id, skip) => {
+    const p = plan(s, skip), out = [], f = F[id];
+    if (!f || !f.w) return out;
+    const y0 = f.on === 'wall' ? 1 : 2, y1 = f.on === 'wall' ? 1 : p.h - 2;
+    for (let y = y0; y <= y1; y++) for (let x = 1; x < p.w - 1; x++) if (!judge(p, id, x, y)) out.push({ x, y });
+    return out;
+  };
+  /** 离 near（默认屋子正中）最近的空地方；没有返回 null。 */
+  D.spot = (s, id, near) => {
+    const [w, h] = G.Home.size(s), f = F[id], at = near || { x: w / 2, y: h / 2 };
+    let best = null, bestD = Infinity;
+    for (const q of D.spots(s, id)) { const d = G.dist(q.x + f.w / 2, q.y + f.h / 2, at.x, at.y); if (d < bestD) { bestD = d; best = q; } }
+    return best;
+  };
+
+  // ---------- 摆、挪、转、收 ----------
+
+  /** 屋里变了样：温馨度到了新的一档、凑齐了一套，说一声。before 是变之前凑齐的套数。 */
+  function changed(s, before) {
+    for (const q of D.sets(s)) if (q.full && !before.includes(q.id)) G.bus.emit('decor:set', { id: q.id, name: q.name, cosy: q.cosy });
+    const t = D.tier(s);
+    if (t > s.home.top) { s.home.top = t; G.bus.emit('decor:tier', { tier: t, need: D.TIERS[t - 1].need, text: D.TIERS[t - 1].text }); }
+  }
+  const full = (s) => D.sets(s).filter((q) => q.full).map((q) => q.id);
+
+  /** 从手里摆出去。摆不下、手里没有，返回 false。 */
+  D.put = (s, id, x, y, r) => {
+    if (D.left(s, id) < 1 || D.why(s, id, x, y)) return false;
+    const before = full(s), q = { id, x, y };
+    if (r && F[id].turn) q.r = 1;
+    s.home.put.push(q);
+    G.bus.emit('decor:put', { id, x, y, n: D.count(s) });
+    changed(s, before);
+    return true;
+  };
+  D.move = (s, i, x, y) => {
+    const q = s.home.put[i];
+    if (!q || D.why(s, q.id, x, y, i)) return false;
+    q.x = x; q.y = y;
+    G.bus.emit('decor:move', { id: q.id, x, y });
+    return true;
+  };
+  /** 转个向：左右对调。 */
+  D.turn = (s, i) => {
+    const q = s.home.put[i];
+    if (!q || !F[q.id].turn) return false;
+    if (q.r) delete q.r; else q.r = 1;
+    G.bus.emit('decor:move', { id: q.id, x: q.x, y: q.y });
+    return true;
+  };
+  /** 收回手里。 */
+  D.take = (s, i) => {
+    const q = s.home.put[i];
+    if (!q) return false;
+    s.home.put.splice(i, 1);
+    G.bus.emit('decor:take', { id: q.id, n: D.count(s) });
+    return true;
+  };
+  /** 换墙纸、换地板。空串是原来那样。 */
+  D.paint = (s, on, id) => {
+    const slot = on === 'paper' ? 'wall' : 'floor';
+    if (id && (!F[id] || F[id].on !== on || !D.owns(s, id))) return false;
+    const before = full(s);
+    s.home[slot] = id || '';
+    G.bus.emit('decor:paint', { id: id || '', on });
+    changed(s, before);
+    return true;
+  };
+
+  /** 读档时理一遍：不认识的、摆在墙里的、叠在一起的、堵了路的，收回手里。 */
+  D.clean = (s) => {
+    const m = s.home, own = {};
+    for (const [id, n] of Object.entries(m.own && typeof m.own === 'object' ? m.own : {})) if (Math.floor(+n) > 0) own[id] = Math.floor(+n);
+    const list = Array.isArray(m.put) ? m.put : [];
+    m.own = own; m.put = [];
+    for (const q of list) {
+      if (!q || typeof q !== 'object' || !F[q.id] || D.why(s, q.id, q.x, q.y)) continue;
+      const k = { id: q.id, x: q.x, y: q.y };
+      if (q.r && F[q.id].turn) k.r = 1;
+      if (q.off && F[q.id].use === 'flip') k.off = 1;
+      m.put.push(k);
+      own[k.id] = Math.max(own[k.id] || 0, D.placed(s, k.id));
+    }
+    if (!(F[m.wall] && F[m.wall].on === 'paper' && own[m.wall])) m.wall = '';
+    if (!(F[m.floor] && F[m.floor].on === 'board' && own[m.floor])) m.floor = '';
+    m.top = G.clamp(Math.floor(+m.top) || 0, 0, D.TIERS.length);
+  };
+
+  // ---------- 温馨度 ----------
+
+  /** 每一档的好处。 */
+  D.TIERS = [
+    { need: 10, text: '睡得足，管到下午两点' },
+    { need: 25, text: '每三天早上有人来串门，留点东西' },
+    { need: 45, text: '睡得足，走路快三成' },
+    { need: 70, text: '每五天早上多一支签' },
+    { need: 100, text: '客人的小费多半成' },
+  ];
+  /** 各套凑了几件：[{ id, name, ids, cosy, n, full }]。 */
+  D.sets = (s) => G.FURN_SETS.map((q) => { const n = q.ids.filter((id) => D.has(s, id)).length; return Object.assign({}, q, { n, full: n === q.ids.length }); });
+  /** 屋里有多温馨：一样摆两件，第二件算一半，再多就不算了。 */
+  D.cosy = (s) => {
+    const n = {};
+    let sum = 0;
+    for (const { id } of s.home.put) {
+      const f = F[id];
+      if (!f) continue;
+      n[id] = (n[id] || 0) + 1;
+      sum += n[id] === 1 ? f.cosy : n[id] === 2 ? Math.floor(f.cosy / 2) : 0;
+    }
+    for (const id of [s.home.wall, s.home.floor]) if (F[id]) sum += F[id].cosy;
+    for (const q of G.FURN_SETS) if (q.ids.every((id) => n[id])) sum += q.cosy;
+    return sum;
+  };
+  /** 到了第几档（0–5）。 */
+  D.tier = (s) => { const c = D.cosy(s); return D.TIERS.filter((t) => c >= t.need).length; };
+  /** 下一档：{ need, left 还差多少, text }；到头了返回 null。 */
+  D.next = (s) => { const c = D.cosy(s), t = D.TIERS.find((q) => c < q.need); return t ? { need: t.need, left: t.need - c, text: t.text } : null; };
+  const at = (s, n) => D.tier(s) >= n;
+
+  /** 睡得足：走路快几成、管到几点。 */
+  D.rest = (s) => {
+    const base = G.Home.REST, n = D.tier(s);
+    return n < 1 ? base : { boost: n >= 3 ? 1.3 : base.boost, until: 14 };
+  };
+  /** 睡得足的那句话，给早上的飘字和睡觉面板用。 */
+  D.restText = (s) => { const r = D.rest(s); return `${r.until > 12 ? '下午两点' : '中午'}前走路快${r.boost > 1.25 ? '三' : '两'}成`; };
+  D.TIP = 0.05;                        // 满 100：小费多半成，至少多 1 金币
+  D.tip = (s, tip) => (tip > 0 && at(s, 5) ? tip + Math.max(1, Math.round(tip * D.TIP)) : tip);
+
+  // ---------- 早上：来串门的、多一支签 ----------
+
+  const CALL = 3, LOT = 5;             // 每三天、每五天
+  // need：来过店里几回才算熟。gift：带什么、几份。鱼篓装不下的时候，换成 other，说 swap。
+  const FOLK = [
+    { id: 'father', name: () => G.Story.FATHER, seed: 131, gift: ['shrimp', 4], bye: '后河刚捞的虾，还在蹦', other: ['veg', 4], swap: '你那鱼篓满得，虾都挤不进去。给把青菜' },
+    { id: 'xiaoman', name: () => '行商小满', seed: 524, need: 1, gift: ['spice', 5], bye: '多带了一包香料，压得肩膀疼' },
+    { id: 'yunjie', name: () => '食客云姐', seed: 879, need: 1, gift: ['veg', 6], bye: '集上的菜水灵，顺手多买了一把' },
+  ];
+  // 看见屋里的家具说一句
+  const REMARK = {
+    rocker: '这摇椅借我摇三下，就三下', swing: '这么大个人了，屋里还架秋千。让我试试', tank: '你家的鱼，比我还胖', guqin: '弹一段？算了，刚吃饱',
+    chess: '这盘棋，黑子快输了', bookcase: '这么多书，都看过？', screen: '屏风后头……没藏人吧？', loom: '这布结实，做围裙正好', cage: '它刚才是不是叫我名字了？',
+    pond: '屋里还有座山。你真行', runlamp: '这马跑一早上了，不累吗？', vase: '我把手背着，你放心', couch: '坐一下行吗？躺一下行吗？',
+    globe: '这个圈套圈的，能算哪天下雨不？', stovelet: '在屋里也开火？那我中午再来', daybed: '你忙你的，我躺一会儿', brazier: '火盆里是不是埋了红薯？',
+    cattree: '这架子我爬得上去吗？', wine_jar: '这坛酒，什么时候开？', kid_drawing: '画得真好。猫是不是画大了？', village_photo: '哎，我在这儿！眼睛闭上了', snowman: '屋里这么暖，它怎么不化？',
+    curio: '哪件最贵？我离它远点', orchid: '花开了，也不喊我来看', mill: '磨豆子叫我，我力气大', teatable: '有茶？那我不客气了',
+  };
+  const PLAIN = ['你这屋子，越来越像个家了', '路过，看见灯亮着就进来了', '鞋上有泥，我就站这儿', '屋里真暖和，我都不想走了'];
+
+  /** 来的是谁、说什么、带了什么。同一天怎么读档都是同一位。 */
+  D.caller = (s) => {
+    const k = s.daily.decor.call;
+    if (!k) return null;
+    const one = k[0] === 'r' ? s.residents.find((r) => 'r' + r.id === k) : null, f = FOLK.find((q) => q.id === k);
+    const seen = s.home.put.map((q) => q.id).filter((id) => REMARK[id]), pick = Math.floor(G.hash2(s.day, 91) * 997);
+    const near = seen.length ? seen[pick % seen.length] : '';
+    if (one) return { id: k, name: one.name, look: one.look, gift: ['wood', 8], near, lines: [near ? REMARK[near] : PLAIN[pick % PLAIN.length], '劈柴多出来的，放门口了'] };
+    if (!f) return null;
+    const gave = s.daily.decor.gave, swap = f.other && (gave ? gave === f.other[0] : G.fishCount(s) + f.gift[1] > G.fishCap(s));
+    return { id: k, name: f.name(), seed: f.seed, gift: swap ? f.other : f.gift, near, lines: [near ? REMARK[near] : PLAIN[pick % PLAIN.length], swap ? f.swap : f.bye] };
+  };
+  /** 翻到第二天早上：只改数据，记下今早谁来。东西等醒来那一刻再给。 */
+  D.morning = (s) => {
+    if (!at(s, 2) || s.day % CALL !== 1 || s.daily.decor.call) return;
+    const pool = FOLK.filter((q) => (s.regulars[q.name()] || 0) >= (q.need || 0)).map((q) => q.id).concat(s.residents.slice(0, 4).map((r) => 'r' + r.id));
+    s.daily.decor.call = pool[Math.floor(G.hash2(s.day, 37) * pool.length) % pool.length];
+  };
+  /** 醒来那一刻：串门的把东西放下，够 70 的早上多一支签。一天只给一回，读档再醒也不重来。 */
+  D.wake = (s) => {
+    const d = s.daily.decor, c = D.caller(s);
+    if (c && !d.gave) {
+      const [it, n] = c.gift;
+      d.gave = it;
+      if (it === 'wood') s.wood += n; else s.inv[it] = (s.inv[it] || 0) + n;
+      G.bus.emit('decor:call', { id: c.id, name: c.name, item: it, n, text: c.lines[0] });
+    }
+    if (at(s, 4) && s.day % LOT === 0 && !d.lot) { d.lot = true; G.Cards.add(s, 1, '屋里住得舒坦'); }
+  };
+
+  // ---------- 碰一下 ----------
+
+  /** 第 n 回碰它（从 0 数）说哪句；没话是空串。 */
+  D.line = (s, id, n) => {
+    const say = F[id] && F[id].say;
+    if (!say) return '';
+    const v = say[n % say.length];
+    return typeof v === 'function' ? v(s) : v;
+  };
+  /** 点着、熄掉。返回现在亮不亮。 */
+  D.flip = (s, i) => {
+    const q = s.home.put[i];
+    if (!q) return false;
+    if (q.off) delete q.off; else q.off = 1;
+    return !q.off;
+  };
+  /** 亮着没有：能点能熄的看开关，别的一直亮。 */
+  D.lit = (q) => !q.off;
 })(globalThis.G = globalThis.G || {});

@@ -34,6 +34,7 @@
     event: { id: '', st: '', n: 0, step: 0, foe: 0 },      // 今天的新鲜事：哪一件，'' 还没开始 | on 做着 | done | late，做了几个、第几步、对头做了几个，见 days.js
     cats: {},                // 今天和猫做过什么：哪只 -> { pet, fed, play }，还有 lot、oops、came，见 cats.js
     sold: {},                // 今天每道菜卖了几份：卖多了会吃腻，见 restaurant.js
+    decor: { bought: {}, call: '', gave: '', lot: false },      // 今天买的家具 -> 几件（当天能退）；今早谁来串门、东西放下没有、多给的那支签给了没有，见 decor.js
     bazaar: { sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 bazaar.js
   });
 
@@ -63,7 +64,7 @@
     terms: {},            // 二十四节气食单：菜 -> 第几天头一回做出来，见 terms.js
     taught: {},           // 教会了厨师的菜，见 craft.js
     gate: { free: 0 },    // 自动的东西按日子放开；free 是早先的存档，一律不拦，见 gates.js
-    home: { own: {}, put: [], wall: '', floor: '' },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y }、墙纸、地板，见 decor.js
+    home: { own: {}, put: [], wall: '', floor: '', top: 0 },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y }、墙纸、地板、温馨度到过第几档，见 decor.js
     wear: { own: {}, hat: '', seen: 0 },      // 头饰：有哪几样、戴着哪一样（衣裳在 bazaar 里）；seen 开过衣橱没有，见 wear.js
     days: { seen: {}, pick: {}, bag: [] },      // 新鲜事：哪件 -> 1 做成了 | 2 没赶上，选过的话，委托的洗牌袋，见 days.js
     lastCard: '',         // 昨天选的签，今天不再摆
@@ -78,7 +79,7 @@
     buildings: {
       restaurant: 1, stove: 1, workshop: 0, house1: 0, house2: 0, house3: 0, house4: 0, garden: 0, storage: 0, pier: 0,
       traps: 0, wheel: 0, net: 0, line: 0, road: 0, lumber: 0, quarry: 0, inn: 0, bazaar: 0, dock: 0,
-      yard: 0, storage2: 0, storage3: 0,
+      yard: 0, storage2: 0, storage3: 0, cottage: 1,
     },
     sites: [],            // 正在盖的几处：{ id, toLevel, hoursLeft, hoursTotal }，见 building.js
     residents: [],        // { id, name, look, house, job }
@@ -248,6 +249,7 @@
     data.perk = '';
     rename(data);
     G.Flavor.clean(data);
+    G.Decor.clean(data);
     return data;
   };
   /** 2.0 以前一次只盖一处，记在 construction 里：搬成 sites 里的一条，工期照旧。坏的就不要了。 */

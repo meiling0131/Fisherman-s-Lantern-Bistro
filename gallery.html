@@ -137,6 +137,9 @@
   if ((row = section('room', '小屋里面')) && G.Room) {
     for (const [cap, c] of G.Room.gallery()) show(row, c, 3, 'cell-room', cap);
   }
+  if ((row = section('decor', '小屋的家具')) && G.DecorArt) {
+    for (const [cap, c] of G.DecorArt.gallery()) show(row, c, 3, 'cell-room', cap);
+  }
   if ((row = section('objects', '物体')) && G.Objects && G.Objects.gallery) {
     for (const [cap, c, cls] of G.Objects.gallery()) show(row, c, 3, cls || '', cap);
   }

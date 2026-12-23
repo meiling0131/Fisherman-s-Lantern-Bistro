@@ -8,7 +8,8 @@
   const DAYS = {
     traps: [2, 4, 8, 12], waiter: [4, 9, 15], laborer: [5, 11, 17], fisher: [6, 12, 18], chef: [10],
     wheel: [7], line: [8, 11, 14, 18, 22], net: [12], lumber: [13], quarry: [13],
-    cottage: [5], wardrobe: [4],
+    cottage: [5, 5, 5, 5, 5],      // 小屋从 1 级起，扩到哪一级都是同一天放开
+    wardrobe: [4],
   };
   // 到了那天村里有什么事（见 days.js），说出来有个盼头
   const EVE = {
