@@ -343,6 +343,33 @@ test('委托：一年四季、老少存档，哪天都凑得出两张以上合�
   }
 });
 
+// ---------- 照着开门的钟点 ----------
+
+test('招呼客人的：午市 11–14 点、晚市 17–22 点，客人一个钟头十来位；数目够比一阵，又不用一晚上都绷着', () => {
+  const all = [];
+  for (const max of [false, true]) { world(31, { max }); for (const e of E.concat(J)) for (const t of steps(e)) if (t.kind === 'serve') all.push({ e, at: `${e.id}（${max ? '满级' : '一级'}）`, t: { meal: t.meal, goal: t.goal, foe: t.rival && t.rival.pace }, tip: t.tip }); }
+  assert.ok(all.length >= 8);
+  for (const { e, at, t } of all) {
+    assert.ok(t.goal >= 12, `${at}：${t.goal} 位，半个钟头就到了`);
+    assert.ok(t.goal <= (t.meal === 'lunch' ? 30 : 50), `${at}：${t.goal} 位，人少的日子凑不齐`);
+    if (t.meal === 'dinner') assert.ok(e.at <= 14, `${at}：${e.at} 点才来找人，17 点一开门就没空说话了`);
+    if (t.foe) { const h = t.goal / t.foe; assert.ok(h >= 3.4 && h <= 4.2, `${at}：对头 ${h.toFixed(1)} 个钟头就满了`); }
+  }
+  // 说了让三位，一晚上五个钟头，真少接三位
+  const s = world(3), foe = E.find((e) => e.id === 'rival').task.rival, pace = (k) => { s.days.pick.yield = k; return foe.pace; };
+  assert.ok(Math.abs((pace(0) - pace(1)) * 5 - 3) < 0.01, `差 ${((pace(0) - pace(1)) * 5).toFixed(1)} 位`);
+});
+
+test('没赶上的话，几点说都对：没碰上面、店里忙了一晚上也说得通；上午的不说天黑，下午的不说天已经黑了', () => {
+  every(E.concat(J), (e, part, list, at) => {
+    if (part !== 'late') return;
+    const words = said(list).map((l) => l.text).join('');
+    if (steps(e).some((t) => t.kind === 'serve')) assert.doesNotMatch(words, /清静|冷清|这么几位|没几位|没客人/, at);
+    if (e.until <= 14) assert.doesNotMatch(words, /傍晚|天黑|天都黑|夜里|半夜/, at);
+    else if (e.until <= 17) assert.doesNotMatch(words, /天都黑|天黑了|夜里|半夜/, at);
+  });
+});
+
 // ---------- 真的演一遍 ----------
 
 test('引擎接得住：第 2 天到第 30 天，天天推得开门、说得上话', () => {
@@ -381,7 +408,7 @@ function stride(to) {
 const dish = (s, t) => { const can = G.DISH_ORDER.filter((k) => G.Cooking.unlocked(s, k)); return (t.dish && can.includes(t.dish) && t.dish) || (t.hint && can.find((k) => G.Orders.match(t.hint, k))) || can[0]; };
 /** 眼下这一步该往哪儿走；顺手把灶上、桌边、水里的事做了（那些另有测试）。 */
 function chore(s, t, clock) {
-  const D = G.Days, live = D.props.filter((q) => !['got', 'out', 'tail'].includes(q.st)), near = (list) => list.sort((a, b) => gap(a) - gap(b))[0], every3 = Math.floor(clock * 30) % 90 === 0;
+  const D = G.Days, live = D.props.filter((q) => !['got', 'out', 'tail'].includes(q.st)), near = (list) => list.sort((a, b) => gap(a) - gap(b))[0], tick = Math.floor(clock * 30), every3 = tick % 90 === 0;
   if (t.kind === 'gather') {
     if (t.mode === 'fly') { const it = near(live), close = it && gap(it) < 44; still = close ? still + 1 / 30 : 0; if (still > 3.5) still = -1; return close && still >= 0 ? null : it; }      // 走近了就站住，等它飘过来；等不来再挪两步
     const spot = D.spot();
@@ -395,7 +422,8 @@ function chore(s, t, clock) {
     return at;
   }
   if (t.kind === 'cook' && every3) G.bus.emit('wok:done', { id: dish(s, t), grade: 2 });
-  if (t.kind === 'serve') { s.clock = Math.max(s.clock, t.meal === 'lunch' ? 11.5 : 17.5); if (every3) G.bus.emit('customer:served', { customer: { kind: 'traveler', x: 0, y: 0 }, id: G.DISH_ORDER[0], bonus: {} }); }
+  // 客人两秒来一位：一个钟头十六七位，照一包的客流
+  if (t.kind === 'serve') { s.clock = Math.max(s.clock, t.meal === 'lunch' ? 11.5 : 17.5); if (tick % 60 === 0) G.bus.emit('customer:served', { customer: { kind: 'traveler', x: 0, y: 0 }, id: G.DISH_ORDER[0], bonus: {} }); }
   if (t.kind === 'catch' && every3) G.bus.emit('fish:caught', { sp: 'crucian', n: 1, cm: 30 });
   if (t.kind === 'place') s.home.put.push({ id: 'stool', x: 1, y: 1 });
   if (t.kind === 'wear') { const id = Object.keys(G.CLOTHES)[0]; s.bazaar.clothes[id] = 1; s.bazaar.wear = id; }
@@ -409,7 +437,7 @@ function play(e, o) {
   const s = old(day), legs = [];
   if (e.day) G.Days.morning(s); else { s.daily.event.id = e.id; }
   s.daily.fired = { am: 1, pm: 1, cat: 1, fair: 1, lunch: 1, dinner: 1 };
-  s.clock = e.at;
+  s.clock = o.at || e.at;
   assert.equal(s.daily.event.id, e.id);
   G.Sim.init(s); G.Home.reset();
   G.Actor.place(G.player, G.map.spots.home.x, G.map.spots.home.y);
