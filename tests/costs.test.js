@@ -8,7 +8,8 @@ const coins = (id) => G.buildingDef(id).levels.slice(1).map((l) => (l ? l.coins 
 
 test('造价照总表：小馆、灶台、渔具台、民居、仓库', () => {
   assert.deepEqual(coins('restaurant'), [0, 800, 6000, 20000, 52000, 120000]);
-  assert.deepEqual(G.BUILDINGS.restaurant.levels.slice(2).map((l) => l.served), [25, 120, 320, 620, 1000]);
+  // 接待人数按机器人的日子调过（总表写的是 120、320、620、1000，那样第 2、4、10 天就升上去了）：3–6 级在第 4、9、14、20 天
+  assert.deepEqual(G.BUILDINGS.restaurant.levels.slice(2).map((l) => l.served), [25, 450, 900, 1600, 2600]);
   assert.deepEqual(coins('stove'), [0, 700, 4500, 16000, 45000]);
   assert.deepEqual(coins('workshop'), [80, 2000, 12000, 32000]);
   assert.deepEqual(coins('house1'), [500, 3200, 10000]);

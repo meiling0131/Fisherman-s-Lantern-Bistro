@@ -186,10 +186,11 @@
   // ---- 建筑：levels[n] 是升到 n 级的花费 ----
   const cost = (coins, wood, stone, hours, extra) => Object.assign({ coins, wood, stone, hours }, extra || {});
   G.BUILDINGS = {
+    // served 是升级的快慢：一天接待 90–160 位，钱花在哪都一样快；造价管的是钱往哪儿花。改营业钟点、桌数、客流时要一起看
     restaurant: {
       name: '小馆', max: 6, start: 1,
-      levels: [null, null, cost(800, 20, 10, 2, { served: 25 }), cost(6000, 50, 30, 3, { served: 120 }),
-        cost(20000, 90, 60, 4, { served: 320 }), cost(52000, 150, 110, 6, { served: 620 }), cost(120000, 240, 180, 8, { served: 1000 })],
+      levels: [null, null, cost(800, 20, 10, 2, { served: 25 }), cost(6000, 50, 30, 3, { served: 450 }),
+        cost(20000, 90, 60, 4, { served: 900 }), cost(52000, 150, 110, 6, { served: 1600 }), cost(120000, 240, 180, 8, { served: 2600 })],
       tables: [0, 3, 4, 5, 6, 8, 10],
       bonus: [0, 0, 0.05, 0.10, 0.15, 0.20, 0.30],
       fame: [0, 1, 1.4, 1.8, 2.5, 3.2, 4],
