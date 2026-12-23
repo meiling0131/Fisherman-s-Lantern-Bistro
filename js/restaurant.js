@@ -70,18 +70,16 @@
 
   /** 每游戏小时来多少旅客。 */
   R.arrivalRate = (s, clock) => {
-    let base = 0;
-    for (const [from, to, n] of G.CUSTOMER.rates) if (clock >= from && clock < to) base = n;
-    base *= G.Cards.crowd(s, clock);
+    let base = G.Crowd.rate(s, clock) * G.Cards.crowd(s, clock);
     if (G.Feast.phase(s) === 'day') base *= G.Feast.CROWD;
-    base *= G.Year.crowd(s) * G.Fest.crowd(s) * G.Flavor.crowd(s) * G.Bazaar.crowd(s, clock);
-    return base * R.appeal(s) * G.Tale.crowd(s, clock) * (s.daily.weather === '晴天' ? 1.2 : 1) * G.fame(s) * (0.5 + s.rep / 100) * G.BUILDINGS.pier.crowd[s.buildings.pier];
+    base *= G.Year.crowd(s) * G.Fest.crowd(s) * (s.daily.weather === '晴天' ? 1.2 : 1);      // 今天的事，多几成就是几成
+    return base * G.Crowd.pull(R.appeal(s) * G.fame(s) * (0.5 + s.rep / 100) * G.BUILDINGS.pier.crowd[s.buildings.pier] * G.Flavor.crowd(s) * G.Bazaar.crowd(s, clock) * G.Tale.crowd(s, clock));
   };
 
-  /** 菜单招客：点得到的菜每多一种，客人多一成，最多五成；点得到招牌菜再多些。一样都点不到就没人来。 */
+  /** 菜单招客：点得到的菜每多一种，客人多一成，最多五成；点得到招牌菜再多些，「好嗓门」再添一成。一样都点不到就没人来。 */
   R.appeal = (s) => {
     const ids = G.Orders.list(s);
-    return ids.length ? 1 + 0.1 * Math.min(5, ids.length - 1) + G.Craft.draw(s, ids) : 0;
+    return ids.length ? 1 + 0.1 * Math.min(5, ids.length - 1) + G.Craft.draw(s, ids) + (G.has(s, 'voice') ? 0.1 : 0) : 0;
   };
 
   /** 能点名要的菜：现在就做得出来、还没有现成的，挑偏贵的那一半。大锅菜没人专门点。 */
@@ -106,8 +104,8 @@
     return '';
   };
 
-  /** 客人的耐心：迎客茶、趴在店里的猫、大堂里的摆设都让人更愿意等。 */
-  const patienceOf = (s, base) => base * (G.has(s, 'tea') ? 1.3 : 1) * (G.Cards.has(s, 'calm') ? 1.4 : 1) * G.Cats.patience(s) * G.Bazaar.patience(s);
+  /** 客人的耐心：迎客茶、趴在店里的猫、大堂里的摆设都让人更愿意等，进来躲雨的也不着急；抽到「慢慢来」再多四成。 */
+  const patienceOf = (s, base) => base * (G.has(s, 'tea') ? 1.3 : 1) * G.Cats.patience(s) * G.Bazaar.patience(s) * G.Crowd.patience(s) * (G.Cards.has(s, 'calm') ? 1.4 : 1);
   function setPatience(c, s, base) { c.patience = c.patienceMax = patienceOf(s, base); }
   const waitOf = (c) => (c.mood === 'rush' ? RUSH_WAIT : c.kind === 'resident' ? G.CUSTOMER.patienceResident : G.CUSTOMER.patienceTraveler);
 
@@ -131,7 +129,8 @@
     if (c.fresh) tip += Math.ceil(recipe.price * (G.has(s, 'fresh') ? 0.3 : 0.1));
     if (c.guest && c.guest.likes(recipe)) tip += 5;
     if (G.has(s, 'night') && s.clock >= 18) tip *= 2;
-    tip = Math.round(tip * G.Year.tip(s) * G.Fest.tip(s) * G.Bazaar.tip(s) * G.Wear.tip(s) * G.Cards.tip(s));      // 摆设、看戏、穿得应景多的是几成，收钱只收整的
+    tip = Math.round(tip * G.Year.tip(s) * G.Fest.tip(s) * G.Bazaar.tip(s) * G.Crowd.tip(s) * G.Wear.tip(s) * G.Cards.tip(s));      // 摆设、看戏、穿得应景、签多的是几成，收钱只收整的
+    tip = G.Decor.tip(s, tip);                                                    // 小屋温馨度满了，多半成
     const extra = c.town ? G.Flavor.extra(s, c.town, c.order, p.price) : 0;
     return { price: Math.round(p.price * k) * (G.Glow.active() ? 2 : 1), tip: tip + extra, extra };
   }
@@ -438,7 +437,7 @@
     if (G.Glow.active()) {
       nextGlow -= dt;
       if (nextGlow > 0 || !G.Orders.room(s)) return;
-      nextGlow = GLOW_EVERY;
+      nextGlow = GLOW_EVERY / G.Crowd.now(s);
       R.spawn('traveler', { from: G.pick(map.spots.near), easy: true });
       return;
     }

@@ -92,6 +92,16 @@ test('备汤线每桌 0–3 碗，由玩家定；0 是歇火', () => {
   assert.equal(s.pot.line, 3);
 });
 
+test('开门前一个钟头先煮上，头一位客人进门就有热汤', () => {
+  const s = ready();
+  s.open = false; s.day = 3; s.clock = 9.5;
+  cook(s, 1);
+  assert.equal(s.pot.n, 0, '还早');
+  s.clock = 10.1;
+  cook(s, 1);
+  assert.equal(s.pot.n, 6);
+});
+
 test('没开门不下锅；煮到一半打烊，这一锅照样煮完', () => {
   const s = ready();
   s.open = false;

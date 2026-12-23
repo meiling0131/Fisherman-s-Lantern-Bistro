@@ -226,7 +226,10 @@
     if (n && n.customer) return '在小馆吃饭';
     if (n && n.inside) return '在家休息';
     const clock = s.clock;
-    if (r.job === 'chef' || r.job === 'waiter') return s.open ? (r.job === 'chef' ? '在灶台忙着' : '在店里招呼客人') : '等小馆开门';
+    if (r.job === 'chef' || r.job === 'waiter') {
+      const chef = r.job === 'chef';
+      return s.open || G.customers.some((c) => c.state !== 'leave') ? (chef ? '在灶台忙着' : '在店里招呼客人') : chef && G.Hours.due(s) ? '在灶台备菜' : '等小馆开门';
+    }
     const def = r.job && G.JOBS[r.job];
     const n0 = R.bag(r);
     if (r.job === 'builder' && !s.sites.length) return '等着开工，没工地不要工钱';
@@ -281,9 +284,9 @@
 
   /** 没上班的人，饭点去小馆吃一顿。去了返回 true。 */
   function tryMeal(n, dt, s, clock) {
-    const meals = G.CUSTOMER.meals;
+    const meals = G.Hours.of(s);
     for (let i = 0; i < meals.length; i++) {
-      const [from, to] = meals[i];
+      const { from, to } = meals[i];
       if (clock < from || clock >= to) continue;
       let m = n.meal[i];
       if (!m) {
@@ -414,7 +417,7 @@
     if (!there(n, dt)) return;
     n.actor.dir = 'up';
     G.Cooking.update(s, dt * (COOK_SKILL * rank(n.res) + R.pace(s) - 1));        // 有好师傅守着，灶上熟得快
-    if (!s.open) return;
+    if (!s.open && !G.Hours.due(s) && !G.Orders.next(s, (q) => G.Craft.taught(s, q))) return;      // 开门前一个钟头先备几份；打了烊，只把客人点了的（他会做的）做完
     n.think -= dt;
     if (n.think > 0) return;
     n.think = CHEF_THINK;

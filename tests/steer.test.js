@@ -340,7 +340,7 @@ test('站在东西跟前：写着是什么，按下去当场用，不绕路', ()
   assert.equal(s.inv.crucian, 3);
 });
 
-test('有单要做：灶台写做哪道；招牌只管开门，不会手滑打烊', () => {
+test('有单要做：灶台写做哪道；在招牌跟前是看牌子，不会手滑打烊', () => {
   const s = game({ open: true });
   s.inv = { crucian: 5 };
   const c = G.Restaurant.spawn('traveler', { from: G.map.restaurant.door[0] });
@@ -353,9 +353,13 @@ test('有单要做：灶台写做哪道；招牌只管开门，不会手滑打�
   assert.deepEqual([log[0].p.panel, log[0].p.id], ['wok', 'grilled_fish']);
   const sign = find('sign'), st = G.Map.standTile(G.map, sign, 0, 0);
   G.Actor.place(G.player, st.x, st.y);
-  assert.ok(!G.Sim.near() || G.Sim.near().target !== sign);
-  s.open = false;
-  assert.equal(G.Sim.near().label, '开门');
+  assert.equal(G.Sim.near().label, '看牌子');
+  log.length = 0;
+  G.Sim.act();
+  assert.equal(log[0].p.panel, 'door');
+  assert.equal(s.open, true);
+  Object.assign(s, { open: false, day: 1, clock: 8 });
+  assert.equal(G.Sim.near().label, '试菜', '头一天早上');
 });
 
 test('身边有客人等着上菜：上菜排第一', () => {

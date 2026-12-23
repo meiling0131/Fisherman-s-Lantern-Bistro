@@ -42,6 +42,17 @@ test('小馆越大，收入要更多才拿满分', () => {
   assert.equal(E().EARN_GOAL.length, G.BUILDINGS.restaurant.max + 1, '每一级都有自己的目标');
 });
 
+test('客人本来就少的日子，收入那一项少赚也拿满分；人多的日子不多要', () => {
+  const s = day({ stats: { servedToday: 10, earnedToday: 700 }, daily: {} }), was = G.CROWD_FIX[1];
+  s.tale.from = 1;
+  const on = (id) => { G.CROWD_FIX[1] = id; return E().review(s).parts.earned; };
+  try {
+    assert.equal(on('plain'), 14);
+    assert.equal(on('snow'), 20, '大雪封路，路上没几个人');
+    assert.equal(on('dock'), 14);
+  } finally { if (was) G.CROWD_FIX[1] = was; else delete G.CROWD_FIX[1]; }
+});
+
 test('三位熟客各三段心事，每段都有标题、台词和礼物', () => {
   assert.equal(G.REGULARS.length, 3);
   for (const g of G.REGULARS) {

@@ -173,7 +173,7 @@
         surf.near.gain.setTargetAtTime(0.06 * v, now, 0.25);
         const every = (key, sec, name, vol) => { if ((surf[key] = (surf[key] == null ? sec * 0.6 : surf[key]) - STEP) > 0) return; surf[key] = sec * (0.7 + Math.random() * 0.6); A.play(name, vol); };
         if (!still) {
-          if (s.buildings.dock < Z.SAIL) { if (v > 0.15 && (surf.row -= STEP) <= 0) { surf.row = 0.8; A.play('stroke', 0.5 + v * 0.4); } } else if (v > 0.3) every('creak', 9, 'creak', 0.7);
+          if (s.buildings.dock < Z.SAIL) { if (v > 0.15 && (surf.row -= STEP) <= 0) { surf.row = 0.8; A.play('stroke', 0.5 + v * 0.4); } } else if (v > 0.3) every('hull', 9, 'hull', 0.7);
           if (s.clock > 7 && s.clock < 17.5) every('gull', 13, 'gull', 0.7);
           if (Z.lit(s)) for (const [id, reach, sec, name] of [['qian', 34, 6, 'pan'], ['feng', 60, 8, 'toll']]) {      // 离得越近越响；吃过了就不敲了
             const l = G.SeaMap.light(id), d = G.SeaMap.off(l, p.x / G.TILE, p.y / G.TILE);
@@ -286,7 +286,7 @@
     rain: () => { noise(1, 0.16, 1700, 0.4); noise(1, 0.13, 900, 0.5, 0.35); for (let i = 0; i < 8; i++) noise(0.03, 0.1, 3200, 3, 0.1 + i * 0.13); },
     // 出海：一桨、帆绳吱呀、海鸥；撞上礁石；加把劲；网上来（一条比一条高）；海豚；雾退开；敲盆；塔上的钟
     stroke: () => { noise(0.2, 0.15, 480, 0.7); noise(0.05, 0.08, 1700, 2, 0.14); },
-    creak: () => { tone('sawtooth', 150, 205, 0.2, 0.012); tone('sawtooth', 205, 165, 0.26, 0.01, 0.22); },
+    hull: () => { tone('sawtooth', 150, 205, 0.2, 0.012); tone('sawtooth', 205, 165, 0.26, 0.01, 0.22); },
     gull: () => { for (const d of [0, 0.5]) { tone('triangle', 1180, 1620, 0.1, 0.035, d); tone('triangle', 1600, 960, 0.3, 0.04, d + 0.1); } },
     reef: () => { noise(0.18, 0.5, 170, 1); noise(0.06, 0.3, 1100, 2, 0.02); tone('triangle', 150, 80, 0.18, 0.16); noise(0.4, 0.2, 700, 0.6, 0.1); },
     dash: () => { noise(0.34, 0.24, 760, 0.6); noise(0.2, 0.14, 1900, 0.9, 0.05); tone('triangle', 330, 560, 0.2, 0.06); },
@@ -300,6 +300,19 @@
     ashore: () => { noise(0.26, 0.18, 520, 0.7); tone('triangle', 130, 90, 0.1, 0.14, 0.3); noise(0.07, 0.24, 420, 1.2, 0.3); run([C6, G5, E6], 'triangle', 0.14, 0.4, 0.1); },
     // 客人点菜：笔划两下，单子往杆上一夹
     order: () => { noise(0.05, 0.12, 3400, 1.6); noise(0.05, 0.12, 3900, 1.6, 0.07); tone('square', A5, A5, 0.04, 0.05, 0.16); tone('square', D6, D6, 0.07, 0.05, 0.2); },
+    // 小屋的家具：弹一段琴、黄雀叫、落子、织几梭、推磨、摇椅吱呀、浇水、拨星星、吹灯；搬东西：放稳了、挂上墙、收起来
+    zither: (n) => [[0, 7, 9, 12, 9], [12, 9, 7, 4, 2], [4, 7, 4, 2, 0], [7, 9, 12, 14, 12]][(n || 0) % 4].forEach((v, i) => { const f = 220 * Math.pow(2, v / 12); tone('triangle', f, f * 0.998, 1.2, 0.17, i * 0.27); tone('sine', f * 2, f * 2, 0.5, 0.045, i * 0.27); }),
+    bird: () => { for (let i = 0; i < 4; i++) { tone('sine', 2500 + 220 * (i % 3), 3500, 0.055, 0.07, i * 0.13); tone('sine', 3400, 2700, 0.05, 0.05, i * 0.13 + 0.06); } },
+    piece: () => { noise(0.03, 0.3, 2600, 3); tone('triangle', 940, 700, 0.05, 0.12); },
+    loom: () => { for (let i = 0; i < 6; i++) { noise(0.04, 0.24, i % 2 ? 900 : 1500, 2.2, i * 0.13); tone('triangle', i % 2 ? 190 : 260, 150, 0.04, 0.06, i * 0.13); } },
+    mill: () => { noise(1.1, 0.5, 130, 0.8, 0, 'lowpass'); noise(1, 0.09, 820, 0.7, 0.05); },
+    creak: () => { tone('sawtooth', 150, 210, 0.22, 0.036); tone('sawtooth', 205, 150, 0.26, 0.032, 0.3); noise(0.05, 0.16, 380, 1.2, 0.02); },
+    drip: () => { for (let i = 0; i < 3; i++) tone('sine', 900 + 180 * i, 1500 + 160 * i, 0.05, 0.09, i * 0.1); },
+    stars: () => run([E6, G6, C6 * 2, D6 * 2, G6 * 2], 'sine', 0.1, 0.6, 0.055),
+    snuff: () => { noise(0.2, 0.13, 2200, 0.6); tone('sine', 420, 240, 0.18, 0.05, 0.03); },
+    place: () => { noise(0.09, 0.32, 300, 1); tone('triangle', 160, 104, 0.09, 0.13); },
+    hang: () => { noise(0.04, 0.24, 1700, 2); noise(0.04, 0.24, 1500, 2, 0.11); tone('triangle', 520, 440, 0.05, 0.08, 0.11); },
+    stow: () => { noise(0.11, 0.2, 900, 0.8); tone('triangle', 300, 440, 0.09, 0.09, 0.03); },
   };
 
   /** 播一个音效。vol 是这一次的音量倍率（默认 1），arg 交给会变调的那几个。 */
@@ -327,7 +340,8 @@
   }
 
   A.init = () => {
-    const bus = { on: G.Town.hear }, play = A.play;                 // 人在镇上时，家里的动静听不见
+    const play = A.play;
+    const bus = { on: (evt, fn) => G.Town.hear(evt, (e) => { if (!G.Sim.resting) fn(e); }) };      // 人在镇上、正歇着的时候，家里的动静听不见
     // 任何一次触碰都顺手把音频叫醒（切到后台再回来时，iOS 会把它停掉）
     const wake = () => { if (!ctx || ctx.state !== 'running') A.unlock(); };
     for (const evt of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(evt, wake, { capture: true, passive: true });

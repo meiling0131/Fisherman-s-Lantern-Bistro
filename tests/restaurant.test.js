@@ -63,24 +63,21 @@ test('收入含小馆加成，小费随剩余耐心', () => {
   assert.deepEqual(R().payment(s, 'tuna_bowl', 1), { price: 221, tip: 59 });
 });
 
-test('客流：饭点更多，口碑、小馆等级、灯塔都会带来客人', () => {
+test('客流：四季的底子上，口碑、小馆等级、灯塔都会带来客人；攒得越多，涨得越慢', () => {
   const s = start();
-  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`), base = (t) => G.Crowd.base('autumn', t), pull = G.Crowd.pull;
   assert.equal(R().arrivalRate(s, 12), 0, '一样都点不到，没人来');
   s.dishes.grilled_fish = 1;
-  near(R().arrivalRate(s, 12), 7 * 0.8);
-  near(R().arrivalRate(s, 9), 4.5 * 0.8);
-  near(R().arrivalRate(s, 18), 7.5 * 0.8);
-  near(R().arrivalRate(s, 22), 4.5 * 0.8);
+  for (const t of [9, 11, 12, 18, 21]) near(R().arrivalRate(s, t), base(t) * 0.8);
   s.rep = 80;
-  near(R().arrivalRate(s, 12), 7 * 1.3);
+  near(R().arrivalRate(s, 12), base(12) * pull(1.3));
   s.buildings.restaurant = 4;
-  near(R().arrivalRate(s, 12), 7 * 2.5 * 1.3);
+  near(R().arrivalRate(s, 12), base(12) * pull(2.5 * 1.3));
   s.buildings.pier = 3;
-  near(R().arrivalRate(s, 12), 7 * 2.5 * 1.3 * 1.3);
+  near(R().arrivalRate(s, 12), base(12) * pull(2.5 * 1.3 * 1.3));
   s.daily.plan = 'night';
-  near(R().arrivalRate(s, 12), 7 * 2.5 * 1.3 * 1.3);
-  near(R().arrivalRate(s, 18), 7.5 * 2.5 * 1.3 * 1.3 * 1.7);
+  near(R().arrivalRate(s, 12), base(12) * pull(2.5 * 1.3 * 1.3));
+  near(R().arrivalRate(s, 18), base(18) * pull(2.5 * 1.3 * 1.3) * 1.7);                 // 今天的签不打折扣
 });
 
 test('打烊时没有新客人，营业时按客流来', () => {

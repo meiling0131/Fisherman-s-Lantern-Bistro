@@ -337,6 +337,14 @@
       gives: ['', '收货摊、鲜货摊、自家摊位，逢三赶集', '套圈、捞金鱼，玩出彩头能换摆设', '布庄卖衣裳，沙滩上赛螃蟹', '戏台，赶集的晚上唱戏', '观海轮，坐上去看海，晚上客人多两成'],
       done: ['', '海湾大集开张了', '套圈和捞金鱼开摊了', '布庄开张，螃蟹也上了跑道', '戏台搭好了，赶集的晚上有戏看', '观海轮转起来了'],
     },
+    // ---- 自己住的小屋，见 home.js、decor.js。size 是屋里几格宽、几格高（连墙算）；第几天能动工见 gates.js ----
+    cottage: {
+      name: '小屋', max: 5, start: 1, req: [0, 1, 1, 3, 4, 5],
+      levels: [null, null, cost(600, 30, 10, 2), cost(5000, 90, 50, 3), cost(22000, 160, 120, 5), cost(70000, 260, 220, 7)],
+      size: [null, [9, 9], [12, 9], [12, 12], [15, 12], [17, 13]],
+      gives: ['', '一张床，一张桌，转得开身', '往右宽出三格，后墙多三处能挂东西', '往下深三格，大件摆得开', '再宽三格，后墙能挂六处', '屋里最大，多一扇看海的落地窗'],
+      done: ['', '', '小屋扩好了', '小屋又扩了一回', '小屋又扩了一回', '小屋全盖好了'],
+    },
   };
   // 仓库能盖三座：造价一样，名字、先要有什么、多放多少不一样，装的加在一起
   G.STORE_IDS = ['storage', 'storage2', 'storage3'];
@@ -344,7 +352,7 @@
   G.BUILDINGS.storage2 = store('二号仓库', 3, { storage: 2 });
   G.BUILDINGS.storage3 = store('三号仓库', 4, { storage2: 2 });
   G.HOUSE_IDS = ['house1', 'house2', 'house3', 'house4'];
-  G.BUILDING_IDS = ['restaurant', 'stove', 'workshop', 'house1', 'house2', 'house3', 'house4', 'garden', 'storage', 'pier', 'traps', 'wheel', 'net', 'line', 'road', 'lumber', 'quarry', 'inn', 'bazaar', 'dock', 'yard', 'storage2', 'storage3'];
+  G.BUILDING_IDS = ['restaurant', 'stove', 'workshop', 'house1', 'house2', 'house3', 'house4', 'garden', 'storage', 'pier', 'traps', 'wheel', 'net', 'line', 'road', 'lumber', 'quarry', 'inn', 'bazaar', 'dock', 'yard', 'storage2', 'storage3', 'cottage'];
   G.buildingDef = (id) => (id.indexOf('house') === 0 ? G.BUILDINGS.house : G.BUILDINGS[id]);
   G.buildingName = (id) => {
     const i = G.HOUSE_IDS.indexOf(id);
@@ -356,7 +364,7 @@
     if (id === 'traps') return `又添了一只鱼笼，一共 ${lv + 1} 只`;
     if (id === 'line') return G.BUILDINGS.line.parts[lv] + '通了';
     if (id === 'road') return ['', '东山路修通了', '大漠路修通了', '雪岭路修通了'][lv];
-    if (id === 'bazaar' || id === 'yard') return G.BUILDINGS[id].done[lv];
+    if (id === 'bazaar' || id === 'yard' || id === 'cottage') return G.BUILDINGS[id].done[lv];
     if (id === 'dock') return lv > 1 ? `船上添了${G.BUILDINGS.dock.parts[lv]}` : '船造好了';
     if (id === 'inn') return lv > 1 ? `客栈翻新好了，住一晚 ${G.BUILDINGS.inn.price[lv]} 金币` : '二楼客栈开张了';
     return G.buildingName(id) + (lv > 1 ? `升到 ${lv} 级了` : '建好了');
@@ -378,7 +386,7 @@
     if (id === 'pier') return lv === 1 ? '可叉深海鱼' : lv === 2 ? '可叉远海鱼' : '灯塔，旅客更多';
     if (id === 'traps') return `一共 ${lv + 1} 只，收一只就全收`;
     if (id === 'line') return `${def.parts[lv]}：${def.gives[lv]}`;
-    if (id === 'road' || id === 'bazaar' || id === 'yard') return def.gives[lv];
+    if (id === 'road' || id === 'bazaar' || id === 'yard' || id === 'cottage') return def.gives[lv];
     if (id === 'dock') return `${def.parts[lv]}：${def.gives[lv]}`;
     if (id === 'inn') return `${def.rooms[lv]} 间客房，住一晚 ${def.price[lv]} 金币`;
     const keep = def.rate ? `，保养一天 ${G.Auto.KEEP[lv]} 金币` : '';
@@ -393,7 +401,7 @@
   // ---- 岗位 ----
   G.JOBS = {
     fisher: { name: '渔夫', wage: 90, from: 8, to: 20, max: 3, desc: '8–20 点去抓鱼，哪样缺先抓哪样，背满一篓送回门口。渔具台级别高，抓得快' },
-    chef: { name: '厨师', wage: 120, max: 1, desc: '营业时守着灶台，照单做菜，闲下来就备货' },
+    chef: { name: '厨师', wage: 120, max: 1, desc: '开门前一个钟头来备货，营业时守着灶台，照单做菜' },
     waiter: { name: '服务员', wage: 90, max: 3, desc: '营业时自动上菜，先照顾最着急的' },
     laborer: { name: '杂工', wage: 75, from: 8, to: 20, max: 3, desc: '8–20 点砍柴采石，早上收菜园。小馆级别高，干得快' },
     page: { name: '小二', wage: 100, from: 6.5, to: 22, max: 1, needs: 'inn', desc: '早上 6 点半到晚上 10 点在二楼铺床、送热水、送热菜' },
@@ -412,9 +420,7 @@
     queueMax: 3,
     tip: 0.35,
     residentMeal: 0.8,
-    // [起, 止, 每游戏小时旅客数]
-    rates: [[6, 11, 4.5], [11, 14, 7], [14, 17, 4.5], [17, 21, 7.5], [21, 24, 4.5]],
-    meals: [[11, 14], [17, 21]],
+    meals: [[11, 14], [17, 22]],      // 午市、晚市几点到几点；几点来几位见 crowd.js
     soonUntil: 12,          // 头一天这个钟点之前，有菜、店里一空，门口马上来一位
   };
   // ---- 各式客人：累计接待到 from 位之后，每位旅客有 chance 的机会是这种 ----
@@ -435,7 +441,7 @@
     { id: 'river', text: '走到小河边', hint: '小河在小馆西边，沿着土路一直往左走就到了。', goal: 1, reward: 10, cur: (s) => (s.flags.reachedRiver ? 1 : 0) },
     // 保留旧任务标识与顺序，已有存档可继续。
     { id: 'hand3', text: '抓 3 条小鲫鱼或溪虾', hint: '点浅水里的小鲫鱼或溪虾，走近后会自动抓一次。', goal: 3, reward: 20, cur: (s) => caught(s, 'crucian', 'shrimp') },
-    { id: 'cook2', text: '开门迎客，照单做第一道菜', hint: '点小馆门口的招牌开门。客人坐下会说想吃什么，点他，就去灶台做那一道。', goal: 1, reward: 20, cur: (s) => s.stats.cookedTotal },
+    { id: 'cook2', text: '照单做第一道菜', hint: '一早点小馆门口的招牌，先请三位街坊试菜。错过了也不要紧，11 点自己开门。客人坐下会说想吃什么，点他，就去灶台做那一道。', goal: 1, reward: 20, cur: (s) => s.stats.cookedTotal },
     { id: 'serve3', text: '把菜端给客人', hint: '菜做好了，点那位客人就端过去。等他吃完，会把钱付上。', goal: 1, reward: 50, cur: (s) => s.stats.served },
     { id: 'wood12', text: '收集 12 木头', hint: '点树就会去砍，一棵树砍 3 下得 3 木头。店里没客人的时候再去，货郎那里也能买。', goal: 12, reward: 30, cur: (s) => s.wood },
     { id: 'workshop', text: '建造渔具台', hint: '点小馆西边那块空地，或者点底部的“建造”，选渔具台。', goal: 1, reward: 50, cur: (s) => s.buildings.workshop },

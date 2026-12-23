@@ -30,9 +30,10 @@ const tileOf = (n) => G.Actor.tileOf(n.actor);
 const fishTotal = (s) => G.fishCount(s);
 /** 这段时间里不来旅客，单看居民自己干活。 */
 function noTravelers(fn) {
-  const { rates, soonUntil } = G.CUSTOMER;
-  Object.assign(G.CUSTOMER, { rates: [], soonUntil: 0 });
-  try { return fn(); } finally { Object.assign(G.CUSTOMER, { rates, soonUntil }); }
+  const { soonUntil } = G.CUSTOMER, rate = G.Restaurant.arrivalRate;
+  G.CUSTOMER.soonUntil = 0;
+  G.Restaurant.arrivalRate = () => 0;
+  try { return fn(); } finally { G.CUSTOMER.soonUntil = soonUntil; G.Restaurant.arrivalRate = rate; }
 }
 /** 居民每个饭点必来，而且没有旅客跟他们抢座位。 */
 function hungryVillage(fn) {
@@ -385,14 +386,37 @@ test('出餐台上的菜被端走以后，厨师接着补', () => noTravelers(()
   assert.equal(s.inv.crucian, 5);
 }));
 
-test('打烊时厨师不做菜', () => {
+test('打烊时厨师不做菜；开门前一个钟头先备几份', () => {
   const s = start({ house1: 1 });
   s.inv.crucian = 10;
   R().assign(s, s.residents[0].id, 'chef');
+  s.day = 3; s.clock = 8;
   run(40);
   assert.equal(s.inv.crucian, 10);
   assert.equal(G.Cooking.pending(s), 0);
+  assert.equal(R().status(s, s.residents[0]), '等小馆开门');
+  s.clock = 10.05;
+  run(20, () => s.dishes.grilled_fish > 0);
+  assert.ok(s.dishes.grilled_fish > 0);
+  assert.equal(R().status(s, s.residents[0]), '在灶台备菜');
 });
+
+test('打了烊，客人等的那道厨师还没学过：他不拿余料备菜；教会了就接着做', () => noTravelers(() => {
+  const s = start({ house1: 1 });
+  Object.assign(s.inv, { crucian: 10, shrimp: 10 });
+  R().assign(s, s.residents[0].id, 'chef');
+  delete s.taught.salt_shrimp;
+  G.Restaurant.setOpen(s, true);
+  s.day = 3; s.clock = 14.2;
+  const c = G.Restaurant.spawn('traveler', { ask: 'salt_shrimp' });
+  G.Restaurant.setOpen(s, false);
+  run(20);
+  assert.equal(c.want, 'salt_shrimp');
+  assert.equal(s.inv.crucian, 10, '收了牌，不备别的菜');
+  s.taught.salt_shrimp = 1;
+  run(10, () => s.inv.shrimp < 10);
+  assert.ok(s.inv.shrimp < 10, '学会了，客人点的照样做完');
+}));
 
 test('厨师先做贵的；没解锁、没材料的不做', () => noTravelers(() => {
   const s = start({ house1: 1 });

@@ -99,27 +99,187 @@ test('点完菜老板走开了，单子还在，不会逼客人改点', () => {
   assert.deepEqual([c.want, c.stage], ['grilled_fish', 'todo']);
 });
 
-// ---------- 收市 ----------
+// ---------- 几点开几点收 ----------
 
-test('14 点、21 点自动收市，各一次；再开门就不再收', () => {
-  for (const [at, key] of [[14, 'lunch'], [21, 'dinner']]) quiet(() => {
-    const s = start(at - 0.05);
-    R().setOpen(s, true);
-    const log = record('shift:close');
-    play(3);
-    assert.equal(s.open, false, `${at} 点收市`);
-    assert.deepEqual(log.map((e) => e.p.key), [key]);
-    R().setOpen(s, true);
-    play(3);
-    assert.equal(s.open, true, '自己再开的门，不替他关');
-  });
+test('午市 11 点到 14 点，晚市 17 点到 22 点；早市、夜宵的日子钟点跟着变', () => {
+  const s = start(12), list = () => H().of(s).map((m) => [m.key, m.name, m.from, m.to]);
+  assert.deepEqual(list(), [['lunch', '午市', 11, 14], ['dinner', '晚市', 17, 22]]);
+  s.daily.early = 1; s.daily.late = 1.5;
+  assert.deepEqual(list(), [['lunch', '午市', 10, 14], ['dinner', '晚市', 17, 23.5]]);
+  assert.deepEqual(H().MEALS.map((m) => [m.from, m.to]), [[11, 14], [17, 22]], '平常的钟点不动');
+  const meal = (t) => { s.clock = t; return H().meal(s); };
+  assert.deepEqual([9.9, 10, 13.9, 14, 16.9, 17, 22, 23.5].map(meal), ['', 'lunch', 'lunch', '', '', 'dinner', 'dinner', '']);
+  s.daily.early = s.daily.late = 0;
+  assert.deepEqual([10, 11, 21, 22].map(meal), ['', 'lunch', 'dinner', '']);
 });
 
-test('有服务员看店，到点不收市', () => quiet(() => {
-  const s = start(13.95);
-  staff(s, 'waiter');
-  R().setOpen(s, true);
+test('下一市是哪一市、几点、还有多久；正开着的不算，过了晚市就是明天', () => {
+  const s = start(9), next = (t) => { s.clock = t; const q = H().next(s); return [q.key, q.name, q.at, q.day, q.left]; };
+  assert.deepEqual(next(9), ['lunch', '午市', 11, 3, 2]);
+  assert.deepEqual(next(12), ['dinner', '晚市', 17, 3, 5]);
+  assert.deepEqual(next(22), ['lunch', '午市', 11, 4, 13]);
+  s.daily.early = 1;
+  assert.deepEqual(next(9), ['lunch', '午市', 10, 3, 1]);
+  assert.deepEqual(next(22), ['lunch', '午市', 11, 4, 13], '早市只管今天');
+});
+
+test('到点自己开门、到点自己收：一个人不雇是这样，雇齐了也是这样', () => quiet(() => {
+  for (const jobs of [[], ['waiter'], ['chef', 'waiter']]) {
+    const s = start(10.9);
+    staff(s, ...jobs);
+    home();
+    const log = record('shift:open', 'shift:close');
+    play(2.5);
+    assert.equal(s.open, false, '还没到点');
+    play(2);
+    assert.equal(s.open, true);
+    s.clock = 13.95;
+    play(3);
+    assert.equal(s.open, false);
+    s.clock = 16.95;
+    play(3);
+    assert.equal(s.open, true);
+    s.clock = 21.95;
+    play(3);
+    assert.equal(s.open, false);
+    play(5);
+    assert.equal(s.open, false);
+    assert.deepEqual(log.map((e) => [e.evt, e.p.key]), [['shift:open', 'lunch'], ['shift:close', 'lunch'], ['shift:open', 'dinner'], ['shift:close', 'dinner']]);
+  }
+}));
+
+test('早开、晚收的日子，照今天的钟点来', () => quiet(() => {
+  const s = start(9.95);
+  s.daily.early = 1; s.daily.late = 1;
   play(3);
+  assert.equal(s.open, true, '10 点就开');
+  s.clock = 22.1;
+  play(1);
+  assert.equal(s.open, true, '22 点还不收');
+  s.clock = 22.95;
+  play(3);
+  assert.equal(s.open, false);
+}));
+
+test('收了晚市才得了夜宵的签：接着开，到新的钟点照样收', () => quiet(() => {
+  const s = start(21.98);
+  play(3);
+  assert.equal(s.open, false);
+  s.daily.late = 1;
+  play(0.2);
+  assert.equal(s.open, true);
+  s.clock = 22.98;
+  play(3);
+  assert.equal(s.open, false);
+}));
+
+test('人在河边也照开，只是没人照应，客人先不进门；说一声', () => {
+  const s = start(10.95);
+  far();
+  const log = record('shift:open', 'customer:arrive', 'boss:away');
+  play(15);
+  assert.equal(s.open, true);
+  assert.deepEqual(log.map((e) => e.evt), ['shift:open'], '开门那句已经叫她回来了，不再说一遍');
+  assert.equal(log[0].p.away, true);
+  staff(s, 'waiter');
+  s.clock = 16.95;
+  R().setOpen(s, false);
+  play(3);
+  assert.equal(log.filter((e) => e.evt === 'shift:open')[1].p.away, false, '有人看店');
+});
+
+test('自己提早收了牌：这一市不再自己开，能再开，到点照样收；下一市照开', () => quiet(() => {
+  const s = start(11.5);
+  home();
+  play(0.2);
+  assert.equal(s.open, true);
+  G.Sim.toggleOpen();
+  assert.equal(s.open, false);
+  play(5);
+  assert.equal(s.open, false, '是她自己的意思');
+  G.Sim.toggleOpen();
+  assert.equal(s.open, true);
+  s.clock = 13.95;
+  play(3);
+  assert.equal(s.open, false);
+  s.clock = 16.95;
+  play(3);
+  assert.equal(s.open, true);
+  G.Sim.toggleOpen();
+  s.clock = 18;
+  play(3);
+  assert.equal(s.open, false);
+}));
+
+test('关门的钟点开不了门：弹出牌子，说几点开', () => {
+  for (const clock of [9, 15, 22.5]) {
+    const s = start(clock);
+    home();
+    const log = record('ui:open', 'open:changed');
+    G.Sim.toggleOpen();
+    G.Sim.door();
+    assert.equal(s.open, false);
+    assert.deepEqual(log.map((e) => [e.evt, e.p.panel]), [['ui:open', 'door'], ['ui:open', 'door']]);
+  }
+});
+
+test('底下的按钮、门口的招牌都是翻开牌子看；开门收牌在牌子上点', () => {
+  const s = start(12), sign = G.map.objects.find((o) => o.act === 'sign');
+  put(sign.x, sign.y + 1);
+  play(0.1);
+  assert.equal(s.open, true);
+  const log = record('ui:open');
+  assert.equal(G.Sim.door(), 'panel');
+  G.Sim.tap(sign.x * 16 + 8, sign.y * 16 + 4);
+  play(4, () => log.length > 1);
+  assert.deepEqual(log.map((e) => e.p.panel), ['door', 'door']);
+  assert.equal(s.open, true, '手滑也不会关了门');
+});
+
+test('开着门存的档：读进来是关着的，到了饭点自己再开；自己收了牌的不开', () => quiet(() => {
+  const s = start(12);
+  home();
+  play(0.2);
+  let back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  assert.equal(back.open, false);
+  G.Sim.init(back);
+  home();
+  const log = record('shift:open');
+  play(0.2);
+  assert.equal(back.open, true);
+  assert.equal(log.length, 0, '这一市开门的话已经说过了');
+  G.Sim.toggleOpen();
+  back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  G.Sim.init(back);
+  home();
+  play(0.2);
+  assert.equal(back.open, false);
+}));
+
+test('老存档在关门的钟点还开着门：读进来悄悄收了牌', () => {
+  const s = start(15.5);
+  s.open = true;
+  const log = record('open:changed', 'shift:close', 'shift:end', 'toast');
+  G.Sim.init(s);
+  assert.equal(s.open, false);
+  play(1);
+  assert.deepEqual(log, []);
+});
+
+test('他回来那天：午市照开，晚市不自己开；她要开也行', () => quiet(() => {
+  const s = start(10.98);
+  s.tale.from = 1;
+  s.day = 24;
+  home();
+  play(3);
+  assert.equal(s.open, true);
+  s.clock = 13.98;
+  play(3);
+  s.clock = 16.98;
+  play(3);
+  assert.equal(s.open, false);
+  assert.equal(H().due(s), '');
+  G.Sim.toggleOpen();
   assert.equal(s.open, true);
 }));
 
@@ -179,9 +339,9 @@ test('没接到客人就关门，不报', () => {
   assert.equal(log.length, 0);
 });
 
-// ---------- 第 1 天试营业 ----------
+// ---------- 第 1 天早上试菜 ----------
 
-test('第 1 天早上试营业：来满 3 位就不再来人，都走了自动收牌', () => {
+test('第 1 天早上试菜：来满 3 位就不再来人，都走了自动收牌', () => {
   const s = start(8, 1);
   home();
   R().setOpen(s, true);
@@ -196,7 +356,40 @@ test('第 1 天早上试营业：来满 3 位就不再来人，都走了自动�
   assert.ok(s.clock < 10.4, `${s.clock.toFixed(1)} 点收的牌`);
 });
 
-test('试营业里料用完了：来过人就收牌', () => {
+test('试菜过了 10.4 点还没完：照样只来三位，吃完收牌', () => {
+  const s = start(10.3, 1);
+  home();
+  G.Sim.toggleOpen();
+  assert.equal(s.open, true);
+  const log = record('customer:arrive', 'shift:end');
+  s.dishes.grilled_fish = 5;
+  play(18, () => { const c = R().waiting()[0]; if (c && !G.player.serve) G.Sim.order(c); return s.clock >= 10.95 || !s.open; });
+  assert.ok(log.filter((e) => e.evt === 'customer:arrive').length <= 3);
+  assert.equal(H().canOpen(s), false, '收了就等 11 点');
+});
+
+test('试菜拖到 11 点：直接接上午市，不再只来三位', () => {
+  const s = start(10.35, 1);
+  home();
+  G.Sim.toggleOpen();
+  s.dishes.grilled_fish = 9;
+  s.clock = 10.98;
+  const log = record('shift:open', 'shift:close', 'customer:arrive');
+  play(30, () => { const c = R().waiting()[0]; if (c && !G.player.serve) G.Sim.order(c); });
+  assert.equal(s.open, true);
+  assert.deepEqual(log.filter((e) => e.evt !== 'customer:arrive').map((e) => [e.evt, e.p.key]), [['shift:open', 'lunch']]);
+  assert.ok(log.filter((e) => e.evt === 'customer:arrive').length > 3);
+});
+
+test('试菜错过了：到 11 点午市照样开门', () => quiet(() => {
+  const s = start(10.98, 1);
+  home();
+  assert.equal(H().canOpen(s), false);
+  play(3);
+  assert.equal(s.open, true);
+}));
+
+test('试菜的时候料用完了：来过人就收牌', () => {
   const s = start(8, 1, { crucian: 1 });
   home();
   R().setOpen(s, true);
@@ -205,7 +398,7 @@ test('试营业里料用完了：来过人就收牌', () => {
   assert.equal(s.stats.served, 2);
 });
 
-test('试营业只有一场；10.4 点以后、第 2 天都不算', () => {
+test('试菜只有一场；10.4 点以后、第 2 天都不算', () => {
   const s = start(8, 1);
   assert.equal(H().trial(s), true);
   s.daily.fired.trial = 1;
@@ -217,33 +410,64 @@ test('试营业只有一场；10.4 点以后、第 2 天都不算', () => {
 
 // ---------- 快到饭点 ----------
 
-test('快到饭点还没开门：说得出是哪一市；开着门、收过市、别的钟点都不说', () => {
+test('快开门了：前一个钟头说得出是哪一市，好备料；开着门、自己收了牌、晚市过了都不说', () => {
   const at = (clock, fn) => { const s = start(clock); if (fn) fn(s); return H().due(s); };
-  assert.equal(at(10), '');
-  assert.equal(at(10.5), 'lunch');
-  assert.equal(at(12), 'lunch');
+  assert.equal(at(9.9), '');
+  assert.equal(at(10.1), 'lunch');
+  assert.equal(at(10.9), 'lunch');
   assert.equal(at(12, (s) => R().setOpen(s, true)), '');
+  assert.equal(at(12, (s) => { R().setOpen(s, true); R().setOpen(s, false); }), '', '自己收了牌，不催');
   assert.equal(at(14.5), '');
-  assert.equal(at(16.5), 'dinner');
-  assert.equal(at(20.9), 'dinner');
-  assert.equal(at(21.1), '');
+  assert.equal(at(16.1), 'dinner');
+  assert.equal(at(22.1), '');
+  assert.equal(at(9.1, (s) => { s.daily.early = 1; }), 'lunch');
 });
 
-test('现在是不是饭点', () => {
-  const s = start(12);
-  assert.deepEqual([10, 11, 13.9, 14, 16.9, 17, 21].map((t) => { s.clock = t; return H().meal(s); }), ['', 'lunch', 'lunch', '', '', 'dinner', '']);
+test('门口的牌子怎么写', () => {
+  const at = (clock, fn, day) => { const s = start(clock, day); if (fn) fn(s); return H().say(s); };
+  const open = (s) => R().setOpen(s, true);
+  assert.equal(at(9), '打烊 · 11 点开门');
+  assert.equal(at(12.02, open), '午市 · 还有 2 小时');
+  assert.equal(at(12.6, open), '午市 · 还有 1.5 小时');
+  assert.equal(at(13.6, open), '午市 · 还有 30 分钟');
+  assert.equal(at(13.97, open), '午市 · 还有 10 分钟');
+  assert.equal(at(14, (s) => { s.clock = 13.9; open(s); s.glow = 100; G.Glow.light(s); s.clock = 14.1; }), '渔火灭了就收');
+  assert.equal(at(15), '打烊 · 17 点开门');
+  assert.equal(at(18, (s) => { open(s); R().setOpen(s, false); }), '收了牌 · 还能再开');
+  assert.equal(at(22.5), '打烊 · 明天 11 点开门');
+  assert.equal(at(7, null, 1), '试菜 · 等三位街坊');
+  assert.equal(at(7, open, 1), '试菜 · 等三位街坊');
+  assert.equal(at(18, (s) => { s.tale.from = 1; s.day = 24; }), '今晚不开门');
 });
 
-test('存档里店是开着的：读进来接着算这一场，到点照样收市', () => quiet(() => {
-  const s = start(13.9);
-  s.open = true;
-  G.Sim.init(s);
-  home();
-  const log = record('shift:close', 'shift:end');
-  R().spawn('traveler', { ask: 'grilled_fish', from: G.map.restaurant.door[0] });
-  play(12, () => !s.open);
+test('底下那个按钮地方小，写得短', () => {
+  const at = (clock, fn, day) => { const s = start(clock, day); if (fn) fn(s); return H().short(s); };
+  const open = (s) => R().setOpen(s, true);
+  assert.equal(at(7, null, 1), '试菜');
+  assert.equal(at(9), '11 点开');
+  assert.equal(at(9, (s) => { s.daily.early = 1; }), '10 点开');
+  assert.equal(at(12, open), '营业中');
+  assert.equal(at(12, (s) => { open(s); R().setOpen(s, false); }), '收了牌');
+  assert.equal(at(15), '17 点开');
+  assert.equal(at(22.5), '打烊了');
+  assert.equal(at(18, (s) => { s.tale.from = 1; s.day = 24; }), '今晚不开');
+});
+
+test('到了收市的钟点，灶上、桌上的都招待完：厨师接着做客人点了的，不再备菜', () => quiet(() => {
+  const s = start(13.98, 3, { crucian: 30 });
+  staff(s, 'chef', 'waiter');
+  far();
+  R().setOpen(s, true);
+  const c = R().spawn('traveler', { ask: 'grilled_fish', from: G.map.restaurant.door[0] });
+  s.dishes = {};
+  play(4);
   assert.equal(s.open, false);
-  assert.deepEqual(log.map((e) => e.evt), ['shift:close']);
+  play(40, () => c.state === 'leave');
+  assert.ok(c.paid, '收了市，这一位也吃上了');
+  play(5);
+  const left = s.inv.crucian;
+  play(20);
+  assert.equal(s.inv.crucian, left, '打了烊不再备菜');
 }));
 
 test('客人刚坐下还在想，料正好够他们：不催着出门补料；都端上了、料也空了才催', () => quiet(() => {

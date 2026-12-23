@@ -156,12 +156,14 @@ test('嘴甜：小费多三成', () => {
   assert.ok(Math.abs(serveOne(s, 'steamed_bass').tip - a * 1.3) <= 1 && a > 5);
 });
 
-test('好嗓门：客人多一成', () => {
+test('好嗓门：招客多一成；长年的本事，来的人越涨越慢', () => {
   const s = world();
   s.inv.bass = s.inv.veg = 20;
-  const a = G.Restaurant.arrivalRate(s, 12);
+  const a = G.Restaurant.appeal(s), rate = G.Restaurant.arrivalRate(s, 12);
   s.perks.voice = 1;
-  near(G.Restaurant.arrivalRate(s, 12), a * 1.1);
+  near(G.Restaurant.appeal(s), a + 0.1);
+  const more = G.Restaurant.arrivalRate(s, 12) / rate;
+  assert.ok(more > 1.01 && more <= 1.1, `客人多了 ${more} 倍`);
 });
 
 test('老黄历：时令菜、节日菜、节气菜贵一成半，平常菜不变', () => {

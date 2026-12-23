@@ -115,13 +115,17 @@ test('当天卖贵一半，前后两天贵一成；跟着灶台长价', () => {
   assert.equal(G.menuPrice(s(6, 5), 'lamb_soup'), Math.round(base * G.SEASONAL[5] * 1.5));
 });
 
-test('节气的加价和当季的鱼、许的愿不叠：取大的那边；平常菜的加价照旧', () => {
+test('节气的加价和当季的鱼、许的愿、今天爱点的不叠：取大的那边；平常菜的加价照旧', () => {
   const s = at(3, { restaurant: 1 }), base = G.RECIPES.radish_crucian.price;      // 立冬：小鲫鱼也正当季
   s.daily.wish = 'coin';
   assert.equal(G.menuPrice(s, 'radish_crucian'), Math.round(base * 1.5));
   assert.equal(G.menuPrice(s, 'grilled_fish'), Math.round(16 * 1.25), '当季一成，许的愿一成半');
+  // 小雪：渡口停船，个个想喝汤。当天那锅照旧贵一半；昨天那道汤按当季、许的愿、爱点的算
   s.day = 4; s.daily = G.newDaily(4); s.daily.wish = 'coin';
-  assert.equal(G.menuPrice(s, 'radish_crucian'), Math.round(base * 1.25));
+  assert.ok(G.Crowd.likes(s, 'tofu_pot') && G.Crowd.likes(s, 'radish_crucian'));
+  assert.equal(G.menuPrice(s, 'tofu_pot'), Math.round(G.RECIPES.tofu_pot.price * 1.5));
+  assert.equal(G.menuPrice(s, 'radish_crucian'), Math.round(base * 1.35));
+  assert.equal(G.menuPrice(s, 'radish_crucian', true), Math.round(base * 1.25), '别处的客人不赶这个热闹');
 });
 
 test('赶上鱼宴：主题菜已经卖两倍，节气只再加一成', () => {
@@ -158,6 +162,27 @@ test('当天客人抢着点：比前后两天多得多；出三碗的那几道�
     assert.ok(on > 0.2, `${id} 当天 ${on}`);
     assert.ok(on > near * 1.4, `${id} 当天 ${on}，平常 ${near}`);
   }
+});
+
+test('小雪正赶上人人想喝汤：抢着点的和今天爱点的取大的那边，不叠上去', () => {
+  const ratio = (why) => {                                     // 豆腐锅和烤鱼（不是汤，谁也不爱点）比，点它的是几倍
+    const was = G.CROWD_FIX[4], s = at(4), n = {};
+    G.CROWD_FIX[4] = why;
+    try {
+      G.Sim.init(s);
+      G.Actor.place(G.player, 23, 14);
+      s.clock = 12;
+      s.off = {};
+      Object.assign(s.inv, { crucian: 90, tofu: 90, veg: 90 });
+      assert.equal(G.Crowd.likes(s, 'tofu_pot'), why === 'ferry');
+      assert.ok(!G.Crowd.likes(s, 'grilled_fish'));
+      G.setSeed(7);
+      for (let i = 0; i < 4000; i++) { const w = G.Orders.choose(s, { mood: '', guest: null }).want; n[w] = (n[w] || 0) + 1; }
+      return n.tofu_pot / n.grilled_fish;
+    } finally { if (was) G.CROWD_FIX[4] = was; else delete G.CROWD_FIX[4]; }
+  };
+  const plain = ratio('plain'), ferry = ratio('ferry'), k = ferry / plain;
+  assert.ok(plain > 1 && k > 1.2 && k < 1.9, `抢着点两倍，爱点三倍：该是一倍半，叠上去才是三倍。寻常日子 ${plain}，渡口停船 ${ferry}`);
 });
 
 test('冬至当天，一半的客人冲着羊肉汤来', () => {

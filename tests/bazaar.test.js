@@ -100,7 +100,8 @@ test('大集每级让店里多来几分客人；观海轮让晚上更热闹', ()
   s.dishes = { grilled_fish: 20, clam_soup: 20 };
   const rate = G.Restaurant.arrivalRate(s, 19);
   s.buildings.bazaar = 0;
-  assert.ok(Math.abs(rate / G.Restaurant.arrivalRate(s, 19) - night) < 1e-9, '客流真的用上了');
+  const more = rate / G.Restaurant.arrivalRate(s, 19);
+  assert.ok(more > 1.03 && more <= night + 1e-9, `客流真的用上了：多来 ${more.toFixed(2)} 倍`);      // 长年的加成越涨越慢，见 G.Crowd.pull
 });
 
 test('逢三赶集：第 3、6、9 天，明天是不是赶集也问得出来', () => {
@@ -618,4 +619,10 @@ test('存档：老存档补得上新字段；存了再读一样不少', () => {
   assert.deepEqual(up.bazaar, G.newState().bazaar);
   assert.equal(up.buildings.bazaar, 0);
   assert.ok(G.isBlank(fresh()));
+});
+
+test('戏台唱到收了晚市以后：自己守店的，忙完了也赶得上', () => {
+  const [from, to] = G.Bazaar.STAGE, dinner = G.Hours.MEALS[1];
+  assert.ok(from >= dinner.from && from < dinner.to, '晚市里也能去看，看完小费多');
+  assert.ok(to >= dinner.to + 1, `唱到 ${to} 点`);
 });

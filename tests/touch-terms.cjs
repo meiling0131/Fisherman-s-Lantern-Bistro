@@ -9,7 +9,6 @@ module.exports = ({ assert, forward, says }) => {
     s.tale.from = 1; s.tale.read = 9; s.quest.index = 27; s.quest.done = false;
     s.flags.boat = s.flags.wished = true; s.flags.hopes = 1; s.flags.told = 99;
     s.daily = G.newDaily(d);
-    s.daily.offers = [];
     s.inv = {};
     G.Map.refresh(G.map, s);
     G.UI.refresh();
@@ -78,7 +77,7 @@ module.exports = ({ assert, forward, says }) => {
     /** 冬至：大按钮带去货郎，羊肉摆最前头；买了料从食单走去灶台做，盖一个戳。年历也点得进食单。 */
     '冬至羊肉汤': async ({ p }) => {
       await at(p, 5);
-      await p.evaluate(() => { const s = G.state; s.clock = 23; G.Home.enter(); G.Sim.sleep(); G.Sim.nextDay(); G.Panels.close(); s.daily.offers = []; });
+      await p.evaluate(() => { const s = G.state; s.clock = 23; G.Home.enter(); G.Sim.sleep(); G.Sim.nextDay(); G.Panels.close(); });
       await p.waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => /冬至，家家喝羊肉汤/.test(t.textContent)));
       await p.evaluate(() => { G.state.clock = 9; G.Home.leave(); });
       await says(p, '冬至喝羊肉汤 · 去买羊肉');

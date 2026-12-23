@@ -117,7 +117,7 @@
   K.update = (dt, s) => {
     const o = K.today(s);
     if (!o || !o.left || s.clock < o.at) return;
-    if (s.clock >= G.Hours.MEALS.find((m) => o.at >= m.from && o.at < m.to).to) {
+    if (s.clock >= G.Hours.of(s).find((m) => o.at >= m.from && o.at < m.to).to) {
       over(s, 'miss');
       G.bus.emit('book:miss', { note: o });
       return;

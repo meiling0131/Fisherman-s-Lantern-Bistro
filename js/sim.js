@@ -3,8 +3,8 @@
   'use strict';
 
   const TILE = G.TILE;
-  // paused：界面打开了面板；dayOver：今天已经日结，等着进入第二天
-  const S = (G.Sim = { paused: false, dayOver: false, ctx: null, summary: null });
+  // paused：界面打开了面板；dayOver：今天已经日结，等着进入第二天；resting：正歇到开门，见 S.rest
+  const S = (G.Sim = { paused: false, dayOver: false, resting: null, ctx: null, summary: null });
 
   const PICK_CRITTER = 12;   // 点中沙滩上小东西的容差（像素）
   const SNAP_FISH = 9;       // 手指落在岸上、但紧挨着水里的鱼时，算点到鱼
@@ -81,6 +81,7 @@
     S.ctx = { state, map: G.map, player: p };
     S.paused = false;
     S.dayOver = false;
+    S.resting = null;
     S.summary = null;
     G.Glow.reset();
     G.Hours.init();
@@ -351,29 +352,37 @@
     return 'queued';
   };
 
+  const board = () => { G.bus.emit('ui:open', { panel: 'door' }); return 'panel'; };
+  /** 开门、收牌：饭点里随她，头一天早上是试菜。别的钟点开不了，翻开门口的牌子，上头写着几点开。 */
   S.toggleOpen = () => {
     if (S.dayOver || S.paused || G.Home.inside) return;
     const s = G.state;
     if (G.Tale.night) return toast('今晚只招待一位客人');
+    if (!s.open && !G.Hours.canOpen(s)) return board();
     G.Restaurant.setOpen(s, !s.open);
-    if (!s.open) return toast('打烊了');
+    if (!s.open) return toast('收了牌，客人先不进门。想开随时再开');
     if (!G.Orders.meals(s)) return toast('开门了，可是没料：抓几条鱼，客人才有得点', 'warn');
-    toast(G.Hours.trial(s) ? '试营业：先接待三位客人' : '开门营业啦', 'good');
+    toast(G.Hours.trial(s) ? '试菜：先请三位街坊尝尝' : '开门营业啦', 'good');
   };
-  /** 底部的开门按钮：有人看店就当场开关；离得远，先走回招牌再开。 */
+  /** 底部的小馆按钮、门口的招牌：翻开牌子看，要开要收在牌子上点。试菜是头一回，直接就开；离得远，先走回招牌。 */
   S.door = () => {
     if (S.dayOver || S.paused || G.Home.inside) return 'none';
     const s = G.state;
-    if (s.open || G.Hours.canServe(s)) { S.toggleOpen(); return 'door'; }
-    if (G.Town.at) { toast('店里没人照应，回村再开门'); return 'none'; }
-    toast('回店开门去');
+    if (s.open || !G.Hours.trial(s) || G.Town.at) return board();
+    if (G.Hours.near()) { S.toggleOpen(); return 'door'; }
+    toast('回店试菜去');
     return S.visit(find('sign'));
   };
 
-  /** 点亮渔火。料太少时先提醒一次，再点一次照样点亮；没开门就顺便开门。 */
+  /** 点亮渔火。料太少时先提醒一次，再点一次照样点亮；自己收了牌的就顺便开门，不是营业的钟点不点。 */
   S.light = () => {
     const s = G.state;
     if (S.dayOver || S.paused || G.Home.inside || G.Town.at || G.Fight.cur || s.glow < 100 || G.Glow.active() || G.Tale.night) return false;
+    if (!s.open && !G.Hours.canOpen(s)) {
+      const next = G.Hours.next(s);
+      toast(G.Hours.off(s, next.key) ? '今晚不开门，留着明天点' : `这会儿没客人，等 ${G.Hours.at(next.at)}开门再点`);
+      return false;
+    }
     const n = G.Orders.meals(s);
     if (n < GLOW_STOCK && !warned) {
       warned = true;
@@ -440,9 +449,7 @@
         break;
       case 'counter': G.bus.emit('ui:open', { panel: 'bag' }); break;
       case 'home': G.Home.enter(); break;
-      case 'sign':
-        S.toggleOpen();
-        break;
+      case 'sign': S.door(); break;
       case 'shop': G.bus.emit('ui:open', { panel: 'shop' }); break;
       case 'fair': G.bus.emit('ui:open', { panel: 'fair' }); break;
       case 'trap':
@@ -475,9 +482,14 @@
 
   /** 摇杆推到哪（长度 0–1，松手是 0）。先前点的地方不去了；手上端着的菜不放下。 */
   S.steer = (dx, dy) => {
-    const p = G.player;
+    const p = G.player, still = Math.hypot(dx, dy) < 0.01;
     if (!p) return;
-    if (Math.hypot(dx, dy) < 0.01 || S.paused || S.dayOver || G.Fight.cur) { p.steer = p.hush = null; return; }
+    if (S.resting) {                                   // 歇着：推一下就起来；一开始就按着的，先松开再算
+      if (still) S.resting.held = false;
+      if (still || S.resting.held) return;
+      S.wake();
+    }
+    if (still || S.paused || S.dayOver || G.Fight.cur) { p.steer = p.hush = null; return; }
     if (G.Home.inside) G.Home.up();
     p.steer = { x: dx, y: dy };
   };
@@ -507,7 +519,7 @@
         return { label: cook ? step.label : '灶台', arg: cook ? { id: step.hint ? '' : step.id, hint: step.hint || '' } : undefined };
       }
       case 'home': return { label: '进屋' };
-      case 'sign': return s.open || G.Tale.night ? null : { label: '开门' };       // 打烊不放在这儿，免得手滑
+      case 'sign': return G.Tale.night ? null : !s.open && G.Hours.trial(s) ? { label: '试菜' } : { label: '看牌子', late: 6 };
       case 'shop': return { label: '货郎' };
       case 'fair': return { label: o.ready ? G.FESTS[o.id].play : '节庆台', late: G.Fest.played(s) ? 6 : 0 };
       case 'trap': return G.Trap.count(s) ? { label: '收鱼' } : null;
@@ -546,7 +558,7 @@
    */
   S.near = () => {
     const s = G.state, p = G.player;
-    if (!p || G.Town.muted || S.paused || S.dayOver || G.Fight.cur) return null;
+    if (!p || G.Town.muted || S.paused || S.dayOver || S.resting || G.Fight.cur) return null;
     if (atSea()) return G.Sea.near();
     if (G.Home.inside) return G.Home.near();
     if (p.floor === 2) return beside() || extra('near', p);
@@ -624,7 +636,7 @@
 
   /**
    * 箭头指哪儿：店里有事先指店里的；客人在想、在吃，什么都不指；都没有才指任务。
-   * 店开着、任务又得出门，多带一个 close：点了先挂上歇业的牌子再走。正是饭点就不提。
+   * 店开着、有得卖，得出门的任务先不提；收了市再说。
    */
   S.guide = () => {
     if (G.Home.inside) return G.Home.guide();
@@ -639,9 +651,7 @@
     const q = G.Quests.now(s);
     if (!q || q.done || G.Quests.building(s)) return null;
     const t = questTarget(q.def.id);
-    if (!t || !s.open || minded || !(OUTSIDE.includes(q.def.id) || t.away)) return t;
-    if (G.Hours.meal(s) && G.Orders.list(s).length) return null;
-    return Object.assign(t, { close: true });
+    return t && s.open && !minded && (OUTSIDE.includes(q.def.id) || t.away) && G.Orders.list(s).length ? null : t;
   };
 
   /** 这个任务该往哪走。 */
@@ -657,7 +667,7 @@
         species.includes(q.sp) && !G.Fishing.hidden(q) && (id !== 'hand3' || findStand(q.x, q.y, G.tool(s).range * TILE - 2)));
       return f && { x: f.x, y: f.y, fish: f, label: f.def.name };
     }
-    if (id === 'cook2' || id === 'serve3') return s.open ? S.restock() : thing(find('sign'), '开门');
+    if (id === 'cook2' || id === 'serve3') return !s.open && G.Hours.canOpen(s) ? thing(find('sign'), G.Hours.trial(s) ? '试菜' : '开门') : S.restock();
     if (id === 'wood12' || id === 'stone10') return nearestNode(id === 'wood12' ? 'tree' : 'rock');
     const place = { gold: ['feast', '告示牌'], plaques7: ['feast', '告示牌'], sign: ['stove', '灶台'], ship10: ['boat', '渡口'], taste: ['stove', '灶台'], fest: ['fair', '节庆台'] }[id];
     if (place) return thing(find(place[0]), place[1]);
@@ -702,25 +712,26 @@
 
   /**
    * 该补料了：下一步去哪，格式和 guide() 一样，多一句 say 说还剩多少。用不着时返回 null。
-   * 店开着、或者快到饭点了才看。有人点了的料不算富余。
+   * 店开着、或者快开门了才看。有人点了的料不算富余。
    * 用完了：笼里有几条先收笼，没有就去抓鱼。快用完了：笼里攒得够多才说，免得人白跑。
-   * 鱼篓满着什么也收不了，都不提。
+   * 还没开门的时候走得开：不够一桌一份，就催着去收、去抓。鱼篓满着什么也收不了，都不提。
+   * early：离开门还早也看（闲着没事的时候问的）。
    */
-  S.restock = () => {
-    const s = G.state;
-    if (S.dayOver || G.Home.inside || G.Town.at || G.Tale.night || !(s.open || G.Hours.due(s))) return null;
-    const n = G.Orders.room(s);
-    if (n > G.tableCount(s) / 2 || G.fishCount(s) >= G.fishCap(s)) return null;
-    const say = n ? `料只够做 ${n} 份` : '料用完了';
+  S.restock = (early) => {
+    const s = G.state, next = G.Hours.next(s), soon = early ? next.day === s.day && !G.Hours.off(s, next.key) : G.Hours.due(s);
+    if (S.dayOver || G.Home.inside || G.Town.at || G.Tale.night || !(s.open || soon)) return null;
+    const n = G.Orders.room(s), few = G.tableCount(s);
+    if ((s.open ? n > few / 2 : n >= few) || G.fishCount(s) >= G.fishCap(s)) return null;
+    const say = (s.open ? '' : `${G.Hours.at(next.at)}开门，`) + (n ? `料只够做 ${n} 份` : s.open ? '料用完了' : '还没备料');
     // 没接上运输线的笼子、机器，攒了鱼就去收，挑近的
-    const p = G.player, least = n ? SOON_HAUL : 1, boxes = [];
+    const p = G.player, least = n && s.open ? SOON_HAUL : 1, boxes = [];
     if (!G.Auto.linked(s, 'trap') && G.Trap.count(s) >= least) boxes.push(thing(nearTrap(), '收鱼笼'));
     for (const [id, label] of [['wheel', '收水车'], ['net', '收渔网']]) {
       if (s.buildings[id] && !G.Auto.linked(s, id) && G.Auto.count(s, id) >= least) boxes.push(thing(G.map.objects.find((o) => o.act === 'build' && o.id === id), label));
     }
     const far = (t) => G.dist(t.x, t.y, p.x, p.y);
     if (boxes.length) return Object.assign(boxes.sort((a, b) => far(a) - far(b))[0], { say });
-    if (n || nearRiver(G.player) || S.needed()) return null;       // 鱼笼就在店边上；去河里就远了，有客人等着不去
+    if ((n && s.open) || nearRiver(G.player) || S.needed()) return null;       // 鱼笼就在店边上；去河里就远了，有客人等着不去
     return Object.assign(spot(G.map.spots.fisherRiver[1], '抓鱼'), { say });
   };
 
@@ -731,10 +742,6 @@
     if (G.player.floor === 2 && !(target.obj && target.obj.floor === 2)) return onFloor(1, () => S.navigate(target));      // 楼下、外头的事，先下楼
     if (target.kind === 'serve') return S.serveAll() ? 'serve' : 'none';
     if (target.kind === 'cook') return S.cook(target.id, target.hint);
-    if (target.close && G.state.open) {
-      G.Restaurant.setOpen(G.state, false);
-      toast('挂上歇业的牌子，放心去吧');
-    }
     if (target.obj) return S.visit(target.obj);
     if (G.player.serve) return toast('送完餐后再出发吧');
     if (target.fish) {
@@ -906,7 +913,7 @@
     const p = G.player, map = here(), still = hushed(p);
     if (p.act) { p.act.t += dt; if (p.act.t >= p.act.dur) p.act = null; }
 
-    const s = G.state, rest = G.Home.REST;
+    const s = G.state, rest = G.Decor.rest(s);
     p.boost = (G.has(s, 'swift') ? SWIFT : 1) * (G.Cards.has(s, 'wind') ? 1.25 : 1) * (G.Glow.active() ? GLOW_WALK : 1) * (s.daily.rested && s.clock < rest.until ? rest.boost : 1) * G.Town.boost(p, s);
     if (p.swing > 0) p.swing -= dt;
     if (p.steer) {
@@ -982,7 +989,8 @@
     const s = G.state;
     if (!s) return;
     if (S.paused && S.cooking && !S.dayOver) G.Cooking.update(s, dt);
-    if (S.paused || S.dayOver) { goals(s); return; }               // 面板里买东西、开工也可能完成任务
+    if (S.paused || S.dayOver) { S.wake(); goals(s); return; }     // 面板里买东西、开工也可能完成任务
+    if (S.resting) { doze(dt); goals(s); return; }
     if (G.Home.inside) { G.Home.update(dt); goals(s); return; }    // 人在屋里，外面停着，钟也不走
     if (G.Fight.cur) { G.Fight.update(dt); return; }               // 拉大鱼时，别的都先停一停
     if (atSea()) {                                                 // 人在海上：家里照常过，只是慢一半
@@ -1026,6 +1034,92 @@
     G.Days.update(dt, s, me);
   };
 
+  // ---------- 歇到开门 ----------
+  // 像坐车赶路那样快进：世界一步不少地照走，人在店门口（小屋里、渡口）歇着，停在开门前一刻。
+
+  const NAP = {
+    early: 0.1,                      // 停在开门前多久（游戏小时）
+    prep: 1,                         // 料不够一桌一份的，开门前这么久叫起来
+    room: 8,                         // 鱼篓还装得下这么多条，鱼汛来了才叫
+    speed: { open: 66, wait: 36 },   // 歇着的时候，一秒当几秒过
+    step: 1 / 15,                    // 世界一步跑多久（秒）
+  };
+  const things = (s) => ({ fish: G.fishCount(s), wood: s.wood, stone: s.stone, dish: Object.values(s.dishes).reduce((a, b) => a + b, 0) });
+  const few = (s) => G.Orders.room(s) < G.tableCount(s) && G.fishCount(s) < G.fishCap(s);
+
+  /** 现在歇，歇到什么时候：{ kind, name 哪一市, at 几点, to 停在几点 }。kind：open 等开门 | wait 他今晚到，去渡口等他。 */
+  S.restPlan = () => {
+    const s = G.state, n = G.Hours.next(s);
+    if (G.Tale.due(s) && (n.day > s.day || G.Hours.off(s, n.key))) return { kind: 'wait', name: '', at: G.Tale.FROM, to: G.Tale.FROM + 0.01 };
+    return { kind: 'open', name: n.name, at: n.at, to: n.at - NAP.early };
+  };
+  /** 现在为什么歇不了；歇得了是空串。 */
+  S.restWhy = () => {
+    const s = G.state, m = G.Hours.now(s), plan = S.restPlan();
+    if (G.Tale.night) return '今晚有客人要招待';
+    if (G.Town.at) return '人在外头，回村再歇';
+    if (G.Hours.trial(s)) return '三位街坊等着试菜呢';
+    if (s.open) return '正开着门呢';
+    if (G.customers.some((c) => c.state !== 'leave')) return '店里还有客人，送走了再歇';
+    if (plan.kind === 'wait') return G.Home.inside ? '他今晚就到，屋里坐不住' : '';
+    if (m) return `${m.name}还没完，开着门等客人吧`;
+    if (plan.to < s.clock - 1) return '今天两市都忙完了，回屋睡觉吧';
+    return plan.to - s.clock < 0.05 ? '马上就开门了' : '';
+  };
+  /** 歇到开门（那天下午是去渡口等他）。歇不了说一声，返回 false。 */
+  S.rest = () => {
+    if (S.resting || S.paused || S.dayOver || G.Fight.cur) return false;
+    const s = G.state, p = G.player, why = S.restWhy(), plan = S.restPlan();
+    if (why) { toast(why); return false; }
+    const held = !!p.steer;
+    S.cancel();
+    p.steer = null;
+    S.resting = Object.assign(plan, { from: s.clock, v: 3, held, had: things(s), run: !!G.Events.run, prep: plan.at - s.clock <= NAP.prep });
+    const o = plan.kind === 'wait' ? G.map.objects.find((q) => q.kind === 'dock') : !G.Home.inside && !G.Hours.near() && find('sign');
+    if (o) { const t = G.Map.standTile(G.map, o, p.x, p.y); onFloor(1, () => moveTo(center(t.x), center(t.y), false)); }
+    G.bus.emit('rest:start', { kind: plan.kind, name: plan.name, at: plan.at });
+    return true;
+  };
+  /**
+   * 起来。why：'' 自己起来的 | open 快开门了 | short 料不够，该备了 | run 鱼汛来了 | cat 馋猫来了 | boat 船到了；别的模块要叫醒她，写一句 say。
+   * 发 'rest:end' { why, say, got 歇着的工夫多了什么 }。
+   */
+  S.wake = (why, say) => {
+    const r = S.resting, got = {};
+    if (!r) return 'none';
+    S.resting = null;
+    const now = things(G.state);
+    for (const k of Object.keys(now)) if (now[k] > r.had[k]) got[k] = now[k] - r.had[k];
+    if (!why) { G.Actor.stop(G.player); G.player.intent = null; }
+    G.bus.emit('rest:end', { why: why || '', say: say || '', got });
+    return 'wake';
+  };
+  /** 有事该起来了：返回为什么，没事是空串。鱼汛在鱼篓还装得下几条、又没雇渔夫的时候叫。 */
+  function rouse(s, r) {
+    if (G.Tale.night) return 'boat';
+    if (G.Events.catWild()) return 'cat';
+    if (r.kind !== 'open') return '';
+    if (G.Events.run && !r.run) { r.run = true; if (G.fishCap(s) - G.fishCount(s) >= NAP.room && !G.Residents.count(s, 'fisher')) return 'run'; }
+    if (r.at - s.clock <= NAP.prep && !r.prep) { r.prep = true; if (few(s)) return 'short'; }
+    return '';
+  }
+  /** 歇着的一帧：先慢后快，快到点了再慢下来。 */
+  function doze(dt) {
+    const s = G.state, r = S.resting, left = (r.to - s.clock) * G.SEC_PER_HOUR;
+    r.v = Math.min(r.v + (NAP.speed[r.kind] - r.v) * Math.min(1, 4 * dt), 3 + 3 * left);
+    for (let t = Math.min(left, r.v * dt); t > 1e-6 && S.resting; t -= NAP.step) {
+      S.tick(Math.min(t, NAP.step), !G.Home.inside);
+      const why = S.resting && rouse(s, r);
+      if (why) S.wake(why);
+    }
+    if (S.resting && r.to - s.clock < 1e-4) S.wake('open');
+  }
+  // 歇着的时候，点什么都只是起来
+  for (const k of ['tap', 'hold', 'act', 'visit', 'order', 'touchCat', 'navigate', 'toggleOpen', 'door']) {
+    const fn = S[k];
+    S[k] = (...arg) => (S.resting ? S.wake() : fn(...arg));
+  }
+
   // ---------- 一天的结束与开始 ----------
 
   /** 把一份状态翻到第二天早上（只改数据）。返回猫叼来的鱼 { sp, n }，没有返回 null。 */
@@ -1058,6 +1152,7 @@
   /** 结束今天：打烊、清场、结算。发 'day:end'（带日结数据），之后世界停住，直到 nextDay()。 */
   S.sleep = () => {
     if (S.dayOver || !G.state) return null;
+    S.wake();
     G.Town.back('night');                          // 还在镇上，连夜赶回来
     if (G.Tale.hold(G.state)) return null;         // 他回来那晚，先别睡
     if (G.Side.hold(G.state, S.sleep)) return null;      // 支线还有一段没轮上：听完再睡

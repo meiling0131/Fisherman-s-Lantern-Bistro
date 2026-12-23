@@ -30,8 +30,8 @@
   /** 圈子中间：正看着的那道菜，要什么料，什么时候做得了。 */
   function middle(s, r, next) {
     const need = G.RECIPES[r.id].needs, near = r.off !== null, here = near && G.Cooking.unlocked(s, r.id) && !G.Home.inside && !G.Town.at;
-    const lack = Object.keys(need).find((it) => (s.inv[it] || 0) < need[it]);
-    const needs = Object.keys(need).map((it) => { const have = s.inv[it] || 0; return `<span class="need${near ? (have >= need[it] ? ' ok' : ' lack') : ''}">${ico(it)}${P.itemName(it)}${near ? ` ${have}/${need[it]}` : need[it] > 1 ? ` ×${need[it]}` : ''}</span>`; }).join('');
+    const lack = Object.keys(need).find((it) => G.Town.have(s, it) < need[it]);
+    const needs = Object.keys(need).map((it) => { const have = G.Town.have(s, it); return `<span class="need${near ? (have >= need[it] ? ' ok' : ' lack') : ''}">${ico(it)}${P.itemName(it)}${near ? ` ${have}/${need[it]}` : need[it] > 1 ? ` ×${need[it]}` : ''}</span>`; }).join('');
     const sale = r.off === 0 ? '今天卖贵一半，客人抢着点。' : near ? '卖贵一成。' : '';
     const how = r.done ? `第 ${r.day} 天盖的戳。${sale}` : near ? `${sale}做出来就盖一个戳。` : r.left === 0 ? '今天先忙开张，明天就做得了。' : `还没做过。${r.term}前后三天做得了。`;
     const act = !here ? '' : lack ? `<button class="act" data-a="seek" data-id="${lack}">去${G.FISH[lack] ? '抓' : '买'}${P.itemName(lack)}</button>` : '<button class="act go" data-a="cook">去灶台做</button>';
@@ -51,7 +51,7 @@
       const s = G.state, rows = T.rows(s), of = G.Year.of(s), n = T.count(s), left = T.EVERY - (n % T.EVERY);
       const cells = rows.map((r, i) => `<button class="tm ${season(r.nth)}${r.done ? ' done' : ''}${of === r.nth ? ' now' : ''}${sel === r.nth ? ' on' : ''}" style="${SPOT[i]}" data-a="see" data-id="${r.nth}" aria-label="${r.term}，${dish(r.id)}${r.done ? '，盖过戳了' : ''}">${ico(r.id, 'l')}<b>${r.term}</b></button>`).join('');
       return `<div class="ring">${cells}${middle(s, rows[sel - 1], of && rows[of % N].nth !== sel && rows[of % N])}</div>
-        <div class="note center">${say(n === N ? '二十四道都尝遍了，屏风摆在小屋里。' : `一个节气一道菜，头一回做出来就盖戳。再盖 ${left} 个得一支签，全齐了送一架二十四节气屏风。`)}</div>`;
+        <div class="note center">${say(n === N ? '二十四道都尝遍了，节气屏风收在家具册里。' : `一个节气一道菜，头一回做出来就盖戳。再盖 ${left} 个得一支签，全齐了送一架节气屏风。`)}</div>`;
     },
     on: (a, d) => {
       if (a === 'see') { sel = +d.id; P.redraw(); }
@@ -87,7 +87,7 @@
       <div class="btns">${s.lots ? `<button class="act alt" data-a="again">再抽一支</button>` : ''}<button class="act go" data-a="ok">收下</button></div>`;
   }
   /** 签从哪来，各差多少。 */
-  const ways = (s) => `<div class="sec">签从哪来</div><div class="lot-ways">${C.ways(s).map((w) => { const [icon, name] = w.fest ? [G.FestArt.emblem(w.fest), '过节'] : WAY[w.id]; return `<div>${ico(icon)}<b>${name}</b><span>${w.text}</span></div>`; }).join('')}<div>${ico('cat')}<b>还有</b><span>门口的新鲜事，猫叼回来的</span></div></div>`;
+  const ways = (s) => `<div class="sec">签从哪来</div><div class="lot-ways">${C.ways(s).map((w) => { const [icon, name] = w.fest ? [G.FestArt.emblem(w.fest), '过节'] : WAY[w.id]; return `<div>${ico(icon)}<b>${name}</b><span>${w.text}</span></div>`; }).join('')}<div>${ico('cat')}<b>还有</b><span>门口的新鲜事，猫叼来的，小屋够温馨</span></div></div>`;
   /** 册子：见过的看得到图，抽过的描金边，没见过的是问号。 */
   function album(s) {
     const all = C.album(s), q = all.find((x) => x.id === eye), card = G.CARDS[eye];
@@ -150,7 +150,7 @@
     G.Town.hear('home:wake', morning);
     G.bus.on('term:new', (e) => {
       tell(`食单盖戳：${G.Year.TERMS[e.nth - 1]}，${dish(e.id)}。${e.count}/${N}`);
-      if (e.full) tell('二十四个节气都尝遍了！一架二十四节气屏风送进了小屋');
+      if (e.full) tell('二十四个节气都尝遍了！送来一架节气屏风，摆进小屋看看');
     });
     G.bus.on('lots:got', (e) => {
       tell(`得了${e.n > 1 ? ` ${e.n} 支` : '一支'}签${e.why ? `（${e.why}）` : ''}${told ? '' : '，点右上角的签筒抽'}`);

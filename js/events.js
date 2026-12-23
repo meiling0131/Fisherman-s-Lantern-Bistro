@@ -39,12 +39,12 @@
   /** 今天的鱼汛：[{ key, at 几点 }]。同一天每次算都一样。fair 是端午，或者昨晚河灯上许了愿：一早多一趟。 */
   function schedule(day, card, fair) {
     const list = day === 1 ? [{ key: 'am', at: 9.8 }]
-      : [{ key: 'am', at: 8.5 + 2 * G.hash2(day, 11) }, { key: 'pm', at: 14 + 2 * G.hash2(day, 23) }];
+      : [{ key: 'am', at: 8.3 + 1.5 * G.hash2(day, 11) }, { key: 'pm', at: 15 + 0.8 * G.hash2(day, 23) }];      // 都在开门以前过完；下午那趟，等午市的客人走得差不多
     if (fair) list.unshift({ key: 'fair', at: 7.4 });
     if (card === 'run') list.unshift({ key: 'early', at: 7.2 });
     return list;
   }
-  const today = (s) => schedule(s.day, G.Cards.has(s, 'run') && 'run', G.Year.run(s) || G.Fest.run(s));
+  const today = (s) => schedule(s.day, G.Cards.has(s, 'run') && 'run', G.Year.run(s) || G.Fest.run(s)).map((r) => (r.key === 'am' && s.daily.early ? { key: r.key, at: r.at - s.daily.early } : r));      // 早市开门早，鱼汛也早
   E.runTimes = (day, card) => schedule(day, card).map((x) => x.at);
   /** 这一汛走河里还是海边。鱼宴快到了，就走主题鱼那一路。 */
   function route(s, key) {
@@ -54,7 +54,7 @@
 
   /** 今天的日程，早的在前：{ kind: 'boat' | 'run' | 'lunch' | 'dinner' | 'book', from, to }；鱼汛、订桌没有 to，各多一个 sea、note。 */
   E.timetable = (s) => {
-    const list = G.Hours.MEALS.map(({ key, from, to }) => ({ kind: key, from, to }));
+    const list = G.Hours.of(s).filter((m) => !G.Hours.off(s, m.key)).map(({ key, from, to }) => ({ kind: key, from, to }));
     if (s.day >= G.Boat.DAY) list.push({ kind: 'boat', from: G.Boat.FROM, to: G.Boat.TO });
     for (const r of today(s)) list.push({ kind: 'run', from: r.at, sea: route(s, r.key) === 'sea' });
     const note = G.Booking.today(s);
@@ -280,9 +280,9 @@
   const EARLY = 0.6;                    // 提前半个多小时说
 
   function updateRush(s) {
-    for (const { key, from } of G.Hours.MEALS) {
+    for (const { key, from } of G.Hours.of(s)) {
       const at = from - EARLY;
-      if (s.clock < at || s.daily.fired[key] || E.run) continue;      // 鱼汛还没过去，等等再说
+      if (s.clock < at || s.daily.fired[key] || E.run || G.Hours.off(s, key)) continue;      // 鱼汛还没过去，等等再说
       s.daily.fired[key] = 1;
       if (s.clock > at + LATE) continue;
       G.bus.emit('rush:soon', { key, n: G.Orders.meals(s) });

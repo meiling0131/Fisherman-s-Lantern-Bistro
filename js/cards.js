@@ -245,7 +245,7 @@
 
   const up = (s, id, k) => (C.has(s, id) ? k : 1), own = (s, id, k) => (G.has(s, id) ? k : 1);
   /** 客人多几成：几支签乘在一起。clock 是几点。 */
-  C.crowd = (s, clock) => (clock >= 17 ? up(s, 'night', 1.7) : 1) * up(s, 'full', 1.4) * up(s, 'cheap', 1.5) * up(s, 'rare', 0.85) * own(s, 'voice', 1.1);
+  C.crowd = (s, clock) => (clock >= 17 ? up(s, 'night', 1.7) : 1) * up(s, 'full', 1.4) * up(s, 'cheap', 1.5) * up(s, 'rare', 0.85);
   /** 这道菜卖贵几成，和别处的加价加在一起。 */
   C.markup = (s, id) => {
     const r = G.RECIPES[id];

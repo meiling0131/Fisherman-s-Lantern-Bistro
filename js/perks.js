@@ -27,7 +27,7 @@
     grip: { name: '铁腕', desc: '大鱼拉得更快', icon: 'spear' },
     tide: { name: '听涛', desc: '鱼汛多来 8 条鱼', icon: 'wave' },
     smile: { name: '嘴甜', desc: '小费多三成', icon: 'perk_smile' },
-    voice: { name: '好嗓门', desc: '客人多一成', icon: 'perk_voice' },
+    voice: { name: '好嗓门', desc: '招客多一成', icon: 'perk_voice' },
     almanac: { name: '老黄历', desc: '时令、节日、节气菜贵一成半', icon: 'perk_almanac' },
     memory: { name: '好记性', desc: '掌勺攒手艺，快一半', icon: 'perk_memory' },
     luck: { name: '手气旺', desc: '抽到的签多管一天', icon: 'perk_luck' },
