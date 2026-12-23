@@ -213,17 +213,37 @@ test('钱不够：买得起几份算几份', () => {
   assert.equal(B().shopBuy(s, 'veg', 1), 0);
 });
 
-test('木头每天限量，卖完就买不到，第二天又有', () => {
+test('木头、石头平价的每天就一车，再要得去外村调：一车比一车贵，最多四车；睡一觉又是平价', () => {
   const s = fresh();
-  s.coins = 9999;
-  assert.equal(B().shopLeft(s, 'wood'), 40);
-  assert.equal(B().shopBuy(s, 'wood', 100), 40);
+  s.coins = 1e6;
+  const now = () => [B().cart(s, 'wood'), B().price(s, 'wood'), B().shopLeft(s, 'wood')];
+  assert.deepEqual(now(), [0, 4, 40]);
+  assert.equal(B().shopBuy(s, 'wood', 100), 40, '一回最多买完眼前这一车，价钱才说得清');
+  assert.deepEqual(now(), [1, 20, 40]);
+  assert.equal(B().shopBuy(s, 'wood', 15), 15);
+  assert.deepEqual([now(), s.wood, s.coins], [[1, 20, 25], 55, 1e6 - 160 - 300]);
+  B().shopBuy(s, 'wood', 99);
+  assert.deepEqual(now(), [2, 48, 40]);
+  B().shopBuy(s, 'wood', 99);
+  assert.deepEqual(now(), [3, 100, 40]);
+  B().shopBuy(s, 'wood', 99);
   assert.equal(B().shopLeft(s, 'wood'), 0);
-  assert.equal(B().shopBuy(s, 'wood', 1), 0);
-  assert.equal(B().shopLeft(s, 'stone'), 40);               // 石头另算
-  assert.equal(B().shopLeft(s, 'veg'), Infinity);           // 配菜不限量
+  assert.equal(B().shopBuy(s, 'wood', 1), 0, '四车都拉完了，明天再来');
+  assert.deepEqual([B().price(s, 'stone'), B().shopLeft(s, 'stone')], [6, 40], '石头另算');
+  assert.deepEqual([B().cart(s, 'veg'), B().shopLeft(s, 'veg')], [0, Infinity], '配菜不限量，也不涨价');
   B().dailyReset(s);
-  assert.equal(B().shopLeft(s, 'wood'), 40);
+  assert.deepEqual(now(), [0, 4, 40]);
+});
+
+test('要买这么多木头一共多少钱：跨着几车也算得清；今天买不到这么多是 Infinity', () => {
+  const s = fresh(), bill = (n) => B().shopCost(s, 'wood', n);
+  assert.deepEqual([0, 40, 50, 160, 161].map(bill), [0, 160, 360, 40 * (4 + 20 + 48 + 100), Infinity]);
+  s.coins = 1e6;
+  B().shopBuy(s, 'wood', 30);
+  assert.equal(bill(20), 10 * 4 + 10 * 20);
+  assert.equal(B().shopCost(s, 'veg', 7), 35);
+  s.perks.bargain = 1;                                      // 老主顾：半价，一车也多一倍
+  assert.equal(bill(60), 50 * 2 + 10 * 10);
 });
 
 test('小馆等级越高，货郎带的材料越多', () => {

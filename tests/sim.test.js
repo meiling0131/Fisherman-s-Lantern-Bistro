@@ -1590,7 +1590,7 @@ test('盖楼的任务缺料：先指砍树，再指采石；料够了才指工�
   assert.equal(G.Sim.guide(), null, '只差钱：做生意去，工地上没事可做');
 });
 
-test('钱够连料带工钱一起付：箭头指去货郎那里买，开着店也指；货郎卖完了才去砍', () => {
+test('钱够连料带工钱一起付：箭头指去货郎那里买，开着店也指；平价的卖完了，手头宽裕才指去买贵的', () => {
   const s = start({ workshop: 0 });
   s.quest = { index: G.QUESTS.findIndex((q) => q.id === 'house'), done: false };
   Object.assign(s, { clock: 15, wood: 5, stone: 0, coins: HOUSE.coins + 20 * G.SHOP.wood + 10 * G.SHOP.stone });
@@ -1604,7 +1604,11 @@ test('钱够连料带工钱一起付：箭头指去货郎那里买，开着店�
   assert.equal(G.Sim.guide().obj.act, 'rock', '买了料就付不起工钱了');
   s.coins += 1000;
   s.shop.stone = G.shopLimit(1);
-  assert.equal(G.Sim.guide().obj.act, 'rock', '今天卖完了');
+  assert.equal(G.Sim.guide().obj.act, 'rock', '平价的卖完了，外村调来的贵，先自己去采');
+  s.coins += 2000;
+  assert.equal(G.Sim.guide().label, '买石头', '手头宽裕，就别跑这趟腿了');
+  s.shop.stone = 4 * G.shopLimit(1);
+  assert.equal(G.Sim.guide().obj.act, 'rock', '四车都卖完了');
 });
 
 test('要升级小馆、灶台的任务：没有工地可指，料凑齐了由大按钮提醒', () => {

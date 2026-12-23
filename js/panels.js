@@ -1005,9 +1005,14 @@
       <div class="desc">${G.UI.phrases(`${off === 0 ? '今天卖贵一半，客人抢着点。' : ''}要${Object.keys(G.RECIPES[id].needs).map(itemName).join('、')}。`)}</div></div>
       <div class="acts"><button class="act alt" data-a="terms">食单</button></div></div>`;
   }
+  /** 少买、多买两个按钮：钱不够、货不够，就写买得到的数；两个一样多就只留一个。each 给了就写上一共多少钱。 */
+  const pair = (item, [few, many], max, each) => {
+    const a = Math.max(1, Math.min(few, max)), b = Math.max(2, Math.min(many, max));
+    return (a === b ? [a] : [a, b]).map((n, i) => `<button class="act${i ? ' alt' : ''}" data-a="buy" data-id="${item}" data-n="${n}" ${max < n ? 'disabled' : ''}>买 ${n}${each && max >= n ? `<small>${n * each} 金币</small>` : ''}</button>`).join('');
+  };
   P.define('shop', {
     title: '货郎',
-    sub: () => (G.has(G.state, 'bargain') ? '老主顾半价，木石多卖一倍' : '配菜管够，木石和节气料每天限量'),
+    sub: () => (G.has(G.state, 'bargain') ? '老主顾半价，木石一车也多一倍' : '平价的木石每天一车，再要就贵'),
     render: () => {
       const s = G.state, B = G.Building;
       let h = wallet() + termRow(s);
@@ -1015,15 +1020,14 @@
         const heavy = item === 'wood' || item === 'stone';
         const max = B.shopMax(s, item);
         const have = heavy ? s[item] : s.inv[item] || 0;
-        const left = B.shopLeft(s, item), limited = left < Infinity;
+        const left = B.shopLeft(s, item), cart = B.cart(s, item), limited = left < Infinity;
         const name = heavy ? (item === 'wood' ? '木头' : '石头') : itemName(item);
         const eat = !heavy && G.ITEMS[item].term && G.Terms.near(s).find((id) => G.RECIPES[id].needs[item]);
         h += `<div class="row">${ico(item, 'l')}
-          <div><div class="name">${esc(name)} ${price(B.price(s, item))} ${item === G.Forage.item(s) ? '<span class="lv leaf">时令</span>' : eat ? `<span class="lv ${G.Terms.off(s, eat) === 0 ? 'red' : 'leaf'}">${G.Year.TERMS[G.RECIPES[eat].term - 1]}</span>` : item === 'flour' || item === 'sugar' ? '<span class="lv leaf">应节</span>' : ''}</div>
-          <div class="desc">现有 ${have}${limited ? `，今天还剩 ${left}` : ''}</div></div>
+          <div><div class="name">${esc(name)} ${price(B.price(s, item))} ${item === G.Forage.item(s) ? '<span class="lv leaf">时令</span>' : eat ? `<span class="lv ${G.Terms.off(s, eat) === 0 ? 'red' : 'leaf'}">${G.Year.TERMS[G.RECIPES[eat].term - 1]}</span>` : item === 'flour' || item === 'sugar' ? '<span class="lv leaf">应节</span>' : cart ? '<span class="lv red">调来的</span>' : ''}</div>
+          <div class="desc">现有 ${have}${limited && left ? `，${!heavy ? '今天' : cart ? '' : '平价的'}还剩 ${left}` : ''}</div></div>
           <div class="acts">
-            <button class="act" data-a="buy" data-id="${item}" data-n="1" ${max < 1 ? 'disabled' : ''}>买 1</button>
-            <button class="act alt" data-a="buy" data-id="${item}" data-n="10" ${max < 2 ? 'disabled' : ''}>买 ${Math.max(2, Math.min(10, max))}</button>
+            ${!left ? '<button class="act" disabled>卖完了</button>' : limited ? pair(item, [10, Infinity], max, B.price(s, item)) : pair(item, [1, 10], max)}
           </div></div>`;
       }
       return h;

@@ -839,8 +839,10 @@ async function tale({ p, touch }) {
   const second = await line();
   assert.notEqual(second, first, '字出完了，点一下是下一句');
   await p.waitForTimeout(200);
-  await p.touchscreen.tap(195, 300);                                       // 这句长，还没出完：先全出来
-  assert.equal(await p.evaluate(hidden), '');
+  const rest = (await p.evaluate(hidden)).length;                          // 这句长，还没出完：点一下就全出来，不用等它一个个蹦
+  assert.ok(rest > 0, '这句短了，换一句长的来试');
+  await p.touchscreen.tap(195, 300);
+  await p.waitForFunction(`!(${hidden})()`, null, { timeout: 300 });
   assert.equal(await line(), second);
   for (let i = 0; i < 60 && await p.evaluate(() => G.Scenes.on()); i++) { await p.waitForTimeout(190); await p.touchscreen.tap(195, 300); }
   assert.deepEqual(await p.evaluate(() => [G.Scenes.on(), G.state.tale.from, G.Home.inside, G.Sim.paused]), [false, 1, true, false], '放完在小屋里醒来');
