@@ -813,6 +813,8 @@ test('东西和人都不搁在高东西的正后头：过节的台子、灯、�
   assert.ok(cells.length > 300);
   for (const o of G.map.objects) if (o.tall >= 12) assert.deepEqual(behind(o), [], `${o.kind}@${o.x},${o.y}`);
   assert.deepEqual(behind(Object.assign({}, G.map.decor.fest)), []);
+  const g = G.map.gate, under = (c) => c.x >= g.x && c.x < g.x + g.w && c.y < g.y + g.h;
+  assert.equal(D.cells([[50, 23], [47, 23], [51, 22]]).some(under), false, '门楼底下看不见');
   assert.ok(until(() => ev(s).st === 'on', 5));
   const seats = [D.folk].concat(D.folk.mates).filter((q) => q.seat).map((q) => q.seat);
   assert.equal(seats.length, 2);

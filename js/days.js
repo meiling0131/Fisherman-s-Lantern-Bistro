@@ -359,9 +359,12 @@
     return (land = ok);
   }
   /** 这么高的东西，正后头几排会被它挡住：台子、灯、树、屋子后头放了东西看不见。 */
-  const rows = (tall) => (tall >= 44 ? 3 : tall >= 24 ? 2 : tall >= 12 ? 1 : 0);
-  /** 过节的摆设、四季的摆设不在地图的东西里头，也挺高。 */
-  const dressed = () => { const at = G.map.decor; return at ? [G.Fest.stall(G.state) === 'day' && Object.assign({ tall: 48 }, at.fest), Object.assign({ tall: 24 }, at.season)].filter(Boolean) : []; };
+  const rows = (tall) => (tall >= 90 ? 6 : tall >= 44 ? 3 : tall >= 24 ? 2 : tall >= 12 ? 1 : 0);
+  /** 过节的、四季的摆设不在地图的东西里头，也挺高；村口的门楼底下能走人，可屋顶盖着看不见。 */
+  const dressed = () => {
+    const { decor: at, gate: g } = G.map;
+    return [at && G.Fest.stall(G.state) === 'day' && Object.assign({ tall: 48 }, at.fest), at && Object.assign({ tall: 24 }, at.season), g && { x: g.x, y: g.y + g.h - 1, w: g.w, tall: 90 }].filter(Boolean);
+  };
   const open = (x, y) => G.Map.inBounds(G.map, x, y) && ground()[y * G.map.w + x] === 1;
   const tile = (v) => Math.floor(v / TILE);
   const dry = (px, py) => open(tile(px), tile(py));
