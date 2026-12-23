@@ -360,7 +360,7 @@ test('旗鱼：追上了先拉一会儿，赢了顶三条', () => {
 test('饿了的小船：要一样船上有的，靠过去就卖；没装菜就不来', () => {
   const s = begin({ lv: 2 }), log = record('sea:sell');
   s.dishes = { carp_soup: 4 };
-  Z().go(s, { carp_soup: 4 }); calm(); put(105, 60);
+  Z().go(s, { carp_soup: 4 }); calm(); put(105, 60); run(DT);          // 头一帧会发盖了码头那桩心愿的赏钱，不算在里头
   const q = Z().drop('boat', 105, 60);
   assert.equal(q.dish, 'carp_soup');
   const c = s.coins; run(0.1);
@@ -484,7 +484,7 @@ test('大商船要十二份：小船分两趟送，收过的记着', () => {
   assert.equal(G.Side.past(s, 'light3'), false); assert.deepEqual(s.sea.got.qian, [8]);
   Z().back('');
   const back = G.deserialize(JSON.stringify(G.Sim.snapshot())); assert.deepEqual(back.sea.got.qian, [8], '存了档也记着');
-  assert.deepEqual(Z().fill(s), { grilled_fish: 8 }, '还差四份，另外的装给别人');
+  assert.deepEqual(Z().fill(s), { grilled_fish: 6 }, '还差四份，另外两份装给郑家老两口（不辣的）');
   Z().go(s, { grilled_fish: 6 }); calm(); moor('qian'); run(0.1);
   G.Sim.act();
   assert.ok(G.Side.past(s, 'light3')); assert.equal(Z().loaded(), 2);
