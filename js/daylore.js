@@ -1150,7 +1150,7 @@
     // 冬至，全村的长桌
     {
       id: 'longtable', day: 30, title: '全村的长桌', icon: 'people', who: 'erniu', with: ['sanniang', 'lu'], at: 14, until: 24, post: 'home',
-      table: { at: [14, 26], w: 14 },                       // 从桥头排到小馆门口；上头那片空地，过节搭着台子
+      table: { at: [19, 26], w: 11 },
       talk: [
         ['二妞', '冬至了。我算过，全村的桌子拼起来，能从小馆门口排到桥头。'],
         ['阿渔', '排那么长干什么？'],

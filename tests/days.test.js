@@ -747,6 +747,81 @@ test('长桌：头一步做完桌子就拼起来；都做完了，人到齐了�
   assert.ok(D.feast(s).who.some((c) => c.name === '阿舟'));
 });
 
+test('长桌占着两排地方，人绕着走；入席就坐到给她留的位子上；第二天让出来', () => {
+  const e = make({ day: 30, who: 'erniu', until: 23, table: { at: [19, 26], w: 11 }, task: { kind: 'steps', list: [sweep1({ prop: 'table' })] } });
+  const s = world([e], { day: 30, clock: 14, seed: 7 }), free = (x, y) => G.Map.walkable(G.map, x, y);
+  assert.ok(until(() => ev(s).st === 'on', 5));
+  assert.ok(free(20, 26) && free(28, 27));
+  let sat = null;
+  D.show = (lines, done) => { sat = { x: G.player.x, y: G.player.y, dir: G.player.dir }; done(); };
+  visit(); assert.ok(until(() => ev(s).step === 1, 4)); go(0.1);
+  for (const [x, y] of [[19, 26], [29, 27], [24, 26]]) assert.equal(free(x, y), false, `${x},${y}`);
+  assert.equal(free(24, 25) && free(24, 28) && free(30, 26), true);
+  put(24 * TILE + 8, 25 * TILE + 8);
+  assert.ok(until(() => ev(s).st === 'done', 3));
+  const c = { x: (19 + 5.5) * TILE, y: 28 * TILE };
+  assert.deepEqual(sat, { x: c.x, y: c.y, dir: 'up' }, '坐在桌子靠外那排的正中，脸朝桌子');
+  G.Sim.steer(0, 1); go(1); G.Sim.steer(0, 0);
+  assert.ok(G.player.y > c.y + 10, '起身走得开');
+  L.EVENTS = []; s.day = 31; s.daily = G.newDaily(31); D.init(s); go(0.2);
+  assert.equal(free(20, 26) && free(28, 27), true);
+});
+
+// ---------- 对门的面摊 ----------
+
+test('对门的面摊：第 3 天起支着，过节也不挪；柜台走不过去，地图重搭过还是走不过去；长桌摆开就收了', () => {
+  const bar = [[16, 26], [17, 26], [18, 26]], shut = () => bar.filter(([x, y]) => !G.Map.walkable(G.map, x, y)).length;
+  let s = world([], { day: 2 }); go(0.2);
+  assert.equal(D.stall(s), null);
+  assert.equal(shut(), 0);
+  for (const day of [3, 8, 21]) {
+    s = world([], { day }); go(0.2);
+    assert.deepEqual([D.stall(s).x, D.stall(s).y], [17, 25], '第 ' + day + ' 天');
+    assert.equal(shut(), 3);
+    assert.ok(G.Map.walkable(G.map, 17, 25), '三娘站的地方走得到');
+  }
+  G.map = G.Map.build(s); go(0.2);
+  assert.equal(shut(), 3);
+  assert.equal(D.cells('village').some((c) => c.y === 26 && c.x >= 16 && c.x <= 18), false, '东西不往柜台里头放');
+  s = world([make({ day: 30, until: 23, table: { at: [19, 26], w: 11 }, task: { kind: 'steps', list: [sweep1({}), sweep1({})] } })], { day: 30, clock: 14 });
+  assert.ok(until(() => ev(s).st === 'on', 5)); visit(); assert.ok(until(() => ev(s).step === 1, 4)); go(0.1);
+  assert.equal(D.stall(s), null);
+  assert.equal(shut(), 0);
+});
+
+test('三娘来叫人、等着喝汤，都在自己摊子后头', () => {
+  let s = world([make({ day: 3, who: 'sanniang', at: 6, post: 'shop' })], { day: 3 }); go(0.1);
+  assert.deepEqual(G.Actor.tileOf(D.folk.a), { x: 17, y: 25 });
+  s = world([make({ day: 26, task: { kind: 'carry', goal: 3, spots: 'houses', who: ['ajin', 'sanniang', 'qin'] } })], { day: 26 });
+  assert.ok(until(() => ev(s).st === 'on', 5));
+  const at = D.props.map((p) => [p.who.key, Math.floor(p.x / TILE), Math.floor(p.y / TILE)]);
+  assert.deepEqual(at.find((q) => q[0] === 'sanniang').slice(1), [17, 25]);
+  assert.ok(at.filter((q) => q[0] !== 'sanniang').every((q) => q[1] > 28), '别人还在各家门口');
+});
+
+test('送过几份再读档：剩下的还是没吃着的那几位', () => {
+  const s = began({ kind: 'carry', goal: 3, spots: 'houses', who: ['ajin', 'erniu', 'qin'] }, { until: 23 });
+  ev(s).n = 1;
+  D.init(s);
+  assert.deepEqual(D.props.map((p) => p.who.key), ['erniu', 'qin']);
+});
+
+test('东西和人都不搁在高东西的正后头：过节的台子、灯、树、屋子会把他们挡住', () => {
+  const s = world([make({ day: 21, who: 'qin', post: 'shop', until: 17, task: { kind: 'steps', list: [gather('sweep', { prop: 'note', goal: 1, spots: [[29, 23]] }), Object.assign(gather('sweep', { prop: 'note', goal: 1, spots: [[19, 22]] }), { say: [['阿锦', '……羊想去？']] })] } })], { day: 21, clock: 14 });
+  assert.equal(G.Fest.stall(s), 'day');
+  const cells = D.cells(['village', 'road', 'shop', 'woods']), behind = (o) => cells.filter((c) => c.y === o.y - 1 && c.x >= o.x && c.x < o.x + (o.w || 1));
+  assert.ok(cells.length > 300);
+  for (const o of G.map.objects) if (o.tall >= 12) assert.deepEqual(behind(o), [], `${o.kind}@${o.x},${o.y}`);
+  assert.deepEqual(behind(Object.assign({}, G.map.decor.fest)), []);
+  const g = G.map.gate, under = (c) => c.x >= g.x && c.x < g.x + g.w && c.y < g.y + g.h;
+  assert.equal(D.cells([[50, 23], [47, 23], [51, 22]]).some(under), false, '门楼底下看不见');
+  assert.ok(until(() => ev(s).st === 'on', 5));
+  const seats = [D.folk].concat(D.folk.mates).filter((q) => q.seat).map((q) => q.seat);
+  assert.equal(seats.length, 2);
+  for (const c of seats) assert.ok(D.cells(['shop', 'road']).some((q) => q.x === c.x && q.y === c.y) && [[29, 23], [19, 22]].some(([x, y]) => G.dist(x, y, c.x, c.y) <= 2), `${c.x},${c.y} 就近挪到露得出来的地方`);
+  assert.ok(Math.abs(seats[0].x - seats[1].x) >= 8, '还是一个东头一个西头');
+});
+
 // ---------- 开店的时候收起来 ----------
 
 test('店开着、自己走不开：要跑开的事收起来不提，按键也不抢；收了市接着做，直到过了钟点', () => {
