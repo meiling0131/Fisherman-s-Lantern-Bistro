@@ -107,7 +107,7 @@
   };
 
   /** 客人的耐心：迎客茶、趴在店里的猫、大堂里的摆设都让人更愿意等。 */
-  const patienceOf = (s, base) => base * (G.has(s, 'tea') ? 1.3 : 1) * (s.cat.home ? 1.1 : 1) * G.Bazaar.patience(s);
+  const patienceOf = (s, base) => base * (G.has(s, 'tea') ? 1.3 : 1) * G.Cats.patience(s) * G.Bazaar.patience(s);
   function setPatience(c, s, base) { c.patience = c.patienceMax = patienceOf(s, base); }
   const waitOf = (c) => (c.mood === 'rush' ? RUSH_WAIT : c.kind === 'resident' ? G.CUSTOMER.patienceResident : G.CUSTOMER.patienceTraveler);
 

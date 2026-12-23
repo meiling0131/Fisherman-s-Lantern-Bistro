@@ -1,4 +1,4 @@
-// 衣裳、头饰的图标，头饰戴在头上的样子。图标用 G.Icons.define 添，名字别和 icons.js 里的重：衣裳是 suit_编号，头饰是 hat_编号。
+// 衣裳、头饰的图标，头饰戴在头上的样子，还有猫。图标用 G.Icons.define 添，名字别和 icons.js 里的重：衣裳是 suit_编号，头饰是 hat_编号。
 (function (G) {
   'use strict';
 
@@ -240,5 +240,100 @@
     const c = Px.make(16, 15);
     c.getContext('2d').drawImage(S.char(S.dressed(s, '', id)).down[0], 0, 0);
     return c;
+  });
+
+  // =====================================================================
+  // 猫：一身毛色一套样子，大猫小猫各画一份。朝右画，朝左翻过来。
+  // o 底色 d 条纹 w 白毛 e 睁着的眼 z 眯着的眼 n 鼻子。三花另外按位置染色。
+  // =====================================================================
+  const BIG = {
+    walk: [
+      ['...........o.o.', 'o..........ooo.', 'oo........oooeo', '.o........ooown', '.oooooooooooww.', '..odoodoodooo..', '..odoodoodooo..', '..ooooooowwo...', '..oo.o...oo.o..', '..w..w...w..w..'],
+      ['...........o.o.', 'o..........ooo.', 'oo........oooeo', '.o........ooown', '.oooooooooooww.', '..odoodoodooo..', '..odoodoodooo..', '..ooooooowwo...', '...oo.....oo...', '...ww.....ww...'],
+    ],
+    front: [['.o.......o.', '.oo.....oo.', '.ooodddooo.', 'ooooodooooo', 'ooeoooooeoo', 'ooeowwwoeoo', 'ooowwnwwooo', '.ooowwwooo.', '.ooowwwooo.', '.oodwwwdoo.', '.ooowwwoooo', '.oowwowwooo']],
+    back: [['.o.......o.', '.oo.....oo.', '.ooodddooo.', 'ooooodooooo', 'ooooodooooo', 'ooooooooooo', '.oooodoooo.', '.ooodddooo.', '.oooodoooo.', '.ooodddooo.', '.oooodooooo', '.oooooooooo']],
+    nap: [
+      ['.o..o.........', '.oooooooooo...', 'ooooodoodooo..', 'ozzozzdoodooo.', 'ooonoooodoooo.', '.wwwoooooooooo', '..oooooooooooo', '....ooooooooo.'],
+      ['........ooo...', '.o..oooooooo..', '.oooodoodoooo.', 'ozzozzdoodooo.', 'ooonoooodoooo.', '.wwwoooooooooo', '..oooooooooooo', '....ooooooooo.'],
+    ],
+    happy: [['.o.......o.', '.oo.....oo.', '.ooodddooo.', 'ooooodooooo', 'oozoooozooo', 'ozoozozoozo', 'ooowwnwwooo', '.ooowwwooo.', '.ooowwwooo.', '.oodwwwdoo.', '.ooowwwoooo', '.oowwowwooo']],
+    groom: [
+      ['.o.......o.', '.oo.....oo.', '.ooodddooo.', 'ooooodooooo', 'oozooooozoo', 'ooeowwwoeoo', 'ooowwnwwww.', '.ooowwwowwo', '.ooowwoooo.', '.oodwwwdoo.', '.ooowwwoooo', '.oowwoooooo'],
+      ['.o.......o.', '.oo.....oo.', '.ooodddooo.', 'ooooodooww.', 'oozooooowwo', 'ooeowwwooo.', 'ooowwnwooo.', '.ooowwwooo.', '.ooowwoooo.', '.oodwwwdoo.', '.ooowwwoooo', '.oowwoooooo'],
+    ],
+    pounce: [
+      ['.oo............', 'oo.............', 'o..oooo....o.o.', 'oooodoodoo.ooo.', '.oodoodooooooeo', '.oodoodoooooown', '.ooooooooowwww.', '..oo.oo..wwoww.', '..ww.ww........'],
+      ['oo.............', '.o.............', '.o.oooo....o.o.', '.ooodoodoo.ooo.', '..odoodooooooeo', '..odoodoooooown', '..oooooooowwww.', '..oo.oo..wwoww.', '..ww.ww........'],
+    ],
+    loaf: [
+      ['..........o.o.', '..........ooo.', '...oooo..ooozo', '.ooodoodoooown', 'oodoodoodoooww', 'oodoodooooooo.', 'oooooooooowww.', 'o.............', 'oo............', '.o............'],
+      ['..........o.o.', '..........ooo.', '...oooo..ooozo', '.ooodoodoooown', 'oodoodoodoooww', 'oodoodooooooo.', 'oooooooooowww.', '.o............', '.o............', 'oo............'],
+    ],
+    peek: [['.o.......o.', '.oo.....oo.', '.ooodddooo.', 'ooooodooooo', 'ooeoooooeoo', 'ooeowwwoeoo']],
+  };
+  const SMALL = {
+    walk: [
+      ['.......o..o.', 'o......oooo.', 'oo....oooeoo', '.o....ooowne', '.oooooooww..', '.odoodooo...', '.oooooowo...', '..o.o..o.o..', '..w.w..w.w..'],
+      ['.......o..o.', 'o......oooo.', 'oo....oooeoo', '.o....ooowne', '.oooooooww..', '.odoodooo...', '.oooooowo...', '...oo..oo...', '...ww..ww...'],
+    ],
+    front: [['.o.....o.', '.oo...oo.', 'ooodddooo', 'oeoooooeo', 'oeowwwoeo', 'oowwnwwoo', '.oowwwoo.', '.oowwwooo', '.owwowwo.']],
+    back: [['.o.....o.', '.oo...oo.', 'ooodddooo', 'oooodoooo', 'ooooooooo', '.oodddoo.', '.ooodooo.', '.oodddooo', '.oooooooo']],
+    nap: [
+      ['.o.o......', '.ooooooo..', 'ozzozzooo.', 'ooonoodooo', '.wwooooooo', '..oooooo..'],
+      ['......oo..', '.o.ooooo..', 'ozzozzdoo.', 'ooonoodooo', '.wwooooooo', '..oooooo..'],
+    ],
+    happy: [['.o.....o.', '.oo...oo.', 'ooodddooo', 'ozoooozoo', 'zozwwzozo', 'oowwnwwoo', '.oowwwoo.', '.oowwwooo', '.owwowwo.']],
+    groom: [
+      ['.o.....o.', '.oo...oo.', 'ooodddooo', 'ozoooozoo', 'oeowwwoeo', 'oowwnwww.', '.oowwoww.', '.oowwwooo', '.owwoooo.'],
+      ['.o.....o.', '.oo...oo.', 'ooodddoww', 'ozoooooww', 'oeowwwooo', 'oowwnwoo.', '.oowwoo..', '.oowwwooo', '.owwoooo.'],
+    ],
+    pounce: [
+      ['oo..........', 'o..oo..o..o.', 'ooodoo.oooo.', '.oodooooooeo', '.ooooooooown', '.oo.o..wwww.', '.ww.w.......'],
+      ['.o..........', '.o.oo..o..o.', '.oodoo.oooo.', '..odooooooeo', '..oooooooown', '..oo.o.wwww.', '..ww.w......'],
+    ],
+    peek: [['.o.....o.', '.oo...oo.', 'ooodddooo', 'oeoooooeo', 'oeowwwoeo']],
+  };
+  SMALL.loaf = SMALL.nap;
+  const FUR = {
+    orange: { o: '#f0a040', d: '#c87428', w: '#fff8e8', z: '#8a4a24' },
+    calico: { o: '#fff8ec', d: '#fff8ec', w: '#fff8ec', a: '#f0a040', k: '#4a4254', z: '#8a6a5a' },
+    tux: { o: '#4a4458', d: '#3d374b', w: '#fff8e8', e: '#ffd65a', z: '#a89cb8' },
+    tabby: { o: '#b89a6c', d: '#6f5439', w: '#f2e6c8', z: '#4a3626' },
+    white: { o: '#fffaf2', d: '#efe4dc', w: '#ffffff', e: '#3f7fb8', z: '#b8a8a0' },
+    black: { o: '#454055', d: '#37324a', w: '#454055', e: '#ffd65a', n: '#a07a8a', z: '#a89cb8' },
+    grey: { o: '#98a4b8', d: '#7a869c', w: '#eef2f8', z: '#4f5a70' },
+  };
+  /** 三花：橘一块、黑一块，别的都是白的。按这个样子里的位置定，头朝右的和正脸的不一样。 */
+  function patch(pose, x, y, w, h) {
+    const u = x / w, v = y / h;
+    if (pose === 'nap' || (pose === 'loaf' && w < 12)) return u < 0.28 && v < 0.5 ? 'a' : u > 0.32 && u < 0.52 && v < 0.5 ? 'k' : u > 0.72 && v < 0.62 ? 'a' : u > 0.6 && v > 0.7 ? 'k' : '';
+    if (pose === 'walk' || pose === 'pounce' || pose === 'loaf') return u > 0.84 && v < 0.34 ? 'k' : u > 0.66 && u < 0.8 && v < 0.42 ? 'a' : u < 0.34 && v < 0.7 ? 'k' : u > 0.44 && u < 0.62 && v < 0.62 ? 'a' : '';
+    return v < 0.46 ? (u < 0.4 ? 'a' : u > 0.56 ? 'k' : '') : u < 0.28 && v > 0.62 ? 'k' : u > 0.7 && v > 0.66 ? 'a' : '';
+  }
+  /**
+   * pose：walk 走（step 两帧）| front 坐着看你 | back 背对着坐 | nap 睡 | happy 眯着眼 | groom 舔毛 | pounce 撅着屁股要扑 | loaf 趴着，尾巴垂下来 | peek 只露半个脑袋。
+   * left 朝左；coat 毛色，不写是橘猫；kid 是小猫。
+   */
+  G.CatArt = (pose, step, left, coat, kid) => memo(['cat', pose, step ? 1 : 0, left ? 1 : 0, coat || 'orange', kid ? 1 : 0].join(), () => {
+    const set = (kid ? SMALL : BIG)[pose], rows = set[(step ? 1 : 0) % set.length], fur = FUR[coat] || FUR.orange, pal = Object.assign({ e: PAL.line, n: '#e8707a' }, fur);
+    const at = coat === 'calico' ? rows.map((r, y) => r.replace(/[od]/g, (ch, x) => patch(pose, x, y, r.length, rows.length) || ch)) : rows;
+    const c = Px.outline(Px.map(at, pal), PAL.line);
+    return left ? Px.flipX(c) : c;
+  });
+  /** 毛线球，滚起来换着画。 */
+  const YARN = [['..rrr..', '.rlrlr.', 'rlrrrlr', 'rrlrlrr', 'rlrrrrr', '.rrlrr.', '..rrr..'], ['..rrr..', '.rrlrr.', 'rrrrrlr', 'rlrlrrr', 'rrlrrlr', '.rlrlr.', '..rrr..']];
+  A.yarn = (step) => memo('yarn' + (step ? 1 : 0), () => Px.outline(Px.map(YARN[step ? 1 : 0], { r: '#e2503c', l: '#ff9a86' }), PAL.line));
+  /** 一只篮子，里头三只小猫探着脑袋，撑着一把红油纸伞。coats：三种毛色。 */
+  A.litter = (coats, step) => memo('litter' + coats.join() + (step ? 1 : 0), () => {
+    const b = Px.brush(34, 34);
+    b.r(28, 4, 1, 24, PAL.woodDark);
+    for (let y = 0; y < 9; y++) { const w = Math.round(17 * Math.sqrt(1 - ((8.5 - y) / 9.2) ** 2)); b.r(17 - w, y + 1, w * 2, 1, y < 2 ? '#f0705a' : y > 7 ? '#a8322a' : '#d8443a'); }
+    for (const x of [6, 12, 17, 22, 28]) b.line(17, 1, x, 9, '#a8322a');
+    b.r(16, 0, 2, 2, '#ffd65a');
+    coats.forEach((coat, i) => b.put(G.CatArt('peek', 0, false, coat, true), 2 + i * 9, 13 + ((step ? 1 : 0) + i) % 2));
+    b.r(1, 20, 31, 11, '#c99a5c').r(1, 20, 31, 2, '#ecc48a').r(2, 31, 29, 1, PAL.woodDark);
+    for (let y = 22; y < 31; y += 3) for (let x = 1 + (y % 2) * 2; x < 31; x += 5) b.r(x, y, 3, 1, '#9a6238');
+    return Px.outline(b.c, PAL.line);
   });
 })(globalThis.G = globalThis.G || {});

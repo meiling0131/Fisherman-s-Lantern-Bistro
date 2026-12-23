@@ -187,8 +187,7 @@
       }
       case 'window': say(`窗外${SKY[G.Year.sky(s)]}`); break;
       case 'basket':
-        if (s.cat.home) G.bus.emit('cat:pet', { x: (o.x + 0.5) * TILE, y: (o.y + 0.5) * TILE });
-        else say('空着的窝，要是有只猫就好了');
+        if (!G.Cats.nest(s, (o.x + 0.5) * TILE, (o.y + 0.5) * TILE)) say(s.cat.home ? '窝里一个圆圆的坑，还热着。猫都在客栈里玩呢' : '空着的窝，要是有只猫就好了');
         break;
       case 'trophy': {
         const b = H.biggest(s);
