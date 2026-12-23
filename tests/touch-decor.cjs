@@ -103,6 +103,15 @@ module.exports = ({ assert, forward, says, onScreen }) => {
     await p.tap('.deco-bar [data-a=paint]');
     assert.deepEqual(await p.evaluate(() => [G.Render.trying, G.state.home.wall, G.state.coins]), [null, 'w_peach', 500]);
 
+    // 去扩建：收了布置，建造面板里小屋排在最上头；关掉面板，屋里照常
+    if (await p.isVisible('.deco-sum')) await p.tap('.deco-sum');
+    await p.tap('.deco-card [data-a=grow]');
+    assert.deepEqual(await p.evaluate(() => [G.HomeUI.on(), G.Panels.current(), document.querySelector('.row.build .name').textContent.slice(0, 2)]), [false, 'build', '小屋']);
+    await p.waitForTimeout(400);
+    await p.tap('.sheet .x');
+    await p.waitForFunction(() => !document.querySelector('.deco-in').hidden && !G.Panels.isOpen() && !G.Sim.paused);
+    await p.tap('.deco-in');
+
     // 做好了：钟接着走，存了档
     await p.tap('.deco-done');
     assert.deepEqual(await p.evaluate(() => [G.Sim.paused, G.HomeUI.on(), document.querySelector('.deco') === null]), [false, false, true]);

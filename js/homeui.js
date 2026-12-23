@@ -12,7 +12,7 @@
 
   const SLOP = 7;                      // 手指挪过这么多才算拖（CSS 像素）
   const PULL = 14;                     // 从家具册里往屋里拖出这么多，才算拿起来；再少还是在翻册子（CSS 像素）
-  const HOLD = 260;                    // 按住这么久再动，往哪边拖都算拿起来（毫秒）
+  const HOLD = 380;                    // 按住这么久再动，往哪边拖都算拿起来（毫秒）；到了时候那一格会跳一下
   const RAISE = 36;                    // 从册子里拖出来的画得比手指高这么多，别叫手指挡住（CSS 像素）
   const SLOT = { paper: 'wall', board: 'floor' };      // 墙纸、地板记在 state.home 的哪一格
 
@@ -143,9 +143,15 @@
     const part = next ? Math.round(100 * (n - low) / (next.need - low)) : 100, left = next ? `再 ${next.left} 点到下一档` : '到顶了，样样好处都有';
     el.sum.innerHTML = `${ico('heart')}<span>温馨度 <b>${n}</b><small>${next ? left : '好处都齐了'}</small></span><i class="more"></i>`;
     el.cosy.innerHTML = `<div class="big">${ico('heart', 'l')}<span>温馨度</span><b>${n}</b></div><div class="bar"><i style="width:${part}%"></i></div><p>${left}</p>
-      <ul>${D.TIERS.map((t, i) => `<li class="${i < tier ? 'got' : i === tier ? 'next' : ''}"><b>${t.need}</b><span>${G.UI.phrases(t.text)}</span></li>`).join('')}</ul>`;
+      <ul>${D.TIERS.map((t, i) => `<li class="${i < tier ? 'got' : i === tier ? 'next' : ''}"><b>${t.need}</b><span>${G.UI.phrases(t.text)}</span></li>`).join('')}</ul>${grow(s)}`;
     el.sets.innerHTML = `<h4>凑成一套，再多几点</h4>${D.sets(s).map((q) => `<div class="set${q.full ? ' got' : ''}"><span>${q.name}<em>${q.full ? '齐了' : `${q.n}/${q.ids.length}`} +${q.cosy}</em></span>
       <div>${q.ids.map((id) => `<button data-a="find" data-id="${id}" class="${D.has(s, id) ? 'has' : ''}" aria-label="${F[id].name}">${ico('fu_' + id)}</button>`).join('')}</div></div>`).join('')}<p>一样的摆两件，第二件算一半</p>`;
+  }
+  /** 屋子多大、扩一级多什么，点了去建造面板。 */
+  function grow(s) {
+    const lv = s.buildings.cottage, top = lv >= G.BUILDINGS.cottage.max, busy = G.Building.sites(s).some((q) => q.id === 'cottage'), wait = D.wait(s);
+    const text = busy ? '木匠正在扩建' : top ? '盖到顶了，还多一扇看海的窗' : wait || `扩一级：${G.buildingEffect('cottage', lv + 1)}`;
+    return `<div class="grow"><span><b>小屋 ${lv} 级</b><small>${G.UI.phrases(text)}</small></span>${busy || top || wait ? '' : '<button class="act alt" data-a="grow">去扩建</button>'}</div>`;
   }
   /** 屋子底下那条：手里是什么、放不下是为什么，能按什么。 */
   function bar() {
@@ -265,6 +271,7 @@
     sound('tap');
     const a = b.dataset.a, s = G.state;
     if (a === 'done') close();
+    else if (a === 'grow') { close(); G.Panels.open('build', { id: 'cottage' }); }
     else if (a === 'more') { root.classList.toggle('more'); }
     else if (a === 'tab') { letGo(); tryOn(null); tab = b.dataset.id; el.list.scrollLeft = el.list.scrollTop = 0; paint(); }
     else if (a === 'find') { root.classList.remove('more'); letGo(); tab = F[b.dataset.id].tab; paint(); seek(b.dataset.id); }
@@ -307,6 +314,15 @@
       if (rank > top) { top = rank; best = o; }
     }
     return best;
+  }
+  /** 按够了时候：那一格跳一下，这就往哪边拖都行了。 */
+  function ripen() {
+    finger.ripe = true;
+    const c = el.list.querySelector(`[data-id="${finger.cell}"]`);
+    if (!c) return;
+    c.classList.remove('here');
+    void c.offsetWidth;                                          // 叫它从头跳
+    c.classList.add('here');
   }
   /** 按着册子里一格的手指，是往屋里拖，不是在翻册子。斜着也算：册子那头的东西拖到屋子当中，走得很平。 */
   function pulls(f, x, y) {
@@ -492,6 +508,7 @@
       else {
         if (!G.Panels.isOpen() && !G.Scenes.on()) G.Sim.paused = true;      // 布置的时候屋里停着，面板开过又关了也一样
         if (!finger && s.coins !== coins) paint();
+        if (finger && finger.cell && !finger.ripe && performance.now() - finger.at > HOLD) ripen();
       }
     }
     for (let i = notes.length - 1; i >= 0; i--) if ((notes[i].wait -= dt) <= 0) { const n = notes.splice(i, 1)[0]; if (inside) G.Render.float(n.x, n.y, n.text, { size: 9, color: '#ffe9a0', dur: 1.3 }); }

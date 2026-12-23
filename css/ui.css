@@ -1190,6 +1190,11 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 .deco-card li.got b { background: var(--leaf); color: #fff8e8; }
 .deco-card li.next { color: var(--ink); }
 .deco-card li.next b { background: #ffe9a0; }
+.deco-card .grow { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding-top: 9px; border-top: 2px solid var(--paper-2); }
+.deco-card .grow span { flex: 1; min-width: 0; }
+.deco-card .grow b { display: block; font: normal 17px/1.2 var(--font-display); }
+.deco-card .grow small { display: block; font-size: 13px; line-height: 1.35; color: var(--ink-soft); }
+.deco-card .grow .act { flex: none; min-height: 42px; padding: 0 11px; }
 .deco-card h4 { margin: 0 0 6px; font: normal 17px/1.2 var(--font-display); }
 .deco-card .set { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 4px 0; border-top: 2px dotted var(--paper-2); font: normal 15px/1.25 var(--font-display); }
 .deco-card .set em { display: block; font: normal 14px/1.2 var(--font-display); color: var(--ink-soft); }
