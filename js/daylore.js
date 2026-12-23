@@ -71,7 +71,7 @@
   L.EVENTS = [
     // 霜降
     {
-      id: 'persimmon', day: 2, title: '满树柿子', icon: 'persimmon', who: 'doubao', with: ['erniu'], at: 6, until: 11, post: 'home',
+      id: 'persimmon', day: 2, title: '满树柿子', icon: 'day_persimmon', who: 'doubao', with: ['erniu'], at: 6, until: 11, post: 'home',
       talk: [
         ['', '门口蹲着两个孩子。一个仰着脸看树，一个低头打算盘。'],
         first(2, [
@@ -130,7 +130,7 @@
         if0([['柳三娘', '有骨气。输了别哭，我家已经有一个爱哭的了。'], ['', '她身后，一个男孩正在抹眼泪。'], ['铁蛋', '我没哭……是葱。']]),
         if1([['柳三娘', '嗬，真敢要。行，三位就三位。'], ['', '她身后那个男孩哇地一声哭了。'], ['铁蛋', '娘，那咱们不是输定了……']]),
       ],
-      task: { kind: 'serve', meal: 'dinner', goal: 8, rival: { who: 'sanniang', pace: 2.2 }, tip: '晚市招呼八位，看谁家先到' },
+      task: { kind: 'serve', meal: 'dinner', goal: 8, rival: { who: 'sanniang', get pace() { return G.state.days.pick.yield === 1 ? 1.6 : 2.2; } }, tip: '晚市招呼八位，看谁家先到' },      // 说了让三位，是真让：她一晚上少接三个
       done: [
         ['柳三娘', '你家几位？'],
         ['阿渔', '比你家多。'],
@@ -160,7 +160,7 @@
 
     // 小雪
     {
-      id: 'cloth', day: 4, title: '风把布吹跑了', icon: 'cloth', who: 'ajin', at: 6, until: 11, post: 'home',
+      id: 'cloth', day: 4, title: '风把布吹跑了', icon: 'day_cloth', who: 'ajin', at: 6, until: 11, post: 'home',
       talk: [
         first(4, [
           ['', '门口站着个抱空篮子的姑娘，嘴在动，听不见声音。'],
@@ -346,6 +346,7 @@
       task: { kind: 'play', game: 'couplet', tip: '看着上联，把下联一张一张拼出来' },
       done: [
         (s) => (written(s) ? [['', `墨还没干：「${written(s).down.join('')}」。`]] : []),
+        (s) => (s.days.pick.banner === 1 ? [['豆包', '横批是我写的！'], ['二妞', '四个字，写坏了十一张红纸。记着账呢。']] : []),
         ['', '鲁木匠来贴。站远了看，上去挪一挪，又站远了看。'],
         ['鲁木匠', '春联是正的。是门歪。'],
         ['', '阿锦托人送来一件红袄。里子上绣着：「过年好。我一个人，不用等我吃饭。」'],
@@ -436,7 +437,7 @@
 
     // 惊蛰，会试
     {
-      id: 'bugs', day: 11, title: '虫子都醒了', icon: 'bug', who: 'erniu', with: ['doubao'], at: 6, until: 11, post: 'home',
+      id: 'bugs', day: 11, title: '虫子都醒了', icon: 'day_bug', who: 'erniu', with: ['doubao'], at: 6, until: 11, post: 'home',
       talk: [
         his([
           ['', '门上贴着一张条子：「考试期间，全村小声。大声一回，罚一文。」'],
@@ -478,7 +479,7 @@
 
     // 春分
     {
-      id: 'egg', day: 12, title: '蛋能站着', icon: 'egg', who: 'doubao', with: ['erniu'], at: 6, until: 11, post: 'shop',
+      id: 'egg', day: 12, title: '蛋能站着', icon: 'day_egg', who: 'doubao', with: ['erniu'], at: 6, until: 11, post: 'shop',
       talk: [
         ['', '豆包抱着一筐鸡蛋，走得比端汤还稳。'],
         ['豆包', '今天春分，蛋能站着！'],
@@ -491,7 +492,7 @@
         if0([['豆包', '你要是也立不住，归我。']]),
         if1([['', '豆包把蛋捧在手心里，看了很久，咽了一口。'], ['二妞', '……还是你来吧。']]),
       ],
-      task: { kind: 'play', game: 'egg', tip: '往哪边倒，就点另一边扶一把' },
+      task: { kind: 'play', game: 'egg', tip: '蛋往哪边倒，就在哪边托一把' },
       done: [
         ['', '蛋站住了。一街的人围着看，谁也不敢喘气。'],
         ['', '豆包打了个饱嗝。'],
@@ -604,7 +605,7 @@
         if0([['', '他排到了最前头，走一步，兜里响一声。']]),
         if1([['', '掏出来两块石头、半个馒头、一只甲虫。'], ['豆包', '馒头，能不能不掏？']]),
       ],
-      task: { kind: 'play', game: 'scale', tip: '拖着秤砣找平，平住一会儿就报数' },
+      task: { kind: 'play', game: 'scale', opts: (s) => ({ stone: s.days.pick.stone !== 1 }), tip: '拖着秤砣找平，平住一会儿就报数' },
       done: [
         ['', '最后一位称完，秤杆平平地停住了。'],
         ['鲁木匠', '平的。'],
@@ -759,7 +760,7 @@
 
     // 大暑
     {
-      id: 'firefly', day: 20, title: '借一瓶萤火虫', icon: 'firefly', who: 'tiedan', with: ['doubao', 'erniu'], at: 20, until: 24, post: 'river',
+      id: 'firefly', day: 20, title: '借一瓶萤火虫', icon: 'day_firefly', who: 'tiedan', with: ['doubao', 'erniu'], at: 20, until: 24, post: 'river',
       talk: [
         ['', '热得睡不着。河边蹲着三个孩子，抱着一只空瓶子。'],
         ['铁蛋', '那边有萤火虫。太黑了，我们不敢过去。'],
@@ -772,7 +773,7 @@
         if0([['豆包', '我们在这儿，给你壮胆！']]),
         if1([['', '三只手，一只比一只攥得紧。']]),
       ],
-      task: { kind: 'gather', prop: 'firefly', mode: 'fly', goal: 6, spots: 'river', tip: '轻一点靠过去，别把它吓灭了', verb: '接住' },
+      task: { kind: 'gather', prop: 'firefly', mode: 'fly', goal: 6, spots: 'river', tip: '走进光里站住别动，它自己会飘过来', verb: '接住' },
       done: [
         ['', '瓶子亮了。三个脑袋凑在一块儿，照得一清二楚。'],
         ['铁蛋', '它们想不想家？'],
@@ -1095,7 +1096,7 @@
         if0([['陶先生', '咳。考场里头，师父不许出声。'], ['阿渔', '我就张张嘴。']]),
         if1([['', '铁蛋吸了一大口气，眼圈红了，又憋回去了。']]),
       ],
-      task: { kind: 'play', game: 'taste', tip: '汤随人，尝一口，猜是谁煮的' },
+      task: { kind: 'play', game: 'taste', opts: (s) => ({ home: home(s) }), tip: '汤随人，尝一口，猜是谁煮的' },
       done: [
         ['', '最后一碗，是铁蛋自己煮的。陶先生喝了一口。'],
         ['陶先生', '盐放多了。'],
@@ -1149,6 +1150,7 @@
     // 冬至，全村的长桌
     {
       id: 'longtable', day: 30, title: '全村的长桌', icon: 'people', who: 'erniu', with: ['sanniang', 'lu'], at: 14, until: 24, post: 'home',
+      table: { at: [14, 26], w: 14 },                       // 从桥头排到小馆门口；上头那片空地，过节搭着台子
       talk: [
         ['二妞', '冬至了。我算过，全村的桌子拼起来，能从小馆门口排到桥头。'],
         ['阿渔', '排那么长干什么？'],
@@ -1294,7 +1296,7 @@
       gift: (s) => ({ coins: pay(s, 1.1) }),
     },
     {
-      id: 'picky', title: '云姐说嘴不挑', icon: 'starOn', who: 'yunjie', at: 14, until: 17, post: 'shop',
+      id: 'picky', title: '云姐说嘴不挑', icon: 'star', who: 'yunjie', at: 14, until: 17, post: 'shop',
       talk: [['云姐', '今天我嘴不挑，你随便做。'], ['阿渔', '你上回也这么说。'], ['云姐', '上回我挑了吗？'], ['阿渔', '挑了十一处。']],
       task: () => ({ kind: 'cook', goal: 1, perfect: true, tip: '亲手做一锅完美的' }),
       done: [['', '云姐吃完，把筷子放得很轻。'], ['云姐', '没话说。……这回是真没话说。']],
@@ -1351,7 +1353,7 @@
       gift: (s) => ({ coins: pay(s, 0.8) }),
     },
     {
-      id: 'pests', title: '虫子吃菜', icon: 'bug', who: 'doubao', with: ['erniu'], at: 6, until: 11, post: 'garden',
+      id: 'pests', title: '虫子吃菜', icon: 'day_bug', who: 'doubao', with: ['erniu'], at: 6, until: 11, post: 'garden',
       when: (s) => s.buildings.garden > 0 && G.Year.season(s) !== 'winter',
       talk: [['豆包', '虫子吃你家的菜！'], ['阿渔', '你怎么知道？'], ['豆包', '我当时也在。']],
       task: (s) => ({ kind: 'gather', prop: 'bug', mode: 'pop', goal: few(s, 6, 10), spots: 'garden', tip: '虫子冒个头就走，赶在前头踩过去', verb: '赶走' }),
@@ -1377,10 +1379,10 @@
       gift: (s) => ({ coins: pay(s, 0.8) }),
     },
     {
-      id: 'glow', title: '瓶子又空了', icon: 'firefly', who: 'doubao', with: ['tiedan'], at: 20, until: 24, post: 'river',
+      id: 'glow', title: '瓶子又空了', icon: 'day_firefly', who: 'doubao', with: ['tiedan'], at: 20, until: 24, post: 'river',
       when: season('spring', 'summer', 'autumn'),
       talk: [['豆包', '阿渔姐姐，瓶子空了。'], ['阿渔', '你又把它们放了？'], ['豆包', '它们说，想家。']],
-      task: (s) => ({ kind: 'gather', prop: 'firefly', mode: 'fly', goal: few(s, 5, 8), spots: 'river', tip: '轻一点靠过去，别把它吓灭了', verb: '接住' }),
+      task: (s) => ({ kind: 'gather', prop: 'firefly', mode: 'fly', goal: few(s, 5, 8), spots: 'river', tip: '走进光里站住别动，它自己会飘过来', verb: '接住' }),
       done: [['', '瓶子又亮了。豆包看了一会儿，把盖子拧开了。'], ['豆包', '借一会儿就行。']],
       late: [['', '豆包抱着瓶子睡着了。瓶子里亮着一只，在给他值夜。']],
       gift: (s) => ({ coins: pay(s, 1) }),
@@ -1421,15 +1423,15 @@
     {
       id: 'imitate', title: '学谁像谁', icon: 'ladle', who: 'tiedan', at: 14, until: 17, post: 'shop',
       talk: [['铁蛋', '师父，我学了三个人的汤，你猜是谁的。'], ['阿渔', '学得像吗？'], ['铁蛋', '糊的那碗，特别像。']],
-      task: () => ({ kind: 'play', game: 'taste', tip: '汤随人，尝一口，猜是谁煮的' }),
+      task: () => ({ kind: 'play', game: 'taste', opts: (s) => ({ home: home(s) }), tip: '汤随人，尝一口，猜是谁煮的' }),
       done: [['铁蛋', '都猜着了……那不就是，我学得像？'], ['', '他想了想，笑出了声。对门的锅铲停了一下。']],
       late: [['', '三碗汤都凉了。铁蛋喝了两碗半，豆包喝了半碗。']],
       gift: (s) => ({ coins: pay(s, 1) }),
     },
     {
-      id: 'eggagain', title: '豆包又立蛋', icon: 'egg', who: 'doubao', at: 6, until: 11, post: 'shop',
+      id: 'eggagain', title: '豆包又立蛋', icon: 'day_egg', who: 'doubao', at: 6, until: 11, post: 'shop',
       talk: [['豆包', '今天蛋能站着吗？'], ['阿渔', '春分早过了。'], ['豆包', '蛋又不知道。']],
-      task: () => ({ kind: 'play', game: 'egg', tip: '往哪边倒，就点另一边扶一把' }),
+      task: () => ({ kind: 'play', game: 'egg', tip: '蛋往哪边倒，就在哪边托一把' }),
       done: [['', '蛋站住了。豆包围着它转了三圈，没舍得吃。'], ['', '第四圈，吃了。']],
       late: [['', '豆包把蛋立在米缸里。插进去的，不算。']],
       gift: (s) => ({ coins: pay(s, 0.9) }),

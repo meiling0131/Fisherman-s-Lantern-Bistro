@@ -201,18 +201,19 @@ test('一句话不说两遍：除了几个人的口头禅', () => {
 // ---------- 任务 ----------
 
 const walk = {};
-/** 一开局、都盖满，这一格都走得到。 */
-function reach(x, y) {
+/** 第 day 天，一开局、都盖满，这一格都走得到（过节那几天空地上搭着台子）。 */
+function reach(x, y, day) {
   for (const max of [false, true]) {
-    const m = walk[max] || (walk[max] = G.Map.build(world(20, { max })));
-    if (!G.Map.walkable(m, x, y)) return false;
+    const k = (day || 31) + ':' + max;
+    if (!walk[k]) { const was = G.state; walk[k] = G.Map.build(world(day || 31, { max })); G.state = was; }
+    if (!G.Map.walkable(walk[k], x, y)) return false;
   }
   return true;
 }
 function check(t, at, e) {
   const has = (...ks) => { for (const k of Object.keys(t)) assert.ok(['kind', 'tip', 'verb', 'say', 'bring', ...ks].includes(k), `${at}：不认得的参数 ${k}`); };
   const int = (n, k) => assert.ok(Number.isInteger(n) && n > 0, `${at}：${k}＝${n}`);
-  const spots = () => { const w = t.spots; if (typeof w === 'string') return assert.ok(PLACES.includes(w), `${at}：地方 ${w}`); assert.ok(Array.isArray(w) && w.length, at + '：没写地方'); for (const p of w) if (typeof p === 'string') assert.ok(PLACES.includes(p), `${at}：地方 ${p}`); else assert.ok(reach(p[0], p[1]), `${at}：[${p}] 走不到`); };
+  const spots = () => { const w = t.spots; if (typeof w === 'string') return assert.ok(PLACES.includes(w), `${at}：地方 ${w}`); assert.ok(Array.isArray(w) && w.length, at + '：没写地方'); for (const p of w) if (typeof p === 'string') assert.ok(PLACES.includes(p), `${at}：地方 ${p}`); else assert.ok(reach(p[0], p[1], e.day), `${at}：[${p}] 走不到`); };
   const hint = () => { assert.ok(!(t.dish && t.hint), at); if (t.hint) assert.ok(G.Orders.HINTS[t.hint], `${at}：没有这类菜 ${t.hint}`); if (t.dish) assert.ok(isDish(t.dish), `${at}：没有这道菜 ${t.dish}`); };
   if (t.tip != null) assert.ok(t.tip.length > 4 && t.tip.length <= 30, `${at}：说明 ${t.tip}`);
   if (t.verb != null) assert.ok(t.verb.length <= 5, `${at}：动作键 ${t.verb}`);
@@ -238,6 +239,35 @@ test('任务：种类和参数都认得，地方都走得到，不和开门营�
     assert.ok(steps(v).length >= 1 && steps(v).length <= 5, e.id);
     steps(v).forEach((t, i) => check(t, `${e.id}（${name}）第 ${i + 1} 步`, v));
   }
+});
+
+test('小游戏接着前头选的走：石头掏出来就不掉了，他在家才有他煮的那碗，横批是谁写的有人提', () => {
+  const by = (id) => E.concat(J).find((e) => e.id === id), opts = (id, s) => { const o = by(id).task.opts; return typeof o === 'function' ? o(s) : o || {}; };
+  const s = world(15, { seen: 1 });
+  s.days.pick.stone = 0;
+  assert.notEqual(opts('scale', s).stone, false, '当没看见，石头就还在兜里');
+  s.days.pick.stone = 1;
+  assert.equal(opts('scale', s).stone, false, '叫他掏出来了');
+  for (const id of ['exam', 'imitate']) { assert.ok(!opts(id, world(31, {})).home, id); assert.equal(opts(id, world(31, { home: true })).home, true, id); }
+  const text = (banner) => { const q = world(8, {}); q.days.pick.couplet = 2; q.days.pick.banner = banner; return said(run(q, by('couplet').done, 0)).map((l) => l.text).join('|'); };
+  assert.match(text(0), /积善人家庆有余/, '写的那副念得出来');
+  assert.match(text(1), /横批/); assert.doesNotMatch(text(0), /横批/);
+});
+
+test('三娘真让了三位：让了，她就慢一点', () => {
+  const e = E.find((q) => q.id === 'rival'), s = world(3, {}), pace = (k) => { s.days.pick.yield = k; return e.task.rival.pace; };
+  G.state = s;
+  assert.ok(pace(1) < pace(0));
+});
+
+test('全村的长桌：桌子摆在走得到的一溜空地上，两边都坐得下人', () => {
+  const t = E.find((e) => e.id === 'longtable').table, on = (x, y) => reach(x, y, 30);
+  assert.ok(t && t.w >= 10, '桌子要够长');
+  for (let x = t.at[0]; x < t.at[0] + t.w; x++) assert.ok(on(x, t.at[1]), `[${x}, ${t.at[1]}] 摆不下`);
+  let seats = 0;
+  for (const dy of [-1, 1]) for (let x = t.at[0]; x < t.at[0] + t.w; x++) if (on(x, t.at[1] + dy)) seats++;
+  assert.ok(seats >= Object.keys(L.CAST).length, `只坐得下 ${seats} 位`);
+  assert.ok(on(Math.floor(t.at[0] + t.w / 2), t.at[1] + 1), '给她留的座在外边正中，得走得到');
 });
 
 test('玩法天天换：同一种玩法不连着两天，三十天里用全了', () => {
