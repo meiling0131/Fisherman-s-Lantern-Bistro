@@ -56,7 +56,7 @@ test('装的菜够不够：一份菜只算给一家，单子上的那盏先挑',
 
 test('本村吃腻了什么，跟海上不相干：面板挑菜和送菜一个顺序', () => {
   const s = evening(1, 5);
-  for (const id of ['spicy_crab', 'spicy_bass', 'spicy_shrimp']) s.dishes[id] = 2;
+  for (const id of ['squid_plate', 'spicy_bass', 'braised_carp']) s.dishes[id] = 2;
   const before = V.stock(s);
   s.daily.sold[before[0]] = 60;                                  // 最贵的那道，今天在店里卖了六十份
   assert.ok(G.menuPrice(s, before[0]) < G.menuPrice(s, before[0], true) * 0.7, '店里该便宜不少了');
