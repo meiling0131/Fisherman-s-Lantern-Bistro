@@ -14,7 +14,7 @@ const PHONE = { viewport: { width: WIDE, height: TALL }, isMobile: true, hasTouc
 
 /** 屏幕上的零件有没有互相压住、有没有跑出屏幕（在页面里执行）。 */
 function layout() {
-  const names = ['.time', '.stars', '.gear', '.coin', '.wood', '.stone', '.res.fish', '.tickets', '.quest', '.route', '.ev.trip', '.ev.glow', '.ev.run', '.ev.book', '.ev.feast', '.lamp-art', '.combo b', '.service', '.btn.open', '.btn.build', '.btn.people', '.btn.bag', '.stick', '.act-key'];
+  const names = ['.time', '.door-chip', '.stars', '.gear', '.coin', '.wood', '.stone', '.res.fish', '.tickets', '.quest', '.route', '.ev.trip', '.ev.glow', '.ev.run', '.ev.book', '.ev.feast', '.lamp-art', '.combo b', '.service', '.btn.open', '.btn.build', '.btn.people', '.btn.bag', '.stick', '.act-key'];
   const seen = [];
   for (const e of document.querySelectorAll('#hud .bump')) e.classList.remove('bump');      // 数字一变，那格会放大跳一下；量的是跳完以后
   for (const n of names) {
@@ -369,11 +369,11 @@ async function morning({ p }) {
   assert.ok(lack, '料还没备，该说缺哪样');
 }
 
-/** 任务要去砍树、店又开着：没客人的时候箭头写“歇业”，点了先收牌子再去；有客人就只指店里的事，任务条让开。 */
+/** 任务要去砍树：店开着、有得卖的时候不指路；有客人就只指店里的事，任务条让开；收了市再指，点了就去。 */
 async function closeUp({ p }) {
   await p.evaluate(() => {
     const s = G.state;
-    s.day = 2; s.daily.weather = '晴天'; s.clock = 15;
+    s.day = 2; s.daily.weather = '晴天'; s.clock = 12;
     s.stats.served = 9; s.draws = 99; s.flags.wished = true;
     s.quest = { index: G.QUESTS.findIndex((q) => q.id === 'wood12'), done: false };
     s.wood = 0; s.inv = { crucian: 9 };
@@ -382,7 +382,7 @@ async function closeUp({ p }) {
     G.Restaurant.setOpen(s, true);
     G.UI.refresh();
   });
-  await p.waitForFunction(() => document.querySelector('.route').textContent.includes('歇业'));
+  assert.equal(await p.isVisible('.route'), false, '开着门，不指她出门');
   await p.evaluate(() => {
     const s = G.state;
     s.daily.boat = Object.assign(s.daily.boat, { gone: false, list: [{ kind: 'fish', sp: 'crucian', n: 2, needs: { crucian: 2 }, coins: 20, done: false, wood: 5 }] });
@@ -398,9 +398,10 @@ async function closeUp({ p }) {
   assert.equal(await p.evaluate(() => G.Sim.guide().obj.act), 'stove');
   await p.evaluate(() => { for (const c of G.customers) c.patience = 0.01; });
   await forward(p, () => !G.customers.length);
+  await p.evaluate(() => { G.state.clock = 13.99; });
+  await forward(p, () => !G.state.open);                                                          // 14 点自己收牌
   await p.waitForSelector('.route');
   await p.tap('.route');
-  assert.equal(await p.evaluate(() => G.state.open), false);
   await forward(p, () => G.state.wood > 0);
 }
 
@@ -410,7 +411,8 @@ async function restock({ p, touch }) {
     const s = G.state;
     s.trap.hauls = 1; s.quest.index = 3;                     // 任务停在「招待三位客人」，不来抢大按钮
     s.trap.fish = { crucian: 5, shrimp: 5 };
-    s.clock = 8; s.open = true;
+    s.clock = 11.5; s.open = true;
+    G.Restaurant.arrivalRate = () => 0;
     G.Actor.place(G.player, 24, 14);
     G.UI.refresh();
   });
@@ -452,7 +454,7 @@ async function restock({ p, touch }) {
 async function lantern({ p }) {
   await p.evaluate(() => {
     const s = G.state;
-    s.glow = 100;
+    s.glow = 100; s.clock = 12;
     s.draws = 99;                                            // 不让锦囊弹出来挡住
     s.wood = 888; s.stone = 999;
     s.dishes.grilled_fish = 9;
@@ -472,7 +474,7 @@ async function lantern({ p }) {
     G.Sim.paused = true;
     G.UI.refresh();
   });
-  for (const [width, height] of [[390, 844], [375, 667], [844, 390], [640, 360], [320, 640], [1024, 768], [768, 1024]]) {
+  for (const [width, height] of [[390, 844], [375, 667], [844, 390], [640, 360], [320, 640], [1024, 768], [768, 1024], [1080, 810], [1180, 710]]) {
     await p.setViewportSize({ width, height });
     await p.waitForTimeout(300);
     await p.waitForFunction(() => !document.getAnimations().some((x) => ['slide-in', 'bump'].includes(x.animationName) && x.playState === 'running'));      // 横幅滑进来停稳了再量
@@ -1413,7 +1415,7 @@ async function evening({ p }) {
 
 firstOrder.indoors = true;
 tale.opening = true;
-const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '标题页不存档': peek, '老存档换新版': whatsNew, '支线故事': side, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '歇业去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
+const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '标题页不存档': peek, '老存档换新版': whatsNew, '支线故事': side, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '收了市去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
 
 // 别的段落各自放一个文件：tests/touch-名字.cjs 导出 (kit) => ({ '段名': async ({ p, touch, fingers }) => { … } })，函数上可以挂 indoors、opening
 const KIT = { assert, WIDE, TALL, skip, open, forward, settle, onScreen, says };
@@ -1422,8 +1424,9 @@ for (const f of require('node:fs').readdirSync(__dirname).filter((n) => /^touch-
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
-    const todo = Object.keys(PARTS).filter((name) => name.includes(process.argv[2] || ''));
-    await Promise.all(Array.from({ length: 8 }, async () => { for (let name = todo.shift(); name; name = todo.shift()) {      // 一次最多开 8 个页面，挤多了掌勺会点慢
+    const [k, n] = (process.env.TOUCH_PART || '1/1').split('/').map(Number);      // TOUCH_PART=1/3：分成三份，只跑第一份
+    const todo = Object.keys(PARTS).filter((name) => name.includes(process.argv[2] || '')).filter((_, i) => i % n === k - 1);
+    await Promise.all(Array.from({ length: +process.env.TOUCH_PAGES || 8 }, async () => { for (let name = todo.shift(); name; name = todo.shift()) {      // 一次最多开 8 个页面，挤多了掌勺会点慢
       const t = Date.now();
       try {
         const page = await open(browser, PARTS[name]);

@@ -340,7 +340,8 @@
   }
 
   A.init = () => {
-    const bus = { on: G.Town.hear }, play = A.play;                 // 人在镇上时，家里的动静听不见
+    const play = A.play;
+    const bus = { on: (evt, fn) => G.Town.hear(evt, (e) => { if (!G.Sim.resting) fn(e); }) };      // 人在镇上、正歇着的时候，家里的动静听不见
     // 任何一次触碰都顺手把音频叫醒（切到后台再回来时，iOS 会把它停掉）
     const wake = () => { if (!ctx || ctx.state !== 'running') A.unlock(); };
     for (const evt of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(evt, wake, { capture: true, passive: true });

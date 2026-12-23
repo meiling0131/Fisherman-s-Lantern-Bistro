@@ -309,6 +309,7 @@ test('点一下：先摸摸，今天摸过了就打开猫一家的面板；楼�
 
 test('动作键：走到没摸过的猫跟前是「摸摸」；灶上有事时不抢', () => {
   const s = begin(5, { inn: 0 });
+  s.clock = 15;                                // 两市中间，店里没人
   run(3);
   const a = cat().actor;
   G.Actor.stop(a);

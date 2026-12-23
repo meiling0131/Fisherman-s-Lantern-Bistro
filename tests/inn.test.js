@@ -257,6 +257,20 @@ test('早早睡下，晚上照样有人来住；第二天早上退房付钱', ()
   assert.equal(s.daily.inn, 1000);
 });
 
+test('早上小馆没开门：退了房的住客付了钱就上路，不进店等早饭', () => {
+  const s = begin({ inn: 3 });
+  for (let i = 0; i < s.inn.rooms.length; i++) lodge(s, i);
+  G.Sim.sleep(); G.Sim.nextDay(); G.Home.leave();
+  s.dishes.grilled_fish = 9;
+  s.open = true;                                       // 就算门开着
+  s.clock = 8.6;
+  const log = record('customer:arrive');
+  run(40);
+  assert.equal(log.length, 0);
+  assert.equal(G.Inn.guests.length, 0, '都走了');
+  assert.ok(s.daily.inn > 0);
+});
+
 test('半夜在二楼熬到十二点：第二天在小屋醒来，不会卡在楼上', () => {
   const s = begin();
   up();

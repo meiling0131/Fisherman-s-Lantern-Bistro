@@ -27,7 +27,7 @@
   const RULES = { every: 3, quota: 15, fee: 40, paid: 3, packs: 3, deals: 3, guests: 3, extra: 3, step: 1.15, slots: 4, fame: [1500, 8000, 30000, 100000], show: 1.3, night: 1.2, level: 0.03, fish: 0.01 };
   Z.RULES = RULES;
   const DUSK = 17;                         // 观海轮从几点起点上灯招客人
-  const STAGE = [18, 22];                  // 戏台几点到几点
+  const STAGE = [18, 23.5];                // 戏台几点到几点：收了晚市还赶得上
   const HOME = [21.5, 23];                 // 平日、赶集日，逛集的人几点散
 
   Z.level = (s) => s.buildings.bazaar || 0;

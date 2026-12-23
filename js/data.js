@@ -360,7 +360,7 @@
   // ---- 岗位 ----
   G.JOBS = {
     fisher: { name: '渔夫', wage: 90, from: 8, to: 20, max: 3, desc: '8–20 点去抓鱼，哪样缺先抓哪样，背满一篓送回门口。渔具台级别高，抓得快' },
-    chef: { name: '厨师', wage: 120, max: 1, desc: '营业时守着灶台，照单做菜，闲下来就备货' },
+    chef: { name: '厨师', wage: 120, max: 1, desc: '开门前一个钟头来备货，营业时守着灶台，照单做菜' },
     waiter: { name: '服务员', wage: 90, max: 3, desc: '营业时自动上菜，先照顾最着急的' },
     laborer: { name: '杂工', wage: 75, from: 8, to: 20, max: 3, desc: '8–20 点砍柴采石，早上收菜园。小馆级别高，干得快' },
     page: { name: '小二', wage: 100, from: 6.5, to: 22, max: 1, needs: 'inn', desc: '早上 6 点半到晚上 10 点在二楼铺床、送热水、送热菜' },
@@ -379,9 +379,7 @@
     queueMax: 3,
     tip: 0.35,
     residentMeal: 0.8,
-    // [起, 止, 每游戏小时旅客数]
-    rates: [[6, 11, 4.5], [11, 14, 7], [14, 17, 4.5], [17, 21, 7.5], [21, 24, 4.5]],
-    meals: [[11, 14], [17, 21]],
+    meals: [[11, 14], [17, 22]],      // 午市、晚市几点到几点；几点来几位见 crowd.js
     soonUntil: 12,          // 头一天这个钟点之前，有菜、店里一空，门口马上来一位
   };
   // ---- 各式客人：累计接待到 from 位之后，每位旅客有 chance 的机会是这种 ----
@@ -402,7 +400,7 @@
     { id: 'river', text: '走到小河边', hint: '小河在小馆西边，沿着土路一直往左走就到了。', goal: 1, reward: 10, cur: (s) => (s.flags.reachedRiver ? 1 : 0) },
     // 保留旧任务标识与顺序，已有存档可继续。
     { id: 'hand3', text: '抓 3 条小鲫鱼或溪虾', hint: '点浅水里的小鲫鱼或溪虾，走近后会自动抓一次。', goal: 3, reward: 20, cur: (s) => caught(s, 'crucian', 'shrimp') },
-    { id: 'cook2', text: '开门迎客，照单做第一道菜', hint: '点小馆门口的招牌开门。客人坐下会说想吃什么，点他，就去灶台做那一道。', goal: 1, reward: 20, cur: (s) => s.stats.cookedTotal },
+    { id: 'cook2', text: '照单做第一道菜', hint: '一早点小馆门口的招牌，先请三位街坊试菜。错过了也不要紧，11 点自己开门。客人坐下会说想吃什么，点他，就去灶台做那一道。', goal: 1, reward: 20, cur: (s) => s.stats.cookedTotal },
     { id: 'serve3', text: '把菜端给客人', hint: '菜做好了，点那位客人就端过去。等他吃完，会把钱付上。', goal: 1, reward: 50, cur: (s) => s.stats.served },
     { id: 'wood12', text: '收集 12 木头', hint: '点树就会去砍，一棵树砍 3 下得 3 木头。店里没客人的时候再去，货郎那里也能买。', goal: 12, reward: 30, cur: (s) => s.wood },
     { id: 'workshop', text: '建造渔具台', hint: '点小馆西边那块空地，或者点底部的“建造”，选渔具台。', goal: 1, reward: 50, cur: (s) => s.buildings.workshop },

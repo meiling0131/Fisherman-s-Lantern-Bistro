@@ -7,8 +7,8 @@
   const T = G.T;
   const H = (G.Home = { inside: false, map: null, waking: 0, asleep: false, seat: null, guest: null });
   const WAKE = 1.7;                   // 睁眼以后还要迷糊多久（秒）
-  const EVENING = 18;                 // 几点以后进屋，直接走到床边
-  H.REST_BY = 22.5;                   // 这个钟点以前上床，第二天算睡得足
+  const EVENING = 18;                 // 几点以后、店也不开着了，进屋直接走到床边
+  H.REST_BY = 23.5;                   // 这个钟点以前上床，第二天算睡得足（晚市 22 点收，留出走回来的工夫）
   H.REST = { boost: 1.2, until: 12 }; // 睡得足：走路快几成，管到几点
   /** 屋里几格宽、几格高，连墙算。每一级往右、往下长，左上角不动。 */
   H.size = (s) => G.BUILDINGS.cottage.size[s.buildings.cottage] || G.BUILDINGS.cottage.size[1];
@@ -108,12 +108,14 @@
     G.Decor.wake(G.state);
     welcome(G.Decor.caller(G.state));
   }
-  /** 从门口进屋。天黑了就自己走到床边。 */
+  /** 天黑了，店也不开着：该睡了。 */
+  const bedtime = (s) => s.clock >= EVENING && !s.open;
+  /** 从门口进屋。该睡了就自己走到床边。 */
   H.enter = () => {
     const at = door(G.state);
     step({ x: at.x, y: at.y - 1 }, 'up');
     G.bus.emit('home:enter', {});
-    if (G.state.clock >= EVENING) H.visit(thing('bed'));
+    if (bedtime(G.state)) H.visit(thing('bed'));
   };
   H.leave = () => {
     const p = G.player, at = G.map.spots.home;
@@ -311,7 +313,7 @@
   /** 屋里现在该做的事，格式和 Sim.guide() 一样；label 直接写在大按钮上。 */
   H.guide = () => {
     const s = G.state;
-    const [act, label] = s.clock >= EVENING ? ['bed', G.Tale.due(s) ? '他今晚就到' : '上床睡觉']
+    const [act, label] = bedtime(s) ? ['bed', G.Tale.due(s) ? '他今晚就到' : '上床睡觉']
       : G.Tale.mail(s) ? ['table', '看看桌上的信']
       : !s.flags.hopes && G.Year.nth(s) >= 2 ? ['hopes', '看看墙上的灯']
       : G.Cards.offer(s).length ? ['lots', '抽今天的签']
