@@ -14,8 +14,7 @@ module.exports = ({ assert }) => {
   /** 剩下的交给会玩的人，一口气玩完，看完成绩点「好了」。 */
   const rest = async (p, id) => {
     await p.evaluate(() => { const j = G.DayPlay.current(); for (let i = 0; i < 9000 && !j.g.done; i++) { G.DayPlay.auto(j.g, 1 / 60); G.DayPlay.tick(j.g, 1 / 60); } });
-    await p.waitForFunction(() => G.DayPlay.current().phase === 'done');
-    await p.waitForTimeout(550);
+    await p.waitForFunction(() => { const j = G.DayPlay.current(); return j.phase === 'done' && j.doneT > 0.46; });
     assert.ok((await p.textContent('.dp .wok-tip')).length > 6, id);
     await p.tap('.dp .wok-foot .go');
     assert.equal(await p.evaluate(() => G.Panels.isOpen() || G.Sim.paused), false, id + '：关掉以后世界接着走');
@@ -30,8 +29,7 @@ module.exports = ({ assert }) => {
       await p.waitForFunction((k) => { const g = G.DayPlay.current().g; return g.i === k && !(g.rest > 0); }, n + 1);
     }
     await p.tap('.dp-cards.wide .dp-card');
-    await p.waitForFunction(() => G.DayPlay.current().phase === 'done');
-    await p.waitForTimeout(550);
+    await p.waitForFunction(() => { const j = G.DayPlay.current(); return j.phase === 'done' && j.doneT > 0.46; });
     await p.tap('.dp .wok-foot .go');
     assert.deepEqual(await p.evaluate(() => [window.R.grade, typeof G.state.days.pick.couplet]), [2, 'number']);
 
@@ -43,8 +41,7 @@ module.exports = ({ assert }) => {
     assert.equal(await p.locator('.dp-clues li.off').count(), 1, '指出是哪一条对不上');
     await p.waitForTimeout(700);
     await seat(g.who);
-    await p.waitForFunction(() => G.DayPlay.current().phase === 'done');
-    await p.waitForTimeout(550);
+    await p.waitForFunction(() => { const j = G.DayPlay.current(); return j.phase === 'done' && j.doneT > 0.46; });
     await p.tap('.dp .wok-foot .go');
     assert.equal((await p.evaluate(() => window.R)).grade, 1);
 
@@ -107,7 +104,7 @@ module.exports = ({ assert }) => {
     await p.evaluate(() => { const g = G.DayPlay.current().g; for (let i = 0; i < 4000 && !g.done; i++) G.DayPlay.tick(g, 1 / 60); });
     await p.waitForFunction(() => G.DayPlay.current().phase === 'done');
     assert.equal(await p.textContent('.dp .wok-grade'), '没成');
-    await p.waitForTimeout(550);
+    await p.waitForFunction(() => G.DayPlay.current().doneT > 0.46);          // 防误触看的是游戏里的钟，机器忙的时候它走得慢
     await p.tap('.dp .wok-foot .go');
     assert.deepEqual(await p.evaluate(() => { const j = G.DayPlay.current(); return [j.phase, j.g.ease]; }), ['play', 1], '再来一局，松快一档');
     // 每一样的字都没跑出窗口，按钮都点得到

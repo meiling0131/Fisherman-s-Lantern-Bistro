@@ -121,8 +121,7 @@ module.exports = ({ assert, forward, settle }) => {
     await p.waitForTimeout(300);
     await p.tap('.dp [data-a=go]');
     await p.evaluate(() => { const j = G.DayPlay.current(); for (let i = 0; i < 9000 && !j.g.done; i++) { G.DayPlay.auto(j.g, 1 / 60); G.DayPlay.tick(j.g, 1 / 60); } });
-    await p.waitForFunction(() => G.DayPlay.current().phase === 'done');
-    await p.waitForTimeout(550);
+    await p.waitForFunction(() => { const j = G.DayPlay.current(); return j.phase === 'done' && j.doneT > 0.46; });
     await p.tap('.dp .wok-foot .go');
     await talking(p);
     await p.waitForTimeout(200);
