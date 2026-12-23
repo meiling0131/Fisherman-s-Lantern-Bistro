@@ -703,6 +703,23 @@ test('bring：料当场给到手里，读档不会再给一遍；没写的，买
   }
 });
 
+test('掌勺那步：捎来的料叫厨师先用掉了，走到灶边再补一锅的，只补一回；写了 bring 的不重给', () => {
+  const rich = (s) => { for (const k of ['restaurant', 'stove']) s.buildings[k] = 3; };
+  const start = (task) => { const s = world([make({ until: 23, task })], { with: rich }); assert.ok(until(() => ev(s).st === 'on', 5)); return s; };
+  const s = start({ kind: 'cook', hint: 'spice', goal: 1 }), id = G.DISH_ORDER.find((q) => G.Cooking.unlocked(s, q) && G.Orders.match('spice', q));
+  for (const it of Object.keys(G.RECIPES[id].needs)) if (G.ITEMS[it].kind === 'fish') s.inv[it] = 9;
+  s.inv.spice = 0; go(1);
+  assert.equal(s.inv.spice, 0, '还没到灶边');
+  const o = G.map.objects.find((q) => q.act === 'stove'), by = () => put((o.x + 0.5) * TILE, (o.y + o.h + 0.5) * TILE);
+  by(); go(0.1);
+  assert.ok(G.Cooking.wokMax(s, id) >= 1, '够做一锅了');
+  s.inv.spice = 0; go(1);
+  assert.equal(s.inv.spice, 0, '只补一回');
+  const b = start({ kind: 'cook', goal: 1, bring: { rice: 2 } });
+  b.inv.rice = 0; by(); go(0.1);
+  assert.equal(b.inv.rice, 0);
+});
+
 test('要招呼客人的那步，话还没轮上说，客人也照数', () => {
   const { s } = stepped(sweep1(), { kind: 'serve', goal: 2, meal: 'lunch', say: [['豆包', '来客人啦']] });
   s.clock = 11.4;

@@ -23,9 +23,13 @@ function createDays(does) {
     G.Sim.steer(d.x - p.x, d.y - p.y);
     moving = true;
   }
-  /** 掌勺：这件事要的菜里挑一道会做、料也够的，做 n 份。缺鱼就去抓；鱼篓满着抓不进，先随便做两锅腾地方。 */
+  /** 掌勺：这件事要的菜里挑一道会做、料也够的，做 n 份。只差买得到的料就买；缺鱼就去抓；鱼篓满着抓不进，先随便做两锅腾地方。 */
   function cook(s, t, n) {
     const can = G.DISH_ORDER.filter((id) => G.Cooking.unlocked(s, id)), fit = can.filter((id) => (t.dish ? id === t.dish : !t.hint || G.Orders.match(t.hint, id)));
+    for (const id of fit) {
+      const lack = Object.entries(G.RECIPES[id].needs).filter(([it, k]) => (s.inv[it] || 0) < k);
+      if (cool <= 0 && lack.length && lack.every(([it]) => G.SHOP[it])) { for (const [it, k] of lack) G.Building.shopBuy(s, it, k - (s.inv[it] || 0)); break; }
+    }
     const ripe = (list) => list.find((id) => G.Cooking.wokMax(s, id) > 0), id = ripe(fit.length ? fit : can), full = G.fishCount(s) >= G.fishCap(s);
     if (!id && !full) { me.fishing = true; return; }
     if (cool <= 0) { cool = 2; does.wok(id || ripe(can), id ? Math.max(1, Math.ceil(n / G.serves(id))) : 6); }

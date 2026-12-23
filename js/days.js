@@ -785,6 +785,11 @@
 
     /** 掌勺做成几锅。 */
     cook: {
+      /** 捎来的料叫厨师先用掉了：她走到灶边再补一锅的，只补一回。 */
+      update(dt, s, t, e, me) {
+        const at = me && !run.fed && !t.bring && thing('stove');
+        if (at && far(at) < 40) { run.fed = true; supply(s, t, e); }
+      },
       cooked(s, t, e, c) { if (c.grade > 0 && (!t.perfect || c.grade === 2) && menu(s, t).includes(c.id)) count(s, 1, null, 'cook'); },
       guide: (s, t) => stove(s, t, `做${dishName(s, t)}`),
       tip: (t, s) => `到灶上${t.perfect ? '火候正好地' : ''}做成 ${t.goal} 锅${s ? dishName(s, t).replace('一份', '') : '菜'}。`,
