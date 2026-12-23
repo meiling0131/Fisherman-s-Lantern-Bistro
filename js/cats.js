@@ -464,7 +464,7 @@
 
   /** 店里坐着人、玩家看得见的时候才去：蹦上出餐台，碰翻一只空碗。一天最多一回。 */
   function prank(s) {
-    if (s.daily.cats.oops || C.door || s.clock < 9.5 || G.hash2(s.day, 83) >= OOPS || C.list.some((c) => c.act === 'oops')) return;
+    if (s.daily.cats.oops || C.door || s.clock < 9.5 + G.hash2(s.day, 85) * 8 || G.hash2(s.day, 83) >= OOPS || C.list.some((c) => c.act === 'oops')) return;      // 几点钟犯事，每天不一样
     if (G.Sim.where() !== 'one' || G.player.serve || seated().length < 2) return;
     const all = C.all(s), v = all.find((c) => c.temper === 'naughty') || all[0], c = find(v.id), r = G.map.restaurant;
     if (!c || c.away || c.act === 'home' || c.plan.me) return;

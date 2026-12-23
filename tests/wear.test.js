@@ -128,6 +128,33 @@ test('衣橱到了日子才开', () => {
   } finally { G.Gate.why = why; }
 });
 
+test('小屋里：第 4 天早上添了衣橱，出门前指过去，走到跟前打开衣橱；看过就不再指', () => {
+  const why = G.Gate.why, H = G.Home;
+  G.Gate.why = (q, key) => (key === 'wardrobe' && q.day < 4 ? '第 4 天，阿锦上门' : '');
+  try {
+    const s = fresh(1), box = () => H.map.objects.find((o) => o.act === 'wardrobe');
+    const run = (seconds, cond) => { for (let t = 0; t < seconds; t += 0.05) { G.Sim.update(0.05); if (cond()) return true; } return false; };
+    s.day = 3; s.daily = G.newDaily(3); s.tale.from = 1; s.tale.read = 9; s.flags.hopes = 1; s.stats.served = 9;
+    G.Sim.init(s);
+    H.enter();
+    assert.equal(box(), undefined, '还没到日子');
+    G.Sim.sleep(); G.Sim.nextDay();
+    H.wake();
+    assert.ok(run(5, () => !(H.waking > 0)));
+    assert.equal(s.day, 4);
+    assert.ok(H.map.blocked[box().y * H.map.w + box().x], '摆好了，占着地方，走不过去');
+    G.Cards.choose(s, G.Cards.offer(s)[0]);                      // 先把签和条子办了
+    G.Booking.choose(s, -1);
+    const to = G.Sim.guide(), log = record('ui:open');
+    assert.deepEqual([to.obj, to.label], [box(), '看看新来的衣橱']);
+    G.Sim.navigate(to);
+    assert.ok(run(10, () => log.length > 0), '该走得到跟前');
+    assert.equal(log[0].p.panel, 'wear');
+    s.wear.seen = 1;
+    assert.equal(G.Sim.guide().obj.act, 'door');
+  } finally { G.Gate.why = why; }
+});
+
 test('大集的任务只数布庄裁的', () => {
   const s = fresh(1), q = G.ERRANDS.find((x) => x.id === 'suit');
   s.coins = 1e6;

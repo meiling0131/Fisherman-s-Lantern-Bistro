@@ -52,16 +52,16 @@
     const d = C.door;
     if (d && d.there) { const b = A.litter(d.kits.map((q) => q.coat), Math.floor(t * 1.6) % 2); add(d.y + 0.5, b, Math.round(d.x + C.BASKET - b.width / 2), d.y - b.height + 3); }
   }
-  /** 站在外头看：二楼的窗台上，露出一只猫的脑袋。过一会儿换一扇窗。 */
+  const PEEK = 13;      // 秒：露一会儿脸，换一扇窗
+  /** 站在外头看：二楼的窗台上，露出一只猫的脑袋（顶多两只，一只猫不会同时在两扇窗里）。待在窗子正中，两头挂的灯挡不着。 */
   function peeking(add, s, t, all) {
     const n = C.list.filter((c) => !c.away && c.actor.floor === 2).map((c) => all.find((v) => v.id === c.id)).filter(Boolean);
-    if (!n.length) return;
-    G.House.WINDOWS.two.forEach((w, i) => {
-      const beat = Math.floor((t + i * 5) / 13), v = n[Math.floor(G.hash2(beat, 11 + i) * n.length)];
-      if (G.hash2(beat, 7 + i) > (i === 1 ? 0.55 : 0.3)) return;
-      const spr = G.CatArt('peek', 0, false, v.coat, v.kid), side = G.hash2(beat, 23 + i) < 0.5 ? 2 : w.w - spr.width - 2;
-      add(335.012, spr, w.x + side, w.y + w.h - spr.height + 1, G.Lodge.out);
-    });
+    const beat = Math.floor(t / PEEK), u = t - beat * PEEK, two = G.House.WINDOWS.two, from = Math.floor(G.hash2(beat, 11) * two.length);
+    for (let i = 0; i < Math.min(2, n.length); i++) {
+      if (G.hash2(beat, 7 + i) > (i ? 0.35 : 0.7)) continue;
+      const v = n[(beat + i) % n.length], w = two[(from + i) % two.length], spr = G.CatArt('peek', 0, false, v.coat, v.kid);
+      add(335.012, spr, w.x + Math.round((w.w - spr.width) / 2), w.y + w.h - spr.height + 1, G.Lodge.out * Math.min(1, u * 3, (PEEK - u) * 3));
+    }
   }
   /** 睡着的头顶冒 z。 */
   function overlay(wg, cam, time) {
