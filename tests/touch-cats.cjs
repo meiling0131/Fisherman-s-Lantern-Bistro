@@ -111,5 +111,23 @@ module.exports = ({ assert, forward, settle, onScreen }) => {
     await p.evaluate(() => { const s = G.state; G.Inn.leave(); s.clock = 20; s.daily.cats = {}; G.Home.enter(); G.Panels.close(); G.Home.visit(G.Home.map.objects.find((o) => o.act === 'basket')); });
     await forward(p, () => Object.values(G.state.daily.cats).some((q) => q && q.pet), 12);
   }
-  return { '猫一家': tame, '小猫上门': family };
+  /** 老存档里早就住下的那只：手上没事时补问一次名字，关掉就不再追着问。 */
+  async function nameless({ p }) {
+    await calm(p);
+    await p.evaluate(() => {
+      const s = G.state;
+      s.stats.served = 9; s.flags.hopes = 1;
+      s.cat = { fed: 3, home: true, love: 0, name: '', kits: [] };
+      G.Sim.init(s);
+      s.clock = 14; s.open = false;
+      G.Actor.place(G.player, 24, 22);
+    });
+    await p.waitForSelector('.ct-name', { timeout: 6000 });
+    await p.waitForTimeout(300);
+    await shut(p);
+    assert.deepEqual(await p.evaluate(() => [G.state.cat.name, G.state.cat.love, G.Cats.patience(G.state)]), ['馋猫', 3, 1.1]);
+    await p.waitForTimeout(1600);
+    assert.equal(await p.evaluate(() => G.Panels.isOpen()), false, '关掉了还追着问');
+  }
+  return { '猫一家': tame, '小猫上门': family, '老存档的猫': nameless };
 };
