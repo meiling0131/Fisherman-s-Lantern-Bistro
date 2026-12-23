@@ -347,7 +347,7 @@
         }
         put(g, v, '钱管事', 'left', bx - 50, y - 23 + up, { flat: true });      // 站在船尾楼上，手里捧着账本
         const book = part('sea:ledger', () => { const b = Px.brush(8, 9); b.r(0, 0, 8, 9, '#4f6a9a').r(1, 0, 7, 8, '#fffaf0').r(2, 2, 4, 1, '#8a7a8a').r(2, 4, 5, 1, '#8a7a8a').r(2, 6, 3, 1, '#8a7a8a'); return out(b); });
-        g.drawImage(book, Math.round(bx - 62), Math.round(y - 37 + up));
+        g.drawImage(book, Math.round(bx - 64), Math.round(y - 32 + up));
       }, { half: 70, when: 'dusk' }));
       L.push(hers(g, v, hx, hy, { food: fed ? 0 : 3, when: 'dusk' }));
       if (fed && since(v, 'food') < 1.1) for (let i = 0; i < 6; i++) { const k = ease((since(v, 'food') - i * 0.1) / 0.6); if (k > 0 && k < 1) serve(g, G.lerp(hx + 14, bx - 30 + i * 12, k), G.lerp(hy - 8, y - 14, k) - Math.sin(k * Math.PI) * 14, i % 2 ? 'red' : 'soup', null); }
