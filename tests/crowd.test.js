@@ -229,6 +229,45 @@ test('爱点的菜卖贵一成，别的不变', () => {
   assert.equal(G.menuPrice(s, hot), a[0]);
 });
 
+/** 满级的小馆：十桌，口碑满，灯塔也有了；菜都现成，人站在店里。 */
+function famous(clock) {
+  const s = on(1, clock);
+  Object.assign(s.buildings, { restaurant: 6, pier: 3, stove: 5 });
+  s.rep = 100; s.stats.served = 100; s.flags.wished = true;
+  for (const id of G.RECIPE_ORDER) s.dishes[id] = 40;
+  G.Sim.init(s);
+  G.Actor.place(G.player, 23, 14);
+  return s;
+}
+
+test('小馆再有名，今天的由头照样看得出来：长年的加成越涨越慢，今天的事多几成就是几成', () => {
+  const { pull } = G.Crowd;
+  assert.deepEqual([pull(0.8), pull(1.4)], [0.8, 1.4], '头几天照实算');
+  assert.ok(pull(3) > pull(2) && pull(2) > pull(1.5), '涨还是涨');
+  assert.ok(pull(14) < 2.5, `满级的小馆，招客 14 倍，真正多来 ${pull(14).toFixed(2)} 倍`);
+  const s = famous(12), rate = (id, t) => as(s, id, () => G.Restaurant.arrivalRate(s, t));
+  near(rate('caravan', 12) / rate('plain', 12), 1.5, 1e-9);
+  near(rate('mend', 18) / rate('plain', 18), 0.75, 1e-9);
+  assert.ok(rate('plain', 18) < 35, `十桌的店，寻常日子一个钟头 ${rate('plain', 18).toFixed(1)} 位，别挤到没边`);
+});
+
+test('渔火招来的人也照今天的由头：路上人少，涌进来的就少', () => {
+  const come = (id) => {
+    const s = famous(12);
+    return as(s, id, () => {
+      let n = 0;
+      G.bus.on('customer:arrive', () => n++);
+      s.glow = 100;
+      G.Glow.light(s);
+      G.Restaurant.setOpen(s, true);
+      for (let t = 0; t < 8; t += 0.05) G.Restaurant.update(0.05, G.Sim.ctx);
+      return n;
+    });
+  };
+  const few = come('snow'), many = come('caravan');
+  assert.ok(few >= 2 && many >= few * 1.6, `大雪 ${few} 位，商队 ${many} 位`);
+});
+
 test('书生爱点便宜的：一档的菜算便宜', () => {
   const s = on(1);
   as(s, 'scholar', () => {
