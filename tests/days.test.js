@@ -134,7 +134,7 @@ test('横幅：每个阶段都问得出来，写着标题、几比几、还剩�
   assert.ok(until(() => ev(s).st === 'on', 4));
   const c = D.card(s);
   assert.deepEqual([c.title, c.n, c.goal], ['捡柿子', 0, 3]);
-  assert.match(c.tip, /3个柿子/);
+  assert.match(c.tip, /3 个柿子/);
   assert.match(c.left, /小时/);
   ev(s).step = 1;
   assert.ok(D.card(s), '做够了、还没来说话的那一会儿也问得出来');
@@ -173,4 +173,537 @@ test('店里有客人要招呼：不开口、不指路，横幅收着', () => {
   G.Restaurant.clear(s); G.Restaurant.init(G.map, s); G.Restaurant.setOpen(s, false);
   assert.ok(c);
   assert.ok(until(() => ev(s).st === 'on', 20), '客人走了就来说');
+});
+
+// ---------- 摆在地图上的：几种玩法 ----------
+
+const gather = (mode, o) => Object.assign({ kind: 'gather', prop: 'persimmon', goal: 6, spots: 'home', mode }, o);
+/** 说完开头、已经在做这个任务的一天。 */
+function began(task, event, o) {
+  const s = world([make(Object.assign({ task, until: 23 }, event))], o);
+  assert.ok(until(() => ev(s).st === 'on', 5), '开了头');
+  return s;
+}
+const live = () => D.props.filter((q) => q.st !== 'got' && q.st !== 'out' && q.st !== 'tail');
+const gap = (q, p = G.player) => Math.hypot(q.x - p.x, q.y - p.y);
+const cellOf = (q) => ({ x: Math.floor(q.x / TILE), y: Math.floor(q.y / TILE) });
+/** 用摇杆走：照平常的脚程，绕开房子，往 aim() 给的那一点去，直到 ok()。返回用了几秒，没做成是 Infinity。 */
+function pilot(ok, aim, max = 90) {
+  let way = null, re = 0;
+  for (let t = 0; t < max; t += 1 / 30) {
+    if (ok()) { G.Sim.steer(0, 0); return t; }
+    const to = aim(), p = G.player;
+    if (!to) G.Sim.steer(0, 0);
+    else {
+      const at = cellOf(p), goal = cellOf(to);
+      if ((re -= 1 / 30) <= 0) { re = 0.2; way = G.Path.find(G.map, at.x, at.y, goal.x, goal.y); }
+      const n = way && way.find((q) => Math.hypot(q.x * TILE + 8 - p.x, q.y * TILE + 8 - p.y) > 7), d = way && way.length > 1 && n ? { x: n.x * TILE + 8, y: n.y * TILE + 8 } : to;
+      if (gap(d) < 2) G.Sim.steer(0, 0); else G.Sim.steer(d.x - p.x, d.y - p.y);
+    }
+    G.Sim.update(1 / 30);
+  }
+  return Infinity;
+}
+const closest = (list) => list.sort((a, b) => gap(a) - gap(b))[0];
+
+test('fall：地上先有影子再落地；站到底下接住算两个，落了地捡起来算一个', () => {
+  const s = began(gather('fall', { goal: 9 }));
+  const tree = D.spot();
+  assert.ok(tree && !G.map.objects.find((o) => o.act === 'tree' && o.x === tree.x && o.y === tree.y).depleted, '有一棵树在掉');
+  G.Actor.place(G.player, tree.x, tree.y + 2);
+  assert.ok(until(() => D.props.some((q) => q.st === 'air'), 6));
+  const it = D.props.find((q) => q.st === 'air');
+  assert.ok(it.z > 0, '东西还在半空，影子已经在 x、y 那一点了');
+  assert.ok(G.Map.walkable(G.map, cellOf(it).x, cellOf(it).y));
+  const n = ev(s).n;
+  put(it.x, it.y);
+  assert.ok(until(() => it.st !== 'air', 3));
+  assert.equal(it.st, 'got', '接住了');
+  assert.equal(ev(s).n, n + 2);
+  const far = until(() => { const q = D.props.find((r) => r.st === 'lie' && gap(r) > 20); return !!q; }, 12);
+  assert.ok(far, '没去接的落在地上');
+  const down = closest(live().filter((q) => q.st === 'lie')), m = ev(s).n;
+  put(down.x, down.y); go(0.05);
+  assert.ok(ev(s).n >= m + 1);
+});
+
+test('fall：走到树跟前按动作键能摇下来几个，不会把树砍了', () => {
+  const s = began(gather('fall', { goal: 30 })), tree = D.spot();
+  G.Actor.place(G.player, tree.x, tree.y + 1);
+  D.props = [];
+  const n = G.Sim.near();
+  assert.equal(n.label, '摇一摇');
+  for (let i = 0; i < 40; i++) { G.Sim.act(); go(0.1); }
+  assert.ok(D.props.length + ev(s).n >= 4);
+  assert.equal(s.wood, 0, '一直按也不砍树');
+});
+
+test('wind：一阵一阵地跑，都往一个方向；停的时候好捡；吹不出能走的地方', () => {
+  const s = began(gather('wind', { prop: 'cloth', goal: 5 }));
+  G.Actor.place(G.player, 20, 23);
+  let ran = 0, still = 0, gusts = 0, was = false;
+  for (let t = 0; t < 14; t += 1 / 30) {
+    const from = live().map((q) => ({ q, x: q.x, y: q.y }));
+    G.Sim.update(1 / 30);
+    const on = D.wind.on, moved = from.filter((o) => Math.hypot(o.q.x - o.x, o.q.y - o.y) > 0.3);
+    if (on && !was) gusts++;
+    if (on && was) ran += moved.length; else if (!on && !was) { still++; assert.equal(moved.length, 0, '没风就停着'); }
+    was = on;
+    for (const q of live()) assert.ok(G.Map.walkable(G.map, cellOf(q).x, cellOf(q).y) && !G.Map.isWater(G.map, cellOf(q).x, cellOf(q).y));
+  }
+  assert.ok(gusts >= 3 && ran > 40 && still > 100, `${gusts} 阵，跑 ${ran}，停 ${still}`);
+  assert.equal(ev(s).n, 0, '没人去追，不会自己跑进怀里');
+});
+
+test('run：走近了会躲，跑一阵就累；追得上；抓到的跟在身后', () => {
+  const s = began(gather('run', { prop: 'lamb', goal: 2 }));
+  const it = live()[0], x = it.x, y = it.y;
+  put(x + 30, y); go(0.4);
+  assert.ok(Math.hypot(it.x - x, it.y - y) > 6, '躲开了');
+  assert.ok(gap(it) > 30);
+  const t = pilot(() => ev(s).n >= 1, () => closest(live()), 40);
+  assert.ok(t < 25, `用了 ${t} 秒`);
+  const tail = D.props.filter((q) => q.st === 'tail');
+  assert.equal(tail.length, 1);
+  pilot(() => false, () => ({ x: G.map.spots.home.x * TILE + 8, y: 14 * TILE }), 4);
+  assert.ok(gap(tail[0]) < 60, '一路跟着');
+});
+
+test('hide：看不见，越走近声音越密；走到跟前就找到了', () => {
+  const s = began(gather('hide', { prop: 'kid', goal: 3, hint: '嘻嘻', spots: 'village' }));
+  const it = live()[0], heard = [];
+  assert.ok(live().every((q) => q.st === 'hid'));
+  G.bus.on('day:hint', (e) => heard.push(e));
+  const listen = (d) => { put(it.x + d, it.y); for (const q of live()) if (q !== it) q.x = -4000; heard.length = 0; for (let t = 0; t < 6; t += 1 / 30) { put(it.x + d, it.y); G.Sim.update(1 / 30); } return heard.length; };
+  const a = listen(150), b = listen(80), c = listen(24);
+  assert.ok(a >= 1 && b > a && c > b, `${a} ${b} ${c}`);
+  assert.equal(heard[0].text, '嘻嘻');
+  assert.ok(heard[0].near > 0.7);
+  put(it.x + 6, it.y); go(0.1);
+  assert.equal(ev(s).n, 1);
+});
+
+test('hide：远的时候箭头指个大概，近了就不指，也不去指别的差事', () => {
+  const s = began(gather('hide', { prop: 'kid', goal: 1, hint: '嘻嘻', spots: 'village' })), it = live()[0];
+  G.Sim.extras.length = 0; G.Sim.extras.push(D);
+  put(it.x + 40, it.y);
+  assert.equal(G.Sim.guide(), null);
+  G.Actor.place(G.player, it.x > 480 ? 17 : 46, 23);
+  const g = G.Sim.guide();
+  assert.ok(g && Math.hypot(g.x - it.x, g.y - it.y) > 8 && Math.hypot(g.x - it.x, g.y - it.y) < 80, '指的是那一片，不是那一点');
+  assert.ok(s);
+});
+
+test('pop：冒出来几秒就没；踩上去、点一下、按动作键都算', () => {
+  const s = began(gather('pop', { prop: 'bug', goal: 12, spots: 'road' }));
+  G.Actor.place(G.player, 30, 23);
+  assert.ok(until(() => live().length >= 2, 6));
+  const one = live()[0];
+  assert.ok(until(() => !live().includes(one), 7), '自己缩回去了');
+  assert.equal(ev(s).n, 0);
+  until(() => live().length, 6);
+  const a = live()[0]; put(a.x, a.y); go(0.05);
+  assert.equal(ev(s).n, 1, '踩');
+  until(() => live().some((q) => gap(q) > 16), 6);
+  const b = live().find((q) => gap(q) > 16); put(b.x + 40, b.y);
+  assert.ok(G.Sim.tap(b.x + 5, b.y - 4), '点');
+  assert.equal(ev(s).n, 2);
+  until(() => live().length, 6);
+  const c = live()[0]; put(c.x + 24, c.y);
+  assert.equal(G.Sim.near().mod, D);
+  G.Sim.act();
+  assert.equal(ev(s).n, 3, '按键');
+});
+
+test('sweep：站在边上一会儿就清掉，按动作键快一些，走开了不倒退', () => {
+  const s = began(gather('sweep', { prop: 'snow', goal: 3, spots: 'road' }));
+  const it = live()[0];
+  put(it.x + 12, it.y); go(0.5);
+  assert.equal(ev(s).n, 0);
+  assert.ok(it.k > 0.2 && it.k < 1);
+  const k = it.k;
+  put(it.x + 80, it.y); go(1);
+  assert.equal(it.k, k);
+  put(it.x + 12, it.y); go(1);
+  assert.equal(ev(s).n, 1);
+  const b = closest(live()); put(b.x + 12, b.y);
+  go(0.05); for (let i = 0; i < 4; i++) { G.Sim.act(); go(0.03); }
+  assert.equal(ev(s).n, 2, '按几下就扫完');
+});
+
+test('fly：天黑了才有；飘着，走近就捉到', () => {
+  const s = began(gather('fly', { prop: 'firefly', goal: 3, spots: 'garden' }), {}, { clock: 16 });
+  go(1);
+  assert.equal(live().length, 0);
+  assert.match(D.card(s).tip, /天黑/);
+  s.clock = 19; go(0.5);
+  assert.ok(live().length >= 3);
+  const t = pilot(() => ev(s).n >= 3, () => closest(live()), 60);
+  assert.ok(t < 45, `用了 ${t} 秒`);
+});
+
+test('每种玩法照平常的脚程都做得完，不费多少工夫', () => {
+  const kinds = { still: 'persimmon', fall: 'persimmon', wind: 'cloth', run: 'lamb', hide: 'kid', pop: 'bug', sweep: 'snow', fly: 'firefly' };
+  for (const mode of Object.keys(kinds)) {
+    const s = began(gather(mode, { prop: kinds[mode], goal: 6, hint: '嘻嘻', spots: mode === 'fall' ? 'home' : 'road' }), {}, { clock: mode === 'fly' ? 19 : 6 });
+    const near = () => { const l = live().filter((q) => q.st !== 'air' || q.t < 1), c = D.spot(); return closest(l) || (c && { x: c.x * TILE + 8, y: (c.y + 1) * TILE + 8 }); };
+    const t = pilot(() => ev(s).step >= 1, near, 120);
+    assert.ok(t < 75, `${mode} 用了 ${t.toFixed(1)} 秒`);
+    assert.ok(t > 3, `${mode} 只用了 ${t.toFixed(1)} 秒`);
+  }
+});
+
+// ---------- 摆的地方 ----------
+
+const WORDS = ['home', 'road', 'garden', 'river', 'beach', 'village', 'houses', 'shop', 'bridge', 'woods'];
+/** 什么都盖好了的村子。 */
+const grown = (s) => { for (const k of Object.keys(s.buildings)) { const d = G.buildingDef(k); if (d && d.max) s.buildings[k] = d.max; } };
+test('东西放的格子都走得到，不在水里、屋里、别的建筑上；村子盖满了也一样', () => {
+  for (const with_ of [null, grown]) {
+    world([], { with: with_ });
+    const m = G.map, r = m.restaurant, a = m.spots.start;
+    for (const w of WORDS) {
+      const cells = D.cells(w);
+      assert.ok(cells.length >= 14, `${w} 只有 ${cells.length} 格`);
+      for (const c of cells) {
+        assert.ok(G.Map.walkable(m, c.x, c.y) && !G.Map.isWater(m, c.x, c.y), `${w} ${c.x},${c.y}`);
+        assert.ok(!(c.x >= r.ox && c.x < r.ox + r.w && c.y >= r.oy && c.y < r.oy + r.h), `${w} 在店里`);
+      }
+      for (const c of [cells[0], cells[cells.length >> 1], cells.at(-1)]) assert.ok(G.Path.find(m, a.x, a.y, c.x, c.y), `${w} ${c.x},${c.y} 走不到`);
+    }
+  }
+});
+
+test('写死的坐标：落在墙里、水里就挪到边上最近的空地', () => {
+  began(gather('still', { goal: 3, spots: [[33, 11], [20, 40], [36, 22]] }));
+  assert.ok(live().length >= 3);
+  for (const q of live()) assert.ok(G.Map.walkable(G.map, cellOf(q).x, cellOf(q).y) && !G.Map.isWater(G.map, cellOf(q).x, cellOf(q).y));
+});
+
+test('做到一半村里盖起了房子：压在底下的东西挪出来', () => {
+  const s = began(gather('still', { goal: 8, spots: 'village' }));
+  grown(s);
+  G.Map.refresh(G.map, s);
+  go(0.2);
+  for (const q of live()) assert.ok(G.Map.walkable(G.map, cellOf(q).x, cellOf(q).y), '还站得住');
+});
+
+test('一波东西摆下来，头一件离人不远，彼此也不挤在一起', () => {
+  for (const seed of [3, 8, 21]) {
+    began(gather('still', { goal: 6, spots: 'village' }), {}, { seed });
+    const l = live();
+    for (const a of l) for (const b of l) if (a !== b) assert.ok(gap(a, b) >= 16);
+    assert.ok(gap(closest(l)) < 14 * TILE);
+  }
+});
+
+// ---------- 接待、比赛、送菜、抓鱼、掌勺、小游戏、换衣裳 ----------
+
+const DISH = G.RECIPE_ORDER.find((id) => G.Cooking.unlocked(fresh(1), id));
+const serve = (s, id) => G.bus.emit('customer:served', { customer: { order: id || DISH }, id: id || DISH });
+const RIVAL = { who: 'sanniang', pace: 4 };
+const heard = () => { const list = []; D.show = (lines, done) => { const c = D.script(G.state, lines); for (let l; (l = c.next());) { if (l.ask) c.choose(0); else list.push(l.text); } done(); }; return list; };
+
+test('serve：只数那一市的客人；开着店也不收起来', () => {
+  const s = began({ kind: 'serve', goal: 3, meal: 'lunch' }, { until: 14 });
+  serve(s); assert.equal(ev(s).n, 0, '还没到午市');
+  s.clock = 11.5;
+  serve(s);
+  assert.equal(ev(s).n, 1);
+  G.Restaurant.setOpen(s, true); G.Restaurant.spawn('traveler', {});
+  assert.ok(D.card(s), '接待客人的时候横幅照样挂着');
+  serve(s); serve(s);
+  assert.equal(ev(s).step, 1);
+  assert.equal(ev(s).grade, 1);
+});
+
+test('serve：限定了点哪类菜，别的不算', () => {
+  const s = began({ kind: 'serve', goal: 2, hint: 'shrimp' }, {}, { clock: 12 });
+  const shrimp = G.DISH_ORDER.find((id) => G.Orders.match('shrimp', id)), other = G.DISH_ORDER.find((id) => !G.Orders.match('shrimp', id));
+  serve(s, other); assert.equal(ev(s).n, 0);
+  serve(s, shrimp); assert.equal(ev(s).n, 1);
+});
+
+test('比赛：对头按 pace 自己涨；先到的赢；输了说输的话，礼一样给', () => {
+  const said = heard();
+  const s = world([make({ task: { kind: 'serve', goal: 6, meal: 'lunch', rival: RIVAL }, until: 15, done: [['柳三娘', '算你赢']], lose: [['柳三娘', '承让承让']] })], { show: D.show });
+  assert.ok(until(() => ev(s).st === 'on', 5));
+  go(2); assert.equal(ev(s).foe, 0, '没到午市不涨');
+  s.clock = 11.01;
+  const log = record('day:foe');
+  go(33 * 0.8);
+  assert.ok(ev(s).foe > 1.5 && ev(s).foe < 5.5, `涨到 ${ev(s).foe}`);
+  assert.equal(log.length, Math.floor(ev(s).foe));
+  assert.equal(D.card(s).rival, '柳三娘');
+  assert.equal(D.card(s).foe, Math.floor(ev(s).foe));
+  const coins = s.coins;
+  assert.ok(until(() => ev(s).st === 'done', 120), '她先到了');
+  assert.equal(said.at(-1), '承让承让');
+  assert.equal(s.coins, coins + 31, '输了也不少给');
+  assert.equal(s.days.seen.fake, 1);
+});
+
+test('比赛：自己先到就赢，金币多给两成半', () => {
+  const said = heard();
+  const s = world([make({ task: { kind: 'serve', goal: 6, meal: 'lunch', rival: RIVAL }, until: 15, done: [['柳三娘', '算你赢']], lose: [['柳三娘', '承让承让']] })], { show: D.show });
+  until(() => ev(s).st === 'on', 5);
+  s.clock = 11.1;
+  for (let i = 0; i < 6; i++) serve(s);
+  const coins = s.coins;
+  assert.ok(until(() => ev(s).st === 'done', 6));
+  assert.equal(ev(s).grade, 2);
+  assert.equal(said.at(-1), '算你赢');
+  assert.equal(s.coins, coins + 31 + 8);
+});
+
+test('比赛：到点了谁也没满，多的赢；一个都没接待算没赶上', () => {
+  let s = began({ kind: 'serve', goal: 90, meal: 'lunch', rival: { who: 'sanniang', pace: 1 } }, { until: 16 });
+  s.clock = 13.9; for (let i = 0; i < 5; i++) serve(s);
+  assert.ok(until(() => ev(s).st === 'done', 12));
+  assert.equal(ev(s).grade, 2);
+  s = began({ kind: 'serve', goal: 90, meal: 'lunch', rival: { who: 'sanniang', pace: 1 } }, { until: 16 });
+  s.clock = 13.9;
+  assert.ok(until(() => ev(s).st === 'late', 12));
+});
+
+test('carry：台上没菜先指灶台；装进食盒一趟四份；走到跟前就递；菜钱照给，趁热的多三成', () => {
+  const s = began({ kind: 'carry', goal: 5, dish: DISH, spots: 'houses', secs: 60 }, { until: 11 });
+  assert.equal(live().length, 5, '五个人端着碗等');
+  assert.equal(D.guide(s).kind, 'cook');
+  assert.equal(D.guide(s).id, DISH);
+  s.dishes[DISH] = 7;
+  const at = G.map.restaurant.pickup[0];
+  assert.equal(D.guide(s).label, '装食盒');
+  G.Actor.place(G.player, at.x, at.y + 1);
+  assert.equal(G.Sim.near().mod, D);
+  G.Sim.act();
+  assert.equal(s.dishes[DISH], 3);
+  assert.equal(ev(s).hold[DISH], 4);
+  const coins = s.coins, price = G.menuPrice(s, DISH), log = record('day:hand');
+  const it = closest(live()); put(it.x, it.y + 10); go(0.1);
+  assert.equal(ev(s).n, 1);
+  assert.equal(s.coins, coins + Math.round(price * 1.3));
+  assert.ok(log[0].p.hot);
+  for (let i = 0; i < 3; i++) { const q = closest(live()); put(q.x, q.y + 10); go(0.1); }
+  assert.equal(ev(s).n, 4);
+  assert.equal(D.guide(s).label, '装食盒', '还差一个，回去装');
+  G.Actor.place(G.player, at.x, at.y + 1); G.Sim.act();
+  assert.equal(ev(s).hold[DISH], 1, '差几个装几份');
+  const q = closest(live()); put(q.x, q.y + 10); go(0.1);
+  assert.equal(ev(s).step, 1);
+  assert.equal(ev(s).grade, 2, '都趁热送到');
+});
+
+test('carry：凉了照样收，只按原价；没送完就睡了，菜回到台上', () => {
+  const s = began({ kind: 'carry', goal: 2, dish: DISH, spots: 'houses', secs: 3 }, { until: 23 });
+  s.dishes[DISH] = 2;
+  const at = G.map.restaurant.pickup[0];
+  G.Actor.place(G.player, at.x, at.y + 1); G.Sim.act();
+  go(13);
+  const coins = s.coins, q = closest(live()); put(q.x, q.y + 10); go(0.1);
+  assert.equal(s.coins, coins + G.menuPrice(s, DISH));
+  assert.equal(ev(s).hold[DISH], 1);
+  G.Sim.sleep();
+  assert.equal(s.dishes[DISH] || 0, 1);
+  assert.equal(s.days.seen.fake, 2);
+});
+
+test('carry：读档的时候端着的菜回到台上；那道菜还没学会，什么菜都收', () => {
+  const s = began({ kind: 'carry', goal: 3, dish: DISH, spots: 'houses' });
+  s.dishes[DISH] = 3;
+  const at = G.map.restaurant.pickup[0]; G.Actor.place(G.player, at.x, at.y + 1); G.Sim.act();
+  assert.equal(s.dishes[DISH], 0);
+  const back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  G.Sim.init(back);
+  assert.equal(back.dishes[DISH], 3);
+  const locked = G.DISH_ORDER.find((id) => !G.Cooking.unlocked(back, id));
+  const s2 = began({ kind: 'carry', goal: 1, dish: locked, spots: 'houses' });
+  s2.dishes[DISH] = 1;
+  assert.equal(D.guide(s2).label, '装食盒');
+});
+
+const caught = (sp, o) => G.bus.emit('fish:caught', Object.assign({ sp, n: 1, cm: 12, x: 0, y: 0 }, o));
+test('catch：数条数、数长短、只认一种；能比赛', () => {
+  let s = began({ kind: 'catch', goal: 3, sp: 'shrimp' });
+  caught('crucian'); assert.equal(ev(s).n, 0);
+  caught('shrimp', { n: 2 }); assert.equal(ev(s).n, 2);
+  caught('shrimp'); assert.equal(ev(s).step, 1);
+  s = began({ kind: 'catch', goal: 100, by: 'cm', rival: { who: 'sanniang', pace: 30 } });
+  caught('crucian', { cm: 30.4 });
+  assert.equal(ev(s).n, 30);
+  go(10); assert.ok(ev(s).foe > 3);
+  caught('crucian', { cm: 80 });
+  assert.equal(ev(s).grade, 2);
+});
+
+test('cook：做成几锅；要火候正好的，差一点不算；糊了都不算', () => {
+  const s = began({ kind: 'cook', goal: 2, dish: DISH, perfect: true });
+  const wok = (grade, id) => G.bus.emit('wok:done', { id: id || DISH, n: 1, grade });
+  assert.equal(D.guide(s).kind, 'cook');
+  wok(1); wok(0); assert.equal(ev(s).n, 0);
+  wok(2); wok(2); assert.equal(ev(s).step, 1);
+});
+
+test('play：说完就开；没玩好能再来；玩得漂亮多给', () => {
+  const played = [], results = [{ grade: 0 }, { grade: 2 }];
+  const s = world([make({ task: { kind: 'play', game: 'egg', opts: { n: 3 } }, until: 23 })], { play: (game, opts, done) => { played.push([game, opts.n]); done(results.shift()); } });
+  assert.ok(until(() => played.length === 1, 8));
+  assert.deepEqual(played[0], ['egg', 3]);
+  assert.equal(ev(s).step, 0, '没玩好不算');
+  go(3); assert.equal(played.length, 1, '不会自己一直开');
+  put(D.folk.a.x + 14, D.folk.a.y);
+  assert.equal(G.Sim.near().label, '再来一局');
+  G.Sim.act();
+  assert.equal(ev(s).step, 1);
+  assert.equal(ev(s).grade, 2);
+});
+
+test('wear、place：换好、摆够就成；手头没有合适的不为难人', () => {
+  let s = began({ kind: 'wear', tag: 'warm' });
+  go(0.2); assert.equal(ev(s).step, 1, '一身都没有');
+  const id = Object.keys(G.CLOTHES)[0], was = G.CLOTHES[id].tags;
+  G.CLOTHES[id].tags = ['warm'];
+  s = began({ kind: 'wear', tag: 'warm' }, {}, { with: (q) => { q.bazaar.clothes[id] = 1; } });
+  go(0.5); assert.equal(ev(s).step, 0);
+  s.bazaar.wear = id; go(0.2); assert.equal(ev(s).step, 1);
+  G.CLOTHES[id].tags = was;
+  s = began({ kind: 'place', n: 2 }, {}, { with: (q) => { q.home.own.old_kite = 3; } });
+  go(0.5); assert.equal(ev(s).step, 0);
+  s.home.put.push({ id: 'old_kite', x: 1, y: 1 }, { id: 'old_kite', x: 3, y: 1 });
+  go(0.2); assert.equal(ev(s).step, 1);
+});
+
+test('steps：一步一步来，每步前头的话人过来说；读档停在第几步就从第几步接着', () => {
+  const said = heard();
+  const event = { task: { kind: 'steps', list: [gather('still', { goal: 2 }), Object.assign(gather('sweep', { prop: 'snow', goal: 2, spots: 'road' }), { say: [['豆包', '还有雪呢']] })] }, until: 23 };
+  const s = world([make(event)], { show: D.show });
+  assert.ok(until(() => ev(s).st === 'on', 5));
+  for (let i = 0; i < 2; i++) { visit(); go(0.05); }
+  assert.equal(ev(s).step, 1);
+  assert.equal(ev(s).n, 0);
+  assert.ok(until(() => said.includes('还有雪呢'), 8));
+  assert.ok(live().every((q) => q.art === 'snow'));
+  const back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  G.Sim.init(back); G.Home.reset();
+  assert.equal(back.daily.event.step, 1);
+  const t = pilot(() => back.daily.event.step === 2, () => closest(live()), 60);
+  assert.ok(t < 40);
+  assert.ok(until(() => back.daily.event.st === 'done', 8));
+});
+
+// ---------- 开店的时候收起来 ----------
+
+test('店开着、自己走不开：要跑开的事收起来不提，按键也不抢；收了市接着做，直到过了钟点', () => {
+  const s = began(gather('pop', { prop: 'bug', goal: 5, spots: 'road' }), { until: 20 });
+  s.clock = 12; s.inv.crucian = 5;
+  G.Restaurant.setOpen(s, true);
+  go(6);
+  assert.equal(D.card(s), null);
+  assert.equal(D.guide(s), null);
+  assert.equal(live().length, 0, '开着店不再往外冒');
+  const n = G.Sim.near();
+  assert.ok(!n || n.mod !== D);
+  G.Restaurant.clear(s); G.Restaurant.init(G.map, s); G.Restaurant.setOpen(s, false);
+  go(3);
+  assert.ok(D.card(s));
+  assert.ok(live().length > 0);
+});
+
+test('去了外镇：不来说话，过了钟点也等人回来再说', () => {
+  const s = began(gather('still', {}), { until: 6.4 });
+  const e = D.today(s);
+  s.clock = 8;
+  for (let i = 0; i < 90; i++) D.update(1 / 30, s, false);
+  assert.equal(ev(s).st, 'on');
+  assert.ok(e);
+  assert.ok(until(() => ev(s).st === 'late', 8));
+});
+
+// ---------- 第 30 天以后 ----------
+
+const job = (id) => make({ id, day: 0, title: '委托' + id });
+test('第 30 天以后：先按节气补没见过的，都见过了出街坊的委托，两张里挑一张', () => {
+  const list = [2, 5].map((day) => make({ id: 'd' + day, day })), jobs = ['a', 'b', 'c', 'd', 'e'].map(job);
+  let s = world(list, { day: 53, jobs, with: (q) => { q.days.seen.d2 = 1; } });
+  assert.equal(D.today(s).id, 'd5', '第 53 天和第 5 天是同一个节气');
+  s = world(list, { day: 29, jobs, with: (q) => { q.days.seen.d2 = 1; } });
+  assert.equal(D.today(s), null, '前三十天照日子来，不补');
+  s = world(list, { day: 50, jobs, with: (q) => { q.days.seen.d2 = 1; } });
+  assert.equal(D.today(s), null);
+  assert.equal(ev(s).offer.length, 2);
+  const [a, b] = ev(s).offer;
+  assert.notEqual(a, b);
+  assert.equal(D.take(s, 'nope'), false);
+  assert.equal(D.take(s, a), true);
+  assert.equal(D.today(s).id, a);
+  assert.equal(s.days.bag.at(-1), b, '没挑的放回袋底');
+  assert.ok(until(() => ev(s).st === 'on', 6), '接了就来说');
+  assert.equal(s.days.seen[a], undefined, '委托做过还会再来');
+});
+
+test('委托的洗牌袋：两张从不一样，一轮里个个轮得到，存档往返不变', () => {
+  const jobs = ['a', 'b', 'c', 'd', 'e'].map(job), seen = {};
+  const s = world([], { day: 40, jobs });
+  let last = [];
+  for (let d = 0; d < 12; d++) {
+    const two = ev(s).offer.slice();
+    assert.equal(new Set(two).size, 2);
+    for (const id of two) seen[id] = (seen[id] || 0) + 1;
+    assert.notDeepEqual(two.slice().sort(), last.slice().sort());
+    last = two;
+    s.day++; s.daily = G.newDaily(s.day); D.morning(s);
+  }
+  assert.equal(Object.keys(seen).length, 5);
+  assert.ok(Math.max(...Object.values(seen)) - Math.min(...Object.values(seen)) <= 2, JSON.stringify(seen));
+});
+
+test('不挑也行：什么都不会发生', () => {
+  const s = world([], { day: 40, jobs: ['a', 'b', 'c'].map(job) }), coins = s.coins;
+  go(5); G.Sim.sleep();
+  assert.equal(s.coins, coins);
+  assert.equal(ev(s).id, '');
+});
+
+test('老存档：读进来接着今天那件走；离收尾太近就算了，也不算没赶上', () => {
+  const list = [2, 9].map((day) => make({ id: 'd' + day, day }));
+  const old = (clock) => { const s = world([], { day: 9, clock, with: (q) => { q.gate.free = 1; } }); const raw = JSON.parse(JSON.stringify(G.Sim.snapshot())); delete raw.daily.event; delete raw.days; L.EVENTS = list; const b = G.deserialize(JSON.stringify(raw)); G.Sim.init(b); G.Home.reset(); G.Actor.place(G.player, 33, 13); return b; };
+  let s = old(7);
+  assert.equal(D.today(s).id, 'd9');
+  assert.ok(until(() => ev(s).st === 'on', 6));
+  s = old(10.6);
+  assert.equal(D.today(s), null);
+  assert.deepEqual(s.days.seen, {});
+});
+
+test('when 不合适：有备用的换备用那套，没有就这天给委托', () => {
+  let s = world([make({ when: () => false, alt: { title: '备用', task: gather('still', { goal: 1 }) } })]);
+  assert.equal(D.today(s).title, '备用');
+  until(() => ev(s).st === 'on', 5);
+  assert.equal(ev(s).alt, 1);
+  s = world([make({ when: () => false })], { jobs: ['a', 'b'].map(job) });
+  assert.equal(D.today(s), null);
+  assert.equal(ev(s).offer.length, 2);
+});
+
+test('secs：在这么多秒里做完算漂亮，慢了也不罚', () => {
+  const quick = began(gather('still', { goal: 2, secs: 30 }));
+  for (let i = 0; i < 2; i++) { visit(); go(0.05); }
+  assert.equal(ev(quick).grade, 2);
+  const slow = began(gather('still', { goal: 2, secs: 1 }));
+  go(2); for (let i = 0; i < 2; i++) { visit(); go(0.05); }
+  assert.equal(ev(slow).grade, 1);
+});
+
+test('点人、点东西：走过去；点别处不抢', () => {
+  const s = world([make({ at: 6.05, until: 23 })], { clock: 6.05 });
+  G.Actor.place(G.player, 39, 14);
+  const f = D.folk.a;
+  assert.equal(D.pick(f.x, f.y - 12), true);
+  assert.ok(G.player.path, '走过去了');
+  assert.ok(until(() => ev(s).st === 'on', 8));
+  const it = live().sort((a, b) => gap(b) - gap(a))[0];
+  G.Actor.stop(G.player); G.player.intent = null;
+  assert.equal(D.pick(it.x + 4, it.y - 6), true);
+  assert.ok(G.player.path);
+  assert.equal(D.pick(it.x + 4, it.y + 60), false);
 });
