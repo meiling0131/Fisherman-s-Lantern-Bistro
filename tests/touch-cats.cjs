@@ -40,8 +40,14 @@ module.exports = ({ assert, forward, settle, onScreen }) => {
     await p.fill('.ct-type input', '<小> 鱼干!');
     assert.equal(await p.textContent('.ct-name [data-a=ok]'), '就叫「小鱼干」');
     assert.equal(await p.inputValue('.ct-type input'), '<小> 鱼干!', '打字的时候不重画');
-    const low = await p.evaluate(() => document.querySelector('.ct-name [data-a=ok]').getBoundingClientRect().bottom);
-    if (await p.evaluate(() => innerHeight > innerWidth)) assert.ok(low < 420, `键盘弹起来会挡住按钮：${low}`);
+    // 键盘弹起来，只剩上头 330 像素看得见：按钮还在
+    await p.waitForSelector('.ct-name.typing');
+    const low = await p.evaluate(() => {
+      Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => 330 });
+      visualViewport.dispatchEvent(new Event('resize'));
+      return document.querySelector('.ct-name [data-a=ok]').getBoundingClientRect().bottom;
+    });
+    assert.ok(low < 330, `键盘弹起来挡住了按钮：${low}`);
     await p.tap('.ct-name [data-a=ok]');
     assert.deepEqual(await p.evaluate(() => [G.state.cat.home, G.state.cat.name, G.state.cat.love, G.Panels.isOpen(), G.Sim.paused]), [true, '小鱼干', 3, false, false]);
 

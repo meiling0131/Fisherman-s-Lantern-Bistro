@@ -1225,6 +1225,7 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 .ct-type input { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; font: 17px/1.2 var(--font-body); color: var(--ink); background: #fffaf0; border: 2px solid var(--wood-dark); border-radius: 8px; box-sizing: border-box; -webkit-user-select: text; user-select: text; }
 .ct-type input::placeholder { color: #b09b78; }
 .ct-type input:focus { outline: 3px solid var(--gold); outline-offset: 0; }
+.sheet.dialog.typing.typing { top: calc(var(--from) + 8px); bottom: auto; transform: none; animation: none; max-height: calc(var(--room) - 16px); }      /* 键盘弹起来了，见 catui.js */
 .ct-kits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 0; }
 .ct-kit { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 10px 6px 9px; background: #fff3d6; border: 2px solid var(--wood-dark); border-radius: 9px; box-shadow: 0 3px 0 var(--wood-dark); }
 .ct-kit.on { background: #fff3c4; box-shadow: 0 3px 0 var(--wood-dark), 0 0 0 3px var(--gold); }

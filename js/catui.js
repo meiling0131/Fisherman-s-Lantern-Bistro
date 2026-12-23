@@ -133,6 +133,21 @@
     });
     body.addEventListener('compositionend', (e) => e.target.dispatchEvent(new Event('input', { bubbles: true })));
     body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.tagName === 'INPUT') { e.preventDefault(); ok(); } });
+    keyboard(body);
+  }
+  /** 键盘弹起来要占半个屏幕：一打字，面板就挪到露出来的那块最上头，高矮也照着它来，按钮滚到眼前。收了键盘不挪回去，免得按钮从手指底下溜走。 */
+  function keyboard(body) {
+    const sheet = body.closest('.sheet'), v = window.visualViewport;
+    const fit = () => {
+      if (!sheet.isConnected) { v.removeEventListener('resize', fit); v.removeEventListener('scroll', fit); return; }
+      sheet.style.setProperty('--from', Math.round(v.offsetTop) + 'px');
+      sheet.style.setProperty('--room', Math.round(v.height) + 'px');
+      body.scrollTop = body.scrollHeight;
+    };
+    if (v) body.addEventListener('focusin', (e) => {
+      if (e.target.tagName !== 'INPUT' || sheet.classList.contains('typing')) return;
+      setTimeout(() => { sheet.classList.add('typing'); fit(); v.addEventListener('resize', fit); v.addEventListener('scroll', fit); }, 60);      // 等这一下点完再挪
+    });
   }
   /** 点了名字、换一批；别的按钮返回 false。 */
   function named(a, d) {
