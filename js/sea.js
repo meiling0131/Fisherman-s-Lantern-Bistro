@@ -454,8 +454,8 @@
   }
   /** 捞到过几张条子。 */
   Z.found = (s) => bottles().filter((id) => s.sea.notes[id]).length;
-  /** 卖掉 n 份：海上卖的和店里卖的算在一起，同一道菜卖多了一样会吃腻。 */
-  function sell(s, t, id, n) { t.sold += n; s.daily.sold[id] = (s.daily.sold[id] || 0) + n; }
+  /** 卖掉 n 份：海上卖的和店里卖的算在一起，同一道菜卖多了一样会吃腻。G.sold 是店里记数的那个，见 state.js。 */
+  function sell(s, t, id, n) { t.sold += n; if (G.sold) G.sold(s, id, n); else s.daily.sold[id] = (s.daily.sold[id] || 0) + n; }
   function earn(s, t, coins) { G.addCoins(s, coins, false); s.daily.sea.coins += coins; t.coins += coins; }
 
   function drift(dt, s, t) {

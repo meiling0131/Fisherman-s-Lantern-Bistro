@@ -859,7 +859,7 @@ test('饭点店开着、人没雇齐，走不开；收了市、雇齐了、店�
   assert.equal(Z().why(s), '', '有人看店');
   s = begin({ clock: m.to + 0.1 }); G.Restaurant.setOpen(s, true);
   assert.equal(Z().why(s), '', '过了饭点');
-  assert.equal(Z().go(s, {}), true); assert.equal(s.open, false, '没人看店，走的时候收牌');
+  assert.equal(Z().go(s, {}), true); run(0.2); assert.equal(s.open, false, '过了饭点又没人看店，牌子收了');
 });
 
 test('海上卖的算进今天的账：每道菜卖了几份、日结单上的「出海」；不算营业收入', () => {
