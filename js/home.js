@@ -14,7 +14,7 @@
   H.size = (s) => G.BUILDINGS.cottage.size[s.buildings.cottage] || G.BUILDINGS.cottage.size[1];
   const door = (s) => ({ x: 4, y: H.size(s)[1] - 1 });      // 门跟着最底下那排
 
-  // lv：小馆几级才有；cot：小屋几级才有；solid 为 false 的不挡路；挂在墙上的都算在 y 0–1 两行里
+  // lv：小馆几级才有；cot：小屋几级才有；when：什么时候才有；solid 为 false 的不挡路；挂在墙上的都算在 y 0–1 两行里
   const THINGS = [
     { kind: 'bed', act: 'bed', x: 1, y: 2, w: 2, h: 2, tall: 10, stands: [{ x: 3, y: 3 }, { x: 3, y: 2 }] },
     { kind: 'trophy', act: 'trophy', x: 1, y: 0, w: 2, tall: 12, stands: [{ x: 3, y: 2 }] },
@@ -35,7 +35,7 @@
   /** 原来就有的那些东西，按小馆、小屋的级数。家具占了地方的要先让一让，见 decor.js 的 plan。 */
   H.layout = (s) => {
     const at = door(s);
-    return THINGS.filter((t) => (t.lv || 1) <= s.buildings.restaurant && (t.cot || 1) <= s.buildings.cottage).map((t) => Object.assign({ w: 1, h: 1 }, t))
+    return THINGS.filter((t) => (t.lv || 1) <= s.buildings.restaurant && (t.cot || 1) <= s.buildings.cottage && (!t.when || t.when(s))).map((t) => Object.assign({ w: 1, h: 1 }, t))
       .concat({ kind: 'door', act: 'door', solid: false, stands: [at], x: at.x, y: at.y, w: 1, h: 1 });
   };
 

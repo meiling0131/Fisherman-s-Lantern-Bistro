@@ -869,7 +869,7 @@
   };
 
   // 建造面板分三页；民居在「村子」那页
-  const BUILD_TABS = { inn: ['小馆', ['restaurant', 'inn', 'stove', 'storage']], gear: ['渔具和机器', ['workshop', 'traps', 'wheel', 'net', 'lumber', 'quarry', 'line']], town: ['村子', ['bazaar', 'road', 'garden', 'pier'].concat(G.HOUSE_IDS)] };
+  const BUILD_TABS = { inn: ['小馆', ['restaurant', 'inn', 'stove', 'storage']], gear: ['渔具和机器', ['workshop', 'traps', 'wheel', 'net', 'lumber', 'quarry', 'line']], town: ['村子', ['cottage', 'bazaar', 'road', 'garden', 'pier'].concat(G.HOUSE_IDS)] };
   const tabOf = (id) => Object.keys(BUILD_TABS).find((k) => BUILD_TABS[k][1].includes(id));
 
   /** 自己会动的机器：箱里有什么、让它捞什么。运输线：货郎专线开不开。 */
@@ -907,6 +907,7 @@
       for (const r of can.reasons) {
         if (['restaurant', 'houses', 'served', 'need'].includes(r.code)) info += `<div class="desc warn">${esc(r.text)}</div>`;
         if (r.code === 'story') info += `<div class="desc wait">${ico('chat', 's')}<span>${G.UI.phrases(r.text)}</span></div>`;
+        if (r.code === 'gate') info += `<div class="desc wait gate">${ico('clock', 's')}<span><b>第 ${G.Gate.day(id, lv + 1)} 天起</b> ${G.UI.phrases(r.text)}</span></div>`;
       }
       act = `<button class="act${lv > 0 && !focus ? '' : ' go'}" data-a="build" data-id="${id}" ${can.ok ? '' : 'disabled'}>${more ? '添一只' : lv > 0 ? '升级' : '建造'}</button>`;
     }

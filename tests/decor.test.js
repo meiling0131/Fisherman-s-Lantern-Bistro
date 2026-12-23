@@ -516,7 +516,7 @@ test('日结界面上存的档，第二天早上照样有人来，只给一回',
   assert.equal(log.length, 1);
 });
 
-test('阿舟他爹送的虾，鱼篓装不下就换成青菜', () => {
+test('老周送的虾，鱼篓装不下就换成青菜', () => {
   const s = start({ day: 7 });
   cosy(s, 25);
   s.daily.decor.call = 'father';
@@ -682,6 +682,7 @@ test('屋里的大按钮：能买家具那天提一句布置小屋，翻过一�
   const s = start({ day: 5, clock: 6 });
   s.flags.hopes = true;
   s.daily.card = '';
+  s.lots = 0;
   H().enter();
   const others = ['抽今天的签', '看看桌上的条子', '看看桌上的信'];
   s.daily.cards = [];

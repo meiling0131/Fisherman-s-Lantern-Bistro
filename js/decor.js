@@ -183,7 +183,7 @@
 
   const NAMES = {
     bed: '床', trophy: '大鱼匾', calendar: '年历', window: '窗户', medals: '牌匾', lots: '签筒', table: '小桌', basket: '猫窝', plant: '盆栽',
-    shelf: '鱼册', heater: '暖炉', hopes: '心愿灯', palace: '宫灯', door: '门', seaview: '落地窗',
+    shelf: '鱼册', heater: '暖炉', hopes: '心愿灯', palace: '宫灯', door: '门', seaview: '落地窗', wardrobe: '衣橱',
   };
   /** 一直得空着的格子：门里头那格、床边那格（早上从这儿起来）。 */
   const keep = (h) => [{ x: 4, y: h - 2, why: '门口得留着' }, { x: 3, y: 3, why: '床边得留着' }];
@@ -191,7 +191,7 @@
 
   /**
    * 屋里的格子图。grid 里 1 是走不了的：墙、原来就有的、摆上去的。skip 是正拿在手里的那件（put 里第几个）。
-   * 小馆升级添的那几样（lv 大于 1、挡路的）让着家具：地方被占了，或者一摆就堵了路，就先不摆。
+   * 后来才添的那几样（小馆升级的、别人送的，挡路的）让着家具：地方被占了，或者一摆就堵了路，就先不摆。
    */
   function plan(s, skip) {
     const [w, h] = G.Home.size(s), grid = new Uint8Array(w * h);
@@ -199,7 +199,7 @@
     for (let y = 0; y < h; y++) grid[y * w] = grid[y * w + w - 1] = 1;
     const cover = (o, v) => { for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) grid[y * w + x] = v; };
     const things = [], later = [], items = [];
-    for (const t of G.Home.layout(s)) (t.lv > 1 && t.solid !== false ? later : things).push(t);
+    for (const t of G.Home.layout(s)) ((t.lv > 1 || t.when) && t.solid !== false ? later : things).push(t);
     for (const t of things) if (t.solid !== false) cover(t, 1);
     s.home.put.forEach((q, i) => {
       const f = F[q.id];

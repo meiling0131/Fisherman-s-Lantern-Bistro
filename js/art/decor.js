@@ -667,7 +667,7 @@
       return all.put(c, 0, 0).put(top.c, 1, 1).c;
     });
   };
-  const HANG = -3;                                                             // 墙上的，正中在哪一行
+  const HANG = A.HANG = -3;                                                    // 墙上的，正中在哪一行
   /** 返回 { c, x, y, sort }，和 Room.sprite 一样。 */
   A.sprite = (o, env) => {
     const a = ART[o.id], c = A.draw(o.id, a[3] ? a[3](o, env.time) : 0, o.put && o.put.r, env.state);
