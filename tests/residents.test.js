@@ -1,13 +1,14 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { G, fresh, record } = require('./helpers');
+const { G, fresh, record, schooled } = require('./helpers');
 
 const R = () => G.Residents;
 
 function start(levels, seed) {
   const s = fresh(seed);
   s.gate.free = 1;                                   // 第几天请得到谁，见 gates.test.js
+  schooled(s);                                       // 厨师会什么，见 teach.test.js
   Object.assign(s.buildings, levels || {});
   G.Sim.init(s);
   return s;

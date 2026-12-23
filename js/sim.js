@@ -599,8 +599,8 @@
     const mine = (c, job) => c.home || !G.Residents.count(s, job) || c.patience < c.patienceMax * RUSHED;
     const c = G.Restaurant.waiting()[0];
     if (c && mine(c, 'waiter')) return { kind: 'serve', x: c.actor.x, y: c.actor.y, label: '端菜', customer: c };
-    const t = G.Orders.next(s);
-    if (!t || !mine(t.customer, 'chef')) return null;
+    const own = G.Residents.count(s, 'chef') > 0 && G.Orders.next(s, (id) => !G.Craft.taught(s, id)), t = own || G.Orders.next(s);      // 厨师还不会的，当场就归自己
+    if (!t || (!own && !mine(t.customer, 'chef'))) return null;
     return Object.assign(thing(find('stove'), t.hint ? '做菜' : `做${G.RECIPES[t.id].name}`), { kind: 'cook', id: t.id, hint: t.hint, customer: t.customer });
   };
 

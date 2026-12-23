@@ -1109,6 +1109,7 @@ test('有厨师就不催玩家做菜，有服务员就不催端菜；客人快�
   s.dishes.grilled_fish = 1;
   const a = guest('grilled_fish'), b = guest('steamed_crab');
   s.residents[0].job = 'chef'; s.residents[1].job = 'waiter';
+  s.taught.steamed_crab = 1;
   assert.equal(G.Sim.next(), null);
   b.patience = b.patienceMax * 0.3;
   assert.equal(G.Sim.next().kind, 'cook');
@@ -1182,6 +1183,7 @@ test('不用出门的任务，开着店也照常指', () => {
 test('有服务员和厨师看着店，箭头照常指任务', () => {
   const s = start({ house1: 2 });
   s.stats.served = 1;
+  s.taught.steamed_crab = 1;
   s.residents[0].job = 'chef'; s.residents[1].job = 'waiter';
   s.quest.index = G.QUESTS.findIndex((q) => q.id === 'stone10');
   s.clock = 12;

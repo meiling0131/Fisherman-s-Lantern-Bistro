@@ -393,7 +393,7 @@
    */
   R.chefCook = (s) => {
     if (G.Cooking.pending(s) >= G.stoveDef(s).slots) return null;
-    const ticket = G.Orders.next(s);
+    const know = (q) => G.Craft.taught(s, q), ticket = G.Orders.next(s, know);      // 没教过的留给老板娘
     if (ticket && G.Cooking.enqueue(s, ticket.id, 1)) return ticket.id;
     // 补货只用没被点走的料；货船要的、鱼宴要攒的，也不能动
     const inv = G.Orders.plan(s).inv, keep = G.Boat.reserve(s), feast = G.Feast.reserve(s);
@@ -401,7 +401,7 @@
     const spare = (id) => Object.keys(G.RECIPES[id].needs).every((it) => (inv[it] || 0) - (keep[it] || 0) >= G.RECIPES[id].needs[it]);
     const have = (id) => (s.dishes[id] || 0) + G.Cooking.making(s, id);
     const target = R.stockTarget(s);
-    const id = G.Orders.menu(s).filter((q) => have(q) < target && spare(q))
+    const id = G.Orders.menu(s).filter((q) => know(q) && have(q) < target && spare(q))
       .sort((a, b) => G.Feast.hot(s, b) - G.Feast.hot(s, a) || have(a) - have(b) || G.menuPrice(s, b) - G.menuPrice(s, a))[0];
     return id && G.Cooking.enqueue(s, id, 1) ? id : null;
   };

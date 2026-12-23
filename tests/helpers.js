@@ -59,4 +59,7 @@ function asciiMap(rows) {
   return map;
 }
 
-module.exports = { G, fresh, record, asciiMap };
+/** 厨师样样都会：不测「要人教」的时候用。 */
+function schooled(s) { for (const id of G.DISH_ORDER) s.taught[id] = 1; return s; }
+
+module.exports = { G, fresh, record, asciiMap, schooled };

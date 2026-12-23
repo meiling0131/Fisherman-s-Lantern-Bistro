@@ -136,7 +136,17 @@
     const r = G.RECIPES[id], card = G.card(s);
     const bonus = card === 'simple' && r.tier === 1 ? 0.25 : card === 'fine' && r.tier >= 3 ? 0.2 : 0;
     const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id) + G.Year.markup(s, id) + G.Fest.markup(s);
-    return Math.round(G.basePrice(s, id) * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1));
+    return Math.round(G.basePrice(s, id) * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1) * (1 - G.stale(s, id)));
+  };
+  // 吃腻了：同一道菜一天卖过 STALE.free 份，往后每多一份便宜几成，第二天重新算
+  G.STALE = { free: 10, step: 0.03, max: 0.45 };
+  /** 这道菜的下一份要便宜几成（0–0.45）。鱼宴的主题菜不算：客人就是冲它来的。 */
+  G.stale = (s, id) => (G.Feast.hot(s, id) ? 0 : G.clamp(((s.daily.sold[id] || 0) - G.STALE.free + 1) * G.STALE.step, 0, G.STALE.max));
+  /** 卖出去 n 份菜，记到今天的数上（例汤是自己盛的，不记）。刚卖到吃腻的份数，喊一声。 */
+  G.sold = (s, id, n) => {
+    const was = G.stale(s, id);
+    s.daily.sold[id] = (s.daily.sold[id] || 0) + n;
+    if (!was && G.stale(s, id)) G.bus.emit('dish:stale', { id, n: s.daily.sold[id] });
   };
   G.fame = (s) => G.BUILDINGS.restaurant.fame[s.buildings.restaurant];
   G.tool = (s) => G.TOOLS[s.buildings.workshop];
@@ -213,11 +223,13 @@
     if (!isObj(data) || typeof data.v !== 'number') return null;
     if (!(data.day > 1)) data.news = G.NEWS; else if (data.news == null) data.news = 1;      // 头一天的什么都是新的，不用说；1 是还不记这个的时候玩过来的
     const before = data.side == null;                          // 还没有支线的时候存的：盖什么都不用等故事
+    const self = data.taught == null;                          // 厨师还不用教的时候存的：做过的都算教过
     const early = data.gate == null && data.day > 1;           // 2.0 以前存的：自动的东西不用等日子，签从今天攒起，先送两支
     oldSite(data);
     fill(data, G.newState());
     if (before && data.buildings.restaurant > 1) data.side.free = 1;
     if (early) { data.gate.free = 1; data.lots = 2; }
+    if (self) for (const id of Object.keys(data.stats.cooked)) if (data.stats.cooked[id] > 0) data.taught[id] = 1;
     data.v = G.SAVE_VERSION;
     // 旧版的首单礼物（鱼篓扩容、菜价加成）就是现在的两张锦囊
     if (data.perk === 'basket' || data.perk === 'menu') {

@@ -175,6 +175,11 @@
     return lv ? `<span class="lv craft${lv}">${G.Craft.NAMES[lv]}${path ? ' · ' + path.name : ''}</span>` : '';
   };
 
+  /** 请得到厨师以后，才标他会不会做。 */
+  const schooling = (s) => G.Residents.count(s, 'chef') > 0 || !G.Gate.why(s, 'chef', 1);
+  const noviceBadge = (s, id) => (schooling(s) && !G.Craft.taught(s, id) ? '<span class="lv novice">厨师还不会</span>' : '');
+  const staleBadge = (s, id) => { const off = G.stale(s, id); return off ? `<span class="lv red">吃腻了 便宜 ${pct(off)}</span>` : ''; };
+
   /** 还没做好的单子：n 是哪道菜几桌点了，fit 是随口点的客人说了什么、哪道合适。 */
   function asked(s) {
     const n = {}, fit = {};
@@ -208,7 +213,7 @@
     let h = '';
     for (const id of ids) {
       const n = G.Cooking.wokMax(s, id) * G.serves(id);
-      const badge = seasonTag(id) + (want[id] ? `<span class="lv gold">${want[id]} 桌点了</span>` : fit[id] ? `<span class="lv gold">「${fit[id]}」配得上</span>` : '') + (G.Orders.on(s, id) ? '' : '<span class="lv off">没上架</span>') + (G.serves(id) > 1 ? `<span class="lv">一份料出 ${G.serves(id)} 份</span>` : '') + (G.Feast.hot(s, id) ? '<span class="lv red">鱼宴 双倍价</span>' : '') + (s.daily.special === id ? '<span class="lv">今日推荐</span>' : '') + craftBadge(s, id);
+      const badge = seasonTag(id) + (want[id] ? `<span class="lv gold">${want[id]} 桌点了</span>` : fit[id] ? `<span class="lv gold">「${fit[id]}」配得上</span>` : '') + (G.Orders.on(s, id) ? '' : '<span class="lv off">没上架</span>') + (G.serves(id) > 1 ? `<span class="lv">一份料出 ${G.serves(id)} 份</span>` : '') + (G.Feast.hot(s, id) ? '<span class="lv red">鱼宴 双倍价</span>' : '') + (s.daily.special === id ? '<span class="lv">今日推荐</span>' : '') + staleBadge(s, id) + noviceBadge(s, id) + craftBadge(s, id);
       h += `<div class="row food${want[id] || fit[id] ? ' asked' : ''}">${ico(id, 'l')}<div>
         <div class="name">${esc(G.RECIPES[id].name)} ${price(G.menuPrice(s, id))} ${badge}</div>
         <div class="needs">${needsHtml(s, id)}</div>${P.craftHtml(s, id)}
@@ -221,13 +226,14 @@
   /** 菜单：哪些菜让客人点。 */
   function menu(s) {
     const ids = G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id)), on = G.Orders.menu(s), now = G.Orders.list(s).length;
-    let h = `<div class="note">客人只点上架的菜。撤下便宜的，鱼就留着做贵的；可点得到的菜每多一种，客人多一成。</div>
-      <div class="wallet"><span>上架 ${on.length}/${ids.length} 道</span><span>有料的 ${now} 种</span><span>招客 +${Math.max(0, Math.round((G.Restaurant.appeal(s) - 1) * 100))}%</span></div>`;
+    const T = G.STALE, school = schooling(s);
+    let h = `<div class="note">客人只点上架的菜。撤下便宜的，鱼就留着做贵的；可点得到的菜每多一种，客人多一成。<br>同一道菜一天卖过 ${T.free} 份就吃腻了：往后每多一份便宜 ${pct(T.step)}，最多便宜 ${pct(T.max)}，第二天就好。${school ? '<br>厨师只会你教过的：亲手做一锅完美的，或者做过两锅，他就学会了。' : ''}</div>
+      <div class="wallet"><span>上架 ${on.length}/${ids.length} 道</span><span>有料的 ${now} 种</span><span>招客 +${Math.max(0, Math.round((G.Restaurant.appeal(s) - 1) * 100))}%</span>${school ? `<span>厨师会 ${ids.filter((id) => G.Craft.taught(s, id)).length} 道</span>` : ''}</div>`;
     for (const id of ids) {
       const up = on.includes(id);
       h += `<div class="row food${up ? '' : ' off'}">${ico(id, 'l')}<div>
-        <div class="name">${esc(G.RECIPES[id].name)} ${price(G.menuPrice(s, id))} ${seasonTag(id)}${s.daily.special === id ? '<span class="lv">今日推荐</span>' : ''}</div>
-        <div class="needs">${needsHtml(s, id)}</div></div>
+        <div class="name">${esc(G.RECIPES[id].name)} ${price(G.menuPrice(s, id))} ${seasonTag(id)}${s.daily.special === id ? '<span class="lv">今日推荐</span>' : ''}${staleBadge(s, id)}${noviceBadge(s, id)}</div>
+        <div class="needs">${needsHtml(s, id)}${s.daily.sold[id] ? `<span class="need">今天卖了 ${s.daily.sold[id]} 份</span>` : ''}</div></div>
         <div class="acts"><button class="act ${up ? 'go' : 'alt'}" data-a="shelf" data-id="${id}" aria-pressed="${up}">${up ? '上架中' : '没上架'}</button></div></div>`;
     }
     return h;
