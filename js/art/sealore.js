@@ -366,7 +366,7 @@
       const { gy } = lay(W, H), t = v.t, m = v.mem, cx = W >> 1, bx = cx + 20, y = gy + 8, hx = cx - Math.min(46, W * 0.44);
       const { hz } = sea(g, W, H, v, 'fog', { glints: 6 });
       mist(g, W, hz - 6, t, '#eef2f5', 0.5); mist(g, W, hz + 6, t * 0.7 + 30, '#e6ecf0', 0.5);
-      const tmp = part(`sea:fog:${W}x${H}`, () => Px.make(W, H)), q = tmp.getContext('2d'), line = -4 + 118 * G.clamp((m.man == null ? t : since(v, 'man')) / 4.2, 0, 1);
+      const tmp = part(`sea:fog:${W}x${H}`, () => Px.make(W, H, true)), q = tmp.getContext('2d'), line = -4 + 118 * G.clamp((m.man == null ? t : since(v, 'man')) / 4.2, 0, 1);
       q.clearRect(0, 0, W, H);
       const L = ship(q, 'mo', bx, y, v, (up) => put(q, v, '墨先生', m.star != null && v.who === '墨先生' ? 'left' : 'down', bx + 1, y - 9 + up, { flat: true }), { half: 28, when: 'day', phase: 0.4 });
       const top = y - 68;                                                  // 从上往下，一行一行从雾里显出来

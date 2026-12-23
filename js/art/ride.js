@@ -127,7 +127,7 @@
     const gy = Math.round(H * 0.6), hz = Math.round(H * 0.4), t = v.t, o = v.l || {}, to = o.to || 'sand', s = v.s;
     const run = t * SPEED, look = G.Year.look(s), k = G.clamp((t - TURN[0]) / (TURN[1] - TURN[0]), 0, 1), mix = k * k * (3 - 2 * k);
     const a = land(o.back ? to : 'home', o.back ? '' : look, W, H, hz, gy), z = land(o.back ? 'home' : to, o.back ? look : '', W, H, hz, gy);
-    if (!blend || blend.width !== W || blend.height !== H) blend = Px.make(W, H);
+    if (!blend || blend.width !== W || blend.height !== H) blend = Px.make(W, H, true);
     g.save();
     if (o.back) { g.translate(W, 0); g.scale(-1, 1); }                    // 往回走：整幅左右翻过来
     if (mix < 1) view(g, a, W, run);

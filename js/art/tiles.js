@@ -232,7 +232,7 @@
           buf[i] = col[0]; buf[i + 1] = col[1]; buf[i + 2] = col[2]; buf[i + 3] = 255;
         }
       }
-      const cv = Px.make(W, H);
+      const cv = Px.make(W, H, true);
       cv.getContext('2d').putImageData(new ImageData(buf, W, H), 0, 0);
       if (map.town) cv.getContext('2d').drawImage(G.TownArt.backdrop(map.town), 0, 0);
       frames.push(cv);
@@ -244,7 +244,7 @@
   /** 桥和码头的木板层（画在鱼的上面、人的下面）。 */
   Tl.deck = (map) => {
     const W = map.w * TILE, H = map.h * TILE;
-    const b = Px.brush(W, H);
+    const b = Px.brush(W, H, true);
     const pk = PAL.plank;
     const is = (tx, ty, v) => tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && map.deck[ty * map.w + tx] === v;
     for (let ty = 0; ty < map.h; ty++) {

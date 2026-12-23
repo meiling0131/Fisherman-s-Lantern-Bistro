@@ -88,7 +88,7 @@
   let dark = null;
   /** 整幅罩一层夜色，灯照着的地方透出来，再添一层暖光。lights：[{ x, y, r }]，cool 的只透出来、不添暖光（月亮）。 */
   function night(g, W, H, alpha, lights) {
-    if (!dark || dark.width !== W || dark.height !== H) dark = Px.make(W, H);
+    if (!dark || dark.width !== W || dark.height !== H) dark = Px.make(W, H, true);
     const d = dark.getContext('2d');
     d.globalCompositeOperation = 'source-over';
     d.clearRect(0, 0, W, H);

@@ -323,7 +323,6 @@
     for (let i = 0; i < 40; i++) { const a = i * Math.PI / 20; if (i % 5 < 3) b.p(Math.round(13 + Math.cos(a) * r - 0.5), Math.round(6.5 + Math.sin(a) * r * 0.48 - 0.5), '#fff2b0'); }
     return b.ell(13, 6.5, 3 + n * 0.8, 1.6 + n * 0.4, 'rgba(40, 24, 50, 0.55)').c;
   });
-  const GUEST = {};
   function things(add, env) {
     if (G.Town.at) return;
     const T = env.time, D = G.Days, now = D.now();
@@ -375,7 +374,7 @@
   }
   /** 端着碗等的街坊：等的时候往这边看，递到了就高兴得跳一下。 */
   function guest(add, p, T, al) {
-    const set = GUEST[p.seed] && !p.who ? GUEST[p.seed] : p.who ? A.look(p.who).sprite : (GUEST[p.seed] = S.char(S.plain(p.seed))), hop = p.st === 'got' ? Math.abs(Math.sin(p.t * 11)) * 4 * Math.max(0, 1 - p.t) : 0;
+    const set = p.who ? A.look(p.who).sprite : S.char(S.plain(p.seed)), hop = p.st === 'got' ? Math.abs(Math.sin(p.t * 11)) * 4 * Math.max(0, 1 - p.t) : 0;
     if (!(p.who && p.who.small)) add(-1, shadow(11), Math.round(p.x) - 5, Math.round(p.y) - 1, al);
     const dx = G.player.x - p.x, dir = Math.abs(dx) > 26 && p.st === 'wait' ? (dx < 0 ? 'left' : 'right') : 'down';
     add(p.y, set[dir][0], Math.round(p.x) - 8, Math.round(p.y - 22 - hop), al);

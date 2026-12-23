@@ -3,14 +3,80 @@
   'use strict';
 
   const Px = (G.Px = {});
+  const WEAK = typeof WeakRef === 'function';
+  const fresh = [], drafts = new WeakMap();      // 新画的、还没留底稿的；底稿
 
-  Px.make = (w, h) => {
+  /**
+   * 一张画布。画好就不再动的小图放在内存里：留在显卡上的话，每一张都占系统一个图面，攒到一万多张，浏览器会把画布全清空。
+   * live 给每一帧都在变、或者整张地图那么大的（灯光、雾、地面），它们留在显卡上才快，不留底稿，见下头的 Px.onLost。
+   */
+  Px.make = (w, h, live) => {
     const c = document.createElement('canvas');
     c.width = Math.max(1, w | 0);
     c.height = Math.max(1, h | 0);
-    c.getContext('2d').imageSmoothingEnabled = false;
+    c.getContext('2d', { willReadFrequently: !live }).imageSmoothingEnabled = false;
+    if (!live && WEAK) fresh.push({ ref: new WeakRef(c), at: performance.now() });
     return c;
   };
+
+  // ---------- 白了能自己长回来 ----------
+  // 画布里的东西归图形进程管。它重启过（电脑睡醒），或者 iPad 切到别的 App 时被系统收走，画布就全成了白纸，Safari 连声招呼都不打。
+  // 所以画好的小图各留一份底稿，隔一会儿看一眼哨兵：它白了，就把底稿全贴回去，再叫没留底稿的自己重画。
+  const LOOK = 3, REST = 1500, BATCH = 40;      // 隔几秒看一眼；画好多久才留底稿（毫秒，描边用的草稿纸到那时多半已经丢了）；一帧最多留几份
+  let kept = [], room = 2000, wait = LOOK, sick = null;
+  const redo = [], watch = Px.make(2, 2);
+  watch.getContext('2d').fillRect(0, 0, 2, 2);
+  drafts.set(watch, watch.getContext('2d').getImageData(0, 0, 2, 2));
+  watch.addEventListener('contextrestored', () => { wait = 0; });
+  /** 画布白过以后叫 fn：没留底稿的在这里重画。 */
+  Px.onLost = (fn) => { redo.push(fn); };
+  const gone = (c) => { const g = c.getContext('2d'); return !!(g.isContextLost && g.isContextLost()); };
+  /** 哨兵白了没有。 */
+  const blank = () => gone(watch) || !watch.getContext('2d').getImageData(0, 0, 1, 1).data[3];
+  /** 给 before 以前画好的留底稿，最多 n 份。 */
+  function draft(n, before) {
+    let i = 0;
+    for (; i < fresh.length && n > 0 && fresh[i].at <= before; i++) {
+      const c = fresh[i].ref.deref();
+      if (!c) continue;
+      drafts.set(c, c.getContext('2d').getImageData(0, 0, c.width, c.height));
+      kept.push(fresh[i].ref);
+      n--;
+    }
+    fresh.splice(0, i);
+    if (kept.length > room) { kept = kept.filter((r) => r.deref()); room = kept.length + 2000; }
+  }
+  /** 把底稿贴回去。Chrome 要等每张画布自己缓过来，没缓过来的下一帧再贴。 */
+  function heal() {
+    sick = sick.filter((c) => {
+      if (gone(c)) return true;
+      const g = c.getContext('2d');
+      g.putImageData(drafts.get(c), 0, 0);
+      g.imageSmoothingEnabled = false;
+      return false;
+    });
+    if (sick.length) return;
+    sick = null;
+    for (const fn of redo) fn();
+  }
+  /** 每一帧开画以前来一次。 */
+  Px.tend = (dt) => {
+    if (!WEAK) return;
+    if (sick) { heal(); return; }
+    const old = performance.now() - REST, due = fresh.length > 0 && fresh[0].at <= old;
+    if ((wait -= dt) > 0 && !due) return;
+    wait = LOOK;
+    if (!blank()) { if (due) draft(BATCH, old); return; }
+    fresh.length = 0;                       // 还没留底稿的也白了，不能再拿它们当底稿
+    sick = kept.map((r) => r.deref()).filter(Boolean).concat(watch);
+    heal();
+  };
+  if (WEAK) {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) wait = 0;             // 一回来先看一眼
+      else if (!sick && !blank()) draft(Infinity, Infinity);      // 要走了，底稿一次留齐
+    });
+  }
 
   /** 字符画转画布。rows 是等宽字符串数组，pal 是字符到颜色的表；'.' 和空格透明。 */
   Px.map = (rows, pal) => {
@@ -36,8 +102,8 @@
    * 画笔：一组只画整数像素的图元。
    * const b = Px.brush(w, h); b.r(...); b.ell(...); 之后用 b.c 取画布。
    */
-  Px.brush = (w, h) => {
-    const c = Px.make(w, h);
+  Px.brush = (w, h, live) => {
+    const c = Px.make(w, h, live);
     const g = c.getContext('2d');
     const b = {
       c, g, w: c.width, h: c.height,

@@ -67,7 +67,7 @@
     fx.width = Math.round(box.width * dpr); fx.height = Math.round(box.height * dpr);
     fx.style.width = box.width + 'px'; fx.style.height = box.height + 'px';
     fg = fx.getContext('2d');
-    light = Px.make(viewW, viewH);
+    light = Px.make(viewW, viewH, true);
     lg = light.getContext('2d');
     fxDirty = true;
   };
@@ -145,6 +145,13 @@
     }
   }
 
+  /** 画布白过一回（见 Px.onLost）：地面、灯光、雾没留底稿，重新来。 */
+  R.refresh = () => {
+    for (const id of Object.keys(grounds)) delete grounds[id];
+    fog.mask = fog.layer = null;
+    R.resize();
+    R.rebuild();
+  };
   R.rebuild = () => { const id = G.Town.at; if (id === 'sea') return; ground = grounds[id] = G.Tiles.build(G.map, LAND[id] || G.Year.look(G.state)); };
   /** 没飘完的字、没落地的水花都不要了。 */
   const sweep = () => { for (const a of [floats, parts, marks, rings, catches]) a.length = 0; };
@@ -388,6 +395,7 @@
     R.resize();
     R.rebuild();
     hook();
+    Px.onLost(R.refresh);
     window.addEventListener('resize', R.resize);
     window.addEventListener('orientationchange', () => setTimeout(R.resize, 250));
     if (window.ResizeObserver) new ResizeObserver(R.resize).observe(world.parentElement);
@@ -1479,8 +1487,8 @@
     if (fog.n !== n) { fog.was = fog.n < 0 ? n : fog.n; fog.k = fog.was === n ? 1 : 0; fog.n = n; }
     fog.k = Math.min(1, fog.k + dt / 3.4);
     const w = Math.ceil(viewW / FOG) + 2, h = Math.ceil(viewH / FOG) + 2, gx = Math.floor(cam.x / FOG), gy = Math.floor(cam.y / FOG), open = fog.k * fog.k * (3 - 2 * fog.k), mo = M.light('mo');
-    if (!fog.mask || fog.mask.width !== w || fog.mask.height !== h) { fog.mask = Px.make(w, h); fog.data = new ImageData(w, h); }
-    if (!fog.layer || fog.layer.width !== viewW || fog.layer.height !== viewH) fog.layer = Px.make(viewW, viewH);
+    if (!fog.mask || fog.mask.width !== w || fog.mask.height !== h) { fog.mask = Px.make(w, h, true); fog.data = new ImageData(w, h); }
+    if (!fog.layer || fog.layer.width !== viewW || fog.layer.height !== viewH) fog.layer = Px.make(viewW, viewH, true);
     const d = fog.data.data;
     let any = false;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {

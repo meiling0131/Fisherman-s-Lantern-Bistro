@@ -628,6 +628,7 @@
   const CORAL = ['#ff9ab0', '#ffb87a', '#b49af0', '#8af0c0', '#ffe08a'], KELP = ['#1f6a5a', '#2a7f5f', '#175248'];
   /** 海底的样子，128 像素见方一块，画好了收着。cx、cy 是第几块。 */
   const CHUNK = (A.CHUNK = 128), chunks = new Map();
+  Px.onLost(() => chunks.clear());
   function water(cx, cy) {
     const X0 = cx * CHUNK, Y0 = cy * CHUNK, img = new ImageData(CHUNK, CHUNK), d = img.data, mid = { x: (X0 + CHUNK / 2) / TILE, y: (Y0 + CHUNK / 2) / TILE };
     const rocks = SM.ROCKS.filter((r) => Math.hypot(r.x - mid.x, r.y - mid.y) < r.r + 10), zones = SM.LIGHTS.filter((l) => HUE[l.id] && Math.hypot(l.x - mid.x, l.y - mid.y) < HUE[l.id][2] + 6).map((l) => ({ l, h: HUE[l.id] }));
@@ -648,7 +649,7 @@
       const n = Math.max(0, Math.min(18, Math.round(t * 2))), a = DEPTH[n >> 1], c = n & 1 ? DEPTH[(n >> 1) + 1] : a, o = (j * CHUNK + i) * 4;
       d[o] = (a[0] + c[0]) / 2 * (1 - k) + r; d[o + 1] = (a[1] + c[1]) / 2 * (1 - k) + g; d[o + 2] = (a[2] + c[2]) / 2 * (1 - k) + b; d[o + 3] = 255;
     }
-    const c = Px.make(CHUNK, CHUNK), g = c.getContext('2d');
+    const c = Px.make(CHUNK, CHUNK, true), g = c.getContext('2d');
     g.putImageData(img, 0, 0);
     // 水底下长的东西：珠湾是珊瑚，礁石边上是海草
     for (let v = Math.floor(Y0 / 18) - 1; v * 18 < Y0 + CHUNK; v++) for (let u = Math.floor(X0 / 18) - 1; u * 18 < X0 + CHUNK; u++) {
@@ -722,7 +723,7 @@
     if (c) return c;
     const from = ground.frames[0], img = from.getContext('2d').getImageData(0, 0, from.width, from.height), d = img.data;
     for (let i = 0; i < d.length; i += 4) if (d[i + 2] - d[i] > 40 || (d[i] === 240 && d[i + 1] === 253)) d[i + 3] = 0;      // 蓝的是水，白的是岸边的沫
-    c = Px.make(from.width, from.height);
+    c = Px.make(from.width, from.height, true);
     c.getContext('2d').putImageData(img, 0, 0);
     lands.set(ground, c);
     return c;

@@ -327,13 +327,22 @@
     return Px.outline(Px.map(grid.map((r) => r.join('')), Object.assign(charPal(look), pin && pin.pal)), PAL.line);
   }
 
-  /** 角色的全部帧：{ down: [站, 迈左, 迈右], up, right, left }，每帧 16 × 24，脚底在 (8, 22)。 */
-  S.char = (look) => memo('char:' + JSON.stringify(look), () => {
+  // 路人的长相有上千种，画过就全留着会越攒越多。只留最近用过的这么多种，丢了的再来时重画一套
+  const KEEP = 240, chars = new Map();
+  /** 角色的全部帧：{ down: [站, 迈左, 迈右], up, right, left }，每帧 16 × 24，脚底在 (8, 22)。每次用都来要，别收着不放。 */
+  S.char = (look) => {
+    const key = JSON.stringify(look), set = chars.get(key) || frames(look);
+    chars.delete(key);
+    chars.set(key, set);                 // 挪到最后头：刚用过
+    if (chars.size > KEEP) chars.delete(chars.keys().next().value);
+    return set;
+  };
+  function frames(look) {
     const out = {};
     for (const dir of ['down', 'up', 'right']) out[dir] = [0, 1, 2].map((f) => charFrame(look, dir, f));
     out.left = out.right.map(Px.flipX);
     return out;
-  });
+  }
   S.CHAR_AX = 8;
   S.CHAR_AY = 22;
 
@@ -531,5 +540,6 @@
   S.shellGiant = (sp, frame) => memo(`shell:${sp}:${frame ? 1 : 0}`, () => Px.scale(sp === 'clam' ? S.clam() : S.crab(frame), 2));
 
   /** 清空缓存（调试用）。 */
-  S.reset = () => { for (const k of Object.keys(cache)) delete cache[k]; };
+  S.reset = () => { chars.clear(); for (const k of Object.keys(cache)) delete cache[k]; };
+  Px.onLost(S.reset);      // 刚来的人还没留底稿
 })(globalThis.G = globalThis.G || {});
