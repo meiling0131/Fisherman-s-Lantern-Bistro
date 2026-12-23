@@ -647,7 +647,7 @@
     const minded = G.Residents.count(s, 'waiter') > 0;
     if (S.hosting()) return null;
     const more = extra('guide', s);
-    if (more) return more;
+    if (more) return more.hush ? null : more;          // hush 是正忙着那件，没有哪一点好指
     const q = G.Quests.now(s);
     if (!q || q.done || G.Quests.building(s)) return null;
     const t = questTarget(q.def.id);
@@ -1165,6 +1165,7 @@
     G.Restaurant.clear(s);
     G.Auto.settle(s);
     G.Residents.settle(s);
+    G.Days.settle(s);
     G.Glow.reset();
     S.cancel();
     G.Restaurant.setOpen(s, false);

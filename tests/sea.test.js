@@ -531,7 +531,14 @@ test('单子上的七行，六行各对一盏灯；每样都做得出来', () =>
   assert.ok(s);
 });
 
-test('眼下谁在等菜：故事里那盏排头一个；听过故事的灯轮着点，一天最多三盏', () => {
+test('船越大，一天等菜的灯越多：小船三盏，暖炉船四盏，铜灯船五盏；船坞上写的也是这个数', () => {
+  const most = (lv) => Math.max(...[9, 10, 11, 12, 13].map((day) => Z().orders(begin({ lv, n: 6, day })).length));
+  assert.deepEqual([1, 2, 3, 4, 5].map(most), [3, 3, 3, 4, 5]);
+  const { gives } = G.BUILDINGS.dock;
+  assert.match(gives[4], /四盏灯/); assert.match(gives[5], /五盏灯/);
+});
+
+test('眼下谁在等菜：故事里那盏排头一个；听过故事的灯轮着点，小船一天最多三盏', () => {
   let s = begin();
   delete s.side.seen.sea2; assert.deepEqual(Z().orders(s), [], '还没下水，没有单子'); s = begin();
   assert.deepEqual(Z().orders(s).map((o) => [o.id, !!o.story]), [['zheng', true]]);
@@ -923,8 +930,10 @@ test('一趟满舱：比原价多卖五六成，做菜的工夫算上，和守�
   assert.equal(r.sold, 16);
   assert.ok(k > 1.3 && k < 1.9, `卖了原价的 ${k.toFixed(2)} 倍`);
   assert.ok(r.secs > 12 && r.secs < 90, `${r.secs} 秒`);
-  const t = begin({ lv: 5, n: 6 });
-  for (t.day = 10; t.day < 22; t.day++) { t.daily = G.newDaily(t.day); const n = Z().orders(t).reduce((a, o) => a + o.parts.reduce((b, p) => b + p.n, 0), 0); assert.ok(n >= 6 && n <= 22, `第 ${t.day} 天 ${n} 份`); }
+  for (const [lv, most] of [[2, 22], [5, 27]]) {
+    const t = begin({ lv, n: 6 });
+    for (t.day = 10; t.day < 22; t.day++) { t.daily = G.newDaily(t.day); const n = Z().orders(t).reduce((a, o) => a + o.parts.reduce((b, p) => b + p.n, 0), 0); assert.ok(n >= 6 && n <= most, `${lv} 级船，第 ${t.day} 天 ${n} 份`); }
+  }
 });
 
 test('家里照常过日子：盖着的房子会完工，鱼汛、馋猫不来，渔火亮着也走得了', () => {

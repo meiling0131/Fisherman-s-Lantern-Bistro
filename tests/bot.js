@@ -5,8 +5,10 @@
 // createBot({ react, jitter, skill }) 可以调得更笨，用来估“手生的玩家”玩不玩得下去。
 // skill 是掌勺的水平：每一锅有多大机会完美（其余一半不错、一半糊了点）。
 // walk 是点了单子得走到灶台跟前才下锅（默认随手就下）；bag 是出门补料，攒够这么多条鱼才算完。两样都给，更像真人。
-// solo 是从不雇人；jobs 是雇人的先后；book: false 是从不接订桌的条子。
+// solo 是从不雇人；jobs 是雇人的先后；plan 是想盖的先后；book: false 是从不接订桌的条子。
+// days: true 是把当天的新鲜事也做了（见 daybot.js），故事从第 1 天早上算起，和真玩一样。
 const { G } = require('./helpers');
+const { createDays } = require('./daybot');
 
 const T = 16;
 const cx = (t) => t * T + 8;
@@ -26,7 +28,7 @@ function createBot(opts) {
   const REACT = o.react || 0.45;       // 多久动一下（秒）
   const JITTER = o.jitter == null ? 6 : o.jitter;   // 点鱼的落点误差（像素，直径）
   const SKILL = o.skill == null ? 0.45 : o.skill;
-  const WALK = !!o.walk, BAG = o.bag || 1, SOLO = !!o.solo, JOBS = o.jobs || JOB_ORDER, BOOK = o.book !== false;
+  const WALK = !!o.walk, BAG = o.bag || 1, SOLO = !!o.solo, JOBS = o.jobs || JOB_ORDER, BOOK = o.book !== false, WISH = o.plan || PLAN;
   const bot = { days: [], lowest: Infinity, idle: 0, sea: 0, woks: 0, fights: 0, glows: 0, hauls: 0, crates: 0, books: { done: 0, miss: 0 } };
   let cool = 0;
   let out = false;                     // 料用完了，正在外面补；没攒够 bag 条不算完
@@ -34,11 +36,12 @@ function createBot(opts) {
 
   const s = () => G.state;
   const p = () => G.player;
+  const days = o.days ? createDays({ wok: (id, n) => wok(id, n) }) : null;
 
   /** 接下来想盖哪些，照 PLAN 的先后；正在盖的、日子没到的跳过。 */
   function goals() {
     const st = s(), out = [];
-    for (const [id, lv] of PLAN) {
+    for (const [id, lv] of WISH) {
       if ((st.buildings[id] || 0) >= lv || out.includes(id) || G.Building.site(st, id)) continue;
       if (!G.Gate.why(st, id, (st.buildings[id] || 0) + 1)) out.push(id);
     }
@@ -142,10 +145,10 @@ function createBot(opts) {
   }
   const has = (job) => G.Residents.count(s(), job) > 0;
 
-  /** 掌勺一锅，按单子来的默认份数。玩一局小游戏的工夫里世界是停着的。 */
-  function wok(id) {
+  /** 掌勺一锅，按单子来的默认份数，n 是指定做几份。玩一局小游戏的工夫里世界是停着的。 */
+  function wok(id, n) {
     const r = G.random();
-    if (!G.Cooking.wok(s(), id, G.Orders.batch(s(), id).n, r < SKILL ? 2 : r < (1 + SKILL) / 2 ? 1 : 0)) return false;
+    if (!G.Cooking.wok(s(), id, n || G.Orders.batch(s(), id).n, r < SKILL ? 2 : r < (1 + SKILL) / 2 ? 1 : 0)) return false;
     bot.woks++;
     return true;
   }
@@ -174,7 +177,7 @@ function createBot(opts) {
   const BEACH = { x: 19, y: 29 };
   function fish() {
     const st = s(), tool = G.tool(st), run = G.Events.run;
-    if (!run && G.fishCount(st) >= G.fishCap(st)) return false;
+    if (!run && !G.Days.racing() && G.fishCount(st) >= G.fishCap(st)) return false;      // 比抓鱼的时候，满了也装得下
     // 有码头和鱼叉以后，下午去码头叉海鱼；鱼汛来了往鱼多的地方跑
     const pier = G.map.spots.fisherPier;
     const sea = !run && !!pier && !tool.hand && st.clock >= 13.9 && st.clock < 16.6;
@@ -325,12 +328,14 @@ function createBot(opts) {
   bot.step = (dt) => {
     if (G.Fight.cur) { tug(dt); G.Sim.update(dt); if (!G.Fight.cur) bot.fights++; return; }
     seen = [];
+    if (days && !s().tale.from) G.Tale.begin(s(), () => {});
     G.Sim.update(dt);
-    const st = s();
+    const st = s(), off = days && days.step(dt);
     bot.lowest = Math.min(bot.lowest, st.coins);
     cool -= dt;
-    if (cool > 0) return;
+    if (cool > 0 || off) return;
     cool = REACT;
+    if (days && days.fishing && fish()) return;      // 新鲜事要用鱼，或者正比着抓鱼
     act();
   };
 

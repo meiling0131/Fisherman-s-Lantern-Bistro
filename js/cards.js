@@ -1,4 +1,4 @@
-// 抽签：签是挣来的（过节、得金匾、食单、见识、小馆升级……），攒着随时抽。抽一支摆三张、选一张，多数管上两三天，几支能一起管用。不依赖 DOM。
+// 抽签：签是挣来的（新鲜事、过节、得金匾、食单、见识、小馆升级……），攒着随时抽。抽一支摆三张、选一张，多数管上两三天，几支能一起管用。不依赖 DOM。
 // state.lots 手里几支。state.cards = { bag 洗牌袋里还没发的, gone 刚发过的几张, offer 正摆着的三张, swap 这回换过没有, seen 签 -> 1 摆出来过 | 2 抽过,
 //   on 签 -> 管用到第几天, left 签 -> 还剩几回, only 独沽一味是哪道菜, last 上回得签是第几天, more 往后抽签一共还能多摆几张 }
 // 做成了事才有，学《星露谷》的特别订单；三选一学《PlateUp!》隔几天挑一回；发牌用洗牌袋：没见过的先出，整袋发完才重洗。
@@ -9,7 +9,6 @@
   const SHOW = 3, MOST = 5;        // 一回摆几张；并进来的多，最多摆几张
   const NIGHT = 20;                // 几点以后抽的从明天算起，今晚白送
   const KEEP = 9;                  // 重洗的时候，刚发过的这么几张先不放回去
-  const GIFT = 3;                  // 第几天早上白送头一支
   const EVERY = 4;                 // 见识做成几件得一支
   const GAP = 2;                   // 挣来的签最快几天进一支：过年那几天天天过节，不拦着就又成了每天一抽
 
@@ -179,13 +178,12 @@
     if (!--left[id]) delete left[id];
     return true;
   };
-  /** 每天早上：过期的收走，早市夜宵接着算，第 3 天白送头一支。存档时会拿一份副本先走一遍，只许改传进来的 s。 */
+  /** 每天早上：过期的收走，早市夜宵接着算。存档时会拿一份副本先走一遍，只许改传进来的 s。 */
   C.morning = (s) => {
     const c = s.cards;
     for (const id of Object.keys(c.on)) if (c.on[id] < s.day) delete c.on[id];
     if (!C.has(s, 'only')) c.only = '';
     for (const id of IDS) if (G.CARDS[id].begin && C.has(s, id)) G.CARDS[id].begin(s);
-    if (s.day === GIFT) C.add(s, 1, '开张第三天');
   };
   /** 册子：每种签见过没有、抽过没有。 */
   C.album = (s) => IDS.map((id) => ({ id, seen: !!s.cards.seen[id], drawn: s.cards.seen[id] === 2 }));

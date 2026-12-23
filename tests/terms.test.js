@@ -18,6 +18,8 @@ function at(day, levels, seed) {
 }
 /** 把一道菜的料备够 n 份。 */
 const stock = (s, id, n) => { for (const [it, k] of Object.entries(G.RECIPES[id].needs)) s.inv[it] = k * n; return s; };
+/** 做这一段的时候，当天的新鲜事不来：冬至那件送羊肉和萝卜，会和买来的混在一起。 */
+function quiet(fn) { const today = G.Days.today; G.Days.today = () => null; try { return fn(); } finally { G.Days.today = today; } }
 
 // ---------- 菜和料 ----------
 
@@ -97,7 +99,7 @@ test('过了日子菜单上没有了，手里的料不坏，明年同一天接�
   const s = stock(at(6), 'lamb_soup', 5);
   assert.ok(G.Orders.menu(s).includes('lamb_soup'));
   G.Sim.init(s);
-  for (let i = 0; i < 3; i++) { G.Sim.sleep(); G.Sim.nextDay(); }
+  quiet(() => { for (let i = 0; i < 3; i++) { G.Sim.sleep(); G.Sim.nextDay(); } });
   assert.equal(s.day, 9);
   assert.ok(!G.Orders.menu(s).includes('lamb_soup'));
   assert.deepEqual([s.inv.lamb, s.inv.radish], [5, 5]);
@@ -244,7 +246,7 @@ test('货郎专线也送节气的料；卖光了就跳过它，不耽误别的',
   const rate = G.Restaurant.arrivalRate;
   G.Restaurant.arrivalRate = () => 0;
   s.shop.lamb = 999;
-  for (let i = 0; i < 90 * 20; i++) G.Sim.update(0.05);
+  quiet(() => { for (let i = 0; i < 90 * 20; i++) G.Sim.update(0.05); });
   G.Restaurant.arrivalRate = rate;
   assert.ok(!(s.inv.lamb > 0));
   assert.ok(s.inv.radish > 0 && s.inv.veg > 0 && s.inv.rice > 0, JSON.stringify(s.inv));

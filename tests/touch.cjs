@@ -360,6 +360,9 @@ async function morning({ p }) {
   assert.equal(await p.evaluate(() => G.Booking.today(G.state).at), 12);
   await says(p, '出门');
   await forward(p, () => !G.Home.inside);
+  await p.waitForFunction(() => G.Talk.on(), null, { timeout: 9000 });      // 豆包在门口等着说话，听完再忙订桌的事
+  await p.waitForTimeout(250);
+  await p.tap('.talk-skip');
   await p.waitForSelector('.ev.book');
   assert.match(await p.locator('.ev.book').innerText(), /中午 12 点订桌/);
   const lack = await p.evaluate(() => G.Booking.lack(G.state));

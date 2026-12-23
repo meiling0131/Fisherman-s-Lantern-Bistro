@@ -285,11 +285,12 @@ test('别处直接给的（新鲜事、猫带回来的）当场就有，不管�
   assert.deepEqual([s.lots, s.cards.more], [3, 1]);
 });
 
-test('头一支签：第 3 天早上白送；在那以前手里没有', () => {
+test('头一支签：第 3 天对门开张那碗面底下压着，没赶上也给；在那以前手里没有', () => {
   const s = world(fresh()), log = record('lots:got'), had = [];
+  s.tale.from = 1;                                            // 故事从第 1 天算起
   for (let i = 0; i < 4; i++) { had.push(s.lots); G.Sim.sleep(); G.Sim.nextDay(); }
-  assert.deepEqual([had, s.lots], [[0, 0, 1, 1], 1]);
-  assert.deepEqual(log.map((e) => e.p.why), ['开张第三天']);
+  assert.deepEqual([had, s.lots], [[0, 0, 0, 1], 1], '第 3 天早上还没有，过了那天才有');
+  assert.deepEqual(log.map((e) => e.p.why), ['对门开张']);
 });
 
 test('重开一局、读档以后，来路不会挂两遍', () => {

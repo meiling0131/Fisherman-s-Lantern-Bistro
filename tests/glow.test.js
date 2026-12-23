@@ -63,6 +63,21 @@ test('上得快、完美菜、点名菜都让渔火涨得更多', () => {
   assert.equal(s.glow, 27);
 });
 
+test('一天里点得越多，灯笼越难攒满，店越大慢得越多；头一回总是照旧，睡一觉又从头算', () => {
+  const s = begin();
+  s.buildings.restaurant = 4;
+  const fill = () => { let n = 0; while (s.glow < 100) { L().serve(s, guest()); n++; } return n; };
+  const again = () => { assert.equal(L().light(s), true); L().update(99); return fill(); };
+  assert.equal(fill(), 15);
+  assert.equal(again(), 29);
+  assert.equal(again(), 43);
+  assert.equal(s.daily.lamps, 2);
+  s.glow = 0; s.daily = G.newDaily(2);
+  assert.equal(fill(), 15);
+  const t = begin(), slow = [1, 2, 3, 4, 5, 6].map((lv) => { t.buildings.restaurant = lv; t.daily.lamps = 1; t.glow = 0; let n = 0; while (t.glow < 100) { L().serve(t, guest()); n++; } return n; });
+  assert.deepEqual(slow, [18, 22, 25, 29, 29, 29]);
+});
+
 test('添灯油和灯会让渔火涨得快', () => {
   const s = begin();
   s.perks.oil = 1;

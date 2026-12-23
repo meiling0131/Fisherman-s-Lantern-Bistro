@@ -1,7 +1,7 @@
 'use strict';
 // 触屏：喂熟馋猫、起名、摸摸、猫一家；雨夜门口的一篮小猫，挑一只带回家；上楼找它们，回屋摸摸篮子里那只。
 module.exports = ({ assert, forward, settle, onScreen }) => {
-  const calm = (p) => p.evaluate(() => { G.Restaurant.arrivalRate = () => 0; G.Feast.news = () => false; G.Side.due = () => null; G.state.draws = 99; G.state.news = G.NEWS; G.state.flags.wished = true; });
+  const calm = (p) => p.evaluate(() => { G.Restaurant.arrivalRate = () => 0; G.Feast.news = () => false; G.Side.due = () => null; G.Days.today = () => null; G.state.draws = 99; G.state.news = G.NEWS; G.state.flags.wished = true; });
   const shut = async (p) => { await p.tap('.sheet .x'); assert.equal(await p.evaluate(() => G.Panels.isOpen() || G.Sim.paused), false); };
   /** 点一下画面上这只猫。 */
   async function tapCat(p, touch, id) {

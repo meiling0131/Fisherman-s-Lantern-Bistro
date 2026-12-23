@@ -138,7 +138,7 @@
   function onLamp() {
     const s = G.state;
     if (G.Glow.active()) U.toast('渔火正亮着，快上菜，菜价翻倍', 'good');
-    else if (s.glow < 100) U.toast(`渔火攒到 ${s.glow}%。上菜、掌勺、抓大鱼都能添火`);
+    else if (s.glow < 100) U.toast(`渔火攒到 ${Math.floor(s.glow)}%。${s.daily.lamps ? `今天点过 ${s.daily.lamps} 回，越往后攒得越慢` : '上菜、掌勺、抓大鱼都能添火'}`);
     else G.Sim.light();
     sync();
   }
