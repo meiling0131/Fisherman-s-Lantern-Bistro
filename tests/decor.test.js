@@ -564,6 +564,17 @@ test('70 点：每五天早上多一支签，一天只给一支', () => {
 
 // ---------- 碰一下 ----------
 
+test('每件家具在哪一天碰，都说得出话来；浑天仪认得会试、放榜那几天', () => {
+  const s = start({ lv: 6 });
+  for (const from of [0, 1]) for (let day = 1; day <= 50; day++) {
+    Object.assign(s, { day }); s.tale.from = from;
+    for (const [id, f] of Object.entries(G.FURNITURE)) for (let n = 0; n < (f.say || []).length; n++) {
+      const text = D().line(s, id, n);
+      assert.ok(typeof text === 'string' && text && !/undefined|NaN/.test(text), `第 ${day} 天碰 ${id}：${text}`);
+    }
+  }
+});
+
 test('春联写的是哪一副，看看就念哪一副；没亲手写过的照旧', () => {
   const s = start({ lv: 6 }), q = G.DayLore.COUPLETS[2];
   s.days.pick.couplet = 2;

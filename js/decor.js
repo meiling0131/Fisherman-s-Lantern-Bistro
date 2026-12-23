@@ -105,7 +105,7 @@
 
   /** 下一个节还有几天：{ name, left }；今天就是，或者故事还没开始，返回 null。 */
   function nextFest(s) {
-    for (let k = 1; k <= G.Year.DAYS; k++) { const f = G.Year.fest(s, s.day + k); if (f) return { name: G.FESTS[f.id].name, left: k }; }
+    for (let k = 1; k <= G.Year.DAYS; k++) { const f = G.Year.fest(s, s.day + k); if (f) return { name: f.name, left: k }; }
     return null;
   }
 
