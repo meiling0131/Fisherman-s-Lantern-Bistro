@@ -34,10 +34,12 @@ module.exports = ({ assert, forward, says, onScreen }) => {
       const b = G.Room.box(G.Home.map.w, G.Home.map.h), v = G.Render.view().scale, c = G.Render.cam, at = (q) => document.querySelector(q).getBoundingClientRect();
       const small = [...document.querySelectorAll('.deco button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.width < 39.5 || r.height < 39.5); }).map((e) => e.textContent);
       const book = at('.deco-book'), tall = book.height > book.width;      // 手机横着拿，家具册竖在右边
-      return { left: (b.x - c.x) * v, top: (b.y - c.y) * v, right: (tall ? book.left : innerWidth) - (b.x + b.w - c.x) * v, foot: (tall ? innerHeight : book.top) - (b.y + b.h - c.y) * v, small };
+      const room = { left: (b.x - c.x) * v, top: (b.y - c.y) * v, right: (b.x + b.w - c.x) * v, bottom: (b.y + b.h - c.y) * v };
+      const over = ['.deco-top', '.deco-card.cosy', '.deco-card.sets', '.deco-book'].filter((q) => { const r = at(q); return r.width && Math.min(r.right, room.right) - Math.max(r.left, room.left) > 1 && Math.min(r.bottom, room.bottom) - Math.max(r.top, room.top) > 1; });
+      return { left: room.left, top: room.top, right: (tall ? book.left : innerWidth) - room.right, foot: (tall ? innerHeight : book.top) - room.bottom, small, over };
     });
     for (const k of ['left', 'top', 'right', 'foot']) assert.ok(seen[k] >= 0, `屋子的 ${k} 边露不全：${JSON.stringify(seen)}`);
-    assert.deepEqual(seen.small, []);
+    assert.deepEqual([seen.small, seen.over], [[], []], '按钮要够大，屋子不能给压住');
 
     // 点一件，点个地方：买下，放好
     await p.tap('.deco-tabs [data-id=home]');

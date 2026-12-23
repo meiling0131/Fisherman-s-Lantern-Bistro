@@ -81,7 +81,10 @@
     if (!root) return;
     const R = root.getBoundingClientRect(), at = (e) => e.getBoundingClientRect(), book = at(el.book), top = at(el.top), pad = { t: 8, r: 8, b: 8, l: 8 };
     if (upright()) { pad.r = R.right - book.left + 8; pad.l = top.right - R.left + 8; }      // 手机横着拿：左边一列字和按钮，右边册子，屋子占满高度
-    else { pad.b = R.bottom - book.top + 58; if (top.left - R.left < R.width * 0.3) pad.t = top.bottom - R.top + 6; }      // 58 是按钮条那一条
+    else {
+      pad.b = R.bottom - book.top + 58;                                                      // 58 是按钮条那一条
+      if (top.left - R.left < R.width * 0.3) pad.t = top.bottom - R.top + 6; else pad.r = R.right - top.left + 8;      // 顶上那条横着占满，还是只在右上角
+    }
     if (!root.classList.contains('more')) for (const c of [at(el.cosy), at(el.sets)]) {
       if (!c.width) continue;
       if (c.left - R.left < R.width / 2) pad.l = Math.max(pad.l, c.right - R.left + 8); else pad.r = Math.max(pad.r, R.right - c.left + 8);
@@ -175,7 +178,7 @@
     }
     el.bar.className = 'deco-bar deco-ui' + (name ? '' : ' hint') + (bad ? ' bad' : '');
     el.bar.innerHTML = name ? `${ico(icon, 'l')}<span class="say"><b>${name}</b><small>${G.UI.phrases(note)}</small></span>${acts}`
-      : `<span>${G.UI.phrases(s.home.put.length ? '按住放好的能拖着挪，点一下能收起来' : '点一件家具，再点屋里放下')}</span>`;
+      : `<span>${G.UI.phrases(s.home.put.length ? '放好的，按住能拖着挪，点一下能收起来' : '点一件家具，再点屋里放下')}</span>`;
   }
 
   // ---------- 拿起来、放下、收起来 ----------
