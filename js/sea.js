@@ -119,7 +119,7 @@
     const left = {}, out = {};
     let room = Z.room(s);
     for (const id of Object.keys(s.dishes)) if (s.dishes[id] > 0) left[id] = s.dishes[id];
-    const ids = Object.keys(left).sort((a, b) => G.menuPrice(s, b) - G.menuPrice(s, a));
+    const ids = Object.keys(left).sort((a, b) => worth(s, b) - worth(s, a));
     const take = (id, want) => {
       const k = Math.min(want, left[id], room);
       if (k > 0) { left[id] -= k; room -= k; out[id] = (out[id] || 0) + k; }
@@ -160,8 +160,10 @@
   }
   /** 菜钱现在是原价的几倍：刚出锅翻倍，凉透了是 1。连做菜的工夫算上，每秒挣的和守在店里差不多，捞的鱼是白得的。 */
   Z.rate = () => 1 + Z.trip.warm / 100;
+  /** 这道菜在海上的原价。远海是另一群人吃，本村今天吃腻了什么，跟他们不相干；卖出去的也不记到本村的数上。 */
+  const worth = (s, id) => G.menuPrice(s, id, true);
   /** 一份菜现在卖多少。 */
-  Z.price = (s, id, fine) => Math.round(G.menuPrice(s, id) * Z.rate() * (fine ? FINE : 1));
+  Z.price = (s, id, fine) => Math.round(worth(s, id) * Z.rate() * (fine ? FINE : 1));
 
   // ---------- 出海、返航 ----------
 
@@ -439,7 +441,7 @@
       const id = more[q.dish] ? q.dish : G.pick(ids), n = Math.min(more[id], G.randInt(1, 2)), fine = serve(id, n);
       const one = (f) => Math.round(Z.price(s, id, f) * EXTRA), coins = one(true) * fine + one(false) * (n - fine);
       earn(s, t, coins);
-      sell(s, t, id, n);
+      t.sold += n;
       q.fed = true; q.t = 0;
       G.bus.emit('sea:sell', Object.assign({ id, n, coins, hot: t.warm >= HOT }, pos));
       return false;
@@ -454,8 +456,6 @@
   }
   /** 捞到过几张条子。 */
   Z.found = (s) => bottles().filter((id) => s.sea.notes[id]).length;
-  /** 卖掉 n 份：海上卖的和店里卖的算在一起，同一道菜卖多了一样会吃腻。G.sold 是店里记数的那个，见 state.js。 */
-  function sell(s, t, id, n) { t.sold += n; if (G.sold) G.sold(s, id, n); else s.daily.sold[id] = (s.daily.sold[id] || 0) + n; }
   function earn(s, t, coins) { G.addCoins(s, coins, false); s.daily.sea.coins += coins; t.coins += coins; }
 
   function drift(dt, s, t) {
@@ -552,7 +552,7 @@
   /** 从 left 里挑出他要的，挑走的就扣掉；返回 [[菜, 第几样], …]，一份一个，贵的先端。 */
   function match(s, o, left) {
     const out = [];
-    const ids = Object.keys(left).sort((a, b) => G.menuPrice(s, b) - G.menuPrice(s, a));
+    const ids = Object.keys(left).sort((a, b) => worth(s, b) - worth(s, a));
     o.parts.forEach((p, i) => {
       let want = p.n - p.got;
       for (const id of ids) while (want > 0 && left[id] > 0 && Z.KINDS[p.kind](id)) { out.push([id, i]); left[id]--; want--; }
@@ -576,7 +576,7 @@
     if (!give.length) return say(id, Z.loaded() ? 'wrong' : 'ask');
     const got = o.parts.map((p) => p.got), dishes = {};
     let coins = 0;
-    for (const [dish, i] of give) { coins += Z.price(s, dish, serve(dish, 1)); sell(s, t, dish, 1); got[i]++; dishes[dish] = (dishes[dish] || 0) + 1; }
+    for (const [dish, i] of give) { coins += Z.price(s, dish, serve(dish, 1)); t.sold++; got[i]++; dishes[dish] = (dishes[dish] || 0) + 1; }
     const done = o.parts.every((p, i) => got[i] >= p.n), hot = t.warm >= HOT;
     let gift = null;
     if (done) {
