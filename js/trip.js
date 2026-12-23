@@ -47,7 +47,7 @@
   }
   function overlay(wg, cam, time) {
     const id = G.Town.at;
-    if (!id) return;
+    if (!CHIMNEYS[id]) return;                   // 在村里、在海上，都不归这儿画
     CHIMNEYS[id].forEach(([x, y, rise], i) => plume(wg, cam, time, x, y, 5, rise, '250,246,240', i * 0.37));
     if (id === 'snow') steam(wg, cam, time); else sand(wg, cam, time);
     dusk(wg, cam, G.state.clock);
@@ -103,7 +103,7 @@
 
   function signs(wg, cam, time) {
     const id = G.Town.at, s = G.state, R = G.Render;
-    if (!id) return;
+    if (!G.TOWNS[id]) return;
     const dark = G.clamp((s.clock - 18.6) / 1.4, 0, 1);
     if (dark > 0) sky(wg, cam, time, dark);
     const t = G.TOWNS[id], heard = s.towns[id].heard, can = !s.known[t.dish] && (s.inv[t.fish] || 0) >= t.give;

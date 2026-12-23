@@ -69,7 +69,7 @@
   const NET = 0.95;                            // 鱼离船这么近就网上来
   const SHY = 4.6;                             // 船到几格以内，鱼开始躲
   const SIZE = { hairtail: [6, 8], croaker: [6, 8], sardine: [8, 10], squid: [5, 6], flyfish: [6, 8], urchin: [4, 5], grouper: [3, 4], sailfish: [1, 1] };
-  const PUFF = 3, WEAK = 0.45;                 // 一口气躲几秒、累了以后只剩几成快
+  const PUFF = 3, PANT = 2.4, WEAK = 0.45;     // 一口气躲几秒、累几秒、累了以后只剩几成快
   const PRIZE = 3;                             // 拉上来一条旗鱼顶几条
   const FIRSTS = ['crate', 'shoal', 'bottle', 'shoal', 'dolphin'];         // 头一趟按这个顺序都见识一遍
 
@@ -170,6 +170,8 @@
     if (G.Tale.night || (G.Tale.due(s) && s.clock >= DUE)) return '他今晚就到了，哪儿也不去';
     if (s.clock >= LAST) return '太晚了，明天再出海';
     if (G.Sim.hosting()) return '店里还有客人，招呼完再走';
+    const meal = s.open && !G.Sim.staffed(s) && G.Hours.MEALS.find((m) => m.key === G.Hours.meal(s));
+    if (meal) return `${meal.name}还没收，店里离不开人。收了市再走，或者请齐厨师和服务员`;
     return '';
   };
   /** 出海。load 是装哪几样菜：{ 菜: 几份 }。 */
@@ -190,6 +192,7 @@
       wait: FIRST, sent: {}, last: '', count: 0,      // 再走几格碰上下一样；各样来过几回
       misty: false, seen: {},                  // 提醒过雾了没有；哪几盏灯已经望见了
       got: {}, coins: 0, fed: [], sold: 0, crates: 0, notes: [], waste: 0,      // 这一趟的账
+      hot: false, gave: {},                    // 刚送到的那几份烫不烫、是哪几道
     };
     for (const id of Object.keys(load || {})) stow(s, id, load[id]);
     G.bus.emit('sea:go', { n: Z.loaded(), first: Z.trip.first });
@@ -350,10 +353,10 @@
   /** 在 (x,y)（格）放一群鱼。 */
   Z.school = (sp, x, y) => {
     const n = G.randInt(SIZE[sp][0], SIZE[sp][1]), still = !!G.FISH[sp].still, wide = still ? 1.6 : 0.6 + n * 0.12;
-    const q = { sp, x: px(x), y: px(y), ang: G.random() * 6.283, got: 0, t: 0, fish: [] };
+    const q = { sp, x: px(x), y: px(y), ang: G.random() * 6.283, v: 0, wide, wind: PUFF * G.randRange(0.7, 1.3), tired: 0, got: 0, t: 0, fish: [] };
     for (let i = 0; i < n; i++) {
       const a = i / n * 6.283 + G.random(), d = n > 1 ? px(wide) * (0.35 + 0.65 * G.random()) : 0;
-      q.fish.push({ x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d * 0.8, ang: q.ang, wind: PUFF * (0.7 + G.random() * 0.6), tired: 0, ph: G.random() * 6.283, off: { x: Math.cos(a) * d, y: Math.sin(a) * d * 0.8 } });
+      q.fish.push({ x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d * 0.8, ang: q.ang, pace: G.randRange(0.82, 1.12), ph: G.random() * 6.283, off: { x: Math.cos(a) * d, y: Math.sin(a) * d * 0.8 } });
     }
     Z.trip.shoals.push(q);
     return q;
@@ -434,7 +437,7 @@
       const id = t.hold[q.dish] ? q.dish : G.pick(ids), n = Math.min(t.hold[id].n, G.randInt(1, 2)), fine = serve(id, n);
       const one = (f) => Math.round(G.menuPrice(s, id) * (1 + t.warm / 100) * EXTRA * (f ? FINE : 1)), coins = one(true) * fine + one(false) * (n - fine);
       earn(s, t, coins);
-      t.sold += n;
+      sell(s, t, id, n);
       q.fed = true; q.t = 0;
       G.bus.emit('sea:sell', Object.assign({ id, n, coins, hot: t.warm >= HOT }, pos));
       return false;
@@ -449,6 +452,8 @@
   }
   /** 捞到过几张条子。 */
   Z.found = (s) => bottles().filter((id) => s.sea.notes[id]).length;
+  /** 卖掉 n 份：海上卖的和店里卖的算在一起，同一道菜卖多了一样会吃腻。 */
+  function sell(s, t, id, n) { t.sold += n; s.daily.sold[id] = (s.daily.sold[id] || 0) + n; }
   function earn(s, t, coins) { G.addCoins(s, coins, false); s.daily.sea.coins += coins; t.coins += coins; }
 
   function drift(dt, s, t) {
@@ -469,47 +474,47 @@
     if (M.open(G.map, x / TILE, y / TILE, 0.6)) { q.x = x; q.y = y; } else q.ang += 1.9 * dt * 6;
   }
 
-  /** 鱼群：慢慢游；船近了四下里躲，躲几秒就累。离船够近的进网。 */
+  const turn = (a, to, k) => a + Math.atan2(Math.sin(to - a), Math.cos(to - a)) * Math.min(1, k);
+  /**
+   * 鱼群：慢慢游；船近了，整群背着船往一个方向跑，跑几秒就累，跑得慢的先落在后头。离船够近的进网。
+   * 不能四散：散开了船停在圈心，哪条也够不着。
+   */
   function school(dt, s, t) {
     const p = G.player;
     for (let i = t.shoals.length - 1; i >= 0; i--) {
-      const q = t.shoals[i], d = G.FISH[q.sp];
+      const q = t.shoals[i], d = G.FISH[q.sp], gap = G.dist(p.x, p.y, q.x, q.y) / TILE;
       q.t += dt;
       if (!d.still) {
-        q.ang += Math.sin(q.t * 0.7 + q.fish.length) * 0.5 * dt;
-        const nx = q.x + Math.cos(q.ang) * px(d.cruise * 0.6) * dt, ny = q.y + Math.sin(q.ang) * px(d.cruise * 0.6) * dt;
+        const run = gap < q.wide + (d.tier > 2 ? SHY + 1.6 : SHY);
+        if (run) {
+          if (gap > 0.9) q.ang = turn(q.ang, Math.atan2(q.y - p.y, q.x - p.x) + Math.sin(q.t * 1.7) * 0.45, dt * 4);      // 船压到头上了就照原来的方向冲
+          if (q.tired > 0) q.tired -= dt;
+          else if ((q.wind -= dt) <= 0) { q.wind = PUFF * G.randRange(0.7, 1.3); q.tired = PANT; }
+        } else {
+          q.ang += Math.sin(q.t * 0.7 + q.fish.length) * 0.5 * dt;
+          q.wind = Math.min(PUFF, q.wind + dt * 0.5);
+          q.tired = Math.max(0, q.tired - dt);
+        }
+        q.v = run ? d.flee * (q.tired > 0 ? WEAK : 1) : d.cruise * 0.6;
+        const nx = q.x + Math.cos(q.ang) * px(q.v) * dt, ny = q.y + Math.sin(q.ang) * px(q.v) * dt;
         if (M.open(G.map, nx / TILE, ny / TILE, 0.8)) { q.x = nx; q.y = ny; } else q.ang += 2.4;
       }
       for (let k = q.fish.length - 1; k >= 0; k--) {
-        const f = q.fish[k], far = G.dist(p.x, p.y, f.x, f.y) / TILE;
-        if (far < NET) { if (net(s, t, q, f)) q.fish.splice(k, 1); if (Z.trip !== t || G.Fight.cur) return; continue; }
-        if (d.still) continue;
-        dodge(f, q, d, far, dt, p);
+        const f = q.fish[k];
+        if (G.dist(p.x, p.y, f.x, f.y) / TILE < NET) { if (net(s, t, q, f)) q.fish.splice(k, 1); if (Z.trip !== t || G.Fight.cur) return; continue; }
+        if (!d.still) follow(f, q, d, dt);
       }
-      if (q.fish.length && !d.still) {           // 中心跟着大伙儿走
-        const mx = q.fish.reduce((a, f) => a + f.x, 0) / q.fish.length, my = q.fish.reduce((a, f) => a + f.y, 0) / q.fish.length;
-        q.x += (mx - q.x) * Math.min(1, dt * 3); q.y += (my - q.y) * Math.min(1, dt * 3);
-      }
-      if (!q.fish.length || G.dist(p.x, p.y, q.x, q.y) > px(FAR)) t.shoals.splice(t.shoals.indexOf(q), 1);
+      if (!q.fish.length || gap > FAR) t.shoals.splice(t.shoals.indexOf(q), 1);
     }
   }
-  function dodge(f, q, d, far, dt, p) {
-    const scared = far < (d.tier > 2 ? SHY + 1.6 : SHY);
-    let v = d.cruise;
-    if (scared) {
-      if (f.tired > 0) { f.tired -= dt; v = d.flee * WEAK; } else { f.wind -= dt; v = d.flee; if (f.wind <= 0) { f.wind = PUFF * (0.7 + G.random() * 0.6); f.tired = 2.4; } }
-      const away = Math.atan2(f.y - p.y, f.x - p.x) + Math.sin(f.ph + q.t * 2.2) * 0.5;
-      f.ang += Math.atan2(Math.sin(away - f.ang), Math.cos(away - f.ang)) * Math.min(1, dt * 6);
-    } else {
-      f.wind = Math.min(PUFF, f.wind + dt * 0.5);
-      f.tired = Math.max(0, f.tired - dt);
-      const hx = q.x + f.off.x - f.x, hy = q.y + f.off.y - f.y, home = Math.hypot(hx, hy);
-      const to = home > px(0.7) ? Math.atan2(hy, hx) : q.ang + Math.sin(f.ph + q.t * 1.4) * 0.6;
-      f.ang += Math.atan2(Math.sin(to - f.ang), Math.cos(to - f.ang)) * Math.min(1, dt * 3);
-      if (home > px(2)) v = d.cruise * 1.8;
-    }
-    const x = f.x + Math.cos(f.ang) * px(v) * dt, y = f.y + Math.sin(f.ang) * px(v) * dt;
-    if (M.open(G.map, x / TILE, y / TILE, 0.2)) { f.x = x; f.y = y; } else f.ang += 2.1;
+  /** 一条鱼：游回自己在鱼群里的位置，快不过自己的本事。 */
+  function follow(f, q, d, dt) {
+    const hx = q.x + f.off.x + Math.cos(f.ph + q.t * 1.3) * 5 - f.x, hy = q.y + f.off.y + Math.sin(f.ph + q.t * 1.1) * 4 - f.y;
+    const vx = Math.cos(q.ang) * px(q.v) + hx * 1.6, vy = Math.sin(q.ang) * px(q.v) + hy * 1.6, v = Math.hypot(vx, vy) || 1;
+    const top = px(Math.max(d.cruise * 1.8, q.v * f.pace)), k = Math.min(1, top / v);
+    f.ang = turn(f.ang, Math.atan2(vy, vx), dt * 7);
+    const x = f.x + vx * k * dt, y = f.y + vy * k * dt;
+    if (M.open(G.map, x / TILE, y / TILE, 0.2)) { f.x = x; f.y = y; }
   }
   /** 碰着船了。旗鱼得先拉一会儿。返回 true 表示已经不在水里了。 */
   function net(s, t, q, f) {
@@ -518,8 +523,8 @@
     G.Fight.begin({ sp: q.sp, def, x: f.x, y: f.y, big: true }, { hand: false, strong: G.has(s, 'grip') }, (win) => {
       if (Z.trip !== t) return;
       if (win) { q.fish.length = 0; caught(s, t, q, f, PRIZE); return; }
-      f.ang = Math.atan2(f.y - G.player.y, f.x - G.player.x); f.wind = PUFF; f.tired = 0;
-      f.x += Math.cos(f.ang) * px(5); f.y += Math.sin(f.ang) * px(5);
+      f.ang = q.ang = Math.atan2(f.y - G.player.y, f.x - G.player.x); q.wind = PUFF; q.tired = 0;      // 挣脱了，窜出去老远
+      f.x = q.x += Math.cos(f.ang) * px(5); f.y = q.y += Math.sin(f.ang) * px(5);
       G.bus.emit('sea:lost', { sp: q.sp, x: f.x, y: f.y });
     });
     return false;
@@ -561,7 +566,7 @@
     if (!give.length) return say(id, Z.loaded() ? 'wrong' : 'ask');
     const got = o.parts.map((p) => p.got), dishes = {};
     let coins = 0;
-    for (const [dish, i] of give) { coins += Z.price(s, dish, serve(dish, 1)); got[i]++; dishes[dish] = (dishes[dish] || 0) + 1; }
+    for (const [dish, i] of give) { coins += Z.price(s, dish, serve(dish, 1)); sell(s, t, dish, 1); got[i]++; dishes[dish] = (dishes[dish] || 0) + 1; }
     const done = o.parts.every((p, i) => got[i] >= p.n), hot = t.warm >= HOT;
     let gift = null;
     if (done) {
@@ -572,9 +577,8 @@
       if (!o.story) { gift = THANKS[id]; gain(s, gift); }
       t.fed.push(id);
     } else s.sea.got[id] = got;
-    t.sold += give.length;
     earn(s, t, coins);
-    t.hot = hot;
+    t.hot = hot; t.gave = dishes;                      // 故事里说得出刚送到的是什么、烫不烫，见 sealore.js
     G.bus.emit('sea:fed', { id, n: give.length, dishes, coins, done, story: o.story, hot, gift, left: o.parts.reduce((a, p, i) => a + p.n - got[i], 0), text: o.story && done ? '' : G.SeaLore.line(id, done ? (hot ? 'hot' : 'cold') : 'part') });
     if (done && o.story) G.Side.play('light' + (M.LIGHTS.findIndex((l) => l.id === id) + 1));
     return 'fed';
