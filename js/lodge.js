@@ -61,7 +61,7 @@
   // ---------- 楼 ----------
 
   function front(add, env, k) {
-    const s = env.state, n = floors(), a = Ho.at(n), st = G.map.restaurant.stage, up = env.state.construction;
+    const s = env.state, n = floors(), a = Ho.at(n), st = G.map.restaurant.stage;
     add(BASE, Ho.front(st, n, env.look), a.x, a.y, k);
     const lit = dusk() * k;
     if (lit > 0) {
@@ -69,7 +69,7 @@
       if (shop) for (const w of Ho.WINDOWS.one) add(BASE + 0.01, Ho.pane(w.w, w.h, true), w.x, w.y, lit);
       if (n === 2) s.inn.rooms.forEach((r, i) => { if (awake(s, i)) { const w = Ho.windowOf(i); add(BASE + 0.01, Ho.pane(w.w, w.h, true), w.x, w.y, lit); } });
     }
-    if (up && (up.id === 'inn' || up.id === 'restaurant')) { const q = Ho.scaffoldAt(n); add(BASE + 0.02, Ho.scaffold(n), q.x, q.y, k); }
+    if (G.Building.site(s, 'inn') || G.Building.site(s, 'restaurant')) { const q = Ho.scaffoldAt(n); add(BASE + 0.02, Ho.scaffold(n), q.x, q.y, k); }
   }
 
   function upstairs(add, env, k) {

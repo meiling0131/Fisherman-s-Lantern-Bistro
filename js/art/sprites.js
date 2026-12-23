@@ -241,6 +241,7 @@
     if (job === 'waiter') return Object.assign({}, look, { apron: true, shirtColor: '#4f5a70' });
     if (job === 'page') return Object.assign({}, look, { hat: 'cap', hatColor: '#c8553d', shirtColor: '#7a9a6a', apron: true });
     if (job === 'laborer') return Object.assign({}, look, { hat: 'band', hatColor: '#5a86c8', shirtColor: '#b98952' });
+    if (job === 'builder') return Object.assign({}, look, { hat: 'band', hatColor: '#d8604a', shirtColor: '#5a7f96', apron: true });
     return look;
   };
 

@@ -174,6 +174,14 @@
     return { c: b.c, x: x0, y: y0 };
   });
   /** 索道的杆子：底在画布最下面正中。 */
+  /** 工匠手上的锤子：抡起来、敲下去。left 朝左。 */
+  Mc.hammer = (down, left) => memo(`hammer:${down ? 1 : 0}:${left ? 1 : 0}`, () => {
+    const b = Px.brush(9, 9);
+    if (down) b.r(0, 4, 6, 1, WOODL).r(0, 5, 6, 1, WOOD).r(5, 2, 3, 6, PAL.iron).r(5, 2, 1, 6, '#9a98a8');
+    else b.line(1, 8, 4, 4, WOODL).line(2, 8, 5, 4, WOOD).r(2, 1, 6, 3, PAL.iron).r(2, 1, 6, 1, '#9a98a8');
+    const c = Px.outline(b.c, PAL.line);
+    return left ? Px.flipX(c) : c;
+  });
   Mc.post = (gold) => memo('post:' + (gold ? 1 : 0), () => {
     const b = Px.brush(17, 38);
     b.r(7, 3, 3, 33, WOOD).r(7, 3, 1, 33, WOODL).r(9, 3, 1, 33, WOODD);

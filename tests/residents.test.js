@@ -1,12 +1,14 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { G, fresh, record } = require('./helpers');
+const { G, fresh, record, schooled } = require('./helpers');
 
 const R = () => G.Residents;
 
 function start(levels, seed) {
   const s = fresh(seed);
+  s.gate.free = 1;                                   // 第几天请得到谁，见 gates.test.js
+  schooled(s);                                       // 厨师会什么，见 teach.test.js
   Object.assign(s.buildings, levels || {});
   G.Sim.init(s);
   return s;
@@ -70,7 +72,7 @@ test('民居盖好的那一刻，居民就搬来了，站在自家门口', () =>
   const s = start();
   Object.assign(s, { coins: 9999, wood: 999, stone: 999 });
   G.Building.start(s, 'house1');
-  s.construction.hoursLeft = 0.001;
+  s.sites[0].hoursLeft = 0.001;
   run(0.2);
   assert.equal(s.residents.length, 1);
   const n = npcOf(s.residents[0]);
@@ -90,6 +92,7 @@ test('读档后，居民都有自己的小人', () => {
 
 test('指派和取消岗位', () => {
   const s = fresh();
+  s.day = 4;
   s.buildings.house1 = 1;
   const [r] = R().sync(s);
   assert.equal(R().assign(s, r.id, 'waiter'), true);
@@ -103,6 +106,7 @@ test('指派和取消岗位', () => {
 
 test('厨师只要一位', () => {
   const s = fresh();
+  s.day = 10;
   s.buildings.house1 = 2;
   const [a, b] = R().sync(s);
   assert.equal(R().assign(s, a.id, 'chef'), true);

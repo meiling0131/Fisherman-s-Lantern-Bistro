@@ -244,7 +244,7 @@ function live(s, days) {
       play();
       for (const [id, lv] of [['bazaar', 1], ['road', 1], ['road', 2], ['road', 3], ['inn', 1]]) {
         s.coins = 1e6; s.wood = s.stone = 9999;
-        if (s.buildings[id] === lv - 1 && G.Building.start(s, id)) G.Building.rush(s);
+        if (s.buildings[id] === lv - 1 && G.Building.start(s, id)) G.Building.rush(s, id);
       }
       if (D().step(s, 'camel') && D().step(s, 'camel').box) s.dishes.spicy_shrimp = 1;
       G.Side.check(s);

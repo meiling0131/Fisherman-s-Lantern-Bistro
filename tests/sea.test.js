@@ -874,16 +874,22 @@ test('饭点店开着、人没雇齐，走不开；收了市、雇齐了、店�
   assert.equal(Z().go(s, {}), true); run(0.2); assert.equal(s.open, false, '过了饭点又没人看店，牌子收了');
 });
 
-test('海上卖的算进今天的账：每道菜卖了几份、日结单上的「出海」；不算营业收入', () => {
+test('海上是另一群人吃：本村吃腻了什么跟他们不相干，卖的也不记到本村的数上；日结单上有「出海」，不算营业收入', () => {
   const s = begin({ lv: 2 }), earned = s.stats.earnedToday;
-  s.dishes = { spicy_crab: 3, grilled_fish: 5 };
-  run(DT); const c = s.coins;
-  Z().go(s, { spicy_crab: 3, grilled_fish: 5 }); calm(); moor('zheng'); run(0.1); G.Sim.act();
+  s.dishes = { braised_carp: 1, spicy_crab: 3, grilled_fish: 5 };
+  s.daily.sold = { braised_carp: 40, grilled_fish: 12 };                     // 本村今天卖得太多，红烧鲤鱼比香辣蟹还便宜了
+  assert.ok(G.menuPrice(s, 'braised_carp') < G.menuPrice(s, 'spicy_crab') && G.menuPrice(s, 'braised_carp', true) > G.menuPrice(s, 'spicy_crab', true));
+  assert.deepEqual(Z().fill(s), { braised_carp: 1, grilled_fish: 1 }, '照海上的价，贵的先装');
+  run(DT); const c = s.coins, was = Object.assign({}, s.daily.sold), fed = record('sea:fed'), met = record('sea:sell');
+  Z().go(s, { braised_carp: 1, spicy_crab: 3, grilled_fish: 4 }); calm(); moor('zheng'); run(0.1);
+  const full = (id) => Math.round(G.menuPrice(s, id, true) * Z().rate()), pay = full('braised_carp') + full('grilled_fish') + Z().FARE.zheng;
+  G.Sim.act();
+  assert.deepEqual(fed[0].p.dishes, { braised_carp: 1, grilled_fish: 1 }, '端过去的也是贵的在前');
+  assert.equal(fed[0].p.coins, pay, '一文没少');
   put(105, 60); Z().drop('boat', 105, 60); run(0.1);
-  const left = Z().trip.hold, gone = (id, n) => n - (left[id] ? left[id].n : 0), sold = Z().trip.sold;
-  assert.ok(sold >= 3);
-  assert.deepEqual([s.daily.sold.spicy_crab || 0, s.daily.sold.grilled_fish || 0], [gone('spicy_crab', 3), gone('grilled_fish', 5)]);
-  assert.equal(s.daily.sold.spicy_crab + s.daily.sold.grilled_fish, sold);
+  const sold = 8 - Object.values(Z().trip.hold).reduce((a, h) => a + h.n, 0);
+  assert.ok(met[0].p.n > 0); assert.equal(Z().trip.sold, sold, '这一趟的账上卖了几份，和船舱里少的对得上');
+  assert.deepEqual(s.daily.sold, was, '本村的数没动');
   assert.equal(s.daily.sea.coins, s.coins - c); assert.equal(s.daily.sea.coins, Z().trip.coins);
   assert.equal(s.stats.earnedToday, earned, '评级、鱼宴只看店里');
   const sea = s.daily.sea.coins, log = record('day:end');

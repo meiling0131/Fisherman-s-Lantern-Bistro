@@ -492,6 +492,45 @@
       },
     });
   }
+  // 门牌上的字：一、二、三，每一笔是 [x, y, 长]
+  const NUMERAL = { storage: [[1, 4, 9]], storage2: [[3, 1, 5], [1, 6, 9]], storage3: [[2, 0, 7], [3, 4, 5], [1, 7, 9]] };
+  /** 仓库连屋脊上那块门牌：三座一个样子，只差牌子上的字。 */
+  const store = (id, lv) => memo(`${id}:${lv}`, () => {
+    const c = storage(lv), b = Px.brush(c.width, c.height + 3), x = (c.width >> 1) - 7, y = 0;
+    b.put(c, 0, 3);
+    b.r(x, y, 15, 13, PAL.line).r(x + 1, y + 1, 13, 11, '#a8553a').r(x + 2, y + 2, 11, 9, '#fff3d6').r(x + 1, y + 1, 13, 1, '#d8804a');
+    for (const [dx, dy, n] of NUMERAL[id]) b.r(x + 2 + dx, y + 2 + dy, n, id === 'storage3' ? 1 : 2, '#7a2f22').r(x + 2 + dx, y + 3 + dy, n, 1, '#a8453a');
+    return b.c;
+  });
+
+  // ---------- 工棚 ----------
+  /** 一垛原木，断面朝外：最底下 n 根，往上一层少一根。(x, y) 是左下角。 */
+  function logs(b, x, y, n) {
+    for (let row = 0; row < n; row++) for (let i = 0; i < n - row; i++) {
+      const lx = x + Math.round(row * 3.5) + i * 7, ly = y - 7 - row * 6;
+      b.r(lx + 2, ly, 3, 7, '#6b4426').r(lx + 1, ly + 1, 5, 5, '#6b4426').r(lx, ly + 2, 7, 3, '#6b4426');
+      b.r(lx + 2, ly + 1, 3, 5, '#e6bf86').r(lx + 1, ly + 2, 5, 3, '#e6bf86').r(lx + 2, ly + 2, 3, 3, '#c99556').p(lx + 3, ly + 3, '#8a5a32').p(lx + 2, ly + 1, '#f4d8a8');
+    }
+  }
+  /** 敞着前脸的木匠棚：墙上挂家伙，门前架着锯到一半的板子，旁边码着料。三级起屋后立一架吊杆。 */
+  function yard(lv) {
+    const H = lv > 2 ? 58 : 46, b = Px.brush(48, H), y = H - 46, roof = ['', PAL.thatch, '#a8703f', '#5a7f96'][lv];
+    if (lv > 2) b.r(37, 0, 3, 24, WOOD).r(37, 0, 1, 24, WOODL).line(8, 5, 38, 1, WOODD).line(8, 6, 38, 2, WOOD).line(26, 4, 37, 14, WOODD).r(36, 0, 5, 2, PAL.iron);
+    planksV(b, 5, y + 16, 38, 20, '#a87f4e', '#86623a', 4);
+    b.r(5, y + 16, 38, 3, '#5a4030').r(5, y + 34, 38, 2, '#7a5834');
+    b.r(9, y + 21, 2, 4, WOODL).r(11, y + 21, 9, 2, '#d8dce4').r(11, y + 23, 7, 1, '#9a98a8').r(11, y + 24, 1, 1, '#9a98a8').r(14, y + 24, 1, 1, '#9a98a8').r(17, y + 24, 1, 1, '#9a98a8');      // 锯
+    b.r(24, y + 20, 7, 3, PAL.iron).r(24, y + 20, 7, 1, '#9a98a8').r(27, y + 23, 2, 7, WOODL);                                                   // 锤
+    b.r(35, y + 20, 1, 8, '#d8dce4').r(35, y + 27, 6, 1, '#d8dce4');                                                                              // 角尺
+    for (const x of [3, 42]) b.r(x, y + 14, 3, 31, WOOD).r(x, y + 14, 1, 31, WOODL).r(x + 2, y + 14, 1, 31, WOODD);
+    roofAt(b, 0, y, 48, 17, 5, roof, lv === 1 ? 'thatch' : 'tile');
+    if (lv > 1) b.r(17, y + 2, 14, 12, PAL.line).r(18, y + 3, 12, 10, '#f0dcb4').r(18, y + 3, 12, 1, '#fff3d6').r(20, y + 5, 7, 3, PAL.iron).r(23, y + 8, 2, 4, WOOD);      // 锤子招牌
+    if (lv > 2) b.r(9, y - 6, 1, 26, '#e6cf9a').r(4, y + 20, 11, 3, WOODL).r(4, y + 22, 11, 1, WOODD).p(8, y + 19, PAL.iron).p(10, y + 19, PAL.iron);      // 吊着的横梁
+    // 门前：锯木架、码好的料
+    for (const x of [8, 19]) b.line(x, H - 8, x - 2, H - 1, WOODD).line(x + 1, H - 8, x + 3, H - 1, WOODD);
+    b.r(5, H - 10, 19, 3, '#ecc48a').r(5, H - 8, 19, 1, WOOD).r(15, H - 13, 1, 5, PAL.iron).r(14, H - 14, 3, 2, WOOD);
+    logs(b, lv > 1 ? 27 : 31, H, lv > 1 ? 3 : 2);
+    return out(b);
+  }
   function garden(lv, ripe) {
     const b = Px.brush(80, 46);
     const rail = '#e0b67c';
@@ -642,7 +681,8 @@
         else if (G.Auto.IDS.includes(o.id)) c = machine(o, env);
         else if (o.id === 'garden') c = memo(`garden:${o.level}:${st.garden.ripe ? 1 : 0}`, () => garden(o.level, st.garden.ripe));
         else if (o.id === 'workshop') c = memo('workshop:' + o.level, () => workshop(o.level));
-        else if (o.id === 'storage') c = memo('storage:' + o.level, () => storage(o.level));
+        else if (G.STORE_IDS.includes(o.id)) c = store(o.id, o.level);
+        else if (o.id === 'yard') c = memo('yard:' + o.level, () => yard(o.level));
         else c = memo(`home:${o.id}:${o.level}`, () => homeFor(o.id, o.level));
         break;
       }
@@ -666,7 +706,8 @@
     if (id === 'restaurant') c = O.sign(true);
     else if (id === 'stove') c = O.stove(Math.min(5, n), 1, 0);
     else if (id === 'workshop') c = workshop(Math.min(4, n));
-    else if (id === 'storage') c = storage(Math.min(5, n));
+    else if (G.STORE_IDS.includes(id)) c = store(id, Math.min(5, n));
+    else if (id === 'yard') c = yard(Math.min(3, n));
     else if (id === 'garden') c = garden(Math.min(3, n), true);
     else if (id === 'pier') c = pierPost(Math.min(3, n));
     else if (id === 'traps') c = O.trap(Math.min(3, n), 0);
@@ -707,7 +748,8 @@
     for (const lv of [1, 2, 3]) list.push(['民居' + lv, homeFor('house' + lv, lv)]);
     list.push(['民居四', homeFor('house4', 2)]);
     for (const lv of [1, 2, 3, 4]) list.push(['渔具台' + lv, workshop(lv)]);
-    for (const lv of [1, 2, 3, 4, 5]) list.push(['仓库' + lv, storage(lv)]);
+    for (const lv of [1, 2, 3, 4, 5]) list.push(['仓库' + lv, store(G.STORE_IDS[lv % 3], lv)]);
+    for (const lv of [1, 2, 3]) list.push(['工棚' + lv, yard(lv)]);
     list.push(['菜园1熟', garden(1, true)], ['菜园3', garden(3, false)]);
     for (const lv of [0, 1, 2, 3]) list.push(['码头牌' + lv, pierPost(lv), 'sand']);
     list.push(['空地', lot(46, 46)], ['脚手架', scaffold(46, 44)]);
