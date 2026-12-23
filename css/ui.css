@@ -1204,6 +1204,71 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
   .wr-side .filters { margin-top: 0; }
 }
 
+/* 猫：馋猫、起名、收养、猫一家 */
+.ct-top { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ct-top .cat-pic { width: 91px; height: 98px; margin: 0 0 4px; }
+.ct-hearts { display: inline-flex; gap: 1px; }
+.ct-hearts i { display: block; line-height: 0; opacity: 0.32; filter: grayscale(1); }
+.ct-hearts i.on { opacity: 1; filter: none; }
+.ct-top .ct-hearts { gap: 5px; }
+.ct-top .ct-hearts .ico { width: 28px; height: 28px; }
+.ct-left { font: normal 19px/1.5 var(--font-display); color: var(--lantern); }
+.ct-big { width: 65px; height: 70px; image-rendering: pixelated; -webkit-user-drag: none; pointer-events: none; }
+.ct-big.kid { width: 55px; height: 55px; }
+.ct-who { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.ct-who p { margin: 0; line-height: 1.5; }
+.ct-names { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.ct-names button { min-height: 46px; padding: 0 2px; background: #fff3d6; border: 2px solid var(--paper-2); border-radius: 8px; font: normal 17px/1.2 var(--font-display); color: var(--wood-dark); white-space: nowrap; }
+.ct-names .on { background: #fff3c4; border-color: var(--gold); box-shadow: 0 0 0 2px var(--lantern); }
+.ct-names .more { background: none; border-style: dashed; font: 13px/1.2 var(--font-body); color: var(--ink-soft); }
+.ct-type { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; margin: 10px 0 12px; font-size: 14px; color: var(--ink-soft); }
+.ct-type input { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; font: 17px/1.2 var(--font-body); color: var(--ink); background: #fffaf0; border: 2px solid var(--wood-dark); border-radius: 8px; box-sizing: border-box; -webkit-user-select: text; user-select: text; }
+.ct-type input::placeholder { color: #b09b78; }
+.ct-type input:focus { outline: 3px solid var(--gold); outline-offset: 0; }
+.ct-kits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 0; }
+.ct-kit { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 10px 6px 9px; background: #fff3d6; border: 2px solid var(--wood-dark); border-radius: 9px; box-shadow: 0 3px 0 var(--wood-dark); }
+.ct-kit.on { background: #fff3c4; box-shadow: 0 3px 0 var(--wood-dark), 0 0 0 3px var(--gold); }
+.ct-kit b { font: normal 18px/1.2 var(--font-display); color: var(--wood-dark); }
+.ct-kit em { padding: 0 8px 1px; border-radius: 9px; background: var(--paper-2); font: normal 14px/1.45 var(--font-display); color: var(--ink); }
+.ct-kit span { flex: 1; font-size: 12px; line-height: 1.4; color: var(--ink-soft); text-wrap: balance; }
+.ct-kit small { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 1px; font-size: 13px; color: var(--ink); }
+.ct-duo { display: flex; justify-content: center; align-items: flex-end; gap: 14px; margin: 4px 0 8px; }
+.ct-good { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0; }
+.ct-good span { display: inline-flex; align-items: center; gap: 3px; padding: 3px 10px 3px 6px; background: #fff3d6; border: 2px solid var(--paper-2); border-radius: 8px; font-size: 14px; }
+.ct-good b { font: normal 16px/1.2 var(--font-display); color: #3f6e34; }
+.ct-stage { display: block; width: 100%; image-rendering: pixelated; border: 3px solid var(--wood-dark); border-radius: 8px; box-sizing: border-box; }
+.ct-list { margin-top: 6px; }
+.ct-cat .who { grid-template-columns: 58px minmax(0, 1fr); }
+.ct-face { justify-self: center; width: 52px; height: 56px; image-rendering: pixelated; object-fit: contain; -webkit-user-drag: none; pointer-events: none; }
+.ct-face.dark { filter: brightness(0); opacity: 0.4; }
+.ct-rename { display: inline-flex; align-items: baseline; gap: 6px; min-height: 32px; padding: 0; background: none; border: 0; font: normal 19px/1.2 var(--font-display); color: var(--wood-dark); }
+.ct-rename u { font: 12px/1.2 var(--font-body); color: var(--ink-soft); }
+.ct-cat .desc { margin-top: 0; }
+.ct-cat .desc b { margin-right: 6px; font-weight: normal; color: var(--ink); }
+.ct-cat .ct-now { color: #3f6e34; }
+.ct-do { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.ct-do .act { display: inline-flex; justify-content: center; align-items: center; gap: 3px; min-height: 44px; padding: 4px; font-size: 16px; white-space: nowrap; }
+.ct-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-top: 6px; font-size: 12px; color: var(--ink-soft); }
+.ct-foot span { display: inline-flex; align-items: center; gap: 1px; }
+.ct-next { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 10px; margin-top: 10px; padding: 8px 10px 9px 4px; background: #fff3d6; border: 2px dashed var(--gold); border-radius: 8px; }
+.ct-next b { display: block; font: normal 16px/1.35 var(--font-display); color: var(--wood-dark); }
+.ct-next span { font-size: 13px; color: var(--ink-soft); }
+.ct-next .bar { margin: 5px 0 3px; }
+@media (min-width: 700px) and (min-height: 521px) {
+  .sheet.ct-sheet { width: min(100%, 800px); }
+  .sheet.dialog.ct-kitten { width: min(calc(100% - 32px), 560px); }
+  .ct-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+  .ct-list .person:only-child { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .sheet.dialog.ct-name, .sheet.dialog.ct-kitten { top: 24px; bottom: auto; transform: none; animation-name: fade; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .sheet.ct-sheet { width: min(calc(100% - 24px), 760px); }
+  .sheet.dialog.ct-kitten, .sheet.dialog.ct-name { width: min(calc(100% - 32px), 620px); top: 8px; bottom: auto; transform: none; animation-name: fade; }
+  .ct-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+}
+
 /* 六包：对话框、今天的新鲜事 */
 
 /* 七包：新鲜事的小游戏 */

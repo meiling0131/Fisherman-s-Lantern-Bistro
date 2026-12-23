@@ -336,4 +336,29 @@
     for (let y = 22; y < 31; y += 3) for (let x = 1 + (y % 2) * 2; x < 31; x += 5) b.r(x, y, 3, 1, '#9a6238');
     return Px.outline(b.c, PAL.line);
   });
+
+  /** 猫脚下的影子。 */
+  A.shade = (kid) => memo('shade' + (kid ? 1 : 0), () => { const b = Px.brush(12, 4), w = kid ? 4 : 6; return b.r(6 - w + 1, 0, w * 2 - 2, 1, PAL.shadow).r(6 - w, 1, w * 2, 2, PAL.shadow).r(6 - w + 1, 3, w * 2 - 2, 1, PAL.shadow).c; });
+  /** 出餐台边上的空碗，等着被一爪子拨下去。 */
+  A.bowl = () => memo('bowl', () => { const b = Px.brush(9, 6); return Px.outline(b.r(0, 0, 9, 1, '#ffffff').r(0, 1, 9, 1, '#6f9fc4').r(1, 2, 7, 1, '#fff8e8').r(1, 3, 7, 1, '#e6dcc8').r(3, 4, 3, 1, '#c8bca6').c, PAL.line); });
+  /** 猫一家面板上头的那间屋：墙、窗、床、红地毯。w 是宽（逻辑像素），night 天黑了没有。高 62。 */
+  A.PARLOR = 62;
+  A.parlor = (w, night) => memo('parlor' + w + (night ? 1 : 0), () => {
+    const b = Px.brush(w, A.PARLOR), wood = PAL.floorWood, Ho = G.House;
+    b.r(0, 0, w, 26, '#f3e3bd');
+    for (let x = 2; x < w; x += 6) for (let y = 2 + (x % 12 > 5 ? 3 : 0); y < 18; y += 6) b.p(x, y, '#e6cf9c');
+    b.r(0, 19, w, 7, '#b57f4a').r(0, 19, w, 1, '#ecc48a').r(0, 25, w, 1, PAL.woodDark);
+    for (let x = 4; x < w; x += 7) b.r(x, 20, 1, 5, '#9a6238');
+    for (let x = 34; x < w - 30; x += 58) {
+      b.r(x - 2, 2, 28, 15, PAL.woodDark).r(x, 4, 24, 11, night ? '#2a3568' : '#8fd0ee').r(x, 4, 24, 3, night ? '#222a58' : '#c8ecf6').r(x, 12, 24, 3, night ? '#26433f' : '#6cae5a');
+      if (night) b.p(x + 4, 6, '#fff6c8').p(x + 9, 9, '#cdd8ff').r(x + 17, 5, 3, 3, '#fff0b0').p(x + 17, 5, '#222a58');
+      b.r(x + 11, 4, 2, 11, PAL.woodDark).r(x - 3, 16, 30, 2, '#ecc48a').r(x - 2, 2, 3, 14, '#d8604a').r(x + 23, 2, 3, 14, '#d8604a');
+    }
+    b.r(0, 26, w, 36, wood[0]);
+    for (let y = 26, k = 0; y < 62; y += 6, k++) { b.r(0, y + 5, w, 1, wood[2]); for (let x = (k % 2) * 17 + 9; x < w; x += 34) b.r(x, y, 1, 5, wood[2]); }
+    b.r(26, 37, w - 34, 21, '#8f3a34').r(27, 38, w - 36, 19, '#c8553d').r(29, 40, w - 40, 15, '#a8453a');
+    for (let x = 36; x < w - 14; x += 12) b.p(x, 47, '#ffd65a').p(x - 1, 48, '#ffd65a').p(x + 1, 48, '#ffd65a').p(x, 49, '#ffd65a');
+    b.put(Ho.bed(0, 'made'), 6, 14);
+    return b.c;
+  });
 })(globalThis.G = globalThis.G || {});

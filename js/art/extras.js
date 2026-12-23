@@ -7,67 +7,8 @@
   const cache = {};
   const memo = (key, fn) => cache[key] || (cache[key] = fn());
 
-  // o 橘毛 d 深色条纹 w 白毛 e 眼睛 n 鼻子 z 闭着的眼
-  const FUR = { o: '#f0a040', d: '#c87428', w: '#fff8e8', e: PAL.line, n: '#e8707a', z: '#8a4a24' };
-  const HEAD_BODY = [
-    '...........o.o.',
-    'o..........ooo.',
-    'oo........oooeo',
-    '.o........ooown',
-    '.oooooooooooww.',
-    '..odoodoodooo..',
-    '..odoodoodooo..',
-    '..ooooooowwo...',
-  ];
-  const WALK = [
-    ['..oo.o...oo.o..', '..w..w...w..w..'],
-    ['...oo.....oo...', '...ww.....ww...'],
-  ];
-  const FRONT = [
-    '.o.......o.',
-    '.oo.....oo.',
-    '.ooodddooo.',
-    'ooooodooooo',
-    'ooeoooooeoo',
-    'ooeowwwoeoo',
-    'ooowwnwwooo',
-    '.ooowwwooo.',
-    '.ooowwwooo.',
-    '.oodwwwdoo.',
-    '.ooowwwoooo',
-    '.oowwowwooo',
-  ];
-  const BACK = [
-    '.o.......o.',
-    '.oo.....oo.',
-    '.ooodddooo.',
-    'ooooodooooo',
-    'ooooodooooo',
-    'ooooooooooo',
-    '.oooodoooo.',
-    '.ooodddooo.',
-    '.oooodoooo.',
-    '.ooodddooo.',
-    '.oooodooooo',
-    '.oooooooooo',
-  ];
-  const NAP = [
-    '.o..o.........',
-    '.oooooooooo...',
-    'ooooodoodooo..',
-    'ozzozzdoodooo.',
-    'ooonoooodoooo.',
-    '.wwwoooooooooo',
-    '..oooooooooooo',
-    '....ooooooooo.',
-  ];
-  const paint = (rows) => Px.outline(Px.map(rows, FUR), PAL.line);
-
-  /** pose: 'walk'（step 0/1，left 为真时朝左）| 'front' 坐着看你 | 'back' 坐着看出餐台 | 'nap' 睡觉 */
-  X.cat = (pose, step, left) => memo(`cat:${pose}:${step ? 1 : 0}:${left ? 1 : 0}`, () => {
-    const c = pose === 'walk' ? paint(HEAD_BODY.concat(WALK[step ? 1 : 0])) : paint(pose === 'front' ? FRONT : pose === 'back' ? BACK : NAP);
-    return left ? Px.flipX(c) : c;
-  });
+  /** 猫，画在 art/wear.js。pose: 'walk'（step 0/1，left 为真时朝左）| 'front' 坐着看你 | 'back' 坐着看出餐台 | 'nap' 睡觉…；coat 毛色，不写是橘猫；kid 是小猫 */
+  X.cat = (pose, step, left, coat, kid) => G.CatArt(pose, step, left, coat, kid);
 
   // ---------- 气泡角上的小记号 ----------
   const MARKS = {

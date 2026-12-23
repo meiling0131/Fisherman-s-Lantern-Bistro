@@ -443,7 +443,7 @@
     return `${t.n > 1 ? `${t.n} 桌` : `${step.customer.table + 1} 桌`}点了${G.RECIPES[step.id].name} · 去做`;
   }
 
-  // ---------- 自己弹出来的：捎来的话、支线、鱼宴告示、练成的菜、够数的锦囊 ----------
+  // ---------- 自己弹出来的：捎来的话、支线、鱼宴告示、练成的菜、够数的锦囊、门口的小猫 ----------
   const QUIET = 0.7;                        // 手上没事这么久才弹（秒）
   let quiet = 0, idle = 0, seen = null, asked = { draws: -1, forte: '' };
   /** 忙着的时候先等等；弹过一次、玩家关掉了，就不再追着弹（按钮还留着）。 */
@@ -465,6 +465,7 @@
     else if (G.Feast.news(s)) G.Panels.open('feast');
     else if (asked.forte !== G.Craft.pending(s) && G.Craft.pending(s)) G.Panels.open('forte', G.Craft.pending(s));
     else if (asked.draws !== s.draws && G.Perks.pending(s)) { asked.draws = s.draws; G.Panels.open('perk'); }
+    else if (G.CatUI.due(s)) G.CatUI.play(s);
   }
 
   U.refresh = () => { cache = {}; sync(); };
@@ -594,8 +595,8 @@
     });
     on('cat:come', () => tell('cat', '一只馋猫溜过来了，点它一下', '馋猫又来了'));
     on('cat:steal', (e) => U.toast(`馋猫叼走了一份${name(e.id)}`, 'warn'));
-    on('cat:home', () => U.toast('馋猫住下了，以后每天早上叼两条鱼来', 'good'));
-    on('cat:gift', (e) => { if (e.n) U.toast(`猫叼来 ${e.n} 条${G.ITEMS[e.sp].name}`, 'good'); });
+    on('cat:home', () => U.toast('它跟你回家了，以后每天早上叼两条鱼来', 'good'));
+    on('cat:gift', (e) => { if (e.n) U.toast(`${G.Cats.all(G.state)[0].name}叼来 ${e.n} 条${G.ITEMS[e.sp].name}`, 'good'); });
     on('trap:haul', (e) => {
       if (e.first) U.toast('正好煮一大锅鱼汤！笼子会自己进鱼，记得常来收', 'good');
       if (e.left) U.toast(`鱼篓满了，笼里还剩 ${e.left} 条`, 'warn');

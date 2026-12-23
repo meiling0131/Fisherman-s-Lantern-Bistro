@@ -278,9 +278,8 @@
     bus.on('cat:wait', (e) => { const q = spot(e.x, e.y); R.float(q.x, q.y - 18, '喵…', { color: '#ffe0b0', dur: 1.8 }); });
     bus.on('cat:steal', (e) => { const q = spot(e.x, e.y); R.float(q.x, q.y - 18, `叼走了${G.RECIPES[e.id].name}！`, { icon: e.id, color: '#ffb0a0', dur: 2 }); });
     bus.on('cat:shoo', (e) => { const q = spot(e.x, e.y); R.float(q.x, q.y - 18, '喵呜！', { color: '#ffb48a' }); });
-    bus.on('cat:fed', (e) => { const q = spot(e.x, e.y); R.float(q.x, q.y - 18, `喵～ ${e.n}/${e.need}`, { icon: 'heart', color: '#ffd0d8', dur: 1.8 }); });
+    bus.on('cat:fed', (e) => { const q = spot(e.x, e.y); R.float(q.x, q.y - 18, `喵～ 亲密度 ${e.n}/${e.need}`, { icon: 'heart', color: '#ffd0d8', dur: 2 }); burst(q.x, q.y - 10, 6, ['#ff9ab0', '#ffc4d0'], 30, 50, 0.8); });
     bus.on('cat:home', (e) => { const q = spot(e.x, e.y); R.float(q.x, q.y - 18, '住下不走啦！', { icon: 'heart', color: GOLD, big: true, dur: 2.4 }); burst(q.x, q.y - 8, 12, ['#ff9ab0', '#ffd65a'], 44, 80, 0.9); });
-    bus.on('cat:pet', (e) => { const q = spot(e.x, e.y); R.float(q.x, q.y - 16, '呼噜呼噜…', { icon: 'heart', color: '#ffd0d8' }); });
     bus.on('glow:on', () => {
       flash = 1;
       const r = G.map.restaurant;
@@ -622,10 +621,10 @@
   let catLeft = false;
   function queueCat() {
     const c = G.Events.cat;
-    if (!c) return;
+    if (!c || c.state === 'home') return;                     // 住下的归 catui.js 画
     const a = c.actor;
     if (a.dir === 'left') catLeft = true; else if (a.dir === 'right') catLeft = false;
-    const pose = a.moving ? 'walk' : c.state === 'home' ? 'nap' : c.state === 'wait' ? 'back' : 'front';
+    const pose = a.moving ? 'walk' : c.state === 'wait' ? 'back' : 'front';
     const spr = X.cat(pose, Math.floor(a.anim * 9) % 2, pose === 'walk' && catLeft);
     if (!onScreen(a.x - 12, a.y - 20, 24, 24)) return;
     ellipse(sx(a.x), sy(a.y), 6, 2, PAL.shadow);
@@ -633,7 +632,7 @@
     list.push({ sort: a.y, c: spr, x, y });
     if (c.dish && G.Icons.has(c.dish)) list.push({ sort: a.y + 0.1, c: G.Icons.get(c.dish), x: x + (catLeft ? -9 : spr.width - 7), y: y - 2 });
   }
-  /** 猫头顶的气泡：盯上了菜，或者睡着了。 */
+  /** 馋猫头顶的气泡：盯上了菜。 */
   function drawCatBubble() {
     const c = G.Events.cat;
     if (!c || !G.Sim.seen(c.actor)) return;
@@ -644,11 +643,6 @@
       const id = G.DISH_ORDER.find((q) => G.state.dishes[q] > 0);
       if (id) wg.drawImage(G.Icons.get(id), x - 8, y - 37 - bob);
       patienceBar(x - 8, y - 21 - bob, 16, c.t / G.Events.CAT_WAIT);
-    } else if (c.state === 'home' && !c.actor.moving) {
-      const k = (time * 0.6) % 1;
-      wg.fillStyle = `rgba(255,248,232,${1 - k})`;
-      const zx = x + 5 + Math.round(k * 5), zy = y - 12 - Math.round(k * 9);
-      wg.fillRect(zx, zy, 4, 1); wg.fillRect(zx + 2, zy + 1, 1, 1); wg.fillRect(zx + 1, zy + 2, 1, 1); wg.fillRect(zx, zy + 3, 4, 1);
     }
   }
 

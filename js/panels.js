@@ -455,10 +455,10 @@
         for (const ch of g.chapters.slice(0, at)) h += `<div class="tale"><b>${esc(ch.title)}</b>${said(ch.lines)}</div>`;
         h += '</div>';
       }
-      const cat = s.cat;
+      const cats = G.Cats.all(s);
       h += `<div class="person"><div class="who"><img class="face cat" src="${G.Extras.cat('front').toDataURL()}" alt="" draggable="false">
-        <div><div class="name">馋猫 <span class="lv${cat.home ? '' : ' off'}">${cat.home ? '住下了' : `喂过 ${cat.fed} 次`}</span></div>
-        <div class="desc">${cat.home ? '每天早上叼两条鱼来，客人也更愿意等' : `常来偷吃。喂够 ${G.Events.CAT_TAME} 次，它就赖着不走了`}</div></div></div></div>`;
+        <div><div class="name">${cats.length ? '猫一家' : '馋猫'} <span class="lv${cats.length ? '' : ' off'}">${cats.length ? `${cats.length} 只` : `喂过 ${s.cat.fed} 次`}</span></div>
+        <div class="desc">${cats.length ? cats.map((c) => esc(c.name)).join('、') : `常来偷吃。喂够 ${G.Events.CAT_TAME} 次，它就跟你回家`}</div></div>${cats.length ? '<button class="act" data-a="open" data-id="cats">去看看</button>' : ''}</div></div>`;
       return h;
     }],
   };
@@ -785,24 +785,6 @@
         <div class="note">${tomorrow(s)}</div></div><div>${yearHtml(s)}${feast}</div></div>
         <div class="sec">挂着的匾 <small>让这类菜一直卖得贵</small></div>
         <div class="plaques">${Object.keys(G.THEMES).map((id) => { const m = s.plaques[id] || 0; return `<div class="${m ? '' : 'off'}">${ico('plaque' + m, 'l')}<b>${G.THEMES[id].name}</b><small>${m ? '+' + pct(G.Feast.MARKUP[m]) : '还没得'}</small></div>`; }).join('')}</div>`;
-    },
-  });
-
-  // ---------- 馋猫 ----------
-  P.define('cat', {
-    title: '馋猫',
-    dialog: true,
-    render: () => {
-      const s = G.state, food = G.Events.catFood(s), left = G.Events.CAT_TAME - s.cat.fed;
-      return `<div class="center"><img class="cat-pic" src="${G.Extras.cat('front').toDataURL()}" alt="" draggable="false"></div>
-        <div class="ask center">它盯上了出餐台上的菜。<br>${G.UI.phrases(`${left > 1 ? `喂它 ${left} 次，就会住下来` : '再喂一次，它就住下来了'}：每天叼两条鱼给你，客人也更愿意等。`)}</div>
-        <div class="btns"><button class="act alt" data-a="shoo">赶走</button>
-        <button class="act go" data-a="feed" ${food ? '' : 'disabled'}>${food ? `喂一条${esc(itemName(food))}` : '没有鱼可喂'}</button></div>`;
-    },
-    on: (a) => {
-      P.close();
-      if (a === 'feed') G.Events.feed(G.state); else G.Events.shoo();
-      G.UI.refresh();
     },
   });
 

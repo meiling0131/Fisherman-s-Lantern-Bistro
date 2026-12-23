@@ -168,12 +168,14 @@
 
   /** 门口等着的：{ kits: [{ coat, temper, fish }] 三只, there 到门口了, asked 问过玩家了, x, y 篮子放在哪儿 }；没有是 null。 */
   C.door = null;
-  const PORCH = { x: 25, y: 21 };                 // 大猫蹲在哪一格，篮子放在它旁边
+  const PORCH = [{ x: 27, y: 21 }, { x: 19, y: 22 }];      // 大猫蹲在哪一格：告示牌右边的窗子底下；那儿拴着骆驼就换到左边。篮子放在它旁边
   const wet = (s) => s.daily.weather === '小雨';    // 冬天的「飘雪」也是它
   const shuffle = (list) => list.map((v) => [G.random(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
+  const TINT = [['white', 'calico'], ['tux', 'black'], ['tabby', 'grey']];      // 浅的、深的、不深不浅的：一窝里各来一只，一眼分得开
   /** 一窝三只：毛色、脾气、爱吃的都不一样，毛色也不和家里的重。 */
   function litter(s) {
-    const own = s.cats.map((k) => k.coat).concat('orange'), coats = shuffle(Object.keys(C.COATS).filter((c) => !own.includes(c)));
+    const own = s.cats.map((k) => k.coat), left = TINT.map((g) => shuffle(g.filter((c) => !own.includes(c))));
+    const coats = shuffle(left.map((g) => g[0]).filter(Boolean)).concat(shuffle(left.flatMap((g) => g.slice(1))));
     const tempers = shuffle(KIDS), fish = shuffle(FAVE);
     return coats.slice(0, 3).map((coat, i) => ({ coat, temper: tempers[i], fish: fish[i] }));
   }
@@ -183,9 +185,10 @@
     const c = find('cat');
     if (!c) return;
     if (!s.cat.kits.length) s.cat.kits = litter(s);      // 头一回看见是哪三只，没挑的话下回来还是这三只
-    C.door = { kits: s.cat.kits, there: false, asked: false, x: PORCH.x * TILE + 8, y: PORCH.y * TILE + 12 };
+    const at = PORCH[G.map.objects.some((o) => o.kind === 'camel') ? 1 : 0];
+    C.door = { kits: s.cat.kits, there: false, asked: false, x: at.x * TILE + 8, y: at.y * TILE + 12 };
     if (c.away) { c.away = false; land(c, G.map.spots.home, 1); }
-    turn(c, { act: 'door', floor: 1, x: PORCH.x, y: PORCH.y, t: Infinity, dir: 'down' });
+    turn(c, { act: 'door', floor: 1, x: at.x, y: at.y, t: Infinity, dir: 'down' });
   }
   /** 门口的事完了：大猫领着剩下的回去。 */
   function home(s) {
@@ -270,7 +273,7 @@
       const list = [0, 1].filter((i) => i < s.inn.rooms.length && free('sill' + i, c));
       if (floor === 1 || !list.length) return null;
       const i = G.pick(list), x = i ? 28 : 19;
-      return { act: 'sill', floor: 2, x, y: 12, key: 'sill' + i, t: G.randRange(9, 15), perch: { x: mid(x), y: 12 * TILE + 4, up: 22 } };
+      return { act: 'sill', floor: 2, x, y: 12, key: 'sill' + i, t: G.randRange(9, 15), perch: { x: mid(x), y: 12 * TILE + 4, up: 18 } };
     },
     groom: (s, c, floor) => plain('groom', c, floor, G.randRange(6, 9)),
     tail: (s, c, floor) => plain('tail', c, floor, G.randRange(6, 8)),
@@ -294,8 +297,8 @@
     hide(s, c, floor) {
       const list = s.inn.rooms.map((q, k) => k).filter((k) => s.inn.rooms[k].st !== 'in' && free('hide' + k, c));
       if (floor === 1 || !list.length) return null;
-      const i = G.pick(list), r = G.Inn.ROOMS[i];
-      return { act: 'hide', floor: 2, x: r.seat[0], y: r.seat[1], key: 'hide' + i, t: G.randRange(8, 13), perch: { x: mid(r.table[0]), y: (r.table[1] + 1) * TILE - 2, up: 1 } };
+      const i = G.pick(list), r = G.Inn.ROOMS[i], side = r.at[0] < r.table[0] ? -9 : 9;
+      return { act: 'hide', floor: 2, x: r.seat[0], y: r.seat[1], key: 'hide' + i, t: G.randRange(8, 13), perch: { x: mid(r.table[0]) + side, y: (r.table[1] + 1) * TILE - 2, up: 1 } };      // 从桌子边上露出半张脸
     },
     counter(s, c, floor) {
       if (!free('counter' + floor, c)) return null;
@@ -624,7 +627,7 @@
     if (!s.cat.home) return;
     roster(s);
     if (!me) return;
-    if (s.daily.cats.lot === 1) { s.daily.cats.lot = 2; G.Cards.add(s, 1, `${C.all(s)[0].name}叼回一支签`); }
+    if (s.daily.cats.lot === 1) { s.daily.cats.lot = 2; G.Cards.add(s, 1, `${C.all(s)[0].name}叼回一支签`); emit('cat:lot', Object.assign({ id: 'cat' }, at('cat'))); }
     visit(s);
     prank(s);
     parade(s);

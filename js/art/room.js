@@ -206,10 +206,11 @@
     return out(b);
   });
   /** 猫窝。猫住下以后在里头打盹。 */
-  const basket = (cat) => memo('basket:' + (cat ? 1 : 0), () => {
+  /** cat 是睡在里头的那只 { coat, kid }，空着是 null。 */
+  const basket = (cat) => memo('basket:' + (cat ? cat.coat + (cat.kid ? 1 : 0) : ''), () => {
     const b = Px.brush(18, 17);
     b.ell(9, 11.5, 9, 5, WOODD).ell(9, 11, 8.4, 4.4, '#c99a5c').ell(9, 10.4, 6.8, 3, '#a8453a').ell(8.4, 9.8, 5, 1.8, '#e07a62');
-    if (cat) b.put(X.cat('nap'), 1, 3);
+    if (cat) { const c = X.cat('nap', 0, false, cat.coat, cat.kid); b.put(c, 9 - (c.width >> 1), 13 - c.height); }
     for (let x = 1; x < 17; x++) b.p(x, 13 + (x > 3 && x < 14 ? 1 : 0), x % 3 ? HI : WOOD);
     return out(b);
   });
