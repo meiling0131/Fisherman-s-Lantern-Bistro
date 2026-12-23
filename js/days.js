@@ -96,13 +96,15 @@
   /** 店开着（有客人），自己又走不开：要跑开的事先收着不提。 */
   const folded = (s, t) => !!t && KINDS[t.kind].away && !G.Sim.staffed(s) && (s.open || G.Sim.hosting());
 
+  /** 这一步可以动手了。 */
+  const begin = () => G.bus.emit('day:now', { id: ev(G.state).id, step: ev(G.state).step, kind: run.t.kind });
   /** 说完开头，正式开始。 */
   function start(s, e) {
     if (D.folk) D.folk.bang = false;
     Object.assign(ev(s), { st: 'on', alt: e === find(e.id) ? 0 : 1, n: 0, step: 0, foe: 0, grade: 0 });
     G.bus.emit('day:go', { id: e.id, title: e.title });
     setup(s, true);
-    if (run) run.say = false;                       // 头一步的话跟着开头一起说过了
+    if (run) { run.say = false; begin(); }         // 头一步的话跟着开头一起说过了
   }
   /** 摆好这一步要用的东西。读档回来也走这儿：做了几个记着，东西重新摆。 */
   function setup(s, fresh) {
@@ -119,6 +121,7 @@
     clear();
     if (over(s, e)) run = null; else { v.n = v.foe = 0; setup(s, true); }
     G.bus.emit('day:step', { id: e.id, step: v.step, of: steps(e).length, grade: grade || 1 });
+    if (run && !run.say) begin();
   }
   /** 还摆着的都收了；tail 也收是连身后跟着的一起。 */
   const clear = (tail) => { for (const p of D.props) if (live(p) || (tail && p.st === 'tail')) { p.st = 'out'; p.t = 0; } };
@@ -266,7 +269,7 @@
     shop: [[16, 21, 33, 26]], bridge: [[13, 16, 17, 25]], woods: [[16, 3, 47, 9]],
   };
   // 各家门口（要送东西的时候，人就站在这儿）
-  const DOORS = [[38, 13], [43, 13], [38, 18], [43, 18], [31, 14], [33, 18], [35, 22], [46, 22], [15, 23], [28, 26]];
+  const DOORS = [[38, 13], [43, 13], [38, 18], [43, 18], [31, 14], [33, 18], [40, 22], [46, 22], [15, 23], [28, 26]];
   let land = null, moved = false;      // land 从村里走得到的干地：Uint8Array，地图一变就重算；moved 是刚变过
   /** 从村里空地上走得到、又不碍着谁的干地。 */
   function ground() {
@@ -316,15 +319,15 @@
     snow: ['积雪', '扫雪', '堆'], leaf: ['落叶', '扫落叶', '堆'], dust: ['灰', '擦一擦', '处'], lamp: ['灯', '擦灯', '盏'], weed: ['杂草', '拔草', '丛'],
     cloth: ['布', '收布', '匹'], quilt: ['被子', '收被子', '床'], coat: ['衣裳', '收衣裳', '件'], scarf: ['围巾', '捡围巾', '条'], kite: ['风筝', '捡风筝', '只'],
     paper: ['红纸', '捡红纸', '张'], note: ['字条', '捡字条', '张'], letter: ['信', '捡信', '封'], book: ['书', '捡书', '本'],
-    lamb: ['羊', '牵羊', '只', 1], chick: ['小鸡', '抱小鸡', '只', 1], duck: ['鸭子', '赶鸭子', '只', 1], kid: ['孩子', '拉住他', '个', 1],
+    lamb: ['羊', '牵羊', '只', 1], chick: ['小鸡', '抱小鸡', '只', 1], duck: ['鸭子', '赶鸭子', '只', 1], kid: ['孩子', '找孩子', '个', 1],
     bug: ['虫子', '赶虫子', '只'], firefly: ['萤火虫', '捉萤火虫', '只'], lantern: ['灯笼', '收灯笼', '盏'], boatlamp: ['河灯', '捞河灯', '盏'],
     herb: ['草药', '采药', '株'], mushroom: ['香菇', '采香菇', '朵'], flower: ['花', '摘花', '朵'], greens: ['荠菜', '挖荠菜', '棵'], wood: ['柴', '捡柴', '根'], shell: ['贝壳', '捡贝壳', '枚'],
     bowl: ['碗', '收碗', '只'], stool: ['板凳', '搬板凳', '条'], firecracker: ['炮仗', '捡炮仗', '个'], ribbon: ['彩带', '收彩带', '条'], toy: ['玩具', '捡玩具', '件'],
   };
   const kindOf = (t) => D.PROPS[t.prop] || [G.ITEMS[t.prop] ? G.ITEMS[t.prop].name : '东西', '捡起来', '样'];
   const verbOf = (t) => t.verb || kindOf(t)[1];
-  /** 三只羊、六个柿子。 */
-  const many = (t) => `${t.goal} ${kindOf(t)[2]}${kindOf(t)[0]}`;
+  /** 「 3 只羊」「 6 个柿子」，前头空一格好接在字后面。 */
+  const many = (t) => ` ${t.goal} ${kindOf(t)[2]}${kindOf(t)[0]}`;
   const live = (p) => p.st !== 'got' && p.st !== 'out' && p.st !== 'tail';
   const all = (st) => D.props.filter((p) => (st ? p.st === st : live(p)));
   const far = (p) => G.dist(p.x, p.y, G.player.x, G.player.y);
@@ -662,7 +665,7 @@
         const left = (s.dishes[id] -= n);
         for (const pile of [s.fine, s.daily.premium]) if (pile[id] > left) { if (left) pile[id] = left; else delete pile[id]; }
         h[id] = (h[id] || 0) + n;
-        run.hot = (t.secs || HOT) + (holding(s) - 1) * 8;
+        run.hot = run.full = (t.secs || HOT) + (holding(s) - 1) * 8;
         G.bus.emit('day:load', { id, n: holding(s) });
       },
       guide(s, t) {
@@ -746,7 +749,9 @@
     for (const it of D.props) {
       it.t += dt;
       if (it.st !== 'tail') continue;
-      const to = trail[Math.min(trail.length - 1, Math.round((++k * STEP + 3) / TRAIL))], d = G.dist(it.x, it.y, to.x, to.y), n = Math.min(d, (d > 60 ? 200 : 78) * dt);
+      const at = Math.round((++k * STEP + 3) / TRAIL);
+      if (at >= trail.length) { it.go = false; continue; }        // 她还没走开几步，先在原地等着
+      const to = trail[at], d = G.dist(it.x, it.y, to.x, to.y), n = Math.min(d, (d > 60 ? 200 : 78) * dt);
       it.go = d > 3;
       if (d > 0.5) { it.x += (to.x - it.x) / d * n; it.y += (to.y - it.y) / d * n; }
       if (it.go && Math.abs(to.x - it.x) > 1) it.left = to.x < it.x;
@@ -795,7 +800,7 @@
     const v = ev(s), t = task(s, e), f = D.folk, lost = v.foe > v.n && e.lose;
     if (f) { f.st = 'idle'; f.t = f.re = 0; G.Actor.stop(f.a); G.Actor.face(G.player, f.a.x, f.a.y); G.Actor.face(f.a, G.player.x, G.player.y); }
     if (say === 'talk') speak(s, [e.talk, t && t.say], () => start(s, e));
-    else if (say === 'say') speak(s, run.t.say, () => { if (run) run.say = false; });
+    else if (say === 'say') speak(s, run.t.say, () => { if (run) { run.say = false; begin(); } });
     else if (say === 'done') speak(s, lost ? e.lose : e.done, () => close(s, 1), { gifts: D.gifts(s, e, false), open: e.open });
     else speak(s, e.late, () => close(s, 2), { gifts: D.gifts(s, e, true), open: e.open });
   }
@@ -844,10 +849,16 @@
   };
   /** 会掉东西的那棵树在哪一格；没有返回 null。 */
   D.spot = () => (run && run.tree ? { x: run.tree.x, y: run.tree.y } : null);
-  /** 正做着的这一步，画画和横幅要看的：{ kind, mode, hot 食盒还热几秒, hold 端着几份, rest 收着 }；没有返回 null。 */
-  D.now = () => (run ? { t: run.t, kind: run.t.kind, mode: run.t.mode || '', hot: run.hot || 0, hold: holding(G.state), rest: !!run.rest, tree: run.tree || null, time: run.time || 0 } : null);
+  /** 正做着的这一步，画画要看的：{ t, kind, mode, hot 食盒还热几秒, full 装上时能热几秒, hold 端着几份, dish 送的哪道菜, rest 收着, tree 会掉东西的树 }；没有返回 null。 */
+  D.now = () => {
+    if (!run) return null;
+    const s = G.state, t = run.t, held = Object.keys(ev(s).hold)[0] || '';
+    return { t, kind: t.kind, mode: t.kind === 'gather' ? t.mode || 'still' : '', hot: run.hot || 0, full: run.full || 1, hold: holding(s), dish: held || (t.kind === 'carry' && menu(s, t).length === 1 ? menu(s, t)[0] : ''), rest: !!run.rest, tree: run.tree || null };
+  };
   D.wind = { on: false, a: 0 };
 
+  /** 还没接的委托，一句话说怎么做。 */
+  D.brief = (s, e) => { const t = steps(e)[0]; return t ? KINDS[t.kind].tip(t, s) : ''; };
   const WHERE = { home: '小屋门口', shop: '小馆门口', garden: '菜园边', river: '河边', beach: '沙滩上', bridge: '桥头' };
   /** 还剩多久，说成人话。 */
   const left = (h) => (h >= 1 ? `${Math.round(h * 2) / 2} 小时` : `${Math.max(10, Math.round(h * 6) * 10)} 分钟`);

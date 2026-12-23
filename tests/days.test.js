@@ -134,7 +134,7 @@ test('横幅：每个阶段都问得出来，写着标题、几比几、还剩�
   assert.ok(until(() => ev(s).st === 'on', 4));
   const c = D.card(s);
   assert.deepEqual([c.title, c.n, c.goal], ['捡柿子', 0, 3]);
-  assert.match(c.tip, /3 个柿子/);
+  assert.match(c.tip, /找到 3 个柿子/);
   assert.match(c.left, /小时/);
   ev(s).step = 1;
   assert.ok(D.card(s), '做够了、还没来说话的那一会儿也问得出来');
