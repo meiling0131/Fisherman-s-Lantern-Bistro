@@ -264,10 +264,12 @@
   }
 
   const rushing = () => !!(G.Events && G.Events.run);
+  /** 鱼篓满了也装得下：鱼汛里，还有正和人比抓鱼的时候。 */
+  const roomy = () => rushing() || G.Days.racing();
 
-  /** 鱼到手：入库、报尺寸、记纪录。鱼汛里抓的和大个头，鱼篓满了也装得下。 */
+  /** 鱼到手：入库、报尺寸、记纪录。大个头也不怕鱼篓满。 */
   function take(state, f, hand) {
-    const got = G.addItem(state, f.sp, f.big ? BIG_WORTH : 1, f.big || rushing());
+    const got = G.addItem(state, f.sp, f.big ? BIG_WORTH : 1, f.big || roomy());
     if (got < 1) { G.bus.emit('toast', { text: '鱼篓满了，先去做菜吧', kind: 'warn' }); return; }
     const i = G.fish.indexOf(f);
     if (i >= 0) G.fish.splice(i, 1);
@@ -343,7 +345,7 @@
     const { state, player } = ctx;
     const tool = G.tool(state);
     if (player.cooldown > 0) return 'cooldown';
-    if (!rushing() && G.fishCount(state) >= G.fishCap(state)) {
+    if (!roomy() && G.fishCount(state) >= G.fishCap(state)) {
       G.bus.emit('toast', { text: '鱼篓满了，先去做菜吧', kind: 'warn' });
       return 'full';
     }

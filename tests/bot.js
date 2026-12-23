@@ -6,7 +6,9 @@
 // skill 是掌勺的水平：每一锅有多大机会完美（其余一半不错、一半糊了点）。
 // walk 是点了单子得走到灶台跟前才下锅（默认随手就下）；bag 是出门补料，攒够这么多条鱼才算完。两样都给，更像真人。
 // solo 是从不雇人；jobs 是雇人的先后；book: false 是从不接订桌的条子。
+// days: true 是把当天的新鲜事也做了（见 daybot.js），故事从第 1 天早上算起，和真玩一样。
 const { G } = require('./helpers');
+const { createDays } = require('./daybot');
 
 const T = 16;
 const cx = (t) => t * T + 8;
@@ -34,6 +36,7 @@ function createBot(opts) {
 
   const s = () => G.state;
   const p = () => G.player;
+  const days = o.days ? createDays({ wok: (id, n) => wok(id, n) }) : null;
 
   /** 接下来想盖哪些，照 PLAN 的先后；正在盖的、日子没到的跳过。 */
   function goals() {
@@ -137,10 +140,10 @@ function createBot(opts) {
   }
   const has = (job) => G.Residents.count(s(), job) > 0;
 
-  /** 掌勺一锅，按单子来的默认份数。玩一局小游戏的工夫里世界是停着的。 */
-  function wok(id) {
+  /** 掌勺一锅，按单子来的默认份数，n 是指定做几份。玩一局小游戏的工夫里世界是停着的。 */
+  function wok(id, n) {
     const r = G.random();
-    if (!G.Cooking.wok(s(), id, G.Orders.batch(s(), id).n, r < SKILL ? 2 : r < (1 + SKILL) / 2 ? 1 : 0)) return false;
+    if (!G.Cooking.wok(s(), id, n || G.Orders.batch(s(), id).n, r < SKILL ? 2 : r < (1 + SKILL) / 2 ? 1 : 0)) return false;
     bot.woks++;
     return true;
   }
@@ -323,12 +326,15 @@ function createBot(opts) {
   bot.step = (dt) => {
     if (G.Fight.cur) { tug(dt); G.Sim.update(dt); if (!G.Fight.cur) bot.fights++; return; }
     seen = [];
+    if (days && !s().tale.from) G.Tale.begin(s(), () => {});
+    const off = days && days.step(dt);
     G.Sim.update(dt);
     const st = s();
     bot.lowest = Math.min(bot.lowest, st.coins);
     cool -= dt;
-    if (cool > 0) return;
+    if (cool > 0 || off) return;
     cool = REACT;
+    if (days && days.fishing && fish()) return;      // 新鲜事要用鱼，或者正比着抓鱼
     act();
   };
 
