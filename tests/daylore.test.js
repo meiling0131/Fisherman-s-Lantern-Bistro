@@ -363,3 +363,72 @@ test('引擎接得住：第 2 天到第 30 天，天天推得开门、说得上�
   }
   G.Days.show = null;
 });
+
+// ---------- 真的做一遍 ----------
+
+const TILE = G.TILE, gap = (q) => Math.hypot(q.x - G.player.x, q.y - G.player.y), cell = (q) => ({ x: Math.floor(q.x / TILE), y: Math.floor(q.y / TILE) });
+/** 照平常的脚程走一步，绕开房子往 to 去；没有要去的地方就站着。 */
+let way = null, re = 0, still = 0;
+function stride(to) {
+  const p = G.player;
+  if (!to) return G.Sim.steer(0, 0);
+  const at = cell(p), goal = cell(to);
+  if ((re -= 1 / 30) <= 0) { re = 0.2; way = G.Path.find(G.map, at.x, at.y, goal.x, goal.y); }
+  const n = way && way.find((q) => Math.hypot(q.x * TILE + 8 - p.x, q.y * TILE + 8 - p.y) > 7), d = way && way.length > 1 && n ? { x: n.x * TILE + 8, y: n.y * TILE + 8 } : to;
+  if (gap(d) < 2) G.Sim.steer(0, 0); else G.Sim.steer(d.x - p.x, d.y - p.y);
+}
+/** 会做的菜里挑一道对路的；没有对路的，什么都行。 */
+const dish = (s, t) => { const can = G.DISH_ORDER.filter((k) => G.Cooking.unlocked(s, k)); return (t.dish && can.includes(t.dish) && t.dish) || (t.hint && can.find((k) => G.Orders.match(t.hint, k))) || can[0]; };
+/** 眼下这一步该往哪儿走；顺手把灶上、桌边、水里的事做了（那些另有测试）。 */
+function chore(s, t, clock) {
+  const D = G.Days, live = D.props.filter((q) => !['got', 'out', 'tail'].includes(q.st)), near = (list) => list.sort((a, b) => gap(a) - gap(b))[0], every3 = Math.floor(clock * 30) % 90 === 0;
+  if (t.kind === 'gather') {
+    if (t.mode === 'fly') { const it = near(live), close = it && gap(it) < 44; still = close ? still + 1 / 30 : 0; if (still > 3.5) still = -1; return close && still >= 0 ? null : it; }      // 走近了就站住，等它飘过来；等不来再挪两步
+    const spot = D.spot();
+    return near(live.filter((q) => q.st !== 'air' || q.t < 1)) || (spot && { x: spot.x * TILE + 8, y: (spot.y + 1) * TILE + 8 });
+  }
+  if (t.kind === 'carry') {
+    if (D.now().hold) return near(live);
+    if (!s.dishes[dish(s, t)]) s.dishes[dish(s, t)] = 6;                                                             // 台上有菜
+    const at = near(G.map.restaurant.pickup.map((c) => ({ x: c.x * TILE + 8, y: c.y * TILE + 8 }))), n = D.near();
+    if (n && n.target.load) G.Sim.act();
+    return at;
+  }
+  if (t.kind === 'cook' && every3) G.bus.emit('wok:done', { id: dish(s, t), grade: 2 });
+  if (t.kind === 'serve') { s.clock = Math.max(s.clock, t.meal === 'lunch' ? 11.5 : 17.5); if (every3) G.bus.emit('customer:served', { customer: { kind: 'traveler', x: 0, y: 0 }, id: G.DISH_ORDER[0], bonus: {} }); }
+  if (t.kind === 'catch' && every3) G.bus.emit('fish:caught', { sp: 'crucian', n: 1, cm: 30 });
+  if (t.kind === 'place') s.home.put.push({ id: 'stool', x: 1, y: 1 });
+  if (t.kind === 'wear') { const id = Object.keys(G.CLOTHES)[0]; s.bazaar.clothes[id] = 1; s.bazaar.wear = id; }
+  return null;
+}
+/** 从开口到收尾走一遍，返回每一步用了几秒。 */
+function play(e, o) {
+  const old = (day) => { const q = world(day, Object.assign({ seen: 1, home: !e.day || e.day > 24 }, o)); if (!e.day) q.buildings.garden = Math.max(1, q.buildings.garden); return q; };
+  let day = e.day || 31;
+  if (!e.day && e.when) while (!e.when(old(day))) assert.ok(++day < 56, e.id + ' 哪天都轮不到');                          // 委托：头一个合适的日子
+  const s = old(day), legs = [];
+  if (e.day) G.Days.morning(s); else { s.daily.event.id = e.id; }
+  s.daily.fired = { am: 1, pm: 1, cat: 1, fair: 1, lunch: 1, dinner: 1 };
+  s.clock = e.at;
+  assert.equal(s.daily.event.id, e.id);
+  G.Sim.init(s); G.Home.reset();
+  G.Actor.place(G.player, G.map.spots.home.x, G.map.spots.home.y);
+  let at = -1, t0 = 0;
+  for (let t = 0; t < 300; t += 1 / 30) {
+    const v = s.daily.event, step = steps(e)[v.step];
+    if (v.st === 'done' || v.st === 'late') { if (at >= 0) legs.push(t - t0); break; }
+    if (v.st === 'on') { if (v.step !== at) { if (at >= 0) legs.push(t - t0); at = v.step; t0 = t; } if (step) stride(chore(s, step, t)); else { const g = G.Days.guide(s); stride(g && !g.hush ? g : null); } }
+    G.Sim.update(1 / 30);
+  }
+  G.Sim.steer(0, 0);
+  return { s, st: s.daily.event.st, legs };
+}
+
+test('每件都做得成，跑腿不费工夫：新村子、盖满的村子，机器人照平常的脚程各走一遍', () => {
+  for (const e of E.concat(J)) for (const max of [false, true]) {
+    const at = `${e.id}（${max ? '盖满了' : '新村子'}）`, { st, legs } = play(e, { max }), all = legs.reduce((a, b) => a + b, 0);
+    if (process.env.LEGS) console.error(at, st, legs.map((n) => n.toFixed(0)).join(' + '), '=', all.toFixed(0), '秒');
+    assert.equal(st, 'done', at + ' 没做成');
+    assert.ok(all < 130, `${at} 用了 ${all.toFixed(0)} 秒`);
+  }
+});

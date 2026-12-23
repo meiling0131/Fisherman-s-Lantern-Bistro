@@ -1271,9 +1271,9 @@
       when: (s) => s.days.pick.lamb != null,
       talk: [
         recall('lamb', [['秦羊倌', '咩——冬至跑了。'], ['阿渔', '冬至不是早过了吗？']], [['秦羊倌', '咩——饺子跑了。'], ['阿渔', '哪一锅的饺子？']]),
-        ['秦羊倌', '我说羊。'],
+        ['秦羊倌', '我说羊。它还拐走了两只。'],
       ],
-      task: () => ({ kind: 'gather', prop: 'lamb', mode: 'run', goal: 1, spots: 'village', tip: '它跑一阵就累，趁它喘气的时候上前', verb: '逮住' }),
+      task: () => ({ kind: 'gather', prop: 'lamb', mode: 'run', goal: 3, spots: ['road', 'garden'], tip: '羊跑一阵就累，趁它喘气的时候上前', verb: '逮住' }),
       done: [['', '它长大了不少，一只胳膊已经夹不住了。'], ['秦羊倌', '它知道回家的路。就是想叫你追。']],
       late: [['秦羊倌', '自己回来了。'], ['', '嘴里还叼着半棵你家的菜。']],
       gift: (s) => ({ coins: pay(s, 0.7), lot: 1 }),
