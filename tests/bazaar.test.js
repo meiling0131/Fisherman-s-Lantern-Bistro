@@ -100,7 +100,8 @@ test('大集每级让店里多来几分客人；观海轮让晚上更热闹', ()
   s.dishes = { grilled_fish: 20, clam_soup: 20 };
   const rate = G.Restaurant.arrivalRate(s, 19);
   s.buildings.bazaar = 0;
-  assert.ok(Math.abs(rate / G.Restaurant.arrivalRate(s, 19) - night) < 1e-9, '客流真的用上了');
+  const more = rate / G.Restaurant.arrivalRate(s, 19);
+  assert.ok(more > 1.03 && more <= night + 1e-9, `客流真的用上了：多来 ${more.toFixed(2)} 倍`);      // 长年的加成越涨越慢，见 G.Crowd.pull
 });
 
 test('逢三赶集：第 3、6、9 天，明天是不是赶集也问得出来', () => {

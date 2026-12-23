@@ -121,6 +121,15 @@
   /** 今天这个钟点，每个游戏小时来几位（口碑、菜色、过节那些另外乘）。 */
   C.rate = (s, clock) => C.base(G.Year.season(s), clock) * C.of(s).k[half(clock)];
 
+  const EASY = 1.5, STEEP = 0.2;
+  /**
+   * 长年攒下的招客本事（名气、口碑、菜色、码头……）乘起来是 k 倍，真正多来几倍：EASY 倍以内照实算（头几天不受影响），往后越涨越慢。
+   * 店里就那么多桌，全照实算就天天挤满，看不出哪天人多、哪天人少。
+   */
+  C.pull = (k) => (k <= EASY ? k : EASY * Math.pow(k / EASY, STEEP));
+  /** 眼下这一市，今天的事让人多来几倍：由头、过节、鱼宴。渔火招来的人也照它。 */
+  C.now = (s) => { const q = C.of(s); return q.k[half(s.clock)] * q.more; };
+
   let plain = 0;
   /** 那天一整天来多少人，是寻常秋日的几倍：由头、季节、过节、鱼宴、早开晚收都算上。 */
   C.size = (s, day) => {

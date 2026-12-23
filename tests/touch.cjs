@@ -649,7 +649,7 @@ async function peek({ p }) {
 async function whatsNew({ p }) {
   const old = await p.evaluate(() => {
     const s = G.newState();
-    Object.assign(s, { day: 9, clock: 15, coins: 50000, draws: 99, daily: G.newDaily(9) });
+    Object.assign(s, { day: 10, clock: 15, coins: 50000, draws: 99, daily: G.newDaily(10) });      // 不挑鱼宴那天：告示自己会弹
     s.tale.from = 1; s.quest.index = 27; s.buildings.restaurant = 4;
     delete s.news;
     return JSON.stringify(s);

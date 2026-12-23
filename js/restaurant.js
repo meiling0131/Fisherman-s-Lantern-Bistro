@@ -73,8 +73,8 @@
     let base = G.Crowd.rate(s, clock);
     if (G.card(s) === 'night' && clock >= 17) base *= 1.7;
     if (G.Feast.phase(s) === 'day') base *= G.Feast.CROWD;
-    base *= G.Year.crowd(s) * G.Fest.crowd(s) * G.Flavor.crowd(s) * G.Bazaar.crowd(s, clock);
-    return base * R.appeal(s) * G.Tale.crowd(s, clock) * (s.daily.weather === '晴天' ? 1.2 : 1) * G.fame(s) * (0.5 + s.rep / 100) * G.BUILDINGS.pier.crowd[s.buildings.pier];
+    base *= G.Year.crowd(s) * G.Fest.crowd(s) * (s.daily.weather === '晴天' ? 1.2 : 1);      // 今天的事，多几成就是几成
+    return base * G.Crowd.pull(R.appeal(s) * G.fame(s) * (0.5 + s.rep / 100) * G.BUILDINGS.pier.crowd[s.buildings.pier] * G.Flavor.crowd(s) * G.Bazaar.crowd(s, clock) * G.Tale.crowd(s, clock));
   };
 
   /** 菜单招客：点得到的菜每多一种，客人多一成，最多五成；点得到招牌菜再多些。一样都点不到就没人来。 */
@@ -437,7 +437,7 @@
     if (G.Glow.active()) {
       nextGlow -= dt;
       if (nextGlow > 0 || !G.Orders.room(s)) return;
-      nextGlow = GLOW_EVERY;
+      nextGlow = GLOW_EVERY / G.Crowd.now(s);
       R.spawn('traveler', { from: G.pick(map.spots.near), easy: true });
       return;
     }

@@ -1,12 +1,12 @@
 'use strict';
 // 出海：从船坞点出去、推摇杆、送菜、返航。由 tests/touch.cjs 带着跑：node tests/touch.cjs 出海
 module.exports = ({ assert, skip, forward, settle, onScreen }) => {
-  /** 停在船坞边上，傍晚六点，店关着；听过 n 盏灯的故事，出餐台上有几样菜。 */
+  /** 停在船坞边上，傍晚六点，今天店歇着；听过 n 盏灯的故事，出餐台上有几样菜。 */
   async function dock(p, n, lv) {
     await p.evaluate(([n, lv]) => {
       const s = G.state;
       Object.assign(s, { coins: 60000, wood: 400, stone: 400, day: 12, clock: 18, open: false }); s.quest.index = 99; s.flags.told = 99; s.tale.from = 1; s.stats.served = 300;
-      Object.assign(s.buildings, { restaurant: 5, stove: 5, storage: 3, pier: 2, dock: lv }); s.daily = G.newDaily(12);
+      Object.assign(s.buildings, { restaurant: 5, stove: 5, storage: 3, pier: 2, dock: lv }); s.daily = G.newDaily(12); s.daily.fired.lunchShut = s.daily.fired.dinnerShut = 1;      // 今天两市她都自己收了牌
       for (const q of G.Side.ARCS.find((a) => a.id === 'sea').steps) { s.side.seen[q.id] = 200; if (q.id === (n ? 'light' + n : 'sea2')) break; }
       s.side.open.sea = 30; s.sea.trips = 2;
       for (const id of ['spicy_crab', 'steamed_bass', 'grilled_fish']) s.dishes[id] = 4;
