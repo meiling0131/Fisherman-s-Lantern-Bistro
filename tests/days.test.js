@@ -5,7 +5,11 @@ const { G, fresh, record } = require('./helpers.js');
 
 const D = G.Days, L = G.DayLore, TILE = G.TILE;
 const BOOK = { events: L.EVENTS, jobs: L.JOBS, cast: L.CAST };      // 真的剧本先收起来，测完放回去
-const CAST = { doubao: { name: '豆包', look: { skin: 1, hair: 0, style: 'twin' }, small: true }, sanniang: { name: '柳三娘', look: { skin: 0, hair: 1, style: 'bun' } } };
+const CAST = {
+  doubao: { name: '豆包', look: { skin: 1, hair: 0, style: 'twin' }, small: true }, erniu: { name: '二妞', look: { skin: 1, hair: 1, style: 'twin' }, small: true },
+  sanniang: { name: '柳三娘', look: { skin: 0, hair: 1, style: 'bun' } }, ajin: { name: '阿锦', look: { skin: 0, hair: 1, style: 'long' } }, qin: { name: '秦羊倌', look: { skin: 2, hair: 1, style: 'short' } },
+  azhou: { name: '阿舟' }, ayu: { name: '阿渔' },
+};
 
 /** 一件假的新鲜事；o 盖过默认的。 */
 const make = (o) => Object.assign({
@@ -137,9 +141,11 @@ test('横幅：每个阶段都问得出来，写着标题、几比几、还剩�
   assert.match(c.tip, /找到 3 个柿子/);
   assert.match(c.left, /小时/);
   ev(s).step = 1;
-  assert.ok(D.card(s), '做够了、还没来说话的那一会儿也问得出来');
+  assert.equal(D.card(s).st, 'tell', '做够了、还没来说话的那一会儿也问得出来');
   s.clock = 11.2;
-  assert.equal(D.card(s), null, '过了钟点就收起来');
+  assert.equal(D.card(s).st, 'tell', '做成了的，过了钟点也还欠着一段话');
+  ev(s).step = 0;
+  assert.equal(D.card(s), null, '没做成的，过了钟点就收起来');
 });
 
 // ---------- 话 ----------
@@ -573,6 +579,15 @@ test('wear、place：换好、摆够就成；手头没有合适的不为难人',
   go(0.2); assert.equal(ev(s).step, 1);
 });
 
+test('place：是再添几件，原先摆着的不算；手里都摆完了就不为难人', () => {
+  let s = began({ kind: 'place', n: 1 }, {}, { with: (q) => { q.home.own.old_kite = 2; q.home.put.push({ id: 'old_kite', x: 1, y: 1 }); } });
+  go(0.5); assert.equal(ev(s).step, 0);
+  s.home.put.push({ id: 'old_kite', x: 3, y: 1 });
+  go(0.2); assert.equal(ev(s).step, 1);
+  s = began({ kind: 'place', n: 1 }, {}, { with: (q) => { q.home.own.old_kite = 1; q.home.put.push({ id: 'old_kite', x: 1, y: 1 }); } });
+  go(0.5); assert.equal(ev(s).step, 1);
+});
+
 test('steps：一步一步来，每步前头的话人过来说；读档停在第几步就从第几步接着', () => {
   const said = heard();
   const event = { task: { kind: 'steps', list: [gather('still', { goal: 2 }), Object.assign(gather('sweep', { prop: 'snow', goal: 2, spots: 'road' }), { say: [['豆包', '还有雪呢']] })] }, until: 23 };
@@ -589,6 +604,147 @@ test('steps：一步一步来，每步前头的话人过来说；读档停在第
   const t = pilot(() => back.daily.event.step === 2, () => closest(live()), 60);
   assert.ok(t < 40);
   assert.ok(until(() => back.daily.event.st === 'done', 8));
+});
+
+// ---------- 谁来说、谁在那儿 ----------
+
+const stepped = (a, b, event) => { const said = heard(), s = world([make(Object.assign({ until: 23, task: { kind: 'steps', list: [a, b] } }, event))], { show: D.show }); assert.ok(until(() => ev(s).st === 'on', 5)); return { s, said }; };
+const sweep1 = (o) => gather('sweep', Object.assign({ prop: 'snow', goal: 1, spots: [[44, 22]] }, o));
+
+test('每步前头的话：来叫她的人先开口，他就跑过来说；别人开口、旁白，当场就说', () => {
+  let { s, said } = stepped(gather('still', { goal: 1, spots: [[45, 22]] }), sweep1({ say: [['', '远处叮当一声'], ['豆包', '还有呢']] }));
+  visit(); go(0.7);
+  assert.equal(said.includes('还有呢'), false, '离得远，得跑过来');
+  assert.ok(until(() => said.includes('还有呢'), 6));
+  assert.ok(gap(D.folk.a) < 40, '人到跟前了');
+  for (const say of [[['', '树上绕着一截线']], [['阿锦', '……在这儿'], ['豆包', '找着了']]]) {
+    ({ s, said } = stepped(gather('still', { goal: 1, spots: [[45, 22]] }), sweep1({ say })));
+    visit();
+    assert.ok(until(() => said.includes(say[0][1]), 0.8), '当场就说');
+    assert.ok(gap(D.folk.a) > 60, '他还在原地');
+    assert.equal(ev(s).step, 1);
+  }
+});
+
+test('一起来的人跟着他走；找到的孩子就是接下来开口的那一位，读档回来还跟在身后', () => {
+  const kid = (o) => gather('hide', Object.assign({ prop: 'kid', goal: 1, hint: '咕噜噜', spots: 'home' }, o));
+  const { s } = stepped(kid(), kid({ spots: 'garden', say: [['', '草里钻出来一个'], ['豆包', '你怎么找着我的'], ['阿渔', '你肚子喊我了']] }), { who: 'erniu', with: ['sanniang'], done: [['阿锦', '在这儿']] });
+  assert.equal(D.folk.mates[0].name, '柳三娘');
+  const a = live()[0]; put(a.x, a.y); go(0.1);
+  const tail = () => D.props.filter((q) => q.st === 'tail').map((q) => q.who && q.who.name);
+  assert.deepEqual(tail(), ['豆包']);
+  assert.ok(until(() => live().length === 1 && !D.folk.st.includes('come'), 6));
+  go(1);
+  G.Actor.place(G.player, 45, 22); go(9);
+  assert.ok(gap(D.folk.a) < 90, '孩子跟着跑');
+  assert.ok(gap(D.folk.mates[0].a, D.folk.a) < 60, '一起来的也跟上了');
+  const b = live()[0]; put(b.x, b.y); go(0.1);
+  assert.deepEqual(tail(), ['豆包', '阿锦']);
+  G.Sim.init(G.deserialize(JSON.stringify(G.Sim.snapshot()))); G.Home.reset();
+  assert.deepEqual(tail(), ['豆包', '阿锦']);
+  const own = began(kid({ goal: 2, who: ['sanniang', 'ajin'] })), c = live().sort((x, y) => x.i - y.i)[1];
+  put(c.x, c.y); go(0.1);
+  assert.deepEqual(tail(), ['阿锦'], '写了 who 的照写的');
+  assert.equal(ev(own).n, 1);
+});
+
+test('捎话：要找的人就坐在桌边等着；要找的是来叫她的那位，他自己回座位上去', () => {
+  const note = (x, o) => gather('sweep', Object.assign({ prop: 'note', goal: 1, spots: [[x, 23]], verb: '捎话' }, o));
+  const { s } = stepped(note(29), note(19, { say: [['阿锦', '……羊想去？']] }), { who: 'qin', post: 'shop', done: [['秦羊倌', '认得！']] });
+  const ajin = D.folk.mates.find((m) => m.name === '阿锦');
+  assert.ok(ajin && Math.abs(cellOf(ajin.a).x - 29) <= 1 && ajin.seat, '一开始就坐在东头');
+  assert.ok(until(() => cellOf(D.folk.a).x === D.folk.seat.x && !D.folk.a.moving, 12), '他回西头坐着');
+  assert.equal(D.folk.seat.x, 19);
+  assert.match(D.guide(s).label, /捎话/);
+  const a = live()[0]; put(a.x + 10, a.y); assert.ok(until(() => ev(s).step === 1, 3));
+  go(2);
+  assert.ok(ajin.a.x > 27 * TILE, '说完话还坐着');
+});
+
+test('bring：料当场给到手里，读档不会再给一遍；没写的，买得到的料缺了就捎一锅的来，鱼得自己抓', () => {
+  const { s } = stepped({ kind: 'cook', goal: 1, bring: { rice: 2, nosuch: 3 } }, sweep1());
+  assert.equal(s.inv.rice, 2);
+  G.Sim.init(G.deserialize(JSON.stringify(G.Sim.snapshot())));
+  assert.equal(G.state.inv.rice, 2);
+  const log = [], b = world([make({ until: 23, task: { kind: 'cook', hint: 'rice', goal: 2 } })]);
+  G.bus.on('day:bring', (e) => log.push(e));
+  assert.ok(until(() => ev(b).st === 'on', 5));
+  const id = G.DISH_ORDER.find((q) => G.Cooking.unlocked(b, q) && G.Orders.match('rice', q));
+  if (id) {
+    assert.ok(log[0].items.some((q) => q.id === 'rice') && log[0].items.every((q) => G.ITEMS[q.id].kind !== 'fish'), JSON.stringify(log[0]));
+    assert.ok(b.inv.rice >= 2);
+  }
+});
+
+test('要招呼客人的那步，话还没轮上说，客人也照数', () => {
+  const { s } = stepped(sweep1(), { kind: 'serve', goal: 2, meal: 'lunch', say: [['豆包', '来客人啦']] });
+  s.clock = 11.4;
+  G.Restaurant.setOpen(s, true); G.Restaurant.spawn('traveler', {});
+  ev(s).step = 1; ev(s).n = 0; D.init(s);
+  serve(s);
+  assert.equal(ev(s).n, 1);
+});
+
+test('几步连着做的：横幅说得出第几步；箭头后头写的是去做什么', () => {
+  const { s } = stepped(gather('wind', { prop: 'cloth', goal: 1, spots: 'road', verb: '抓住' }), sweep1({ verb: '剪灯芯' }));
+  assert.deepEqual([D.card(s).step, D.card(s).of], [1, 2]);
+  assert.equal(D.guide(s).label, '收布', '「去抓住」念不通');
+  visit(); go(0.2);
+  assert.deepEqual([D.card(s).step, D.card(s).of], [2, 2]);
+  assert.equal(D.guide(s).label, '剪灯芯');
+});
+
+test('歇着的时候有人来找：叫醒她；在屋里就敲门，只敲一回', () => {
+  const woke = [], S = G.Sim, was = S.wake;
+  try {
+    S.wake = (why, say) => { woke.push([why, say]); S.resting = null; };
+    let s = world([make({ at: 6.2, until: 23 })]);
+    S.resting = {}; for (let i = 0; i < 400 && ev(s).st !== 'on'; i++) D.update(1 / 30, s, true), s.clock += 1 / 990;
+    assert.equal(woke.length, 1); assert.match(woke[0][1], /豆包/);
+    woke.length = 0;
+    s = world([make({ at: 6.2, until: 23 })], { out: false });
+    G.Home.inside = true; s.clock = 6.3; S.resting = {};
+    for (let i = 0; i < 30; i++) D.update(1 / 30, s, false);
+    assert.equal(woke.length, 1); assert.match(woke[0][1], /敲门/);
+    S.resting = {}; for (let i = 0; i < 30; i++) D.update(1 / 30, s, false);
+    assert.equal(woke.length, 1);
+  } finally { S.wake = was; S.resting = null; G.Home.inside = false; }
+});
+
+test('招呼客人的那件，过了钟点店里还有客人，横幅不急着收', () => {
+  const s = began({ kind: 'serve', goal: 9, meal: 'lunch' }, { until: 14 });
+  G.Restaurant.setOpen(s, true); G.Restaurant.spawn('traveler', {});
+  s.clock = 14.05;
+  assert.ok(D.card(s));
+  G.Restaurant.clear(s); G.Restaurant.init(G.map, s); G.Restaurant.setOpen(s, false);
+  assert.equal(D.card(s), null);
+});
+
+test('长桌：头一步做完桌子就拼起来；都做完了，人到齐了等她入席，走到桌边才开席；散了席人还坐着', () => {
+  const said = heard();
+  const s = world([make({ who: 'erniu', with: ['sanniang'], until: 23, table: { at: [19, 25], w: 12 }, task: { kind: 'steps', list: [sweep1({ prop: 'table' }), sweep1({ spots: [[40, 22]] })] }, done: [['阿锦', '都坐。']] })], { show: D.show });
+  assert.ok(until(() => ev(s).st === 'on', 5));
+  assert.equal(D.feast(s), null);
+  visit(); assert.ok(until(() => ev(s).step === 1, 3));
+  assert.deepEqual([D.feast(s).x, D.feast(s).y, D.feast(s).w], [19, 25, 12]);
+  assert.equal(D.feast(s).who.length, 0, '人还没来');
+  visit((q) => q.st === 'lie'); assert.ok(until(() => ev(s).step === 2, 3));
+  go(4);
+  assert.equal(said.includes('都坐。'), false, '等她过来');
+  const who = D.feast(s).who.map((c) => c.name);
+  assert.ok(who.includes('二妞') && who.includes('柳三娘') && who.includes('阿锦') && !who.includes('阿渔'));
+  assert.equal(who.includes('阿舟'), false, '他还没回来');
+  assert.equal(D.folk, null, '都在桌边，外头不再站着一个');
+  assert.match(D.card(s).text, /长桌/);
+  const g = D.guide(s);
+  assert.ok(g && g.x > 19 * TILE && g.x < 31 * TILE);
+  put(g.x, g.y);
+  assert.ok(until(() => ev(s).st === 'done', 3));
+  assert.equal(said.at(-1), '都坐。');
+  go(3);
+  assert.ok(D.feast(s).who.length, '散了席还坐着');
+  s.tale.home = 24;
+  assert.ok(D.feast(s).who.some((c) => c.name === '阿舟'));
 });
 
 // ---------- 开店的时候收起来 ----------

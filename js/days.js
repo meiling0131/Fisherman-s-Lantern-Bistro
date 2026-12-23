@@ -1,12 +1,17 @@
 // 新鲜事的规则：今天是哪一件、做到哪一步、地图上摆着什么。话都写在 daylore.js。不依赖 DOM。
 // state.days = { seen: { 哪件 -> 1 做成了 | 2 没赶上 }, pick: { 选过的话 -> 0 | 1 }, bag: [委托的洗牌袋] }
 // state.daily.event = { id, st: '' | 'on' | 'done' | 'late', n 做了几个, step 第几步, foe 对头做了几个,
-//   grade 成色：1 成了 | 2 漂亮（比赛赢了、趁热送到、小游戏玩得好）, alt 用的是备用那一套, offer 今早摆出来的两张委托, hold 手上端着的菜 }
+//   grade 成色：1 成了 | 2 漂亮（比赛赢了、趁热送到、小游戏玩得好）, alt 用的是备用那一套, offer 今早摆出来的两张委托, hold 手上端着的菜,
+//   base 添家具那件：动手的时候屋里已经有几件 }
 // 剧本的样子见设计文档「六包」。那张表以外另认这几样，不写也行：
-//   with: ['erniu']        一起站着的人
-//   lose: […]              比赛输了说的话；不写就说 done
-//   task.tip               一句话说怎么做；不写用现成的
-//   task.verb              动作键上写什么
+//   with: ['erniu']           一起来的人，跟着他走
+//   lose: […]                 比赛输了说的话；不写就说 done
+//   table: { at: [x, y], w }  头一步做完，桌子在这儿拼成一条（几格长）；都做完了，全村坐过来等她入席，走到桌边才说 done
+//   task.tip                  一句话说怎么做；不写用现成的
+//   task.verb                 动作键上写什么
+//   task.bring                { 料: 几份 }，这一步开头当场给到手里；掌勺的不写，缺了买得到的料就捎一锅的来
+//   task.who                  人物表里的键（可以几个）：送菜是谁在等；找孩子、捎话是找着谁、谁坐在那儿。
+//                             只找一个人又没写的，就是接下来那段话里头一个开口的
 //   写成函数的话里看得到 s.daily.event 的 grade（2 是漂亮、赢了）、n、foe
 (function (G) {
   'use strict';
@@ -24,7 +29,7 @@
   const ev = (s) => s.daily.event;
 
   let run = null;                      // 正做着的这一步，运行时的：{ t 任务, k 它的种类, rnd, say 还有话没说 }
-  let talking = false, calm = 0, turn = 0;
+  let talking = false, calm = 0, turn = 0, knocked = '';
 
   // ---------- 今天是哪一件 ----------
 
@@ -101,7 +106,7 @@
   /** 说完开头，正式开始。 */
   function start(s, e) {
     if (D.folk) D.folk.bang = false;
-    Object.assign(ev(s), { st: 'on', alt: e === find(e.id) ? 0 : 1, n: 0, step: 0, foe: 0, grade: 0 });
+    Object.assign(ev(s), { st: 'on', alt: e === find(e.id) ? 0 : 1, n: 0, step: 0, foe: 0, grade: 0, base: 0 });
     G.bus.emit('day:go', { id: e.id, title: e.title });
     setup(s, true);
     if (run) { run.say = false; begin(); }         // 头一步的话跟着开头一起说过了
@@ -110,8 +115,29 @@
   function setup(s, fresh) {
     const e = D.today(s), t = e && task(s, e), v = ev(s);
     D.props = D.props.filter((p) => !live(p));
-    run = t ? { t, k: KINDS[t.kind], rnd: dice(s.day * 8 + v.step, 5), say: !!t.say && !v.n, rest: false } : null;
-    if (run && run.k.setup) run.k.setup(s, t, fresh);
+    run = t ? { t, k: KINDS[t.kind], rnd: dice(s.day * 8 + v.step, 5), say: !!t.say && !v.n, come: !!t.say && speaker(s, t.say) === e.who, rest: false } : null;
+    if (e && !fresh) follow(s, e);
+    if (!run) return;
+    if (fresh) supply(s, t, e);
+    if (run.k.setup) run.k.setup(s, t, fresh);
+  }
+  /** 灶上要用的料：写了 bring 的照着给。没写的，缺了买得到的那几样，来叫她的人就捎一锅的来；鱼还得自己抓。 */
+  function supply(s, t, e) {
+    let give = t.bring;
+    if (!give && t.kind === 'cook') {
+      const want = menu(s, t).map((id) => {
+        const needs = G.RECIPES[id].needs, out = { fish: 0, n: 0, side: {} };
+        for (const it of Object.keys(needs)) {
+          const lack = needs[it] * t.goal - (s.inv[it] || 0);
+          if (lack > 0 && G.ITEMS[it].kind === 'fish') out.fish += lack; else if (lack > 0) { out.n += lack; out.side[it] = lack; }
+        }
+        return out;
+      });
+      give = want.sort((a, b) => a.fish - b.fish || a.n - b.n)[0].side;
+    }
+    const items = Object.keys(give || {}).filter((id) => G.ITEMS[id]).map((id) => ({ id, n: give[id] }));
+    for (const q of items) G.addItem(s, q.id, q.n, true);
+    if (items.length) G.bus.emit('day:bring', { id: e.id, who: cast(e.who).name, items });
   }
   /** 这一步做成了。 */
   function finish(s, grade) {
@@ -119,7 +145,7 @@
     v.grade = Math.max(v.grade, grade || 1);
     v.step++;
     clear();
-    if (over(s, e)) run = null; else { v.n = v.foe = 0; setup(s, true); }
+    if (over(s, e)) { run = null; if (e.table) D.folk = null; } else { v.n = v.foe = 0; setup(s, true); }
     G.bus.emit('day:step', { id: e.id, step: v.step, of: steps(e).length, grade: grade || 1 });
     if (run && !run.say) begin();
   }
@@ -209,6 +235,21 @@
       choose(i) { pick[last] = i; },
     };
   };
+  const keyOf = (name) => Object.keys(G.DayLore.CAST).find((k) => G.DayLore.CAST[k].name === name) || '';
+  /** 这段话里头一个开口的，人物表里的键；不算阿渔，只有旁白是空串。 */
+  function speaker(s, lines) {
+    const c = D.script(s, lines);
+    for (let l; (l = c.next());) if (l.who && l.who !== G.Story.HER) return keyOf(l.who);
+    return '';
+  }
+  /** 第 i 步要找的是谁（键）：写了 who 的照写的；只找一个人又没写，就是接下来开口的那一位。 */
+  function whose(s, e, i) {
+    const t = steps(e)[i], next = steps(e)[i + 1];
+    if (t.kind !== 'gather') return [];
+    if (t.who) return [].concat(t.who);
+    const who = t.goal === 1 && (t.prop === 'kid' || t.prop === 'note') ? speaker(s, next ? next.say : e.done) : '';
+    return who ? [who] : [];
+  }
   /** 说一段，说完做 then。没有界面就当说完了，二选一选头一个。 */
   function speak(s, lines, then, opts) {
     const my = ++turn, done = () => { if (my !== turn) return; talking = false; calm = 0; then(); };
@@ -231,9 +272,39 @@
   };
   const place = (post) => { const [x, y] = typeof post === 'string' ? (POSTS[post] || POSTS.home)(G.map) : post || POSTS.home(G.map); return G.Map.nearestWalkable(G.map, x, y, 6) || G.map.spots.home; };
   const cast = (key) => { const c = G.DayLore.CAST[key]; return { key, name: c ? c.name : key, look: c ? c.look : null, small: !!(c && c.small) }; };
+  const join = (key, t) => Object.assign(cast(key), { a: G.Actor.create('day', center(t.x), center(t.y)), re: 0, seat: null });
   function stand(e) {
-    const at = place(e.post), mate = (key, i) => { const t = G.Map.nearestWalkable(G.map, at.x + 1 + i, at.y, 3) || at; return Object.assign(cast(key), { a: G.Actor.create('day', center(t.x), center(t.y)) }); };
-    D.folk = Object.assign(cast(e.who), { a: G.Actor.create('day', center(at.x), center(at.y)), at, st: 'idle', t: 0, re: 0, fade: 1, bang: !ev(G.state).st, mates: (e.with || []).map(mate) });
+    const s = G.state, at = place(e.post), mate = (i) => G.Map.nearestWalkable(G.map, at.x + 1 + i, at.y, 3) || at;
+    D.folk = Object.assign(join(e.who, at), { at, st: 'idle', t: 0, fade: 1, bang: !ev(s).st, mates: (e.with || []).map((key, i) => join(key, mate(i))) });
+    // 有几步是去找人说话的：那几位一直坐在那儿
+    steps(e).forEach((t, i) => {
+      const spot = t.kind === 'gather' && !kindOf(t)[3] && fixed(t.spots), c = spot && beside(spot[0][0], spot[0][1]);
+      if (c) for (const key of whose(s, e, i)) sit(key, c);
+    });
+  }
+  function sit(key, c) {
+    const f = D.folk;
+    let q = key === f.key ? f : f.mates.find((m) => m.key === key);
+    if (!q) f.mates.push((q = join(key, c)));
+    if (!q.seat) { q.seat = c; G.Actor.place(q.a, c.x, c.y); }
+  }
+  /** 让 q 往那一格走；没地方去就站着。 */
+  function stroll(q, to, speed, dt) {
+    if ((q.re -= dt) <= 0 && to) {
+      const c = G.Map.nearestWalkable(G.map, to.x, to.y, 3);
+      q.re = 0.6;
+      if (c && G.dist(center(c.x), center(c.y), q.a.x, q.a.y) > 12) { q.a.speed = speed; G.Actor.goTo(q.a, G.map, c.x, c.y); }
+    }
+    G.Actor.update(q.a, G.map, dt);
+  }
+  /** 一起来的跟着他走，落下太远就从近处冒出来；有座位的坐着不动。 */
+  function herd(dt, speed) {
+    const f = D.folk, h = G.Actor.tileOf(f.a);
+    f.mates.forEach((m, i) => {
+      const d = G.dist(m.a.x, m.a.y, f.a.x, f.a.y), to = { x: h.x + (i % 2 ? -1 : 1) * (1 + (i >> 1)), y: h.y };
+      if (!m.seat && d > 14 * TILE) { const c = G.Map.nearestWalkable(G.map, to.x, to.y, 3) || h; G.Actor.place(m.a, c.x, c.y); }
+      stroll(m, m.seat || (d > 34 + i * 8 ? to : null), speed, dt);
+    });
   }
   /** 让他过来说话：到了跟前（或者跑得够久了）返回 true。 */
   function fetch(dt) {
@@ -250,6 +321,7 @@
       G.Actor.goTo(a, G.map, to.x, to.y);
     }
     G.Actor.update(a, G.map, dt);
+    herd(dt, RUN);
     return false;
   }
 
@@ -326,6 +398,8 @@
   };
   const kindOf = (t) => D.PROPS[t.prop] || [G.ITEMS[t.prop] ? G.ITEMS[t.prop].name : '东西', '捡起来', '样'];
   const verbOf = (t) => t.verb || kindOf(t)[1];
+  /** 箭头后头写的「去……」：动作键上光写个「抓住」的，念不通，换成全的。 */
+  const aim = (t) => (t.verb && !/[住走了]$/.test(t.verb) ? t.verb : kindOf(t)[1]);
   /** 「 3 只羊」「 6 个柿子」，前头空一格好接在字后面。 */
   const many = (t) => ` ${t.goal} ${kindOf(t)[2]}${kindOf(t)[0]}`;
   const live = (p) => p.st !== 'got' && p.st !== 'out' && p.st !== 'tail';
@@ -363,7 +437,7 @@
     still: {
       setup(s, t) { lay(t, t.goal - ev(s).n + 2); },
       update(dt, s) { grab(s, all()); },
-      guide: (s, t) => { const it = nearest(all()); return it && { x: it.x, y: it.y, label: verbOf(t) }; },
+      guide: (s, t) => { const it = nearest(all()); return it && { x: it.x, y: it.y, label: aim(t) }; },
       tip: (t) => `找到${many(t)}，走近就拿到。`,
     },
 
@@ -404,7 +478,7 @@
         for (let i = 0; i < 3; i++) shed(t);
         G.bus.emit('day:shake', { x: center(run.tree.x), y: center(run.tree.y) });
       },
-      guide: (s, t) => { const it = nearest(all('lie')), c = crown(); return far(c) > 6 * TILE || !it ? (far(c) > 5 * TILE ? { x: c.x, y: c.y, label: '树底下' } : HUSH) : { x: it.x, y: it.y, label: verbOf(t) }; },
+      guide: (s, t) => { const it = nearest(all('lie')), c = crown(); return far(c) > 6 * TILE || !it ? (far(c) > 5 * TILE ? { x: c.x, y: c.y, label: '树底下' } : HUSH) : { x: it.x, y: it.y, label: aim(t) }; },
       tip: (t) => `攒够${many(t)}。看准地上的影子，站到底下接住，一个顶两个；树底下还能摇一摇。`,
     },
 
@@ -429,13 +503,13 @@
         }
         grab(s, list);
       },
-      guide: (s, t) => { const it = nearest(all()); return it && { x: it.x, y: it.y, label: verbOf(t) }; },
+      guide: (s, t) => { const it = nearest(all()); return it && { x: it.x, y: it.y, label: aim(t) }; },
       tip: (t) => `追回${many(t)}。风一阵一阵的，等它停了再下手，或者跑到前头去截。`,
     },
 
     /** 会躲人的：跑一阵就累，逼到角上就抓到了。 */
     run: {
-      setup(s, t) { for (const it of lay(t, t.goal - ev(s).n, { legs: LEGS, tired: 0, k: 0, re: 0, a: null })) { it.hx = it.x; it.hy = it.y; } follow(s, t); },
+      setup(s, t) { for (const it of lay(t, t.goal - ev(s).n, { legs: LEGS, tired: 0, k: 0, re: 0, a: null })) { it.hx = it.x; it.hy = it.y; } },
       update(dt, s, t) {
         for (const it of all()) {
           it.go = false;
@@ -454,7 +528,7 @@
         }
         grab(s, all(), NEAR + 2);
       },
-      guide: (s, t) => { const it = nearest(all()); return it && { x: it.x, y: it.y, label: verbOf(t) }; },
+      guide: (s, t) => { const it = nearest(all()); return it && { x: it.x, y: it.y, label: aim(t) }; },
       tip: (t) => `把${many(t)}找回来。走近了会躲，跑一阵就累，趁它喘气的时候上前。`,
     },
 
@@ -464,7 +538,6 @@
         const nook = (c) => [[0, 1], [1, 0], [-1, 0], [0, -1]].some(([dx, dy]) => !G.Map.walkable(G.map, c.x + dx, c.y + dy));      // 贴着树、石头、墙根
         for (const it of lay(t, t.goal - ev(s).n, { st: 'hid' }, nook)) it.off = run.rnd() * 6.283;
         run.next = 0.8;
-        follow(s, t);
       },
       update(dt, s, t) {
         const it = nearest(all('hid'));
@@ -496,7 +569,7 @@
         grab(s, all());
       },
       tap: (s, t, it) => count(s, 1, it, 'tap'),
-      guide: (s, t) => toward(run.cells, verbOf(t)),
+      guide: (s, t) => toward(run.cells, aim(t)),
       tip: (t) => `赶走${many(t)}。冒出来几秒就缩回去，踩过去、用手点都行。`,
     },
 
@@ -509,7 +582,7 @@
         if (it && far(it) <= 22 && !run.rest) { it.hit = Math.max(it.hit, 0.05); scrub(s, it, dt / SWEEP); }
       },
       act: (s, t, it) => { it.hit = 0.25; scrub(s, it, 0.3); },
-      guide: (s, t) => { const it = nearest(all()); return it && { x: it.x, y: it.y, label: verbOf(t) }; },
+      guide: (s, t) => { const it = fixed(t.spots) ? all()[0] : nearest(all()); return it && { x: it.x, y: it.y, label: aim(t) }; },      // 写死的坐标是排好的，一处一处照着来
       tip: (t) => `清掉${many(t)}。站到边上一会儿就好，按动作键更快。`,
     },
 
@@ -529,7 +602,7 @@
         }
         grab(s, all(), NEAR + 2);
       },
-      guide: (s, t) => (s.clock < DARK ? null : toward(run.cells, verbOf(t))),
+      guide: (s, t) => (s.clock < DARK ? null : toward(run.cells, aim(t))),
       tip: (t, s) => (s && s.clock < DARK ? `等天黑了，去捉${many(t)}。` : `捉${many(t)}。站住别动，它自己会飘过来。`),
     },
   };
@@ -557,8 +630,14 @@
     return best;
   }
   function scrub(s, it, k) { it.k += k; if (it.k >= 1) count(s, 1, it); }
-  /** 读档回来：已经找着的，还跟在身后。 */
-  function follow(s, t) { if (kindOf(t)[3]) for (let i = all('tail').length; i < ev(s).n; i++) drop(t, { st: 'tail', x: G.player.x, y: G.player.y, i }); }
+  /** 读档回来：已经找着的（前头几步的也算），还跟在身后。 */
+  function follow(s, e) {
+    steps(e).slice(0, ev(s).step + 1).forEach((t, k) => {
+      if (t.kind !== 'gather' || !kindOf(t)[3]) return;
+      const who = whose(s, e, k).map(cast);
+      for (let i = 0, n = k < ev(s).step ? t.goal : ev(s).n; i < n; i++) drop(t, { st: 'tail', x: G.player.x, y: G.player.y, i, who: who[i % who.length] || null });
+    });
+  }
 
   // ---------- 接待、送菜、抓鱼、掌勺、小游戏 ----------
 
@@ -606,7 +685,12 @@
   const KINDS = {
     gather: {
       away: true,
-      setup(s, t) { run.m = MODES[t.mode] || MODES.still; run.time = 0; run.m.setup(s, t); },
+      setup(s, t) {
+        const who = whose(s, D.today(s), ev(s).step).map(cast);
+        run.m = MODES[t.mode] || MODES.still; run.time = 0;
+        run.m.setup(s, t);
+        if (who.length && kindOf(t)[3]) for (const it of all()) it.who = who[(it.i + ev(s).n) % who.length];
+      },
       update(dt, s, t, e, me) {
         if (!me) return;
         if (t.secs && !run.rest) run.time += dt;
@@ -711,12 +795,13 @@
       guide: () => thing('home', '换身衣裳'),
       tip: () => '回小屋的衣橱，换一身应景的。',
     },
-    /** 在小屋里摆几件家具；手里不够的，有几件算几件。 */
+    /** 在小屋里再添几件家具；手里没剩下的，就从已经摆着的里头算，不为难人。 */
     place: {
       away: true,
-      update(dt, s, t) { const own = Object.values(s.home.own).reduce((a, b) => a + b, 0), v = ev(s); v.n = Math.min(t.n, s.home.put.length); if (v.n >= Math.min(t.n, own)) finish(s); },
+      setup(s, t, fresh) { if (fresh) ev(s).base = Math.min(s.home.put.length, Object.values(s.home.own).reduce((a, b) => a + b, 0) - t.n); },
+      update(dt, s, t) { const v = ev(s); v.n = G.clamp(s.home.put.length - v.base, 0, t.n); if (v.n >= t.n) finish(s); },
       guide: () => thing('home', '回小屋'),
-      tip: (t) => `回小屋，摆上 ${t.n} 件家具。`,
+      tip: (t) => `回小屋，添上 ${t.n} 件家具。`,
     },
   };
   const MEAL = { lunch: '午市', dinner: '晚市' };
@@ -765,40 +850,71 @@
     if (run && run.cells) run.cells = run.cells.filter((c) => open(c.x, c.y));
     if (D.folk && !G.Map.walkable(G.map, tile(D.folk.a.x), tile(D.folk.a.y))) stand(D.today(s));
   }
-  /** 等着说话的人：说完了各回各处；孩子跟着跑。收了尾就走开、淡出去。 */
-  function mind(dt, s, e) {
-    const f = D.folk, a = f.a, over = ev(s).st === 'done' || ev(s).st === 'late';
+  /** 等着说话的人：有座位的回去坐着，接柿子的站到树底下，孩子跟着跑，别的各回各处。收了尾就走开、淡出去。 */
+  function mind(dt, s) {
+    const f = D.folk;
     f.t += dt;
+    if (f.st !== 'bye' && shut(ev(s))) { const g = G.map.spots.start; f.st = 'bye'; f.t = 0; f.a.speed = 44; f.mates.forEach((m) => { m.seat = null; }); G.Actor.goTo(f.a, G.map, g.x, g.y); }
     if (f.st === 'bye') {
       f.fade = Math.max(0, 1 - Math.max(0, f.t - 1.4) / 0.8);
-      if (f.t > 2.2) D.folk = null;
-    } else if (over) { f.st = 'bye'; f.t = 0; a.speed = 44; const g = G.map.spots.start; G.Actor.goTo(a, G.map, g.x, g.y); } else if (f.st === 'idle') {
-      const kid = f.small && run && !run.rest && run.k.away && !run.k.game, to = run && run.tree && f.near !== run.tree ? { x: run.tree.x + 1, y: run.tree.y + 1 } : kid && far(a) > 70 ? G.Actor.tileOf(G.player) : !kid && !run ? null : !kid && f.t > 1.5 && !(run && run.tree) ? f.at : null;
-      if (to && (f.re -= dt) <= 0) { f.re = 0.7; a.speed = kid ? 80 : 50; const c = G.Map.nearestWalkable(G.map, to.x, to.y, 3); if (c && G.dist(center(c.x), center(c.y), a.x, a.y) > 12) G.Actor.goTo(a, G.map, c.x, c.y); }
-      if (kid && far(a) < 40) G.Actor.stop(a);
+      if (f.t > 2.2) { D.folk = null; return; }
+      G.Actor.update(f.a, G.map, dt);
+    } else {
+      const kid = f.small && run && !run.rest && run.k.away, d = far(f.a), tree = run && run.tree;
+      if (kid && !f.seat && !tree && d < 40) G.Actor.stop(f.a);
+      stroll(f, f.seat || (tree ? { x: tree.x + 1, y: tree.y + 1 } : kid ? (d > 70 ? G.Actor.tileOf(G.player) : null) : run && f.t > 1.5 ? f.at : null), kid ? 80 : 50, dt);
     }
-    G.Actor.update(a, G.map, dt);
-    if (!a.moving && far(a) < 60 && f.st !== 'bye') G.Actor.face(a, G.player.x, G.player.y);
+    herd(dt, f.small ? 80 : 50);
+    if (f.st !== 'bye') for (const q of [f].concat(f.mates)) if (!q.a.moving && far(q.a) < 60) G.Actor.face(q.a, G.player.x, G.player.y);
   }
+
+  // ---------- 长桌 ----------
+
+  /** 拼起来的长桌：{ x, y 西头那一格, w 几格长, step 做到第几步, who 坐着的人 }；还没拼起来、没有这回事是 null。 */
+  D.feast = (s) => {
+    const e = D.today(s), C = G.DayLore.CAST;
+    if (!e || !e.table || !ev(s).step) return null;
+    const who = over(s, e) ? Object.keys(C).filter((k) => C[k].name !== G.Story.HER && (C[k].name !== G.Story.HIM || s.tale.home > 0)).map(cast) : [];
+    return { x: e.table.at[0], y: e.table.at[1], w: e.table.w, step: ev(s).step, who };
+  };
+  /** 人到齐了，就等她入席：给她留的座在桌子靠外那边的正中。 */
+  const waiting = (s, e) => !!e.table && ev(s).st === 'on' && over(s, e);
+  const chair = (e) => ({ x: (e.table.at[0] + e.table.w / 2) * TILE, y: center(e.table.at[1] + 1) });
+  const nigh = (e) => { const p = G.player, x0 = e.table.at[0] * TILE; return G.dist(G.clamp(p.x, x0, x0 + e.table.w * TILE), center(e.table.at[1]), p.x, p.y) < 40; };
 
   D.update = (dt, s, me) => {
     const e = D.today(s), v = ev(s);
-    if (me) { if (moved) shuffleOut(s); fade(dt); if (D.folk && !talking && D.folk.st !== 'come') mind(dt, s, e); }
-    if (!e || talking || v.st === 'done' || v.st === 'late') return;
-    if (v.st === 'on' && run && !run.say && run.k.update) { run.rest = folded(s, run.t); run.k.update(dt, s, run.t, e, me); }
+    if (me) { if (moved) shuffleOut(s); fade(dt); if (D.folk && !talking && D.folk.st !== 'come') mind(dt, s); }
+    if (!e || talking || shut(v)) return;
+    if (v.st === 'on' && run && going(run) && run.k.update) { run.rest = folded(s, run.t); run.k.update(dt, s, run.t, e, me); }
     const t = task(s, e), done = v.st === 'on' && over(s, e), gone = !done && (s.clock >= end(e) || !!(v.st && t && KINDS[t.kind].dead && KINDS[t.kind].dead(s, t, e)));
-    if (!me || talking) return;
     const up = s.clock >= from(e) || !!v.st;
-    if (up && !D.folk) stand(e);
+    if (!me && up && !v.st && !gone) knock(e);
+    if (!me || talking) return;
+    if (up && !D.folk && !waiting(s, e)) stand(e);
     const say = gone ? 'late' : done ? 'done' : !v.st ? up && !folded(s, t) && 'talk' : run && run.say && !folded(s, t) && 'say';
     calm = say && free() ? calm + dt : 0;
     if (!say || calm < QUIET) { if (D.folk && D.folk.st === 'come') D.folk.st = 'idle'; return; }
-    if (fetch(dt)) tell(s, e, say);
+    if (waiting(s, e)) { if (nigh(e)) tell(s, e, say); return; }
+    if (G.Sim.resting) G.Sim.wake('day', `${cast(e.who).name}来找你了`);
+    if ((say === 'say' && !run.come) || fetch(dt)) tell(s, e, say);
   };
+  /** 话还没轮上说的那一步先不动手；招呼客人的不等，来了就得接。 */
+  const going = (r) => !r.say || r.k === KINDS.serve;
+  /** 她在屋里歇着，外头有人来找：敲敲门，叫醒她。一件事只敲一回。 */
+  function knock(e) {
+    if (!G.Home.inside || !G.Sim.resting || knocked === e.id) return;
+    knocked = e.id;
+    G.Sim.wake('day', `有人敲门：${cast(e.who).name}在${WHERE[e.post] || '外头'}等你`);
+  }
   /** 到跟前了，该说哪一段说哪一段。 */
   function tell(s, e, say) {
     const v = ev(s), t = task(s, e), f = D.folk, lost = v.foe > v.n && e.lose;
-    if (f) { f.st = 'idle'; f.t = f.re = 0; G.Actor.stop(f.a); G.Actor.face(G.player, f.a.x, f.a.y); G.Actor.face(f.a, G.player.x, G.player.y); }
+    if (f) {
+      f.st = 'idle'; f.t = f.re = 0;
+      for (const q of [f].concat(f.mates)) { G.Actor.stop(q.a); G.Actor.face(q.a, G.player.x, G.player.y); }
+      if (far(f.a) < 60) G.Actor.face(G.player, f.a.x, f.a.y);
+    }
     if (say === 'talk') speak(s, [e.talk, t && t.say], () => start(s, e));
     else if (say === 'say') speak(s, run.t.say, () => { if (run) { run.say = false; begin(); } });
     else if (say === 'done') speak(s, lost ? e.lose : e.done, () => close(s, 1), { gifts: D.gifts(s, e, false), open: e.open });
@@ -840,10 +956,13 @@
     if (run.m && run.m.tap) run.m.tap(s, run.t, it.p); else G.Sim.navigate({ x: it.p.x, y: it.p.y });
     return true;
   };
+  /** 过了钟点，也没什么可等的了。做成了的还欠着一段话；店里还有客人，招呼完了才算。 */
+  const past = (s, e) => s.clock >= end(e) && !(ev(s).st === 'on' && (over(s, e) || (task(s, e).meal && G.Sim.hosting())));
   /** 箭头指哪儿：{ x, y, label }；{ hush } 是正忙着、没有哪一点好指；没有返回 null。 */
   D.guide = (s) => {
     const e = D.today(s), v = ev(s), f = D.folk;
-    if (!e || talking || shut(v) || s.clock >= end(e) || folded(s, task(s, e))) return null;
+    if (!e || talking || shut(v) || past(s, e) || folded(s, task(s, e))) return null;
+    if (waiting(s, e)) return Object.assign(chair(e), { label: '长桌' });
     if (!v.st) return f && s.clock >= from(e) ? { x: f.a.x, y: f.a.y, label: '找' + f.name } : null;
     return run && !run.say && run.k.guide ? run.k.guide(s, run.t) || null : null;
   };
@@ -863,25 +982,25 @@
   /** 还剩多久，说成人话。 */
   const left = (h) => (h >= 1 ? `${Math.round(h * 2) / 2} 小时` : `${Math.max(10, Math.round(h * 6) * 10)} 分钟`);
   /**
-   * 横幅上写什么：{ id, title, text, n, goal, foe, rival 对头叫什么, icon, hot 快来不及了, left 还剩多久, tip 怎么做, secs 还有几秒算漂亮, frac, st }；没有返回 null。
+   * 横幅上写什么：{ id, title, text, n, goal, foe, rival 对头叫什么, icon, hot 快来不及了, left 还剩多久, tip 怎么做, secs 还有几秒算漂亮, frac, step 第几步, of 一共几步, st }；没有返回 null。
    * st：'soon' 晚些时候才来 | 'wait' 人在等 | 'on' 正做着 | 'tell' 做完了还没说话。
    */
   D.card = (s) => {
     const e = D.today(s), v = ev(s);
-    if (!e || shut(v) || s.clock >= end(e)) return null;
+    if (!e || shut(v) || past(s, e)) return null;
     const t = task(s, e), to = t && (t.meal || t.until) && v.st ? Math.min(end(e), span(t, e)[1]) : end(e);
-    const base = { id: e.id, title: e.title, icon: D.icon(e, t), who: cast(e.who).name, n: v.n, goal: (t && (t.goal || t.n)) || 0, foe: t && t.rival ? Math.floor(v.foe) : 0, rival: t && t.rival ? cast(t.rival.who).name : '', hot: to - s.clock < 1, left: left(Math.max(0, to - s.clock)), frac: 0, tip: '', secs: 0 };
+    const base = { id: e.id, title: e.title, icon: D.icon(e, t), who: cast(e.who).name, n: v.n, goal: (t && (t.goal || t.n)) || 0, foe: t && t.rival ? Math.floor(v.foe) : 0, rival: t && t.rival ? cast(t.rival.who).name : '', hot: to - s.clock < 1, left: left(Math.max(0, to - s.clock)), frac: 0, tip: '', secs: 0, step: v.step + 1, of: steps(e).length };
     if (folded(s, t)) return null;
     if (!v.st && s.clock < from(e)) return Object.assign(base, { st: 'soon', text: e.title, goal: 0, foe: 0, rival: '', left: G.fmtTime(from(e)), hot: false });
     if (!v.st) return Object.assign(base, { st: 'wait', text: `${base.who}在${WHERE[e.post] || '外头'}等你`, goal: 0, foe: 0, rival: '' });
-    if (!t) return Object.assign(base, { st: 'tell', text: e.title, goal: 0, frac: 1 });
+    if (!t) return Object.assign(base, { st: 'tell', text: e.table ? '大伙儿在长桌边等你' : e.title, goal: 0, frac: 1, step: v.step });
     return Object.assign(base, { st: 'on', text: e.title, tip: t.tip || KINDS[t.kind].tip(t, s), frac: base.goal ? v.n / base.goal : 0, secs: t.secs && t.kind === 'gather' && run ? Math.max(0, Math.ceil(t.secs - (run.time || 0))) : 0 });
   };
 
   // ---------- 开局 ----------
 
   /** 村里出了件事，正做着的这一步听不听。 */
-  const hear = (what) => (x) => { const s = G.state, e = s && D.today(s); if (run && !run.say && ev(s).st === 'on' && run.k[what]) run.k[what](s, run.t, e, x); };
+  const hear = (what) => (x) => { const s = G.state, e = s && D.today(s); if (run && going(run) && ev(s).st === 'on' && run.k[what]) run.k[what](s, run.t, e, x); };
   const hooks = [
     ['map:changed', () => { land = null; moved = true; }],
     ['customer:served', hear('served')], ['fish:caught', hear('caught')], ['wok:done', hear('cooked')],
@@ -891,7 +1010,7 @@
     for (const [evt, fn] of hooks) { G.bus.off(evt, fn); G.bus.on(evt, fn); }
     if (!G.Sim.extras.includes(D)) G.Sim.extras.push(D);
     turn++;
-    talking = moved = false; calm = 0; run = null; land = null; trail = [];
+    talking = moved = false; calm = 0; run = null; knocked = ''; land = null; trail = [];
     D.folk = null; D.props = []; D.wind = { on: false, a: 0 };
     const v = ev(s);
     giveBack(s);
@@ -901,7 +1020,7 @@
       if (e && s.clock > end(e) - SPARE) v.id = '';
     }
     const e = D.today(s);
-    if (e && !shut(v) && (v.st || s.clock >= from(e))) stand(e);
+    if (e && !shut(v) && !waiting(s, e) && (v.st || s.clock >= from(e))) stand(e);
     if (v.st === 'on') setup(s);
   };
 })(globalThis.G = globalThis.G || {});
