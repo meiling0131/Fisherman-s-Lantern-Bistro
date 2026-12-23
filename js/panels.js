@@ -508,7 +508,7 @@
         <div class="btns"><button class="act alt" data-a="no">再等等</button><button class="act go" data-a="yes">去渡口</button></div>`;
       return `<div class="stars-row">${ico('bed', 'xl')}</div>
         <div>现在是${G.fmtTime(s.clock)}。${s.clock < 20 ? '天还早，' : ''}睡觉会直接结束今天。没卖完的菜和鱼都会留到明天。</div>
-        <div class="note">${s.clock <= G.Home.REST_BY ? '现在睡，能睡足：明天中午前走路快两成。' : `${hm(G.Home.REST_BY)} 以前睡下，第二天中午前走路快两成。`}</div>
+        <div class="note">${s.clock <= G.Home.REST_BY ? `现在睡，能睡足：明天${G.Decor.restText(s)}。` : `${hm(G.Home.REST_BY)} 以前睡下，第二天${G.Decor.restText(s)}。`}</div>
         <div class="btns"><button class="act alt" data-a="no">再等等</button><button class="act go" data-a="yes">睡觉</button></div>`;
     },
     on: (a) => {
@@ -876,8 +876,8 @@
     return `<div class="wallet"><span>${ico('coin')}${s.coins}</span><span>${ico('wood')}${s.wood}</span><span>${ico('stone')}${s.stone}</span></div>`;
   };
 
-  // 建造面板分三页；工棚、民居在「村子」那页
-  const BUILD_TABS = { inn: ['小馆', ['restaurant', 'inn', 'stove'].concat(G.STORE_IDS)], gear: ['渔具和机器', ['workshop', 'traps', 'wheel', 'net', 'lumber', 'quarry', 'line']], town: ['村子', ['yard', 'bazaar', 'road', 'garden', 'pier', 'dock'].concat(G.HOUSE_IDS)] };
+  // 建造面板分三页；小屋、工棚、民居在「村子」那页
+  const BUILD_TABS = { inn: ['小馆', ['restaurant', 'inn', 'stove'].concat(G.STORE_IDS)], gear: ['渔具和机器', ['workshop', 'traps', 'wheel', 'net', 'lumber', 'quarry', 'line']], town: ['村子', ['cottage', 'yard', 'bazaar', 'road', 'garden', 'pier', 'dock'].concat(G.HOUSE_IDS)] };
   const tabOf = (id) => Object.keys(BUILD_TABS).find((k) => BUILD_TABS[k][1].includes(id));
 
   /** 自己会动的机器：箱里有什么、让它捞什么。运输线：货郎专线开不开。 */

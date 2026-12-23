@@ -126,6 +126,7 @@
     if (id === 'traps') { const o = G.map.objects.find((q) => q.act === 'trap'); return { x: (o.x + 0.5) * TILE, y: (o.y + 0.5) * TILE, top: o.y * TILE - 14 }; }
     if (id === 'road') return { x: 56 * TILE, y: 18.5 * TILE, top: 17 * TILE - 4 };
     if (id === 'bazaar') return { x: 57 * TILE, y: 26 * TILE, top: 23.5 * TILE };      // 牌坊那儿
+    if (id === 'cottage') { const o = G.map.objects.find((q) => q.act === 'home'), lv = G.state.buildings.cottage; return { x: (o.x + o.w / 2) * TILE, y: (o.y + o.h / 2) * TILE, top: o.y * TILE - (lv > 3 ? 20 : 6) }; }      // 小屋房顶上
     if (id === 'line') return { x: 17.6 * TILE, y: 11 * TILE, top: 9.4 * TILE };
     if (id === 'stove') return { x: (r.ox + 1) * TILE, y: r.oy * TILE, top: r.oy * TILE - 28 };
     if (id === 'inn') return { x: (r.ox + r.w / 2) * TILE, y: (r.oy - 2) * TILE, top: (r.oy - 2) * TILE - 14 };
