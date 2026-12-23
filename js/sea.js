@@ -158,7 +158,7 @@
     if (h.n <= 0) delete hold[id];
     return fine;
   }
-  /** 菜钱现在是原价的几倍：刚出锅翻倍，凉透了是 1。连做菜的工夫算上，出一趟海比同样时间守在店里多挣一到三成。 */
+  /** 菜钱现在是原价的几倍：刚出锅翻倍，凉透了是 1。连做菜的工夫算上，每秒挣的和守在店里差不多，捞的鱼是白得的。 */
   Z.rate = () => 1 + Z.trip.warm / 100;
   /** 一份菜现在卖多少。 */
   Z.price = (s, id, fine) => Math.round(G.menuPrice(s, id) * Z.rate() * (fine ? FINE : 1));
@@ -173,7 +173,7 @@
     if (s.clock >= LAST) return '太晚了，明天再出海';
     if (G.Sim.hosting()) return '店里还有客人，招呼完再走';
     const meal = s.open && !G.Sim.staffed(s) && G.Hours.MEALS.find((m) => m.key === G.Hours.meal(s));
-    if (meal) return `${meal.name}还没收，店里离不开人。收了市再走，或者请齐厨师和服务员`;
+    if (meal) return `${meal.name}还开着，店里离不开人。先收牌再走，或者请齐厨师和服务员`;
     return '';
   };
   /** 出海。load 是装哪几样菜：{ 菜: 几份 }。 */
@@ -454,8 +454,8 @@
   }
   /** 捞到过几张条子。 */
   Z.found = (s) => bottles().filter((id) => s.sea.notes[id]).length;
-  /** 卖掉 n 份：海上卖的和店里卖的算在一起，同一道菜卖多了一样会吃腻。 */
-  function sell(s, t, id, n) { t.sold += n; s.daily.sold[id] = (s.daily.sold[id] || 0) + n; }
+  /** 卖掉 n 份：海上卖的和店里卖的算在一起，同一道菜卖多了一样会吃腻。G.sold 是店里记数的那个，见 state.js。 */
+  function sell(s, t, id, n) { t.sold += n; if (G.sold) G.sold(s, id, n); else s.daily.sold[id] = (s.daily.sold[id] || 0) + n; }
   function earn(s, t, coins) { G.addCoins(s, coins, false); s.daily.sea.coins += coins; t.coins += coins; }
 
   function drift(dt, s, t) {
