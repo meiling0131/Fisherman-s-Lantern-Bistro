@@ -70,8 +70,7 @@
 
   /** 每游戏小时来多少旅客。 */
   R.arrivalRate = (s, clock) => {
-    let base = 0;
-    for (const [from, to, n] of G.CUSTOMER.rates) if (clock >= from && clock < to) base = n;
+    let base = G.Crowd.rate(s, clock);
     if (G.card(s) === 'night' && clock >= 17) base *= 1.7;
     if (G.Feast.phase(s) === 'day') base *= G.Feast.CROWD;
     base *= G.Year.crowd(s) * G.Fest.crowd(s) * G.Flavor.crowd(s) * G.Bazaar.crowd(s, clock);
@@ -106,8 +105,8 @@
     return '';
   };
 
-  /** 客人的耐心：迎客茶、趴在店里的猫、大堂里的摆设都让人更愿意等。 */
-  const patienceOf = (s, base) => base * (G.has(s, 'tea') ? 1.3 : 1) * (s.cat.home ? 1.1 : 1) * G.Bazaar.patience(s);
+  /** 客人的耐心：迎客茶、趴在店里的猫、大堂里的摆设都让人更愿意等，进来躲雨的也不着急。 */
+  const patienceOf = (s, base) => base * (G.has(s, 'tea') ? 1.3 : 1) * (s.cat.home ? 1.1 : 1) * G.Bazaar.patience(s) * G.Crowd.patience(s);
   function setPatience(c, s, base) { c.patience = c.patienceMax = patienceOf(s, base); }
   const waitOf = (c) => (c.mood === 'rush' ? RUSH_WAIT : c.kind === 'resident' ? G.CUSTOMER.patienceResident : G.CUSTOMER.patienceTraveler);
 
@@ -130,7 +129,7 @@
     if (c.fresh) tip += Math.ceil(recipe.price * (G.has(s, 'fresh') ? 0.3 : 0.1));
     if (c.guest && c.guest.likes(recipe)) tip += 5;
     if (G.has(s, 'night') && s.clock >= 18) tip *= 2;
-    tip = Math.round(tip * G.Year.tip(s) * G.Fest.tip(s) * G.Bazaar.tip(s));      // 摆设、看戏多的是几成，收钱只收整的
+    tip = Math.round(tip * G.Year.tip(s) * G.Fest.tip(s) * G.Bazaar.tip(s) * G.Crowd.tip(s));      // 摆设、看戏多的是几成，收钱只收整的
     const extra = c.town ? G.Flavor.extra(s, c.town, c.order, p.price) : 0;
     return { price: Math.round(p.price * k) * (G.Glow.active() ? 2 : 1), tip: tip + extra, extra };
   }

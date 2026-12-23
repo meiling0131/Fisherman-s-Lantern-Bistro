@@ -28,9 +28,10 @@ const tileOf = (n) => G.Actor.tileOf(n.actor);
 const fishTotal = (s) => G.fishCount(s);
 /** 这段时间里不来旅客，单看居民自己干活。 */
 function noTravelers(fn) {
-  const { rates, soonUntil } = G.CUSTOMER;
-  Object.assign(G.CUSTOMER, { rates: [], soonUntil: 0 });
-  try { return fn(); } finally { Object.assign(G.CUSTOMER, { rates, soonUntil }); }
+  const { soonUntil } = G.CUSTOMER, rate = G.Restaurant.arrivalRate;
+  G.CUSTOMER.soonUntil = 0;
+  G.Restaurant.arrivalRate = () => 0;
+  try { return fn(); } finally { G.CUSTOMER.soonUntil = soonUntil; G.Restaurant.arrivalRate = rate; }
 }
 /** 居民每个饭点必来，而且没有旅客跟他们抢座位。 */
 function hungryVillage(fn) {

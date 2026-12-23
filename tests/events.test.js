@@ -285,8 +285,8 @@ test('旅行团想吃同一道；料不够先在外头等，收市了就不来�
   s.inv = { crucian: 2, crab: 5 };
   s.clock = 11.7;
   G.Restaurant.setOpen(s, true);
-  const none = G.CUSTOMER.rates;
-  G.CUSTOMER.rates = [];
+  const none = G.Restaurant.arrivalRate;
+  G.Restaurant.arrivalRate = () => 0;
   try {
     run(12);
     assert.equal(G.customers.length, 6);
@@ -301,7 +301,7 @@ test('旅行团想吃同一道；料不够先在外头等，收市了就不来�
     s.inv = { crab: 9 };
     run(6);
     assert.equal(G.customers.length, 2);
-  } finally { G.CUSTOMER.rates = none; }
+  } finally { G.Restaurant.arrivalRate = none; }
 });
 
 test('旅行团：中午和傍晚各来 6 位；没开门就不来', () => {

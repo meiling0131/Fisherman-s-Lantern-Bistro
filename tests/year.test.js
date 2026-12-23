@@ -138,7 +138,7 @@ test('除夕和放榜客人多，新年小费多，元宵渔火攒得快', () =>
   assert.deepEqual([7, 8, 14].map((d) => Y().crowd(at(d))), [1, 1.3, 1.3]);
   assert.deepEqual([8, 9].map((d) => Y().tip(at(d))), [1, 2]);
   assert.deepEqual([9, 10].map((d) => Y().glow(at(d))), [1, 2]);
-  const rate = (day, from) => { const s = at(day, from); s.inv.crucian = 9; G.Sim.init(s); return G.Restaurant.arrivalRate(s, 12); };
+  const rate = (day, from) => { const s = at(day, from); s.inv.crucian = 9; G.Sim.init(s); return G.Restaurant.arrivalRate(s, 12) / G.Crowd.rate(s, 12); };      // 四季的底子先除掉
   assert.ok(Math.abs(rate(8) / rate(8, 0) - 1.3) < 0.01);
   const lit = (day) => { const s = at(day); G.Glow.reset(); G.Glow.add(s, 10); return s.glow; };
   assert.deepEqual([lit(9), lit(10)], [10, 20]);

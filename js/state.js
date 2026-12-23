@@ -133,7 +133,7 @@
   G.menuPrice = (s, id) => {
     const r = G.RECIPES[id], card = G.card(s);
     const bonus = card === 'simple' && r.tier === 1 ? 0.25 : card === 'fine' && r.tier >= 3 ? 0.2 : 0;
-    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id) + G.Year.markup(s, id) + G.Fest.markup(s);
+    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id) + G.Year.markup(s, id) + G.Fest.markup(s) + G.Crowd.markup(s, id);
     return Math.round(G.basePrice(s, id) * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1));
   };
   G.fame = (s) => G.BUILDINGS.restaurant.fame[s.buildings.restaurant];
