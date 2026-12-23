@@ -450,8 +450,8 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 @keyframes simmer { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-2px) rotate(3deg); } }
 @keyframes sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
 
-/* ---------- 宽屏：顶栏排成一行 ---------- */
-@media (min-width: 620px) {
+/* ---------- 宽屏：顶栏排成一行。平板竖着拿还是两行：钱多了一行放不下，会把设置挤到第二行 ---------- */
+@media (min-width: 960px), (min-width: 620px) and (max-height: 699px) {
   .top .time { order: 1; }
   .top .res { order: 2; }
   .top .spacer { order: 3; }
@@ -517,8 +517,13 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 }
 @media (max-width: 430px) {
   .top .time { font-size: 14px; }               /* 天数到了两位数，也不把设置挤到下一行 */
+  .top .res { gap: 3px; padding-inline: 4px; font-size: 14px; }      /* 钱有七位数、仓库上千，四格还在一行 */
+  .top .res img.ico { width: 20px; height: 20px; }
 }
 @media (max-width: 380px) {
+  .top { gap: 4px; }
+  .top .res { padding-inline: 3px; font-size: 13px; }
+  .top .res img.ico { width: 18px; height: 18px; }
   .mission, .top .time { font-size: 12px; }
   .mission button { padding: 3px 5px; }
 }
@@ -545,10 +550,14 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
   .chip.time img { display: none; }
 }
 
-@media (min-width: 620px) and (max-width: 740px) {
-  .chip { font-size: 14px; padding-inline: 4px; }
-  .chip.stars img.ico { width: 14px; height: 14px; }
+@media (min-width: 620px) and (max-width: 760px) and (max-height: 699px) {
+  .top { gap: 3px; }
+  .chip { gap: 3px; font-size: 13px; padding-inline: 4px; }
+  .chip img.ico { width: 18px; height: 18px; }
+  .chip.stars img.ico { width: 12px; height: 12px; }
+  button.chip.gear { width: 34px; }
 }
+@media (min-width: 620px) and (max-width: 660px) and (max-height: 699px) { .chip.time img.ico { display: none; } }
 @media (min-height: 700px) and (min-width: 700px) {
   .service { bottom: calc(104px + var(--safe-b)); }
 }
@@ -1137,6 +1146,7 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 /* ===== 2.0：各包的样式写在自己那一段里 ===== */
 /* 一包：营业、客流 */
 .door-chip { display: none; padding-right: 10px; font-size: 16px; }
+@media (min-width: 1060px) and (max-width: 1139px) { .chip { font-size: 17px; padding: 0 7px 0 5px; } .door-chip { padding-right: 7px; font-size: 14px; } }      /* 顶栏挂上牌子以后也放得下七位数的钱 */
 .door-chip.on { background: #ffe2c2; color: #8a3a2a; }
 #hud.inside .door-chip { display: none; }
 @media (min-width: 1060px) { .door-chip { display: flex; order: 1; } }      /* 顶栏宽得下才挂；窄的看底下那个按钮 */

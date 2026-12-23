@@ -487,6 +487,7 @@
     G.Panels.tick();
     nudge(dt);
     collect(dt);
+    speak();
     if ((keyAcc += dt) >= 0.1) { keyAcc = 0; syncKey(); }
     acc += dt;
     if (acc < 0.2) return;
@@ -495,10 +496,24 @@
   };
 
   // ---------- 提示条 ----------
+  const DAWN = 2800, BREATH = 900;        // 早上醒来，先让「第几天」那几个大字露个脸；攒着的话再一句句说，隔这么久（毫秒）
+  const early = [];                       // 天一亮就冒出来的那几句：[文字, 颜色]
+  let still = 0, say = 0;                 // still 以前冒出来的先攒着（人还没醒透，不会是自己点出来的）；say 以后才说下一句
+  const dawn = () => { const now = performance.now(); still = now + 400; say = now + DAWN; };
+  function speak() {
+    const now = performance.now();
+    if (!early.length || now < say || G.Panels.isOpen() || G.Scenes.on() || G.Talk.on() || G.Sim.dayOver) return;
+    say = now + BREATH;
+    show(...early.shift());
+  }
   U.toast = (text, kind) => {
     if (!el.toasts || !text) return;
     if (G.Town.muted) text = '家里捎信：' + text;
     if (G.Sim.resting) return G.CrowdUI.hold(text, kind);      // 歇着呢，起来再说
+    if (performance.now() >= still) return show(text, kind);
+    if (!early.some((q) => q[0] === text)) early.push([text, kind]);
+  };
+  function show(text, kind) {
     if (live[text]) return;                       // 同一句话正挂着就不重复弹
     const node = U.node(`<div class="toast ${kind || ''}"></div>`);
     node.innerHTML = U.phrases(text);
@@ -512,11 +527,12 @@
     const stay = Math.max(2000, 600 + 85 * text.length);      // 话长的多挂一会儿
     setTimeout(() => node.classList.add('out'), stay);
     setTimeout(() => { if (live[text] === node) delete live[text]; node.remove(); }, stay + 400);
-  };
+  }
 
   // ---------- 标题页 ----------
   U.showTitle = (hasSave) => {
     G.Sim.paused = true;
+    early.length = 0;
     hud.classList.add('hidden');
     if (titleNode) titleNode.remove();
     const s = G.state;
@@ -674,6 +690,7 @@
     hud = document.getElementById('hud');
     layer = document.getElementById('layer');
     build();
+    for (const evt of ['day:start', 'home:wake']) G.bus.on(evt, dawn);      // 要排在别人前头：别人一听见就开口
     G.Panels.init(layer);
     G.Scenes.init(layer);
     G.Arcade.init();
