@@ -1158,6 +1158,7 @@
     G.Town.back('night');                          // 还在镇上，连夜赶回来
     if (G.Tale.hold(G.state)) return null;         // 他回来那晚，先别睡
     if (G.Side.hold(G.state, S.sleep)) return null;      // 支线还有一段没轮上：听完再睡
+    if (G.Days.hold(G.state, S.sleep)) return null;      // 今天的新鲜事做成了，收尾还没说上：也听完再睡
     const s = G.state, p = G.player;
     S.dayOver = true;
     G.Inn.leave();
