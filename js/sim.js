@@ -1086,7 +1086,7 @@
     if (gift) G.bus.emit('cat:gift', gift);
   };
 
-  /** 可以存档的纯数据：读回来是打烊状态，客人没吃上的菜算回出餐台；日结界面上存的档直接是第二天早上。 */
+  /** 可以存档的纯数据：读回来是打烊状态，客人没吃上的菜算回出餐台，人在外头背着的算进鱼篓；日结界面上存的档直接是第二天早上。 */
   S.snapshot = () => {
     const snap = JSON.parse(G.serialize(G.state));
     const reserved = G.Restaurant.reservedCounts();
@@ -1097,6 +1097,7 @@
       if (c.fine) snap.fine[c.order] = (snap.fine[c.order] || 0) + 1;
     }
     G.Auto.giveBack(snap);
+    G.Town.unload(snap);
     snap.open = false;
     if (S.dayOver) advanceDay(snap);
     snap.savedAt = Date.now();

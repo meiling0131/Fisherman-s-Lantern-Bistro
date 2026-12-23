@@ -161,7 +161,7 @@ test('去镇上：换成镇子的地图，站在车边，路上过了半个钟�
   assert.equal(log[1].p.first, true);
 });
 
-test('镇上的水里只有当地的鱼，叉得到，进鱼篓', () => {
+test('镇上的水里只有当地的鱼，叉得到，背在身上', () => {
   for (const id of IDS) {
     const s = begin(), sp = G.TOWNS[id].fish;
     G.Town.go(id);
@@ -170,8 +170,8 @@ test('镇上的水里只有当地的鱼，叉得到，进鱼篓', () => {
     const f = G.fish[0];
     f.big = false; f.def = Object.assign({}, f.def, { cruise: 0, flee: 0 });
     G.fish.splice(1);
-    for (let i = 0; i < 40 && !s.inv[sp]; i++) { G.Sim.tap(f.x, f.y); run(1); }
-    assert.ok(s.inv[sp] >= 1, `${id} 叉到 ${s.inv[sp]}`);
+    for (let i = 0; i < 40 && !G.Town.pack[sp]; i++) { G.Sim.tap(f.x, f.y); run(1); }
+    assert.ok(G.Town.pack[sp] >= 1, `${id} 叉到 ${G.Town.pack[sp]}`);
     assert.ok(s.stats.caught[sp] >= 1);
   }
 });
@@ -352,6 +352,107 @@ test('在镇上翻建造面板、加急完工：改的是村里的地图，镇�
   G.Sim.update(1 / 30);
 });
 
+// ---------- 背在身上的 ----------
+
+/** 两道当地菜都会了，家里料足、有厨师有服务员，正开着店；人坐车到了 id 这个镇。 */
+function busy(id, more) {
+  const s = begin(), t = G.TOWNS[id];
+  staff(s);
+  s.known[t.dish] = s.known[t.second.dish] = 1;
+  Object.assign(s.inv, { crucian: 60, veg: 40, rice: 40, spice: 40 }, ...Object.keys(t.goods).map((it) => ({ [it]: 40 })), more);
+  s.open = true;
+  assert.equal(G.Town.go(id), true);
+  return s;
+}
+
+test('在镇上叉的鱼，回村一条不少：人在外头时，家里的厨师拿不到', () => {
+  for (const id of IDS) {
+    const s = busy(id), sp = G.TOWNS[id].fish, log = record('town:back');
+    for (let i = 0; i < 12; i++) { assert.equal(G.addItem(s, sp, 1), 1); run(HOUR / 5); }      // 一边叉，家里一边开着店
+    assert.ok(s.stats.servedToday > 0, '家里没停');
+    G.Town.back();
+    assert.equal(s.inv[sp], 12, `${G.FISH[sp].name}剩下几条`);
+    assert.equal(log[0].p.got[sp], 12, '车停下来说的也是这么多');
+  }
+});
+
+test('外头到手的先背在身上，不算进家里的鱼篓；回村才放进去，新鲜的还算新鲜', () => {
+  const s = busy('sand'), home = G.fishCount(s);
+  G.Town.buy(s, 'cumin', 5);
+  G.addItem(s, 'loach', 3);
+  assert.deepEqual(G.Town.pack, { loach: 3, cumin: 5 });
+  assert.deepEqual(Object.entries(G.Town.haul()), [['loach', 3], ['cumin', 5]], '先说鱼，再说料');
+  assert.equal(G.Town.fishes(), 3);
+  assert.equal(s.inv.loach || 0, 0);
+  assert.equal(s.inv.cumin, 40, '家里的料还是那么多');
+  assert.equal(G.fishCount(s), home);
+  assert.deepEqual([G.Town.have(s, 'loach'), G.Town.have(s, 'cumin')], [3, 45], '一共有几件，两处加起来');
+  assert.equal(s.daily.fresh.loach || 0, 0);
+  G.Town.back();
+  assert.deepEqual(G.Town.pack, {});
+  assert.deepEqual([s.inv.loach, s.daily.fresh.loach], [3, 3]);
+  assert.ok(s.inv.cumin > 40);
+});
+
+test('家里的鱼篓满了，镇上照样叉；背满一鱼篓才装不下，回村全放得进去', () => {
+  const s = begin(), cap = G.fishCap(s), said = record('toast');
+  s.inv.crucian = cap;
+  G.Town.go('snow');
+  const f = G.fish[0], at = { x: G.player.x + 20, y: G.player.y };
+  assert.notEqual(G.Fishing.strike(G.Sim.ctx, at.x, at.y), 'full', '家里满不满，不碍着镇上');
+  assert.equal(said.length, 0);
+  assert.equal(G.addItem(s, f.sp, cap + 5), cap);
+  G.player.cooldown = 0;
+  assert.equal(G.Fishing.strike(G.Sim.ctx, at.x, at.y), 'full');
+  assert.match(said[0].p.text, /背满/);
+  assert.equal(G.addItem(s, f.sp, 3, true), 3, '大个头还是装得下');
+  G.Town.back();
+  assert.deepEqual([s.inv.crucian, s.inv[f.sp]], [cap, cap + 3]);
+});
+
+test('在镇上存的档带着背上的东西，人还在镇上的这一局不受影响', () => {
+  const s = busy('sand');
+  G.addItem(s, 'loach', 4);
+  G.Town.buy(s, 'chili', 2);
+  const snap = G.Sim.snapshot();
+  assert.deepEqual([snap.inv.loach, snap.inv.chili], [4, 42]);
+  assert.deepEqual(G.Town.pack, { loach: 4, chili: 2 }, '存一次档，背上的不会少，也不会变两份');
+  assert.equal(s.inv.loach || 0, 0);
+  G.Sim.init(G.deserialize(JSON.stringify(snap)));
+  assert.equal(G.Town.at, '');
+  assert.deepEqual(G.Town.pack, {});
+  assert.equal(G.state.inv.loach, 4);
+});
+
+test('半夜被送回来、他今晚到赶回来：背着的也都到家', () => {
+  let s = busy('sand');
+  G.addItem(s, 'loach', 5);
+  s.clock = 23.95;
+  run(4);
+  assert.equal(G.Sim.dayOver, true);
+  assert.equal(s.inv.loach, 5);
+  G.Sim.nextDay();
+  assert.equal(s.inv.loach, 5);
+  s = busy('snow');
+  s.day = 24;
+  G.addItem(s, 'char', 5);
+  s.clock = 19.4;
+  G.Town.update(0.1, s);
+  assert.equal(G.Town.at, '');
+  assert.equal(s.inv.char, 5);
+});
+
+test('带回来的鱼用到最后一条，说一声下了哪道锅；村里抓得到的不用说', () => {
+  const s = begin(), log = record('fish:gone');
+  s.known.cumin_loach = 1;
+  Object.assign(s.inv, { loach: 3, cumin: 9, crucian: 1 });
+  assert.equal(G.Cooking.enqueue(s, 'cumin_loach', 2), 2);
+  assert.equal(G.Cooking.enqueue(s, 'grilled_fish', 1), 1);
+  assert.equal(log.length, 0, '还剩一条');
+  assert.ok(G.Cooking.wok(s, 'cumin_loach', 1, 1));
+  assert.deepEqual(log.map((q) => q.p), [{ sp: 'loach', id: 'cumin_loach' }]);
+});
+
 // ---------- 买料 ----------
 
 test('市集只在当地买得到；买过一回，货郎就肯捎来，贵一半', () => {
@@ -362,7 +463,7 @@ test('市集只在当地买得到；买过一回，货郎就肯捎来，贵一�
   const price = T_.price(s, 'cumin');
   assert.equal(T_.buy(s, 'butter', 5), 0, '这儿不卖');
   assert.equal(T_.buy(s, 'cumin', 5), 5);
-  assert.equal(s.inv.cumin, 5);
+  assert.equal(G.Town.pack.cumin, 5);
   assert.equal(s.coins, 5000 - 5 * price);
   s.coins = price * 2;
   assert.equal(T_.buy(s, 'cumin', 10), 2, '钱够几份买几份');
@@ -419,6 +520,19 @@ test('掌勺的收了当地的鱼才教菜；学会了才上菜单', () => {
   assert.ok(G.Orders.menu(s).includes(t.dish));
   assert.equal(G.Town.learn(s), 'lack', '第二道要攒够星才教，见 flavor.test.js');
   assert.equal(s.inv.loach, 1);
+});
+
+test('掌勺的先收背在身上的鱼，不够再算家里的；两处加起来不够就都不动', () => {
+  const s = begin(), t = G.TOWNS.sand;
+  s.inv.loach = 1;
+  G.Town.go('sand');
+  G.addItem(s, 'loach', 1);
+  assert.equal(G.Town.learn(s), 'lack');
+  assert.deepEqual([G.Town.pack.loach, s.inv.loach], [1, 1]);
+  G.addItem(s, 'loach', 1);
+  assert.equal(G.Town.learn(s), 'ok', `一共 ${t.give} 条`);
+  assert.deepEqual([G.Town.pack.loach || 0, s.inv.loach], [0, 0]);
+  assert.equal(G.Town.pack.cumin, G.Town.LESSON, '送的料也背着');
 });
 
 test('当地的鱼村里抓不到：渔夫不带、货船不要、鱼宴不点', () => {
@@ -601,11 +715,11 @@ test('月牙镇：摸摸骆驼，头一回驮来一包料，一天一回', () =>
   assert.equal(G.Sim.near().target.act, 'camel');
   G.Sim.act();
   assert.equal(log[0].p.n, 2);
-  assert.equal(s.inv.cumin, 2);
+  assert.equal(G.Town.pack.cumin, 2);
   G.Sim.visit(o);
   run(0.5);
   assert.equal(log[1].p.n, 0);
-  assert.equal(s.inv.cumin, 2);
+  assert.equal(G.Town.pack.cumin, 2);
 });
 
 test('镇上点得到人和东西；点到水面照样叉鱼；店里的客人、猫在镇上点不到', () => {

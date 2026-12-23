@@ -1,13 +1,14 @@
 // 邻镇：坐驿站的车去月牙镇、云顶镇，在镇上问口味、买料、叉当地的鱼、学当地菜。不依赖 DOM。
 // 人在镇上时，G.map、G.player、G.Sim.ctx 都是镇上的；家里照常过日子：每一帧先在 T.atHome 里把村子的地图换回来跑一遍，
 // 那时候 G.player 是个站在天边的替身，T.muted 为真，家里的事不冒字、不出声。
+// 在外头到手的鱼和料先背在身上（T.pack），家里的厨师拿不到，回村才放进鱼篓。T.pack 也是运行时的，存档时算进鱼篓里。
 // state.towns = { 镇: { been 去过几回, trade 买过东西（货郎以后肯捎）, heard: { 问到了的那几样味道: 1 } } }
 // 人在哪个镇是运行时的 T.at，不进存档：读档回来人在村里。
 (function (G) {
   'use strict';
 
   const TILE = G.TILE;
-  const T = (G.Town = { at: '', muted: false, crowd: [], trip: null });
+  const T = (G.Town = { at: '', muted: false, crowd: [], trip: null, pack: {} });
 
   // road 要东山路几级，give 掌勺的要几条鱼才教，goods 市集上的料和价钱，taste 那儿的人爱吃什么味道（0–3）
   // second 攒够了星，掌勺的再教一道，见 flavor.js
@@ -70,7 +71,25 @@
   /** 只听跟前的动静：人在镇上时，家里的事不算。画面、声音、提示都从这儿订。 */
   T.hear = (evt, fn) => G.bus.on(evt, (e) => { if (!T.muted) fn(e); });
 
-  T.init = () => { T.at = ''; T.muted = false; T.crowd = []; T.trip = null; home = null; wet = 0; };
+  T.init = () => { T.at = ''; T.muted = false; T.crowd = []; T.trip = null; T.pack = {}; home = null; wet = 0; };
+
+  // ---------- 背在身上的 ----------
+
+  /** 说的是不是外头的事：人在镇上，又不是家里那一遍。 */
+  T.away = () => !!T.at && !T.muted;
+  /** 背着几条鱼。 */
+  T.fishes = () => G.fishIn(T.pack);
+  /** 这样东西一共有几件：背着的加上家里的。 */
+  T.have = (s, it) => (T.pack[it] || 0) + (s.inv[it] || 0);
+  /** 交出去 n 件：先拿背着的，不够再算家里的。两处加起来不够就都不动，返回 false。 */
+  T.hand = (s, it, n) => {
+    const k = Math.min(n, T.pack[it] || 0);
+    if (T.have(s, it) < n) return false;
+    if (k && !(T.pack[it] -= k)) delete T.pack[it];
+    return G.takeItems(s, { [it]: n - k });
+  };
+  /** 把背着的放进 s 的鱼篓，满着也装得下。存档时 s 是另抄的一份，身上的不动。 */
+  T.unload = (s) => { for (const it of Object.keys(T.pack)) G.stow(s, it, T.pack[it]); };
 
   // ---------- 家里 ----------
 
@@ -115,7 +134,8 @@
     home = { map: G.map, ctx: { state: s, map: G.map, player: ghost() } };
     home.ghost = home.ctx.player;
     T.at = id;
-    T.trip = { earned: s.stats.earnedToday, inv: Object.assign({}, s.inv) };
+    T.trip = { earned: s.stats.earnedToday };
+    T.pack = {};
     G.map = G.TownMap.build(id, s);
     S.ctx = { state: s, map: G.map, player: p };
     put(p, G.map.spots.start, 'right');
@@ -142,8 +162,11 @@
     T.at = ''; T.crowd = []; home = null;
     put(p, at, 'down');
     G.Fishing.init(G.map, s);
+    const got = T.haul();
+    T.unload(s);
+    T.pack = {};
     if (how !== 'night') G.bus.emit('town:ride', { id, back: true });
-    G.bus.emit('town:back', { id, how: how || '', got: T.haul(s) });
+    G.bus.emit('town:back', { id, how: how || '', got });
     T.trip = null;
     return true;
   };
@@ -153,12 +176,8 @@
     p.boost = 1;
     p.intent = p.queued = p.afterServe = p.act = p.steer = null;
   }
-  /** 这一趟带上了什么：{ 东西: 几件 }，只数当地的鱼和料。 */
-  T.haul = (s) => {
-    const out = {}, was = T.trip ? T.trip.inv : {};
-    for (const id of T.IDS) for (const it of [G.TOWNS[id].fish, ...Object.keys(G.TOWNS[id].goods)]) { const n = (s.inv[it] || 0) - (was[it] || 0); if (n > 0) out[it] = n; }
-    return out;
-  };
+  /** 这一趟带上了什么：{ 东西: 几件 }，鱼在前，料在后。 */
+  T.haul = () => { const out = {}; for (const it of Object.keys(G.ITEMS)) if (T.pack[it]) out[it] = T.pack[it]; return out; };
 
   // ---------- 每帧 ----------
 
@@ -215,7 +234,7 @@
   T.learn = (s) => {
     const t = G.TOWNS[T.at], q = t && T.lesson(s);
     if (!q) return 'known';
-    if (G.Flavor.total(s, T.at) < q.star || (q.give && !G.takeItems(s, { [t.fish]: q.give }))) return 'lack';
+    if (G.Flavor.total(s, T.at) < q.star || (q.give && !T.hand(s, t.fish, q.give))) return 'lack';
     s.known[q.dish] = 1;
     G.addItem(s, Object.keys(G.RECIPES[q.dish].needs).find((it) => t.goods[it]), LESSON);
     G.bus.emit('recipe:found', { id: q.dish });
@@ -292,7 +311,7 @@
       return to(left.sort((a, b) => far(a) - far(b))[0], `问问口味 ${n}/${t.folk.length}`);
     }
     if (!s.known[t.dish]) {
-      const have = s.inv[t.fish] || 0, def = G.FISH[t.fish];
+      const have = T.have(s, t.fish), def = G.FISH[t.fish];
       if (have >= t.give) return to(find('master'), `找${t.master.name}学菜`);
       const f = def.tier <= G.tool(s).tier && G.Fishing.nearest(p.x, p.y, Infinity, (q) => !G.Fishing.hidden(q));
       if (f) return { x: f.x, y: f.y, fish: f, label: `叉${def.name} ${have}/${t.give}` };

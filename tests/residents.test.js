@@ -738,6 +738,19 @@ test('厨师补货只用没被点走的料，撤下的菜不补；单子要的�
   G.customers.length = 0;
 }));
 
+test('当地的鱼只有自己叉得来，厨师不拿去备菜；客人点了才下锅', () => noTravelers(() => {
+  const s = start({ stove: 3 });
+  for (const town of ['sand', 'snow']) { const t = G.TOWNS[town]; s.known[t.dish] = s.known[t.second.dish] = 1; }
+  s.inv = { loach: 9, char: 9, cumin: 9, chili: 9, butter: 9, berry: 9, spice: 9, veg: 9, rice: 9 };
+  assert.equal(R().chefCook(s), null, '没人点，就给你留着');
+  s.inv.crucian = 1;
+  assert.equal(R().chefCook(s), 'grilled_fish', '别的菜照样备');
+  ordered(['cumin_loach', 30]);
+  assert.equal(R().chefCook(s), 'cumin_loach');
+  assert.equal(s.inv.loach, 8);
+  G.customers.length = 0;
+}));
+
 test('厨师补货先补最缺的：每样先有一份，再备第二份', () => noTravelers(() => {
   const s = start({ stove: 1 });
   s.inv = { crucian: 9, crab: 9 };

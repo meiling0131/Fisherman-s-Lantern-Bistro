@@ -404,8 +404,9 @@
   const BAG_TABS = {
     bag: ['背包', (s) => {
       const fish = Object.keys(G.ITEMS).filter((id) => G.ITEMS[id].kind === 'fish' && (s.inv[id] || 0) > 0);
-      const tool = G.tool(s);
-      let h = `<div class="sec">鱼篓 <small>${G.fishCount(s)}/${G.fishCap(s)}${s.buildings.storage < G.BUILDINGS.storage.max ? `，${s.buildings.storage ? '仓库升级' : '建仓库'}能装更多` : ''}</small></div>`;
+      const tool = G.tool(s), pack = G.Town.haul(), mine = Object.keys(pack);
+      let h = !G.Town.at ? '' : `<div class="sec">背在身上的 <small>回村就放进鱼篓</small></div>${mine.length ? `<div class="grid">${mine.map((id) => cell(id, pack[id])).join('')}</div>` : '<div class="note">还空着手。水里能叉鱼，市集上能买料。</div>'}`;
+      h += `<div class="sec">${G.Town.at ? '家里的' : ''}鱼篓 <small>${G.fishCount(s)}/${G.fishCap(s)}${s.buildings.storage < G.BUILDINGS.storage.max ? `，${s.buildings.storage ? '仓库升级' : '建仓库'}能装更多` : ''}</small></div>`;
       h += fish.length ? `<div class="grid">${fish.map((id) => cell(id, s.inv[id])).join('')}</div>` : '<div class="note">空空的。走到水边，点圈里的鱼就能抓。</div>';
       h += sources(s);
       h += '<div class="sec">配菜 <small>货郎那里买，菜园长蔬菜，时令料在村里捡</small></div><div class="grid">';
@@ -1222,7 +1223,7 @@
       ['衣裳', '大集 3 级开布庄，买了就换上，随时换回来。去过外镇，那边的衣裳也能裁。'],
       ['看戏', '大集 4 级搭起戏台，赶集和过节的晚上 6 点开锣。看完一出，当晚小费多三成。'],
       ['观海轮', '大集升到 5 级转起来，一天能坐一回，看得见官道的尽头。坐过了，当天走路都轻快。'],
-      ['邻镇', '东山路一段一段往外修，故事讲到哪儿，路就能修到哪儿：2 级通到沙漠里的月牙镇，3 级通到雪山下的云顶镇，坐村东驿站的车。镇上能问口味、买当地的料、叉当地的鱼、跟掌勺的学菜。单程半个钟头，厨师和服务员都雇齐了，你出门以后，小馆到了饭点自己开门。'],
+      ['邻镇', '东山路一段一段往外修，故事讲到哪儿，路就能修到哪儿：2 级通到沙漠里的月牙镇，3 级通到雪山下的云顶镇，坐村东驿站的车。镇上能问口味、买当地的料、叉当地的鱼、跟掌勺的学菜。鱼和料先背在自己身上，回村才放进鱼篓；那儿的鱼，厨师等客人点了才用，不会拿去备菜。单程半个钟头，厨师和服务员都雇齐了，你出门以后，小馆到了饭点自己开门。'],
       ['改良', '去过外镇，那边的人就会来小馆吃饭、住店。在灶台翻到「改良」，挑一道菜加一到三样料，请人尝尝。五样味道越接近那边的口味，星越多，一颗星多付两成。'],
       ['分店', '在一个镇攒够 15 颗星，镇上的空铺子就能盘下来开分店。每天早上送账来，还捎当地的鱼和料；菜改得越合口味，账越多。'],
     ]],
