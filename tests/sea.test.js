@@ -844,6 +844,17 @@ test('从漂来的那盏灯，到六盏灯靠岸：一段一段走得通，中�
   assert.equal(new Set(log).size, 9);
 });
 
+test('从前的存档没有出海这几样：读进来补齐，当天就看得见漂来的灯', () => {
+  const s = begin({ lv: 0, clock: 9 }); s.side.free = 1;
+  const old = JSON.parse(JSON.stringify(G.Sim.snapshot()));
+  delete old.sea; delete old.buildings.dock; delete old.daily.sea; delete old.daily.sold; delete old.daily.log.sea;
+  for (const q of arc().steps) delete old.side.seen[q.id]; delete old.side.open.sea;
+  const back = G.deserialize(JSON.stringify(old)); G.Sim.init(back); if (G.Home.inside) G.Home.leave(); run(0.2);
+  assert.equal(back.buildings.dock, 0); assert.deepEqual(back.sea.got, {}); assert.deepEqual(back.daily.sea.fed, {});
+  assert.equal(G.Side.due(back), 'sea1'); assert.match(Z().why(back), /由头/);
+  G.Side.play('sea1'); assert.ok(!G.Building.canUpgrade(back, 'dock').reasons.some((r) => r.code === 'story'), '看过了，船坞就盖得了');
+});
+
 test('近的三盏，22 点收了市再出发也送得到；六盏灯单程都用不了一个钟头', () => {
   const hours = IDS.map((id, i) => { const s = begin({ n: i, lv: i < 2 ? 1 : i < 4 ? 2 : 3, clock: 22 }); for (const d of ['spicy_crab', 'sweet_carp']) s.known[d] = 1; cook(s); return voyage(s, id); });
   hours.forEach((h, i) => assert.ok(h > 0.05 && h < 1, `${IDS[i]} ${h.toFixed(2)}`));
