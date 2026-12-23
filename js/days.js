@@ -325,10 +325,10 @@
     return false;
   }
 
-  /** 手上没事，能听人说话。 */
-  function free() {
+  /** 手上没事，能听人说话。mid：事情正做到一半，来了鱼汛也接着说，不叫她干等。 */
+  function free(mid) {
     const p = G.player, busy = p.intent && ['gather', 'approach', 'serve'].includes(p.intent.type);
-    return !G.Town.at && !G.Home.inside && !G.Fight.cur && !G.Events.run && !G.Glow.active() && !G.Tale.night
+    return !G.Town.at && !G.Home.inside && !G.Fight.cur && (mid || !G.Events.run) && !G.Glow.active() && !G.Tale.night
       && p.floor === 1 && !p.serve && !p.queued && !p.act && !busy && !G.spears.length && !G.Sim.hosting() && !G.Sim.next();
   }
 
@@ -931,7 +931,7 @@
     if (!me || talking) return;
     if (up && !D.folk && !waiting(s, e)) stand(e);
     const say = gone ? 'late' : done ? 'done' : !v.st ? up && !folded(s, t) && 'talk' : run && run.say && !folded(s, t) && 'say';
-    calm = say && free() ? calm + dt : 0;
+    calm = say && free(say === 'say' || say === 'done') ? calm + dt : 0;
     if (!say || calm < QUIET) { if (D.folk && D.folk.st === 'come') D.folk.st = 'idle'; return; }
     if (waiting(s, e)) { if (nigh(e)) { sitDown(e); tell(s, e, say); } return; }
     if (G.Sim.resting) G.Sim.wake('day', `${cast(e.who).name}来找你了`);
