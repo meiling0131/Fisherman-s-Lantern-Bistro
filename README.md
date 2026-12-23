@@ -197,7 +197,7 @@ node tests/touch.cjs
 | · 地方 | 小屋 `home.js`、家具 `decor.js`、衣橱 `wear.js`、猫 `cats.js`、海湾大集 `bazaar.js`、邻镇 `town.js`、外海 `sea.js` 和海图 `seamap.js` |
 | · 故事 | 一年的主线 `story.js`、支线 `side.js` 和文字 `lore.js`、海上的文字 `sealore.js`、三十天的新鲜事 `days.js` 和文字 `daylore.js`、版本公告 `news.js` |
 | · 放故事和小游戏 | 整屏的 `scenes.js`、当面说话 `talk.js`；小游戏 `arcade.js`、`fair.js`、`playui.js`、`dayplay.js` |
-| `js/art/` | 所有像素画，都是用代码画出来的，没有图片素材 |
+| `js/art/` | 所有像素画，都是用代码画出来的，没有图片素材。画布一律用 `pixel.js` 里的 `Px.make` 建：小图放内存、留底稿，画面被浏览器清空了会自己画回来；每帧都重画的才放显卡（第三个参数写 `true`） |
 | `tests/` | 单元测试和通关机器人 |
 | `docs/superpowers/` | 设计文档和实现计划 |
 | `gallery.html` | 开发用：把所有像素画铺开看 |
