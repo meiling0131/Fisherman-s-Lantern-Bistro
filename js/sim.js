@@ -1059,7 +1059,7 @@
     p.queued = null;
     const review = G.Evening.review(s) || { grade: '', score: 0, bonus: 0, parts: null };
     if (review.bonus) G.addCoins(s, review.bonus, false);      // 先拿奖金，再发工钱
-    const pay = G.Residents.payWages(s);
+    const pay = G.Residents.payWages(s), fix = G.Auto.maintain(s);      // 工钱先发，再修机器
     const story = G.Evening.story(s);
     const sum = {
       grade: review.grade, score: review.score, bonus: review.bonus, parts: review.parts,
@@ -1068,7 +1068,7 @@
       day: s.day, hour: s.clock,
       earned: s.stats.earnedToday, tips: s.stats.tipsToday,
       served: s.stats.servedToday, lost: s.stats.lostToday, caught: s.stats.caughtToday,
-      wages: pay.paid, quit: pay.quit, inn: s.daily.inn, mart: s.daily.bazaar.coins,
+      wages: pay.paid, quit: pay.quit, fix, inn: s.daily.inn, mart: s.daily.bazaar.coins,
       coins: s.coins, rep: s.rep, stars: G.stars(s),
     };
     // 睡着的时候工地照常干活：今天剩下的钟点，加上夜里的 6 小时

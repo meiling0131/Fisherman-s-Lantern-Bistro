@@ -848,6 +848,7 @@
       if (sum.mart) tiles += tile('其中大集', `${ico('coin', 's')}+${sum.mart}`, 'plus');
       if (sum.inn) tiles += tile('客栈', `${ico('coin', 's')}+${sum.inn}`, 'plus');
       if (sum.wages) tiles += tile('发工资', `${ico('coin', 's')}−${sum.wages}`, 'minus');
+      if (sum.fix) tiles += tile('修机器', `${ico('coin', 's')}−${sum.fix}`, 'minus');
       right += `<div class="tiles">${tiles}</div>`;
       const crew = G.state.residents.map((r) => [r, brief(G.state, r)]).filter((q) => q[1]);
       if (crew.length) left += `<div class="sec">帮手们今天</div><div class="crew">${crew.map(([r, text]) => `<div><img class="face" src="${face(r)}" alt="" draggable="false"><span>${esc(r.name)}<b>${text}</b></span></div>`).join('')}</div>`;
@@ -1086,7 +1087,7 @@
     for (const id of jobList(s)) {
       const def = G.JOBS[id], n = Rs.count(s, id);
       const no = r.job === id ? '' : n >= Rs.max(s, id) ? '满了' : G.Gate.why(s, id, n + 1) && `第 ${G.Gate.day(id, n + 1)} 天`;
-      jobs += `<button class="job${r.job === id ? ' on' : ''}" data-a="job" data-id="${r.id}" data-job="${id}" ${no ? 'disabled' : ''}>${esc(def.name)}<small>${no || ico('coin', 's') + def.wage}</small></button>`;
+      jobs += `<button class="job${r.job === id ? ' on' : ''}" data-a="job" data-id="${r.id}" data-job="${id}" ${no ? 'disabled' : ''}>${esc(def.name)}<small>${no || ico('coin', 's') + Rs.wage(s, r, id)}</small></button>`;
     }
     return `<div class="person${focus ? ' focus' : ''}">
       <div class="who">
@@ -1120,7 +1121,7 @@
       if (bill > s.coins) h += `<div class="note warn">现在的金币不够发今天的工资（${bill}）。睡觉时发不出工资的人，明天就不来上班了。</div>`;
       if (!G.Residents.openings(s).length && !s.residents.some((r) => r.job)) h += `<div class="note">${G.UI.phrases(G.Gate.why(s, 'waiter', 1))}。</div>`;
       h += list.map((r) => personRow(r, r === focus)).join('');
-      h += `<div class="sec">练手艺 <small>${G.SKILLS.slice(1).map((q) => q.name).join('、')}，一级比一级强</small></div>`;
+      h += `<div class="sec">练手艺 <small>${G.SKILLS.slice(1).map((q) => q.name).join('、')}，一级比一级强，工钱也一级比一级高</small></div>`;
       h += '<div class="legend">' + jobList(s).map((id) => `<b>${esc(G.JOBS[id].name)}</b><span>每级${SKILL[id]}</span>`).join('') + '</div>';
       h += '<div class="sec">岗位 <small>工资每天睡觉时发</small></div>';
       const wait = (id) => { const n = G.Residents.count(s, id), why = n < G.Residents.max(s, id) && G.Gate.why(s, id, n + 1); return why ? `<em class="gate">${ico('clock', 's')}<span>${G.UI.phrases(why)}</span></em>` : ''; };

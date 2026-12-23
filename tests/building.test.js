@@ -25,7 +25,7 @@ test('level：读出建筑现在几级', () => {
 test('nextCost：下一级的花费；满级返回 null', () => {
   const s = fresh();
   assert.deepEqual(B().nextCost(s, 'workshop'), { coins: 80, wood: 12, stone: 0, hours: 1 });
-  assert.equal(B().nextCost(s, 'restaurant').served, 15);
+  assert.equal(B().nextCost(s, 'restaurant').served, G.BUILDINGS.restaurant.levels[2].served);
   s.buildings.garden = 3;
   assert.equal(B().nextCost(s, 'garden'), null);
 });
@@ -53,11 +53,11 @@ test('其他建筑的等级不能超过小馆', () => {
   assert.equal(B().canUpgrade(s, 'workshop').ok, true);
 });
 
-test('小馆升 2 级要累计接待 15 位客人', () => {
-  const s = rich();
-  s.stats.served = 14;
+test('小馆升 2 级要累计接待够客人', () => {
+  const s = rich(), need = G.BUILDINGS.restaurant.levels[2].served;
+  s.stats.served = need - 1;
   assert.deepEqual(codes(B().canUpgrade(s, 'restaurant')), ['served']);
-  s.stats.served = 15;
+  s.stats.served = need;
   assert.equal(B().canUpgrade(s, 'restaurant').ok, true);
 });
 

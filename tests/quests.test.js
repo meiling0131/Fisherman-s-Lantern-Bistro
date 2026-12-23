@@ -189,7 +189,7 @@ test('叉鱼的任务：手上的叉子叉不住，先指着去升渔具台、�
   const s = G.newState();
   G.Sim.init(s);
   const at = (id) => { s.quest = { index: G.QUESTS.findIndex((q) => q.id === id), done: false }; return G.Quests.site(s); };
-  Object.assign(s, { coins: 1200, wood: 25, stone: 20 });
+  Object.assign(s, { coins: G.BUILDINGS.workshop.levels[2].coins, wood: 25, stone: 20 });
   Object.assign(s.buildings, { restaurant: 2, workshop: 1, pier: 1 });
   assert.equal(at('bream'), 'workshop');
   assert.equal(G.Sim.guide().obj.id, 'workshop');

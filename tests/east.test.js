@@ -203,8 +203,8 @@ test('动作键：伐木风车旁是「收木头」，采石吊架旁是「收�
 });
 
 test('写明白一小时出多少：木头论根，石头论块', () => {
-  assert.equal(G.buildingEffect('lumber', 1), '每小时 6 根木头，箱子装 60 根');
-  assert.equal(G.buildingEffect('quarry', 1), '每小时 5 块石头，箱子装 50 块');
+  assert.equal(G.buildingEffect('lumber', 1), '每小时 6 根木头，箱子装 60 根，保养一天 20 金币');
+  assert.equal(G.buildingEffect('quarry', 1), '每小时 5 块石头，箱子装 50 块，保养一天 20 金币');
   assert.match(G.buildingEffect('road', 1), /东山/);
 });
 

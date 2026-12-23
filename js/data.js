@@ -188,8 +188,8 @@
   G.BUILDINGS = {
     restaurant: {
       name: '小馆', max: 6, start: 1,
-      levels: [null, null, cost(400, 20, 10, 2, { served: 15 }), cost(3000, 50, 30, 3, { served: 60 }),
-        cost(9000, 90, 60, 4, { served: 150 }), cost(21000, 150, 110, 6, { served: 320 }), cost(48000, 240, 180, 8, { served: 600 })],
+      levels: [null, null, cost(800, 20, 10, 2, { served: 25 }), cost(6000, 50, 30, 3, { served: 120 }),
+        cost(20000, 90, 60, 4, { served: 320 }), cost(52000, 150, 110, 6, { served: 620 }), cost(120000, 240, 180, 8, { served: 1000 })],
       tables: [0, 3, 4, 5, 6, 8, 10],
       bonus: [0, 0, 0.05, 0.10, 0.15, 0.20, 0.30],
       fame: [0, 1, 1.4, 1.8, 2.5, 3.2, 4],
@@ -198,15 +198,15 @@
     },
     stove: {
       name: '灶台', max: 5, start: 1,
-      levels: [null, null, cost(500, 10, 15, 1), cost(2600, 20, 35, 2), cost(8000, 40, 70, 3), cost(20000, 70, 120, 5)],
+      levels: [null, null, cost(700, 10, 15, 1), cost(4500, 20, 35, 2), cost(16000, 40, 70, 3), cost(45000, 70, 120, 5)],
     },
     workshop: {
       name: '渔具台', max: 4, start: 0,
-      levels: [null, cost(80, 12, 0, 1), cost(1200, 25, 20, 2), cost(6000, 45, 50, 3), cost(15000, 80, 100, 5)],
+      levels: [null, cost(80, 12, 0, 1), cost(2000, 25, 20, 2), cost(12000, 45, 50, 3), cost(32000, 80, 100, 5)],
     },
     house: {
       name: '民居', max: 3, start: 0,
-      levels: [null, cost(400, 25, 10, 2), cost(2000, 45, 30, 3), cost(6000, 80, 60, 4)],
+      levels: [null, cost(500, 25, 10, 2), cost(3200, 45, 30, 3), cost(10000, 80, 60, 4)],
     },
     garden: {
       name: '菜园', max: 3, start: 0,
@@ -215,7 +215,7 @@
     },
     storage: {
       name: '仓库', max: 5, start: 0,
-      levels: [null, cost(300, 20, 10, 1), cost(1600, 40, 35, 2), cost(5000, 70, 80, 3), cost(15000, 160, 80, 4), cost(40000, 260, 160, 6)],
+      levels: [null, cost(400, 20, 10, 1), cost(2400, 40, 35, 2), cost(8000, 70, 80, 3), cost(24000, 160, 80, 4), cost(60000, 260, 160, 6)],
       cap: [30, 50, 90, 160, 250, 400],
     },
     // 工棚：有了它才请得到工匠，一位工匠能多盖一处。crew 能请几位，hurry 工期打几折
@@ -235,24 +235,24 @@
     // ---- 自动的：鱼笼多几只、渔机自己捞、运输线自己送，见 trap.js、auto.js ----
     traps: {
       name: '鱼笼', max: 4, start: 0,
-      levels: [null, cost(300, 15, 0, 1), cost(900, 30, 0, 2), cost(2500, 50, 10, 2), cost(6000, 80, 20, 3)],
+      levels: [null, cost(300, 15, 0, 1), cost(1400, 30, 0, 2), cost(4000, 50, 10, 2), cost(9600, 80, 20, 3)],
     },
     // rate 每游戏小时出几件，cap 箱子装几件，gets 每升一级多出什么
     wheel: {
       name: '捞鱼水车', max: 5, start: 0, reqRestaurant: 2,
-      levels: [null, cost(1200, 40, 20, 2), cost(4000, 60, 40, 3), cost(12000, 100, 80, 4), cost(30000, 160, 140, 5), cost(70000, 240, 220, 6)],
+      levels: [null, cost(1900, 40, 20, 2), cost(6400, 60, 40, 3), cost(19000, 100, 80, 4), cost(48000, 160, 140, 5), cost(112000, 240, 220, 6)],
       rate: [0, 3, 4.5, 6, 8, 10], cap: [0, 12, 20, 30, 45, 60],
       gets: [[], ['crucian', 'shrimp'], ['carp'], ['bass'], ['catfish'], []],
     },
     net: {
       name: '起网机', max: 5, start: 0, reqRestaurant: 3, needs: { pier: 1 },
-      levels: [null, cost(3000, 60, 30, 3), cost(9000, 90, 60, 4), cost(24000, 140, 120, 5), cost(55000, 220, 200, 6), cost(110000, 320, 300, 8)],
+      levels: [null, cost(4800, 60, 30, 3), cost(14000, 90, 60, 4), cost(38000, 140, 120, 5), cost(88000, 220, 200, 6), cost(176000, 320, 300, 8)],
       rate: [0, 3, 4.5, 6, 8, 10], cap: [0, 12, 20, 30, 45, 60],
       gets: [[], ['clam', 'crab'], ['sardine'], ['bream'], ['squid'], ['tuna']],
     },
     line: {
       name: '运输线', max: 5, start: 0, reqRestaurant: 3,
-      levels: [null, cost(2500, 50, 10, 2), cost(9000, 90, 40, 3), cost(26000, 150, 120, 4), cost(60000, 220, 200, 6), cost(130000, 320, 300, 8)],
+      levels: [null, cost(4000, 50, 10, 2), cost(14000, 90, 40, 3), cost(42000, 150, 120, 4), cost(96000, 220, 200, 6), cost(208000, 320, 300, 8)],
       needsAt: { 3: { road: 1 } },
       parts: ['', '竹水槽', '海边索道', '东山索道', '货郎专线', '曲水流觞'],
       gives: ['', '鱼笼、水车的鱼自己进厨房', '起网机的鱼自己进仓库，菜园熟了自己收', '东山的木头、石头自己进库', '青菜、米、香料快没了自动补', '做好的菜顺着水道漂到桌边'],
@@ -260,25 +260,25 @@
     // ---- 东山：修通了路才上得去。req 是每一级要小馆几级 ----
     road: {
       name: '东山路', max: 3, start: 0, reqRestaurant: 3, req: [0, 3, 4, 5],
-      levels: [null, cost(3000, 40, 0, 3), cost(12000, 80, 60, 5), cost(30000, 140, 120, 6)],
+      levels: [null, cost(4800, 40, 0, 3), cost(19000, 80, 60, 5), cost(48000, 140, 120, 6)],
       gives: ['', '东山的雾散了，能上山砍树采石，造伐木风车和采石吊架', '通到大漠，驿站有车去月牙镇', '通到雪岭，驿站有车去云顶镇'],
     },
     lumber: {
       name: '伐木风车', max: 5, start: 0, reqRestaurant: 3, needs: { road: 1 }, unit: '根', thing: '木头',
-      levels: [null, cost(2000, 20, 40, 2), cost(7000, 30, 80, 3), cost(18000, 40, 140, 4), cost(45000, 60, 220, 5), cost(90000, 80, 320, 6)],
+      levels: [null, cost(3200, 20, 40, 2), cost(11000, 30, 80, 3), cost(29000, 40, 140, 4), cost(72000, 60, 220, 5), cost(144000, 80, 320, 6)],
       rate: [0, 6, 10, 16, 24, 36], cap: [0, 60, 100, 160, 240, 360],
       gets: [[], ['wood'], [], [], [], []],
     },
     quarry: {
       name: '采石吊架', max: 5, start: 0, reqRestaurant: 3, needs: { road: 1 }, unit: '块', thing: '石头',
-      levels: [null, cost(2000, 40, 20, 2), cost(7000, 80, 30, 3), cost(18000, 140, 40, 4), cost(45000, 220, 60, 5), cost(90000, 320, 80, 6)],
+      levels: [null, cost(3200, 40, 20, 2), cost(11000, 80, 30, 3), cost(29000, 140, 40, 4), cost(72000, 220, 60, 5), cost(144000, 320, 80, 6)],
       rate: [0, 5, 8, 13, 20, 30], cap: [0, 50, 80, 130, 200, 300],
       gets: [[], ['stone'], [], [], [], []],
     },
     // ---- 小馆的二楼，见 inn.js ----
     inn: {
       name: '客栈', max: 5, start: 0, reqRestaurant: 4, req: [0, 4, 4, 5, 5, 6],
-      levels: [null, cost(8000, 120, 60, 4), cost(20000, 160, 120, 5), cost(48000, 220, 200, 6), cost(100000, 300, 280, 8), cost(200000, 420, 400, 10)],
+      levels: [null, cost(13000, 120, 60, 4), cost(32000, 160, 120, 5), cost(77000, 220, 200, 6), cost(160000, 300, 280, 8), cost(320000, 420, 400, 10)],
       rooms: [0, 2, 3, 4, 5, 5], price: [0, 500, 700, 1000, 1400, 2200],
     },
     // ---- 沙滩上的船坞：故事讲到了才有，见 sea.js ----
@@ -291,7 +291,7 @@
     // ---- 村口外头的海湾，见 bazaar.js ----
     bazaar: {
       name: '海湾大集', max: 5, start: 0, reqRestaurant: 2, req: [0, 2, 3, 4, 5, 6],
-      levels: [null, cost(1200, 30, 20, 3), cost(5000, 60, 40, 4), cost(15000, 110, 90, 5), cost(35000, 170, 140, 6), cost(80000, 240, 220, 8)],
+      levels: [null, cost(1200, 30, 20, 3), cost(5000, 60, 40, 4), cost(24000, 110, 90, 5), cost(56000, 170, 140, 6), cost(128000, 240, 220, 8)],
       gives: ['', '收货摊、鲜货摊、自家摊位，逢三赶集', '套圈、捞金鱼，玩出彩头能换摆设', '布庄卖衣裳，沙滩上赛螃蟹', '戏台，赶集的晚上唱戏', '观海轮，坐上去看海，晚上客人多两成'],
       done: ['', '海湾大集开张了', '套圈和捞金鱼开摊了', '布庄开张，螃蟹也上了跑道', '戏台搭好了，赶集的晚上有戏看', '观海轮转起来了'],
     },
@@ -339,10 +339,11 @@
     if (id === 'road' || id === 'bazaar' || id === 'yard') return def.gives[lv];
     if (id === 'dock') return `${def.parts[lv]}：${def.gives[lv]}`;
     if (id === 'inn') return `${def.rooms[lv]} 间客房，住一晚 ${def.price[lv]} 金币`;
-    if (def.unit) return `每小时 ${def.rate[lv]} ${def.unit}${def.thing}，箱子装 ${def.cap[lv]} ${def.unit}`;
+    const keep = def.rate ? `，保养一天 ${G.Auto.KEEP[lv]} 金币` : '';
+    if (def.unit) return `每小时 ${def.rate[lv]} ${def.unit}${def.thing}，箱子装 ${def.cap[lv]} ${def.unit}${keep}`;
     if (def.rate) {
       const more = now ? '' : def.gets[lv].map((it) => G.ITEMS[it].name).join('、');
-      return `每小时 ${def.rate[lv]} 条，箱子装 ${def.cap[lv]} 条` + (more ? `，能捞${more}` : '');
+      return `每小时 ${def.rate[lv]} 条，箱子装 ${def.cap[lv]} 条` + (more ? `，能捞${more}` : '') + keep;
     }
     return '';
   };
@@ -359,8 +360,8 @@
   G.JOB_ORDER = ['fisher', 'chef', 'waiter', 'laborer', 'page', 'builder'];
   G.FISHER_RATE = 1.2;                              // 每游戏小时带回的鱼
   G.LABORER_RATE = { wood: 2, stone: 1.5 };         // 每游戏小时
-  // 雇员的手艺：花钱练，一级一级往上。下标就是级数，cost 是练到这一级要多少金币
-  G.SKILLS = [null, { name: '学徒', cost: 0 }, { name: '熟手', cost: 600 }, { name: '好手', cost: 2000 }, { name: '老师傅', cost: 6000 }, { name: '行家', cost: 15000 }];
+  // 雇员的手艺：花钱练，一级一级往上。下标就是级数，cost 是练到这一级要多少金币，wage 是工钱的几倍
+  G.SKILLS = [null, { name: '学徒', cost: 0, wage: 1 }, { name: '熟手', cost: 600, wage: 1.3 }, { name: '好手', cost: 2000, wage: 1.7 }, { name: '老师傅', cost: 6000, wage: 2.3 }, { name: '行家', cost: 15000, wage: 3 }];
 
   // ---- 客人与口碑 ----
   G.CUSTOMER = {
@@ -398,7 +399,7 @@
     { id: 'workshop', text: '建造渔具台', hint: '点小馆西边那块空地，或者点底部的“建造”，选渔具台。', goal: 1, reward: 50, cur: (s) => s.buildings.workshop },
     { id: 'carp2', text: '用鱼叉叉到 2 条鲤鱼', hint: '有了竹叉，圈变大了。点圈里的鲤鱼；叉子飞过去要一点时间，瞄它前面一点。', goal: 2, reward: 60, cur: (s) => caught(s, 'carp') },
     { id: 'stone10', text: '收集 10 石头', hint: '点石头就会去敲，一块石头敲 3 下得 3 石头。货郎那里也能买。', goal: 10, reward: 40, cur: (s) => s.stone },
-    { id: 'rest2', text: '小馆升到 2 级', hint: '在“建造”里升级小馆，要先累计接待 15 位客人。', goal: 2, reward: 150, cur: (s) => s.buildings.restaurant },
+    { id: 'rest2', text: '小馆升到 2 级', hint: '在“建造”里升级小馆，要先累计接待 25 位客人。', goal: 2, reward: 150, cur: (s) => s.buildings.restaurant },
     { id: 'stove2', text: '灶台升到 2 级并做一份红烧鲤鱼', hint: '在“建造”里升级灶台。红烧鲤鱼要鲤鱼和香料，香料找货郎买。', goal: 1, reward: 200, cur: (s) => (s.buildings.stove >= 2 && (s.stats.cooked.braised_carp || 0) >= 1 ? 1 : 0) },
     { id: 'house', text: '盖第一间民居', hint: '点东边村子里的空地盖一间民居，盖好就会搬来一位居民。', goal: 1, reward: 200, cur: (s) => Math.min(1, maxHouse(s)) },
     { id: 'hire', text: '雇一位居民上班', hint: '点底部的“居民”，给他安排一个岗位。', goal: 1, reward: 200, cur: (s) => (s.residents.some((r) => r.job) ? 1 : 0), wait: (s) => G.Gate.why(s, 'waiter', 1) },      // wait：日子没到，先做后面的，见 quests.js

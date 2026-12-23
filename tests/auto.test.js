@@ -307,7 +307,7 @@ test('起网机要先有码头', () => {
 test('加急：付现钱，当场完工；钱不够就慢慢等', () => {
   const s = works({ restaurant: 2 });
   assert.equal(G.Building.rush(s, 'wheel'), false, '没在施工');
-  Object.assign(s, { day: 7, coins: 1200, wood: 100, stone: 100 });
+  Object.assign(s, { day: 7, coins: G.BUILDINGS.wheel.levels[1].coins, wood: 100, stone: 100 });
   assert.equal(G.Building.start(s, 'wheel'), true);
   const cost = G.Building.rushCost(s, 'wheel');
   assert.ok(cost > 0);

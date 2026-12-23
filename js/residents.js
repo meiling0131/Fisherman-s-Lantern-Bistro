@@ -149,10 +149,10 @@
   /** 今天该领哪份工钱：上过什么班领什么。工匠没工地的日子不要钱。 */
   const dueJob = (s, r) => r.shift || (r.job === 'builder' && !s.sites.length ? null : r.job);
 
-  /** 这个岗位今天多少工钱（帮厨日减半）。 */
-  const wageOf = (s, job) => (G.card(s) === 'crew' ? Math.ceil(G.JOBS[job].wage / 2) : G.JOBS[job].wage);
+  /** 这个人干这份工，今天多少工钱：手艺越好越贵，帮厨日减半。 */
+  const wageOf = R.wage = (s, r, job) => { const n = Math.round(G.JOBS[job].wage * G.SKILLS[skill(r)].wage); return G.card(s) === 'crew' ? Math.ceil(n / 2) : n; };
   /** 今天日结要发的工资总额。 */
-  R.wageBill = (s) => s.residents.reduce((n, r) => { const job = dueJob(s, r); return n + (job ? wageOf(s, job) : 0); }, 0);
+  R.wageBill = (s) => s.residents.reduce((n, r) => { const job = dueJob(s, r); return n + (job ? wageOf(s, r, job) : 0); }, 0);
 
   /** 发工资。钱不够时，没领到的人离岗。返回 { paid, quit: [名字] }。 */
   R.payWages = (s) => {
@@ -162,7 +162,7 @@
       const job = dueJob(s, r);
       r.shift = null;
       if (!job) continue;
-      const wage = wageOf(s, job);
+      const wage = wageOf(s, r, job);
       if (s.coins >= wage) { s.coins -= wage; paid += wage; }
       else if (r.job) { r.job = null; quit.push(r.name); }
     }
