@@ -29,6 +29,8 @@
   const on = (s, job) => G.Residents.count(s, job) > 0;
   /** 现在有没有人能照单做菜。 */
   H.canCook = (s) => H.near() || on(s, 'chef');
+  /** 灶台全交给厨师了（老板娘走开了）：没教过的菜，这会儿没人会做。 */
+  H.left = (s) => !H.near() && on(s, 'chef');
   /** 现在有没有人招呼客人。 */
   H.canServe = (s) => H.near() || on(s, 'waiter');
   /** 新客人现在进不进门。 */
