@@ -119,6 +119,64 @@ test('没轮上收尾就睡了：夜里照样把礼结清', () => {
   assert.equal(s2.days.seen.fake, 1, '做够了的算做成');
 });
 
+/** 任务做满了，那段收尾还没轮上说。 */
+function filled(event) {
+  const said = heard(), s = world([make(Object.assign({ until: 23 }, event))], { show: D.show });
+  assert.ok(until(() => ev(s).st === 'on', 4));
+  Object.assign(ev(s), { step: 9, n: 1 });
+  said.length = 0;
+  return { s, said };
+}
+
+test('做成了、话还没说上就上床：先把那一段听完，再睡；礼当面给，不会给两遍', () => {
+  const { s, said } = filled({ done: [['豆包', '接住啦'], ['', '他把柿子揣进怀里。']] }), done = record('day:done'), end = record('day:end'), coins = s.coins;
+  let late = null;
+  G.bus.on('day:done', () => { late = G.Sim.dayOver; });
+  G.Home.enter();
+  G.Sim.sleep();
+  assert.deepEqual(said, ['接住啦', '他把柿子揣进怀里。']);
+  assert.equal(late, false, '话说完、礼给了，才算睡下');
+  assert.deepEqual([ev(s).st, s.days.seen.fake, done.length, end.length, G.Sim.dayOver], ['done', 1, 1, 1, true]);
+  assert.ok(s.coins > coins);
+});
+
+test('话说到一半，半夜到了：等说完再睡，不重来', () => {
+  let finish = null, shown = 0;
+  const s = world([make({ until: 23 })], { show: (lines, done) => { shown++; finish = done; } });
+  assert.ok(until(() => finish, 8));
+  finish();
+  Object.assign(ev(s), { step: 9, n: 1 });
+  shown = 0; finish = null;
+  assert.equal(G.Sim.sleep(), null);
+  assert.equal(G.Sim.sleep(), null);
+  assert.deepEqual([shown, G.Sim.dayOver], [1, false]);
+  finish();
+  assert.deepEqual([shown, G.Sim.dayOver, ev(s).st], [1, true, 'done']);
+});
+
+test('比输了的，睡前听的是输了那段；没做完、没碰上面的，照旧直接睡', () => {
+  const { s, said } = filled({ task: { kind: 'serve', goal: 6, rival: RIVAL }, done: [['柳三娘', '算你赢']], lose: [['柳三娘', '承让承让']] });
+  Object.assign(ev(s), { n: 3, foe: 6 });
+  G.Sim.sleep();
+  assert.deepEqual(said, ['承让承让']);
+  const t = world([make({ until: 23 })], { show: () => assert.fail('没做完，没有话要说') });
+  t.daily.event.st = 'on';
+  G.Sim.sleep();
+  assert.equal(t.days.seen.fake, 2);
+});
+
+test('长桌：在小屋里上床，也先请她入席，听完了再回屋睡', () => {
+  let sat = null;
+  const s = world([make({ who: 'erniu', until: 24, table: { at: [19, 25], w: 12 } })]);
+  D.show = (lines, done) => { sat = { x: Math.floor(G.player.x / TILE), y: Math.floor(G.player.y / TILE), inside: G.Home.inside }; done(); };
+  assert.ok(until(() => ev(s).st === 'on', 4));
+  Object.assign(ev(s), { step: 9, n: 1 });
+  G.Home.enter(); sat = null;
+  G.Sim.sleep();
+  assert.deepEqual(sat, { x: 25, y: 27, inside: false });
+  assert.deepEqual([G.Home.inside, G.Sim.dayOver, s.flags.rested], [true, true, true], '回了屋才睡，照样算睡足');
+});
+
 test('读档接着做：做了几个、第几步都还在，手上的数不变', () => {
   const s = world([make()]);
   assert.ok(until(() => ev(s).st === 'on', 4));

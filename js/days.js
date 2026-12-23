@@ -950,9 +950,20 @@
     knocked = e.id;
     G.Sim.wake('day', `有人敲门：${cast(e.who).name}在${WHERE[e.post] || '外头'}等你`);
   }
+  /** 做成了的收尾：说完当面给礼。比输了的有自己那段。 */
+  const ending = (s, e, then) => speak(s, ev(s).foe > ev(s).n && e.lose ? e.lose : e.done, () => { close(s, 1); if (then) then(); }, { gifts: D.gifts(s, e, false), open: e.open });
+  /** 做成了、话还没说上，她就要睡了（没雇人的，忙到收市才有空）：先听完再睡，长桌先请她入席。返回 true：这会儿先别睡，听完了自己接着睡。 */
+  D.hold = (s, then) => {
+    const e = D.today(s), inside = G.Home.inside;
+    if (talking) return true;
+    if (!D.show || !e || ev(s).st !== 'on' || !over(s, e)) return false;
+    if (e.table) { if (inside) G.Home.leave(); sitDown(e); }
+    ending(s, e, () => { if (inside && !G.Home.inside) G.Home.enter(); then(); });
+    return true;
+  };
   /** 到跟前了，该说哪一段说哪一段。 */
   function tell(s, e, say) {
-    const v = ev(s), t = task(s, e), f = D.folk, lost = v.foe > v.n && e.lose;
+    const t = task(s, e), f = D.folk;
     if (f) {
       f.st = 'idle'; f.t = f.re = 0;
       for (const q of [f].concat(f.mates)) { G.Actor.stop(q.a); G.Actor.face(q.a, G.player.x, G.player.y); }
@@ -960,7 +971,7 @@
     }
     if (say === 'talk') speak(s, [e.talk, t && t.say], () => start(s, e));
     else if (say === 'say') speak(s, run.t.say, () => { if (run) { run.say = false; begin(); } });
-    else if (say === 'done') speak(s, lost ? e.lose : e.done, () => close(s, 1), { gifts: D.gifts(s, e, false), open: e.open });
+    else if (say === 'done') ending(s, e);
     else speak(s, e.late, () => close(s, 2), { gifts: D.gifts(s, e, true), open: e.open });
   }
 
