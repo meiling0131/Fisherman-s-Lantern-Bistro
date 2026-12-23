@@ -25,7 +25,7 @@ test('level：读出建筑现在几级', () => {
 test('nextCost：下一级的花费；满级返回 null', () => {
   const s = fresh();
   assert.deepEqual(B().nextCost(s, 'workshop'), { coins: 80, wood: 12, stone: 0, hours: 1 });
-  assert.equal(B().nextCost(s, 'restaurant').served, 15);
+  assert.equal(B().nextCost(s, 'restaurant').served, G.BUILDINGS.restaurant.levels[2].served);
   s.buildings.garden = 3;
   assert.equal(B().nextCost(s, 'garden'), null);
 });
@@ -53,11 +53,11 @@ test('其他建筑的等级不能超过小馆', () => {
   assert.equal(B().canUpgrade(s, 'workshop').ok, true);
 });
 
-test('小馆升 2 级要累计接待 15 位客人', () => {
-  const s = rich();
-  s.stats.served = 14;
+test('小馆升 2 级要累计接待够客人', () => {
+  const s = rich(), need = G.BUILDINGS.restaurant.levels[2].served;
+  s.stats.served = need - 1;
   assert.deepEqual(codes(B().canUpgrade(s, 'restaurant')), ['served']);
-  s.stats.served = 15;
+  s.stats.served = need;
   assert.equal(B().canUpgrade(s, 'restaurant').ok, true);
 });
 
@@ -101,7 +101,7 @@ test('开工：扣掉资源，记下工期，发事件', () => {
   const log = record('build:start');
   assert.equal(B().start(s, 'workshop'), true);
   assert.deepEqual([s.coins, s.wood, s.stone], [20, 8, 5]);
-  assert.deepEqual(s.construction, { id: 'workshop', toLevel: 1, hoursLeft: 1, hoursTotal: 1 });
+  assert.deepEqual(s.sites, [{ id: 'workshop', toLevel: 1, hoursLeft: 1, hoursTotal: 1 }]);
   assert.equal(s.buildings.workshop, 0);                    // 还没盖好
   assert.equal(log.length, 1);
   assert.equal(log[0].p.id, 'workshop');
@@ -111,7 +111,7 @@ test('条件不够时开工：什么都不扣', () => {
   const s = fresh();
   assert.equal(B().start(s, 'workshop'), false);
   assert.equal(s.coins, 30);
-  assert.equal(s.construction, null);
+  assert.deepEqual(s.sites, []);
 });
 
 test('按工时推进，完工后等级 +1 并发事件', () => {
@@ -120,10 +120,10 @@ test('按工时推进，完工后等级 +1 并发事件', () => {
   const log = record('build:done');
   B().update(s, 0.4);
   assert.equal(s.buildings.storage, 0);
-  assert.ok(Math.abs(s.construction.hoursLeft - 0.6) < 1e-9);
+  assert.ok(Math.abs(s.sites[0].hoursLeft - 0.6) < 1e-9);
   B().update(s, 0.7);
   assert.equal(s.buildings.storage, 1);
-  assert.equal(s.construction, null);
+  assert.deepEqual(s.sites, []);
   assert.deepEqual(log.map((e) => e.p), [{ id: 'storage', level: 1 }]);
 });
 

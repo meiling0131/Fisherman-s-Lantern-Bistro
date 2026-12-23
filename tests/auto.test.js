@@ -295,7 +295,7 @@ test('阿舟那碗汤不让水道端：得她自己来', () => {
 
 test('起网机要先有码头', () => {
   const s = works({ restaurant: 3 });
-  Object.assign(s, { coins: 1e6, wood: 1e4, stone: 1e4 });
+  Object.assign(s, { day: 12, coins: 1e6, wood: 1e4, stone: 1e4 });
   const r = G.Building.canUpgrade(s, 'net');
   assert.equal(r.ok, false);
   assert.deepEqual(r.reasons.map((q) => q.code), ['need']);
@@ -306,31 +306,31 @@ test('起网机要先有码头', () => {
 
 test('加急：付现钱，当场完工；钱不够就慢慢等', () => {
   const s = works({ restaurant: 2 });
-  assert.equal(G.Building.rush(s), false, '没在施工');
-  Object.assign(s, { coins: 1200, wood: 100, stone: 100 });
+  assert.equal(G.Building.rush(s, 'wheel'), false, '没在施工');
+  Object.assign(s, { day: 7, coins: G.BUILDINGS.wheel.levels[1].coins, wood: 100, stone: 100 });
   assert.equal(G.Building.start(s, 'wheel'), true);
-  const cost = G.Building.rushCost(s);
+  const cost = G.Building.rushCost(s, 'wheel');
   assert.ok(cost > 0);
   s.coins = cost - 1;
-  assert.equal(G.Building.rush(s), false);
+  assert.equal(G.Building.rush(s, 'wheel'), false);
   assert.equal(s.buildings.wheel, 0);
   s.coins = cost + 5;
   const log = record('build:done');
-  assert.equal(G.Building.rush(s), true);
+  assert.equal(G.Building.rush(s, 'wheel'), true);
   assert.equal(s.buildings.wheel, 1);
   assert.equal(s.coins, 5);
-  assert.equal(s.construction, null);
+  assert.deepEqual(s.sites, []);
   assert.equal(log.length, 1);
 });
 
 test('加急的价钱跟着剩下的工时和造价走', () => {
   const s = works({ restaurant: 6 });
-  s.construction = { id: 'wheel', toLevel: 1, hoursLeft: 2, hoursTotal: 2 };
-  const small = G.Building.rushCost(s);
-  s.construction.hoursLeft = 1;
-  assert.ok(G.Building.rushCost(s) < small);
-  s.construction = { id: 'wheel', toLevel: 5, hoursLeft: 2, hoursTotal: 8 };
-  assert.ok(G.Building.rushCost(s) > small * 5);
+  s.sites = [{ id: 'wheel', toLevel: 1, hoursLeft: 2, hoursTotal: 2 }];
+  const small = G.Building.rushCost(s, 'wheel');
+  s.sites[0].hoursLeft = 1;
+  assert.ok(G.Building.rushCost(s, 'wheel') < small);
+  s.sites = [{ id: 'wheel', toLevel: 5, hoursLeft: 2, hoursTotal: 8 }];
+  assert.ok(G.Building.rushCost(s, 'wheel') > small * 5);
 });
 
 test('仓库能盖到 5 级，生鲜上限 400', () => {

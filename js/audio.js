@@ -158,6 +158,7 @@
     pop: () => tone('sine', 420, 860, 0.11, 0.16),
     buy: () => { tone('square', 784, 784, 0.05, 0.05); tone('square', 988, 988, 0.1, 0.05, 0.05); },
     hammer: () => { for (let i = 0; i < 3; i++) { noise(0.06, 0.3, 700, 1.4, i * 0.14); tone('square', 210, 120, 0.06, 0.06, i * 0.14); } },
+    knock: () => { noise(0.05, 0.24, 900, 1.6); tone('square', 230, 150, 0.05, 0.05); },
     fanfare: () => { run([C5, E5, G5, C6], 'square', 0.09, 0.14, 0.07); tone('triangle', C6, C6, 0.5, 0.12, 0.36); tone('triangle', E6, E6, 0.5, 0.1, 0.36); },
     chime: () => run([G5, C6, E6], 'triangle', 0.08, 0.3, 0.13),
     reward: () => { run([E5, G5, C6, E6, G6], 'square', 0.06, 0.1, 0.06); },
@@ -300,6 +301,7 @@
     bus.on('garden:harvest', () => play('pop'));
     bus.on('shop:buy', () => play('buy'));
     bus.on('build:start', () => play('hammer'));
+    bus.on('site:hit', (e) => { if (G.Render.sees(e.x, e.y)) play('knock', 0.3 * at(e.x, e.y)); });      // 工匠敲敲打打：看得见才听得见
     G.bus.on('build:done', () => play('fanfare'));
     G.bus.on('quest:done', () => play('chime'));
     bus.on('quest:claimed', () => play('reward'));

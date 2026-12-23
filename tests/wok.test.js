@@ -137,7 +137,7 @@ test('掌勺立刻出锅：扣材料，菜直接上出餐台', () => {
   const log = record('wok:done', 'dish:cooked');
   const r = G.Cooking.wok(s, 'grilled_fish', 3, 0);
   const craft = { gain: 1, level: 0, up: false };
-  assert.deepEqual(r, { n: 3, extra: 0, grade: 0, craft });
+  assert.deepEqual(r, { n: 3, extra: 0, grade: 0, craft, taught: false });
   assert.equal(s.inv.crucian, 2);
   assert.equal(s.dishes.grilled_fish, 3);
   assert.equal(s.stats.cookedTotal, 3);

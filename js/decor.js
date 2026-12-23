@@ -110,16 +110,11 @@
 
   // ---------- 第几天起 ----------
 
-  D.OPEN = 5;                          // 第 5 天大雪封路，木匠闲下来了
-  /** 还不能扩建、不能买家具：返回一句话；能了返回空串。早先的存档不拦。 */
+  /** 还不能扩建、不能买家具：返回一句话；能了返回空串。哪天放开记在 gates.js，早先的存档不拦。 */
   D.wait = (s) => {
-    const n = D.OPEN - (G.Year.nth(s) || s.day);
-    return s.gate.free || n <= 0 ? '' : `再过 ${n} 天，木匠忙完就能上门`;
+    const n = G.Gate.day('cottage') - (G.Year.nth(s) || s.day);
+    return !G.Gate.why(s, 'cottage') ? '' : n > 1 ? `再过 ${n} 天，木匠忙完就能上门` : '明天木匠就能上门了';
   };
-  // 日程表是 gates.js 的事，小屋这一项在这儿添上：它从 1 级起，扩到哪一级都是同一天放开
-  const { why: gate, day } = G.Gate;
-  G.Gate.why = (s, key, nth) => (key === 'cottage' ? D.wait(s) : gate(s, key, nth));
-  G.Gate.day = (key, nth) => (key === 'cottage' ? D.OPEN : day ? day(key, nth) : 0);
 
   // ---------- 手里几件 ----------
 
