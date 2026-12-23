@@ -657,7 +657,7 @@ test('小馆升级完工：多一张桌子，正在等菜的客人不受影响',
   Object.assign(s, { coins: 400, wood: 20, stone: 10 });
   s.stats.served = 15;
   assert.equal(G.Building.start(s, 'restaurant'), true);
-  s.construction.hoursLeft = 0.01;
+  s.sites[0].hoursLeft = 0.01;
   run(1);
   assert.equal(s.buildings.restaurant, 2);
   assert.equal(G.map.restaurant.tables.length, 4);
@@ -674,12 +674,12 @@ test('睡觉时施工继续：夜里 6 小时，加上提前睡掉的时间', ()
   const s = start();
   Object.assign(s, { coins: 9999, wood: 999, stone: 999 });
   G.Building.start(s, 'house1');          // 2 小时
-  s.construction.hoursLeft = 7.5;
+  s.sites[0].hoursLeft = 7.5;
   s.clock = 22;                           // 睡到早上一共 8 小时
   const log = record('day:end');
   G.Sim.sleep();
   assert.equal(s.buildings.house1, 1);
-  assert.equal(s.construction, null);
+  assert.deepEqual(s.sites, []);
   assert.equal(log[0].p.built, '民居一');
 });
 
@@ -687,12 +687,12 @@ test('工期比一夜长：睡醒还差一截', () => {
   const s = start();
   Object.assign(s, { coins: 9999, wood: 999, stone: 999 });
   G.Building.start(s, 'house1');
-  s.construction.hoursLeft = 7;
+  s.sites[0].hoursLeft = 7;
   s.clock = 23.5;                         // 睡到早上一共 6.5 小时
   const log = record('day:end');
   G.Sim.sleep();
   assert.equal(s.buildings.house1, 0);
-  assert.ok(Math.abs(s.construction.hoursLeft - 0.5) < 1e-9);
+  assert.ok(Math.abs(s.sites[0].hoursLeft - 0.5) < 1e-9);
   assert.equal(log[0].p.built, undefined);
 });
 
@@ -1568,7 +1568,7 @@ test('要升级小馆、灶台的任务：没有工地可指，料凑齐了由�
   s.stats.served = 15;
   G.Building.start(s, 'restaurant');
   assert.equal(G.Sim.upgrade(), '', '已经动工了');
-  s.construction = null;
+  s.sites = [];
   at('wood12');
   assert.equal(G.Sim.upgrade(), '', '眼下的任务不是它');
 });

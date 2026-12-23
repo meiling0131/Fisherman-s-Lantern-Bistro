@@ -5,19 +5,50 @@
   const TILE = G.TILE;
   const B = (G.Building = {});
   B.HITS = 3;                 // 一棵树（一块石头）敲几下，也是给几份材料
+  const BY_SKILL = 0.05;      // 工匠手艺每高一级，工期短几成
   /** 采一处能得几份：好斧头多 2 份，丰收日翻倍。 */
   B.nodeYield = (s) => (B.HITS + (G.has(s, 'axe') ? 2 : 0)) * (G.card(s) === 'harvest' ? 2 : 1);
 
   B.level = (s, id) => s.buildings[id] || 0;
 
+  /** 工期打几折：工棚 3 级短三成，工匠们的手艺每高一级再短半成。 */
+  B.hurry = (s) => G.BUILDINGS.yard.hurry[B.level(s, 'yard')] * (1 - BY_SKILL * s.residents.reduce((n, r) => n + (r.job === 'builder' ? G.Residents.skill(r) - 1 : 0), 0));
   /** 升到下一级的花费 { coins, wood, stone, hours, served? }；满级返回 null。 */
   B.nextCost = (s, id) => {
-    const def = G.buildingDef(id);
-    const next = B.level(s, id) + 1;
-    return next > def.max ? null : def.levels[next];
+    const cost = G.buildingDef(id).levels[B.level(s, id) + 1] || null, hurry = cost ? B.hurry(s) : 1;
+    return hurry < 1 ? Object.assign({}, cost, { hours: cost.hours * hurry }) : cost;
   };
 
-  B.houseCount = (s) => G.HOUSE_IDS.filter((id) => s.buildings[id] > 0).length;
+  /** 正在盖的几处：[{ id, toLevel, hoursLeft, hoursTotal }]，先开工的在前。 */
+  B.sites = (s) => s.sites;
+  /** 这座楼的工地；没在盖是 null。 */
+  B.site = (s, id) => s.sites.find((c) => c.id === id) || null;
+  /** 能同时盖几处：自己张罗一处，在岗的工匠一位再添一处。 */
+  B.crews = (s) => 1 + G.Residents.count(s, 'builder');
+  /** 怎么能再多盖一处，一句话。 */
+  B.crewTip = (s) => {
+    const yard = B.level(s, 'yard');
+    if (G.Residents.count(s, 'builder') < G.BUILDINGS.yard.crew[yard]) return '再雇一位工匠，就能多盖一处';
+    if (!yard) return s.buildings.restaurant < G.BUILDINGS.yard.reqRestaurant ? '小馆 2 级能盖工棚，雇了工匠就能同时盖两处' : '盖座工棚、雇一位工匠，就能同时盖两处';
+    return yard < 2 ? '工棚升到 2 级，能再雇一位' : '三处一起盖，已经到顶了';
+  };
+  /**
+   * 第 k 位（从 0 数）来干活的人站哪一格，朝哪一点（像素）敲：{ x, y, to }。from 是他现在在哪（像素）。
+   * 没有地块的几样各有各的地方：小馆、客栈在门的两边，灶台在厨房里，运输线在西墙外，修路在山脚下。
+   */
+  B.foot = (map, id, from, k) => {
+    const r = map.restaurant, side = k % 2 ? -1 : 1, front = r.oy + r.h;
+    const at = { restaurant: [r.door[side > 0 ? 1 : 0].x + side, front + 1, 0, -1], stove: [r.ox + 2, r.oy + 1 + (k % 2), 0, -1], line: [r.ox - 2, r.oy - 1 - (k % 2), 1, 0], road: [56 - (k % 2), 20, 0, -1] };
+    const o = map.objects.find((q) => (id === 'traps' ? q.act === 'trap' : q.act === 'build' && q.id === id)), q = o ? null : at[id === 'inn' ? 'restaurant' : id];
+    if (!o) return { x: q[0], y: q[1], to: { x: (q[0] + 0.5 + q[2] / 2) * TILE, y: (q[1] + 0.5 + q[3] / 2) * TILE } };
+    let t = G.Map.standTile(map, o, from.x, from.y) || { x: o.x, y: o.y + o.h };
+    if (k) t = G.Map.nearestWalkable(map, t.x + side, t.y, 2) || t;
+    const x = t.x * TILE + 8, y = t.y * TILE + 8;
+    return { x: t.x, y: t.y, to: { x: G.clamp(x, o.x * TILE, (o.x + o.w) * TILE), y: G.clamp(y, o.y * TILE, (o.y + o.h) * TILE) } };
+  };
+
+  /** 有几间民居，正盖着的也算。 */
+  B.houseCount = (s) => G.HOUSE_IDS.filter((id) => s.buildings[id] > 0 || B.site(s, id)).length;
 
   /** 把 id 升到 toLevel 要小馆几级（小馆自己不受限）。 */
   B.needRestaurant = (id, toLevel) => {
@@ -33,15 +64,16 @@
     return s.buildings.restaurant >= (def.reqRestaurant || 0) && Object.entries(def.needs || {}).every(([dep, n]) => B.level(s, dep) >= n) && !(def.story && G.Side.why(s, id, 1));
   };
 
-  /** 能不能开工。reasons 里每条是 { code, text }；code: max busy restaurant story need houses served coins wood stone */
+  /** 能不能开工。reasons 里每条是 { code, text }；code: max going busy restaurant story need houses served coins wood stone */
   B.canUpgrade = (s, id) => {
     const reasons = [];
     const no = (code, text) => reasons.push({ code, text });
     const cost = B.nextCost(s, id);
     if (!cost) { no('max', '已经满级了'); return { ok: false, reasons }; }
+    if (B.site(s, id)) { no('going', '这儿正在施工'); return { ok: false, reasons }; }
     const lv = B.level(s, id);
     const rest = s.buildings.restaurant;
-    if (s.construction) no('busy', `${G.buildingName(s.construction.id)}还在施工，一次只能盖一处`);
+    if (s.sites.length >= B.crews(s)) no('busy', `工匠都忙着。${B.crewTip(s)}`);
     const need = B.needRestaurant(id, lv + 1);
     if (rest < need) no('restaurant', `要先把小馆升到 ${need} 级`);
     else { const why = G.Side.why(s, id, lv + 1); if (why) no('story', why); }      // 故事还没讲到，见 side.js
@@ -61,45 +93,48 @@
     if (!B.canUpgrade(s, id).ok) return false;
     const cost = B.nextCost(s, id);
     G.spend(s, cost);
-    s.construction = { id, toLevel: B.level(s, id) + 1, hoursLeft: cost.hours, hoursTotal: cost.hours };
-    G.bus.emit('build:start', { id, toLevel: s.construction.toLevel, hours: cost.hours });
+    const site = { id, toLevel: B.level(s, id) + 1, hoursLeft: cost.hours, hoursTotal: cost.hours };
+    s.sites.push(site);
+    G.bus.emit('build:start', { id, toLevel: site.toLevel, hours: cost.hours });
     return true;
   };
 
-  /** 正在盖的几处：[{ id, toLevel, hoursLeft, hoursTotal }]。 */
-  B.sites = (s) => (s.construction ? [s.construction] : []);
-
-  /** 推进施工（单位：游戏小时）。这一下完工了返回 true。 */
+  /** 这几处完工：先都记好再报喜，免得头一处报喜的时候，后一处还是旧样子。 */
+  function finish(s, done) {
+    s.sites = s.sites.filter((c) => !done.includes(c));
+    for (const c of done) {
+      s.buildings[c.id] = c.toLevel;
+      if (c.id === 'garden') s.garden.ripe = true;          // 盖好（或扩建好）就有一茬菜
+    }
+    const list = done.map((c) => ({ id: c.id, level: c.toLevel }));
+    for (const e of list) G.bus.emit('build:done', e);
+    return list;
+  }
+  /** 几处工地一起往前推（单位：游戏小时）。返回这一下完工的：[{ id, level }]。 */
   B.update = (s, dtHours) => {
-    const c = s.construction;
-    if (!c) return false;
-    c.hoursLeft -= dtHours;
-    if (c.hoursLeft > 1e-9) return false;
-    s.buildings[c.id] = c.toLevel;
-    s.construction = null;
-    if (c.id === 'garden') s.garden.ripe = true;          // 盖好（或扩建好）就有一茬菜
-    G.bus.emit('build:done', { id: c.id, level: c.toLevel });
-    return true;
+    if (!s.sites.length) return [];
+    for (const c of s.sites) c.hoursLeft -= dtHours;
+    return finish(s, s.sites.filter((c) => c.hoursLeft <= 1e-9));
   };
 
-  /** 加急要付多少现钱：剩下的工时越长、楼越贵，越贵。没在施工是 0。 */
-  B.rushCost = (s) => {
-    const c = s.construction;
+  /** 这一处加急要付多少现钱：剩下的工时越长、楼越贵，越贵。没在施工是 0。 */
+  B.rushCost = (s, id) => {
+    const c = B.site(s, id);
     return c ? Math.ceil(c.hoursLeft * (30 + G.buildingDef(c.id).levels[c.toLevel].coins * 0.02)) : 0;
   };
-  /** 加急：多请些人手，当场完工。钱不够、没在施工返回 false。 */
-  B.rush = (s) => {
-    const cost = B.rushCost(s);
+  /** 加急：多请些人手，这一处当场完工。钱不够、没在施工返回 false。 */
+  B.rush = (s, id) => {
+    const cost = B.rushCost(s, id);
     if (!cost || s.coins < cost) return false;
     s.coins -= cost;
-    return B.update(s, s.construction.hoursLeft);
+    finish(s, [B.site(s, id)]);
+    return true;
   };
 
   /** 这块地的施工进度 0–1；没在施工返回 null。 */
   B.progress = (s, id) => {
-    const c = s.construction;
-    if (!c || c.id !== id) return null;
-    return G.clamp(1 - c.hoursLeft / c.hoursTotal, 0, 1);
+    const c = B.site(s, id);
+    return c ? G.clamp(1 - c.hoursLeft / c.hoursTotal, 0, 1) : null;
   };
 
   // ---------- 砍树采石 ----------

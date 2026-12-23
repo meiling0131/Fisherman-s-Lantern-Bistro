@@ -101,7 +101,7 @@ test('开工：扣掉资源，记下工期，发事件', () => {
   const log = record('build:start');
   assert.equal(B().start(s, 'workshop'), true);
   assert.deepEqual([s.coins, s.wood, s.stone], [20, 8, 5]);
-  assert.deepEqual(s.construction, { id: 'workshop', toLevel: 1, hoursLeft: 1, hoursTotal: 1 });
+  assert.deepEqual(s.sites, [{ id: 'workshop', toLevel: 1, hoursLeft: 1, hoursTotal: 1 }]);
   assert.equal(s.buildings.workshop, 0);                    // 还没盖好
   assert.equal(log.length, 1);
   assert.equal(log[0].p.id, 'workshop');
@@ -111,7 +111,7 @@ test('条件不够时开工：什么都不扣', () => {
   const s = fresh();
   assert.equal(B().start(s, 'workshop'), false);
   assert.equal(s.coins, 30);
-  assert.equal(s.construction, null);
+  assert.deepEqual(s.sites, []);
 });
 
 test('按工时推进，完工后等级 +1 并发事件', () => {
@@ -120,10 +120,10 @@ test('按工时推进，完工后等级 +1 并发事件', () => {
   const log = record('build:done');
   B().update(s, 0.4);
   assert.equal(s.buildings.storage, 0);
-  assert.ok(Math.abs(s.construction.hoursLeft - 0.6) < 1e-9);
+  assert.ok(Math.abs(s.sites[0].hoursLeft - 0.6) < 1e-9);
   B().update(s, 0.7);
   assert.equal(s.buildings.storage, 1);
-  assert.equal(s.construction, null);
+  assert.deepEqual(s.sites, []);
   assert.deepEqual(log.map((e) => e.p), [{ id: 'storage', level: 1 }]);
 });
 

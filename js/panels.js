@@ -889,7 +889,7 @@
     const s = G.state, B = G.Building;
     const lv = B.level(s, id);
     const cost = B.nextCost(s, id);
-    const site = s.construction && s.construction.id === id ? s.construction : null;
+    const site = B.site(s, id);
     const can = B.canUpgrade(s, id);
     let info = '';
     const more = id === 'traps';                                           // 本来就有一只，盖的是「再添一只」
@@ -897,9 +897,9 @@
     if (cost) info += `<div class="desc next">${more ? '添了以后' : lv > 0 ? '升级后' : '建好后'}：${esc(G.buildingEffect(id, lv + 1))}</div>`;
     let act = '';
     if (site) {
-      const rush = B.rushCost(s);
+      const rush = B.rushCost(s, id);
       info += `<div class="bar"><i style="width:${Math.round(B.progress(s, id) * 100)}%"></i></div><div class="desc">施工中，还要 ${realTime(site.hoursLeft)}</div>`;
-      act = `<button class="act go" data-a="rush" ${s.coins < rush ? 'disabled' : ''}>加急 ${ico('coin', 's')}${rush}</button>`;
+      act = `<button class="act go" data-a="rush" data-id="${id}" ${s.coins < rush ? 'disabled' : ''}>加急 ${ico('coin', 's')}${rush}</button>`;
     } else if (!cost) {
       act = '<span class="maxed">满级</span>';
     } else {
@@ -919,18 +919,18 @@
 
   P.define('build', {
     title: '建造',
-    sub: () => (G.state.construction ? `${G.buildingName(G.state.construction.id)}施工中` : '一次只能盖一处'),
+    sub: () => { const s = G.state, n = G.Building.crews(s); return s.sites.length ? `${s.sites.map((c) => G.buildingName(c.id)).join('、')}施工中` : n > 1 ? `能同时盖 ${n} 处` : '一次只能盖一处'; },
     render: (arg) => {
       const s = G.state;
       const focus = arg && arg.id && G.BUILDING_IDS.includes(arg.id) ? arg.id : null;
-      const site = s.construction ? s.construction.id : null;
+      const sites = s.sites.map((c) => c.id);
       const firstEmpty = G.HOUSE_IDS.find((id) => !s.buildings[id]);
-      cur.tab = cur.tab || tabOf(focus || site || G.Sim.upgrade() || 'restaurant');
-      // 正盖着的那处总在最上面；没盖的民居只列一间，免得列表太长
-      const top = [site, tabOf(focus) === cur.tab && focus].filter((id, i, a) => id && a.indexOf(id) === i);
+      cur.tab = cur.tab || tabOf(focus || sites[0] || G.Sim.upgrade() || 'restaurant');
+      // 正盖着的几处总在最上面；没盖的民居只列一间，免得列表太长
+      const top = [...sites, tabOf(focus) === cur.tab && focus].filter((id, i, a) => id && a.indexOf(id) === i);
       const ids = BUILD_TABS[cur.tab][1].filter((id) => !top.includes(id) && (!G.HOUSE_IDS.includes(id) || s.buildings[id] > 0 || id === firstEmpty));
       const tabs = Object.keys(BUILD_TABS).map((k) => {
-        const hot = !site && BUILD_TABS[k][1].some((id) => G.Building.canUpgrade(s, id).ok);
+        const hot = BUILD_TABS[k][1].some((id) => G.Building.canUpgrade(s, id).ok);
         return `<button data-a="tab" data-id="${k}" class="${k === cur.tab ? 'selected' : ''}">${BUILD_TABS[k][0]}${hot ? '<i class="hot"></i>' : ''}</button>`;
       }).join('');
       return `<div class="filters top-tabs">${tabs}</div>${wallet()}${top.concat(ids).map((id) => buildRow(id, id === focus)).join('')}`;
@@ -941,7 +941,7 @@
       if (a === 'pool') { G.Auto.toggle(s, d.id); P.redraw(); return; }
       if (a === 'inn') { P.open('inn'); return; }
       if (a === 'buy') { s.auto.buy = d.v === '1'; P.redraw(); return; }
-      if (a === 'rush') { if (G.Building.rush(s)) P.close(); else P.redraw(); G.UI.refresh(); return; }
+      if (a === 'rush') { if (G.Building.rush(s, d.id)) P.close(); else P.redraw(); G.UI.refresh(); return; }
       if (a !== 'build') return;
       const cost = G.Building.nextCost(s, d.id);
       if (!G.Building.start(s, d.id)) { P.redraw(); return; }

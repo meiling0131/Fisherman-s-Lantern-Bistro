@@ -36,7 +36,7 @@ function createBot(opts) {
   const p = () => G.player;
 
   function goal() {
-    for (const [id, lv] of PLAN) if ((s().buildings[id] || 0) < lv) return id;
+    for (const [id, lv] of PLAN) if ((s().buildings[id] || 0) < lv && !G.Building.site(s(), id)) return id;
     return null;
   }
 
@@ -70,7 +70,7 @@ function createBot(opts) {
     while (G.Quests.claim(st)) { /* 一口气领完 */ }
     draw();
     const id = goal();
-    if (id && !st.construction) {
+    if (id && st.sites.length < G.Building.crews(st)) {
       const can = G.Building.canUpgrade(st, id);
       if (can.ok) G.Building.start(st, id);
       else {

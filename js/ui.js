@@ -351,9 +351,7 @@
       el.openIco.src = url(v ? 'open' : 'closed');
       el.openLabel.textContent = v ? '营业中' : '已打烊';
     });
-    set('building', s.construction ? Math.ceil(s.construction.hoursLeft * 10) : -1, (v) => {
-      el.buildDot.textContent = v < 0 ? '' : '…';
-    });
+    set('building', s.sites.length, (v) => { el.buildDot.textContent = v ? '…' : ''; });
     set('stage', G.Bazaar.show(s), (v, first) => { if (v && !first) U.toast(`戏台开锣了，今晚唱《${G.PLAYS[v].name}》`, 'good'); });
     // 有人闲着：居民按钮上标出人数
     set('idle', s.residents.reduce((k, r) => k + (r.job ? 0 : 1), 0), (v) => { el.peopleDot.textContent = v > 0 ? v : ''; });

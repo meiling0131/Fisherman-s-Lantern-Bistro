@@ -103,7 +103,7 @@ test('施工完那一下雾就散，不用等第二天', () => {
   s.coins = 9999; s.wood = s.stone = 200;
   assert.ok(G.Building.start(s, 'road'));
   assert.ok(G.map.fog);
-  assert.ok(G.Building.rush(s));
+  assert.ok(G.Building.rush(s, 'road'));
   assert.equal(G.map.fog, null);
 });
 

@@ -78,8 +78,9 @@
     buildings: {
       restaurant: 1, stove: 1, workshop: 0, house1: 0, house2: 0, house3: 0, house4: 0, garden: 0, storage: 0, pier: 0,
       traps: 0, wheel: 0, net: 0, line: 0, road: 0, lumber: 0, quarry: 0, inn: 0, bazaar: 0, dock: 0,
+      yard: 0, storage2: 0, storage3: 0,
     },
-    construction: null,   // { id, toLevel, hoursLeft, hoursTotal }
+    sites: [],            // 正在盖的几处：{ id, toLevel, hoursLeft, hoursTotal }，见 building.js
     residents: [],        // { id, name, look, house, job }
     nextResidentId: 1,
     rep: G.REP.start,
@@ -125,7 +126,8 @@
   G.has = (s, perk) => !!s.perks[perk];
   /** 今天抽到的签（G.CARDS 的 id），没抽是空串。 */
   G.card = (s) => s.daily.plan;
-  G.fishCap = (s) => G.BUILDINGS.storage.cap[s.buildings.storage] + (G.has(s, 'basket') ? 10 : 0);
+  /** 一共放得下多少生鲜：几座仓库加在一起。 */
+  G.fishCap = (s) => G.STORE_IDS.reduce((n, id) => n + G.BUILDINGS[id].cap[s.buildings[id]], 0) + (G.has(s, 'basket') ? 10 : 0);
   G.tableCount = (s) => G.BUILDINGS.restaurant.tables[s.buildings.restaurant];
   G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant] + (G.has(s, 'menu') ? 0.08 : 0);
   /** 菜谱上的价钱；时令菜、节日菜跟着灶台长。 */
@@ -212,6 +214,7 @@
     if (!(data.day > 1)) data.news = G.NEWS; else if (data.news == null) data.news = 1;      // 头一天的什么都是新的，不用说；1 是还不记这个的时候玩过来的
     const before = data.side == null;                          // 还没有支线的时候存的：盖什么都不用等故事
     const early = data.gate == null && data.day > 1;           // 2.0 以前存的：自动的东西不用等日子，签从今天攒起，先送两支
+    oldSite(data);
     fill(data, G.newState());
     if (before && data.buildings.restaurant > 1) data.side.free = 1;
     if (early) { data.gate.free = 1; data.lots = 2; }
@@ -226,6 +229,12 @@
     G.Flavor.clean(data);
     return data;
   };
+  /** 2.0 以前一次只盖一处，记在 construction 里：搬成 sites 里的一条，工期照旧。坏的就不要了。 */
+  function oldSite(data) {
+    const c = data.construction, ok = isObj(c) && G.BUILDING_IDS.includes(c.id) && [c.toLevel, c.hoursLeft, c.hoursTotal].every(Number.isFinite);
+    if (!Array.isArray(data.sites)) data.sites = ok ? [{ id: c.id, toLevel: c.toLevel, hoursLeft: c.hoursLeft, hoursTotal: c.hoursTotal }] : [];
+    delete data.construction;
+  }
   /** 熟客「渔夫阿舟」后来改叫老周，交情照旧；叫阿舟的居民也换个名字，免得和出门赶考的那位弄混。 */
   function rename(s) {
     const OLD = '渔夫阿舟', now = G.Story.FATHER;

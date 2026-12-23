@@ -70,7 +70,7 @@ test('民居盖好的那一刻，居民就搬来了，站在自家门口', () =>
   const s = start();
   Object.assign(s, { coins: 9999, wood: 999, stone: 999 });
   G.Building.start(s, 'house1');
-  s.construction.hoursLeft = 0.001;
+  s.sites[0].hoursLeft = 0.001;
   run(0.2);
   assert.equal(s.residents.length, 1);
   const n = npcOf(s.residents[0]);

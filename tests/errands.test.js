@@ -86,7 +86,7 @@ test('见识：要盖楼的指着工地；那座楼正盖着就先不催', () =>
   Q().pin(s, 'bazaar');
   assert.equal(Q().site(s), 'bazaar');
   assert.equal(G.Sim.guide().obj.id, 'bazaar');
-  s.construction = { id: 'bazaar', toLevel: 1, hoursLeft: 1, hoursTotal: 1 };
+  s.sites = [{ id: 'bazaar', toLevel: 1, hoursLeft: 1, hoursTotal: 1 }];
   assert.equal(Q().building(s), true);
   assert.equal(G.Sim.guide(), null);
 });

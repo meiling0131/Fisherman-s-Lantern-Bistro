@@ -1072,8 +1072,8 @@
       coins: s.coins, rep: s.rep, stars: G.stars(s),
     };
     // 睡着的时候工地照常干活：今天剩下的钟点，加上夜里的 6 小时
-    const site = s.construction;
-    if (site && G.Building.update(s, G.DAY_END - s.clock + NIGHT_HOURS)) sum.built = G.buildingName(site.id);
+    const built = G.Building.update(s, G.DAY_END - s.clock + NIGHT_HOURS);
+    if (built.length) sum.built = built.map((e) => G.buildingName(e.id)).join('、');
     s.stats.bestDay = Math.max(s.stats.bestDay, s.stats.earnedToday);
     S.summary = sum;
     G.bus.emit('day:end', sum);

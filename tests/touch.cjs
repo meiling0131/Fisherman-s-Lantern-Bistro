@@ -726,7 +726,7 @@ async function side({ p }) {
   await p.waitForFunction(() => G.Lore.TALK.camel.some((t) => window.heard.includes(t)));      // 话从它头顶冒出来
 
   // 能动工了：小馆还差几级的，一并说
-  assert.deepEqual(await p.evaluate(() => [4, 3].map((lv) => G.SideUI.open(Object.assign({}, G.state, { construction: null, buildings: Object.assign({}, G.state.buildings, { restaurant: lv, road: 1 }) }), { site: 'road', lv: 2 }))),
+  assert.deepEqual(await p.evaluate(() => [4, 3].map((lv) => G.SideUI.open(Object.assign({}, G.state, { sites: [], buildings: Object.assign({}, G.state.buildings, { restaurant: lv, road: 1 }) }), { site: 'road', lv: 2 }))),
     ['照着沙枣的脚印，东山路能修进大漠了', '照着沙枣的脚印，东山路能修进大漠了，要先把小馆升到 4 级']);
 
   // 任务里：讲到哪、在等什么；讲过的能回看，看的是当时选的那句
@@ -1097,7 +1097,7 @@ async function trip({ p, touch }) {
     await p.evaluate((what) => {
       const s = G.state, R = G.Render, float = R.float;
       s.coins += 5000;
-      s.construction = { id: what, toLevel: 1, hoursLeft: 1, hoursTotal: 3 };
+      s.sites = [{ id: what, toLevel: 1, hoursLeft: 1, hoursTotal: 3 }];
       R.float = (x, y, ...rest) => { globalThis.__float = [x - G.player.x, y - G.player.y].map(Math.round); R.float = float; float(x, y, ...rest); };
       G.Panels.open('build');
     }, id);

@@ -170,7 +170,7 @@ test('任务要的楼已经在盖了：没事可做，箭头不再指着工地',
   Object.assign(s, { coins: 80, wood: 12 });
   const at = (id, site) => {
     s.quest = { index: G.QUESTS.findIndex((q) => q.id === id), done: false };
-    s.construction = site ? { id: site, toLevel: 1, hoursLeft: 1, hoursTotal: 1 } : null;
+    s.sites = site ? [{ id: site, toLevel: 1, hoursLeft: 1, hoursTotal: 1 }] : [];
     return G.Quests.building(s);
   };
   assert.equal(at('workshop'), false);
@@ -208,9 +208,9 @@ test('凑居民的任务：先盖新民居，小馆容不下更多间了再加�
   s.quest = { index: G.QUESTS.findIndex((q) => q.id === 'res6'), done: false };
   Object.assign(s.buildings, { restaurant: 2, house1: 1 });
   assert.equal(G.Quests.site(s), 'house2');
-  s.construction = { id: 'house2', toLevel: 1, hoursLeft: 1, hoursTotal: 1 };
+  s.sites = [{ id: 'house2', toLevel: 1, hoursLeft: 1, hoursTotal: 1 }];
   assert.equal(G.Quests.building(s), true);
-  s.construction = null;
+  s.sites = [];
   s.buildings.house2 = 1;
   assert.equal(G.Quests.site(s), 'house1', '2 级小馆只能有 2 间，给民居一加盖');
   s.buildings.house1 = 2;

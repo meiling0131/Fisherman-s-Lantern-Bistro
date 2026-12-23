@@ -27,15 +27,16 @@
   /** 做这个任务还差哪座楼没盖（没升）到；用不着盖楼、已经盖到了，都返回空串。 */
   function siteOf(s, id) {
     if (id === 'res6') return nextHouse(s);
-    const step = (SITE[id] || []).find(([at, level]) => s.buildings[at] < level);
-    return step ? step[0] : '';
+    const B = G.Building, todo = (SITE[id] || []).filter(([at, level]) => s.buildings[at] < level).map((q) => q[0]);
+    const going = todo.find((at) => B.site(s, at)), next = todo.find((at) => !B.site(s, at));
+    return (going && s.sites.length >= B.crews(s) ? going : next || going) || '';      // 有一处正盖着：还有空着的工匠就接着盖下一处，没有就等它
   }
   /** 眼下的任务还差哪座楼。 */
   Q.site = (s) => { const q = Q.now(s); return q ? siteOf(s, q.def.id) : ''; };
   /** 它正盖着：眼下没事可做，等它盖好。 */
   Q.building = (s) => {
-    const id = Q.site(s), at = s.construction && s.construction.id;
-    return !!id && !!at && (G.HOUSE_IDS.includes(id) ? G.HOUSE_IDS.includes(at) : at === id);
+    const id = Q.site(s);
+    return !!id && (G.HOUSE_IDS.includes(id) ? G.HOUSE_IDS : [id]).some((at) => G.Building.site(s, at));
   };
 
   // ---------- 见识 ----------
@@ -51,7 +52,7 @@
   function ripe(s, def) {
     if (def.now && !def.now(s)) return false;
     const id = siteOf(s, def.id);
-    return !id || G.Building.canUpgrade(s, id).reasons.every((r) => ['busy', 'wood', 'stone'].includes(r.code));
+    return !id || G.Building.canUpgrade(s, id).reasons.every((r) => ['going', 'busy', 'wood', 'stone'].includes(r.code));
   }
   const EASED = G.QUESTS.findIndex((q) => q.id === 'rest3');      // 主线到这儿为止是教人上手的，见识不来抢
   /** 屏幕上挂哪一件：做好的先挂出来领；再是自己挑的；上手以后，挂头一件眼下做得了的见识；都没有就是主线。 */

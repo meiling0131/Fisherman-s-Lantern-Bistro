@@ -218,6 +218,14 @@
       levels: [null, cost(300, 20, 10, 1), cost(1600, 40, 35, 2), cost(5000, 70, 80, 3), cost(15000, 160, 80, 4), cost(40000, 260, 160, 6)],
       cap: [30, 50, 90, 160, 250, 400],
     },
+    // 工棚：有了它才请得到工匠，一位工匠能多盖一处。crew 能请几位，hurry 工期打几折
+    yard: {
+      name: '工棚', max: 3, start: 0, reqRestaurant: 2, req: [0, 2, 4, 5],
+      levels: [null, cost(1500, 50, 25, 2), cost(12000, 100, 80, 4), cost(45000, 200, 170, 6)],
+      crew: [0, 1, 2, 2], hurry: [1, 1, 1, 0.7],
+      gives: ['', '能请 1 位工匠，同时盖两处', '能请 2 位工匠，同时盖三处', '不管盖什么，工期都短三成'],
+      done: ['', '工棚搭好了，能请一位工匠', '工棚宽敞了，能请两位工匠', '工棚添了吊架，工期短三成'],
+    },
     pier: {
       name: '码头', max: 3, start: 0, reqRestaurant: 2,
       levels: [null, cost(1800, 60, 20, 3), cost(7000, 120, 50, 4), cost(18000, 200, 120, 6)],
@@ -288,8 +296,13 @@
       done: ['', '海湾大集开张了', '套圈和捞金鱼开摊了', '布庄开张，螃蟹也上了跑道', '戏台搭好了，赶集的晚上有戏看', '观海轮转起来了'],
     },
   };
+  // 仓库能盖三座：造价一样，名字、先要有什么、多放多少不一样，装的加在一起
+  G.STORE_IDS = ['storage', 'storage2', 'storage3'];
+  const store = (name, reqRestaurant, needs) => Object.assign({}, G.BUILDINGS.storage, { name, reqRestaurant, needs, cap: [0, 30, 60, 120, 200, 320] });
+  G.BUILDINGS.storage2 = store('二号仓库', 3, { storage: 2 });
+  G.BUILDINGS.storage3 = store('三号仓库', 4, { storage2: 2 });
   G.HOUSE_IDS = ['house1', 'house2', 'house3', 'house4'];
-  G.BUILDING_IDS = ['restaurant', 'stove', 'workshop', 'house1', 'house2', 'house3', 'house4', 'garden', 'storage', 'pier', 'traps', 'wheel', 'net', 'line', 'road', 'lumber', 'quarry', 'inn', 'bazaar', 'dock'];
+  G.BUILDING_IDS = ['restaurant', 'stove', 'workshop', 'house1', 'house2', 'house3', 'house4', 'garden', 'storage', 'pier', 'traps', 'wheel', 'net', 'line', 'road', 'lumber', 'quarry', 'inn', 'bazaar', 'dock', 'yard', 'storage2', 'storage3'];
   G.buildingDef = (id) => (id.indexOf('house') === 0 ? G.BUILDINGS.house : G.BUILDINGS[id]);
   G.buildingName = (id) => {
     const i = G.HOUSE_IDS.indexOf(id);
@@ -301,7 +314,7 @@
     if (id === 'traps') return `又添了一只鱼笼，一共 ${lv + 1} 只`;
     if (id === 'line') return G.BUILDINGS.line.parts[lv] + '通了';
     if (id === 'road') return ['', '东山路修通了', '大漠路修通了', '雪岭路修通了'][lv];
-    if (id === 'bazaar') return G.BUILDINGS.bazaar.done[lv];
+    if (id === 'bazaar' || id === 'yard') return G.BUILDINGS[id].done[lv];
     if (id === 'dock') return lv > 1 ? `船上添了${G.BUILDINGS.dock.parts[lv]}` : '船造好了';
     if (id === 'inn') return lv > 1 ? `客栈翻新好了，住一晚 ${G.BUILDINGS.inn.price[lv]} 金币` : '二楼客栈开张了';
     return G.buildingName(id) + (lv > 1 ? `升到 ${lv} 级了` : '建好了');
@@ -319,10 +332,11 @@
     if (def === G.BUILDINGS.house) return `${lv} 位居民`;
     if (id === 'garden') return `每天 ${def.yield[lv]} 份蔬菜`;
     if (id === 'storage') return `生鲜上限 ${def.cap[lv]}`;
+    if (G.STORE_IDS.includes(id)) return `生鲜上限再加 ${def.cap[lv]}`;
     if (id === 'pier') return lv === 1 ? '可叉深海鱼' : lv === 2 ? '可叉远海鱼' : '灯塔，旅客更多';
     if (id === 'traps') return `一共 ${lv + 1} 只，收一只就全收`;
     if (id === 'line') return `${def.parts[lv]}：${def.gives[lv]}`;
-    if (id === 'road' || id === 'bazaar') return def.gives[lv];
+    if (id === 'road' || id === 'bazaar' || id === 'yard') return def.gives[lv];
     if (id === 'dock') return `${def.parts[lv]}：${def.gives[lv]}`;
     if (id === 'inn') return `${def.rooms[lv]} 间客房，住一晚 ${def.price[lv]} 金币`;
     if (def.unit) return `每小时 ${def.rate[lv]} ${def.unit}${def.thing}，箱子装 ${def.cap[lv]} ${def.unit}`;
@@ -340,8 +354,9 @@
     waiter: { name: '服务员', wage: 90, max: 3, desc: '营业时自动上菜，先照顾最着急的' },
     laborer: { name: '杂工', wage: 75, from: 8, to: 20, max: 3, desc: '8–20 点砍柴采石，早上收菜园。小馆级别高，干得快' },
     page: { name: '小二', wage: 100, from: 6.5, to: 22, max: 1, needs: 'inn', desc: '早上 6 点半到晚上 10 点在二楼铺床、送热水、送热菜' },
+    builder: { name: '工匠', wage: 110, from: 7, to: 20, max: 2, needs: 'yard', desc: '多一位工匠，就能多盖一处。早上 7 点到晚上 8 点去工地敲敲打打，没工地的日子不要工钱' },      // 请几位看工棚几级，见 R.max
   };
-  G.JOB_ORDER = ['fisher', 'chef', 'waiter', 'laborer', 'page'];
+  G.JOB_ORDER = ['fisher', 'chef', 'waiter', 'laborer', 'page', 'builder'];
   G.FISHER_RATE = 1.2;                              // 每游戏小时带回的鱼
   G.LABORER_RATE = { wood: 2, stone: 1.5 };         // 每游戏小时
   // 雇员的手艺：花钱练，一级一级往上。下标就是级数，cost 是练到这一级要多少金币
