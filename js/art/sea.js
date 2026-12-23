@@ -437,11 +437,13 @@
       } };
     },
   };
+  // 挡在人前头的：近处的船帮；墨先生还隔着一张桌子
+  const NEAR = { zheng: (u, v) => v > 5, luo: (u, v) => v > 5, cai: (u, v) => v > 11, qian: (u, v) => v > 15, mo: (u, v, z) => v > 9.4 || (u > -5.6 && u < 17.6 && v > -2.6 && v < 8.6 && z > 2.2 && z < 17) };
   /** 一盏灯的船。k 0/1 两帧，up 是阿螺上来了，empty 是不画人（近处的船帮另剪一张在 c.front 上）。返回 { c, ax, ay 船心, lamps:[{ x, y（离船心）, r }] }。 */
   A.vessel = (id, k, up, empty) => memo(['vessel', id, k ? 1 : 0, up ? 1 : 0, empty ? 1 : 0].join(':'), () => {
-    const q = VESSEL[id](k ? 1 : 0, up), cos = Math.cos(q.ang), sin = Math.sin(q.ang), near = { zheng: 5, luo: 5, mo: 9.4, cai: 11, qian: 15 }[id];
+    const q = VESSEL[id](k ? 1 : 0, up), cos = Math.cos(q.ang), sin = Math.sin(q.ang), near = NEAR[id];
     bare = !!empty;
-    const c = solid(q.w, q.h, q.ox, q.oy, q.ang, q.emit, empty ? (u, v) => v > near : null);
+    const c = solid(q.w, q.h, q.ox, q.oy, q.ang, q.emit, empty ? near : null);
     bare = false;
     return { c, ax: q.ox, ay: q.oy, lamps: q.lamps.map(([u, v, z, r]) => ({ x: Math.round(u * cos - v * sin), y: Math.round(u * sin + v * cos - z), r })) };
   });
@@ -671,6 +673,16 @@
     c.at = at;
     return c;
   });
+
+  /** 沉在水底下的样子：只剩一团暗影。 */
+  const sunk = new Map();
+  A.dark = (c) => {
+    if (sunk.has(c)) return sunk.get(c);
+    const d = Px.make(c.width, c.height), g = d.getContext('2d');
+    g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.8; g.fillStyle = '#0a1434'; g.fillRect(0, 0, c.width, c.height);
+    sunk.set(c, d);
+    return d;
+  };
 
   /** 图鉴用。 */
   A.gallery = () => {

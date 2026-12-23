@@ -162,8 +162,8 @@
   if ((row = section('sea', '出海：船、六盏灯、石头塔、礁石')) && G.SeaArt) {
     for (const [cap, c, cls] of G.SeaArt.gallery()) show(row, c, 3, cls || 'water', cap);
   }
-  if ((row = section('sealore', '第七盏渔火的十幅画')) && G.SeaArt.pictures) {
-    for (const [cap, c] of G.SeaArt.pictures()) show(row, c, 2, 'dark', cap);
+  if ((row = section('sealore', '第七盏渔火的十幅画')) && G.SeaLoreArt) {
+    for (const [cap, c] of G.SeaLoreArt.gallery()) show(row, c, 2, 'dark', cap);
   }
   if ((row = section('house', '小馆的外观和二楼')) && G.House) {
     for (const [cap, c, cls] of G.House.gallery()) show(row, c, 3, cls || '', cap);
