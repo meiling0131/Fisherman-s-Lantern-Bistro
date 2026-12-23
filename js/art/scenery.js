@@ -405,7 +405,7 @@
       for (let i = Math.floor((cam - 40) / GAP); i * GAP < cam + W + 60; i++) {
         const x = 40 + i * GAP + GAP / 2 - cam, stop = v.stops[i];
         g.drawImage(O.sprite({ kind: 'tree', variant: wrap(i, 3), x: 0, y: 0, w: 1, h: 1 }, { state: v.s, time: 0, frame: 0, look: 'autumn' }).c, Math.round(x - 13), gy - 37);
-        if (stop) lights.push(...STOPS[stop](g, Math.round(x - GAP / 2), gy - 3, t, v.s));
+        if (STOPS[stop]) lights.push(...STOPS[stop](g, Math.round(x - GAP / 2), gy - 3, t, v.s));
       }
       const step = go ? m.step : 0, y = gy + 8;
       person(g, S.ZHOU, 'right', cx - 13, y, { walk: step, hop: hop(v, HIM()) });
