@@ -482,3 +482,8 @@ test('每件都做得成，跑腿不费工夫：新村子、盖满的村子，�
     assert.ok(all < 130, `${at} 用了 ${all.toFixed(0)} 秒`);
   }
 });
+
+test('开渔那天比抓鱼：老周一分多钟凑够三米，手生的人（六十来秒）赢得了，磨蹭就输', () => {
+  const t = E.find((e) => e.id === 'openseason').task, sec = t.goal / t.rival.pace * G.SEC_PER_HOUR;
+  assert.ok(sec > 75 && sec < 90, `老周要 ${sec.toFixed(0)} 秒`);
+});
