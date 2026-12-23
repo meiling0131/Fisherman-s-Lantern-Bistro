@@ -274,7 +274,7 @@
   const cast = (key) => { const c = G.DayLore.CAST[key]; return { key, name: c ? c.name : key, look: c ? c.look : null, small: !!(c && c.small) }; };
   const join = (key, t) => Object.assign(cast(key), { a: G.Actor.create('day', center(t.x), center(t.y)), re: 0, seat: null });
   function stand(e) {
-    const s = G.state, at = place(e.post), mate = (i) => G.Map.nearestWalkable(G.map, at.x + 1 + i, at.y, 3) || at;
+    const s = G.state, at = own(s, e.who) || place(e.post), mate = (i) => G.Map.nearestWalkable(G.map, at.x + 1 + i, at.y, 3) || at;
     D.folk = Object.assign(join(e.who, at), { at, st: 'idle', t: 0, fade: 1, bang: !ev(s).st, mates: (e.with || []).map((key, i) => join(key, mate(i))) });
     // 有几步是去找人说话的：那几位一直坐在那儿
     steps(e).forEach((t, i) => {
@@ -355,8 +355,13 @@
       stack.push({ x: t.x + 1, y: t.y }, { x: t.x - 1, y: t.y }, { x: t.x, y: t.y + 1 }, { x: t.x, y: t.y - 1 });
     }
     for (const t of m.restaurant.queue.concat(m.spots.home, ...m.objects.map((o) => o.stands || []))) ok[t.y * m.w + t.x] = 0;      // 排队的、站着用东西的地方让出来
+    for (const o of m.objects.concat(dressed())) for (let k = 1; k <= rows(o.tall); k++) for (let x = o.x; x < o.x + (o.w || 1); x++) if (o.y >= k) ok[(o.y - k) * m.w + x] = 0;
     return (land = ok);
   }
+  /** 这么高的东西，正后头几排会被它挡住：台子、灯、树、屋子后头放了东西看不见。 */
+  const rows = (tall) => (tall >= 44 ? 3 : tall >= 24 ? 2 : tall >= 12 ? 1 : 0);
+  /** 过节的摆设、四季的摆设不在地图的东西里头，也挺高。 */
+  const dressed = () => { const at = G.map.decor; return at ? [G.Fest.stall(G.state) === 'day' && Object.assign({ tall: 48 }, at.fest), Object.assign({ tall: 24 }, at.season)].filter(Boolean) : []; };
   const open = (x, y) => G.Map.inBounds(G.map, x, y) && ground()[y * G.map.w + x] === 1;
   const tile = (v) => Math.floor(v / TILE);
   const dry = (px, py) => open(tile(px), tile(py));
@@ -395,6 +400,7 @@
     bug: ['虫子', '赶虫子', '只'], firefly: ['萤火虫', '捉萤火虫', '只'], lantern: ['灯笼', '收灯笼', '盏'], boatlamp: ['河灯', '捞河灯', '盏'],
     herb: ['草药', '采药', '株'], mushroom: ['香菇', '采香菇', '朵'], flower: ['花', '摘花', '朵'], greens: ['荠菜', '挖荠菜', '棵'], wood: ['柴', '捡柴', '根'], shell: ['贝壳', '捡贝壳', '枚'],
     bowl: ['碗', '收碗', '只'], stool: ['板凳', '搬板凳', '条'], firecracker: ['炮仗', '捡炮仗', '个'], ribbon: ['彩带', '收彩带', '条'], toy: ['玩具', '捡玩具', '件'],
+    string: ['断线', '收线', '截'], table: ['桌子', '搬桌子', '张'], winejar: ['酒坛', '挖酒坛', '坛'], shaving: ['刨花', '捡刨花', '片'], splint: ['竹篾', '捡竹篾', '根'],
   };
   const kindOf = (t) => D.PROPS[t.prop] || [G.ITEMS[t.prop] ? G.ITEMS[t.prop].name : '东西', '捡起来', '样'];
   const verbOf = (t) => t.verb || kindOf(t)[1];
@@ -689,7 +695,7 @@
         const who = whose(s, D.today(s), ev(s).step).map(cast);
         run.m = MODES[t.mode] || MODES.still; run.time = 0;
         run.m.setup(s, t);
-        if (who.length && kindOf(t)[3]) for (const it of all()) it.who = who[(it.i + ev(s).n) % who.length];
+        for (const it of all()) { if (who.length && kindOf(t)[3]) it.who = who[(it.i + ev(s).n) % who.length]; it.i += ev(s).step; }      // 每一步换个样子
       },
       update(dt, s, t, e, me) {
         if (!me) return;
@@ -727,7 +733,11 @@
       setup(s, t) {
         const n = t.goal - ev(s).n, at = t.spots === 'houses' ? shuffle(DOORS.map(([x, y]) => beside(x, y)).filter(Boolean), run.rnd).slice(0, n) : [];
         const more = at.length < n ? scatter(t.spots, n - at.length, run.rnd) : [];
-        at.concat(more).forEach((c, i) => { const p = drop(t, { art: 'guest', x: center(c.x), y: center(c.y), i, seed: Math.floor(run.rnd() * 900), who: t.who ? cast([].concat(t.who)[i % [].concat(t.who).length]) : null }); p.st = 'wait'; });
+        const keys = [].concat(t.who || []), v = ev(s);
+        at.concat(more).forEach((c, i) => {
+          const key = keys[(v.n + i) % keys.length], q = own(s, key) || c, p = drop(t, { art: 'guest', x: center(q.x), y: center(q.y), i, seed: Math.floor(run.rnd() * 900), who: key ? cast(key) : null });
+          p.st = 'wait';
+        });
         run.hot = 0; run.cold = false;
       },
       update(dt, s, t, e, me) {
@@ -841,7 +851,8 @@
       if (d > 0.5) { it.x += (to.x - it.x) / d * n; it.y += (to.y - it.y) / d * n; }
       if (it.go && Math.abs(to.x - it.x) > 1) it.left = to.x < it.x;
     }
-    if (D.props.some((q) => (q.st === 'got' || q.st === 'out') && q.t > 0.5)) D.props = D.props.filter((q) => (q.st !== 'got' && q.st !== 'out') || q.t <= 0.5);
+    const gone = (q) => (q.st === 'got' || q.st === 'out') && q.t > (q.art === 'guest' ? 1.8 : 0.5);      // 接了碗的人多站一会儿
+    if (D.props.some(gone)) D.props = D.props.filter((q) => !gone(q));
   }
   /** 村里又盖了房子：压在底下的挪到边上。 */
   function shuffleOut(s) {
@@ -868,7 +879,13 @@
     if (f.st !== 'bye') for (const q of [f].concat(f.mates)) if (!q.a.moving && far(q.a) < 60) G.Actor.face(q.a, G.player.x, G.player.y);
   }
 
-  // ---------- 长桌 ----------
+  // ---------- 对门的面摊、第 30 天的长桌 ----------
+
+  const STALL = { day: 3, x: 17, y: 25 };        // 第几天起支着，三娘站在哪一格；柜台在她南边一排，三格宽。挨着渡口，过节搭台子也碍不着
+  /** 面摊支在哪儿：{ x, y } 是三娘站的那一格；还没来、长桌摆开了、人在外镇是 null。 */
+  D.stall = (s) => (!G.Town.at && G.Year.nth(s) >= STALL.day && !D.feast(s) ? STALL : null);
+  /** 自己有地方站的人，站在哪一格；别人是 null。 */
+  const own = (s, key) => (key === 'sanniang' ? D.stall(s) : null);
 
   /** 拼起来的长桌：{ x, y 西头那一格, w 几格长, step 做到第几步, who 坐着的人 }；还没拼起来、没有这回事是 null。 */
   D.feast = (s) => {
@@ -879,11 +896,29 @@
   };
   /** 人到齐了，就等她入席：给她留的座在桌子靠外那边的正中。 */
   const waiting = (s, e) => !!e.table && ev(s).st === 'on' && over(s, e);
-  const chair = (e) => ({ x: (e.table.at[0] + e.table.w / 2) * TILE, y: center(e.table.at[1] + 1) });
+  const chair = (e) => ({ x: (e.table.at[0] + e.table.w / 2) * TILE, y: (e.table.at[1] + 2) * TILE });
+  /** 入席：坐到给她留的位子上，脸朝桌子。 */
+  const sitDown = (e) => { const p = G.player; G.Actor.stop(p); p.intent = null; Object.assign(p, chair(e), { dir: 'up' }); };
+
+  // 这两样占着地方，人绕着走。地图重搭过就再占一遍，收走了让出来
+  let held = { map: null, key: '', cells: [] };
+  function occupy(s) {
+    if (G.Town.at) return;
+    const m = G.map, F = D.feast(s), at = D.stall(s), key = F ? 'feast' : at ? 'stall' : '';
+    if (held.map === m && held.key === key) return;
+    if (held.map === m) for (const i of held.cells) m.blocked[i] = 0;
+    const row = (x, y, w) => Array.from({ length: w }, (_, i) => y * m.w + x + i);
+    const cells = (F ? row(F.x, F.y, F.w).concat(row(F.x, F.y + 1, F.w)) : at ? row(at.x - 1, at.y + 1, 3) : []).filter((i) => !m.blocked[i]);
+    for (const i of cells) m.blocked[i] = 1;
+    held = { map: m, key, cells };
+    land = null;
+  }
+
   const nigh = (e) => { const p = G.player, x0 = e.table.at[0] * TILE; return G.dist(G.clamp(p.x, x0, x0 + e.table.w * TILE), center(e.table.at[1]), p.x, p.y) < 40; };
 
   D.update = (dt, s, me) => {
     const e = D.today(s), v = ev(s);
+    occupy(s);
     if (me) { if (moved) shuffleOut(s); fade(dt); if (D.folk && !talking && D.folk.st !== 'come') mind(dt, s); }
     if (!e || talking || shut(v)) return;
     if (v.st === 'on' && run && going(run) && run.k.update) { run.rest = folded(s, run.t); run.k.update(dt, s, run.t, e, me); }
@@ -895,7 +930,7 @@
     const say = gone ? 'late' : done ? 'done' : !v.st ? up && !folded(s, t) && 'talk' : run && run.say && !folded(s, t) && 'say';
     calm = say && free() ? calm + dt : 0;
     if (!say || calm < QUIET) { if (D.folk && D.folk.st === 'come') D.folk.st = 'idle'; return; }
-    if (waiting(s, e)) { if (nigh(e)) tell(s, e, say); return; }
+    if (waiting(s, e)) { if (nigh(e)) { sitDown(e); tell(s, e, say); } return; }
     if (G.Sim.resting) G.Sim.wake('day', `${cast(e.who).name}来找你了`);
     if ((say === 'say' && !run.come) || fetch(dt)) tell(s, e, say);
   };
@@ -935,7 +970,10 @@
     return { kind: 'day', label: n.label, target: n.target };
   };
   /** 动作键、横幅上画什么：东西自己的图标，没有就用这件事的。 */
-  D.icon = (e, t) => (t && t.kind === 'gather' && G.Icons && G.Icons.has('day_' + t.prop) ? 'day_' + t.prop : e.icon);
+  D.icon = (e, t) => {
+    const has = (id) => !!G.Icons && G.Icons.has(id), own = t && t.kind === 'gather' ? 'day_' + t.prop : '';
+    return own && has(own) ? own : !has(e.icon) && has('day_' + e.icon) ? 'day_' + e.icon : e.icon;
+  };
   D.act = (target) => {
     const s = G.state, e = D.today(s);
     if (!e || talking) return;
@@ -994,7 +1032,7 @@
     if (!v.st && s.clock < from(e)) return Object.assign(base, { st: 'soon', text: e.title, goal: 0, foe: 0, rival: '', left: G.fmtTime(from(e)), hot: false });
     if (!v.st) return Object.assign(base, { st: 'wait', text: `${base.who}在${WHERE[e.post] || '外头'}等你`, goal: 0, foe: 0, rival: '' });
     if (!t) return Object.assign(base, { st: 'tell', text: e.table ? '大伙儿在长桌边等你' : e.title, goal: 0, frac: 1, step: v.step });
-    return Object.assign(base, { st: 'on', text: e.title, tip: t.tip || KINDS[t.kind].tip(t, s), frac: base.goal ? v.n / base.goal : 0, secs: t.secs && t.kind === 'gather' && run ? Math.max(0, Math.ceil(t.secs - (run.time || 0))) : 0 });
+    return Object.assign(base, { st: 'on', text: e.title, tip: t.tip || KINDS[t.kind].tip(t, s), frac: (v.step + (base.goal ? v.n / base.goal : 0)) / base.of, secs: t.secs && t.kind === 'gather' && run ? Math.max(0, Math.ceil(t.secs - (run.time || 0))) : 0 });
   };
 
   // ---------- 开局 ----------
@@ -1020,6 +1058,7 @@
       if (e && s.clock > end(e) - SPARE) v.id = '';
     }
     const e = D.today(s);
+    occupy(s);
     if (e && !shut(v) && !waiting(s, e) && (v.st || s.clock >= from(e))) stand(e);
     if (v.st === 'on') setup(s);
   };

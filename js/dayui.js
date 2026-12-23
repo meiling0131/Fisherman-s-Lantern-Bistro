@@ -14,12 +14,12 @@
   const offers = (s) => (!G.Town.at && !s.daily.event.id ? s.daily.event.offer.map((id) => G.DayLore.JOBS.find((e) => e.id === id)).filter(Boolean) : []);
   const card = (s) => (G.Town.at ? null : G.Days.card(s));
   const icon = (id) => (G.Icons.has(id) ? id : 'scroll');
-  /** 几比几、还剩多久；和人比的写两边各多少。 */
+  /** 几比几、还剩多久；和人比的写两边各多少；一步只做一样的，写做完了几步。 */
   function tally(c) {
     if (c.st === 'soon') return c.left;
     if (c.st === 'wait') return '';
     if (c.st === 'tell') return '做完了';
-    const n = c.rival ? `你 ${c.n} · ${c.rival} ${c.foe}` : c.goal ? `${c.n}/${c.goal}` : '';
+    const n = c.rival ? `你 ${c.n} · ${c.rival} ${c.foe}` : c.goal > 1 ? `${c.n}/${c.goal}` : c.of > 1 ? `${c.step - 1}/${c.of}` : '';
     return [n, c.secs ? `${c.secs} 秒` : c.rival && !c.hot ? '' : '剩 ' + c.left].filter(Boolean).join(' · ');
   }
   U.strips.day = {
@@ -38,10 +38,10 @@
   const bar = (name, n, goal, cls) => `<div class="day-bar ${cls || ''}"><span>${esc(name)}</span><div class="bar"><i style="width:${Math.round(100 * G.clamp(n / Math.max(1, goal), 0, 1))}%"></i></div><b>${n}</b></div>`;
   function sheet(s, c) {
     const e = G.Days.today(s), at = c.st === 'soon' ? null : G.Days.guide(s), top = Math.max(c.goal, c.n, c.foe);
-    const say = c.st === 'soon' ? `${c.left}来，到时候会来叫你。` : c.st === 'wait' ? '有话跟你说，过去听听。' : c.st === 'tell' ? '都做完了，等他过来说一声。' : c.tip;
+    const say = c.st === 'soon' ? `${c.left}来，到时候会来叫你。` : c.st === 'wait' ? '有话跟你说，过去听听。' : c.st === 'tell' ? (e.table ? '桌子拼好了，人也到齐了，就等你入席。' : '都做完了，等手上没事，人就过来说一声。') : c.tip;
     return `<div class="day-top">${face(e.who)}<div><b>${esc(c.who)}</b><p>${U.phrases(say)}</p></div></div>
-      ${c.st !== 'on' || !c.goal ? '' : c.rival ? bar('你', c.n, top) + bar(c.rival, c.foe, top, 'foe') : bar(`${c.n}/${c.goal}`, c.n, c.goal, 'solo')}
-      ${c.st === 'on' ? `<div class="note${c.hot ? ' warn' : ''}">还剩 ${c.left}，没做完也不要紧。</div>` : ''}
+      ${c.st !== 'on' || (!c.rival && c.goal < 2) ? '' : c.rival ? bar('你', c.n, top) + bar(c.rival, c.foe, top, 'foe') : bar(`${c.n}/${c.goal}`, c.n, c.goal, 'solo')}
+      ${c.st === 'on' ? `<div class="note${c.hot ? ' warn' : ''}">${c.of > 1 ? `第 ${c.step} 步，共 ${c.of} 步。` : ''}还剩 ${c.left}，没做完也不要紧。</div>` : ''}
       <div class="sec">做成了有</div>${gifts(s, e)}
       <div class="btns">${at && !at.hush ? `<button class="act go" data-a="go">${c.st === 'wait' ? '过去找' + esc(c.who) : '带我去'}</button>` : '<button class="act alt" data-a="shut">知道了</button>'}</div>`;
   }
@@ -92,13 +92,14 @@
     'talk:pick': () => play('order'),
     'talk:gift': () => play('reward'),
     'day:now': cue,
+    'day:bring': (e) => { play('pop'); U.toast(`${e.who}捎来了${e.items.map((q) => `${G.ITEMS[q.id].name} ×${q.n}`).join('、')}`, 'good'); },
     'day:take': () => U.toast('接下了，一会儿就来找你', 'good'),
     'day:got': (e) => {
-      const got = e.goal ? `${e.n}/${e.goal}` : `${e.n}`;
+      const got = e.goal > 1 ? `${e.n}/${e.goal}` : e.goal ? '好了' : `${e.n}`;
       if (e.kind !== 'gather') { if (e.kind !== 'carry' && e.how !== 'serve') float(G.player.x, G.player.y - 26, got, { big: true }); return U.refresh(); }
       play('combo', 0.8, Math.min(12, e.n + 1));
       if (e.how === 'catch') { play('catch', 0.7); float(e.x, e.y - 24, '接住了 +2', { big: true, color: '#ffe27a', icon: 'day_' + e.prop }); G.Render.burst(e.x, e.y - 16, 10, ['#ffe27a', '#fff8e8', '#ffab62'], 60, 90, 0.5); }
-      else { float(e.x, e.y - 18, (e.how === 'found' ? '找到了 ' : '') + got, { big: true }); G.Render.burst(e.x, e.y - 6, 6, ['#fff8e8', '#ffe9a0'], 40, 80, 0.4); }
+      else { float(e.x, e.y - 18, e.how !== 'found' ? got : e.goal > 1 ? '找到了 ' + got : '找到了！', { big: true }); G.Render.burst(e.x, e.y - 6, 6, ['#fff8e8', '#ffe9a0'], 40, 80, 0.4); }
       if (e.how === 'found') play('found', 0.7);
       U.refresh();
     },
