@@ -158,8 +158,10 @@
     if (h.n <= 0) delete hold[id];
     return fine;
   }
-  /** 一份菜现在卖多少：越热越贵，凉透了是原价。 */
-  Z.price = (s, id, fine) => Math.round(G.menuPrice(s, id) * (1 + Z.trip.warm / 100) * (fine ? FINE : 1));
+  /** 菜钱现在是原价的几倍：刚出锅翻倍，凉透了是 1。连做菜的工夫算上，出一趟海比同样时间守在店里多挣一到三成。 */
+  Z.rate = () => 1 + Z.trip.warm / 100;
+  /** 一份菜现在卖多少。 */
+  Z.price = (s, id, fine) => Math.round(G.menuPrice(s, id) * Z.rate() * (fine ? FINE : 1));
 
   // ---------- 出海、返航 ----------
 
@@ -365,7 +367,7 @@
   Z.drop = (kind, x, y) => {
     const t = Z.trip, q = { kind, x: px(x), y: px(y), t: 0, ang: t.ang + G.randRange(-0.5, 0.5), v: Math.floor(G.random() * 997) };
     if (kind === 'boat') {
-      const ids = Object.keys(t.hold);
+      const ids = Object.keys(Z.spare(G.state));
       if (!ids.length) return null;
       q.dish = G.pick(ids);
     }
@@ -387,7 +389,7 @@
     const at = ahead();
     if (!at) { t.wait = 3; return; }
     const lacking = bottles().some((id) => !s.sea.notes[id]);
-    const odds = [['shoal', 40], ['crate', 24], ['boat', Z.loaded() ? 13 : 0], ['dolphin', 8], ['bottle', lacking ? 8 : 2]];
+    const odds = [['shoal', 40], ['crate', 24], ['boat', total(Z.spare(s)) ? 13 : 0], ['dolphin', 8], ['bottle', lacking ? 8 : 2]];
     const kind = (t.first && FIRSTS[t.count]) || G.weightedPick(odds, (q) => q[1] * (q[0] === t.last ? 0.45 : 1))[0];
     if (kind === 'shoal') Z.school(Z.species(at.x, at.y, s.clock), at.x, at.y);
     else if (!Z.drop(kind, at.x, at.y)) return;
@@ -432,10 +434,10 @@
       G.bus.emit('sea:note', Object.assign({ id, n: Z.found(s), all: bottles().length, gift: left.length === 1 ? G.Evening.accept(s, { draw: 1 }) : '' }, pos));
     } else if (q.kind === 'boat') {
       if (q.fed) return false;
-      const ids = Object.keys(t.hold);
+      const more = Z.spare(s), ids = Object.keys(more);
       if (!ids.length) return false;
-      const id = t.hold[q.dish] ? q.dish : G.pick(ids), n = Math.min(t.hold[id].n, G.randInt(1, 2)), fine = serve(id, n);
-      const one = (f) => Math.round(G.menuPrice(s, id) * (1 + t.warm / 100) * EXTRA * (f ? FINE : 1)), coins = one(true) * fine + one(false) * (n - fine);
+      const id = more[q.dish] ? q.dish : G.pick(ids), n = Math.min(more[id], G.randInt(1, 2)), fine = serve(id, n);
+      const one = (f) => Math.round(Z.price(s, id, f) * EXTRA), coins = one(true) * fine + one(false) * (n - fine);
       earn(s, t, coins);
       sell(s, t, id, n);
       q.fed = true; q.t = 0;
@@ -545,10 +547,11 @@
   // ---------- 送菜 ----------
 
   const say = (id, what) => { G.bus.emit('sea:say', { id, what, text: G.SeaLore.line(id, what) }); return 'say'; };
-  /** 船舱里有没有他要的；返回 [[菜, 第几样], …]，一份一个，贵的先端。 */
-  function match(s, o) {
-    const left = {}, out = [], hold = Z.trip.hold;
-    for (const id of Object.keys(hold)) left[id] = hold[id].n;
+  /** 船舱里现在各有几份：{ 菜: 几份 }。 */
+  const aboard = () => { const left = {}; for (const id of Object.keys(Z.trip.hold)) left[id] = Z.trip.hold[id].n; return left; };
+  /** 从 left 里挑出他要的，挑走的就扣掉；返回 [[菜, 第几样], …]，一份一个，贵的先端。 */
+  function match(s, o, left) {
+    const out = [];
     const ids = Object.keys(left).sort((a, b) => G.menuPrice(s, b) - G.menuPrice(s, a));
     o.parts.forEach((p, i) => {
       let want = p.n - p.got;
@@ -556,13 +559,20 @@
     });
     return out;
   }
+  /** 留够了单子上要的，船舱里还多出来什么：{ 菜: 几份 }。路上碰到的小船只买这些，不能把答应了人家的卖掉。 */
+  Z.spare = (s) => {
+    const left = aboard();
+    for (const o of Z.orders(s)) match(s, o, left);
+    for (const id of Object.keys(left)) if (!left[id]) delete left[id];
+    return left;
+  };
   /** 靠到这盏灯跟前：该点的收下，付钱；收齐了，单子上的那几位就开口说话。返回 fed | say。 */
   Z.deliver = (id) => {
     const s = G.state, t = Z.trip;
     if (!Z.lit(s)) return say(id, 'day');
     const o = Z.orders(s).find((q) => q.id === id);
     if (!o) return say(id, s.daily.sea.fed[id] ? 'full' : 'rest');
-    const give = match(s, o);
+    const give = match(s, o, aboard());
     if (!give.length) return say(id, Z.loaded() ? 'wrong' : 'ask');
     const got = o.parts.map((p) => p.got), dishes = {};
     let coins = 0;
@@ -628,7 +638,7 @@
     if (s.clock >= LAST) return home('天晚了 · 返航');
     if (Z.lit(s)) {
       const q = at(), far = (o) => { const l = M.light(o.id); return Math.hypot(l.x - q.x, l.y - q.y) + (o.story ? 0 : 20); };
-      const o = Z.orders(s).filter((x) => match(s, x).length).sort((a, b) => far(a) - far(b))[0];
+      const o = Z.orders(s).filter((x) => match(s, x, aboard()).length).sort((a, b) => far(a) - far(b))[0];
       if (o) { const l = M.light(o.id); return { x: px(l.x), y: px(l.y), label: '送到' + (o.story ? '那盏灯' : G.SeaLore.PEOPLE[o.id].name), light: o.id }; }
     }
     return home('返航');

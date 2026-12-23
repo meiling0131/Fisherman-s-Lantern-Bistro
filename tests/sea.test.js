@@ -369,6 +369,12 @@ test('饿了的小船：要一样船上有的，靠过去就卖；没装菜就�
   assert.ok(log[0].p.coins > G.menuPrice(s, 'carp_soup') * log[0].p.n * 1.8, '热的，再加三成');
   const e = begin(); Z().go(e, {}); calm(); put(105, 60);
   assert.equal(Z().drop('boat', 105, 60), null);
+  const f = begin(); f.dishes = { spicy_crab: 1, grilled_fish: 2 };
+  Z().go(f, { spicy_crab: 1, grilled_fish: 2 }); calm(); put(105, 60);
+  assert.deepEqual(Z().spare(f), { grilled_fish: 1 }, '答应了郑家老两口的，不卖给别人');
+  Z().drop('boat', 105, 60); run(0.1);
+  assert.deepEqual([Z().trip.hold.spicy_crab.n, Z().trip.hold.grilled_fish.n], [1, 1]);
+  assert.equal(Z().drop('boat', 105, 60), null, '没有多的，也就没人来买');
 });
 
 test('海豚：跟上它，快六秒', () => {
@@ -611,4 +617,169 @@ test('乱推乱点几分钟：位置、金币、菜都对得上', () => {
     assert.ok(hold <= 12);
     for (const id of Object.keys(s.inv)) assert.ok(Number.isInteger(s.inv[id]) && s.inv[id] >= 0, id);
   }
+});
+
+// ---------- 从头到尾 ----------
+
+/** 照着单子做几份菜摆在出餐台上，每样挑最贵的；拿得出几样，看这局会做什么。 */
+function cook(s) {
+  const ids = G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id)).sort((a, b) => G.menuPrice(s, b) - G.menuPrice(s, a));
+  for (const o of Z().orders(s)) for (const p of o.parts) { const id = ids.find((q) => Z().KINDS[p.kind](q)); assert.ok(id, `${o.id} 要${p.kind}的，这局一样都不会做`); s.dishes[id] = (s.dishes[id] || 0) + p.n - p.got; }
+}
+/** 装上单子上的菜，让船自己开到这盏灯送到，再返航。返回家里过了几个钟头。 */
+function voyage(s, id) {
+  const from = s.clock, had = JSON.stringify(s.sea.got[id]);
+  assert.equal(Z().why(s), '');
+  assert.equal(Z().go(s, Z().fill(s)), true);
+  Z().sail(id, true);
+  const fed = () => s.daily.sea.fed[id] || JSON.stringify(s.sea.got[id]) !== had;      // 收齐了，或者收下了一部分
+  assert.ok(run(120, () => { if (G.Fight.cur) G.Fight.reset(); const t = Z().trip; if (t && !t.goal && !fed()) Z().sail(id, true); return fed(); }), `${id} 没送到`);
+  Z().back('');
+  return s.clock - from;
+}
+const night = (s) => { G.Sim.sleep(); G.Sim.nextDay(); if (G.Home.inside) G.Home.leave(); };
+
+test('从漂来的那盏灯，到六盏灯靠岸：一段一段走得通，中间不用碰存档', () => {
+  const s = fresh(3);
+  Object.assign(s.buildings, { restaurant: 5, stove: 5, storage: 3, pier: 1 });
+  s.day = 9; s.clock = 9; s.daily = G.newDaily(9); s.tale.from = 1; s.side.free = 1; s.coins = 3e5; s.wood = s.stone = 5000; s.stats.served = 200;
+  for (const id of ['spicy_crab', 'sweet_carp']) s.known[id] = 1;
+  G.Tale.show = null; G.Sim.init(s); if (G.Home.inside) G.Home.leave();
+  const log = [], began = s.day;
+  G.bus.on('side:step', (e) => { if (arc().steps.some((q) => q.id === e.id)) log.push(e.id); });
+  const hear = () => { const id = G.Side.due(s); if (arc().steps.some((q) => q.id === id)) G.Side.play(id); };
+  const stand = (x, y) => { G.Actor.place(G.player, x, y); run(0.2); };
+  stand(24, 22); hear();
+  assert.deepEqual(log, ['sea1'], '老存档当天就看得见');
+  assert.equal(G.Building.start(s, 'dock'), true); G.Building.rush(s); run(0.2);
+  assert.equal(s.buildings.dock, 1);
+  stand(56, 29); assert.notEqual(G.Side.due(s), 'sea2', '人在海湾，不会隔空下水');
+  stand(38, 28); hear();
+  assert.deepEqual(log, ['sea1', 'sea2']);
+  for (let guard = 0; Z().next(s) && guard < 14; guard++) {
+    if (s.clock < 17) s.clock = 17.1;
+    if (s.clock > 22) { night(s); continue; }
+    cook(s); voyage(s, Z().next(s)); s.dishes = {};
+    assert.equal(G.Town.at, '');
+  }
+  assert.deepEqual(log.slice(2), IDS.map((_, i) => 'light' + (i + 1)));
+  assert.ok(s.day - began <= 2, `用了 ${s.day - began} 天`);
+  stand(24, 22); s.clock = Math.max(s.clock, 20); hear();
+  assert.equal(log.length, 8, '当晚不来，隔一天');
+  night(s); s.clock = 12; stand(24, 22); hear(); assert.equal(log.length, 8, '白天不来');
+  s.clock = 19.5; stand(24, 22); hear();
+  assert.equal(log[8], 'sea9'); assert.ok(G.Side.done(s, 'sea'));
+  for (const id of G.RECIPE_ORDER) if (G.RECIPES[id].town === 'sea') assert.ok(s.known[id], `${G.RECIPES[id].name} 没人教`);
+  assert.equal(new Set(log).size, 9);
+});
+
+test('近的三盏，22 点收了市再出发也送得到；六盏灯单程都用不了一个钟头', () => {
+  const hours = IDS.map((id, i) => { const s = begin({ n: i, lv: i < 2 ? 1 : i < 4 ? 2 : 3, clock: 22 }); for (const d of ['spicy_crab', 'sweet_carp']) s.known[d] = 1; cook(s); return voyage(s, id); });
+  hours.forEach((h, i) => assert.ok(h > 0.05 && h < 1, `${IDS[i]} ${h.toFixed(2)}`));
+  for (let i = 1; i < 3; i++) assert.ok(hours[i] > hours[i - 1], '越远越久');
+  assert.ok(hours[0] + hours[1] + hours[2] < 1.2, `一晚跑完近的三盏还有富余：${hours.map((h) => h.toFixed(2))}`);
+});
+
+test('饭点店开着、人没雇齐，走不开；收了市、雇齐了、店没开，都能走', () => {
+  let s = begin({ clock: 18 });
+  assert.equal(Z().why(s), '', '店没开');
+  G.Restaurant.setOpen(s, true);
+  const m = G.Hours.MEALS[1];
+  assert.match(Z().why(s), new RegExp(m.name)); assert.equal(Z().go(s, {}), false);
+  s.residents.push({ id: 901, seed: 5, name: '甲', job: 'waiter', load: {} }, { id: 902, seed: 6, name: '乙', job: 'chef', load: {} });
+  assert.equal(Z().why(s), '', '有人看店');
+  s = begin({ clock: m.to + 0.1 }); G.Restaurant.setOpen(s, true);
+  assert.equal(Z().why(s), '', '过了饭点');
+  assert.equal(Z().go(s, {}), true); assert.equal(s.open, false, '没人看店，走的时候收牌');
+});
+
+test('海上卖的算进今天的账：每道菜卖了几份、日结单上的「出海」；不算营业收入', () => {
+  const s = begin({ lv: 2 }), earned = s.stats.earnedToday;
+  s.dishes = { spicy_crab: 3, grilled_fish: 5 };
+  run(DT); const c = s.coins;
+  Z().go(s, { spicy_crab: 3, grilled_fish: 5 }); calm(); moor('zheng'); run(0.1); G.Sim.act();
+  put(105, 60); Z().drop('boat', 105, 60); run(0.1);
+  const left = Z().trip.hold, gone = (id, n) => n - (left[id] ? left[id].n : 0), sold = Z().trip.sold;
+  assert.ok(sold >= 3);
+  assert.deepEqual([s.daily.sold.spicy_crab || 0, s.daily.sold.grilled_fish || 0], [gone('spicy_crab', 3), gone('grilled_fish', 5)]);
+  assert.equal(s.daily.sold.spicy_crab + s.daily.sold.grilled_fish, sold);
+  assert.equal(s.daily.sea.coins, s.coins - c); assert.equal(s.daily.sea.coins, Z().trip.coins);
+  assert.equal(s.stats.earnedToday, earned, '评级、鱼宴只看店里');
+  const sea = s.daily.sea.coins, log = record('day:end');
+  Z().back(''); G.Sim.sleep();
+  assert.equal(log[0].p.sea, sea);
+});
+
+test('一趟满舱：比原价多卖五六成，算上做菜的工夫比守着店多挣一两成；一天的单子就那么几份，刷不出钱', () => {
+  const s = begin({ lv: 2, n: 3 });
+  for (const d of ['spicy_crab', 'sweet_carp']) s.known[d] = 1;
+  while (!Z().orders(s).some((o) => o.id === 'qian') || !Z().orders(s).some((o) => o.id === 'zheng')) s.day++;      // 挑一天点得满的
+  cook(s);
+  const load = Z().fill(s), plain = Object.keys(load).reduce((a, id) => a + load[id] * G.menuPrice(s, id), 0), log = record('sea:home');
+  assert.equal(Object.values(load).reduce((a, b) => a + b, 0), 16);
+  Z().go(s, load); calm();
+  run(200, () => { calm(); const g = G.Sim.guide(); if (!g) return true; if (g.home) { G.Sim.navigate(g); return true; } if (!Z().trip.goal) G.Sim.navigate(g); return false; });
+  const r = log[0].p, fare = r.fed.reduce((a, id) => a + Z().FARE[id], 0), k = (r.coins - fare) / plain;
+  assert.equal(r.sold, 16);
+  assert.ok(k > 1.3 && k < 1.9, `卖了原价的 ${k.toFixed(2)} 倍`);
+  assert.ok(r.secs > 12 && r.secs < 90, `${r.secs} 秒`);
+  const t = begin({ lv: 5, n: 6 });
+  for (t.day = 10; t.day < 22; t.day++) { t.daily = G.newDaily(t.day); const n = Z().orders(t).reduce((a, o) => a + o.parts.reduce((b, p) => b + p.n, 0), 0); assert.ok(n >= 6 && n <= 22, `第 ${t.day} 天 ${n} 份`); }
+});
+
+test('家里照常过日子：盖着的房子会完工，鱼汛、馋猫不来，渔火亮着也走得了', () => {
+  const s = begin({ clock: 13 }), village = G.map;
+  s.coins = 1e6; s.wood = s.stone = 9999;
+  assert.equal(G.Building.start(s, 'garden'), true);
+  s.glow = 100; G.Glow.active() || (G.Sim.light && G.Sim.light());
+  s.open = false;
+  Z().go(s, {}); calm();
+  assert.ok(run(500, () => { calm(); return s.buildings.garden > 0; }), '工地停了');
+  assert.equal(G.Town.at, 'sea'); assert.notEqual(G.map, village);
+  assert.equal(G.Events.run, null); assert.equal(G.Events.catWild ? !!G.Events.catWild() : false, false);
+  assert.ok(village.objects.some((o) => o.act === 'build' && o.id === 'garden' && o.level === 1), '村里的地图跟着变');
+  Z().back(''); assert.equal(G.map, village);
+});
+
+test('船坞、出海这几件见识，故事讲到了才列出来；指路指到船坞', () => {
+  const s = begin({ lv: 0 }); s.side.seen = {}; s.side.open = {}; G.Side.check(s);
+  const has = () => G.Quests.errands(s).map((e) => e.def.id).filter((id) => ['dock', 'sail', 'lights', 'bottle', 'route', 'haul'].includes(id));
+  s.quest.index = G.QUESTS.length;
+  assert.deepEqual(has(), []);
+  told(s, 'sea1', 9); s.side.seen.sea1 = stamp(9, 8); assert.deepEqual(has(), ['dock']);
+  s.buildings.dock = 1; G.Map.refresh(G.map, s); G.Quests.update(s); G.Quests.claimAll(s);
+  assert.deepEqual(has(), [], '还没下水，不催着出海');
+  told(s, 'sea2', 9); assert.deepEqual(has(), ['sail']);
+  s.quest.pin = 'sail';
+  assert.equal(G.Sim.guide().obj.id, 'dock');
+  told(s, 'light2', 9); assert.ok(['lights', 'bottle', 'route', 'haul'].every((id) => has().includes(id)), has().join());
+});
+
+test('家书里也提到海上那一盏，写在枫桥那七盏后头', () => {
+  for (const [day, id] of [[14, 'palace'], [20, 'near']]) {
+    const s = begin({ n: 6, day });
+    for (const q of arc().steps) if (q.id.startsWith('light')) s.side.seen[q.id] = stamp(day, 20);
+    s.tale.read = G.Story.LETTERS.findIndex((l) => l.id === id);
+    s.day = 23;
+    const m = G.Tale.mail(s);
+    assert.equal(m.id, id);
+    const at = m.lines.findIndex((t) => /站错了地方/.test(t));
+    assert.ok(at > 0, m.lines.join('／'));
+    if (id === 'near') assert.match(m.lines[at - 1], /没有一盏是咱家的/);
+    assert.ok(m.lines.join('').length <= 240, `${id} 太长`);
+  }
+});
+
+test('冯伯家里有没有人、菜烫不烫、端来的是哪道甜的，说的话都对得上', () => {
+  const s = begin({ n: 4, lv: 3 }), text = (id) => G.Lore.scene(id, s).map((l) => [].concat(l.text).join('／')).join('\n');
+  s.dishes = { sweet_carp: 2 };
+  Z().go(s, { sweet_carp: 2 }); calm(); moor('cai'); run(0.1); G.Sim.act();
+  assert.ok(G.Side.past(s, 'light5'));
+  assert.match(text('light5'), new RegExp(`${G.RECIPES.sweet_carp.name}。`));
+  Z().trip.hot = true; assert.match(text('light2'), /烫的呢/);
+  Z().trip.hot = false; assert.match(text('light2'), /不烫了/);
+  s.tale.home = 20; assert.match(text('light6'), /阿舟在添灯油/); assert.match(text('sea9'), /你数错海了/);
+  s.tale.home = 0; assert.doesNotMatch(text('light6'), /添灯油/); assert.doesNotMatch(text('sea9'), /阿舟/);
+  Z().back('');
+  assert.doesNotMatch(text('light5'), /undefined/, '回头再看也说得出');
 });
