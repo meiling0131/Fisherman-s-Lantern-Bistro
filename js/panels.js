@@ -1227,37 +1227,6 @@
       ['分店', '在一个镇攒够 15 颗星，镇上的空铺子就能盘下来开分店。每天早上送账来，还捎当地的鱼和料；菜改得越合口味，账越多。'],
     ]],
   };
-  // ---------- 老存档头一回打开新版：村里添了什么 ----------
-  // [图标, 名字, 一句话, 点了打开哪个面板, 参数, 第几版添的（不写是 2，见 G.NEWS）]
-  const FRESH = [
-    ['hand', '左手推摇杆', '左半边按住就能走，右半边拖一拖看别处。右下角的圆按钮，做手边的事。', 'settings'],
-    ['wheel', '自己捞鱼的机器', '捞鱼水车和起网机，缺什么先捞什么，都能升级。', 'build', { id: 'wheel' }],
-    ['line', '运输线', '鱼、菜、木石自己送进仓库，修到头，连菜都漂到客人桌上。', 'build', { id: 'line' }],
-    ['axe', '村口往东的山', '清开落石就能上去，再造伐木风车和采石吊架。', 'build', { id: 'road' }],
-    ['key', '二楼客栈', '客人住店付房钱。上楼就看二楼，出了门看整栋楼。', 'build', { id: 'inn' }],
-    ['market', '海湾大集', '摆摊讲价、套圈、捞金鱼、看戏、坐观海轮，三天赶一回集。', 'build', { id: 'bazaar' }],
-    ['cart', '月牙镇和云顶镇', '东山路接着往外修，坐车去沙漠和雪山。学那边的菜，把咱们的菜改到他们爱吃。', 'build', { id: 'road' }],
-    ['book', '帮手', '谁干了多少都写着，还能花金币教他们练手艺。', 'people'],
-    ['lantern', '四季和节日', '每季有新菜，过节的时候广场上有得玩。', 'plan'],
-    ['chat', '支线：十年前那场雨', '海湾的集、东山的路、二楼的客房，原来都连着那场雨。开着门做生意，自然有人来说起。', 'quest', undefined, 3],
-  ];
-  const fresh = () => FRESH.filter((f) => (f[5] || 2) > (G.state.news || 0));
-  let going = false;                      // 点了一样去看，看完还回到这张单子
-  P.define('fresh', {
-    title: '村里添了新东西',
-    sub: '点一样去看看',
-    render: () => fresh().map(([icon, name, text], i) => `<button class="row news" data-a="see" data-id="${i}">${ico(icon, 'l')}<span><b class="name">${name}</b><span class="desc">${text}</span></span><i>›</i></button>`).join('')
-      + `${fresh().length > 1 ? '<div class="note">不知道先做哪样，点屏幕上的任务条，挑一件「见识」。</div>' : ''}<button class="act wide go" data-a="ok">知道了</button>`,
-    on: (a, d) => {
-      if (a === 'ok') { P.close(); return; }
-      if (a !== 'see') return;
-      const [, , , name, arg] = fresh()[+d.id];
-      going = true;
-      P.open(name, arg);
-    },
-    onClose: () => { if (going) going = false; else G.state.news = G.NEWS; },
-  });
-
   P.define('settings', {
     title: '设置',
     render: () => {
@@ -1276,6 +1245,7 @@
         <div class="legend">${HELP[cur.tab][1].map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join('')}
         </div>
         ${s.tale.from ? '<button class="act wide alt" data-a="opening">再看一遍开场</button>' : ''}
+        <button class="act wide alt" data-a="versions">${G.VERSION} ${G.VERSIONS[0].name} · 看看更新了什么</button>
         <div class="btns"><button class="act alt" data-a="reset">重新开始</button><button class="act go" data-a="save">马上存档</button></div>
         <claude-share class="share" hidden><button class="act alt wide" type="button">把游戏分享给朋友</button></claude-share>`;
     },
@@ -1292,6 +1262,8 @@
       } else if (a === 'haptics') {
         s.settings.haptics = !s.settings.haptics;
         P.redraw();
+      } else if (a === 'versions') {
+        P.open('fresh');
       } else if (a === 'opening') {
         P.close();
         G.Scenes.again(['prologue']);

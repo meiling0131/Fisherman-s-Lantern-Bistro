@@ -529,7 +529,7 @@
           <button class="act wide go" data-a="start">${hasSave ? `继续游戏<small>第 ${s.day} 天${G.Year.term(s) ? ' · ' + G.Year.term(s) : ''}</small>` : '开始游戏'}</button>
           ${hasSave ? '<button class="act wide alt" data-a="new">重新开始</button>' : ''}
         </div>
-        <p class="foot">进度会自动保存</p>
+        <p class="foot">${G.VERSION} ${G.VERSIONS[0].name}　进度会自动保存</p>
       </div>`);
     titleNode.addEventListener('click', (e) => {
       const b = e.target.closest('[data-a]');
