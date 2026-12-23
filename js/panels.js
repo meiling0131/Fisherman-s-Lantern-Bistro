@@ -1084,7 +1084,8 @@
     const s = G.state, Rs = G.Residents, cost = Rs.trainCost(r);
     const job = r.job ? G.JOBS[r.job] : null;
     let jobs = `<button class="job${r.job ? '' : ' on'}" data-a="job" data-id="${r.id}" data-job="">歇着</button>`;
-    for (const id of jobList(s)) {
+    const list = jobList(s), n = list.length + 1;                // 加上「歇着」
+    for (const id of list) {
       const def = G.JOBS[id], n = Rs.count(s, id);
       const no = r.job === id ? '' : n >= Rs.max(s, id) ? '满了' : G.Gate.why(s, id, n + 1) && `第 ${G.Gate.day(id, n + 1)} 天`;
       jobs += `<button class="job${r.job === id ? ' on' : ''}" data-a="job" data-id="${r.id}" data-job="${id}" ${no ? 'disabled' : ''}>${esc(def.name)}<small>${no || ico('coin', 's') + Rs.wage(s, r, id)}</small></button>`;
@@ -1097,7 +1098,7 @@
         ${job ? (cost ? `<button class="act alt train" data-a="train" data-id="${r.id}" ${s.coins < cost ? 'disabled' : ''}>练手艺<small>${ico('coin', 's')}${cost}</small></button>` : '<span class="train done">手艺到顶了</span>') : ''}
       </div>
       ${doings(s, r)}
-      <div class="jobs">${jobs}</div>
+      <div class="jobs" style="--jobs:${n};--jobs-slim:${n > 5 ? Math.ceil(n / 2) : n}">${jobs}</div>
     </div>`;
   }
 

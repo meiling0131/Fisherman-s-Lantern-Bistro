@@ -1140,6 +1140,8 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 /* 二包：节气食单、抽签 */
 
 /* 三包：工地、仓库、放开的日子 */
+.jobs { grid-template-columns: repeat(var(--jobs-slim, 5), 1fr); }          /* 岗位多了：窄屏排成齐整的两行，宽屏一行放得下 */
+@media (min-width: 620px) { .jobs { grid-template-columns: repeat(var(--jobs, 5), 1fr); } }
 .row .name .lv.novice { background: #8a5aa8; }
 .slip.own i { background: #8a5aa8; }
 .slip.own em { font-size: 12px; letter-spacing: -0.5px; }
