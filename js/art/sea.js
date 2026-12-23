@@ -297,7 +297,7 @@
         if (lv >= 5) orb(dot, lu + 0.6, lv0, lz + 1, 2, 0.6, ['#ffe49a', '#e8b23a', '#a8741e'], f);
         // 桨：两边一支，插水、拉到底、提起来
         const swing = [0.62, 0.05, -0.55, 0.1][o.step < 0 ? 3 : o.step], dip = o.step < 0 ? 1 : o.step === 3 ? 4.5 : -0.6;
-        for (const s of [-1, 1]) {
+        if (!o.front) for (const s of [-1, 1]) {
           const u0 = stand + 3.5, b = h.half(u0), z0 = h.top(u0) + 0.6, r = 15, u1 = u0 + Math.sin(swing) * r, v1 = s * (b + Math.cos(swing) * r * 0.86);
           pole(dot, [u0 - Math.sin(swing) * 4, s * (b - 4), z0 + 2.4], [u1, v1, dip], '#c89458');
           span(0.72, 1, 0.03, (k) => { for (const w of [-0.9, 0, 0.9]) dot(u0 + (u1 - u0) * k + Math.cos(swing) * w, s * b + (v1 - s * b) * k - s * Math.sin(swing) * w, z0 + (dip - z0) * k, w < 0 ? PALE : WOODL); });
@@ -637,6 +637,40 @@
     const q = A.boat({ lv: o.level, ang: 0.2, step: -1, furl: true }), cx = (o.x + o.w / 2) * TILE + 2, cy = (o.y + 1) * TILE + 9 + Math.round(Math.sin(env.time * 1.5));
     return { c: q.c, x: Math.round(cx - q.ax), y: cy - q.ay, sort: (o.y + 1) * TILE + 9, flat: false };
   };
+
+  // ---------- 海图 ----------
+  const M = G.SeaMap;
+  /**
+   * 一张海图，w × h 像素，整片海缩在里头，上北下南。o = { n 听过几盏灯的故事（没讲到的地方罩着淡墨）, star 家门口画颗星, smear 星糊了, dry 那一角还没干 }
+   * 画布上带着 at(x, y)：海图上几格几格的地方，落在画布的哪一点。
+   */
+  A.chart = (w, h, o) => memo(['chart', w, h, o.n, o.star ? 1 : 0, o.smear ? 1 : 0].join(':'), () => {
+    const m = 4, kx = (w - m * 2) / M.W, ky = (h - m * 2) / (M.H + 6), at = (x, y) => ({ x: Math.round(m + x * kx), y: Math.round(m + (y + 6) * ky) });
+    const PAPER = [246, 230, 190], SEA1 = [206, 222, 206], SEA2 = [184, 208, 200], INK = [150, 122, 92];
+    const c = Px.gen(w, h, (px, py) => {
+      const edge = Math.min(px, py, w - 1 - px, h - 1 - py);
+      if (edge < 2) return edge === 0 ? [176, 138, 92] : [226, 200, 150];
+      const x = (px - m) / kx, y = (py - m) / ky - 6, grain = G.hash2(px, py) < 0.06 ? -8 : 0;
+      const coast = 21 + 3 * Math.sin(x * 0.09) + 2 * Math.sin(x * 0.23 + 1) - (Math.abs(x - 108) < 16 ? 3 : 0);
+      if (y < coast) return y > coast - 1.6 / ky ? [122, 96, 72] : (px + py * 2) % 7 === 0 ? [214, 196, 146] : [232, 214, 166].map((q) => q + grain);
+      if (o.n < 6 && M.mist(o.n, x, Math.max(35, y)) > 0) return (px + py) % 4 === 0 || (px - py + 400) % 6 === 0 ? [196, 178, 146] : PAPER.map((q) => q - 8 + grain);
+      const wave = (py % 7 === 2 && (px + Math.floor(py / 7) * 5) % 14 < 5) || (py % 7 === 3 && (px + Math.floor(py / 7) * 5) % 14 === 5);
+      return wave ? [150, 184, 184] : (y < coast + 9 ? SEA2 : SEA1).map((q) => q + grain);
+    });
+    const b = { g: c.getContext('2d') }, dot = (x, y, col, bw, bh) => { b.g.fillStyle = col; b.g.fillRect(x, y, bw || 1, bh || 1); };
+    for (const r of M.ROCKS) if (o.n >= 6 || M.mist(o.n, r.x, r.y) <= 0) { const p = at(r.x, r.y); dot(p.x, p.y, '#8a7458', r.r > 1.2 ? 2 : 1); dot(p.x, p.y - 1, '#b09a78'); }
+    const p = at(M.START.x, 16), q = o.star && Px.brush(13, 13);
+    dot(p.x - 4, p.y - 3, '#b85a44', 4, 3); dot(p.x - 3, p.y - 4, '#d8725a', 2); dot(p.x + 1, p.y - 2, '#b85a44', 3, 2); dot(p.x + 1, p.y - 3, '#d8725a', 3);      // 村子的几间屋顶
+    dot(p.x - 1, p.y + 1, '#8a5a36', 1, 4);
+    if (q) {                                                               // 墨先生画的那颗星
+      if (o.smear) q.ell(6.5, 6.5, 6, 4.6, '#e8b85a').ell(5.6, 6, 4.4, 3.2, '#f6d27a').ell(6, 6, 2, 1.6, '#fff0b8');
+      else for (let i = 0; i < 6; i++) q.r(6 - Math.max(0, 1 - Math.floor(i / 3)), i, 1 + 2 * Math.max(0, 1 - Math.floor(i / 3)), 1, GOLD).r(i, 6, 1, 1, GOLD).r(12 - i, 6, 1, 1, GOLD).r(6, 12 - i, 1, 1, GOLD);
+      if (!o.smear) q.r(4, 4, 5, 5, GOLD).r(5, 5, 3, 3, '#fff6c8').p(6, 0, GOLD).p(5, 0, '#0000');
+      b.g.drawImage(o.smear ? q.c : Px.outline(q.c, '#a8741e'), p.x - 7, p.y - 1);
+    }
+    c.at = at;
+    return c;
+  });
 
   /** 图鉴用。 */
   A.gallery = () => {
