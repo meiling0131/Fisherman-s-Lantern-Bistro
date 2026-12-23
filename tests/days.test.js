@@ -23,7 +23,7 @@ const make = (o) => Object.assign({
 /** 第几天早上推开门，新鲜事是 list 里的。 */
 function world(list, o) {
   const p = Object.assign({ day: 2, clock: 6, out: true }, o), s = fresh(p.seed || 7);
-  L.EVENTS = [].concat(list); L.JOBS = p.jobs || []; L.CAST = CAST;
+  L.EVENTS = [].concat(list); L.JOBS = p.jobs || []; L.CAST = p.cast || CAST;
   D.show = p.show || null; D.play = p.play || null;
   s.day = p.day; s.tale.from = 1; s.tale.read = 1;
   s.daily = G.newDaily(s.day);
@@ -937,4 +937,99 @@ test('点人、点东西：走过去；点别处不抢', () => {
   assert.equal(D.pick(it.x + 4, it.y - 6), true);
   assert.ok(G.player.path);
   assert.equal(D.pick(it.x + 4, it.y + 60), false);
+});
+
+// ---------- 真的剧本：二十八件、二十二张委托。做得成、走得到，daylore.test.js 里有机器人真走一遍 ----------
+
+const SCRIPT = BOOK.events.concat(BOOK.jobs), stepsOf = (e) => (e.task.kind === 'steps' ? e.task.list : [e.task]);
+/** 真的剧本里的这一件，到了钟点，人在屋外；st 给了就当已经做到第几步。 */
+function real(e, o) {
+  const p = Object.assign({ show: null, with: null }, o);
+  let day = e.day || 31, s;
+  do {
+    s = world(BOOK.events, { day, jobs: BOOK.jobs, cast: BOOK.cast, clock: e.at || 6, show: p.show, play: (g, opts, done) => done({ grade: 0, score: 0 }), with(q) {
+      for (const x of BOOK.events) if (x.id !== e.id && x.day < q.day) q.days.seen[x.id] = 1;
+      if (q.day > 24) q.tale.home = 24;
+      if (!e.day) q.buildings.garden = 1;
+      if (p.with) p.with(q);
+    } });
+  } while (!e.day && e.when && !e.when(s) && ++day < 60);
+  if (!e.day) ev(s).id = e.id;
+  if (p.step != null) Object.assign(ev(s), { st: 'on', step: p.step, n: p.n || 0, grade: p.grade || 1 });
+  if (!e.day || p.step != null) D.init(s);
+  assert.equal(D.today(s).id, e.id);
+  return s;
+}
+/** 收尾那段话前后，手里各有什么。 */
+const purse = (s) => ({ coins: s.coins, lots: s.lots, wood: s.wood, stone: s.stone, inv: Object.assign({}, s.inv), own: Object.assign({}, s.home.own), wear: Object.assign({}, s.bazaar.clothes, s.wear.own), rep: s.rep });
+/** 这件事该给的礼一样样都到手了；half 是没赶上。 */
+function paid(e, a, b, half, more = 0) {
+  const g = e.gift, cut = (n) => (half ? Math.floor(n / 2) : n), at = `${e.id}${half ? ' 没赶上' : ' 做成了'}：`;
+  assert.equal(b.coins - a.coins, cut(g.coins) + more, at + '金币');
+  assert.ok(Number.isInteger(b.coins));
+  assert.equal(b.lots - a.lots, g.lot || 0, at + '签照给');
+  assert.equal(b.wood - a.wood, cut(g.wood || 0), at + '木头');
+  assert.equal(b.stone - a.stone, cut(g.stone || 0), at + '石头');
+  for (const id of Object.keys(g.item || {})) if (G.ITEMS[id]) assert.equal((b.inv[id] || 0) - (a.inv[id] || 0), Math.max(1, cut(g.item[id])), at + id);
+  if (g.decor) assert.equal((b.own[g.decor] || 0) - (a.own[g.decor] || 0), 1, at + '家具照给');
+  if (g.wear) assert.equal(b.wear[g.wear], 1, at + '衣裳照给');
+}
+
+test('真的剧本，每一件都过得了期：时候到了走「没赶上」的话，给一半的礼，签、家具、衣裳照给', (q) => {
+  G.CLOTHES.trial = { name: '衣橱里挂着没换的一身', tags: ['spring', 'summer', 'autumn', 'winter'] };
+  q.after(() => { delete G.CLOTHES.trial; });
+  for (const e of SCRIPT) {
+    let a, b, said = 0;
+    const s = real(e, { with: (x) => { x.bazaar.clothes.trial = 1; x.home.own.stool = 5; }, show: (lines, done) => { const c = D.script(G.state, lines); for (let l; (l = c.next());) { if (l.ask) c.choose(0); else said++; } a = purse(G.state); done(); b = purse(G.state); } });
+    assert.ok(until(() => ev(s).st === 'on', 12), e.id + ' 没开头');
+    said = 0;
+    if (e.until < G.DAY_END) { s.clock = e.until - 0.01; assert.ok(until(() => ev(s).st === 'late', 20), e.id + ' 没收尾'); assert.ok(said > 0, e.id + ' 没话'); }
+    else { a = purse(s); D.settle(s); b = purse(s); assert.equal(ev(s).st, 'late'); }                    // 到半夜的：睡下的时候结清
+    paid(e, a, b, true);
+    assert.equal(s.days.seen[e.id], e.day ? 2 : undefined, e.id);
+    assert.equal(D.props.filter((q) => q.st === 'lie').length, 0, e.id + ' 东西收走了');
+    assert.equal(D.card(s), null);
+  }
+});
+
+test('真的剧本，每一件的礼都给得出；玩得漂亮，金币多给四分之一', () => {
+  for (const e of SCRIPT) for (const grade of [1, 2]) {
+    let a, b;
+    const s = real(e, { step: stepsOf(e).length, grade, show: (lines, done) => { a = purse(G.state); done(); b = purse(G.state); } });
+    if (D.guide(s)) put(D.guide(s).x, D.guide(s).y);
+    assert.ok(until(() => ev(s).st === 'done', 12), e.id + ' 没收尾');
+    paid(e, a, b, false, grade === 2 ? Math.round(e.gift.coins * 0.25) : 0);
+    assert.equal(s.days.seen[e.id], e.day ? 1 : undefined);
+  }
+});
+
+test('真的剧本，停在哪一步读档都接得上：东西还在、横幅说得清、指得出路', () => {
+  for (const e of SCRIPT) stepsOf(e).forEach((t, step) => {
+    const at = `${e.id} 第 ${step + 1} 步`;
+    let s = real(e, { step, n: t.kind === 'gather' && t.goal > 1 ? 1 : 0 });
+    go(1);
+    const v = JSON.stringify(ev(s)), kept = JSON.parse(JSON.stringify(s));
+    s = G.state = kept; G.Sim.init(s); G.Home.reset();
+    assert.equal(JSON.stringify(ev(s)), v, at);
+    const m = G.map.spots.home; G.Actor.place(G.player, m.x, m.y);
+    const c = D.card(s);
+    if (t.kind === 'wear' && ev(s).step > step) return;                     // 衣橱里没有应景的，不为难人，直接算她换好了
+    assert.ok(c && c.st === 'on' && c.step === step + 1 && c.of === stepsOf(e).length && c.tip, at + ' 横幅');
+    go(2.5);
+    if (t.kind === 'gather' || t.kind === 'carry') {
+      const spot = D.spot();
+      assert.ok(live().length || spot, at + ' 东西不见了');
+      if (t.kind === 'gather') assert.ok(D.guide(s), at + ' 没指路');
+      for (const q of live()) assert.ok(G.Path.find(G.map, m.x, m.y, cellOf(q).x, cellOf(q).y), at + ' 走不到');
+    }
+  });
+});
+
+test('真的剧本：用到的东西都有名字、有画法；来的人都有模样', () => {
+  const art = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/art/days.js'), 'utf8'), drawn = new Set([...art.matchAll(/^    (\w+): \{ size:/gm)].map((m) => m[1]).concat('kid', 'firefly'));
+  for (const id of Object.keys(D.PROPS)) assert.ok(drawn.has(id), id + ' 还没画');
+  for (const e of SCRIPT) {
+    for (const key of [e.who].concat(e.with || [], stepsOf(e).flatMap((t) => t.who || []), stepsOf(e).map((t) => t.rival && t.rival.who).filter(Boolean))) assert.ok(BOOK.cast[key] && (BOOK.cast[key].look || BOOK.cast[key].name === G.Story.HIM), `${e.id} ${key}`);
+    for (const t of stepsOf(e)) if (t.prop) assert.ok(D.PROPS[t.prop], `${e.id} ${t.prop}`);
+  }
 });

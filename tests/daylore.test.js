@@ -201,18 +201,19 @@ test('一句话不说两遍：除了几个人的口头禅', () => {
 // ---------- 任务 ----------
 
 const walk = {};
-/** 一开局、都盖满，这一格都走得到。 */
-function reach(x, y) {
+/** 第 day 天，一开局、都盖满，这一格都走得到（过节那几天空地上搭着台子）。 */
+function reach(x, y, day) {
   for (const max of [false, true]) {
-    const m = walk[max] || (walk[max] = G.Map.build(world(20, { max })));
-    if (!G.Map.walkable(m, x, y)) return false;
+    const k = (day || 31) + ':' + max;
+    if (!walk[k]) { const was = G.state; walk[k] = G.Map.build(world(day || 31, { max })); G.state = was; }
+    if (!G.Map.walkable(walk[k], x, y)) return false;
   }
   return true;
 }
 function check(t, at, e) {
   const has = (...ks) => { for (const k of Object.keys(t)) assert.ok(['kind', 'tip', 'verb', 'say', 'bring', ...ks].includes(k), `${at}：不认得的参数 ${k}`); };
   const int = (n, k) => assert.ok(Number.isInteger(n) && n > 0, `${at}：${k}＝${n}`);
-  const spots = () => { const w = t.spots; if (typeof w === 'string') return assert.ok(PLACES.includes(w), `${at}：地方 ${w}`); assert.ok(Array.isArray(w) && w.length, at + '：没写地方'); for (const p of w) if (typeof p === 'string') assert.ok(PLACES.includes(p), `${at}：地方 ${p}`); else assert.ok(reach(p[0], p[1]), `${at}：[${p}] 走不到`); };
+  const spots = () => { const w = t.spots; if (typeof w === 'string') return assert.ok(PLACES.includes(w), `${at}：地方 ${w}`); assert.ok(Array.isArray(w) && w.length, at + '：没写地方'); for (const p of w) if (typeof p === 'string') assert.ok(PLACES.includes(p), `${at}：地方 ${p}`); else assert.ok(reach(p[0], p[1], e.day), `${at}：[${p}] 走不到`); };
   const hint = () => { assert.ok(!(t.dish && t.hint), at); if (t.hint) assert.ok(G.Orders.HINTS[t.hint], `${at}：没有这类菜 ${t.hint}`); if (t.dish) assert.ok(isDish(t.dish), `${at}：没有这道菜 ${t.dish}`); };
   if (t.tip != null) assert.ok(t.tip.length > 4 && t.tip.length <= 30, `${at}：说明 ${t.tip}`);
   if (t.verb != null) assert.ok(t.verb.length <= 5, `${at}：动作键 ${t.verb}`);
@@ -238,6 +239,35 @@ test('任务：种类和参数都认得，地方都走得到，不和开门营�
     assert.ok(steps(v).length >= 1 && steps(v).length <= 5, e.id);
     steps(v).forEach((t, i) => check(t, `${e.id}（${name}）第 ${i + 1} 步`, v));
   }
+});
+
+test('小游戏接着前头选的走：石头掏出来就不掉了，他在家才有他煮的那碗，横批是谁写的有人提', () => {
+  const by = (id) => E.concat(J).find((e) => e.id === id), opts = (id, s) => { const o = by(id).task.opts; return typeof o === 'function' ? o(s) : o || {}; };
+  const s = world(15, { seen: 1 });
+  s.days.pick.stone = 0;
+  assert.notEqual(opts('scale', s).stone, false, '当没看见，石头就还在兜里');
+  s.days.pick.stone = 1;
+  assert.equal(opts('scale', s).stone, false, '叫他掏出来了');
+  for (const id of ['exam', 'imitate']) { assert.ok(!opts(id, world(31, {})).home, id); assert.equal(opts(id, world(31, { home: true })).home, true, id); }
+  const text = (banner) => { const q = world(8, {}); q.days.pick.couplet = 2; q.days.pick.banner = banner; return said(run(q, by('couplet').done, 0)).map((l) => l.text).join('|'); };
+  assert.match(text(0), /积善人家庆有余/, '写的那副念得出来');
+  assert.match(text(1), /横批/); assert.doesNotMatch(text(0), /横批/);
+});
+
+test('三娘真让了三位：让了，她就慢一点', () => {
+  const e = E.find((q) => q.id === 'rival'), s = world(3, {}), pace = (k) => { s.days.pick.yield = k; return e.task.rival.pace; };
+  G.state = s;
+  assert.ok(pace(1) < pace(0));
+});
+
+test('全村的长桌：桌子摆在走得到的一溜空地上，两边都坐得下人', () => {
+  const t = E.find((e) => e.id === 'longtable').table, on = (x, y) => reach(x, y, 30);
+  assert.ok(t && t.w >= 10, '桌子要够长');
+  for (let x = t.at[0]; x < t.at[0] + t.w; x++) assert.ok(on(x, t.at[1]), `[${x}, ${t.at[1]}] 摆不下`);
+  let seats = 0;
+  for (const dy of [-1, 1]) for (let x = t.at[0]; x < t.at[0] + t.w; x++) if (on(x, t.at[1] + dy)) seats++;
+  assert.ok(seats >= Object.keys(L.CAST).length, `只坐得下 ${seats} 位`);
+  assert.ok(on(Math.floor(t.at[0] + t.w / 2), t.at[1] + 1), '给她留的座在外边正中，得走得到');
 });
 
 test('玩法天天换：同一种玩法不连着两天，三十天里用全了', () => {
@@ -332,4 +362,73 @@ test('引擎接得住：第 2 天到第 30 天，天天推得开门、说得上�
     assert.ok(G.Days.card(s), e.id + ' 没有横幅');
   }
   G.Days.show = null;
+});
+
+// ---------- 真的做一遍 ----------
+
+const TILE = G.TILE, gap = (q) => Math.hypot(q.x - G.player.x, q.y - G.player.y), cell = (q) => ({ x: Math.floor(q.x / TILE), y: Math.floor(q.y / TILE) });
+/** 照平常的脚程走一步，绕开房子往 to 去；没有要去的地方就站着。 */
+let way = null, re = 0, still = 0;
+function stride(to) {
+  const p = G.player;
+  if (!to) return G.Sim.steer(0, 0);
+  const at = cell(p), goal = cell(to);
+  if ((re -= 1 / 30) <= 0) { re = 0.2; way = G.Path.find(G.map, at.x, at.y, goal.x, goal.y); }
+  const n = way && way.find((q) => Math.hypot(q.x * TILE + 8 - p.x, q.y * TILE + 8 - p.y) > 7), d = way && way.length > 1 && n ? { x: n.x * TILE + 8, y: n.y * TILE + 8 } : to;
+  if (gap(d) < 2) G.Sim.steer(0, 0); else G.Sim.steer(d.x - p.x, d.y - p.y);
+}
+/** 会做的菜里挑一道对路的；没有对路的，什么都行。 */
+const dish = (s, t) => { const can = G.DISH_ORDER.filter((k) => G.Cooking.unlocked(s, k)); return (t.dish && can.includes(t.dish) && t.dish) || (t.hint && can.find((k) => G.Orders.match(t.hint, k))) || can[0]; };
+/** 眼下这一步该往哪儿走；顺手把灶上、桌边、水里的事做了（那些另有测试）。 */
+function chore(s, t, clock) {
+  const D = G.Days, live = D.props.filter((q) => !['got', 'out', 'tail'].includes(q.st)), near = (list) => list.sort((a, b) => gap(a) - gap(b))[0], every3 = Math.floor(clock * 30) % 90 === 0;
+  if (t.kind === 'gather') {
+    if (t.mode === 'fly') { const it = near(live), close = it && gap(it) < 44; still = close ? still + 1 / 30 : 0; if (still > 3.5) still = -1; return close && still >= 0 ? null : it; }      // 走近了就站住，等它飘过来；等不来再挪两步
+    const spot = D.spot();
+    return near(live.filter((q) => q.st !== 'air' || q.t < 1)) || (spot && { x: spot.x * TILE + 8, y: (spot.y + 1) * TILE + 8 });
+  }
+  if (t.kind === 'carry') {
+    if (D.now().hold) return near(live);
+    if (!s.dishes[dish(s, t)]) s.dishes[dish(s, t)] = 6;                                                             // 台上有菜
+    const at = near(G.map.restaurant.pickup.map((c) => ({ x: c.x * TILE + 8, y: c.y * TILE + 8 }))), n = D.near();
+    if (n && n.target.load) G.Sim.act();
+    return at;
+  }
+  if (t.kind === 'cook' && every3) G.bus.emit('wok:done', { id: dish(s, t), grade: 2 });
+  if (t.kind === 'serve') { s.clock = Math.max(s.clock, t.meal === 'lunch' ? 11.5 : 17.5); if (every3) G.bus.emit('customer:served', { customer: { kind: 'traveler', x: 0, y: 0 }, id: G.DISH_ORDER[0], bonus: {} }); }
+  if (t.kind === 'catch' && every3) G.bus.emit('fish:caught', { sp: 'crucian', n: 1, cm: 30 });
+  if (t.kind === 'place') s.home.put.push({ id: 'stool', x: 1, y: 1 });
+  if (t.kind === 'wear') { const id = Object.keys(G.CLOTHES)[0]; s.bazaar.clothes[id] = 1; s.bazaar.wear = id; }
+  return null;
+}
+/** 从开口到收尾走一遍，返回每一步用了几秒。 */
+function play(e, o) {
+  const old = (day) => { const q = world(day, Object.assign({ seen: 1, home: !e.day || e.day > 24 }, o)); if (!e.day) q.buildings.garden = Math.max(1, q.buildings.garden); return q; };
+  let day = e.day || 31;
+  if (!e.day && e.when) while (!e.when(old(day))) assert.ok(++day < 56, e.id + ' 哪天都轮不到');                          // 委托：头一个合适的日子
+  const s = old(day), legs = [];
+  if (e.day) G.Days.morning(s); else { s.daily.event.id = e.id; }
+  s.daily.fired = { am: 1, pm: 1, cat: 1, fair: 1, lunch: 1, dinner: 1 };
+  s.clock = e.at;
+  assert.equal(s.daily.event.id, e.id);
+  G.Sim.init(s); G.Home.reset();
+  G.Actor.place(G.player, G.map.spots.home.x, G.map.spots.home.y);
+  let at = -1, t0 = 0;
+  for (let t = 0; t < 300; t += 1 / 30) {
+    const v = s.daily.event, step = steps(e)[v.step];
+    if (v.st === 'done' || v.st === 'late') { if (at >= 0) legs.push(t - t0); break; }
+    if (v.st === 'on') { if (v.step !== at) { if (at >= 0) legs.push(t - t0); at = v.step; t0 = t; } if (step) stride(chore(s, step, t)); else { const g = G.Days.guide(s); stride(g && !g.hush ? g : null); } }
+    G.Sim.update(1 / 30);
+  }
+  G.Sim.steer(0, 0);
+  return { s, st: s.daily.event.st, legs };
+}
+
+test('每件都做得成，跑腿不费工夫：新村子、盖满的村子，机器人照平常的脚程各走一遍', () => {
+  for (const e of E.concat(J)) for (const max of [false, true]) {
+    const at = `${e.id}（${max ? '盖满了' : '新村子'}）`, { st, legs } = play(e, { max }), all = legs.reduce((a, b) => a + b, 0);
+    if (process.env.LEGS) console.error(at, st, legs.map((n) => n.toFixed(0)).join(' + '), '=', all.toFixed(0), '秒');
+    assert.equal(st, 'done', at + ' 没做成');
+    assert.ok(all < 130, `${at} 用了 ${all.toFixed(0)} 秒`);
+  }
 });

@@ -1220,6 +1220,82 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 }
 
 /* 七包：新鲜事的小游戏 */
+.dp .wok-view { background: #5f4038; }
+.dp.quiet .pl-demo { display: none; }
+.dp .dp-over, .dp .dp-say { pointer-events: none; }
+.dp-say { position: absolute; left: 50%; top: 8px; max-width: calc(100% - 16px); width: max-content; transform: translateX(-50%); padding: 5px 12px 6px; background: #fffaf0; border: 2px solid var(--wood-dark); border-radius: 10px; font: normal 17px/1.3 var(--font-display); color: var(--ink); text-align: center; visibility: hidden; }
+.dp-say.on { visibility: visible; animation: say-in 0.18s ease-out; }
+.dp-say b { font-weight: normal; color: #a8580e; margin-right: 8px; }
+.dp-say.told { background: rgba(43, 34, 51, 0.86); color: #fff3d6; }
+.dp-say.low { font-size: 13px; }
+.dp.k-couplet .dp-say { top: 4px; }
+.dp.k-couplet.s-banner .dp-say { top: calc(var(--k) * 27); }
+.dp.k-snow .dp-say { top: calc(var(--k) * 11); }
+.dp-strip, .dp-plaque { position: absolute; display: flex; justify-content: center; align-items: center; color: #1f1216; font-family: "Kaiti SC", "STKaiti", "KaiTi", "BiauKai", var(--font-display); }
+.dp-strip { top: calc(var(--k) * 14); width: calc(var(--k) * 22); height: calc(var(--k) * 80); flex-direction: column; justify-content: flex-start; padding-top: calc(var(--k) * 0.6); }
+.dp-strip.up { left: calc(var(--k) * 114); }
+.dp-strip.down { left: calc(var(--k) * 14); }
+.dp-strip b { display: grid; place-items: center; flex: none; width: calc(var(--k) * 14); height: calc(var(--k) * 11.3); font-weight: 700; font-size: calc(var(--k) * 10.6); line-height: 1; border-radius: 3px; }
+.dp-strip.n5 { padding-top: calc(var(--k) * 6); }
+.dp-strip.n5 b { height: calc(var(--k) * 13.6); font-size: calc(var(--k) * 12); }
+.dp-strip b.on { background: rgba(255, 226, 120, 0.9); box-shadow: 0 0 0 2px #fff2a0; }
+.dp-strip b.slot { background: none; box-shadow: inset 0 0 0 1px rgba(255, 214, 120, 0.4); transform: scale(0.86); }
+.dp-strip b.slot.on { box-shadow: inset 0 0 0 2px #ffe27a; background: rgba(255, 226, 120, 0.3); }
+.dp-strip b.new, .dp-plaque b.new { animation: ink 0.34s ease-out backwards; }
+.dp-strip b.new + b.new { animation-delay: 0.14s; }
+.dp-strip b.new + b.new + b.new { animation-delay: 0.28s; }
+.dp-plaque { left: calc(var(--k) * 50); top: calc(var(--k) * 12); width: calc(var(--k) * 50); height: calc(var(--k) * 12); gap: calc(var(--k) * 1); }
+.dp-plaque b { font-weight: 700; font-size: calc(var(--k) * 10); line-height: 1; }
+@keyframes say-in { from { transform: translate(-50%, 6px); opacity: 0.3; } to { transform: translate(-50%, 0); opacity: 1; } }
+@keyframes ink { from { clip-path: inset(0 0 100% 0); opacity: 0.4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+.dp-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.dp-card { min-height: 52px; padding: 4px 6px; background: #e04a34; border: 2px solid #8a2a22; border-radius: 4px; box-shadow: 0 3px 0 #8a2a22, inset 0 0 0 2px #f3a13c; color: #1f1216; font: 700 25px/1.1 "Kaiti SC", "STKaiti", "KaiTi", "BiauKai", var(--font-display); }
+.dp-cards.wide .dp-card { padding: 4px 2px; font-size: clamp(19px, 5.4vw, 25px); white-space: nowrap; }
+.dp-card:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #8a2a22, inset 0 0 0 2px #f3a13c; }
+.dp-card:disabled { opacity: 0.28; box-shadow: none; }
+.dp .no { animation: shake 0.09s linear 4; }
+.dp-note { font: normal 17px/1.3 var(--font-display); color: var(--ink-soft); }
+.dp-clues { margin: 0; padding: 0; list-style: none; counter-reset: clue; display: grid; gap: 4px; text-align: left; }
+.dp-clues li { counter-increment: clue; display: flex; flex-wrap: wrap; align-items: baseline; padding: 5px 10px; background: #fff6dc; border: 2px solid #d8bd86; border-radius: 6px; font: normal 17px/1.3 var(--font-display); color: var(--ink); }
+.dp-clues li::before { content: counter(clue, simp-chinese-informal); margin-right: 8px; color: #a8580e; }
+.dp-clues li.off { background: #ffe0d0; border-color: var(--lantern); }
+.playing.k-critic.at-play .wok-tip { display: block; }
+.playing.k-critic.at-play .wok-foot { min-height: 34px; margin-top: 2px; }
+.dp-kg { position: absolute; left: 36%; right: 0; top: 54%; text-align: center; font: normal calc(var(--k) * 11)/1 var(--font-display); color: #ffe27a; text-shadow: 0 3px 0 var(--night), 2px 0 0 var(--night), -2px 0 0 var(--night), 0 -2px 0 var(--night); animation: stamp 0.22s ease-out; }
+.dp-kg.low { font-size: calc(var(--k) * 4.6); }
+.playing.dp .wok-tip span { font-size: 15px; }
+.playing.dp.at-play .wok-tip .pl-now { font: normal 20px/1.3 var(--font-display); }
+.playing.dp.at-play .wok-tip { min-height: 54px; }
+.dp-torn { letter-spacing: 0.02em; }
+.dp-bar { position: relative; flex: 1; height: 22px; background: #4a3444; border: 3px solid var(--wood-dark); border-radius: 6px; overflow: hidden; }
+.dp-bar i { display: block; height: 100%; background: var(--leaf); }
+.dp-bar u { position: absolute; top: 0; bottom: 0; width: 2px; background: #c8f0a0; }
+.dp-bar u.best { background: #ffe27a; }
+.wok-foot .dp-good { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 4px 6px; font-size: 18px; }
+.dp-who { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.wok-foot .dp-who .act { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 54px; padding: 4px 8px; text-align: left; font-size: 18px; }
+.dp-who img.px { width: 32px; height: 32px; flex: none; }
+.dp-who small { display: block; font-size: 13px; line-height: 1.25; }
+.wok-foot .dp-who .act:disabled { opacity: 1; }
+.wok-foot .dp-who .act.off { opacity: 0.45; }
+.wok-foot .dp-who .act.right { background: #cdeaa8; border-color: #4f8c3f; color: var(--ink); }
+.wok-foot .dp-who .act.wrong { background: #f0c4b4; border-color: var(--lantern); color: var(--ink); }
+.wok-tip b.dp-sip { color: #a8580e; }
+.playing.k-taste.at-play .wok-tip, .playing.k-couplet.at-play .wok-tip, .playing.k-brew.at-play .wok-tip { display: block; }
+.dp.k-egg.at-play .wok-foot .act { flex: 1; }
+.dp.k-egg .pips { gap: 6px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .dp .wok-foot .dp-cards, .dp .wok-foot .dp-who { gap: 5px; }
+  .dp-card { min-height: 42px; font-size: 20px; }
+  .dp-cards.wide { grid-template-columns: 1fr; }
+  .dp-cards.wide .dp-card { font-size: 20px; }
+  .wok-foot .dp-good { min-height: 44px; flex-direction: column; gap: 0; font-size: 15px; }
+  .wok-foot .dp-who .act { min-height: 46px; font-size: 16px; }
+  .dp-who img.px { display: none; }
+  .dp-clues li { font-size: 15px; padding: 3px 8px; }
+  .dp.k-egg .wok-foot .pips { order: -1; flex: 1 1 100%; justify-content: center; }
+  .dp.k-egg.at-play .wok-foot .act { flex: 1 1 40%; }
+}
 
 /* 九包：出海 */
 
