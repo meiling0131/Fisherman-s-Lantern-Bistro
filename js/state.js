@@ -136,11 +136,11 @@
   G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant] + (G.has(s, 'menu') ? 0.08 : 0);
   /** 菜谱上的价钱；时令菜、节日菜跟着灶台长。 */
   G.basePrice = (s, id) => { const r = G.RECIPES[id]; return r.price * (r.season || r.fest ? G.SEASONAL[s.buildings.stove] : 1); };
-  /** 菜单上写的价，也是收的价。fresh 为真时不算吃腻：别处的客人、明天的鱼宴用。 */
+  /** 菜单上写的价，也是收的价。fresh 为真时不算吃腻，也不算今天爱点：别处的客人、明天的鱼宴用。 */
   G.menuPrice = (s, id, fresh) => {
     const r = G.RECIPES[id], card = G.card(s);
     const bonus = card === 'simple' && r.tier === 1 ? 0.25 : card === 'fine' && r.tier >= 3 ? 0.2 : 0;
-    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id) + G.Year.markup(s, id) + G.Fest.markup(s);
+    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id) + G.Year.markup(s, id) + G.Fest.markup(s) + (fresh ? 0 : G.Crowd.markup(s, id));
     return Math.round(G.basePrice(s, id) * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1) * (fresh ? 1 : 1 - G.stale(s, id)));
   };
   // 吃腻了：同一道菜一天卖过 STALE.free 份，往后每多一份便宜几成，第二天重新算

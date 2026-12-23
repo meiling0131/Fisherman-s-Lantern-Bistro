@@ -1,5 +1,5 @@
 // 老汤锅：渔夫老周扛来的大砂锅，坐在备菜台上，不占灶眼，也不用人守。不依赖 DOM。
-// 营业中，鱼汤不到「备汤线」，就自己从鱼笼里捞鱼煮；够了就停，不动鱼篓里的鱼。
+// 开门前一个钟头起，鱼汤不到「备汤线」，就自己从鱼笼里捞鱼煮；够了就停，不动鱼篓里的鱼。
 // 等急了的客人会自己盛一碗垫垫（例汤，见 restaurant.js），也有人就是来喝汤的。
 // state.pot = { got 送来了没有, line 每桌备几碗（0 是歇火）, n 锅里正煮着几碗, t 煮了多少秒 }
 (function (G) {
@@ -53,7 +53,7 @@
       if (p.t < P.TIME - 1e-9) return;
       finish(s);
     }
-    if (!s.open) return;
+    if (!s.open && !G.Hours.due(s)) return;
     if (!p.got) {
       if (!due(s)) return;
       p.got = true;

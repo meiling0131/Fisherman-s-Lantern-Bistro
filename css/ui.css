@@ -1136,6 +1136,49 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 
 /* ===== 2.0：各包的样式写在自己那一段里 ===== */
 /* 一包：营业、客流 */
+.door-chip { display: none; padding-right: 10px; font-size: 16px; }
+.door-chip.on { background: #ffe2c2; color: #8a3a2a; }
+#hud.inside .door-chip { display: none; }
+@media (min-width: 1060px) { .door-chip { display: flex; order: 1; } }      /* 顶栏宽得下才挂；窄的看底下那个按钮 */
+.sheet.dialog.door-sheet { width: min(calc(100% - 32px), 420px); }
+.why { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; align-items: start; }
+.why b { font: normal 21px/1.25 var(--font-display); color: var(--wood-dark); }
+.why b small { margin-right: 7px; padding: 1px 6px 2px; border-radius: 4px; background: var(--lantern); color: #fff8e8; font-size: 14px; vertical-align: 3px; }
+.why p { margin: 3px 0 0; font-size: 15px; line-height: 1.5; }
+.tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.tags span { padding: 2px 8px 3px; border-radius: 4px; background: #fff3c4; box-shadow: inset 0 0 0 1px var(--gold); color: #7a5210; font-size: 13px; line-height: 1.3; white-space: nowrap; }
+.why.next { margin-top: 12px; padding: 9px 10px; background: #fff3d6; border: 2px solid var(--paper-2); border-radius: 8px; }
+.why.next b { font-size: 17px; }
+.why.next b small { background: var(--wood); font-size: 13px; vertical-align: 1px; }
+.why.next p { font-size: 13px; color: var(--ink-soft); }
+.flow { display: grid; gap: 16px; margin: 14px 0 2px; }
+.flow .bars { display: flex; align-items: flex-end; gap: 2px; height: 74px; border-bottom: 2px solid var(--wood-dark); }
+.flow i { flex: 1; min-height: 3px; border-radius: 2px 2px 0 0; background: var(--gold); }
+.flow i.past { background: #d3c196; }
+.flow i.now { background: var(--lantern); }
+.flow .ends { display: flex; justify-content: space-between; align-items: baseline; margin-top: 3px; font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+.flow .ends b { font: normal 15px/1.2 var(--font-display); color: var(--wood-dark); }
+.door-sheet .kv { margin-top: 8px; border-bottom: 0; }
+.door-sheet .kv span { display: inline-flex; align-items: center; gap: 6px; }
+.door-sheet .kv.few b { color: var(--lantern); }
+.door-sheet .grid .cell .price { font-size: 13px; }
+.door-sheet .btns { flex-wrap: wrap; }
+.door-sheet .btns .act { min-width: max-content; }      /* 窄屏三个按钮挤不下，就换一行 */
+@media (orientation: landscape) and (min-width: 700px) {      /* 横着放得下两栏：左边今天，右边爱点的菜和明天 */
+  .sheet.dialog.door-sheet { width: min(calc(100% - 32px), 700px); }
+  .door-sheet .duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; }
+  .door-sheet .duo > div + div .sec:first-child { margin-top: 0; }
+  .door-sheet .duo > div + div > .why.next:first-child { margin-top: 0; }
+}
+/* 歇到开门：四角暗下去，当中一只大钟；手指全穿过去，点哪儿都是叫醒 */
+.nap { position: absolute; inset: 0; pointer-events: none !important; animation: fade 0.3s ease-out; background: radial-gradient(ellipse at center, rgba(43, 34, 51, 0) 42%, rgba(43, 34, 51, 0.5) 100%); }
+.nap > div { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); display: grid; justify-items: center; padding: 12px 26px 13px; background: rgba(43, 34, 51, 0.82); color: #fff3d6; border-radius: 12px; white-space: nowrap; }
+.nap b { font: normal 38px/1.15 var(--font-display); font-variant-numeric: tabular-nums; }
+.nap .bar { width: 210px; height: 10px; margin: 8px 0 7px; background: rgba(255, 243, 214, 0.22); border-color: rgba(255, 243, 214, 0.5); }
+.nap em { font: normal 18px/1.3 var(--font-display); }
+.nap small { font-size: 13px; opacity: 0.8; }
+@media (min-width: 700px) and (min-height: 521px) { .nap > div { top: 13%; } }
+@media (orientation: landscape) and (max-height: 520px) { .nap > div { top: 14%; padding: 8px 22px 9px; } .nap b { font-size: 30px; } }
 
 /* 二包：节气食单、抽签 */
 

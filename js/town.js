@@ -108,8 +108,8 @@
     const s = G.state;
     T.atHome(() => { for (let t = hours * G.SEC_PER_HOUR; t > 1e-6 && s.clock < G.DAY_END; t -= STEP) G.Sim.tick(Math.min(t, STEP), false); });
   }
-  /** 家里现在什么样：{ open, guests 店里几位, earned 出门以后进了多少账 }。 */
-  T.news = (s) => ({ open: s.open, guests: G.customers.filter((c) => c.state !== 'leave').length, earned: Math.max(0, s.stats.earnedToday - (T.trip ? T.trip.earned : 0)) });
+  /** 家里现在什么样：{ open, idle 开着门没人照应, guests 店里几位, earned 出门以后进了多少账 }。 */
+  T.news = (s) => ({ open: s.open, idle: s.open && !G.Hours.canServe(s), guests: G.customers.filter((c) => c.state !== 'leave').length, earned: Math.max(0, s.stats.earnedToday - (T.trip ? T.trip.earned : 0)) });
 
   // ---------- 来回 ----------
 
@@ -127,7 +127,6 @@
     const s = G.state, S = G.Sim, p = G.player;
     S.cancel();
     G.Inn.leave();
-    if (s.open && !S.staffed(s)) G.Restaurant.setOpen(s, false);
     G.Events.away();
     home = { map: G.map, ctx: { state: s, map: G.map, player: ghost() } };
     home.ghost = home.ctx.player;

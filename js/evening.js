@@ -46,7 +46,7 @@
   ];
   E.PERFECT_GOAL = 5;                  // 完美几锅、连上几单拿满分
   E.COMBO_GOAL = 8;
-  E.EARN_GOAL = [0, 1000, 2500, 6000, 10000, 15000, 22000];      // 收入拿满分要这么多，下标是小馆等级
+  E.EARN_GOAL = [0, 1000, 2500, 6000, 10000, 15000, 22000];      // 收入拿满分要这么多，下标是小馆等级；客人本来就少的日子照比例少要
 
   /** 给今天打分。返回 { score, grade, bonus, parts }；今天没有客人返回 null。 */
   E.review = (s) => {
@@ -57,7 +57,7 @@
       guests: Math.round((40 * st.servedToday) / guests),
       skill: Math.round(20 * Math.min(1, d.perfect / E.PERFECT_GOAL)),
       combo: Math.round(20 * Math.min(1, d.combo / E.COMBO_GOAL)),
-      earned: Math.round(20 * Math.min(1, st.earnedToday / E.EARN_GOAL[s.buildings.restaurant])),
+      earned: Math.round(20 * Math.min(1, st.earnedToday / (E.EARN_GOAL[s.buildings.restaurant] * Math.min(1, G.Crowd.size(s))))),
     };
     const score = parts.guests + parts.skill + parts.combo + parts.earned;
     const g = GRADES.find((x) => score >= x.from);

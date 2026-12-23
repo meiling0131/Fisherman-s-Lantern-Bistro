@@ -103,13 +103,29 @@ test('点外面的小屋是进屋；白天进屋站在门口', () => {
   assert.equal(H().inside, true, '进来以后不会又被送出去');
 });
 
-test('18 点以后进屋，自己走到床边，问要不要睡', () => {
-  start({ clock: 21.5 });
+test('天黑收了牌以后进屋，自己走到床边，问要不要睡', () => {
+  start({ clock: 22.5 });
   const log = record('ui:open');
   G.Actor.place(G.player, 33, 14);
   G.Sim.visit(cottage());
   assert.ok(run(12, () => log.length > 0));
   assert.deepEqual([H().inside, log[0].p.panel], [true, 'sleep']);
+});
+
+test('晚市还开着就进屋：不往床边领，大按钮说出门；自己收了牌的才领', () => {
+  const s = start({ clock: 19 });
+  const log = record('ui:open');
+  G.Restaurant.setOpen(s, true);
+  H().enter();
+  run(6);
+  assert.equal(log.length, 0);
+  assert.equal(G.Sim.guide().obj, thing('door'));
+  H().leave();
+  G.Restaurant.setOpen(s, false);
+  H().enter();
+  assert.equal(G.Sim.guide().obj, thing('bed'));
+  assert.ok(run(6, () => log.length > 0));
+  assert.equal(log[0].p.panel, 'sleep');
 });
 
 test('重新开局、读档：人在外面', () => {
@@ -281,8 +297,9 @@ function sleepAt(clock) {
   G.Sim.nextDay();
   return s;
 }
-test('22 点半以前上床：第二天上午走路快两成，中午以后照旧', () => {
-  const s = sleepAt(21.5);
+test('23 点半以前上床：第二天上午走路快两成，中午以后照旧', () => {
+  assert.ok(H().REST_BY >= G.Hours.MEALS[1].to + 1, '收了晚市，还有工夫走回来');
+  const s = sleepAt(23.2);
   assert.equal(s.daily.rested, true);
   H().leave();
   run(0.1);
@@ -292,7 +309,7 @@ test('22 点半以前上床：第二天上午走路快两成，中午以后照�
   assert.equal(G.player.boost, 1);
 });
 test('熬到太晚，或者在外面睡着了，没有这个好处', () => {
-  assert.equal(sleepAt(23).daily.rested, false);
+  assert.equal(sleepAt(23.8).daily.rested, false);
   const s = start({ clock: 20 });
   G.Sim.sleep();
   G.Sim.nextDay();

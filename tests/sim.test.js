@@ -306,15 +306,17 @@ test('已经站在灶台前时，点一下马上打开', () => {
   assert.deepEqual(log.map((e) => e.p.panel), ['cook']);
 });
 
-test('点招牌：切换营业与打烊', () => {
+test('点招牌：头一天早上走过去就试菜；开了以后再点，是翻开牌子看', () => {
   const s = start();
-  const sign = obj('sign');
+  const sign = obj('sign'), log = record('ui:open');
   assert.equal(G.Sim.tap(cx(sign.x), cx(sign.y) - 4), 'use');
   run(20, arrived);
   assert.equal(s.open, true);
+  assert.equal(log.length, 0);
   G.Sim.tap(cx(sign.x), cx(sign.y) - 4);
-  run(5, arrived);
-  assert.equal(s.open, false);
+  run(5, () => log.length);
+  assert.deepEqual(log.map((e) => e.p.panel), ['door']);
+  assert.equal(s.open, true);
 });
 
 test('点小屋：走到门口，进屋', () => {
@@ -1152,32 +1154,31 @@ test('店里有客人，箭头从不指向店外：只指端菜、做菜，别�
   assert.deepEqual([...kinds].sort(), ['cook', 'serve']);
 });
 
-test('店开着、没客人、任务又得出门：箭头说歇业去，点了先挂牌再走', () => {
+test('店开着、没客人、任务又得出门：有得卖就不支她出去；没料可卖了才指，也不用收牌', () => {
   const s = start();
   s.quest.index = G.QUESTS.findIndex((q) => q.id === 'wood12');
-  s.day = 3; s.clock = 9;
+  s.day = 3; s.clock = 12;
   s.inv = { crucian: 9 };
   G.Restaurant.setOpen(s, true);
-  let g = G.Sim.guide();
-  assert.deepEqual([g.obj.act, g.close, g.label], ['tree', true, '砍树']);
-  s.clock = 12;
-  assert.equal(G.Sim.guide(), null, '正是饭点，别把人支出去');
-  s.clock = 9;
-  g = G.Sim.guide();
+  assert.equal(G.Sim.guide(), null, '开门的钟点，别把人支出去');
+  s.inv = {};
+  const g = G.Sim.guide();
+  assert.deepEqual([g.obj.act, g.label], ['tree', '砍树']);
   G.Sim.navigate(g);
-  assert.equal(s.open, false);
+  assert.equal(s.open, true, '人走开就是了，牌子还挂着');
   assert.equal(G.player.intent.type, 'gather');
-  g = G.Sim.guide();
-  assert.equal(!!g.close, false);
+  G.Restaurant.setOpen(s, false);
+  s.inv = { crucian: 9 }; s.clock = 15;
+  assert.equal(G.Sim.guide().obj.act, 'tree', '收了市随便去');
 });
 
 test('不用出门的任务，开着店也照常指', () => {
   const s = start({ workshop: 0 });
   s.quest.index = G.QUESTS.findIndex((q) => q.id === 'workshop');
-  s.day = 3; s.clock = 9; s.coins = 80; s.wood = 12;
+  s.day = 3; s.clock = 12; s.coins = 80; s.wood = 12;
+  s.inv = { crucian: 9 };
   G.Restaurant.setOpen(s, true);
-  const g = G.Sim.guide();
-  assert.deepEqual([g.obj.act, !!g.close], ['build', false]);
+  assert.equal(G.Sim.guide().obj.act, 'build');
 });
 
 test('有服务员和厨师看着店，箭头照常指任务', () => {
@@ -1190,26 +1191,52 @@ test('有服务员和厨师看着店，箭头照常指任务', () => {
   G.Restaurant.setOpen(s, true);
   s.inv = { crab: 3 };
   guest('steamed_crab');
-  const g = G.Sim.guide();
-  assert.deepEqual([g.obj.act, !!g.close], ['rock', false]);
+  assert.equal(G.Sim.guide().obj.act, 'rock');
 });
 
-test('底部的开门按钮：在店附近当场开；离得远先走回招牌再开', () => {
-  const s = start();
+test('底部的小馆按钮：试菜的时候在店附近当场开，离得远先走回招牌再开', () => {
+  let s = start();
   s.inv = { crucian: 3 };
-  G.Sim.door();
+  assert.equal(G.Sim.door(), 'door');
   assert.equal(s.open, true);
-  G.Sim.door();
-  assert.equal(s.open, false);
+  s = start();
+  s.inv = { crucian: 3 };
   placeAt({ x: 40, y: 22 });
   G.Sim.door();
   assert.equal(s.open, false);
   run(20, () => s.open);
   assert.equal(s.open, true);
   assert.ok(G.Hours.near());
+  const log = record('ui:open');
   placeAt({ x: 40, y: 22 });
-  G.Sim.door();
-  assert.equal(s.open, false, '关门在哪儿都行');
+  assert.equal(G.Sim.door(), 'panel', '开了以后就是翻牌子看，在哪儿都行');
+  assert.equal(log[0].p.panel, 'door');
+  assert.equal(s.open, true);
+});
+
+test('关门的钟点点不亮渔火：说一声几点开门，灯油一点不少', () => {
+  const s = start();
+  s.day = 3; s.clock = 15; s.glow = 100; s.inv = { crucian: 9 };
+  const log = record('toast');
+  assert.equal(G.Sim.light(), false);
+  assert.equal(G.Sim.light(), false);
+  assert.equal(s.open, false);
+  assert.equal(s.glow, 100);
+  assert.match(log[0].p.text, /17 点/);
+  s.clock = 18;
+  assert.equal(G.Sim.light(), true, '饭点里自己收了牌的，点灯就又开门');
+  assert.equal(s.open, true);
+});
+
+test('他回来那天下午点渔火：晚市不开，不许说「等 17 点开门」', () => {
+  const s = start();
+  Object.assign(s, { day: 24, clock: 15, glow: 100, inv: { crucian: 9 } });
+  s.tale.from = 1;
+  const log = record('toast');
+  assert.equal(G.Sim.light(), false);
+  assert.match(log[0].p.text, /今晚不开门/);
+  assert.doesNotMatch(log[0].p.text, /17 点/);
+  assert.equal(s.glow, 100);
 });
 
 test('点亮渔火：没攒满点不亮；菜少先提醒一次；没开门会顺便开门', () => {
@@ -1354,12 +1381,35 @@ test('料用完了：笼里有几条先收笼，没有就去抓鱼', () => {
   assert.equal(where(), null, '料够 3 份');
 });
 
-test('快到饭点还没开门，也看看料够不够', () => {
+test('开门前一个钟头：说几点开门、料够几份，催着备料，不催开门', () => {
   const s = start();
-  s.clock = 10.5;
+  s.day = 3; s.clock = 9.9;
+  assert.equal(where(), null, '还早');
+  s.clock = 10.2;
   assert.equal(where(), 'trap');
-  s.inv = { crucian: 9 };
-  assert.equal(where(), null);
+  assert.equal(G.Sim.restock().say, '11 点开门，还没备料');
+  s.trap = { hauls: 1, t: 0, fish: {} };
+  s.inv = { crucian: 2 };
+  assert.equal(where(), 'river', '还没开门，走得开，去抓几条');
+  assert.equal(G.Sim.restock().say, '11 点开门，料只够做 2 份');
+  s.inv = { crucian: G.tableCount(s) };
+  assert.equal(where(), null, '够头一轮的了');
+  s.clock = 16.2; s.inv = {};
+  assert.equal(G.Sim.restock().say, '17 点开门，还没备料');
+});
+
+test('闲着的时候问一声：还早也说得出料差多少，好趁早去备', () => {
+  const s = start(), early = () => G.Sim.restock(true);
+  s.day = 3; s.clock = 7;
+  assert.equal(where(), null, '不闲的时候不催');
+  assert.equal(early().obj.act, 'trap');
+  assert.equal(early().say, '11 点开门，还没备料');
+  s.inv = { crucian: G.tableCount(s) };
+  assert.equal(early(), null, '料够了');
+  s.clock = 14.5; s.inv = {};
+  assert.equal(early().say, '17 点开门，还没备料');
+  s.clock = 22.5;
+  assert.equal(early(), null, '两市都完了，明天的明天再说');
 });
 
 test('鱼篓满着收不了笼，就不叫人白跑一趟', () => {
@@ -1541,15 +1591,16 @@ test('盖楼的任务缺料：先指砍树，再指采石；料够了才指工�
   assert.equal(G.Sim.guide(), null, '只差钱：做生意去，工地上没事可做');
 });
 
-test('钱够连料带工钱一起付：箭头指去货郎那里买，不用挂歇业；货郎卖完了才去砍', () => {
+test('钱够连料带工钱一起付：箭头指去货郎那里买，开着店也指；货郎卖完了才去砍', () => {
   const s = start({ workshop: 0 });
   s.quest = { index: G.QUESTS.findIndex((q) => q.id === 'house'), done: false };
   Object.assign(s, { clock: 15, wood: 5, stone: 0, coins: HOUSE.coins + 20 * G.SHOP.wood + 10 * G.SHOP.stone });
   G.Restaurant.setOpen(s, true);
   s.inv = { crucian: 9 };
-  assert.deepEqual([G.Sim.guide().obj.act, G.Sim.guide().label, !!G.Sim.guide().close], ['shop', '买木头', false]);
+  assert.deepEqual([G.Sim.guide().obj.act, G.Sim.guide().label], ['shop', '买木头']);
   s.wood = 25; s.coins = HOUSE.coins + 10 * G.SHOP.stone;
   assert.equal(G.Sim.guide().label, '买石头');
+  G.Restaurant.setOpen(s, false);
   s.coins--;
   assert.equal(G.Sim.guide().obj.act, 'rock', '买了料就付不起工钱了');
   s.coins += 1000;
@@ -1593,12 +1644,13 @@ test('雇人的任务：村里有闲着的居民，大按钮说请谁；没人�
   assert.equal(G.Sim.hire(), null, '眼下的任务不是它');
 });
 
-test('为盖楼去凑料也算出门：店开着写歇业，饭点不提', () => {
+test('为盖楼去凑料也算出门：店开着不提，收了市再指', () => {
   const s = start();
   s.quest = { index: G.QUESTS.findIndex((q) => q.id === 'rest2'), done: false };
-  s.day = 3; s.clock = 9; s.wood = 0; s.inv = { crucian: 9 };
+  s.day = 3; s.clock = 12; s.wood = 0; s.inv = { crucian: 9 };
   G.Restaurant.setOpen(s, true);
-  assert.deepEqual([G.Sim.guide().obj.act, G.Sim.guide().close], ['tree', true]);
-  s.clock = 12;
   assert.equal(G.Sim.guide(), null);
+  G.Restaurant.setOpen(s, false);
+  s.clock = 15;
+  assert.equal(G.Sim.guide().obj.act, 'tree');
 });
