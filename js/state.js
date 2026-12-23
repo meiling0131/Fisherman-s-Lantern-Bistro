@@ -32,7 +32,7 @@
     side: {},                // 今早沙枣驮来的、门口的柴、北叔捎来的：东西 -> 几份，见 side.js
     sea: { fed: {}, morning: {}, coins: 0 },      // 出海：今天哪几盏灯送过了、今早航线带回什么、今天在海上挣了多少，见 sea.js
     early: 0, late: 0,       // 今天午市早开、晚市晚收几小时（早市、夜宵这些签，最长的一天），见 hours.js
-    event: { id: '', st: '', n: 0, step: 0, foe: 0 },      // 今天的新鲜事：哪一件，'' 还没开始 | on 做着 | done | late，做了几个、第几步、对头做了几个，见 days.js
+    event: { id: '', st: '', n: 0, step: 0, foe: 0, grade: 0, alt: 0, base: 0, offer: [], hold: {} },      // 今天的新鲜事：哪一件，'' 还没开始 | on 做着 | done | late，做了几个、第几步、对头做了几个、成色、用没用备用那套、动手前屋里几件家具、摆着的两张委托、手上端着的菜，见 days.js
     cats: {},                // 今天和猫做过什么：哪只 -> { pet, fed, play }，还有 lot、oops、came，见 cats.js
     sold: {},                // 今天每道菜卖了几份：卖多了会吃腻，见 restaurant.js
     decor: { bought: {}, call: '', gave: '', lot: false },      // 今天买的家具 -> 几件（当天能退）；今早谁来串门、东西放下没有、多给的那支签给了没有，见 decor.js

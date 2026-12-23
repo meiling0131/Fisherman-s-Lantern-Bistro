@@ -6,7 +6,9 @@
 // skill 是掌勺的水平：每一锅有多大机会完美（其余一半不错、一半糊了点）。
 // walk 是点了单子得走到灶台跟前才下锅（默认随手就下）；bag 是出门补料，攒够这么多条鱼才算完。两样都给，更像真人。
 // solo 是从不雇人；jobs 是雇人的先后；plan 是想盖的先后；book: false 是从不接订桌的条子。
+// days: true 是把当天的新鲜事也做了（见 daybot.js），故事从第 1 天早上算起，和真玩一样。
 const { G } = require('./helpers');
+const { createDays } = require('./daybot');
 
 const T = 16;
 const cx = (t) => t * T + 8;
@@ -34,6 +36,7 @@ function createBot(opts) {
 
   const s = () => G.state;
   const p = () => G.player;
+  const days = o.days ? createDays({ wok: (id, n) => wok(id, n) }) : null;
 
   /** 接下来想盖哪些，照 PLAN 的先后；正在盖的、日子没到的跳过。 */
   function goals() {
@@ -137,10 +140,10 @@ function createBot(opts) {
   }
   const has = (job) => G.Residents.count(s(), job) > 0;
 
-  /** 掌勺一锅，按单子来的默认份数。玩一局小游戏的工夫里世界是停着的。 */
-  function wok(id) {
+  /** 掌勺一锅，按单子来的默认份数，n 是指定做几份。玩一局小游戏的工夫里世界是停着的。 */
+  function wok(id, n) {
     const r = G.random();
-    if (!G.Cooking.wok(s(), id, G.Orders.batch(s(), id).n, r < SKILL ? 2 : r < (1 + SKILL) / 2 ? 1 : 0)) return false;
+    if (!G.Cooking.wok(s(), id, n || G.Orders.batch(s(), id).n, r < SKILL ? 2 : r < (1 + SKILL) / 2 ? 1 : 0)) return false;
     bot.woks++;
     return true;
   }
@@ -169,7 +172,7 @@ function createBot(opts) {
   const BEACH = { x: 19, y: 29 };
   function fish() {
     const st = s(), tool = G.tool(st), run = G.Events.run;
-    if (!run && G.fishCount(st) >= G.fishCap(st)) return false;
+    if (!run && !G.Days.racing() && G.fishCount(st) >= G.fishCap(st)) return false;      // 比抓鱼的时候，满了也装得下
     // 有码头和鱼叉以后，下午去码头叉海鱼；鱼汛来了往鱼多的地方跑
     const pier = G.map.spots.fisherPier;
     const sea = !run && !!pier && !tool.hand && st.clock >= 13.9 && st.clock < 16.6;
@@ -320,12 +323,14 @@ function createBot(opts) {
   bot.step = (dt) => {
     if (G.Fight.cur) { tug(dt); G.Sim.update(dt); if (!G.Fight.cur) bot.fights++; return; }
     seen = [];
+    if (days && !s().tale.from) G.Tale.begin(s(), () => {});
     G.Sim.update(dt);
-    const st = s();
+    const st = s(), off = days && days.step(dt);
     bot.lowest = Math.min(bot.lowest, st.coins);
     cool -= dt;
-    if (cool > 0) return;
+    if (cool > 0 || off) return;
     cool = REACT;
+    if (days && days.fishing && fish()) return;      // 新鲜事要用鱼，或者正比着抓鱼
     act();
   };
 
