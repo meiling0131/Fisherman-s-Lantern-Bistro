@@ -973,10 +973,7 @@
     return { kind: 'day', label: n.label, target: n.target };
   };
   /** 动作键、横幅上画什么：东西自己的图标，没有就用这件事的。 */
-  D.icon = (e, t) => {
-    const has = (id) => !!G.Icons && G.Icons.has(id), own = t && t.kind === 'gather' ? 'day_' + t.prop : '';
-    return own && has(own) ? own : !has(e.icon) && has('day_' + e.icon) ? 'day_' + e.icon : e.icon;
-  };
+  D.icon = (e, t) => (t && t.kind === 'gather' && G.Icons && G.Icons.has('day_' + t.prop) ? 'day_' + t.prop : e.icon);
   D.act = (target) => {
     const s = G.state, e = D.today(s);
     if (!e || talking) return;

@@ -168,18 +168,6 @@
   for (const name of Object.keys(ART).concat('kid', 'firefly')) {
     I.define('day_' + name, SMALL[name] || ((b) => { const a = ART[name], q = Px.brush(a.size[0], a.size[1]); a.draw(q, 0, 0, 0); return b.put(q.c, Math.floor((14 - a.size[0]) / 2), Math.floor((14 - a.size[1]) / 2)); }));
   }
-  // 剧本里写的、别处还没有的图标。别的包也画了同名的，就用人家的，见 days.js 的 D.icon
-  const MORE = {
-    noodle: (b) => b.line(3, 0, 6, 6, WOODD).line(6, 0, 8, 6, WOODD).r(2, 5, 10, 2, '#ffe6a8').r(3, 4, 7, 1, '#fff4d0').ell(9, 5, 1.8, 1.4, '#ffffff').p(9, 5, '#f5a02a').r(0, 7, 14, 2, RED).r(1, 9, 12, 2, '#c03028').r(3, 11, 8, 1, '#c03028').r(4, 12, 6, 1, '#8a2020').r(1, 7, 12, 1, '#ff8a6a'),
-    shovel: (b) => b.r(6, 0, 2, 8, WOOD).r(6, 0, 1, 8, WOODL).r(4, 0, 6, 1, WOODD).r(3, 7, 8, 5, '#b8c4d0').r(3, 7, 8, 1, '#e4ecf4').r(4, 12, 6, 1, '#8a98a8').r(5, 13, 4, 1, '#8a98a8').r(3, 7, 1, 5, '#e4ecf4'),
-    bell: (b) => b.r(6, 0, 2, 2, RED).ell(7, 6, 4.6, 5, GOLD).r(2, 8, 10, 3, GOLD).ell(5.4, 5, 1.4, 2.8, '#fff0a8').r(1, 10, 12, 1, '#c8932a').ell(7, 12.2, 1.8, 1.4, '#8a5a1a'),
-    scale: (b) => b.r(0, 3, 14, 1, WOODL).r(0, 4, 14, 1, WOODD).p(4, 3, GOLD).p(7, 3, GOLD).p(10, 3, GOLD).r(4, 0, 1, 3, RED).line(2, 5, 0, 9, '#8a7a68').line(2, 5, 5, 9, '#8a7a68').ell(2.6, 10, 3, 1.8, GOLD).r(10, 5, 1, 3, '#8a7a68').r(9, 8, 3, 4, '#6d6a7c').r(9, 8, 1, 4, '#a8a4b8'),
-    ladle: (b) => b.line(11, 0, 6, 8, WOODD).line(12, 0, 7, 8, WOOD).line(13, 0, 8, 8, WOODL).ell(5, 9.6, 4.8, 3.6, '#a8a4b8').ell(5, 8.6, 3.8, 1.8, '#f0c070').ell(4, 8.4, 1.4, 0.8, '#ffe2a8'),
-    laba_congee: (b) => { b.r(1, 4, 12, 3, '#b86a4a').r(2, 3, 10, 1, '#b86a4a'); for (const [x, y, c] of [[3, 4, '#f6e4c8'], [5, 3, RED], [8, 4, '#f6e4c8'], [10, 5, '#7a2c2c'], [6, 5, '#e8c070'], [11, 4, RED]]) b.r(x, y, 1, 1, c); return b.r(0, 6, 14, 2, '#4f8fc0').r(1, 8, 12, 2, '#3a6d98').r(3, 10, 8, 1, '#3a6d98').r(4, 11, 6, 1, '#2f4f78').r(1, 6, 12, 1, '#8fc4e8'); },
-    couplet: (b) => b.r(1, 0, 4, 14, RED).r(1, 0, 4, 1, '#ff8a6a').r(9, 0, 4, 14, RED).r(9, 0, 4, 1, '#ff8a6a').r(2, 2, 2, 2, GOLD).r(2, 6, 2, 1, GOLD).r(2, 8, 2, 2, GOLD).r(10, 2, 2, 1, GOLD).r(10, 5, 2, 2, GOLD).r(10, 9, 2, 2, GOLD),
-    starOn: (b) => b.r(6, 0, 2, 3, GOLD).r(5, 3, 4, 2, GOLD).r(0, 5, 14, 2, GOLD).r(2, 7, 10, 2, GOLD).r(3, 9, 8, 2, GOLD).r(2, 11, 4, 2, GOLD).r(8, 11, 4, 2, GOLD).r(6, 1, 1, 6, '#fff0a8').r(3, 5, 4, 1, '#fff0a8'),
-  };
-  for (const name of Object.keys(MORE)) I.define('day_' + name, MORE[name]);
   /** 食盒：两层漆盒，提梁上系着红绳。 */
   I.define('day_box', (b) => b.line(2, 4, 4, 1, WOODD).line(11, 4, 9, 1, WOODD).r(4, 0, 6, 1, WOODD).r(1, 4, 12, 9, '#a8322a').r(1, 4, 12, 1, '#e2604a').r(1, 8, 12, 1, '#7a2020').r(5, 5, 4, 2, GOLD).r(5, 10, 4, 2, GOLD).r(0, 13, 14, 1, WOODD));
   I.define('day_talk', (b) => b.r(6, 1, 3, 8, RED).r(6, 1, 1, 8, '#ff8a6a').r(6, 11, 3, 3, RED).r(6, 11, 1, 1, '#ff8a6a'));
