@@ -5,7 +5,7 @@ module.exports = ({ assert, forward, says, onScreen }) => {
   const calm = (p, more) => p.evaluate((o) => {
     const s = G.state;
     G.Home.leave();
-    s.day = 5; s.daily = G.newDaily(5); s.coins = 2000; s.draws = 99; s.flags.wished = true; s.flags.hopes = 1; s.tale.read = 1;
+    s.day = 5; s.daily = G.newDaily(5); s.coins = 2000; s.draws = 99; s.flags.wished = true; s.flags.hopes = 1; s.tale.read = 1; s.wear.seen = 1;
     G.Year.clear(s);
     Object.assign(s.buildings, o || {});
     G.Sim.init(s);
