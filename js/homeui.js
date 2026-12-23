@@ -32,7 +32,7 @@
   U.on = () => !!root;
   U.open = () => {
     const s = G.state;
-    if (root || !G.Home.inside || G.Home.asleep || G.Panels.isOpen() || G.Scenes.on() || G.Talk.on()) return;
+    if (root || !G.Home.inside || G.Home.asleep || G.Sim.resting || G.Panels.isOpen() || G.Scenes.on() || G.Talk.on()) return;
     s.flags.decor = true;                                        // 来过一回，大按钮就不再提了
     G.Home.up(); G.Actor.stop(G.player);
     G.player.intent = G.player.steer = null;
@@ -516,7 +516,7 @@
     if (words) { if (!G.Home.guest || root || (words.left -= dt) <= 0) hush(); else place(); }
     if ((tick -= dt) > 0 || !s) return;
     tick = 0.2;
-    enter.hidden = !inside || !!root || G.Home.asleep || G.Home.waking > 0 || !D.ready(s);
+    enter.hidden = !inside || !!root || G.Home.asleep || G.Home.waking > 0 || !!G.Sim.resting || !D.ready(s);      // 睡着、歇着的时候不提
     if (enter.hidden) return;
     const n = mine(s), dot = enter.querySelector('em');
     dot.hidden = !n;
