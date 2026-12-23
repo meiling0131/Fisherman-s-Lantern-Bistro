@@ -7,6 +7,7 @@
   const P = G.Panels, Z = G.Sea, M = G.SeaMap, L = G.SeaLore;
   const ico = (n, c) => G.Icons.img(n, c), esc = (v) => G.UI.esc(v), name = (it) => ({ coins: '金币', wood: '木头', stone: '石头' }[it] || P.itemName(it));
   const sum = (o) => Object.values(o).reduce((a, n) => a + n, 0);
+  const dear = (s) => (a, b) => G.menuPrice(s, b, true) - G.menuPrice(s, a, true);      // 贵的在前。和 sea.js 一样按原价比，不管本村吃腻了什么
 
   // ---------- 算给人看的 ----------
 
@@ -20,10 +21,10 @@
     return { far: Math.round(far), secs: Math.max(1, Math.round(far / Z.SPEED[lv] / (1 + w.k * along * (along < 0 && lv >= Z.SAIL ? 0.4 : 1)))), wind: along > 0.5 ? 1 : along < -0.5 ? -1 : 0 };
   };
   /** 出餐台上能装船的，贵的在前。 */
-  V.stock = (s) => Object.keys(s.dishes).filter((id) => s.dishes[id] > 0).sort((a, b) => G.menuPrice(s, b) - G.menuPrice(s, a));
+  V.stock = (s) => Object.keys(s.dishes).filter((id) => s.dishes[id] > 0).sort(dear(s));
   /** 船上装了这些，单子上每一样够不够：[{ id, story, parts: [{ kind, n 还要几份, on 船上有几份 }] }]。挑菜的顺序和送菜时一样。 */
   V.check = (s, load) => {
-    const left = Object.assign({}, load), ids = Object.keys(left).sort((a, b) => G.menuPrice(s, b) - G.menuPrice(s, a));
+    const left = Object.assign({}, load), ids = Object.keys(left).sort(dear(s));
     return Z.orders(s).map((o) => ({ id: o.id, story: o.story, parts: o.parts.map((p) => {
       const n = p.n - p.got;
       let on = 0;
@@ -34,7 +35,7 @@
   /** 差一道这样的菜，做哪道好：料缺得少的先挑，一样齐的挑贵的；一道也不会是空串。 */
   V.suggest = (s, kind) => {
     const lack = (id) => { const q = G.RECIPES[id].needs; return Object.keys(q).filter((it) => (s.inv[it] || 0) < q[it]).length; };
-    return Object.keys(G.RECIPES).filter((id) => G.Cooking.unlocked(s, id) && Z.KINDS[kind](id)).sort((a, b) => lack(a) - lack(b) || G.menuPrice(s, b) - G.menuPrice(s, a))[0] || '';
+    return Object.keys(G.RECIPES).filter((id) => G.Cooking.unlocked(s, id) && Z.KINDS[kind](id)).sort((a, b) => lack(a) - lack(b) || dear(s)(a, b))[0] || '';
   };
   /** 要装的比出餐台上的多，或者船舱装不下，就减到装得下。 */
   V.trim = (s, load) => {

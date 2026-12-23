@@ -54,6 +54,15 @@ test('装的菜够不够：一份菜只算给一家，单子上的那盏先挑',
   assert.deepEqual(V.check(s, {}).map((o) => o.parts.map((p) => p.on)), orders.map((o) => o.parts.map(() => 0)));
 });
 
+test('本村吃腻了什么，跟海上不相干：面板挑菜和送菜一个顺序', () => {
+  const s = evening(1, 5);
+  for (const id of ['spicy_crab', 'spicy_bass', 'spicy_shrimp']) s.dishes[id] = 2;
+  const before = V.stock(s);
+  s.daily.sold[before[0]] = 60;                                  // 最贵的那道，今天在店里卖了六十份
+  assert.ok(G.menuPrice(s, before[0]) < G.menuPrice(s, before[0], true) * 0.7, '店里该便宜不少了');
+  assert.deepEqual(V.stock(s), before);
+});
+
 test('照单装出来的，按同一套算法数过去正好都够', () => {
   const s = evening(5, 5);
   for (const id of ['spicy_crab', 'sweet_carp', 'big_soup', 'steamed_bass', 'grilled_fish']) s.dishes[id] = 12;
