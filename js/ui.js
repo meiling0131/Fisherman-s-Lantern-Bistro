@@ -353,8 +353,8 @@
     });
     set('building', s.sites.length, (v) => { el.buildDot.textContent = v ? '…' : ''; });
     set('stage', G.Bazaar.show(s), (v, first) => { if (v && !first) U.toast(`戏台开锣了，今晚唱《${G.PLAYS[v].name}》`, 'good'); });
-    // 有人闲着：居民按钮上标出人数
-    set('idle', s.residents.reduce((k, r) => k + (r.job ? 0 : 1), 0), (v) => { el.peopleDot.textContent = v > 0 ? v : ''; });
+    // 有人闲着、又有岗位请得到人：居民按钮上标出人数
+    set('idle', G.Residents.openings(s).length ? s.residents.reduce((k, r) => k + (r.job ? 0 : 1), 0) : 0, (v) => { el.peopleDot.textContent = v > 0 ? v : ''; });
 
     const q = G.Quests.now(s);
     const p = G.player;
@@ -680,6 +680,11 @@
       U.refresh();
     });
     G.bus.on('customer:ordered', sync);
+    G.bus.on('day:start', () => {                             // 今天新放开的，早上说一声；眼下还缺别的、用不上的不提
+      const s = G.state, cash = ['coins', 'wood', 'stone', 'busy'], open = G.Residents.openings(s);
+      const list = G.Gate.today(s).filter(({ key }) => (G.JOBS[key] ? s.residents.length && open.includes(key) : G.BUILDINGS[key] && G.Building.canUpgrade(s, key).reasons.every((r) => cash.includes(r.code))));
+      if (list.length) U.toast(`今天起能${list.map((q) => q.text).join('、')}`, 'good');
+    });
     G.bus.on('quest:done', (e) => { U.toast(`任务做好了，赏 ${e.reward} 金币`, 'good'); U.refresh(); });
     G.bus.on('build:done', (e) => {
       const gives = G.buildingDef(e.id).gives;

@@ -401,11 +401,16 @@
     if (!ids.length) return '';
     return `<div class="sec">今天的东西从哪来</div><div class="from">${ids.map((k) => `<span>${ico(FROM[k][0], 's')}${FROM[k][1]}</span><div class="bar"><i style="width:${Math.max(4, Math.round((100 * log[k]) / log[ids[0]]))}%"></i></div><b>${log[k]}</b>`).join('')}</div>`;
   }
+  /** 鱼篓怎么还能更大：头一座没到顶的仓库。 */
+  function roomier(s) {
+    const id = G.STORE_IDS.find((q) => s.buildings[q] < G.BUILDINGS[q].max), name = id && G.buildingName(id);
+    return id ? `，${s.buildings[id] ? `${name}升级` : `盖${name}`}能装更多` : '';
+  }
   const BAG_TABS = {
     bag: ['背包', (s) => {
       const fish = Object.keys(G.ITEMS).filter((id) => G.ITEMS[id].kind === 'fish' && (s.inv[id] || 0) > 0);
       const tool = G.tool(s);
-      let h = `<div class="sec">鱼篓 <small>${G.fishCount(s)}/${G.fishCap(s)}${s.buildings.storage < G.BUILDINGS.storage.max ? `，${s.buildings.storage ? '仓库升级' : '建仓库'}能装更多` : ''}</small></div>`;
+      let h = `<div class="sec">鱼篓 <small>${G.fishCount(s)}/${G.fishCap(s)}${roomier(s)}</small></div>`;
       h += fish.length ? `<div class="grid">${fish.map((id) => cell(id, s.inv[id])).join('')}</div>` : '<div class="note">空空的。走到水边，点圈里的鱼就能抓。</div>';
       h += sources(s);
       h += '<div class="sec">配菜 <small>货郎那里买，菜园长蔬菜，时令料在村里捡</small></div><div class="grid">';
@@ -868,8 +873,8 @@
     return `<div class="wallet"><span>${ico('coin')}${s.coins}</span><span>${ico('wood')}${s.wood}</span><span>${ico('stone')}${s.stone}</span></div>`;
   };
 
-  // 建造面板分三页；民居在「村子」那页
-  const BUILD_TABS = { inn: ['小馆', ['restaurant', 'inn', 'stove', 'storage']], gear: ['渔具和机器', ['workshop', 'traps', 'wheel', 'net', 'lumber', 'quarry', 'line']], town: ['村子', ['bazaar', 'road', 'garden', 'pier'].concat(G.HOUSE_IDS)] };
+  // 建造面板分三页；工棚、民居在「村子」那页
+  const BUILD_TABS = { inn: ['小馆', ['restaurant', 'inn', 'stove'].concat(G.STORE_IDS)], gear: ['渔具和机器', ['workshop', 'traps', 'wheel', 'net', 'lumber', 'quarry', 'line']], town: ['村子', ['yard', 'bazaar', 'road', 'garden', 'pier'].concat(G.HOUSE_IDS)] };
   const tabOf = (id) => Object.keys(BUILD_TABS).find((k) => BUILD_TABS[k][1].includes(id));
 
   /** 自己会动的机器：箱里有什么、让它捞什么。运输线：货郎专线开不开。 */
@@ -877,6 +882,7 @@
     const A = G.Auto, lv = s.buildings[id];
     if (!lv) return '';
     if (id === 'inn') return `<div class="gearline"><span>住着 ${s.inn.rooms.filter((r) => r.st === 'in').length} 位，今天进账 ${s.daily.inn}</span><button class="act alt" data-a="inn">看客房</button></div>`;
+    if (id === 'yard') return `<div class="gearline"><span>在岗的工匠 ${G.Residents.count(s, 'builder')}/${G.Residents.max(s, 'builder')}</span>${G.Residents.openings(s).includes('builder') ? '<button class="act alt" data-a="people">去雇工匠</button>' : ''}</div>`;
     if (id === 'line') return lv >= 4 ? `<div class="gearline"><span>货郎专线</span>${seg('buy', [[1, '自动补货'], [0, '停']], s.auto.buy ? 1 : 0)}</div>` : '';
     if (!A.IDS.includes(id)) return '';
     const box = A.box(s, id), pool = A.pool(s, id);
@@ -907,6 +913,7 @@
       for (const r of can.reasons) {
         if (['restaurant', 'houses', 'served', 'need'].includes(r.code)) info += `<div class="desc warn">${esc(r.text)}</div>`;
         if (r.code === 'story') info += `<div class="desc wait">${ico('chat', 's')}<span>${G.UI.phrases(r.text)}</span></div>`;
+        if (r.code === 'gate') info += `<div class="desc wait gate">${ico('clock', 's')}<span><b>第 ${G.Gate.day(id, lv + 1)} 天起</b> ${G.UI.phrases(r.text)}</span></div>`;
       }
       act = `<button class="act${lv > 0 && !focus ? '' : ' go'}" data-a="build" data-id="${id}" ${can.ok ? '' : 'disabled'}>${more ? '添一只' : lv > 0 ? '升级' : '建造'}</button>`;
     }
@@ -917,6 +924,14 @@
       <div class="acts">${act}</div></div>`;
   }
 
+  /** 工匠都忙着：说清怎么能再多盖一处，能去办的给个按钮。 */
+  function crewNote(s) {
+    const B = G.Building;
+    if (s.sites.length < B.crews(s)) return '';
+    const hire = G.Residents.openings(s).includes('builder') && s.residents.length, yard = !B.site(s, 'yard') && s.buildings.yard < 2 && !hire && s.buildings.restaurant >= G.BUILDINGS.yard.reqRestaurant;
+    return `<div class="crewnote">${ico('hammer')}<span>${G.UI.phrases(`工匠都忙着。${B.crewTip(s)}`)}</span>${hire ? '<button class="act alt" data-a="people">去雇工匠</button>' : yard ? '<button class="act alt" data-a="yard">看看工棚</button>' : ''}</div>`;
+  }
+
   P.define('build', {
     title: '建造',
     sub: () => { const s = G.state, n = G.Building.crews(s); return s.sites.length ? `${s.sites.map((c) => G.buildingName(c.id)).join('、')}施工中` : n > 1 ? `能同时盖 ${n} 处` : '一次只能盖一处'; },
@@ -924,22 +939,25 @@
       const s = G.state;
       const focus = arg && arg.id && G.BUILDING_IDS.includes(arg.id) ? arg.id : null;
       const sites = s.sites.map((c) => c.id);
-      const firstEmpty = G.HOUSE_IDS.find((id) => !s.buildings[id]);
+      const empty = (ids) => ids.find((id) => !s.buildings[id] && !sites.includes(id)), lots = [empty(G.HOUSE_IDS), empty(G.STORE_IDS)];
       cur.tab = cur.tab || tabOf(focus || sites[0] || G.Sim.upgrade() || 'restaurant');
-      // 正盖着的几处总在最上面；没盖的民居只列一间，免得列表太长
+      // 正盖着的几处总在最上面；没盖的民居、仓库各只列一处，免得列表太长
       const top = [...sites, tabOf(focus) === cur.tab && focus].filter((id, i, a) => id && a.indexOf(id) === i);
-      const ids = BUILD_TABS[cur.tab][1].filter((id) => !top.includes(id) && (!G.HOUSE_IDS.includes(id) || s.buildings[id] > 0 || id === firstEmpty));
+      const ids = BUILD_TABS[cur.tab][1].filter((id) => !top.includes(id) && (!(G.HOUSE_IDS.includes(id) || G.STORE_IDS.includes(id)) || s.buildings[id] > 0 || lots.includes(id)));
       const tabs = Object.keys(BUILD_TABS).map((k) => {
         const hot = BUILD_TABS[k][1].some((id) => G.Building.canUpgrade(s, id).ok);
         return `<button data-a="tab" data-id="${k}" class="${k === cur.tab ? 'selected' : ''}">${BUILD_TABS[k][0]}${hot ? '<i class="hot"></i>' : ''}</button>`;
       }).join('');
-      return `<div class="filters top-tabs">${tabs}</div>${wallet()}${top.concat(ids).map((id) => buildRow(id, id === focus)).join('')}`;
+      const row = (id) => buildRow(id, id === focus);
+      return `<div class="filters top-tabs">${tabs}</div>${wallet()}${sites.map(row).join('')}${crewNote(s)}${top.filter((id) => !sites.includes(id)).concat(ids).map(row).join('')}`;
     },
     on: (a, d) => {
       const s = G.state;
       if (a === 'tab') { cur.tab = d.id; cur.body.scrollTop = 0; P.redraw(); return; }
       if (a === 'pool') { G.Auto.toggle(s, d.id); P.redraw(); return; }
       if (a === 'inn') { P.open('inn'); return; }
+      if (a === 'people') { P.open('people'); return; }
+      if (a === 'yard') { P.open('build', { id: 'yard' }); return; }
       if (a === 'buy') { s.auto.buy = d.v === '1'; P.redraw(); return; }
       if (a === 'rush') { if (G.Building.rush(s, d.id)) P.close(); else P.redraw(); G.UI.refresh(); return; }
       if (a !== 'build') return;
@@ -1053,16 +1071,16 @@
     return h ? `<div class="did"><i>今天</i>${h}</div>` : r.job ? '<div class="did none"><i>今天</i><span>还没忙出成果</span></div>' : '';
   }
   /** 手艺好了有什么用，按岗位说。 */
-  const SKILL = { fisher: '抓鱼快两成半', laborer: '干活快两成半', chef: '灶上熟得快一成', waiter: '走路快一成，老师傅一趟端两盘', page: '走路快一成' };
+  const SKILL = { fisher: '抓鱼快两成半', laborer: '干活快两成半', chef: '灶上熟得快一成', waiter: '走路快一成，老师傅一趟端两盘', page: '走路快一成', builder: '几处工地的工期都短半成' };
 
   function personRow(r, focus) {
     const s = G.state, Rs = G.Residents, cost = Rs.trainCost(r);
     const job = r.job ? G.JOBS[r.job] : null;
     let jobs = `<button class="job${r.job ? '' : ' on'}" data-a="job" data-id="${r.id}" data-job="">歇着</button>`;
     for (const id of jobList(s)) {
-      const def = G.JOBS[id];
-      const full = r.job !== id && def.max && Rs.count(s, id) >= def.max;
-      jobs += `<button class="job${r.job === id ? ' on' : ''}" data-a="job" data-id="${r.id}" data-job="${id}" ${full ? 'disabled' : ''}>${esc(def.name)}<small>${full ? '满了' : ico('coin', 's') + def.wage}</small></button>`;
+      const def = G.JOBS[id], n = Rs.count(s, id);
+      const no = r.job === id ? '' : n >= Rs.max(s, id) ? '满了' : G.Gate.why(s, id, n + 1) && `第 ${G.Gate.day(id, n + 1)} 天`;
+      jobs += `<button class="job${r.job === id ? ' on' : ''}" data-a="job" data-id="${r.id}" data-job="${id}" ${no ? 'disabled' : ''}>${esc(def.name)}<small>${no || ico('coin', 's') + def.wage}</small></button>`;
     }
     return `<div class="person${focus ? ' focus' : ''}">
       <div class="who">
@@ -1094,11 +1112,13 @@
       let h = '';
       const bill = G.Residents.wageBill(s);
       if (bill > s.coins) h += `<div class="note warn">现在的金币不够发今天的工资（${bill}）。睡觉时发不出工资的人，明天就不来上班了。</div>`;
+      if (!G.Residents.openings(s).length && !s.residents.some((r) => r.job)) h += `<div class="note">${G.UI.phrases(G.Gate.why(s, 'waiter', 1))}。</div>`;
       h += list.map((r) => personRow(r, r === focus)).join('');
       h += `<div class="sec">练手艺 <small>${G.SKILLS.slice(1).map((q) => q.name).join('、')}，一级比一级强</small></div>`;
       h += '<div class="legend">' + jobList(s).map((id) => `<b>${esc(G.JOBS[id].name)}</b><span>每级${SKILL[id]}</span>`).join('') + '</div>';
       h += '<div class="sec">岗位 <small>工资每天睡觉时发</small></div>';
-      h += '<div class="legend">' + jobList(s).map((id) => `<b>${esc(G.JOBS[id].name)}</b><span>${esc(G.JOBS[id].desc)}</span>`).join('') + '</div>';
+      const wait = (id) => { const n = G.Residents.count(s, id), why = n < G.Residents.max(s, id) && G.Gate.why(s, id, n + 1); return why ? `<em class="gate">${ico('clock', 's')}<span>${G.UI.phrases(why)}</span></em>` : ''; };
+      h += '<div class="legend">' + jobList(s).map((id) => `<b>${esc(G.JOBS[id].name)}</b><span>${esc(G.JOBS[id].desc)}${wait(id)}</span>`).join('') + '</div>';
       h += '<div class="note">没上班的居民会在饭点来小馆吃饭。民居每升一级，多搬来一位。</div>';
       return h;
     },
@@ -1118,7 +1138,7 @@
       if (!r) return;
       const job = d.job || null;
       if (r.job === job) return;
-      if (!G.Residents.assign(s, r.id, job)) { G.UI.toast('这个岗位满了', 'warn'); P.redraw(); return; }
+      if (!G.Residents.assign(s, r.id, job)) { G.UI.toast(G.Gate.why(s, job, G.Residents.count(s, job) + 1) || '这个岗位满了', 'warn'); P.redraw(); return; }
       G.UI.toast(job ? `${r.name}去当${G.JOBS[job].name}了` : `${r.name}歇着了`, job ? 'good' : '');
       P.redraw();
       G.UI.refresh();

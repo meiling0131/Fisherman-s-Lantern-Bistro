@@ -29,6 +29,7 @@
   B.crewTip = (s) => {
     const yard = B.level(s, 'yard');
     if (G.Residents.count(s, 'builder') < G.BUILDINGS.yard.crew[yard]) return '再雇一位工匠，就能多盖一处';
+    if (B.site(s, 'yard') && yard < 2) return yard ? '工棚升好以后，能再雇一位' : '工棚盖好以后雇一位工匠，就能同时盖两处';
     if (!yard) return s.buildings.restaurant < G.BUILDINGS.yard.reqRestaurant ? '小馆 2 级能盖工棚，雇了工匠就能同时盖两处' : '盖座工棚、雇一位工匠，就能同时盖两处';
     return yard < 2 ? '工棚升到 2 级，能再雇一位' : '三处一起盖，已经到顶了';
   };

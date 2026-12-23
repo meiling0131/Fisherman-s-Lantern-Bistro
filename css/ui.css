@@ -1140,6 +1140,12 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 /* 二包：节气食单、抽签 */
 
 /* 三包：工地、仓库、放开的日子 */
+.crewnote { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 6px 8px; border: 2px dashed var(--wood); border-radius: 8px; background: #fff3d6; font-size: 14px; line-height: 1.35; }
+.crewnote span { flex: 1; min-width: 0; }
+.crewnote .act { flex: none; }
+.row .desc.gate, .legend .gate { color: #3f7f8c; }
+.row .desc.gate b { font-family: var(--font-display); font-weight: normal; margin-right: 4px; }
+.legend .gate { display: flex; align-items: center; gap: 4px; font-style: normal; }
 
 /* 四包：小屋的布置 */
 
