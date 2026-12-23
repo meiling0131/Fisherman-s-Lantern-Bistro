@@ -64,7 +64,7 @@
     taught: {},           // 教会了厨师的菜，见 craft.js
     gate: { free: 0 },    // 自动的东西按日子放开；free 是早先的存档，一律不拦，见 gates.js
     home: { own: {}, put: [], wall: '', floor: '' },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y }、墙纸、地板，见 decor.js
-    wear: { own: {}, hat: '' },      // 头饰：有哪几样、戴着哪一样（衣裳在 bazaar 里），见 wear.js
+    wear: { own: {}, hat: '', seen: 0 },      // 头饰：有哪几样、戴着哪一样（衣裳在 bazaar 里）；seen 开过衣橱没有，见 wear.js
     days: { seen: {}, pick: {}, bag: [] },      // 新鲜事：哪件 -> 1 做成了 | 2 没赶上，选过的话，委托的洗牌袋，见 days.js
     lastCard: '',         // 昨天选的签，今天不再摆
     daily: G.newDaily(1),

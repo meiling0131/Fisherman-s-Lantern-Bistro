@@ -430,7 +430,7 @@
     { id: 'taste', icon: 'spice', text: '改良出一道三星的菜', hint: '在灶台翻到“改良”，给菜加一到三样料。五样味道越接近那边的口味，星越多。', goal: 3, reward: 1000, when: been, cur: (s) => Math.max(0, ...G.Town.IDS.map((t) => Math.max(0, ...Object.values(s.flavor[t]).map((q) => q.star)))) },
     { id: 'goldfish', icon: 'goldfish', text: '捞到 3 种金鱼', hint: '大集 2 级有捞金鱼的木盆。对准了再按，纸泡久了会破。每养一种，店里客人多一点。', goal: 3, reward: 500, when: at('bazaar', 2), cur: (s) => G.Bazaar.kinds(s) },
     { id: 'crab', icon: 'crab', text: '赛螃蟹跑个第一', hint: '大集升到 3 级，沙滩上画了跑道。点哪条道就往哪条道跑，躲石头，吃小虾。', goal: 8, reward: 600, when: at('bazaar', 2), cur: (s) => s.bazaar.best.crab || 0 },
-    { id: 'suit', icon: 'dress', text: '去布庄裁一身新衣裳', hint: '大集升到 3 级，布庄就开张。裁好了当场换上，随时能换回来。', goal: 1, reward: 500, when: at('bazaar', 2), cur: (s) => count(s.bazaar.clothes) },
+    { id: 'suit', icon: 'dress', text: '去布庄裁一身新衣裳', hint: '大集升到 3 级，布庄就开张。裁好了当场换上，随时能换回来。', goal: 1, reward: 500, when: at('bazaar', 2), cur: (s) => G.Wear.count(s, 'mart') },
     { id: 'decor', icon: 'token', text: '给大堂换来 3 件摆设', hint: '玩出来的彩头，拿到彩头铺换。摆上就一直管用：客人多来、多等、多给小费。', goal: 3, reward: 800, when: at('bazaar', 2), cur: (s) => count(s.bazaar.decor) - (s.bazaar.decor.tank ? 1 : 0) },
     { id: 'goose', icon: 'ring', text: '套中一只大白鹅', hint: '它在席子上踱来踱去，看准它往哪边走，套它前头一点。', goal: 1, reward: 800, when: at('bazaar', 2), cur: (s) => s.bazaar.best.goose || 0 },
     { id: 'opera', icon: 'mask', text: '看过 3 出戏', hint: '大集升到 4 级搭起戏台，赶集和过节的晚上 6 点开锣。看完当晚小费多三成。', goal: 3, reward: 1500, when: at('bazaar', 3), now: (s) => s.buildings.bazaar < 4 || !!G.Bazaar.billed(s), cur: (s) => count(s.bazaar.shows) },

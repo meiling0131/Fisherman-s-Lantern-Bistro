@@ -130,7 +130,7 @@
     if (c.fresh) tip += Math.ceil(recipe.price * (G.has(s, 'fresh') ? 0.3 : 0.1));
     if (c.guest && c.guest.likes(recipe)) tip += 5;
     if (G.has(s, 'night') && s.clock >= 18) tip *= 2;
-    tip = Math.round(tip * G.Year.tip(s) * G.Fest.tip(s) * G.Bazaar.tip(s));      // 摆设、看戏多的是几成，收钱只收整的
+    tip = Math.round(tip * G.Year.tip(s) * G.Fest.tip(s) * G.Bazaar.tip(s) * G.Wear.tip(s));      // 摆设、看戏、穿得应景多的是几成，收钱只收整的
     const extra = c.town ? G.Flavor.extra(s, c.town, c.order, p.price) : 0;
     return { price: Math.round(p.price * k) * (G.Glow.active() ? 2 : 1), tip: tip + extra, extra };
   }

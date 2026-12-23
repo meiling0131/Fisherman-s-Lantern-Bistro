@@ -256,17 +256,17 @@
 
   // ---------- 布庄 ----------
 
-  // look 盖在平常那身上，见 art/sprites.js 的 S.her；need：sand、snow 要先去过那个镇，home 要等他回来
+  // look 盖在平常那身上，见 art/sprites.js 的 S.her；need：sand、snow 要先去过那个镇，home 要等他回来；tags 哪些日子应景，见 wear.js（阿锦裁的、人家送的也写在那儿）
   G.CLOTHES = {
-    indigo: { name: '蓝印花布', coins: 800, desc: '耐洗，沾了鱼腥也不怕', look: { shirtColor: '#5f8fd0', pantsColor: '#35508c', hatColor: '#dfe8f6' } },
-    bamboo: { name: '竹青短打', coins: 1500, desc: '袖口扎紧，跑堂利索', look: { shirtColor: '#8fbf6a', pantsColor: '#4f7a4a', cut: '', hatColor: '#d8c27a' } },
-    peach: { name: '桃花襦裙', coins: 3000, desc: '裙摆像开春的河岸', look: { shirtColor: '#ffd6dc', pantsColor: '#e07f95', hatColor: '#f28aa0' } },
-    fisher: { name: '渔娘斗笠', coins: 4500, desc: '日头再大也晒不着', look: { shirtColor: '#e8dcb8', pantsColor: '#5b8a9c', hat: 'straw', hatColor: '#d9a45a' } },
-    chef: { name: '掌勺白褂', coins: 7000, desc: '一戴上帽子，火都听话', look: { shirtColor: '#fdf8ec', pantsColor: '#c94f48', cut: '', hat: 'chef' } },
-    scholar: { name: '书生长衫', coins: 9000, desc: '照着他那身裁的', look: { shirtColor: '#6f9fc4', pantsColor: '#5b88ae', cut: 'robe', apron: false, hat: 'scholar', hatColor: '#4a4258' } },
-    desert: { name: '大漠纱衣', coins: 14000, need: 'sand', desc: '月牙镇的织娘缝的，沙子进不去', look: { shirtColor: '#f0b04a', pantsColor: '#b8493c', apron: false, hat: 'veil', hatColor: '#e8604c' } },
-    fur: { name: '雪岭皮袄', coins: 14000, need: 'snow', desc: '云顶镇的皮子，三九天也暖和', look: { shirtColor: '#d8c3a5', pantsColor: '#7a4e36', apron: false, hat: 'fur', hatColor: '#f4efe6' } },
-    bride: { name: '红嫁衣', coins: 30000, need: 'home', desc: '等他回来，就能穿了', look: { shirtColor: '#d8322c', pantsColor: '#a81f22', apron: false, hatColor: '#ffcf4d' } },
+    indigo: { name: '蓝印花布', from: 'mart', tags: ['spring'], coins: 800, desc: '耐洗，沾了鱼腥也不怕', look: { shirtColor: '#4f7fc4', pantsColor: '#35508c', hatColor: '#dfe8f6', apron: false, trim: '#eaf1fb', print: { kind: 'flower', ink: '#eaf1fb', on: 'all' } } },
+    bamboo: { name: '竹青短打', from: 'mart', tags: ['summer'], coins: 1500, desc: '袖口扎紧，跑堂利索', look: { shirtColor: '#8fbf6a', pantsColor: '#4f7a4a', cut: '', hatColor: '#d8c27a', sash: '#d8c27a', trim: '#4f7a4a' } },
+    peach: { name: '桃花襦裙', from: 'mart', tags: ['spring'], coins: 3000, desc: '裙摆像开春的河岸', look: { shirtColor: '#ffd6dc', pantsColor: '#e07f95', hatColor: '#f28aa0', apron: false, cut: 'gown', sash: '#fff3f2', print: { kind: 'petal', ink: '#ffe9ec', on: 'skirt' } } },
+    fisher: { name: '渔娘斗笠', from: 'mart', tags: ['sea', 'summer'], coins: 4500, desc: '日头再大也晒不着', look: { shirtColor: '#e8dcb8', pantsColor: '#5b8a9c', hat: 'straw', hatColor: '#d9a45a', apron: false, sash: '#c8553d', trim: '#5b8a9c' } },
+    chef: { name: '掌勺白褂', from: 'mart', tags: ['feast'], coins: 7000, desc: '一戴上帽子，火都听话', look: { shirtColor: '#fdf8ec', pantsColor: '#c94f48', cut: '', hat: 'chef' } },
+    scholar: { name: '书生长衫', from: 'mart', tags: ['exam'], coins: 9000, desc: '照着他那身裁的', look: { shirtColor: '#6f9fc4', pantsColor: '#5b88ae', cut: 'robe', apron: false, hat: 'scholar', hatColor: '#4a4258' } },
+    desert: { name: '大漠纱衣', from: 'mart', tags: ['summer'], coins: 14000, need: 'sand', desc: '月牙镇的织娘缝的，沙子进不去', look: { shirtColor: '#f0b04a', pantsColor: '#b8493c', apron: false, hat: 'veil', hatColor: '#e8604c', trim: '#ffe08a', sash: '#4aa3a0' } },
+    fur: { name: '雪岭皮袄', from: 'mart', tags: ['winter', 'snow'], coins: 14000, need: 'snow', desc: '云顶镇的皮子，三九天也暖和', look: { shirtColor: '#b98a5f', pantsColor: '#7a4e36', apron: false, cut: 'coat', fur: '#f4efe6', hat: 'fur', hatColor: '#f4efe6' } },
+    bride: { name: '红嫁衣', from: 'mart', tags: ['joy'], coins: 30000, need: 'home', desc: '等他回来，就能穿了', look: { shirtColor: '#d8322c', pantsColor: '#b82226', apron: false, hatColor: '#ffcf4d', cut: 'fairy', trim: '#ffcf4d', sash: '#ffcf4d', print: { kind: 'hem', ink: '#ffcf4d', on: 'skirt' } } },
   };
   const FAR = { sand: '先去一趟月牙镇', snow: '先去一趟云顶镇', home: '等他回来再裁' };
   /** 这身现在为什么裁不了；裁得了是空串。 */
@@ -278,7 +278,7 @@
   Z.dress = (s, id) => {
     const c = G.CLOTHES[id];
     if (s.bazaar.clothes[id]) return 'have';
-    if (Z.whyNot(s, id)) return 'lock';
+    if (c.from !== 'mart' || Z.whyNot(s, id)) return 'lock';
     if (s.coins < c.coins) return 'poor';
     s.coins -= c.coins;
     s.bazaar.clothes[id] = 1;
