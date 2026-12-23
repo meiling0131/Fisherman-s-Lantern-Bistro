@@ -7,7 +7,7 @@ const { G, fresh, record } = require('./helpers');
 const FRAME = 1 / 60, HOUR = G.SEC_PER_HOUR;
 const S = () => G.Sim;
 
-/** 第 day 天 clock 点，人在店门口，料够一轮，馋猫今天来过了。 */
+/** 第 day 天 clock 点，人在店门口，料够一轮；馋猫和两趟鱼汛今天都来过了，不来打岔。 */
 function start(clock, more) {
   const o = Object.assign({ day: 3, inv: { crucian: 20 }, seed: 1 }, more);
   const s = fresh(o.seed);
@@ -16,7 +16,7 @@ function start(clock, more) {
   s.clock = clock;
   s.stats.served = 1;
   s.trap.hauls = 1;
-  s.daily.fired.cat = 1;
+  Object.assign(s.daily.fired, { cat: 1, am: 1, pm: 1 });
   Object.assign(s.buildings, o.b);
   Object.assign(s.inv, o.inv);
   if (o.set) o.set(s);
@@ -201,7 +201,7 @@ test('弹出面板就不歇了；关了面板也不接着睡', () => {
 });
 
 test('料不够一桌一份：开门前一个钟头就叫起来备料；再歇就歇到底', () => {
-  const s = start(7, { inv: { crucian: 0, shrimp: 0 }, set: (q) => { q.trap.fish = {}; q.pot.line = 0; q.daily.fired.am = 1; } });
+  const s = start(7, { inv: { crucian: 0, shrimp: 0 }, set: (q) => { q.trap.fish = {}; q.pot.line = 0; } });
   const log = record('rest:end');
   S().rest();
   doze();
@@ -214,25 +214,28 @@ test('料不够一桌一份：开门前一个钟头就叫起来备料；再歇�
   assert.ok(s.clock > 10.8);
 });
 
-test('馋猫来了、鱼汛来了而料又不够、没雇渔夫：叫起来；料够的、有渔夫的接着歇', () => {
+test('馋猫来了叫起来；鱼汛来了，鱼篓还装得下、又没雇渔夫的叫起来，再歇就不叫了', () => {
   let s = start(14.6, { set: (q) => { q.dishes.grilled_fish = 3; q.daily.fired.cat = 0; } });
   let log = record('rest:end', 'cat:steal');
   S().rest();
   doze();
   assert.deepEqual([log[0].evt, log[0].p.why], ['rest:end', 'cat'], '还没下手');
 
-  const woke = (inv, ...jobs) => {
-    s = start(14.2, { inv, set: (q) => { q.trap.fish = {}; q.pot.line = 0; } });
+  const woke = (n, ...jobs) => {
+    s = start(14.2, { inv: { crucian: n }, set: (q) => { q.trap.fish = {}; q.pot.line = 0; q.daily.fired.pm = 0; } });
     if (jobs.length) staff(s, ...jobs);
     log = record('rest:end');
     S().rest();
     doze();
     return log[0].p.why;
   };
-  assert.equal(woke({ crucian: 0 }), 'run');
+  assert.equal(woke(10), 'run', '料够这一市，也别白白错过');
   assert.ok(G.Events.run);
-  assert.equal(woke({ crucian: 20 }), 'open');
-  assert.notEqual(woke({ crucian: 0 }, 'fisher'), 'run');
+  S().rest();
+  doze();
+  assert.equal(log[1].p.why, 'open');
+  assert.equal(woke(G.fishCap(s) - 3), 'open', '鱼篓快满了');
+  assert.equal(woke(10, 'fisher'), 'open', '有渔夫去抓');
 });
 
 // ---------- 什么时候歇不了 ----------

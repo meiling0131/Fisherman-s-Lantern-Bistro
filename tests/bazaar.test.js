@@ -619,3 +619,9 @@ test('存档：老存档补得上新字段；存了再读一样不少', () => {
   assert.equal(up.buildings.bazaar, 0);
   assert.ok(G.isBlank(fresh()));
 });
+
+test('戏台唱到收了晚市以后：自己守店的，忙完了也赶得上', () => {
+  const [from, to] = G.Bazaar.STAGE, dinner = G.Hours.MEALS[1];
+  assert.ok(from >= dinner.from && from < dinner.to, '晚市里也能去看，看完小费多');
+  assert.ok(to >= dinner.to + 1, `唱到 ${to} 点`);
+});

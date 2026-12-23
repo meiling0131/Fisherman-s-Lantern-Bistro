@@ -121,6 +121,14 @@
   /** 今天这个钟点，每个游戏小时来几位（口碑、菜色、过节那些另外乘）。 */
   C.rate = (s, clock) => C.base(G.Year.season(s), clock) * C.of(s).k[half(clock)];
 
+  let plain = 0;
+  /** 那天一整天来多少人，是寻常秋日的几倍：由头、季节、过节、鱼宴、早开晚收都算上。 */
+  C.size = (s, day) => {
+    const sum = (list) => list.reduce((a, b) => a + b.n, 0);
+    if (!plain) for (const { from, to } of G.Hours.MEALS) for (let t = from; t < to; t += 0.5) plain += C.base('autumn', t + 0.25);
+    return sum(C.flow(s, day)) / plain;
+  };
+
   // ---------- 给界面看的 ----------
 
   const LOVE = { spice: '辣的', rice: '带饭的', veg: '带青菜的', soup: '热汤', cheap: '实惠的' };

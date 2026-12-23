@@ -1018,6 +1018,7 @@
   const NAP = {
     early: 0.1,                      // 停在开门前多久（游戏小时）
     prep: 1,                         // 料不够一桌一份的，开门前这么久叫起来
+    room: 8,                         // 鱼篓还装得下这么多条，鱼汛来了才叫
     speed: { open: 66, wait: 36 },   // 歇着的时候，一秒当几秒过
     step: 1 / 15,                    // 世界一步跑多久（秒）
   };
@@ -1071,12 +1072,12 @@
     G.bus.emit('rest:end', { why: why || '', say: say || '', got });
     return 'wake';
   };
-  /** 有事该起来了：返回为什么，没事是空串。鱼汛只在料不够、又没雇渔夫的时候叫。 */
+  /** 有事该起来了：返回为什么，没事是空串。鱼汛在鱼篓还装得下几条、又没雇渔夫的时候叫。 */
   function rouse(s, r) {
     if (G.Tale.night) return 'boat';
     if (G.Events.catWild()) return 'cat';
     if (r.kind !== 'open') return '';
-    if (G.Events.run && !r.run) { r.run = true; if (few(s) && !G.Residents.count(s, 'fisher')) return 'run'; }
+    if (G.Events.run && !r.run) { r.run = true; if (G.fishCap(s) - G.fishCount(s) >= NAP.room && !G.Residents.count(s, 'fisher')) return 'run'; }
     if (r.at - s.clock <= NAP.prep && !r.prep) { r.prep = true; if (few(s)) return 'short'; }
     return '';
   }

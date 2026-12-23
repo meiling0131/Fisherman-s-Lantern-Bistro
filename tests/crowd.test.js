@@ -289,6 +289,16 @@ test('一天的客流：两市每半个钟头一根，越旺越高；过节、�
   assert.ok(sum(G.Crowd.flow(s, 25)) > 1.2 * sum(G.Crowd.flow(s, 1)), '鱼宴那天人多');
 });
 
+test('一整天是寻常秋日的几倍：人少的日子不到 1，过节、鱼宴、早开的多一些', () => {
+  const s = on(1), size = (id) => as(s, id, () => G.Crowd.size(s));
+  near(G.Crowd.size(s), 1, 0.001);
+  assert.ok(size('snow') > 0.55 && size('snow') < 0.7, `大雪 ${size('snow')}`);
+  assert.ok(size('dock') > 1.1);
+  assert.ok(G.Crowd.size(s, 25) > 1.2, '第 25 天有鱼宴');
+  s.daily.early = 1;
+  assert.ok(G.Crowd.size(s) > 1.02);
+});
+
 test('今天早开、晚收的，客流图也跟着长；别的日子不变', () => {
   const s = on(3), ends = (day) => { const b = G.Crowd.flow(s, day); return [b[0].t, b[b.length - 1].t]; };
   s.daily.early = 1; s.daily.late = 1;
