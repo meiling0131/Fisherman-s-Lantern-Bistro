@@ -385,6 +385,9 @@
     bus.on('bazaar:redeem', () => play('reward'));
     bus.on('bazaar:dress', () => play('snip'));
     bus.on('bazaar:wear', () => play('sheet', 0.6));
+    bus.on('wear:buy', () => play('snip'));
+    bus.on('wear:hat', () => play('sheet', 0.5));
+    bus.on('wear:got', () => play('reward'));
     bus.on('bazaar:gong', () => play('curtain'));
     bus.on('bazaar:line', (e) => play('say', 1, e.who ? 330 : 494));
     bus.on('bazaar:show', () => play('fanfare', 0.8));

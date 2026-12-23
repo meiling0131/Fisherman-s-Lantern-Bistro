@@ -247,6 +247,29 @@ test('客人夸人的话：每个标签都有，短，不说教', () => {
   assert.ok(G.Wear.praise(s, 0.999));
 });
 
+test('手里有应景的，一下搭好一身：身上已经对的不动，贵的先拿', () => {
+  const s = onDay(4);
+  assert.equal(G.Wear.best(s), null, '一样都没有');
+  G.Wear.give(s, 'sundress');
+  assert.equal(G.Wear.best(s), null, '夏天的裙子帮不上忙');
+  G.Wear.give(s, 'padded');
+  assert.deepEqual(G.Wear.best(s), { dress: 'padded', hat: '' });
+  G.Wear.give(s, 'plum'); G.Wear.give(s, 'meihua');
+  assert.deepEqual(G.Wear.best(s), { dress: 'plum', hat: 'meihua' }, '都是冬天的，拿贵的那身');
+  G.Wear.put(s, 'padded');
+  assert.deepEqual(G.Wear.best(s), { dress: 'padded', hat: 'meihua' }, '自己挑的已经应景，就不换');
+  assert.equal(G.Wear.wears(s), true);
+  G.Wear.dressUp(s);
+  assert.equal(s.bazaar.wear, 'padded');
+  assert.equal(s.wear.hat, 'meihua');
+  G.Wear.dressUp(s);
+  assert.equal(s.wear.hat, 'meihua', '再搭一回也不会摘下来');
+  s.bazaar.clothes = { chef: 1 }; s.bazaar.wear = 'chef';
+  G.Wear.dressUp(s);
+  assert.equal(s.bazaar.wear, '', '厨师帽盖着梅花簪，换回平常那身才看得见');
+  assert.equal(G.Wear.wears(s), true);
+});
+
 // ---------- 存档 ----------
 
 test('老存档照样读得进来：买过的还在，头饰从空的开始', () => {

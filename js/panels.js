@@ -415,6 +415,10 @@
       h += '<div class="sec">出餐台上的菜</div>';
       h += ready.length ? `<div class="grid">${ready.map((id) => cell(id, s.dishes[id], s.fine[id] ? 'fine' : '')).join('')}</div>` : '<div class="note">空着。客人点了菜，去灶台现做。</div>';
       h += '<div class="sec">渔具</div>' + line(tool.hand ? 'hand' : 'spear', tool.name, `够得着 ${tool.range} 格${tool.hand ? '，只抓得住小鱼小虾和蟹贝。建渔具台就有鱼叉' : tool.pierce > 1 ? '，一叉能中两条' : ''}`);
+      if (!G.Wear.why(s)) {
+        const suit = G.CLOTHES[s.bazaar.wear], hat = G.HATS[s.wear.hat];
+        h += '<div class="sec">身上穿的</div>' + line(suit ? 'suit_' + s.bazaar.wear : 'dress', (suit ? suit.name : '平常那身') + (hat ? `，戴${hat.name}` : ''), G.Wear.fit(s) || '穿戴应景，小费多一成', '<button class="act alt" data-a="open" data-id="wear">换一身</button>');
+      }
       h += '<div class="sec">街灯颜色</div><div class="filters">';
       for (const [id, name] of Object.entries({ gold: '暖黄', red: '朱红', jade: '青玉' })) h += `<button data-a="lantern" data-id="${id}" class="${s.lantern === id ? 'selected' : ''}">${name}</button>`;
       return h + '</div>';

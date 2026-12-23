@@ -91,6 +91,23 @@
   /** 身上有没有带这个标签的（新鲜事里「换一身喜庆的」用）；不写标签就是今天应不应景。 */
   W.wears = (s, tag) => (tag ? showing(s).some((it) => it.tags.includes(tag)) : !!match(s));
 
+  /** 手里的东西今天怎么搭最应景：{ dress, hat }，已经对的不动，贵的先拿；一样都对不上返回 null。 */
+  W.best = (s) => {
+    const tags = W.today(s), on = (id) => !!id && thing(id).tags.some((t) => tags.includes(t));
+    const pick = (now, own) => (on(now) ? now : Object.keys(own).filter((id) => own[id] && thing(id) && on(id)).sort((a, b) => thing(b).coins - thing(a).coins)[0] || now);
+    const out = { dress: pick(s.bazaar.wear, s.bazaar.clothes), hat: pick(s.wear.hat, s.wear.own) };
+    if (!on(out.dress) && on(out.hat) && out.dress && G.CLOTHES[out.dress].look.hat) out.dress = '';      // 帽子会盖住头饰，换回平常那身
+    return on(out.dress) || on(out.hat) ? out : null;
+  };
+  /** 照 best 说的换上；没有合适的返回 false。 */
+  W.dressUp = (s) => {
+    const b = W.best(s);
+    if (!b) return false;
+    if (b.dress !== s.bazaar.wear) W.put(s, b.dress);
+    if (b.hat !== s.wear.hat) W.put(s, b.hat);
+    return true;
+  };
+
   // 客人瞧见了说的话，每句不过 18 个字
   W.PRAISE = {
     joy: ['真喜庆，我也沾沾光', '瞧着就有好事', '红火！再来一碗'],
