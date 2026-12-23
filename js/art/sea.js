@@ -835,6 +835,18 @@
     return c;
   });
 
+  /** 从村里望过去的六盏灯：远，只看得见个影子和一点亮。返回 { c, x, y 灯在图上哪儿 }。 */
+  A.speck = (id) => memo('speck:' + id, () => {
+    const b = Px.brush(22, 22), D = '#1a2650', E = '#2c3d74', L = '#ffe6a0', hull = (x, y, w) => b.r(x, y, w, 1, E).r(x + 1, y + 1, w - 2, 1, D).r(x + 2, y + 2, w - 4, 1, D), lamp = (x, y) => { b.r(x, y, 2, 2, L); return { c: b.c, x: x + 1, y: y + 1 }; };
+    if (id === 'zheng') { hull(5, 17, 12); b.r(8, 14, 2, 3, D).r(12, 14, 2, 3, D).r(5, 12, 1, 5, D).r(16, 13, 3, 1, E); return lamp(4, 10); }
+    if (id === 'luo') { hull(6, 17, 10); b.r(12, 11, 1, 6, D).r(9, 19, 1, 2, E); return lamp(12, 9); }
+    if (id === 'qian') { hull(1, 16, 20); b.r(3, 14, 5, 2, D).r(10, 4, 1, 12, D).r(6, 5, 4, 8, E).r(15, 7, 1, 9, D).r(12, 8, 3, 6, E); return lamp(17, 12); }
+    if (id === 'mo') { hull(5, 17, 13); b.r(11, 11, 1, 6, D).r(8, 10, 7, 1, E).r(9, 9, 5, 1, E).r(8, 14, 2, 3, D); return lamp(5, 13); }
+    if (id === 'cai') { hull(4, 17, 14); b.r(10, 7, 1, 10, D).r(11, 7, 5, 3, E).r(6, 15, 1, 2, D).r(13, 15, 1, 2, D); return lamp(6, 12); }
+    b.r(6, 18, 10, 3, D).r(9, 6, 4, 12, E).r(9, 9, 4, 2, D).r(9, 14, 4, 2, D).r(8, 3, 6, 1, D);
+    return lamp(10, 4);
+  });
+
   /** 沉在水底下的样子：只剩一团暗影。 */
   const sunk = new Map();
   A.dark = (c) => {

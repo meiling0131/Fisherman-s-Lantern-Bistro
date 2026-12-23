@@ -1636,9 +1636,31 @@
     drawVeil(dt);
     drawFloats(dt);
   }
+  // 六盏灯的故事都讲完了：天黑以后，从村里往海上看，它们也都亮着。在村子地图最南边，几格几格
+  const YONDER = { cai: [6, 43.4], zheng: [18.2, 40.9], qian: [31, 41.7], feng: [39.5, 45.8], luo: [47, 41.2], mo: [60, 43.2] };
+  /** 这一刻看得见的：fn(q 影子, x, y 灯在哪, k 有几成亮, i)。 */
+  function yonder(fn) {
+    const s = G.state, k = G.clamp((s.clock - G.Sea.LIT) * 1.6, 0, 1);
+    if (k <= 0 || !G.Side.past(s, 'sea9')) return;
+    Object.keys(YONDER).forEach((id, i) => {
+      const [tx, ty] = YONDER[id], still = id === 'feng', x = tx * TILE + (still ? 0 : Math.sin(time * 0.11 + i * 2) * 9), y = ty * TILE + (still ? 0 : Math.sin(time * 1.1 + i * 1.7) * 1.4);
+      if (onScreen(x - 14, y - 22, 28, 50)) fn(G.SeaArt.speck(id), x, y, k * (still ? (Math.sin(time * 1.4) > -0.55 ? 1 : 0.2) : 0.85 + 0.15 * Math.sin(time * 3 + i * 2)));      // 塔上那盏一明一灭
+    });
+  }
+  const farLamps = () => yonder((q, x, y, k) => { wg.globalAlpha = Math.min(1, k * 1.2); wg.drawImage(q.c, sx(x - q.x), sy(y - q.y)); wg.globalAlpha = 1; floating.push({ x, y, r: 11 * k + 2 }); });
+  /** 那几点亮光：画在夜色上头。 */
+  function farGlow() {
+    if (G.Town.at) return;
+    yonder((q, x, y, k) => {
+      bloom(x, y, 17, 0.85 * k); gleam(x, y + 13, 7, '255,176,90', 0.6 * k);
+      wg.fillStyle = '#fff0c0'; wg.fillRect(sx(x) - 1, sy(y) - 1, 2, 2);
+    });
+  }
+
   const MAST = { zheng: 60, luo: 50, qian: 112, mo: 64, cai: 76, feng: 126 };      // 每盏灯的船（塔）多高，气泡和话冒在它上头
   /** 海上的动静：冒什么字、溅多少水。 */
   function hearSea(bus) {
+    R.signs.push(farGlow);
     const top = (id) => { const l = G.SeaMap.light(id); return { x: l.x * TILE, y: l.y * TILE - MAST[id] }; };
     const coins = (x, y, n) => R.float(x, y, '+' + n, { icon: 'coin', color: '#ffe27a', big: true, dur: 1.8 });
     const basket = (sp, x, y, big) => { const b = G.UI.basket(); catches.push({ sp, big, x, y, t: 0, tx: (b.x + 16) / cssScale, ty: (b.y + 16) / cssScale }); };
@@ -1707,7 +1729,7 @@
     lay(ground.frames[Math.floor(time * 2.5) % 4], true);
 
     list.length = 0;
-    if (!town) { drawRush(); drawLamps(); }
+    if (!town) { drawRush(); drawLamps(); farLamps(); }
     drawFish(true);                                           // 水里的鱼在木板下面
     lay(ground.deck);
     drawFish(false);                                          // 沙滩上的排进队列
