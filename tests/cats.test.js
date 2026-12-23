@@ -356,8 +356,7 @@ test('偶尔叼回一支签：推门出去才给，一天一支；预先翻日�
     if (s.day > 28) { s.day = 5; }
   }
   assert.ok(days >= 3 && days <= 16, `四十天叼回 ${days} 支`);
-  assert.equal(log.length, days);
-  assert.ok(log.every((e) => /橘子/.test(e.p.why)));
+  assert.equal(log.filter((e) => /橘子/.test(e.p.why)).length, days);      // 别的签，是当天的新鲜事没赶上给的
 });
 
 test('房钱多 4%，留言簿里有时候写的是猫', () => {
