@@ -25,6 +25,10 @@
   I.get = (name) => cache[name] || (cache[name] = defs[name] ? defs[name]() : Px.make(N, N));
   I.url = (name) => urls[name] || (urls[name] = I.get(name).toDataURL());
   I.names = () => Object.keys(defs);
+  /** 别的文件添图标：fn(b) 在 14 × 14 的画布上画，外头自动描一圈边。名字别和已有的重。 */
+  I.define = (name, fn) => { defs[name] = () => draw(fn); };
+  /** 同上，照字符画（14 × 14 以内）添。 */
+  I.defineMap = (name, rows, pal) => { defs[name] = () => fromMap(rows, pal); };
   I.has = (name) => !!defs[name];
   /** 一段 <img> 标签，界面拼模板时用。 */
   I.img = (name, cls) => `<img class="ico${cls ? ' ' + cls : ''}" src="${I.url(name)}" alt="" draggable="false">`;

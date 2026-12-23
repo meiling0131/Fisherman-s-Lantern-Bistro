@@ -51,7 +51,7 @@
       <div class="tickets" aria-label="客人点的菜" hidden></div>
       <div class="mission"><button class="quest none">${ico('scroll')}<span class="q-text"></span><span class="q-prog"></span></button>
         <button class="route" hidden></button></div>
-      <div class="evs">${['trip', 'glow', 'run', 'book', 'feast'].map((k) => `<button class="ev ${k}" data-ev="${k}" hidden><img class="ico" alt="" draggable="false"><span></span><b></b><i></i></button>`).join('')}</div>
+      <div class="evs">${['day', 'sea', 'trip', 'glow', 'run', 'book', 'feast'].map((k) => `<button class="ev ${k}" data-ev="${k}" hidden><img class="ico" alt="" draggable="false"><span></span><b></b><i></i></button>`).join('')}</div>
       <button class="lamp" aria-label="点亮渔火" hidden><span class="combo" hidden><b></b><i></i></span>
         <span class="lamp-art"><img src="${url('lampOff')}" alt="" draggable="false"><img class="lit" src="${url('lampOn')}" alt="" draggable="false"></span><em></em></button>
       <button class="service" hidden></button>
@@ -80,7 +80,8 @@
     el.route.onclick = () => { G.Sim.navigate(U.target); sync(); };
     el.service.onclick = () => {
       const a = el.service.dataset.action;
-      if (a === 'cancel') G.Sim.cancel();
+      if (asked1 && asked1.act === a) asked1.go();
+      else if (a === 'cancel') G.Sim.cancel();
       else if (a === 'serve') G.Sim.serveAll();
       else if (a === 'cook') G.Sim.navigate(G.Sim.next());
       else if (a === 'restock') G.Sim.navigate(G.Sim.restock());
@@ -140,8 +141,18 @@
     else G.Sim.light();
     sync();
   }
+  /** 别的模块登记自己的横幅：U.strips.day = { data(s) -> { icon, text, n, frac } | null, tap() }。名字要在 build() 的 .evs 里。 */
+  U.strips = {};
+  /**
+   * 别的模块往底下的大按钮上添话：fn(s) -> { act 不重名, label, go() } | null，头一个答得上来的算数。
+   * soon 排在「快开门了」前头，later 排在过节、抽锦囊后头，last 是没别的事了才说。
+   */
+  U.asks = { soon: [], later: [], last: [] };
+  let asked1 = null;                     // 大按钮上现在这句是谁添的
+  const more = (when, s) => { for (const fn of U.asks[when]) { const a = fn(s); if (a) { asked1 = a; return [a.act, a.label]; } } return null; };
   /** 点顶上的横幅：去该去的地方。 */
   function onEvent(kind) {
+    if (U.strips[kind]) { U.strips[kind].tap(); return sync(); }
     const run = G.Events.run;
     if (kind === 'trip') G.Sim.visit(G.map.objects.find((o) => o.act === 'cart'));
     else if (kind === 'glow') U.toast('渔火时刻：菜价翻倍，客人不会等急');
@@ -266,6 +277,7 @@
 
   function syncEvents(s) {
     const L = G.Glow, run = G.Events.run, home = G.Town.at && G.Town.news(s);
+    for (const k of Object.keys(U.strips)) banner(k, U.strips[k].data(s));
     banner('trip', home && { icon: home.open ? 'open' : 'closed', frac: (G.Town.LATE - s.clock) / (G.Town.LATE - G.DAY_START),
       text: home.open ? `家里开着门，${home.guests ? home.guests + ' 位客人' : '等客人来'}` : home.guests ? `家里收了牌，还有 ${home.guests} 位在吃` : '家里歇着业', n: home.earned ? '+' + home.earned : '' });
     banner('glow', L.active() && { icon: 'open', text: '渔火时刻，菜价翻倍', n: '+' + L.result.earned, frac: L.left / L.dur });
@@ -364,6 +376,8 @@
     set('mission', slips.size > 0 && !staffed(s) && !(q && q.done), (v) => { el.mission.hidden = v; });      // 有单子的时候，任务先让一让
     const step = G.Sim.next(), restock = G.Sim.restock();
     const night = G.Tale.night, inn = s.inn.rooms.length && !G.Residents.count(s, 'page') ? G.Inn.todo(s)[0] : null;
+    let extra = null;
+    asked1 = null;
     const [act, label] = G.Home.inside || G.Town.at ? ['room', target.label]
       : night && night.stage === 'boat' ? ['skiff', '他到渡口了 · 去接他']
       : p.serve ? ['cancel', `${p.afterServe ? '送' : '送餐中 ·'} ${p.serve.customer.table + 1} 桌${p.orders.length ? '  排队 ' + p.orders.length : ''}${p.afterServe ? `  → ${thingName(p.afterServe.o)}` : ''}  × 取消`]
@@ -374,6 +388,7 @@
       : restock ? ['restock', `${restock.say} · ${restock.label}`]
       : inn && inn.ok && inn.kind !== 'bed' ? ['lodge', `${G.Inn.NAMES[inn.room]}房${inn.kind === 'water' ? '要壶热水' : '想吃口热的'} · 送上去`]
       : lateNight(s) ? ['home', '夜深了 · 回屋睡觉']
+      : (extra = more('soon', s)) ? extra
       : due ? ['open', `${MEAL[due]}${s.clock < G.Hours.MEALS.find((m) => m.key === due).from ? '快到了' : '开始了'} · ${G.Hours.canServe(s) ? '开门' : '回店开门'}`]
       : q && q.done ? ['claim', `「${q.def.text}」做好了 · 领奖`]
       : G.Sim.hosting() ? ['', '']
@@ -385,9 +400,11 @@
       : G.Fest.today(s) && !G.Fest.played(s) ? ['fair', `${G.FESTS[G.Fest.today(s)].name}到了 · 去${G.FESTS[G.Fest.today(s)].play}`]
       : G.Perks.pending(s) ? ['perk', '有锦囊可抽 · 三选一']
       : martNews(s) ? ['mart', martNews(s).say]
+      : (extra = more('later', s)) ? extra
       : inn && inn.kind === 'bed' ? ['lodge', `${G.Inn.NAMES[inn.room]}房退了 · 去铺床`]
       : G.Sim.hire() ? ['people', `${G.Sim.hire().name}闲着 · 安排个活儿`]
-      : G.Sim.upgrade() ? ['upgrade', `${G.buildingName(G.Sim.upgrade())}能升级了 · 去看看`] : ['', ''];
+      : G.Sim.upgrade() ? ['upgrade', `${G.buildingName(G.Sim.upgrade())}能升级了 · 去看看`]
+      : more('last', s) || ['', ''];
     set('service', act + label, () => {
       el.service.hidden = !act;
       el.service.textContent = label;
@@ -439,7 +456,7 @@
       if (idle > QUIET) { idle = 0; G.Panels.open('fresh'); }
       return;
     }
-    const busy = G.Panels.isOpen() || G.Scenes.on() || titleNode || G.Tale.night || (G.Home.inside && !s.tale.news) || G.Sim.next() || (slips.size && !staffed(s)) || G.Sim.dayOver || G.Town.at || G.Fight.cur || G.Glow.active() || G.Events.run
+    const busy = G.Panels.isOpen() || G.Scenes.on() || G.Talk.on() || titleNode || G.Tale.night || (G.Home.inside && !s.tale.news) || G.Sim.next() || (slips.size && !staffed(s)) || G.Sim.dayOver || G.Town.at || G.Fight.cur || G.Glow.active() || G.Events.run
       || p.serve || p.intent || p.queued || G.spears.length || G.Input.busy();
     quiet = busy ? 0 : quiet + dt;
     if (quiet < QUIET) return;
@@ -460,12 +477,14 @@
     if (unclaimed > CLAIM) { unclaimed = 0; G.Quests.claimAll(s); }
   }
 
+  const MODS = ['Talk', 'DayUI', 'DayPlay', 'CrowdUI', 'TermUI', 'HomeUI', 'WearUI', 'CatUI', 'SeaUI'];      // 各自挂自己的界面：init(hud, layer)、update(dt)
   let keyAcc = 0;
   U.update = (dt) => {
     G.Arcade.update(dt);
     G.Fair.update(dt);
     G.PlayUI.update(dt);
     G.BazaarUI.update(dt);
+    for (const m of MODS) if (G[m].update) G[m].update(dt);
     G.Panels.tick();
     nudge(dt);
     collect(dt);
@@ -652,6 +671,7 @@
     G.BazaarUI.init();
     G.PlayUI.init();
     G.SideUI.init();
+    for (const m of MODS) if (G[m].init) G[m].init(hud, layer);
 
     G.Town.hear('toast', (e) => U.toast(e.text, e.kind));
     G.Town.hear('ui:open', (e) => G.Panels.open(e.panel, e));

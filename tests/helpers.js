@@ -4,8 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ORDER = [
-  'core', 'data', 'state', 'story', 'lore', 'year', 'fest', 'forage', 'perks', 'cards', 'glow', 'map', 'pathfind', 'actor',
-  'fight', 'fishing', 'wok', 'craft', 'cooking', 'trap', 'pot', 'auto', 'lab', 'evening', 'orders', 'hours', 'restaurant', 'building', 'feast', 'boat', 'residents', 'quests', 'events', 'booking', 'tale', 'side', 'home', 'inn', 'townmap', 'town', 'flavor', 'play', 'bazaar', 'sim', 'cloudsync',
+  'core', 'data', 'state', 'news', 'story', 'lore', 'sealore', 'year', 'fest', 'forage', 'terms', 'perks', 'cards', 'glow', 'crowd', 'gates', 'map', 'pathfind', 'actor',
+  'fight', 'fishing', 'wok', 'craft', 'cooking', 'trap', 'pot', 'auto', 'lab', 'evening', 'orders', 'hours', 'restaurant', 'building', 'feast', 'boat', 'residents', 'quests', 'events', 'booking', 'tale', 'side',
+  'decor', 'home', 'inn', 'cats', 'townmap', 'town', 'flavor', 'play', 'bazaar', 'wear', 'seamap', 'sea', 'daylore', 'days', 'sim', 'cloudsync',
 ];
 
 for (const name of ORDER) {

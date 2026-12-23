@@ -11,8 +11,8 @@
   const TRIAL = { until: 10.4, guests: 3 };      // 第 1 天早上：几点以前算试营业，来几位就收
   const FULL = { from: 5, glow: 15 };            // 一场接待满几位、一位没怠慢，灯笼多添多少
   const KEYS = ['lunch', 'dinner'];
-  /** 午市、晚市：[{ key, from, to }]。 */
-  H.MEALS = G.CUSTOMER.meals.map(([from, to], i) => ({ key: KEYS[i], from, to }));
+  /** 午市、晚市：[{ key, name, from, to }]。 */
+  H.MEALS = G.CUSTOMER.meals.map(([from, to], i) => ({ key: KEYS[i], name: ['午市', '晚市'][i], from, to }));
   let awayT = 0;
 
   H.init = () => { H.shift = null; awayT = 0; };
@@ -38,6 +38,11 @@
 
   /** 现在是哪一市；不是饭点返回空串。 */
   H.meal = (s) => { const m = H.MEALS.find((q) => s.clock >= q.from && s.clock < q.to); return m ? m.key : ''; };
+  /** 下一市（正开着的不算）：{ key, name, at 几点, day 第几天, left 还有几个游戏小时 }。 */
+  H.next = (s) => {
+    const m = H.MEALS.find((q) => s.clock < q.from), q = m || H.MEALS[0];
+    return { key: q.key, name: q.name, at: q.from, day: s.day + (m ? 0 : 1), left: q.from - s.clock + (m ? 0 : 24) };
+  };
   /** 快到饭点（或者已经到了）还没开门，说是哪一市；用不着说返回空串。 */
   H.due = (s) => {
     const m = !s.open && !G.Tale.night && H.MEALS.find((q) => s.clock >= q.from - SOON && s.clock < q.to);

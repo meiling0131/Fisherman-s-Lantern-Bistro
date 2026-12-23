@@ -94,7 +94,17 @@
     G.Inn.init(G.map, state);
     G.Fest.init();
     G.Bazaar.init(G.map, state);
+    G.Cats.init(state);
+    G.Days.init(state);
   };
+
+  /**
+   * 别的模块往村里添的东西（新鲜事、猫一家）登记在这儿，动作键、点击、箭头就都认得：
+   * { near(p) -> { kind, label, target } | null, act(target), pick(x, y) -> 点中了为真, guide(s) -> 指路的目标 | null }，用不着的可以不写。
+   */
+  S.extras = [];
+  /** 头一个答得上来的。 */
+  const extra = (what, ...arg) => { for (const m of S.extras) { const r = m[what] && m[what](...arg); if (r) return what === 'near' ? Object.assign(r, { mod: m }) : r; } return null; };
 
   // ---------- 在哪一层 ----------
 
@@ -531,7 +541,7 @@
     if (!p || G.Town.muted || S.paused || S.dayOver || G.Fight.cur) return null;
     if (G.Home.inside) return G.Home.near();
     if (p.floor === 2) return beside();
-    return (!G.Town.at && people(p)) || (p.serve ? null : around(s, p));
+    return (!G.Town.at && people(p)) || (p.serve ? null : (!G.Town.at && extra('near', p)) || around(s, p));
   };
   /** 跟前的馋猫、等着上菜的客人。 */
   function people(p) {
@@ -568,6 +578,7 @@
     if (G.Home.inside) { G.Home.use(o); return 'use'; }
     G.Actor.stop(p);
     p.intent = p.queued = null;
+    if (n.mod) { n.mod.act(o); return 'use'; }
     if (n.kind === 'thing') { interact(o, n.arg); return 'use'; }
     if (p.swing > 0) return 'cooldown';
     const hit = chop(o);
@@ -613,6 +624,8 @@
     if (G.Tale.night) return G.Tale.night.stage === 'boat' ? thing(find('skiff'), '接阿舟') : null;
     const minded = G.Residents.count(s, 'waiter') > 0;
     if (S.hosting()) return null;
+    const more = extra('guide', s);
+    if (more) return more;
     const q = G.Quests.now(s);
     if (!q || q.done || G.Quests.building(s)) return null;
     const t = questTarget(q.def.id);
@@ -743,6 +756,7 @@
     if (p.floor === 2) return upstairs(x, y);
     const met = G.Town.at ? '' : meet(x, y);
     if (met) return met;
+    if (!G.Town.at && extra('pick', x, y)) return 'extra';
 
     const o = S.pick(x, y);
     const behind = o && over(o, x, y) && G.Fishing.nearest(x, y, PICK_CRITTER, (q) => !G.Fishing.hidden(q));      // 摊子、旗子的上半截挡着水面：手指点的是鱼
@@ -990,6 +1004,8 @@
     G.Pot.update(s, dt);
     if (me && !s.flags.reachedRiver && nearRiver(G.player)) s.flags.reachedRiver = true;
     G.Tale.update(dt, s);
+    G.Cats.update(dt, s, me);
+    G.Days.update(dt, s, me);
   };
 
   // ---------- 一天的结束与开始 ----------
@@ -1013,6 +1029,9 @@
     G.Auto.overnight(s, night);
     G.Flavor.morning(s);
     G.Side.morning(s);
+    G.Decor.morning(s);
+    G.Cats.morning(s);
+    G.Days.morning(s);
     s.flags.trout = G.chance(G.FISH.trout.daily);
     return G.Events.catGift(s);
   }
@@ -1078,6 +1097,8 @@
     G.Inn.init(G.map, s);
     G.Fest.init();
     G.Bazaar.init(G.map, s);
+    G.Cats.init(s);
+    G.Days.init(s);
     p.cooldown = 0;
     S.dayOver = false;
     S.summary = null;

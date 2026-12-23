@@ -5,10 +5,10 @@ const { G } = require('./helpers');
 
 const ZONES = ['river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_far', 'beach', 'oasis', 'ice'];
 
-test('菜谱共 46 道（16 道天生会做，12 道要试出来，8 道时令菜，6 道节日菜，4 道邻镇菜），档位在 1–5，材料都是已知物品', () => {
-  assert.equal(G.RECIPE_ORDER.length, 46);
+test('菜谱共 53 道（16 道天生会做，12 道要试出来，8 道时令菜，6 道节日菜，4 道邻镇菜，7 道海上学来的），档位在 1–5，材料都是已知物品', () => {
+  assert.equal(G.RECIPE_ORDER.length, 53);
   const kind = (k) => G.RECIPE_ORDER.filter((id) => G.RECIPES[id][k]).length;
-  assert.deepEqual([kind('hidden'), kind('season'), kind('fest'), kind('town')], [12, 8, 6, 4]);
+  assert.deepEqual([kind('hidden'), kind('season'), kind('fest'), kind('town')], [12, 8, 6, 11]);
   for (const id of G.RECIPE_ORDER) {
     const r = G.RECIPES[id];
     assert.ok(r, `缺少菜谱 ${id}`);
@@ -58,16 +58,17 @@ test('大杂烩能卖，但不在菜谱里', () => {
   assert.equal(G.RECIPES.hodgepodge.odd, true);
   assert.ok(!G.RECIPE_ORDER.includes('hodgepodge'));
   assert.ok(G.DISH_ORDER.includes('hodgepodge'));
-  assert.equal(G.DISH_ORDER.length, 47);
+  assert.equal(G.DISH_ORDER.length, 54);
 });
 
-test('15 种鱼（两种在邻镇），水域名合法，且都是计入生鲜上限的物品', () => {
+test('21 种鱼（两种在邻镇，六种在外海），水域名合法，且都是计入生鲜上限的物品', () => {
   const ids = Object.keys(G.FISH);
-  assert.equal(ids.length, 15);
-  assert.equal(ids.filter((id) => G.FISH[id].town).length, 2);
+  assert.equal(ids.length, 21);
+  assert.equal(ids.filter((id) => G.FISH[id].town === 'sea').length, 6);
+  assert.equal(ids.filter((id) => G.FISH[id].town).length, 8);
   for (const id of ids) {
     const f = G.FISH[id];
-    assert.ok(f.zones.length >= 1, id);
+    assert.equal(f.zones.length >= 1, f.town !== 'sea', `${id}：外海的鱼成群地游，不分水域`);
     for (const z of f.zones) assert.ok(ZONES.includes(z), `${id} 的水域 ${z}`);
     assert.equal(G.ITEMS[id].kind, 'fish', `${id} 应是鱼类物品`);
     assert.ok(f.tier >= 0 && f.tier <= 3);

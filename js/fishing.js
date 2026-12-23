@@ -78,10 +78,11 @@
     return null;
   }
 
+  const SWIM = Object.keys(G.FISH).filter((sp) => G.FISH[sp].zones.length);      // 外海的鱼不在这儿，见 sea.js
   /** 各鱼种此刻应有的数量。 */
   F.targetCounts = (clock, state) => {
     const out = {};
-    for (const sp of Object.keys(G.FISH)) {
+    for (const sp of SWIM) {
       const d = G.FISH[sp];
       let n = clock >= d.from && clock < d.to ? d.count : 0;
       if (n && state.daily.weather === '小雨' && d.zones.includes('river_shallow')) n += 2;
@@ -99,7 +100,7 @@
     G.spears.length = 0;
     G.Fight.reset();                       // 换了一局，没拉完的大鱼就算了
     allowed = {}; pools = {}; timers = {};
-    for (const sp of Object.keys(G.FISH)) {
+    for (const sp of SWIM) {
       const mask = new Uint8Array(G.ZONE_NAMES.length);
       let pool = [];
       for (const z of G.FISH[sp].zones) { mask[G.ZONE_NAMES.indexOf(z)] = 1; pool = pool.concat(map.zoneTiles[z]); }
@@ -121,10 +122,13 @@
     for (const sp of Object.keys(want)) for (let i = 0; i < want[sp]; i++) spawn(sp, null);
   };
 
+  /** 水面让什么占了去（船坞造好、停上了船）：待在那儿的鱼先收走，过会儿在别处冒出来。 */
+  F.shoo = () => { for (let i = G.fish.length - 1; i >= 0; i--) if (!fits(G.fish[i].sp, G.fish[i].x, G.fish[i].y)) G.fish.splice(i, 1); };
+
   /** 手上的渔具对付得了、人也去得到（不管钟点）。 */
   F.reachable = (s, sp) => {
     const d = G.FISH[sp], tool = G.tool(s);
-    if (d.town) return false;                                        // 邻镇的鱼，村里没有
+    if (d.town) return false;                                        // 邻镇、外海的鱼，村里没有
     if (tool.hand ? !d.hand : d.tier > tool.tier) return false;
     return d.zones.some((z) => z !== 'sea_far' || s.buildings.pier >= 2);
   };

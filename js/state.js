@@ -4,7 +4,7 @@
 
   G.SAVE_VERSION = 1;
   /** 更新说到第几回。老存档里比它小，就把村里新添的东西说一遍，见 panels.js 的 fresh。 */
-  G.NEWS = 3;
+  G.NEWS = 4;
 
   /** 只管一天的经营数据：每天早上换新的。 */
   G.newDaily = (day) => ({
@@ -29,6 +29,10 @@
     soak: 0,                 // 泡过云顶镇的温泉没有，今天走路快些
     branch: {},              // 今早分店送来的账：镇 -> 金币，见 flavor.js
     side: {},                // 今早沙枣驮来的、门口的柴、北叔捎来的：东西 -> 几份，见 side.js
+    sea: { fed: {}, morning: {}, coins: 0 },      // 出海：今天哪几盏灯送过了、今早航线带回什么、今天在海上挣了多少，见 sea.js
+    event: { id: '', st: '', n: 0, step: 0, foe: 0 },      // 今天的新鲜事：哪一件，'' 还没开始 | on 做着 | done | late，做了几个、第几步、对头做了几个，见 days.js
+    cats: {},                // 今天和猫做过什么：哪只 -> { pet, fed, play }，见 cats.js
+    sold: {},                // 今天每道菜卖了几份：卖多了会吃腻，见 restaurant.js
     bazaar: { sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 bazaar.js
   });
 
@@ -51,7 +55,16 @@
     craft: {},            // 每道菜的手艺点数，见 craft.js
     forte: {},            // 拿手菜选的路子
     glow: 0,              // 渔火槽 0–100
-    cat: { fed: 0, home: false },
+    cat: { fed: 0, home: false, love: 0, name: '' },      // 馋猫：喂过几次、住下了没有、亲密度、叫什么，见 cats.js
+    cats: [],             // 收养的小猫：{ id, name, coat, temper, love, day }
+    lots: 0,              // 手里有几支签，见 cards.js
+    cards: { bag: [], offer: [], on: {}, seen: {} },      // 抽签：洗牌袋、正摆着的三张、签 -> 管用到第几天、见过哪几种
+    terms: {},            // 二十四节气食单：菜 -> 第几天头一回做出来，见 terms.js
+    taught: {},           // 教会了厨师的菜，见 craft.js
+    gate: { free: 0 },    // 自动的东西按日子放开；free 是早先的存档，一律不拦，见 gates.js
+    home: { own: {}, put: [], wall: '', floor: '' },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y }、墙纸、地板，见 decor.js
+    wear: { own: {}, hat: '' },      // 头饰：有哪几样、戴着哪一样（衣裳在 bazaar 里），见 wear.js
+    days: { seen: {}, pick: {}, bag: [] },      // 新鲜事：哪件 -> 1 做成了 | 2 没赶上，选过的话，委托的洗牌袋，见 days.js
     lastCard: '',         // 昨天选的签，今天不再摆
     daily: G.newDaily(1),
     clock: G.DAY_START,
@@ -63,7 +76,7 @@
     fine: {},       // 其中有几份是完美的
     buildings: {
       restaurant: 1, stove: 1, workshop: 0, house1: 0, house2: 0, house3: 0, house4: 0, garden: 0, storage: 0, pier: 0,
-      traps: 0, wheel: 0, net: 0, line: 0, road: 0, lumber: 0, quarry: 0, inn: 0, bazaar: 0,
+      traps: 0, wheel: 0, net: 0, line: 0, road: 0, lumber: 0, quarry: 0, inn: 0, bazaar: 0, dock: 0,
     },
     construction: null,   // { id, toLevel, hoursLeft, hoursTotal }
     residents: [],        // { id, name, look, house, job }
@@ -88,6 +101,7 @@
     flavor: { sand: {}, snow: {} },    // 改良过的菜：镇 -> 菜 -> { star, add }，见 flavor.js
     branch: { sand: 0, snow: 0 },      // 分店哪天开的，0 没开
     bazaar: { sold: 0, tokens: 0, tray: [], decor: {}, fish: {}, clothes: {}, wear: '', best: {}, shows: {} },      // 大集：自家摊位一共卖了多少、彩头、摊上摆什么、换来的摆设、养的金鱼、衣裳、游艺最好成绩、看过的戏，见 bazaar.js
+    sea: { got: {}, fed: {}, route: {}, notes: {}, trips: 0, best: { coins: 0, fish: 0 } },      // 出海：灯 -> 这一单每样收了几份、灯 -> 送到过几回、开了哪几条航线、漂流瓶里的条子 -> 哪天捞到、出过几趟、最好的一趟，见 sea.js
     stats: {
       abroad: 0,                       // 吃得惯的外地客人有几位
       served: 0, lost: 0, cookedTotal: 0, cooked: {}, caught: {}, harvests: 0, totalEarned: 0, bestDay: 0,
@@ -196,8 +210,10 @@
     if (!isObj(data) || typeof data.v !== 'number') return null;
     if (!(data.day > 1)) data.news = G.NEWS; else if (data.news == null) data.news = 1;      // 头一天的什么都是新的，不用说；1 是还不记这个的时候玩过来的
     const before = data.side == null;                          // 还没有支线的时候存的：盖什么都不用等故事
+    const early = data.gate == null && data.day > 1;           // 2.0 以前存的：自动的东西不用等日子，签从今天攒起，先送两支
     fill(data, G.newState());
     if (before && data.buildings.restaurant > 1) data.side.free = 1;
+    if (early) { data.gate.free = 1; data.lots = 2; }
     data.v = G.SAVE_VERSION;
     // 旧版的首单礼物（鱼篓扩容、菜价加成）就是现在的两张锦囊
     if (data.perk === 'basket' || data.perk === 'menu') {

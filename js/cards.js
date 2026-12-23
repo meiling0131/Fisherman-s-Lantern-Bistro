@@ -33,6 +33,14 @@
     return cards;
   };
 
+  /** 给 n 支签，why 是哪来的。 */
+  C.add = (s, n, why) => {
+    s.lots += n;
+    G.bus.emit('lots:got', { n, total: s.lots, why: why || '' });
+  };
+  /** 这支签眼下管不管用。 */
+  C.has = (s, id) => G.card(s) === id;
+
   C.choose = (s, id) => {
     if (!C.offer(s).includes(id)) return false;
     s.daily.plan = id;

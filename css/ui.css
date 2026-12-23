@@ -1133,3 +1133,22 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
   .hg .wok-foot { min-height: 50px; margin-top: 0; flex-wrap: nowrap; }
   .hg .wok-foot .act { flex: 1; min-height: 46px; }
 }
+
+/* ===== 2.0：各包的样式写在自己那一段里 ===== */
+/* 一包：营业、客流 */
+
+/* 二包：节气食单、抽签 */
+
+/* 三包：工地、仓库、放开的日子 */
+
+/* 四包：小屋的布置 */
+
+/* 五包：衣橱、猫一家 */
+
+/* 六包：对话框、今天的新鲜事 */
+
+/* 七包：新鲜事的小游戏 */
+
+/* 九包：出海 */
+
+/* 公告 */

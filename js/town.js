@@ -103,22 +103,39 @@
     if (G.Sim.hosting()) return '店里还有客人，招呼完再走';
     return '';
   };
-  T.go = (id) => {
-    const s = G.state, S = G.Sim;
-    if (T.at || !G.TOWNS[id] || T.why(s, id)) return false;
+  /** 离家：手上的事放下，家里那一套收起来接着过，眼前换成 map。去邻镇、出海都走这一步。 */
+  T.leave = (id, map, at, dir) => {
+    const s = G.state, S = G.Sim, p = G.player;
     S.cancel();
     G.Inn.leave();
     if (s.open && !S.staffed(s)) G.Restaurant.setOpen(s, false);
     G.Events.away();
-    const t = s.towns[id], first = !t.been, p = G.player;
-    t.been++;
     home = { map: G.map, ctx: { state: s, map: G.map, player: ghost() } };
     home.ghost = home.ctx.player;
     T.at = id;
     T.trip = { earned: s.stats.earnedToday, inv: Object.assign({}, s.inv) };
-    G.map = G.TownMap.build(id, s);
-    S.ctx = { state: s, map: G.map, player: p };
-    put(p, G.map.spots.start, 'right');
+    G.map = map;
+    S.ctx = { state: s, map, player: p };
+    put(p, at, dir);
+  };
+  /** 到家：换回村里那一套，站在 act 那样东西（id 是哪一座）跟前。 */
+  T.land = (act, id, dir) => {
+    const s = G.state, p = G.player;
+    G.Fight.reset();
+    const o = home.map.objects.find((q) => q.act === act && (id == null || q.id === id));
+    G.map = home.map;
+    G.Sim.ctx = { state: s, map: G.map, player: p };
+    T.at = ''; T.crowd = []; home = null;
+    put(p, o.stands[0], dir);
+    G.Fishing.init(G.map, s);
+  };
+  T.go = (id) => {
+    const s = G.state;
+    if (T.at || !G.TOWNS[id] || T.why(s, id)) return false;
+    const t = s.towns[id], first = !t.been;
+    t.been++;
+    const map = G.TownMap.build(id, s);
+    T.leave(id, map, map.spots.start, 'right');
     G.Fishing.init(G.map, s);
     T.crowd = G.map.spots.wander.slice(0, PEOPLE).map((at, i) => {
       const a = G.Actor.create('resident', at.x * TILE + 8, at.y * TILE + 8);
@@ -132,16 +149,11 @@
   };
   /** 回村。how：'' 自己要回 | due 他今晚到，赶回去 | night 半夜了，连夜回来（不另外算时间）。 */
   T.back = (how) => {
+    if (T.at === 'sea') return G.Sea.back(how);
     if (!T.at) return false;
-    const s = G.state, id = T.at, p = G.player;
+    const s = G.state, id = T.at;
     if (how !== 'night') pass(RIDE);
-    G.Fight.reset();
-    const at = home.map.objects.find((o) => o.act === 'station').stands[0];
-    G.map = home.map;
-    G.Sim.ctx = { state: s, map: G.map, player: p };
-    T.at = ''; T.crowd = []; home = null;
-    put(p, at, 'down');
-    G.Fishing.init(G.map, s);
+    T.land('station', null, 'down');
     if (how !== 'night') G.bus.emit('town:ride', { id, back: true });
     G.bus.emit('town:back', { id, how: how || '', got: T.haul(s) });
     T.trip = null;
@@ -153,6 +165,8 @@
     p.boost = 1;
     p.intent = p.queued = p.afterServe = p.act = p.steer = null;
   }
+  /** 人在哪儿，怎么称呼；在村里是空串。 */
+  T.name = (id) => (id === 'sea' ? '海上' : id ? G.TOWNS[id].name : '');
   /** 这一趟带上了什么：{ 东西: 几件 }，只数当地的鱼和料。 */
   T.haul = (s) => {
     const out = {}, was = T.trip ? T.trip.inv : {};

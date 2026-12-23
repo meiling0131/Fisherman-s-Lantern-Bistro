@@ -129,6 +129,7 @@
   // 村里的模块要问的那些，镇上都没有：一座远在天边的小馆，谁也够不着
   const NOWHERE = { ox: -99, oy: -99, w: 0, h: 0, stage: 'A', tables: [], door: [{ x: -99, y: -99 }, { x: -98, y: -99 }], sign: { x: -99, y: -99 }, stoveStand: { x: -99, y: -99 }, chefStand: { x: -99, y: -99 }, pickup: [], queue: [] };
 
+  M.NOWHERE = NOWHERE;
   M.IDS = Object.keys(ROWS);
   /** state 给了就照那一天打扮。 */
   M.build = (id, state) => {

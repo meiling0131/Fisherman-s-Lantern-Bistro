@@ -26,8 +26,10 @@
     net: { x: 29, y: 29, w: 2, h: 2, stands: [{ x: 29, y: 28 }, { x: 30, y: 28 }] },      // 起网机：沙滩上，网撒在浅海
     lumber: { x: 58, y: 12, w: 4, h: 3, stands: [{ x: 59, y: 15 }, { x: 60, y: 15 }] },   // 伐木风车、采石吊架：东山上
     quarry: { x: 66, y: 12, w: 4, h: 3, stands: [{ x: 67, y: 15 }, { x: 68, y: 15 }] },
+    dock: { x: 37, y: 29, w: 3, h: 2, stands: [{ x: 38, y: 28 }, { x: 37, y: 28 }] },     // 船坞：沙滩东头，菜园往南
   };
-  const LATE = { wheel: 1, net: 1, lumber: 1, quarry: 1 };      // 造得了的时候才立牌子的空地
+  const SLOOP = { x: 37, y: 31, w: 3, h: 2, stands: PLOTS.dock.stands };                   // 船停在船坞跟前的浅水里
+  const LATE = { wheel: 1, net: 1, lumber: 1, quarry: 1, dock: 1 };      // 造得了的时候才立牌子的空地
   const CHUTE = [16, 6, 18, 11];                                // 水车到厨房的水槽从这儿过，底下不长树
   const PIER_X = 24;                                            // 码头板占 x=24、25
   const PIER_TOP = 29;
@@ -285,6 +287,8 @@
     for (let i = 0; i < w * h; i++) if (map.zone[i]) map.zoneTiles[G.ZONE_NAMES[map.zone[i]]].push(i);
 
     // 固定站位
+    map.moor = { cells: cellsOf(map, SLOOP), zone: [] };         // 船占着的水面：造好了船，鱼就不往这儿游，见 refreshInto
+    map.moor.zone = map.moor.cells.map((i) => map.zone[i]);
     map.spots.start = { x: 24, y: 22 };
     map.spots.spawn = [{ x: 49, y: 22 }, { x: 49, y: 23 }];      // 门楼底下：看着像从外头走进来
     map.spots.near = [{ x: 30, y: 22 }, { x: 30, y: 23 }, { x: 17, y: 22 }];       // 渔火时刻，客人从近处来
@@ -338,6 +342,26 @@
       }
     }
     return out;
+  }
+
+  function cellsOf(map, o) {
+    const out = [];
+    for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) out.push(y * map.w + x);
+    return out;
+  }
+  /** 船停着的那几格：有船就没鱼，没船照旧。沙滩上船坞占的地方，螃蟹蛤蜊也不去。 */
+  function moor(map, on) {
+    const beach = cellsOf(map, PLOTS.dock);
+    if (!!map.moor.on === on) return;
+    map.moor.on = on;
+    const set = (i, z) => {
+      const was = G.ZONE_NAMES[map.zone[i]], now = G.ZONE_NAMES[z];
+      if (was !== 'none') map.zoneTiles[was] = map.zoneTiles[was].filter((q) => q !== i);
+      map.zone[i] = z;
+      if (now !== 'none') map.zoneTiles[now].push(i);
+    };
+    map.moor.cells.forEach((i, k) => set(i, on ? Z.NONE : map.moor.zone[k]));
+    for (const i of beach) set(i, on ? Z.NONE : Z.BEACH);
   }
 
   function block(map, o) {
@@ -489,6 +513,13 @@
       add(map, { kind: 'plot', act: 'build', id, x: p.x, y: p.y, w: p.w, h: p.h, stands: p.stands, level, building: building === id, tall });
       if (level > 0 && id.indexOf('house') === 0) light(map, p.x + 1, p.y + 2, 34);
       if (level > 0 && (id === 'workshop' || id === 'storage' || LATE[id])) light(map, p.x + 1, p.y + p.h - 1, 30);
+    }
+
+    // 船坞跟前停着的船；造好以前，那儿就是一片浅水
+    moor(map, b.dock > 0);
+    if (b.dock) {
+      add(map, Object.assign({ kind: 'sloop', act: 'build', id: 'dock', level: b.dock, tall: 34 }, SLOOP));
+      light(map, SLOOP.x + 2, SLOOP.y, 34, -6);
     }
 
     // 码头

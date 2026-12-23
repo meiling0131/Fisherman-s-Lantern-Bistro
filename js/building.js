@@ -27,10 +27,10 @@
 
   /** 盖它之前要先有什么：{ 建筑: 几级 }。 */
   B.needs = (id, toLevel) => { const def = G.buildingDef(id); return Object.assign({}, def.needs, (def.needsAt || {})[toLevel]); };
-  /** 这块空地该不该立牌子：前头的都有了，就差花钱。 */
+  /** 这块空地该不该立牌子：前头的都有了，就差花钱。故事带出来的（story），讲到了才立。 */
   B.known = (s, id) => {
     const def = G.buildingDef(id);
-    return s.buildings.restaurant >= (def.reqRestaurant || 0) && Object.entries(def.needs || {}).every(([dep, n]) => B.level(s, dep) >= n);
+    return s.buildings.restaurant >= (def.reqRestaurant || 0) && Object.entries(def.needs || {}).every(([dep, n]) => B.level(s, dep) >= n) && !(def.story && G.Side.why(s, id, 1));
   };
 
   /** 能不能开工。reasons 里每条是 { code, text }；code: max busy restaurant story need houses served coins wood stone */
@@ -65,6 +65,9 @@
     G.bus.emit('build:start', { id, toLevel: s.construction.toLevel, hours: cost.hours });
     return true;
   };
+
+  /** 正在盖的几处：[{ id, toLevel, hoursLeft, hoursTotal }]。 */
+  B.sites = (s) => (s.construction ? [s.construction] : []);
 
   /** 推进施工（单位：游戏小时）。这一下完工了返回 true。 */
   B.update = (s, dtHours) => {
