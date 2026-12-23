@@ -27,9 +27,13 @@
     lumber: { x: 58, y: 12, w: 4, h: 3, stands: [{ x: 59, y: 15 }, { x: 60, y: 15 }] },   // 伐木风车、采石吊架：东山上
     quarry: { x: 66, y: 12, w: 4, h: 3, stands: [{ x: 67, y: 15 }, { x: 68, y: 15 }] },
     dock: { x: 37, y: 29, w: 3, h: 2, stands: [{ x: 38, y: 28 }, { x: 37, y: 28 }] },     // 船坞：沙滩东头，菜园往南
+    yard: { x: 43, y: 19, w: 3, h: 3, stands: [{ x: 44, y: 22 }] },                       // 工棚：村里大路边上
+    storage2: { x: 32, y: 19, w: 3, h: 3, stands: [{ x: 33, y: 22 }] },                   // 二号仓库就在一号前头，三号在菜园东边
+    storage3: { x: 41, y: 24, w: 3, h: 3, stands: [{ x: 42, y: 27 }] },
   };
   const SLOOP = { x: 37, y: 31, w: 3, h: 2, stands: PLOTS.dock.stands };                   // 船停在船坞跟前的浅水里
-  const LATE = { wheel: 1, net: 1, lumber: 1, quarry: 1, dock: 1 };      // 造得了的时候才立牌子的空地
+  const LATE = { wheel: 26, net: 26, lumber: 26, quarry: 26, dock: 26, yard: 14, storage2: 14, storage3: 14 };      // 造得了的时候才立牌子的空地，和盖起来以后多高（像素）
+  const TIGHT = { yard: 1, storage2: 1, storage3: 1 };          // 贴着老树添进来的地块，四周不留空：挤掉一棵树，后头树石的编号就全错位了
   const CHUTE = [16, 6, 18, 11];                                // 水车到厨房的水槽从这儿过，底下不长树
   const PIER_X = 24;                                            // 码头板占 x=24、25
   const PIER_TOP = 29;
@@ -86,7 +90,7 @@
     [51, 1, 62, 10, 17], [51, 11, 54, 16, 3], [66, 18, 74, 20, 3], [68, 24, 74, 26, 3]];
   const ROCK_AREAS = [[15, 1, 46, 8, 8], [0, 1, 6, 16, 4], [0, 21, 6, 26, 3], [45, 9, 47, 20, 1], [28, 24, 34, 26, 2],
     [63, 2, 74, 10, 13], [71, 12, 74, 20, 3]];
-  const WANDER = [[21, 23], [27, 22], [40, 15], [41, 19], [36, 13], [42, 18], [24, 26], [30, 22], [34, 21], [26, 28]];
+  const WANDER = [[21, 23], [27, 22], [40, 15], [41, 19], [36, 13], [42, 18], [24, 26], [30, 22], [35, 21], [26, 28]];
 
   const riverCenter = (y) => 11 + 1.3 * Math.sin(y / 4.2 + 0.6);
   const inRect = (x, y, r) => x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3];
@@ -263,7 +267,7 @@
       [REST.ox - 2, REST.oy - 2, REST.ox + REST.w + 1, REST.oy + REST.h + 1],
       [13, 10, 16, 13], CHUTE, grow(COTTAGE, 1), grow(STALL, 1), [GATE.x, GATE.y - 1, GATE.x + GATE.w, GATE.y + GATE.h], grow(STATION, 1), grow(SLIDE, 1), [ARCH.x - 5, ARCH.y - 2, ARCH.x + 12, ARCH.y],
     ];
-    for (const id of Object.keys(PLOTS)) reserved.push(grow(PLOTS[id], 1));
+    for (const id of Object.keys(PLOTS)) reserved.push(grow(PLOTS[id], TIGHT[id] ? 0 : 1));
     const taken = new Set();
     for (const l of LANTERNS) taken.add(l.x + ',' + l.y);
     // 北边、西边和东边各一排装饰树当地图边界（不可砍）
@@ -385,7 +389,7 @@
     map.objects = [];
     map.lights = [];
     const b = state.buildings;
-    const building = state.construction ? state.construction.id : null;
+    const going = (id) => !!G.Building.site(state, id);              // 正盖着
 
     // 东山路没修通：山上罩着雾，谁也进不去
     map.fog = b.road ? null : FOG;
@@ -484,10 +488,10 @@
     light(map, GATE.x - 1, GATE.y + 1, 48); light(map, GATE.x + 3, GATE.y + 1, 48);
     add(map, Object.assign({ kind: 'station', act: 'station', tall: 12, stands: [{ x: STATION.x + 1, y: STATION.y + STATION.h }, { x: STATION.x + 2, y: STATION.y + STATION.h }] }, STATION));
     light(map, STATION.x + 1, STATION.y + STATION.h - 1, 48);
-    if (map.fog) add(map, Object.assign({ kind: 'slide', act: 'build', id: 'road', tall: 14, building: building === 'road' }, SLIDE));
+    if (map.fog) add(map, Object.assign({ kind: 'slide', act: 'build', id: 'road', tall: 14, building: going('road') }, SLIDE));
 
     // 海湾大集：没开张只有一块牌子；开了张，牌坊底下走人，摊子一级一级多起来
-    const fairing = building === 'bazaar';
+    const fairing = going('bazaar');
     if (b.bazaar || fairing) {
       add(map, Object.assign({ kind: 'arch', act: 'build', id: 'bazaar', level: b.bazaar, building: fairing, tall: 26 }, ARCH), false);      // 画在 bazaarui.js：人走到底下要变透明
       for (const x of [ARCH.x, ARCH.x + ARCH.w - 1]) block(map, { x, y: ARCH.y, w: 1, h: 1 });
@@ -506,11 +510,11 @@
     for (const id of Object.keys(PLOTS)) {
       const p = PLOTS[id];
       const level = b[id] || 0;
-      if (LATE[id] && !level && building !== id && !G.Building.known(state, id)) continue;
+      if (LATE[id] && !level && !going(id) && !G.Building.known(state, id)) continue;
       // 空地是平的；盖起来（或搭着脚手架）以后，上半截也算点得到
-      const raised = level > 0 || building === id;
-      const tall = id === 'pier' ? 6 : !raised ? 0 : id === 'garden' ? 6 : LATE[id] ? 26 : 14;
-      add(map, { kind: 'plot', act: 'build', id, x: p.x, y: p.y, w: p.w, h: p.h, stands: p.stands, level, building: building === id, tall });
+      const raised = level > 0 || going(id);
+      const tall = id === 'pier' ? 6 : !raised ? 0 : id === 'garden' ? 6 : LATE[id] || 14;
+      add(map, { kind: 'plot', act: 'build', id, x: p.x, y: p.y, w: p.w, h: p.h, stands: p.stands, level, building: going(id), tall });
       if (level > 0 && id.indexOf('house') === 0) light(map, p.x + 1, p.y + 2, 34);
       if (level > 0 && (id === 'workshop' || id === 'storage' || LATE[id])) light(map, p.x + 1, p.y + p.h - 1, 30);
     }

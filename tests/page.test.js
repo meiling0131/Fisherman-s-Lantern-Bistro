@@ -34,3 +34,9 @@ test('图标一个名字只画一次：重名的，后头那个会把前头的�
   assert.ok(names.length > 60);
   assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
 });
+test('音效也是一个名字只有一声：重名的，后头那个会把前头的盖掉', () => {
+  const code = read('js/audio.js'), from = code.indexOf('const SFX = {'), table = code.slice(from, code.indexOf('\n  };', from));
+  const names = [...table.matchAll(/^    (\w+): \(/gm)].map((m) => m[1]);
+  assert.ok(names.length > 40);
+  assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
+});
