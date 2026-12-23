@@ -130,7 +130,7 @@
         if0([['柳三娘', '有骨气。输了别哭，我家已经有一个爱哭的了。'], ['', '她身后，一个男孩正在抹眼泪。'], ['铁蛋', '我没哭……是葱。']]),
         if1([['柳三娘', '嗬，真敢要。行，三位就三位。'], ['', '她身后那个男孩哇地一声哭了。'], ['铁蛋', '娘，那咱们不是输定了……']]),
       ],
-      task: { kind: 'serve', meal: 'dinner', goal: 8, rival: { who: 'sanniang', pace: 1.6 }, tip: '晚市招呼八位，看谁家先到' },
+      task: { kind: 'serve', meal: 'dinner', goal: 8, rival: { who: 'sanniang', pace: 2.2 }, tip: '晚市招呼八位，看谁家先到' },
       done: [
         ['柳三娘', '你家几位？'],
         ['阿渔', '比你家多。'],
@@ -215,7 +215,7 @@
         if0([['鲁木匠', '好。都照直了铲，正好碰上。']]),
         if1([['鲁木匠', '不叫歪，叫顺着地势。']]),
       ],
-      task: { kind: 'gather', prop: 'snowpile', mode: 'sweep', goal: 6, spots: 'road', tip: '站到雪堆边上，一会儿就铲开了', verb: '铲雪' },
+      task: { kind: 'gather', prop: 'snow', mode: 'sweep', goal: 6, spots: 'road', tip: '站到雪堆边上，一会儿就铲开了', verb: '铲雪' },
       done: [
         if0([['', '两头铲到一处，错开了三尺。'], ['鲁木匠', '你看，地歪吧。']], 'dig'),
         if1([['', '路通了。头一位客人顺着走过来，走到一半，有点晕。'], ['鲁木匠', '他没走惯好路。']], 'dig'),
@@ -254,10 +254,10 @@
       ],
       task: {
         kind: 'steps', list: [
-          { kind: 'gather', prop: 'sheep', mode: 'hide', hint: '叮当', goal: 3, spots: 'village', tip: '铃声越近越响，走到跟前羊就出来', verb: '牵羊' },
+          { kind: 'gather', prop: 'lamb', mode: 'hide', hint: '叮当', goal: 3, spots: 'village', tip: '铃声越近越响，走到跟前羊就出来', verb: '牵羊' },
           {
             say: [['秦羊倌', '还差一只小的。没挂铃，腿脚快。'], ['', '街心有一团白的，看见人，撒腿就跑。']],
-            kind: 'gather', prop: 'lamb_kid', mode: 'run', goal: 1, spots: 'road', tip: '把小羊逼到墙边、水边，就逮着了', verb: '逮住',
+            kind: 'gather', prop: 'lamb', mode: 'run', goal: 1, spots: 'road', tip: '小羊跑一阵就累，趁它喘气的时候上前', verb: '逮住',
           },
         ],
       },
@@ -295,7 +295,7 @@
       task: {
         kind: 'steps', list: [
           { kind: 'cook', dish: 'laba_congee', goal: 1, bring: { rice: 1, bean: 1 }, tip: '料都收来了，熬一锅腊八粥，正好三碗' },
-          { say: [['', '粥稠得能立住筷子。鲁木匠拿尺子量了量，说，直的。']], kind: 'carry', dish: 'laba_congee', goal: 3, spots: 'houses', secs: 70, tip: '一家一碗，趁热送到门口' },
+          { say: [['', '粥稠得能立住筷子。鲁木匠拿尺子量了量，说，直的。']], kind: 'carry', dish: 'laba_congee', goal: 3, who: ['sanniang', 'ajin', 'qin'], spots: 'houses', secs: 60, tip: '一家一碗，趁热送到门口' },
         ],
       },
       done: [
@@ -523,8 +523,8 @@
       ],
       task: {
         kind: 'steps', list: [
-          { kind: 'gather', prop: 'string', mode: 'still', goal: 4, more: 0, spots: [[17, 22], [20, 27], [23, 28], [28, 28]], tip: '顺着断线，一截一截往前收', verb: '收线' },
-          { say: [['', '线牵到沙滩上，绕着一截枯枝打了个结。再过去，是一只风筝。']], kind: 'gather', prop: 'kite_old', mode: 'still', goal: 1, more: 0, spots: [[34, 28]], tip: '风筝就落在前头的沙滩上', verb: '捡风筝' },
+          { kind: 'gather', prop: 'string', mode: 'sweep', goal: 4, spots: [[17, 22], [20, 27], [23, 28], [28, 28]], tip: '顺着断线，一截一截往前收', verb: '收线' },
+          { say: [['', '线牵到沙滩上，绕着一截枯枝打了个结。再过去，是一只风筝。']], kind: 'gather', prop: 'kite', mode: 'sweep', goal: 1, spots: [[34, 28]], tip: '风筝就落在前头的沙滩上', verb: '捡风筝' },
         ],
       },
       done: [
@@ -673,7 +673,7 @@
         if0([['豆包', '那我帮你尝尝咸淡。']]),
         if1([['豆包', '你跟着，我就没胃口了。'], ['阿渔', '那就对了。']]),
       ],
-      task: { kind: 'carry', goal: 3, spots: 'garden', secs: 70, tip: '出餐台上有菜就行，端三份到田头' },
+      task: { kind: 'carry', goal: 3, spots: 'garden', secs: 50, tip: '出餐台上有菜就行，端三份到田头' },
       done: [
         ['', '田埂上坐了一排人，捧着碗，谁也不说话。'],
         ['', '秦羊倌来帮忙数麦捆。数到七，睡着了。'],
@@ -739,7 +739,7 @@
         if0([['', '阿锦使劲点头。']]),
         if1([['', '阿锦把那件一把抱走了，跑得比谁都快。']]),
       ],
-      task: { kind: 'gather', prop: 'laundry', mode: 'still', goal: 8, spots: ['home', 'houses'], secs: 75, tip: '雨来之前，把衣裳都收进来', verb: '收衣裳' },
+      task: { kind: 'gather', prop: 'coat', mode: 'still', goal: 8, spots: ['home', 'houses'], secs: 75, tip: '雨来之前，把衣裳都收进来', verb: '收衣裳' },
       done: [
         ['', '最后一件收进屋，雨刚好落下来。'],
         ['秦羊倌', '咩——我不识字。我这件，绣的什么？'],
@@ -805,14 +805,14 @@
       ],
       task: {
         kind: 'steps', list: [
-          { kind: 'gather', prop: 'note', mode: 'still', goal: 1, more: 0, spots: [[29, 23]], tip: '阿锦坐在东头那张桌子', verb: '捎话' },
+          { kind: 'gather', prop: 'note', mode: 'sweep', goal: 1, spots: [[29, 23]], tip: '阿锦坐在东头那张桌子', verb: '捎话' },
           {
             say: [
               if0([['阿锦', '……羊想去？'], ['阿渔', '羊想去。'], ['阿锦', '……它，认得路吗？']], 'tell'),
               if1([['阿渔', '那边那位说，想请你去看灯。'], ['阿锦', '……是他说的，还是羊说的？']], 'tell'),
               ['', '阿锦低头绞着线，等你回话。'],
             ],
-            kind: 'gather', prop: 'note', mode: 'still', goal: 1, more: 0, spots: [[19, 22]], tip: '回西头，问秦羊倌', verb: '捎话',
+            kind: 'gather', prop: 'note', mode: 'sweep', goal: 1, spots: [[19, 22]], tip: '回西头，问秦羊倌', verb: '捎话',
           },
           {
             say: [
@@ -820,7 +820,7 @@
               if1([['秦羊倌', '咩！我没说！……是这么想的。']], 'tell'),
               ['', '他把帽子摘下来，又戴上，戴反了。'],
             ],
-            kind: 'gather', prop: 'note', mode: 'still', goal: 1, more: 0, spots: [[29, 23]], tip: '再去东头，把话说完', verb: '捎话',
+            kind: 'gather', prop: 'note', mode: 'sweep', goal: 1, spots: [[29, 23]], tip: '再去东头，把话说完', verb: '捎话',
           },
         ],
       },
@@ -856,7 +856,7 @@
         if0([['老周', '……要听哪件？'], ['阿渔', '最丢人的。']]),
         if1([['老周', '我洗碗，费碗。'], ['阿渔', '那你可别输。']]),
       ],
-      task: { kind: 'catch', by: 'cm', goal: 200, rival: { who: 'laozhou', pace: 40 }, tip: '抓鱼，一条条量，先凑够两米' },
+      task: { kind: 'catch', by: 'cm', goal: 300, rival: { who: 'laozhou', pace: 75 }, tip: '抓鱼，一条条量，谁先凑够三米' },
       done: [
         if0([['老周', '他头一回下水抓鱼，抓着自己的脚，嚷着说，这条大。']], 'bet'),
         if1([['', '老周把碗洗了，一只没打。'], ['老周', '他娘教的。']], 'bet'),
@@ -912,9 +912,9 @@
       ],
       task: {
         kind: 'steps', list: [
-          { kind: 'gather', prop: 'lamp_wick', mode: 'sweep', goal: 1, more: 0, spots: [[21, 22]], tip: '先把灯芯剪齐', verb: '剪灯芯' },
-          { say: [['', '灯芯剪得整整齐齐，拿尺子比过一样。'], ['阿渔', '我没剪过。'], ['老何', '对门那位，天天收了摊，过来剪一回。']], kind: 'gather', prop: 'lamp_frame', mode: 'sweep', goal: 1, more: 0, spots: [[26, 22]], tip: '再把竹骨子擦一遍', verb: '擦骨子' },
-          { say: [['', '竹骨子里头，有一根是新的。'], ['老何', '……上个月换的。你睡了，没叫你。']], kind: 'gather', prop: 'lamp_shade', mode: 'sweep', goal: 1, more: 0, spots: [[24, 23]], tip: '最后擦罩子，里头也要擦', verb: '擦罩子' },
+          { kind: 'gather', prop: 'lamp', mode: 'sweep', goal: 1, spots: [[21, 22]], tip: '先把灯芯剪齐', verb: '剪灯芯' },
+          { say: [['', '灯芯剪得整整齐齐，拿尺子比过一样。'], ['阿渔', '我没剪过。'], ['老何', '对门那位，天天收了摊，过来剪一回。']], kind: 'gather', prop: 'lamp', mode: 'sweep', goal: 1, spots: [[26, 22]], tip: '再把竹骨子擦一遍', verb: '擦骨子' },
+          { say: [['', '竹骨子里头，有一根是新的。'], ['老何', '……上个月换的。你睡了，没叫你。']], kind: 'gather', prop: 'lamp', mode: 'sweep', goal: 1, spots: [[24, 23]], tip: '最后擦罩子，里头也要擦', verb: '擦罩子' },
         ],
       },
       done: [
@@ -938,7 +938,7 @@
 
     // 寒露
     {
-      id: 'school', day: 25, title: '学堂开学', icon: 'book', who: 'erniu', with: ['doubao', 'tiedan'], at: 6, until: 11, post: 'home',
+      id: 'school', day: 25, title: '学堂开学', icon: 'book', who: 'erniu', at: 6, until: 11, post: 'home',
       when: home,
       talk: [
         ['', '门口排着三个孩子，背着书袋。豆包那只书袋里，装的是碗。'],
@@ -954,7 +954,7 @@
           ? [['阿渔', '他自己挑的差事，饿着。'], ['', '她已经在挽袖子了。']]
           : [['阿渔', '……学生的饭，说好了我管。']]),
       ],
-      task: { kind: 'carry', goal: 3, spots: [[50, 22], [52, 23], [54, 22]], secs: 80, tip: '端三份热的，送到村口老树底下' },
+      task: { kind: 'carry', goal: 3, who: ['azhou', 'doubao', 'tiedan'], spots: [[52, 22], [50, 23], [54, 23]], secs: 60, tip: '端三份热的，送到村口老树底下' },
       done: [
         ['', '老树底下坐着一排孩子。阿舟袖子上全是墨。'],
         ['豆包', '先生讲到第二页，我肚子讲到第五页了。'],
@@ -990,6 +990,7 @@
           ['二妞', '先生也还没到，说是在路上。'],
           ['豆包', '先生没到，饭到了就行。'],
         ],
+        task: { kind: 'carry', goal: 2, who: ['doubao', 'tiedan'], spots: [[50, 23], [54, 23]], secs: 60, tip: '端两份热的，送到村口老树底下' },
         done: [
           ['', '老树底下坐着一排孩子，前头空着一张桌子。'],
           ['二妞', '先生的那碗，我们摆上了。'],
@@ -1022,7 +1023,7 @@
       task: {
         kind: 'steps', list: [
           { kind: 'cook', hint: 'soup', goal: 1, tip: '先给三娘煮一锅热汤' },
-          { kind: 'carry', hint: 'soup', goal: 1, more: 0, spots: [[26, 23]], secs: 60, tip: '端过去，对门就几步路' },
+          { kind: 'carry', hint: 'soup', goal: 1, who: 'sanniang', spots: [[26, 24]], secs: 40, tip: '端过去，对门就几步路' },
           { say: [['柳三娘', '淡了。'], ['', '她喝得一滴不剩，倒头睡了。'], ['铁蛋', '师父，我烧火，你煮面。']], kind: 'serve', meal: 'lunch', goal: 10, tip: '午市两家一块儿看，招呼十位' },
         ],
       },
@@ -1161,7 +1162,7 @@
       ],
       task: {
         kind: 'steps', list: [
-          { kind: 'gather', prop: 'table', mode: 'still', goal: 4, more: 0, spots: [[31, 18], [38, 14], [41, 18], [26, 25]], tip: '把各家的桌子搬过来', verb: '搬桌子' },
+          { kind: 'gather', prop: 'table', mode: 'sweep', goal: 4, spots: [[31, 18], [38, 14], [41, 18], [26, 25]], tip: '把各家的桌子搬过来', verb: '搬桌子' },
           {
             say: [
               ['', '桌子一张挨一张，拼到了桥头。头一碗汤放上去，往东边淌。'],
@@ -1176,7 +1177,7 @@
               ['老周', '汤好了。酒，也该开了。'],
               (s) => (s.days.pick.wine === 1 ? [['豆包', '树底下！我帮你们看着呢，一口没动！'], ['二妞', '他挖不动。']] : [['', '灯底下那块土，踩得比别处都结实。']]),
             ],
-            kind: 'gather', prop: 'winejar', mode: 'still', goal: 1, more: 0, get spots() { return G.state.days.pick.wine === 1 ? [[32, 14]] : [[25, 23]]; }, tip: '把埋下去的那坛酒挖出来', verb: '挖酒坛',
+            kind: 'gather', prop: 'winejar', mode: 'sweep', goal: 1, get spots() { return G.state.days.pick.wine === 1 ? [[32, 14]] : [[25, 23]]; }, tip: '把埋下去的那坛酒挖出来', verb: '挖酒坛',
           },
         ],
       },
@@ -1258,7 +1259,7 @@
     {
       id: 'flock', title: '羊又散了', icon: 'bell', who: 'qin', at: 6, until: 11, post: 'home',
       talk: [['秦羊倌', '咩——羊又散了。'], ['阿渔', '又数着数着，睡着了？'], ['秦羊倌', '这回数到九了。']],
-      task: (s) => ({ kind: 'gather', prop: 'sheep', mode: 'hide', hint: '叮当', goal: few(s, 3, 5), spots: 'village', tip: '铃声越近越响，走到跟前羊就出来', verb: '牵羊' }),
+      task: (s) => ({ kind: 'gather', prop: 'lamb', mode: 'hide', hint: '叮当', goal: few(s, 3, 5), spots: 'village', tip: '铃声越近越响，走到跟前羊就出来', verb: '牵羊' }),
       done: [['秦羊倌', '齐了。'], ['阿渔', '你数过了？'], ['秦羊倌', '它们说的。']],
       late: [['秦羊倌', '羊自己回来了。还问我，你怎么没来。']],
       gift: (s) => ({ coins: pay(s, 1) }),
@@ -1270,7 +1271,7 @@
         recall('lamb', [['秦羊倌', '咩——冬至跑了。'], ['阿渔', '冬至不是早过了吗？']], [['秦羊倌', '咩——饺子跑了。'], ['阿渔', '哪一锅的饺子？']]),
         ['秦羊倌', '我说羊。'],
       ],
-      task: () => ({ kind: 'gather', prop: 'lamb_kid', mode: 'run', goal: 1, spots: 'village', tip: '把它逼到墙边、水边，就逮着了', verb: '逮住' }),
+      task: () => ({ kind: 'gather', prop: 'lamb', mode: 'run', goal: 1, spots: 'village', tip: '它跑一阵就累，趁它喘气的时候上前', verb: '逮住' }),
       done: [['', '它长大了不少，一只胳膊已经夹不住了。'], ['秦羊倌', '它知道回家的路。就是想叫你追。']],
       late: [['秦羊倌', '自己回来了。'], ['', '嘴里还叼着半棵你家的菜。']],
       gift: (s) => ({ coins: pay(s, 0.7), lot: 1 }),
@@ -1286,7 +1287,7 @@
     {
       id: 'contest', title: '再比一场', icon: 'noodle', who: 'sanniang', at: 15, until: 22, post: 'shop',
       talk: [['柳三娘', '好久没比了。'], ['阿渔', '上回，谁赢的？'], ['柳三娘', '忘了。'], ['', '她没忘。账本上写着呢。']],
-      task: (s) => ({ kind: 'serve', meal: 'dinner', goal: few(s, 10, 30), rival: { who: 'sanniang', pace: few(s, 2, 6) }, tip: '晚市招呼客人，看谁家先到' }),
+      task: (s) => ({ kind: 'serve', meal: 'dinner', goal: few(s, 10, 30), rival: { who: 'sanniang', pace: few(s, 25, 65) / 10 }, tip: '晚市招呼客人，看谁家先到' }),
       done: [['柳三娘', '行，你赢。'], ['', '她转身在本子上记了一笔，写得很用力。']],
       lose: [['柳三娘', '我赢了。记上，记上。'], ['', '她把本子翻过来给你看，字写得很大。']],
       late: [['柳三娘', '没比完的，不算。']],
@@ -1311,7 +1312,7 @@
     {
       id: 'bigger', title: '老周要比鱼', icon: 'spear', who: 'laozhou', at: 6, until: 11, post: 'river',
       talk: [['老周', '比鱼。'], ['阿渔', '赌什么？'], ['老周', '话。谁输了，谁多说一句。']],
-      task: (s) => ({ kind: 'catch', by: 'cm', goal: few(s, 150, 260), rival: { who: 'laozhou', pace: few(s, 32, 52) }, tip: '抓鱼，头尾接起来，看谁先够长' }),
+      task: (s) => ({ kind: 'catch', by: 'cm', goal: few(s, 200, 400), rival: { who: 'laozhou', pace: few(s, 50, 100) }, tip: '抓鱼，头尾接起来，看谁先够长' }),
       done: [['老周', '……今天，天不错。'], ['', '这就是他输的那一句。']],
       lose: [['老周', '我赢了。'], ['', '他坐下来，一句话也没说，看着很舒坦。']],
       late: [['老周', '鱼睡了。'], ['', '他把两根鱼叉都擦干净，靠在了一块儿。']],
@@ -1344,7 +1345,7 @@
     {
       id: 'sweeping', title: '铁蛋扫街', icon: 'shovel', who: 'tiedan', at: 6, until: 11, post: 'home',
       talk: [['铁蛋', '我娘叫我扫街。'], ['', '他手里那把扫帚，比他高一头。'], ['铁蛋', '我跑得快。扫得慢。']],
-      task: (s) => ({ kind: 'gather', prop: white(s) ? 'snowpile' : 'leafpile', mode: 'sweep', goal: few(s, 5, 8), spots: ['road', 'home'], tip: '站到边上，一会儿就扫干净了', verb: '扫干净' }),
+      task: (s) => ({ kind: 'gather', prop: white(s) ? 'snow' : 'leaf', mode: 'sweep', goal: few(s, 5, 8), spots: ['road', 'home'], tip: '站到边上，一会儿就扫干净了', verb: '扫干净' }),
       done: [['铁蛋', '我娘说，要扫得能照见人。'], ['', '他低头照了照，拿袖子又擦了一下。']],
       late: [['铁蛋', '风又给吹回来了……'], ['', '他没哭，把扫帚倒过来，又扫了一遍。']],
       gift: (s) => ({ coins: pay(s, 0.8) }),
@@ -1362,7 +1363,7 @@
       id: 'lunchbox', title: '学里多了两张嘴', icon: 'book', who: 'azhou', at: 6, until: 11, post: 'home',
       when: home,
       talk: [['阿舟', '掌柜的，学里又多了两个孩子。'], ['阿渔', '哪儿来的？'], ['阿舟', '闻着饭香来的。']],
-      task: (s) => ({ kind: 'carry', goal: few(s, 2, 4), spots: [[50, 22], [52, 23], [54, 22], [56, 23]], secs: 90, tip: '出餐台上有菜就行，送到村口' }),
+      task: (s) => ({ kind: 'carry', goal: few(s, 2, 4), who: ['doubao', 'tiedan', 'erniu', 'tao'], spots: [[50, 22], [52, 23], [54, 22], [56, 23]], secs: 60, tip: '出餐台上有菜就行，送到村口' }),
       done: [['阿舟', '都吃完了。有个孩子，在描红本上写了个「再」。'], ['阿渔', '再什么？'], ['阿舟', '跟陶先生学的。']],
       late: [['阿舟', '没事，我给他们讲了条鱼的故事。'], ['', '越讲，大伙儿越饿。']],
       gift: (s) => ({ coins: pay(s, 1), lot: 1 }),
@@ -1387,7 +1388,7 @@
     {
       id: 'portrait', title: '画像先生缺张画', icon: 'dress', who: 'painter', at: 6, until: 11, post: 'home',
       talk: [['画像先生', '我想画一张应景的。衣裳得跟今天对得上。'], ['阿渔', '这身不行？'], ['画像先生', '这身，画过六回了。']],
-      task: () => ({ kind: 'wear', tag: 'fit', tip: '去衣橱换一身应景的衣裳或头饰' }),
+      task: (s) => ({ kind: 'wear', tag: G.Year.season(s) || 'autumn', tip: '去衣橱换一身应景的衣裳或头饰' }),
       done: [['', '眼睛是眼睛，鼻子是鼻子，就是嘴角画高了。'], ['阿渔', '我没笑。'], ['画像先生', '你转身以后笑的。']],
       late: [['画像先生', '人没来，我把门画了。']],
       gift: (s) => ({ coins: pay(s, 0.9), lot: 1 }),

@@ -218,13 +218,13 @@ function check(t, at, e) {
   if (t.verb != null) assert.ok(t.verb.length <= 5, `${at}：动作键 ${t.verb}`);
   if (t.bring) for (const k of Object.keys(t.bring)) { assert.ok(isItem(k), `${at}：捎来的 ${k}`); int(t.bring[k], k); }
   if (t.rival) { assert.ok(L.CAST[t.rival.who], at); assert.ok(t.rival.pace > 0, at); }
-  if (t.kind === 'gather') { has('prop', 'goal', 'spots', 'mode', 'secs', 'hint', 'more'); assert.ok(t.prop, at); assert.ok(MODES.includes(t.mode), `${at}：${t.mode}`); int(t.goal, 'goal'); assert.ok(t.goal <= 10, at); spots(); if (t.secs) assert.ok(t.secs >= 40, at); if (t.mode === 'hide') assert.ok(t.hint, at + '：躲着的要有动静'); }
+  if (t.kind === 'gather') { has('prop', 'goal', 'spots', 'mode', 'secs', 'hint'); assert.ok(t.prop, at); assert.ok(MODES.includes(t.mode), `${at}：${t.mode}`); int(t.goal, 'goal'); assert.ok(t.goal <= 10, at); spots(); if (t.secs) assert.ok(t.secs >= 40, at); if (t.mode === 'hide') assert.ok(t.hint, at + '：躲着的要有动静'); }
   else if (t.kind === 'serve') { has('goal', 'meal', 'hint', 'rival'); int(t.goal, 'goal'); assert.ok(['lunch', 'dinner'].includes(t.meal), at); hint(); }
-  else if (t.kind === 'carry') { has('goal', 'dish', 'hint', 'spots', 'secs', 'more'); int(t.goal, 'goal'); assert.ok(t.goal <= 4, at + '：别跑断腿'); spots(); hint(); }
+  else if (t.kind === 'carry') { has('goal', 'dish', 'hint', 'spots', 'secs', 'who'); for (const k of [].concat(t.who || [])) assert.ok(L.CAST[k], `${at}：${k} 是谁`); int(t.goal, 'goal'); assert.ok(t.goal <= 4, at + '：别跑断腿'); spots(); hint(); }
   else if (t.kind === 'catch') { has('goal', 'sp', 'by', 'rival', 'until'); int(t.goal, 'goal'); assert.ok(['n', 'cm'].includes(t.by), at); if (t.sp) assert.ok(G.FISH[t.sp], at); }
   else if (t.kind === 'cook') { has('goal', 'dish', 'hint', 'perfect'); int(t.goal, 'goal'); assert.ok(t.goal <= 3, at); hint(); }
   else if (t.kind === 'play') { has('game', 'opts'); assert.ok(GAMES.includes(t.game), `${at}：${t.game}`); }
-  else if (t.kind === 'wear') { has('tag'); assert.ok(typeof t.tag === 'string', at); }
+  else if (t.kind === 'wear') { has('tag'); assert.ok(['spring', 'summer', 'autumn', 'winter'].includes(t.tag), `${at}：${t.tag}`); }
   else if (t.kind === 'place') { has('n'); int(t.n, 'n'); }
   else assert.fail(`${at}：不认得的任务 ${t.kind}`);
   // 要跑开的排在关门的时候，招呼客人的排在那一市里
