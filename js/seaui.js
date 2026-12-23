@@ -182,7 +182,7 @@
       P.redraw();
       G.UI.refresh();
     },
-    onOpen: () => { pick = ''; tab = 'pack'; P.redraw(); },
+    onOpen: () => { pick = ''; tab = 'pack'; P.redraw(); if (!Z.trip) setTimeout(ready, 300); },
   });
 
   // ---------- 返航 ----------
@@ -243,6 +243,20 @@
     if (!now && queue.length && (queue[0].wait -= dt) <= 0) show(queue.shift());
   }
 
+  // ---------- 趁装船先把海上的画备好 ----------
+
+  let todo = [];
+  function brew() {
+    const t = performance.now();
+    while (todo.length && performance.now() - t < 5) todo.shift()();
+    if (todo.length) setTimeout(brew, 24);
+  }
+  function ready() {
+    const s = G.state, busy = todo.length, first = Z.trip ? Z.trip.first : !s.sea.trips, n = Z.trip ? Z.loaded() : Z.room(s);
+    todo = G.SeaArt.ahead({ ids: Z.shown(s), lv: Math.max(1, s.buildings.dock), food: Math.min(3, Math.ceil(n / Math.max(1, Z.room(s)) * 3)), her: G.Sprites.her(s), mate: first ? G.Sprites.OLD_ZHOU : null });
+    if (!busy) brew();
+  }
+
   // ---------- 海上的横幅、按钮 ----------
 
   G.UI.strips.sea = {
@@ -273,7 +287,8 @@
     back.addEventListener('click', () => { if (G.Audio) G.Audio.play('tap'); homeward(); });
     hud.querySelector('.bottom').prepend(back);
 
-    on('sea:go', () => { told = {}; queue = []; show(null); zhou('go', 1.6); });
+    on('sea:go', () => { told = {}; queue = []; show(null); zhou('go', 1.6); ready(); });
+    on('sea:clear', ready);
     on('sea:meet', (e) => zhou(e.kind, 1));
     on('sea:bump', () => zhou('bump', 0.4));
     on('sea:mist', () => zhou('mist'));

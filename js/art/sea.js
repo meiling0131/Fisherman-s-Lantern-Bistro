@@ -835,6 +835,27 @@
     return c;
   });
 
+  /**
+   * 头一回画到的东西要现画，一条船十几毫秒，九个水手又是九十毫秒：趁装船、趁刚离岸，一样一样先备好。返回一串活儿，隔一会儿叫一个；画过的再叫不费事。
+   * o = { ids 海上看得见的灯, lv 船坞几级, food 舱里几只食盒, her 她的样子, mate 同船的人 }
+   */
+  A.ahead = (o) => {
+    const two = [0, 1], out = [() => A.swell(0), () => A.swell(1), () => A.haze(), () => A.cloud(0), () => A.cloud(1), () => A.cloud(2)];
+    const boat = (step) => { for (let i = 0; i < A.HEADINGS; i++) out.push(() => A.boat({ lv: o.lv, ang: i * Math.PI * 2 / A.HEADINGS, step, her: o.her, mate: o.mate, food: o.food })); };
+    boat(-1);
+    for (const id of o.ids) {
+      if (id === 'qian') for (let i = 0; i < 9; i++) out.push(() => S.char(A.hand(i)));
+      if (id === 'cai') for (let i = 0; i < 5; i++) out.push(() => S.char(A.mate(i)));
+      if (id === 'feng') for (const lit of two) for (const k of two) out.push(() => A.tower(k, !!lit));
+      else for (const up of id === 'luo' ? two : [0]) for (const k of two) out.push(() => A.vessel(id, k, !!up));
+    }
+    for (const step of [0, 1, 2, 3]) boat(step);
+    for (const r of G.SeaMap.ROCKS) out.push(() => A.rock(r.r, r.v));
+    for (let i = 0; i < 9; i++) for (const k of two) out.push(() => A.skiff(i, k));
+    for (let i = 0; i < 3; i++) for (const k of two) out.push(() => A.crate(i, k));
+    return out;
+  };
+
   /** 从村里望过去的六盏灯：远，只看得见个影子和一点亮。返回 { c, x, y 灯在图上哪儿 }。 */
   A.speck = (id) => memo('speck:' + id, () => {
     const b = Px.brush(22, 22), D = '#1a2650', E = '#2c3d74', L = '#ffe6a0', hull = (x, y, w) => b.r(x, y, w, 1, E).r(x + 1, y + 1, w - 2, 1, D).r(x + 2, y + 2, w - 4, 1, D), lamp = (x, y) => { b.r(x, y, 2, 2, L); return { c: b.c, x: x + 1, y: y + 1 }; };
