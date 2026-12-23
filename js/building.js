@@ -35,11 +35,11 @@
   };
   /**
    * 第 k 位（从 0 数）来干活的人站哪一格，朝哪一点（像素）敲：{ x, y, to }。from 是他现在在哪（像素）。
-   * 没有地块的几样各有各的地方：小馆、客栈在门的两边，灶台在厨房里，运输线在西墙外，修路在山脚下。
+   * 没有地块的几样各有各的地方：小馆、客栈、小屋在门的两边，灶台在厨房里，运输线在西墙外，修路在山脚下。
    */
   B.foot = (map, id, from, k) => {
     const r = map.restaurant, side = k % 2 ? -1 : 1, front = r.oy + r.h;
-    const at = { restaurant: [r.door[side > 0 ? 1 : 0].x + side, front + 1, 0, -1], stove: [r.ox + 2, r.oy + 1 + (k % 2), 0, -1], line: [r.ox - 2, r.oy - 1 - (k % 2), 1, 0], road: [56 - (k % 2), 20, 0, -1] };
+    const at = { restaurant: [r.door[side > 0 ? 1 : 0].x + side, front + 1, 0, -1], stove: [r.ox + 2, r.oy + 1 + (k % 2), 0, -1], line: [r.ox - 2, r.oy - 1 - (k % 2), 1, 0], road: [56 - (k % 2), 20, 0, -1], cottage: [map.spots.home.x + side, map.spots.home.y, 0, -1] };
     const o = map.objects.find((q) => (id === 'traps' ? q.act === 'trap' : q.act === 'build' && q.id === id)), q = o ? null : at[id === 'inn' ? 'restaurant' : id];
     if (!o) return { x: q[0], y: q[1], to: { x: (q[0] + 0.5 + q[2] / 2) * TILE, y: (q[1] + 0.5 + q[3] / 2) * TILE } };
     let t = G.Map.standTile(map, o, from.x, from.y) || { x: o.x, y: o.y + o.h };

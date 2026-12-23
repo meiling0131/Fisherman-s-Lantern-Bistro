@@ -709,3 +709,26 @@ test('屋里的大按钮：能买家具那天提一句布置小屋，翻过一�
     assert.equal(label(), '上床睡觉');
   } finally { G.Cards.offer = G.Cards.offerOld; delete G.Cards.offerOld; G.Booking.offer = offer; G.Tale.mail = mail; }
 });
+
+test('雇着工匠扩建小屋：两位站在门的两边，朝着小屋敲，不堵门；扩到哪一级都一样', () => {
+  for (let lv = 1; lv < 5; lv++) {
+    const s = fresh();
+    Object.assign(s, { coins: 999999, wood: 9999, stone: 9999 });
+    s.gate.free = 1; s.stats.served = 9999;
+    Object.assign(s.buildings, { restaurant: 6, yard: 2, house1: 3, house2: 1, cottage: lv });
+    G.Sim.init(s);
+    G.Home.leave();
+    G.Residents.sync(s);
+    s.day = 6; s.clock = 9;
+    for (let i = 0; i < 2; i++) assert.ok(G.Residents.assign(s, s.residents[i].id, 'builder'));
+    const log = record('site:hit');
+    assert.equal(G.Building.start(s, 'cottage'), true, `${lv} 级`);
+    G.Building.site(s, 'cottage').hoursLeft = 50;
+    for (let t = 0; t < 30; t += 0.05) G.Sim.update(0.05);
+    const at = G.npcs.filter((n) => n.res.job === 'builder').map((n) => G.Actor.tileOf(n.actor)), door = G.map.spots.home;
+    assert.deepEqual(at.map((t) => t.x).sort(), [door.x - 1, door.x + 1], `${lv} 级，站在 ${JSON.stringify(at)}`);
+    assert.ok(at.every((t) => t.y === door.y));
+    assert.ok(log.length > 3 && log.every((e) => e.p.id === 'cottage'));
+    assert.match(G.Residents.status(s, s.residents[0]), /小屋/);
+  }
+});
