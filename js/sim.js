@@ -1051,6 +1051,7 @@
     G.Restaurant.clear(s);
     G.Auto.settle(s);
     G.Residents.settle(s);
+    G.Days.settle(s);
     G.Glow.reset();
     S.cancel();
     G.Restaurant.setOpen(s, false);

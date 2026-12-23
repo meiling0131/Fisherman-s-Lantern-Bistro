@@ -1146,6 +1146,58 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 /* 五包：衣橱、猫一家 */
 
 /* 六包：对话框、今天的新鲜事 */
+.talk { position: absolute; inset: 0; cursor: pointer; touch-action: manipulation; background: linear-gradient(rgba(43, 34, 51, 0) 45%, rgba(43, 34, 51, 0.38)); animation: fade 0.16s ease-out; }
+#layer > .talk.out { opacity: 0; pointer-events: none; transition: opacity 0.18s; }      /* 淡出的时候就不挡手了 */
+#app.talking .stick, #app.talking .act-key, #app.talking .lamp, #app.talking .service { visibility: hidden; }
+#app.talking .toasts { bottom: calc(300px + var(--safe-b)); }
+.talk-box {
+  --face: 80px;                                      /* 半身像多宽：16 像素放大 5 倍 */
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(78px + var(--safe-b));      /* 底下那排按钮上头 */
+  width: calc(100% - 16px); min-height: 118px; padding: 20px 16px 20px calc(var(--face) + 20px);
+  display: grid; align-content: center; gap: 10px;
+  background: var(--paper); color: var(--ink); border: 3px solid var(--wood-dark); border-radius: 12px;
+  box-shadow: 0 4px 0 rgba(43, 34, 51, 0.5), inset 0 0 0 2px #fff6dc; font-size: 17px; line-height: 1.55;
+}
+.talk-box canvas { position: absolute; left: 11px; bottom: 0; width: var(--face); height: calc(var(--face) * 18 / 16); image-rendering: crisp-edges; image-rendering: pixelated; pointer-events: none; }
+.talk.small .talk-box canvas { width: calc(var(--face) * 0.8); height: calc(var(--face) * 0.9); left: calc(11px + var(--face) * 0.1); }      /* 孩子小一号 */
+.talk-box p { margin: 0; }
+.talk-box .off { visibility: hidden; }
+.talk-box b {
+  position: absolute; left: calc(var(--face) + 14px); top: -19px; padding: 3px 13px 4px; background: #6b5560; color: #fff3d6;
+  border: 3px solid var(--wood-dark); border-radius: 9px; font: normal 17px/1.15 var(--font-display);
+}
+.talk-box b:empty { display: none; }
+.talk-box b.her { background: var(--lantern); }
+.talk-box b.him { background: #3f6f96; }
+.talk.told .talk-box { padding-left: 22px; padding-right: 22px; }
+.talk.told .talk-box p { text-align: center; text-wrap: balance; }
+.talk-skip {
+  position: absolute; right: 8px; top: -44px; min-width: 60px; min-height: 40px; padding: 4px 12px;
+  background: rgba(43, 34, 51, 0.72); color: #fff3d6; border: 2px solid rgba(255, 243, 214, 0.55); border-radius: 7px; font: normal 15px/1 var(--font-display);
+}
+.talk-box .next { position: absolute; right: 13px; bottom: 9px; border: 7px solid transparent; border-top: 9px solid var(--lantern); border-bottom: 0; animation: nod 0.9s ease-in-out infinite; }
+/* 二选一：短的并排，摆不下就上下叠 */
+.talk-picks { display: flex; flex-wrap: wrap; gap: 9px 11px; }
+.talk-picks .act { flex: 1 1 8em; min-height: 48px; padding: 5px 10px; font-size: inherit; line-height: 1.3; white-space: normal; }
+.talk.ask { cursor: default; }
+/* 礼：一样一样弹出来 */
+.talk.gift .talk-box p { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; }
+.talk .got { display: grid; justify-items: center; gap: 2px; min-width: 62px; animation: bump 0.35s ease-out backwards; font: normal 16px/1.2 var(--font-display); }
+.talk .got u { text-decoration: none; white-space: nowrap; }
+.talk.gift em { flex-basis: 100%; font: normal 16px/1.35 var(--font-display); color: #a2382a; }
+.ev.day { background: #7a4a78; }
+.ev.day.hot { background: #a8432f; }
+@media (min-width: 700px) and (min-height: 700px) {
+  .talk-box { --face: 112px; bottom: calc(92px + var(--safe-b)); width: min(calc(100% - 60px), 780px); min-height: 136px; padding: 24px 30px 24px calc(var(--face) + 34px); font-size: 21px; }
+  .talk-box canvas { left: 20px; }
+  .talk.small .talk-box canvas { left: calc(20px + var(--face) * 0.1); }
+  .talk-box b { left: calc(var(--face) + 26px); font-size: 20px; }
+  .talk .got, .talk.gift em { font-size: 19px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {      /* 按钮竖排在右边：框贴着底，右边让出那一列 */
+  .talk-box { left: calc(10px + var(--safe-l)); right: calc(80px + var(--safe-r)); transform: none; width: auto; max-width: 680px; margin: 0 auto; bottom: calc(10px + var(--safe-b)); min-height: 96px; padding-top: 15px; padding-bottom: 15px; font-size: 16px; }
+  #app.talking .toasts { bottom: calc(150px + var(--safe-b)); }
+}
 
 /* 七包：新鲜事的小游戏 */
 
