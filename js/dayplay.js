@@ -1016,10 +1016,20 @@
     brew_wintersweet: (b) => { b.line(1, 13, 7, 6, '#5f4436').line(2, 13, 8, 6, '#5f4436').line(7, 6, 12, 2, '#5f4436').line(6, 8, 12, 9, '#5f4436'); for (const [x, y] of [[4, 4], [9, 3], [11, 8], [5, 10]]) b.ell(x, y, 2.6, 2.4, '#f6dc4e').ell(x, y, 1, 1, '#a8402e').p(x - 1, y - 2, '#fff6b0'); },
     brew_mum: (b) => { for (let i = 0; i < 12; i++) { const a = i * TAU / 12; b.ell(7 + Math.cos(a) * 4.4, 7 + Math.sin(a) * 4.4, 1.7, 1.7, i % 2 ? '#ffd94a' : '#f4bc2e'); } b.ell(7, 7, 3.4, 3.4, '#ffe67a').ell(7, 7, 1.7, 1.7, '#e89a24'); },
   };
+  // 三十天里横幅上用的几样
+  const SIGNS = {
+    noodle: (b) => b.line(9, 0, 6, 6, '#8a5a34').line(12, 0, 8, 6, '#a8703f').ell(7, 6, 6, 2.6, '#ffe9b0').r(2, 5, 9, 1, '#f2c86a').r(3, 7, 9, 1, '#f2c86a').ell(4.4, 5.2, 2.2, 1.6, '#ffffff').ell(4.4, 5.2, 1.1, 0.9, '#ffb43a').r(9, 5, 3, 1, '#6fae4c').p(10, 4, '#8fce62')
+      .r(0, 7, 14, 2, '#b8453a').r(1, 7, 12, 1, '#e8806a').r(1, 9, 12, 2, '#a03a30').r(3, 11, 8, 1, '#8a2f28').r(4, 12, 6, 2, '#b8453a').r(3, 9, 2, 1, '#ffd98a').r(9, 9, 2, 1, '#ffd98a'),
+    shovel: (b) => b.line(11, 2, 5, 8, '#b8804a').line(12, 2, 6, 8, '#8a5a34').line(9, 0, 13, 4, '#e0b078').ell(4, 10, 3.8, 3.8, '#9aa6b8').ell(3.2, 9.4, 2, 2.2, '#dfe8f2').line(6, 8, 2, 12, '#7a8496').ell(3, 12, 3, 1.6, '#ffffff'),
+    bell: (b) => b.r(5, 0, 4, 1, '#e2483a').r(6, 0, 2, 3, '#e2483a').ell(7, 5.4, 4.2, 3.8, '#f2c84a').r(3, 5, 8, 5, '#f2c84a').r(4, 4, 2, 6, '#fff0a0').r(10, 5, 1, 5, '#c98a24').r(1, 10, 12, 2, '#d89a2a').r(2, 10, 4, 1, '#fff0a0').ell(7, 13, 1.8, 1.2, '#8a5a34'),
+    couplet: (b) => { b.r(5, 4, 4, 10, '#8a5a34').r(5, 4, 1, 10, '#b8804a').p(8, 9, '#f2c84a').r(4, 0, 6, 3, '#e2483a').r(0, 2, 4, 12, '#e2483a').r(10, 2, 4, 12, '#e2483a').r(0, 2, 4, 1, '#ff8a6a').r(10, 2, 4, 1, '#ff8a6a').r(5, 1, 1, 1, '#f2c84a').r(7, 1, 2, 1, '#f2c84a'); for (const y of [4, 7, 10]) b.r(1, y, 2, 2, '#4a1f2a').r(11, y, 2, 2, '#4a1f2a').p(2, y, '#e2483a').p(11, y + 1, '#e2483a'); },
+    scale: (b) => b.r(6, 0, 2, 3, '#8a5a34').r(0, 3, 14, 2, '#b8804a').r(0, 3, 14, 1, '#e8bc80').p(4, 4, '#5b3a22').p(6, 4, '#5b3a22').p(8, 4, '#5b3a22').line(3, 5, 0, 9, '#e8d8b0').line(3, 5, 6, 9, '#e8d8b0').r(0, 9, 7, 4, '#d8a45c').r(0, 9, 7, 1, '#f6d69a').r(1, 11, 5, 1, '#a8703f').r(11, 5, 1, 3, '#e8d8b0').ell(11.4, 10, 2.5, 2.9, '#5b5b6a').ell(10.6, 9.2, 0.9, 1.3, '#9a9aac'),
+    ladle: (b) => b.line(12, 0, 8, 7, '#e0b078').line(13, 0, 9, 7, '#8a5a34').r(11, 0, 3, 1, '#b8804a').ell(5.4, 9.4, 5, 3.9, '#aab0c0').r(0, 7, 11, 1, '#eef2f8').ell(5.4, 8.6, 4, 1.4, '#e8a04a').ell(4, 8.3, 1.4, 0.6, '#ffd890').r(3, 12, 6, 1, '#7a8496').p(7, 8, '#6fae4c'),
+  };
   for (const id of Object.keys(DRAWN)) G.Icons.define(id, DRAWN[id]);
+  for (const id of Object.keys(SIGNS)) if (!G.Icons.has(id)) G.Icons.define(id, SIGNS[id]);
 
   P.init = () => {
-    if (G.Days && !G.Days.play) G.Days.play = (game, opts, done) => P.open(game, opts, done);
     window.addEventListener('resize', fit);
     window.addEventListener('orientationchange', () => setTimeout(fit, 250));
     window.addEventListener('keydown', (e) => {
