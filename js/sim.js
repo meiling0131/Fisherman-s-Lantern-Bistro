@@ -34,6 +34,7 @@
   const hooks = [
     ['build:start', refresh],     // 搭起脚手架
     ['build:done', (e) => G.Town.atHome(() => { refresh(); G.Residents.sync(G.state); G.Inn.refresh(G.state); if (e.id === 'bazaar') G.Bazaar.init(G.map, G.state); })],   // 新房子、新桌子、码头、新居民、新客房、大集上多出来的人
+    ['build:done', (e) => { if (e.id === 'dock' && !G.Town.at) G.Fishing.shoo(); }],      // 船停下来了，那一片水面的鱼让开
     ['boat:come', refresh],       // 货船靠岸、开走
     ['boat:leave', refresh],
     ['open:changed', (p) => G.Hours.changed(G.state, p.open)],
@@ -57,6 +58,7 @@
     G.Tale.init();
     G.Side.init();
     G.Town.init();
+    G.Sea.init();
     G.map = G.Map.build(state);
     const st = G.map.spots.start;
     const p = (G.player = G.Actor.create('player', center(st.x), center(st.y)));
@@ -336,7 +338,7 @@
   S.visit = (o, arg) => {
     if (S.paused || S.dayOver) return 'none';
     if (G.Home.inside) return G.Home.visit(o);
-    if (G.Town.at && !G.map.objects.includes(o)) { toast('先坐车回村，再去忙这件'); return 'none'; }
+    if (G.Town.at && !G.map.objects.includes(o)) { toast(atSea() ? '先返航，再去忙这件' : '先坐车回村，再去忙这件'); return 'none'; }
     if (o.depleted) { toast('今天采完了，明天再来'); return 'none'; }
     if (!G.player.serve) return use(o, arg);
     if (o.act === 'counter') {
@@ -421,6 +423,10 @@
   }
 
   const FULL_BAG = '鱼篓满了，先去做几道菜';
+  /** 人在海上（不算家里那一遍）：动作键、点击、指路都归 sea.js。 */
+  const atSea = () => G.Town.at === 'sea' && !G.Town.muted;
+  /** 有船，也下过水了。 */
+  const afloat = (s) => s.buildings.dock > 0 && G.Side.past(s, 'sea2');
   /** 这块地上的机器箱子里有几件；不是机器是 0。 */
   const holds = (id) => (G.Auto.IDS.includes(id) ? G.Auto.count(G.state, id) : 0);
   function interact(o, arg) {
@@ -457,6 +463,7 @@
       case 'build':
         if (o.id === 'garden' && G.Building.harvestGarden(s) > 0) break;      // 菜熟了就直接收
         if (holds(o.id)) { if (!G.Auto.collect(s, o.id)) toast(FULL_BAG, 'warn'); break; }      // 机器的箱子里有东西，先搬空
+        if (o.id === 'dock' && afloat(s)) { G.bus.emit('ui:open', { panel: 'sea' }); break; }      // 船下过水了，点它就是要出海
         G.bus.emit('ui:open', { panel: 'build', id: o.id });
         break;
       default: break;
@@ -511,7 +518,7 @@
       case 'desk': return { label: '客栈', late: 6 };
       case 'room': return G.Inn.need(s, o.id) ? { label: G.Inn.need(s, o.id) } : null;
       case 'tree': case 'rock': return o.depleted ? null : { label: NODE[o.act], late: 2 };
-      case 'build': return o.id === 'garden' && s.garden.ripe ? { label: '收菜' } : holds(o.id) ? { label: '收' + (G.buildingDef(o.id).thing || '鱼') } : { label: G.buildingName(o.id), late: 6 };
+      case 'build': return o.id === 'garden' && s.garden.ripe ? { label: '收菜' } : holds(o.id) ? { label: '收' + (G.buildingDef(o.id).thing || '鱼') } : o.id === 'dock' && afloat(s) ? { label: '出海' } : { label: G.buildingName(o.id), late: 6 };
       case 'station': case 'cart': case 'market': case 'master': case 'folk': case 'camel': case 'branch': case 'race': return G.Town.handy(o);
       case 'chat': return G.Side.handy(o);
       case 'bazaar': return G.Bazaar.handy(o);
@@ -539,6 +546,7 @@
   S.near = () => {
     const s = G.state, p = G.player;
     if (!p || G.Town.muted || S.paused || S.dayOver || G.Fight.cur) return null;
+    if (atSea()) return G.Sea.near();
     if (G.Home.inside) return G.Home.near();
     if (p.floor === 2) return beside() || extra('near', p);
     return (!G.Town.at && people(p)) || (p.serve ? null : (!G.Town.at && extra('near', p)) || around(s, p));
@@ -570,6 +578,7 @@
   S.act = () => {
     const n = S.near(), p = G.player;
     if (!n) return 'none';
+    if (atSea()) return G.Sea.act();
     const o = n.target;
     if (n.kind === 'cat') return S.touchCat();
     if (n.kind === 'serve') { const r = S.order(o); S.serveAll(); return r; }
@@ -618,7 +627,7 @@
    */
   S.guide = () => {
     if (G.Home.inside) return G.Home.guide();
-    if (G.Town.at) return G.Town.muted ? null : G.Town.guide();      // 家里那一遍里问的：人不在，没有该去的地方
+    if (G.Town.at) return G.Town.muted ? null : atSea() ? G.Sea.guide() : G.Town.guide();      // 家里那一遍里问的：人不在，没有该去的地方
     const s = G.state, step = S.next();
     if (step) return step;
     if (G.Tale.night) return G.Tale.night.stage === 'boat' ? thing(find('skiff'), '接阿舟') : null;
@@ -654,6 +663,7 @@
     const stall = { haggle: 'mine', fame: 'mine', toss: 'toss', goose: 'toss', goldfish: 'scoop', crab: 'crab', suit: 'cloth', decor: 'prize', opera: 'stage', sky: 'sky' }[id];
     if (stall) { const o = G.map.objects.find((q) => q.act === 'bazaar' && q.id === stall); return o ? Object.assign(thing(o, G.STALLS[stall].name), { away: true }) : null; }
     if (id === 'gong') return Object.assign(thing(plot('bazaar'), '去赶集'), { away: true });
+    if (['sail', 'lights', 'bottle', 'route', 'haul'].includes(id)) return plot('dock') ? Object.assign(thing(plot('dock'), '去船坞'), { away: true }) : null;
     if (id === 'shrimp' && !s.side.box) return dish('spicy_shrimp');
     if (['town', 'branch', 'shrimp', 'visit', 'jar'].includes(id)) return find('station') ? Object.assign(thing(find('station'), '驿站'), { away: true }) : null;
     return id === 'garden' && s.garden.ripe ? thing(plot('garden'), '菜园') : null;
@@ -716,6 +726,7 @@
   /** 照着指路的目标去做。 */
   S.navigate = (target) => {
     if (!target || S.paused || S.dayOver) return;
+    if (atSea()) return G.Fight.cur ? 'none' : G.Sea.navigate(target);
     if (G.player.floor === 2 && !(target.obj && target.obj.floor === 2)) return onFloor(1, () => S.navigate(target));      // 楼下、外头的事，先下楼
     if (target.kind === 'serve') return S.serveAll() ? 'serve' : 'none';
     if (target.kind === 'cook') return S.cook(target.id, target.hint);
@@ -752,6 +763,7 @@
   S.tap = (x, y) => {
     const p = G.player, map = G.map;
     if (!p || S.paused || S.dayOver || G.Fight.cur) return 'none';
+    if (atSea()) return G.Sea.tap(x, y);
     if (G.Home.inside) return G.Home.tap(x, y);
     if (p.floor === 2) return upstairs(x, y);
     const met = G.Town.at ? '' : meet(x, y);
@@ -848,6 +860,7 @@
   /** 按住拖动：只走路，不出手。 */
   S.hold = (x, y) => {
     if (!G.player || S.paused || S.dayOver || G.Fight.cur) return 'none';
+    if (atSea()) return G.Sea.hold(x, y);
     if (G.Home.inside) return G.Home.hold(x, y);
     if (G.player.floor === 2) return moveTo(x, y + G.Inn.LIFT, false);
     if (G.player.serve) S.cancel();
@@ -857,7 +870,7 @@
   /** 出手范围圈的半径（像素）；够得着的范围内没有水面、也没有沙滩上的猎物时为 0。 */
   S.ring = () => {
     const p = G.player;
-    if (p.floor === 2) return 0;
+    if (p.floor === 2 || atSea()) return 0;
     const tool = G.tool(G.state);
     const r = tool.range * TILE;
     if (G.Map.nearWater(G.map, p.x, p.y, tool.range)) return r;
@@ -971,7 +984,10 @@
     if (S.paused || S.dayOver) { goals(s); return; }               // 面板里买东西、开工也可能完成任务
     if (G.Home.inside) { G.Home.update(dt); goals(s); return; }    // 人在屋里，外面停着，钟也不走
     if (G.Fight.cur) { G.Fight.update(dt); return; }               // 拉大鱼时，别的都先停一停
-    if (G.Town.at) {                                               // 人在镇上：家里照常过，眼前是镇子
+    if (atSea()) {                                                 // 人在海上：家里照常过，只是慢一半
+      G.Town.atHome(() => S.tick(dt * G.Sea.SLOW, false));
+      G.Sea.update(dt, s);
+    } else if (G.Town.at) {                                        // 人在镇上：家里照常过，眼前是镇子
       G.Town.atHome(() => S.tick(dt, false));
       G.Fishing.update(dt, S.ctx);
       updatePlayer(dt);
@@ -1030,6 +1046,7 @@
     G.Auto.overnight(s, night);
     G.Flavor.morning(s);
     G.Side.morning(s);
+    G.Sea.morning(s);
     G.Decor.morning(s);
     G.Cats.morning(s);
     G.Days.morning(s);
@@ -1069,7 +1086,7 @@
       day: s.day, hour: s.clock,
       earned: s.stats.earnedToday, tips: s.stats.tipsToday,
       served: s.stats.servedToday, lost: s.stats.lostToday, caught: s.stats.caughtToday,
-      wages: pay.paid, quit: pay.quit, fix, inn: s.daily.inn, mart: s.daily.bazaar.coins,
+      wages: pay.paid, quit: pay.quit, fix, inn: s.daily.inn, mart: s.daily.bazaar.coins, sea: s.daily.sea.coins,
       coins: s.coins, rep: s.rep, stars: G.stars(s),
     };
     // 睡着的时候工地照常干活：今天剩下的钟点，加上夜里的 6 小时
@@ -1120,6 +1137,7 @@
     }
     G.Auto.giveBack(snap);
     G.Town.unload(snap);
+    G.Sea.giveBack(snap);                          // 船舱里的菜算回出餐台：读回来人在村里
     snap.open = false;
     if (S.dayOver) advanceDay(snap);
     snap.savedAt = Date.now();

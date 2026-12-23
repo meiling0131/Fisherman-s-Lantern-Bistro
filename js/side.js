@@ -15,14 +15,16 @@
   const PATIENT = 2;               // 前头那条线等了几天还没开头，后头的就不等它了
   const NEAR = 13;                 // 在小馆周围几格之内，才算在家
   const BAY = { x: 42, y: 26 };    // 海湾：这一格往东往南
+  const DOCK = { x: 38.5, y: 28.5, r: 5 };      // 船坞边上：离这儿几格以内（出海回来就站在那儿）
   const GONE = 11;                 // 小满回家以后，骆驼早上来，几点回去
   const POST = 2;                  // 家里的事，几天以后才写得进家书
   const SPICE = 5, WOOD = 6, FISH = 2, BUTTER = 2;      // 每天早上驮来几份料、门口几根柴；赶集日捎来几条鱼、几份酥油
   const DISH = 'spicy_shrimp', MAN = 524;               // 食盒里装什么；小满的种子，见 evening.js
 
+  // 线上写了 free 的（出海那条）：不排队，也不挡别的线；老存档也从头看，见 D.why。
   // 一步是这几种之一：
   //   guest 有位客人来吃饭，走了以后说这一段（tell：等到几点再说）| site 等哪座楼盖到 lv 级 | box 等食盒装好 | 其余是一段画面
-  // 画面在哪讲：place 不写是小馆附近，bay 海湾，sand、snow 邻镇；who 要走到这个人跟前。什么时候：
+  // 画面在哪讲：place 不写是小馆附近，bay 海湾，sand、snow 邻镇，sea 海上；who 要走到这个人跟前。dock：在船坞边上也讲得了。什么时候：
   //   morning 早上出门时 | dark 天黑以后，一晚最多一段 | market 赶集日 | gap 离上一步几小时 | days 隔几天 | rest 小馆几级 | quick 不用歇
   D.ARCS = [
     {
@@ -43,10 +45,15 @@
       steps: [{ id: 'jar1', guest: 'ling' }, { id: 'jar2', gap: 3 }, { id: 'peak', site: 'road', lv: 3 }, { id: 'jar3', place: 'snow' }, { id: 'jar4', place: 'bay', market: true, after: 'tags3' }],
     },
     { id: 'table', rest: 5, when: (s) => ['tags', 'camel', 'bench', 'jar'].every((id) => D.done(s, id)), steps: [{ id: 'table', dark: true }] },
+    {
+      id: 'sea', rest: 3, free: true, when: (s) => s.buildings.pier > 0,
+      steps: [{ id: 'sea1' }, { id: 'dock', site: 'dock', lv: 1 }, { id: 'sea2', quick: true, dock: true }]
+        .concat(['zheng', 'luo', 'qian', 'mo', 'cai', 'feng'].map((who, i) => ({ id: 'light' + (i + 1), place: 'sea', who })), { id: 'sea9', dark: true, days: 1, dock: true }),
+    },
   ];
   const AT = {};                   // 步子的名字 -> { arc, i, q }
   for (const arc of D.ARCS) arc.steps.forEach((q, i) => { AT[q.id] = { arc, i, q }; });
-  const GATES = { bazaar1: 'tags2', road1: 'camel1', road2: 'camel3', inn1: 'bench2', road3: 'jar2' };      // 盖到这一级，要先讲过哪一段
+  const GATES = { bazaar1: 'tags2', road1: 'camel1', road2: 'camel3', inn1: 'bench2', road3: 'jar2', dock1: 'sea1' };      // 盖到这一级，要先讲过哪一段
 
   let retry = 0;                   // 有话说的客人几点以后再来
   let seen = null;                 // 上一次看过的样子：骆驼、长凳上的人变了，地图要重排
@@ -71,30 +78,30 @@
 
   const ready = (s, arc) => s.buildings.restaurant >= arc.rest && (!arc.when || arc.when(s));
   const waited = (s, arc) => (s.side.open[arc.id] ? s.day - dayOf(s.side.open[arc.id]) : 0);
-  /** 前头还有没开头的线，先让它。 */
-  const behind = (s, arc) => D.ARCS.slice(0, D.ARCS.indexOf(arc)).some((a) => ready(s, a) && !begun(s, a) && waited(s, a) < PATIENT);
-  /** 一天只开一条新线。 */
-  const opened = (s) => D.ARCS.some((a) => begun(s, a) && dayOf(s.side.seen[a.steps[0].id]) === s.day);
+  /** 前头还有没开头的线，先让它。free 的不排队。 */
+  const behind = (s, arc) => !arc.free && D.ARCS.slice(0, D.ARCS.indexOf(arc)).some((a) => !a.free && ready(s, a) && !begun(s, a) && waited(s, a) < PATIENT);
+  /** 一天只开一条新线，free 的不算。 */
+  const opened = (s, arc) => !arc.free && D.ARCS.some((a) => !a.free && begun(s, a) && dayOf(s.side.seen[a.steps[0].id]) === s.day);
   const last = (s) => Math.max(0, ...Object.keys(AT).filter((id) => drawn(AT[id].q)).map((id) => s.side.seen[id] || 0));
   const darkToday = (s) => Object.keys(AT).some((id) => AT[id].q.dark && dayOf(s.side.seen[id] || 0) === s.day);
 
   /** 这一步除了地方，别的都合适了没有。 */
   function can(s, { arc, i, q }) {
-    if (!begun(s, arc) && (!ready(s, arc) || behind(s, arc) || opened(s))) return false;
+    if (!begun(s, arc) && (!ready(s, arc) || behind(s, arc) || opened(s, arc))) return false;
     const prev = i ? s.side.seen[arc.steps[i - 1].id] || 0 : 0, from = q.from && waited(s, arc) >= PATIENT ? NOON : q.from || (q.guest ? NOON : 0);
     return s.buildings.restaurant >= (q.rest || 0) && (!q.after || past(s, q.after))
       && s.clock >= from && (!q.morning || s.clock < DAWN) && (!q.dark || (s.clock >= DARK && !darkToday(s))) && (!q.market || G.Bazaar.market(s))
       && now(s) - prev >= (q.gap || 0) && s.day - dayOf(prev) >= (q.days || 0)
       && (q.guest || q.place || q.morning || q.quick || now(s) - last(s) >= GAP);
   }
-  /** 老板娘在哪：sand | snow | in 屋里、楼上 | bay | home 小馆附近 | out 村里别处。 */
+  /** 老板娘在哪：sand | snow | sea | in 屋里、楼上 | bay | home 小馆附近 | dock 船坞边上 | out 村里别处。 */
   function where() {
     const p = G.player, map = G.map;
     if (G.Town.at) return G.Town.at;
     if (G.Home.inside || p.floor === 2) return 'in';
     const x = p.x / TILE, y = p.y / TILE, r = map.restaurant;
     if (x >= BAY.x && y >= BAY.y) return 'bay';
-    return Math.hypot(x - r.ox - r.w / 2, y - r.oy - r.h) <= NEAR ? 'home' : 'out';
+    return Math.hypot(x - r.ox - r.w / 2, y - r.oy - r.h) <= NEAR ? 'home' : Math.hypot(x - DOCK.x, y - DOCK.y) <= DOCK.r ? 'dock' : 'out';
   }
   const off = (s) => !s.tale.from || !!G.Tale.night || G.Tale.due(s);       // 他回来那天，支线让一让
 
@@ -107,7 +114,7 @@
   function fits(q, at, who) {
     if ((q.who || '') !== (who || '')) return false;
     if (q.place) return at === q.place;
-    return at === 'home' || (q.morning && at === 'out') || (q.bay && at === 'bay');
+    return at === 'home' || (q.morning && (at === 'out' || at === 'dock')) || (q.bay && at === 'bay') || (q.dock && at === 'dock');
   }
   /** 此时此地该放哪一段；没有返回空串。who：走到了这个人跟前。 */
   D.due = (s, who) => {
@@ -154,12 +161,28 @@
 
   // ---------- 放一段 ----------
 
+  /** 海上的人教做菜，再塞点海货：{ icon, text }。会做的就不再教，也不折成金币。 */
+  function teach(s, dishes, goods) {
+    const fresh = dishes.filter((id) => !s.known[id]), more = Object.keys(goods).map((id) => `${G.ITEMS[id].name} ×${goods[id]}`).join('、');
+    for (const id of fresh) s.known[id] = 1;
+    for (const id of Object.keys(goods)) G.addItem(s, id, goods[id], true);
+    const say = [fresh.length && `学会${fresh.map((id) => `「${G.RECIPES[id].name}」`).join('')}`, more].filter(Boolean).join('，还有');
+    return say ? { icon: fresh[0] || Object.keys(goods)[0], text: say } : null;
+  }
   const GIFTS = {
     tags2: (s, f) => (f.mart ? null : G.Evening.accept(s, { wood: 10 })),
     bench2: (s) => G.Evening.accept(s, { wood: 12 }),
     camel4: (s, f) => (f.known ? null : G.Evening.accept(s, { recipe: DISH })),
     camel5: (s) => { s.side.box = 0; return null; },
     table: (s) => G.Evening.accept(s, { draw: 1 }),
+    sea2: (s) => { G.Decor.give(s, 'ship_model'); return null; },
+    light1: (s) => teach(s, ['salt_hairtail'], { hairtail: 3 }),
+    light2: (s) => teach(s, ['urchin_rice'], { urchin: 3 }),
+    light3: (s) => teach(s, ['croaker_noodle'], { pepper: 4, croaker: 2 }),
+    light4: (s) => { G.Decor.give(s, 'sea_chart'); return teach(s, ['flyfish_ball', 'sweet_carp'], { flyfish: 4 }); },
+    light5: (s) => { G.Wear.give(s, 'captain'); return teach(s, ['squirrel_grouper'], { grouper: 2 }); },
+    light6: (s) => teach(s, ['pepper_sailfish'], { sailfish: 1, pepper: 2 }),
+    sea9: (s) => { G.Cards.add(s, 1, '第七盏渔火'); return teach(s, ['seven_pot'], {}); },
   };
   /** 放这一段，放完记下来。画面由 G.Tale.show 接着；没接上就当放完了。 */
   D.play = (id, done) => {
@@ -242,10 +265,11 @@
 
   // ---------- 盖什么要等故事 ----------
 
-  /** 故事还没讲到，盖不了：一句话说在等什么；盖得了是空串。 */
+  /** 故事还没讲到，盖不了：一句话说在等什么；盖得了是空串。老存档不拦，只有出海那条是新故事，人人从头看。 */
   D.why = (s, id, lv) => {
-    const key = id + lv;
-    return !GATES[key] || !s.tale.from || s.side.free || past(s, GATES[key]) ? '' : G.Lore.wait(key, s);
+    const key = id + lv, step = GATES[key];
+    if (!step || past(s, step) || (!AT[step].arc.free && (!s.tale.from || s.side.free))) return '';
+    return G.Lore.wait(key, s);
   };
 
   // ---------- 任务面板 ----------
@@ -263,13 +287,13 @@
   // ---------- 跟主线扣上 ----------
 
   // 哪一段写进哪几封家书：讲过两天以后，头一封写得下的
-  const NOTES = [['bench', 'bench2', ['eve', 'lantern', 'palace', 'post']], ['lamps', 'tags4', ['huaian', 'eve', 'lantern', 'palace', 'post', 'road']]];
-  const LINE = { eve: 2, lantern: 3 };                                      // 写在第几句前头；不写的接在回信后头
+  const NOTES = [['bench', 'bench2', ['eve', 'lantern', 'palace', 'post']], ['lamps', 'tags4', ['huaian', 'eve', 'lantern', 'palace', 'post', 'road']], ['sea', 'light6', ['palace', 'post', 'road', 'near']]];
+  const LINE = { eve: 2, lantern: 3, near: 2 };                                      // 写在第几句前头；不写的接在回信后头
   /** 这封家书里多写的一段：{ key, at 写在第几句前头, text }；没有返回 null。 */
   D.note = (s, id, day, read) => {
     const t = s.side.told, fresh = ([key, step, ids]) => ids.includes(id) && !Object.values(t).includes(key) && past(s, step) && day - dayOf(s.side.seen[step]) >= POST;
     const hit = read ? null : NOTES.find(fresh), key = read ? t[id] : hit && hit[0];
-    return key ? { key, at: LINE[id] || 1, text: G.Lore.NOTES[key](s) } : null;
+    return key ? { key, at: LINE[id] || 1, text: G.Lore.NOTES[key](s, id) } : null;
   };
   /** 捎话的客人里，落第的书生要是坐过长凳，话就不一样。 */
   D.fellow = (s, v) => (v.id === 'fellow' && past(s, 'bench1') ? Object.assign({}, v, G.Lore.fellow(s)) : v);

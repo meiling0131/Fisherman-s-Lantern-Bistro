@@ -243,6 +243,7 @@
     harbor_pot: '#f4aa55', spicy_bass: '#d8d06a', squid_rice: '#3a3444', lobster_congee: '#f0a090', hodgepodge: '#8fa04a',
     osmanthus_cake: '#ffe9a0', osmanthus_crab: '#e8703a', bamboo_carp: '#f8ecc8', winter_pot: '#e8a050', qingtuan: '#6fae58', mugwort_clam: '#f0cf7a',
     leaf_carp: '#f4aa55', leaf_rice: '#8fcf8a', dumplings: '#fff6e0', new_year_carp: '#e8482a', tangyuan: '#ffffff', zongzi: '#5f9a4a', qiaoguo: '#e8a03a', mooncake: '#d8923a',
+    salt_hairtail: '#e8a83c', croaker_noodle: '#f0b838', urchin_rice: '#ff9a2e', flyfish_ball: '#ff7a3a', squirrel_grouper: '#e8482a', pepper_sailfish: '#c88a5a', seven_pot: '#ffe6a4',
   };
   O.counter = (ids) => memo('counter:' + ids.join(','), () => {
     const b = Px.brush(32, 23);
@@ -657,6 +658,7 @@
       case 'boat': c = O.boat(O.cargo(st), 0); bob = Math.round(Math.sin(env.time * 1.7)); break;
       case 'skiff': c = O.skiff(o.empty, Math.floor(env.time * 0.8) % 2); bob = Math.round(Math.sin(env.time * 1.7)); break;
       case 'dock': c = memo('dockSign', dockSign); break;
+      case 'sloop': return G.SeaArt.moored(o, env);
       case 'planks': c = memo('planks', planks); flat = true; break;
       case 'board': { const t = G.Feast.theme(st); c = O.board(t ? G.THEMES[t].fish[0] : ''); break; }
       case 'lantern': c = memo('lanternPost:' + st.lantern, () => lanternPost(st.lantern)); break;
@@ -672,7 +674,8 @@
       case 'bench': case 'wares': c = G.LoreArt.sprite(o, env); break;
       case 'plot': {
         const w = o.w * TILE, h = o.h * TILE;
-        if (o.building) c = o.id === 'pier' ? memo('pierPost:0', () => pierPost(0)) : memo(`scaffold:${w}:${h}`, () => scaffold(w - 2, h - 4));
+        if (o.id === 'dock' && (o.building || o.level)) c = G.SeaArt.dock(o.level, Math.floor(env.time * 2) % 2, o.building);      // 船坞
+        else if (o.building) c = o.id === 'pier' ? memo('pierPost:0', () => pierPost(0)) : memo(`scaffold:${w}:${h}`, () => scaffold(w - 2, h - 4));
         else if (o.id === 'pier') c = memo('pierPost:' + o.level, () => pierPost(o.level));
         else if (o.level === 0) { c = memo(`lot:${w}:${h}`, () => lot(w - 2, h - 2)); flat = true; }
         else if (G.Auto.IDS.includes(o.id)) c = machine(o, env);
@@ -716,6 +719,7 @@
     else if (id === 'road') c = G.East.road(Math.min(3, n));
     else if (id === 'inn') c = G.House.sign(Math.min(5, n));
     else if (id === 'bazaar') c = G.BazaarArt.arch(Math.min(5, n), 0);
+    else if (id === 'dock') c = G.SeaArt.boat({ lv: Math.min(5, n), ang: 0.4, step: -1, food: 1 }).c;
     else c = homeFor(id, Math.min(3, n));
     return (urls[key] = c.toDataURL());
   };

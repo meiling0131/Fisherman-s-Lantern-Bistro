@@ -402,6 +402,13 @@
     lobster: { W: 2.3, back: '#c63f38', side: '#e2655a', tail: '#d45048', claws: true, feelers: '#e2655a' },
     loach: { W: 1.4, back: '#8f8a86', side: '#e6e2da', tail: '#b4aca4', stripe: '#a59a8c', feelers: '#6f665e' },
     char: { W: 2.6, back: '#5b7f9c', side: '#f3d3cf', tail: '#e2836f', stripe: '#6f93ad' },
+    // 海货，见 sea.js：whip 尾巴拖得细长，wings 张着翅膀，spots 一身斑点，bill 长嘴，sail 背上竖着帆，spiny 圆滚滚一身刺
+    hairtail: { W: 1.5, back: '#a9bfd8', side: '#f2f8ff', tail: '#c4d4e6', whip: true },
+    croaker: { W: 2.8, back: '#d8962a', side: '#ffe07a', tail: '#f0b23c' },
+    flyfish: { W: 1.8, back: '#3a68a8', side: '#d4e8f6', tail: '#5a88bc', fork: true, wings: '#a8dcf2' },
+    urchin: { W: 3.2, back: '#5a3a72', side: '#8a62a8', tail: '#b492cc', spiny: true },
+    grouper: { W: 4.2, back: '#a8523a', side: '#dc9468', tail: '#b8623f', peak: 0.66, spots: '#ffdcae' },
+    sailfish: { W: 2.7, back: '#2a4a8c', side: '#a4c6e4', tail: '#35589a', fork: true, peak: 0.56, bill: '#8ea6cc', sail: '#4f86d8' },
   };
   S.FISH_ART = FISH_ART;
   const rgb = C.hex2rgb;
@@ -420,11 +427,26 @@
     const edge = rgb(C.dim(art.side, 0.38)), eye = rgb(PAL.line);
     const patch = art.patch ? rgb(art.patch) : null, stripe = art.stripe ? rgb(art.stripe) : null;
     const feel = art.feelers ? rgb(art.feelers) : null;
+    const more = { wings: art.wings && rgb(art.wings), spots: art.spots && rgb(art.spots), bill: art.bill && rgb(art.bill), sail: art.sail && rgb(art.sail) };
+    if (art.spiny) return Px.gen(size, size, (x, y) => {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) + ang;
+      if (r <= W) return r < W * 0.45 && dx + dy < 0 ? tail : dx + dy < W * 0.5 ? side : back;
+      return r <= half + 0.9 * k && Math.cos(a * 9 + (frame ? 0.9 : 0)) > (r - W) / (half + k - W) - 0.1 ? (r > half - 0.4 * k ? tail : back) : null;
+    });
     return Px.gen(size, size, (x, y) => {
       const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
       const u = dx * cos + dy * sin;
       let v = -dx * sin + dy * cos;
-      const t = (u + half) / L;                 // 0 = 尾尖，1 = 嘴
+      const t = (u + half) / (art.bill ? L * 0.86 : L);                 // 0 = 尾尖，1 = 嘴
+      if (more.sail && Math.abs(cos) > 0.2) {                           // 背上那张帆是竖着的：往屏幕上头长
+        const z = dx * sin / cos - dy, at = (dx / cos + half) / L, tall = at > 0.26 && at < 0.68 ? 6.4 * k * Math.pow(Math.sin((at - 0.26) / 0.42 * Math.PI), 0.6) * Math.min(1, 0.55 + at) : 0;
+        if (z > 0.6 * k && z <= tall) return z > tall - k ? side : Math.floor(at * L / 1.7 + 40) % 2 ? more.sail : back;
+      }
+      if (art.whip) {                                                   // 一条长带子，尾巴收成一根线
+        const q = Math.abs(v - Math.sin(t * 8 + (frame ? 3.1 : 0)) * 1.2 * k * (1.05 - t)), w = t > 0.84 ? W * Math.sqrt(Math.max(0, (1.02 - t) / 0.18)) : Math.max(0.55 * k, W * Math.min(1, t * 1.8 + 0.08));
+        if (t < 0 || t > 1.02 || q > w) return null;
+        return t > 0.84 && t < 0.93 && q > w * 0.4 ? eye : q < w * 0.5 ? side : t < 0.2 ? tail : back;
+      }
       if (t < 0.5) { const b = (0.5 - t) * 2; v -= b * b * wag; }
       const av = Math.abs(v);
 
@@ -451,6 +473,7 @@
         if (w > 0.25 && av <= w) {
           if (t > 0.8 && t < 0.92 && av > w * 0.4 && w > 1.1 * k) return eye;
           if (patch && t > 0.36 && t < 0.56 && av < w * 0.75) return patch;
+          if (more.spots && t < 0.8 && av < w - 0.8 * k && G.hash2(Math.floor(u / (1.6 * k)) + 50, Math.floor(v / (1.4 * k)) + 50) < 0.3) return more.spots;
           if (av < w * 0.42) return stripe && t < 0.8 ? stripe : back;
           if (av > w - 0.85 * k && w > 1.6 * k) return edge;
           return stripe ? side : (av < w * 0.7 ? C_mid(back, side) : side);
@@ -466,6 +489,11 @@
         if (cu * cu + cv * cv <= 2.6 * k * k) return back;
         if (u > half * 0.2 && u < half - 1 && Math.abs(av - (W + 0.6 * k)) < 0.55 * k) return side;
       }
+      if (more.wings && av > W * 0.6 && av < 6.2 * k) {                  // 张开的一对翅膀，往后掠
+        const lead = half * 0.46 - av * 0.42;
+        if (u < lead && u > lead - Math.max(1.2 * k, 3.6 * k - av * 0.3)) return u > lead - 0.9 * k || av > 5.4 * k ? side : more.wings;
+      }
+      if (more.bill && t > 0.96 && t < 1.27 && av < 0.62 * k) return more.bill;      // 长嘴
       if (feel && u > half - 0.5 && u < half + 3 * k) {                  // 触须
         const spread = W * 0.6 + (u - half) * 0.55;
         if (Math.abs(av - spread) < 0.5 * k) return feel;

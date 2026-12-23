@@ -1,5 +1,6 @@
 'use strict';
 // 支线「十年前那场雨」：四条线、一场尾声。谁什么时候来、讲到哪一段才能盖什么、选过的话后面接不接得上。
+// 出海那条「第七盏渔火」从头走到尾在 sea.test.js 里测；这里只管它的字写得合不合规矩。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { G, fresh, record } = require('./helpers');
@@ -270,7 +271,7 @@ function live(s, days) {
 test('正常一局：小馆升到哪一级，故事正好走到哪一步，第 12 天以前全讲完', () => {
   const s = start({ day: 1, clock: 6, lv: 2 });
   const { seen, log } = live(s, 13);
-  for (const a of D().ARCS) for (const q of a.steps) assert.ok(D().past(s, q.id), `${q.id} 没讲到，讲过的：${log.join(' ')}`);
+  for (const id of ARCS) for (const q of D().ARCS.find((a) => a.id === id).steps) assert.ok(D().past(s, q.id), `${q.id} 没讲到，讲过的：${log.join(' ')}`);
   assert.equal(new Set(log).size, log.length, '一段只讲一回');
   assert.ok(seen.tags2 <= 2 && seen.camel1 <= 4 && seen.camel3 <= 6 && seen.jar2 <= 8, JSON.stringify(seen));
   assert.ok(seen.table <= 12, JSON.stringify(seen));
@@ -281,7 +282,7 @@ test('满级的老存档：什么都盖好了，故事照样从头讲到尾，�
   const s = start({ day: 9, clock: 18, lv: 6, old: true, b: { bazaar: 5, road: 3, inn: 5 } });
   s.towns.sand.been = 3; s.towns.snow.been = 2;
   const { seen, log } = live(s, 9);
-  for (const a of D().ARCS) for (const q of a.steps) assert.ok(D().past(s, q.id), `${q.id} 没讲到，讲过的：${log.join(' ')}`);
+  for (const id of ARCS) for (const q of D().ARCS.find((a) => a.id === id).steps) assert.ok(D().past(s, q.id), `${q.id} 没讲到，讲过的：${log.join(' ')}`);
   const began = ['tags1', 'camel1', 'bench1', 'jar1'].map((id) => seen[id]);
   assert.equal(new Set(began).size, 4, began.join());
 });
@@ -726,7 +727,7 @@ test('支线里要动手的几步也挂成见识，做完有赏钱，箭头指�
 // ---------- 文字 ----------
 
 test('每一段都写得短：一句不超过两行，选项不超过八个字，名字都认得', () => {
-  const names = ['', '阿渔', '阿舟', '老周', '老人', '老何', '小满', '麻婶', '书生', '阿岭', '松伯', '北叔'];
+  const names = ['', '阿渔', '阿舟', '老周', '老人', '老何', '小满', '麻婶', '书生', '阿岭', '松伯', '北叔', '郑伯', '郑婆', '阿螺', '钱管事', '墨先生', '海上飞', '冯伯'];
   const picks = {}, used = [];
   let n = 0;
   const states = [
@@ -751,7 +752,7 @@ test('每一段都写得短：一句不超过两行，选项不超过八个字�
     }
   }
   assert.ok(n > 200);
-  assert.deepEqual(Object.keys(picks).sort(), ['fat', 'feed', 'hat', 'pot', 'tag', 'warm']);
+  assert.deepEqual(Object.keys(picks).sort(), ['ate', 'boat', 'bowl', 'far', 'fat', 'feed', 'good', 'hat', 'ink', 'lots', 'pearl', 'pot', 'seventh', 'tag', 'warm']);
   for (const key of Object.keys(picks)) for (const i of [0, 1]) assert.ok(used.some(([k, v]) => k === key && v === i), `${key} 选 ${i} 没有下文`);
   for (const g of Object.values(L().GUESTS)) assert.ok(g.hello.length <= 12, g.hello);
 });

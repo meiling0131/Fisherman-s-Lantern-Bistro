@@ -314,7 +314,7 @@
   const MART = { buy: 'coin', fresh: 'basket', mine: 'chat', toss: 'ring', scoop: 'goldfish', prize: 'token', cloth: 'dress', crab: 'crab', stage: 'mask', sky: 'skywheel' };      // 大集的摊子
   const lookingAway = () => !G.Home.inside && G.Render.away() > FAR;
   const holding = (id) => G.Auto.IDS.includes(id) && G.Auto.count(G.state, id) > 0;
-  const keyIcon = (n) => (n.kind === 'cat' ? 'cat' : n.target.kind === 'camel' ? 'heart' : n.target.act === 'bazaar' ? MART[n.target.id] : n.target.act === 'race' ? n.target.id : n.target.act === 'master' ? G.TOWNS[G.Town.at].dish : n.target.act === 'fair' ? G.FestArt.emblem(n.target.id) : n.kind === 'serve' ? 'tray' : n.kind === 'tree' ? 'wood' : n.kind === 'rock' ? 'stone'
+  const keyIcon = (n) => (n.kind === 'cat' ? 'cat' : n.kind === 'light' ? 'lantern' : n.kind === 'dash' || n.label === '出海' ? 'sloop' : n.target.kind === 'camel' ? 'heart' : n.target.act === 'bazaar' ? MART[n.target.id] : n.target.act === 'race' ? n.target.id : n.target.act === 'master' ? G.TOWNS[G.Town.at].dish : n.target.act === 'fair' ? G.FestArt.emblem(n.target.id) : n.kind === 'serve' ? 'tray' : n.kind === 'tree' ? 'wood' : n.kind === 'rock' ? 'stone'
     : n.target.act === 'room' ? WANT[G.state.inn.rooms[n.target.id].ask] || 'bed' : n.target.sp ? n.target.sp : n.target.id === 'garden' && G.state.garden.ripe ? 'veg' : n.target.act === 'build' && holding(n.target.id) ? { lumber: 'wood', quarry: 'stone' }[n.target.id] || 'basket' : KEY[n.target.act] || 'hand');
   /** 动作键上画什么、写什么：跟着身边的东西变。 */
   function syncKey() {
@@ -339,7 +339,7 @@
     set('wood', s.wood, (v, first) => { el.wood.textContent = v; bump(el.woodChip, first); });
     set('stone', s.stone, (v, first) => { el.stone.textContent = v; bump(el.stoneChip, first); });
     const out = !!G.Town.at, n = out ? G.Town.fishes() : G.fishCount(s), cap = G.fishCap(s);      // 人在外头，看自己背着几条
-    set('fish', out ? '背着 ' + n : n + '/' + cap, (v, first) => {
+    set('fish', out ? (G.Town.at === 'sea' ? '船上 ' : '背着 ') + n : n + '/' + cap, (v, first) => {
       el.fish.textContent = v;
       el.fishChip.classList.toggle('full', n >= cap);
       bump(el.fishChip, first);

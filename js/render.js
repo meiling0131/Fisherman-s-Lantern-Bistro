@@ -50,7 +50,7 @@
     baseK = Math.max(1, Math.round((tileCss / TILE) * dpr));           // 每个逻辑像素占几个设备像素
     // 屏幕特别大、或者缩得太小时，别让画面比地图还宽
     const mapW = (G.map ? G.map.w : G.MAP_W) * TILE, mapH = (G.map ? G.map.h : G.MAP_H) * TILE;
-    unit = Math.max(1, Math.round(baseK * R.zoom()), Math.ceil((box.width * dpr) / mapW), Math.ceil((box.height * dpr) / mapH));
+    unit = Math.max(1, Math.round(baseK * R.zoom() * reach()), Math.ceil((box.width * dpr) / mapW), Math.ceil((box.height * dpr) / mapH));
     cssScale = unit / dpr;
     viewW = Math.min(mapW, Math.ceil(box.width / cssScale));
     viewH = Math.min(mapH, Math.ceil(box.height / cssScale));
@@ -91,7 +91,7 @@
     if (z != null && set) {
       const before = unit;
       set.zoom = G.clamp(z, ZOOM[0], ZOOM[1]);
-      const next = Math.max(1, Math.round(baseK * set.zoom));
+      const next = Math.max(1, Math.round(baseK * set.zoom * reach()));
       if (next !== before) R.resize();
     }
     return (set && set.zoom) || 1;
@@ -140,7 +140,7 @@
     }
   }
 
-  R.rebuild = () => { const id = G.Town.at; ground = grounds[id] = G.Tiles.build(G.map, LAND[id] || G.Year.look(G.state)); };
+  R.rebuild = () => { const id = G.Town.at; if (id === 'sea') return; ground = grounds[id] = G.Tiles.build(G.map, LAND[id] || G.Year.look(G.state)); };
   /** 没飘完的字、没落地的水花都不要了。 */
   const sweep = () => { for (const a of [floats, parts, marks, rings, catches]) a.length = 0; };
   /** 换了一局：上一局还在路上的船也不要了。 */
@@ -375,6 +375,7 @@
       const st = G.map.restaurant.stoveStand, q = spot(st.x * TILE, st.y * TILE - 26);
       R.float(q.x, q.y, G.RECIPES[e.id].name + (e.n > 1 ? ` ×${e.n}` : '') + ' 好了', { icon: e.id, color: '#fff6c8', dur: 1.6 });
     });
+    hearSea(bus);
   }
 
   R.init = (worldCanvas, fxCanvas) => {
@@ -759,8 +760,8 @@
     }
   }
 
-  /** 夜色压下来，灯照到的地方亮着。lit：亮着的灯 [{ x, y, r }]；own：主角身边那一小圈，躺在床上时没有。 */
-  function drawNight(alpha, lit, own) {
+  /** 夜色压下来，灯照到的地方亮着。lit：亮着的灯 [{ x, y, r }]；own：主角身边那一小圈，躺在床上时没有；soft：灯影有多浓，海上淡一点。 */
+  function drawNight(alpha, lit, own, soft) {
     lg.globalCompositeOperation = 'source-over';
     lg.clearRect(0, 0, viewW, viewH);
     lg.fillStyle = `rgba(22,24,66,${alpha})`;
@@ -789,7 +790,7 @@
     };
     // 雪地本来就白，再加亮就成了一片惨白：改成往暖里染
     if (G.Town.at ? G.Town.at === 'snow' : G.Year.look(G.state) === 'snow') { glow('multiply', 1, '255,196,112', 0.62); glow('lighter', 0.5, '255,170,70', 0.1); }
-    else glow('lighter', 0.8, '255,190,90', 0.32);
+    else glow('lighter', 0.8, '255,190,90', soft || 0.32);
     wg.globalCompositeOperation = 'source-over';
   }
 
@@ -1004,10 +1005,10 @@
       }
     }
     const g = G.UI.target;
-    if (g && !p.serve && !G.Sim.paused) {
+    if (g && !g.home && !p.serve && !G.Sim.paused) {
       const at = g.fish || g, q = g.obj && g.obj.floor === 2 ? { x: at.x, y: at.y - lift(g.obj) } : spot(at.x, at.y), there = q.x === at.x;      // 屋顶盖着、隔着楼板，就指门口、指楼梯
       const x = sx(q.x);
-      const y = sy(q.y) - (!there ? 0 : g.customer ? 53 : g.obj ? 14 + (g.obj.tall || 0) : 10) + Math.round(Math.sin(time * 5) * 2);
+      const y = sy(q.y) - (!there ? 0 : g.customer ? 53 : g.obj ? 14 + (g.obj.tall || 0) : g.light ? MAST[g.light] + 24 : 10) + Math.round(Math.sin(time * 5) * 2);
       for (let i = 0; i < 6; i++) {
         wg.fillStyle = PAL.line;
         wg.fillRect(x - 6 + i, y - 6 + i, 13 - i * 2, 2);
@@ -1184,10 +1185,548 @@
     drawFloats(dt);
   }
 
+  // ---------- 人在海上 ----------
+  // 海图也按像素算坐标，村子嵌在最上头（G.SeaMap.HOME）。船和东西在哪归 sea.js 管，长什么样在 art/sea.js；这儿只管摆上去。
+  const FAR = 0.72;                 // 海上看得远：画面缩到陆上的几成
+  const reach = () => (G.Town.at === 'sea' ? FAR : 1);
+  const FOG = 8;                    // 雾按几像素一格算，再放大抹匀
+  const WAKE = 2.3;                 // 尾浪几秒散掉
+  const BACK = { x: G.SeaMap.HOME.x * TILE, y: G.SeaMap.HOME.y * TILE };      // 村子的 (0, 0) 在海图的哪儿
+  const lead = { x: 0, y: 0 };      // 镜头往船头多看多少
+  const trail = [];                 // 尾浪：{ x, y, ang, k 多浓, t }
+  const fog = { n: -1, was: -1, k: 1, mask: null, data: null, layer: null };      // was → n：雾正从哪一圈退到哪一圈，退了几成
+  let jolt = 0, points = [], pointsT = 0, gulls = [];
+  const wrapAt = (v, n) => ((v % n) + n) % n;
+
+  /** 镜头朝船头多看一截。 */
+  function chase(dt) {
+    const p = G.player, top = G.Sea.SPEED[G.state.buildings.dock] * TILE * 1.15, k = 1 - Math.exp(-dt * (p.moving ? 1.5 : 1.1));
+    lead.x += (G.clamp(p.vx / top, -1, 1) * viewW * 0.17 - lead.x) * k;
+    lead.y += (G.clamp(p.vy / top, -1, 1) * (viewH - inset.top - inset.bottom) * 0.2 - lead.y) * k;
+    glide.x = Math.round(lead.x); glide.y = Math.round(lead.y);             // 取整：船和镜头一起走，不抖
+    follow(dt);
+    glide.x = glide.y = 0;
+    if (jolt > 0) { jolt = Math.max(0, jolt - dt); cam.x += Math.round(Math.sin(time * 70) * jolt * 7); }
+  }
+
+  /** 拿一张会循环的贴图铺满画面；(ox, oy) 是它在世界里挪了多远，from 是从世界的哪一行往下铺。 */
+  function tiled(g, c, ox, oy, from) {
+    const top = Math.max(0, (from == null ? -1e9 : from) - cam.y);
+    if (top >= viewH) return;
+    g.save(); g.beginPath(); g.rect(0, top, viewW, viewH - top); g.clip();
+    for (let y = -wrapAt(cam.y - oy, c.height); y < viewH; y += c.height) for (let x = -wrapAt(cam.x - ox, c.width); x < viewW; x += c.width) g.drawImage(c, Math.floor(x), Math.floor(y));
+    g.restore();
+  }
+
+  const SHORE = (G.MAP_H - 14) * TILE + BACK.y;                              // 从这一行往南都是水：浪从这儿画起
+  const EDGE = G.MAP_H * TILE + BACK.y;                                      // 村子的地图到这一行为止
+  /** 水面：底子一块块贴，上头两层慢慢涌的水、横纹、一道道浪花、反光。 */
+  function drawWater() {
+    const A = G.SeaArt, n = A.CHUNK, cx = Math.floor(cam.x / n), cy = Math.floor(cam.y / n), ex = Math.floor((cam.x + viewW - 1) / n), ey = Math.floor((cam.y + viewH - 1) / n);
+    for (let y = cy; y <= ey; y++) for (let x = cx; x <= ex; x++) wg.drawImage(A.water(x, y, true), x * n - cam.x, y * n - cam.y);
+    ahead: for (let y = cy - 1; y <= ey + 1; y++) for (let x = cx - 1; x <= ex + 1; x++) if (!A.water(x, y)) { A.water(x, y, true); break ahead; }      // 画面外头一圈先画好，一帧画一块
+    tiled(wg, A.ripple(Math.floor(time * 2.5) % 4), 0, 0, EDGE);
+  }
+  /** 水面上动着的几层：涌、云影、浪花、反光。w 是风往哪边吹，warm 是晚霞有几成。 */
+  function drawWaves(clock, w, warm) {
+    const A = G.SeaArt, day = clock > 7 && clock < 17.5;
+    tiled(wg, A.swell(0), time * (w.x * 7 + 2), time * w.y * 5, SHORE);
+    tiled(wg, A.swell(1), time * (w.x * 10 - 2), time * (w.y * 7 + 2), SHORE);
+    if (day) for (let i = 0; i < 4; i++) {                                    // 云影
+      const W = viewW + 700, H = viewH + 520, x = wrapAt(i * 383 + time * (w.x * 9 + 1) - cam.x, W) - 300, y = wrapAt(i * 271 + time * w.y * 7 - cam.y, H) - 200;
+      if (y + cam.y > SHORE - 40) wg.drawImage(A.cloud(i % 3), Math.floor(x), Math.floor(y));
+    }
+    // 浪花：海面分成一格一格，每格隔一阵冒一道，顺着风推一小段就碎了
+    const CW = 47, CH = 27;
+    for (let j = Math.floor(cam.y / CH) - 1; j * CH < cam.y + viewH; j++) for (let i = Math.floor(cam.x / CW) - 1; i * CW < cam.x + viewW; i++) {
+      const h = G.hash2(i * 7 + 3, j * 13 + 1), t = time * (0.16 + h * 0.07) + h * 9, n = Math.floor(t), q = (t - n) / 0.72, roll = G.hash2(i + n * 31, j - n * 17);
+      if (q > 1 || roll > 0.6) continue;
+      const x = (i + G.hash2(i + n, j * 3)) * CW + w.x * q * 15, y = (j + G.hash2(i * 5, j + n)) * CH + w.y * q * 10;
+      if (y > SHORE + 8) wg.drawImage(A.crest(roll < 0.1 ? 2 : roll < 0.32 ? 1 : 0, Math.min(4, Math.floor(q * 5))), sx(x), sy(y));
+    }
+    // 反光：白天零星几点，傍晚一片碎金，夜里只剩一点点
+    const many = (day ? 0.2 : 0.08) + warm * 0.42;
+    for (let j = Math.floor(cam.y / 34) - 1; j * 34 < cam.y + viewH; j++) for (let i = Math.floor(cam.x / 41) - 1; i * 41 < cam.x + viewW; i++) {
+      const h = G.hash2(i * 11 + 5, j * 7 + 2), t = time * 0.9 + h * 13, n = Math.floor(t), q = (t - n) * (3 - warm);
+      if (q > 1 || G.hash2(i - n * 13, j + n * 29) > many) continue;
+      const x = (i + G.hash2(i + n * 3, j)) * 41, y = (j + G.hash2(i, j + n * 5)) * 34, c = A.glint(Math.min(3, Math.floor(q * 4)));
+      if (y > SHORE) wg.drawImage(c, sx(x), sy(y));
+    }
+    drawWind(w);
+  }
+  /** 风：几缕白丝顺着风跑，跑到头打个小卷。看得出今天往哪边吹。 */
+  function drawWind(w) {
+    for (let i = 0; i < 4; i++) {
+      const t = time * 0.21 + i * 0.27, n = Math.floor(t), q = (t - n) * 2.1;
+      if (q > 1) continue;
+      const x0 = wrapAt(G.hash2(n * 5 + i, 7) * 1400 - cam.x, viewW + 80) - 40, y0 = wrapAt(G.hash2(n * 3 + i, 9) * 1100 - cam.y, viewH) , run = 150 * q, fade = Math.sin(Math.PI * q);
+      for (let k = 0; k < 34; k++) {
+        const u = run - k * 2, c = Math.max(0, u - 118) / 9, bend = Math.sin(u * 0.045 + i * 2) * 4;
+        if (u < 0) break;
+        const fx = u - Math.max(0, u - 118) * 0.55 + Math.sin(c) * 4, fy = bend + (1 - Math.cos(c)) * -5;
+        const x = Math.round(x0 + fx * w.x - fy * w.y), y = Math.round(y0 + fx * w.y + fy * w.x);
+        if (y + cam.y < SHORE) continue;
+        wg.fillStyle = `rgba(255,255,255,${(0.34 * fade * (1 - k / 34)).toFixed(3)})`;
+        wg.fillRect(x, y, Math.abs(w.x) > 0.5 ? 2 : 1, 1);
+      }
+    }
+  }
+  /** 晚霞：水染得发紫，上头暖一点。 */
+  function drawDusk(warm) {
+    if (warm <= 0) return;
+    const wash = (op, top, low) => {
+      const g = wg.createLinearGradient(0, 0, 0, viewH), mix = (c, base) => `rgb(${c.map((v) => Math.round(base + (v - base) * warm)).join()})`, base = op === 'multiply' ? 255 : 0;
+      g.addColorStop(0, mix(top, base)); g.addColorStop(1, mix(low, base));
+      wg.globalCompositeOperation = op; wg.fillStyle = g; wg.fillRect(0, 0, viewW, viewH);
+    };
+    wash('multiply', [252, 198, 192], [226, 184, 218]);
+    wash('lighter', [48, 18, 4], [28, 8, 18]);
+    wg.globalCompositeOperation = 'source-over';
+  }
+  /** 最上头是自家的村子。底图和陆上用的是同一张，看不见村子的时候返回 null。 */
+  function homeGround(look) {
+    const v = G.map.village;
+    if (cam.y >= EDGE + 8) return null;
+    let g = grounds[''];
+    if (!g || g.stage !== v.restaurant.stage || g.look !== look) g = grounds[''] = G.Tiles.build(v, look);
+    else if (g.pier !== v.pier.level) { g.deck = G.Tiles.deck(v); g.pier = v.pier.level; }
+    return g;
+  }
+  /** 把一整张村子大小的图贴到海图上头。sides：两边的岸照着边上倒过来接，反正多半罩在雾里。 */
+  function layHome(c, sides) {
+    const x = BACK.x - cam.x, y = BACK.y - cam.y;
+    wg.drawImage(c, x, y);
+    if (sides) for (const e of [x, x + 2 * c.width]) { wg.save(); wg.translate(e, y); wg.scale(-1, 1); wg.drawImage(c, 0, 0); wg.restore(); }
+  }
+  /** 村里的房子、树、街坊：借陆上那一套，镜头挪过去就行。天黑了返回亮着的灯。 */
+  function drawHome(dt, env, dark) {
+    const v = G.map.village;
+    return G.Town.atHome(() => {
+      cam.x -= BACK.x; cam.y -= BACK.y;
+      list.length = 0;
+      G.Lodge.frame(dt);
+      for (const o of v.objects) {
+        if (o.kind === 'sloop' || G.Lodge.hides(o) || !onScreen(o.x * TILE - 44, o.y * TILE - 64, o.w * TILE + 88, o.h * TILE + 104)) continue;
+        const q = G.Objects.sprite(o, env);
+        if (q) list.push({ sort: q.sort, c: q.c, x: q.x, y: q.y });
+      }
+      queueResidents();
+      for (const fn of R.things) fn((sort, c, x, y, alpha) => { if (onScreen(x, y, c.width, c.height)) list.push({ sort, c, x, y, alpha }); }, env);
+      paint(list);
+      const n = v.lights.length, lit = dark ? G.Lodge.lights(v.lights.filter((_, i) => env.state.clock < 18 || env.state.clock >= 18 + i / n)) : [];
+      cam.x += BACK.x; cam.y += BACK.y;
+      return lit.map((l) => ({ x: l.x + BACK.x, y: l.y + BACK.y, r: l.r }));
+    });
+  }
+
+  /** 尾浪：船尾往两边散开的两道白沫，中间一道搅碎的水。 */
+  function drawWake(dt, t) {
+    const p = G.player, v = Math.hypot(p.vx, p.vy), x = p.x - Math.cos(t.ang) * 21, y = p.y - Math.sin(t.ang) * 21, last = trail[trail.length - 1];
+    for (const q of trail) q.t += dt;
+    while (trail.length && trail[0].t > WAKE) trail.shift();
+    if (v > 16 && (!last || Math.hypot(last.x - x, last.y - y) > 5)) trail.push({ x, y, ang: t.ang, k: Math.min(1, v / 85) * (t.dash > 0 || t.swift > 0 ? 1.25 : 1), t: 0, n: last ? last.n + 1 : 0 });
+    for (const q of trail) {
+      const a = q.t / WAKE, off = 4 + q.t * 9, k = q.k * (1 - a), nx = -Math.sin(q.ang), ny = Math.cos(q.ang);
+      wg.fillStyle = `rgba(236,251,255,${(k * 0.72).toFixed(3)})`;
+      for (const s of [-1, 1]) wg.fillRect(sx(q.x + nx * off * s), sy(q.y + ny * off * s * 0.86), a < 0.5 ? 3 : 2, 1);
+      if (a > 0.45) continue;
+      wg.fillStyle = `rgba(190,234,244,${(k * 0.55).toFixed(3)})`;
+      const e = (G.hash2(q.n, 3) - 0.5) * 9;
+      wg.fillRect(sx(q.x + nx * e), sy(q.y + ny * e), 3, 1); wg.fillRect(sx(q.x - nx * e * 0.7) + 1, sy(q.y - ny * e * 0.7) + 2, 2, 1);
+    }
+    if (v < 34) return;                                                       // 船头劈开的两道浪
+    const cos = Math.cos(t.ang), sin = Math.sin(t.ang), k = Math.min(1, v / 100);
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
+      const u = 21 - i * 6 + Math.sin(time * 9 + i) * 1.2, w = s * (5 + i * 2.6 + (Math.floor(time * 8) + i) % 2);
+      wg.fillStyle = `rgba(240,253,255,${(k * (0.9 - i * 0.16)).toFixed(3)})`;
+      wg.fillRect(sx(p.x + u * cos - w * sin), sy(p.y + u * sin + w * cos * 0.9), 4 - (i >> 1), 1);
+    }
+  }
+
+  /** 水底下的鱼群：一片影子，几条鱼；飞鱼躲船的时候跃出水面。 */
+  function drawShoals(t) {
+    const A = G.SeaArt;
+    for (const q of t.shoals) {
+      if (!onScreen(q.x - 60, q.y - 50, 120, 100)) continue;
+      const def = G.FISH[q.sp], fade = Math.min(1, q.t / 0.9), rx = Math.round(q.wide * TILE * 0.9 + 10), ry = Math.round(rx * 0.72), c = A.shade(rx, ry);
+      wg.globalAlpha = fade * 0.8;
+      wg.drawImage(c, sx(q.x) - rx, sy(q.y) - ry + 3);
+      for (const f of q.fish) {
+        if (G.Fight.cur && G.Fight.cur.fish.x === f.x) continue;
+        const run = q.v > def.cruise, hop = q.sp === 'flyfish' && run ? Math.max(0, Math.sin(q.t * 4.4 + f.ph * 2) - 0.1) * 15 : 0;
+        const s = (def.len > 20 ? S.fishGiant : S.fish)(q.sp, f.ang, Math.floor(time * (def.still ? 1 : run ? 11 : 5) + f.ph) % 2);
+        if (hop > 1) { wg.globalAlpha = fade; ellipse(sx(f.x), sy(f.y) + 1, 5, 1, 'rgba(8,22,58,0.4)'); f.air = true; }
+        else if (f.air) { f.air = false; rings.push({ x: f.x, y: f.y, t: 0, dur: 0.45, water: true }); }
+        wg.globalAlpha = fade * (hop > 1 ? 1 : 0.74);
+        wg.drawImage(s, sx(f.x - s.width / 2), sy(f.y - s.height / 2) - Math.round(hop));
+      }
+      wg.globalAlpha = 1;
+    }
+  }
+  /** 夜里鱼群微微发亮。画在夜色上头。 */
+  function glowShoals(t, k) {
+    wg.globalCompositeOperation = 'lighter';
+    for (const q of t.shoals) {
+      if (!onScreen(q.x - 60, q.y - 50, 120, 100)) continue;
+      const rx = Math.round(q.wide * TILE * 0.9 + 14), ry = Math.round(rx * 0.72), pulse = 0.75 + 0.25 * Math.sin(time * 1.8 + q.x);
+      wg.globalAlpha = k * pulse * Math.min(1, q.t) * 0.62;
+      wg.drawImage(G.SeaArt.shade(rx, ry, true), sx(q.x) - rx, sy(q.y) - ry);
+      for (const f of q.fish) { const s = S.fish(q.sp, f.ang, 0); wg.globalAlpha = k * 0.5; wg.drawImage(s, sx(f.x - s.width / 2), sy(f.y - s.height / 2)); }
+    }
+    wg.globalAlpha = 1;
+    wg.globalCompositeOperation = 'source-over';
+  }
+
+  /** 礁石、灯底下的船和塔、漂着的东西、她的船，都排进队里。返回这一帧亮着的灯 [{ x, y, r, home? }]。 */
+  const TALL = { qian: [30, 94], mo: [26, 38], cai: [26, 44], feng: [34, 42] };      // 有帆、有伞、有塔的：船心往上多高开始是高出来的那截，往两边多宽（像素）
+  let thin = {};                    // 高出来的那截现在多实（1 是不透）
+  function queueSea(dt, t, s, lit) {
+    const A = G.SeaArt, M = G.SeaMap, p = G.player, k = Math.floor(time * 2) % 2, lamps = [];
+    const add = (sort, q, x, y, bob) => list.push({ sort, c: q.c, x: Math.round(x - q.ax), y: Math.round(y - q.ay) + (bob || 0) });
+    for (const r of M.ROCKS) {
+      const x = r.x * TILE, y = r.y * TILE;
+      if (!onScreen(x - 48, y - 60, 96, 90)) continue;
+      const f = A.foam(Math.round(r.r * TILE + 4), Math.round(r.r * TILE * 0.72 + 4), Math.floor(time * 2.6 + r.v) % 4, true);
+      wg.drawImage(f, sx(x) - (f.width >> 1), sy(y) - (f.height >> 1) + 2);
+      add(y, A.rock(r.r, r.v), x, y);
+    }
+    for (const l of M.LIGHTS) {
+      const x = l.x * TILE, y = l.y * TILE, i = M.LIGHTS.indexOf(l);
+      if (!onScreen(x - 130, y - 190, 260, 330) || (M.mist(G.map.n, l.x, l.y) > 6)) continue;
+      const far = M.off(l, p.x / TILE, p.y / TILE), bob = Math.round(Math.sin(time * 1.2 + i * 2) * 1.2);
+      const q = l.id === 'feng' ? A.tower(k, lit) : A.vessel(l.id, k, l.id === 'luo' && far < 7);
+      if (l.id === 'feng') { const f = A.foam(40, 26, Math.floor(time * 2.2) % 4, true); wg.drawImage(f, sx(x) - (f.width >> 1), sy(y) - (f.height >> 1) + 4); }
+      else { const c = A.shade(Math.round(l.r * l.wide * TILE * 1.15 + 8), Math.round(l.r * TILE * 0.8 + 6)); wg.drawImage(c, sx(x) - (c.width >> 1), sy(y) - (c.height >> 1) + 5); }
+      if (l.id === 'luo' && far >= 7) bubbles(x + 16, y + 26);
+      const high = TALL[l.id], up = high ? q.ay - high[0] : 0, hid = high && p.y < y + 6 && p.y - 4 > y - q.ay && Math.abs(p.x - x) < high[1], was = thin[l.id] == null ? 1 : thin[l.id];
+      const a = thin[l.id] = was + ((hid ? 0.42 : 1) - was) * Math.min(1, dt * 7);
+      if (a > 0.98) add(y, q, x, y, l.id === 'feng' ? 0 : bob);
+      else {                                                                                          // 她的船在帆后头、塔后头：高出来的那截变淡，看得见自己
+        const b = l.id === 'feng' ? 0 : bob, parts = q.parts || (q.parts = [[0, up], [up, q.c.height - up]].map(([y0, h]) => { const c = document.createElement('canvas'); c.width = q.c.width; c.height = h; c.getContext('2d').drawImage(q.c, 0, -y0); return c; }));
+        list.push({ sort: y, c: parts[0], x: Math.round(x - q.ax), y: Math.round(y - q.ay) + b, alpha: a }, { sort: y, c: parts[1], x: Math.round(x - q.ax), y: Math.round(y - q.ay) + b + up });
+      }
+      if (lit) for (const e of q.lamps) lamps.push({ x: x + e.x, y: y + e.y + (l.id === 'feng' ? 0 : bob), r: e.r * 1.35, foot: y + (l.id === 'feng' ? 30 : 12) });
+    }
+    for (const q of t.things) {
+      if (!onScreen(q.x - 40, q.y - 50, 80, 80)) continue;
+      const bob = Math.round(Math.sin(time * 1.9 + q.v) * 1.2), in1 = Math.min(1, q.t / 0.7);
+      if (q.kind === 'dolphin') { dolphin(q); continue; }
+      const c = q.kind === 'crate' ? A.crate(q.v % 3, k) : q.kind === 'bottle' ? A.bottle(k) : null;
+      if (c) { ellipse(sx(q.x), sy(q.y) + 4, 9, 3, 'rgba(8,22,58,0.24)'); list.push({ sort: q.y, c, x: Math.round(q.x - c.width / 2), y: Math.round(q.y - c.height / 2) + bob, alpha: in1 }); continue; }
+      const b = A.skiff(q.v, k), sh = A.shade(22, 11);
+      wg.drawImage(sh, sx(q.x) - 22, sy(q.y) - 7);
+      add(q.y, b, q.x, q.y, bob);
+      if (lit && b.lamps) for (const e of b.lamps) lamps.push({ x: q.x + e.x, y: q.y + e.y, r: 40, foot: q.y + 9 });
+    }
+    // 她的船
+    const lv = s.buildings.dock, v = Math.hypot(p.vx, p.vy), going = v > 12 && !G.Fight.cur, row = going ? Math.floor(time * (t.dash > 0 ? 9 : lv >= 3 && !p.steer ? 2.4 : 5)) % 4 : -1;
+    const q = A.boat({ lv, ang: t.ang, step: row, her: S.her(s), mate: t.first ? S.OLD_ZHOU : null, food: Math.min(3, Math.ceil(G.Sea.loaded() / G.Sea.room(s) * 3)) }), bob = going ? 0 : Math.round(Math.sin(time * 1.7) * 1.1);
+    const cos = Math.cos(t.ang), sin = Math.sin(t.ang), sh = A.shade(17, 11);
+    for (const u of [-15, 0, 14]) wg.drawImage(sh, sx(p.x + u * cos) - 17, sy(p.y + u * sin) - 8);
+    add(p.y, q, p.x, p.y, bob);
+    lamps.push({ x: p.x + q.lamp.x - q.ax, y: p.y + q.lamp.y - q.ay + bob, r: G.Sea.LAMP[lv] * TILE, own: true, foot: p.y + 10 });
+    if (q.fire) lamps.push({ x: p.x + q.fire.x - q.ax, y: p.y + q.fire.y - q.ay + bob, r: 24, own: true });
+    return lamps;
+  }
+  /** 阿螺在水底下：一串泡泡冒上来。 */
+  function bubbles(x, y) {
+    for (let i = 0; i < 5; i++) {
+      const k = (time * 0.5 + i / 5) % 1, r = k < 0.5 ? 1 : 2;
+      wg.fillStyle = `rgba(226,250,255,${(0.8 * Math.sin(k * Math.PI)).toFixed(3)})`;
+      wg.fillRect(sx(x + Math.sin(i * 2.4 + time) * 5), sy(y - k * 11), r, r);
+    }
+  }
+  /** 海豚：一起一伏地跃出水面。 */
+  function dolphin(q) {
+    const k = wrapAt(q.t * 0.85, 1), right = Math.cos(q.ang) >= 0, air = Math.sin(Math.min(1, k / 0.62) * Math.PI), x = q.x, y = q.y;
+    if (k < 0.62) {
+      const c = G.SeaArt.dolphin(G.lerp(-0.8, 0.8, k / 0.62), right);
+      ellipse(sx(x), sy(y) + 3, 11, 3, 'rgba(8,22,58,0.32)');
+      list.push({ sort: y + 1, c, x: Math.round(x - c.width / 2), y: Math.round(y - c.height / 2 - air * 19) });
+      q.up = true;
+    } else {
+      if (q.up) { q.up = false; q.fall = 0.001; }
+      wg.globalAlpha = 0.4; wg.drawImage(G.SeaArt.shade(15, 8), sx(x) - 15, sy(y) - 8); wg.globalAlpha = 1;
+    }
+    const p = k < 0.2 ? k / 0.2 : k >= 0.6 && k < 0.9 ? (k - 0.6) / 0.3 : -1;
+    if (p >= 0) { const c = G.SeaArt.splash(p); wg.drawImage(c, sx(x) - 17, sy(y) - 16); }
+  }
+
+  /** 雾：先按格子算浓淡，放大抹匀，再盖上一层流动的雾气。讲完一段故事，它退开一圈。 */
+  function drawFog(dt) {
+    const M = G.SeaMap, A = G.SeaArt, n = G.map.n;
+    if (fog.n !== n) { fog.was = fog.n < 0 ? n : fog.n; fog.k = fog.was === n ? 1 : 0; fog.n = n; }
+    fog.k = Math.min(1, fog.k + dt / 3.4);
+    const w = Math.ceil(viewW / FOG) + 2, h = Math.ceil(viewH / FOG) + 2, gx = Math.floor(cam.x / FOG), gy = Math.floor(cam.y / FOG), open = fog.k * fog.k * (3 - 2 * fog.k), mo = M.light('mo');
+    if (!fog.mask || fog.mask.width !== w || fog.mask.height !== h) { fog.mask = Px.make(w, h); fog.data = new ImageData(w, h); }
+    if (!fog.layer || fog.layer.width !== viewW || fog.layer.height !== viewH) fog.layer = Px.make(viewW, viewH);
+    const d = fog.data.data;
+    let any = false;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const x = (gx + i + 0.5) * FOG, y = (gy + j + 0.5) * FOG, tx = x / TILE, ty = y / TILE;
+      let m = M.mist(n, tx, ty), a = 0;
+      if (open < 1) m = G.lerp(M.mist(fog.was, tx, ty), m, open);
+      if (m > 0) a = G.clamp((m + (A.fuzz(x + time * 6, y + time * 2, 44, 5) - 0.5) * 3.4) / 3.6, 0, 1) * Math.min(1, m * 1.6);
+      if (a < 0.6) {                                                           // 墨先生那一带，水面上总飘着几缕
+        const q = G.clamp((24 - Math.hypot(tx - mo.x, ty - mo.y)) / 9, 0, 1);
+        if (q > 0) a = Math.max(a, q * G.clamp((A.fuzz(x + time * 8, y * 2.8 - time * 2, 96, 15) * 0.66 + A.fuzz(x + time * 13, y * 2.6, 34, 25) * 0.34 - 0.48) * 1.9, 0, 0.42));
+      }
+      if (a > 0.004) any = true;
+      d[(j * w + i) * 4 + 3] = a * 255;
+    }
+    if (!any) return;
+    fog.mask.getContext('2d').putImageData(fog.data, 0, 0);
+    const g = fog.layer.getContext('2d');
+    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, viewW, viewH);
+    tiled(g, A.haze(), time * 7, time * 2);
+    g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = true;
+    g.drawImage(fog.mask, gx * FOG - cam.x, gy * FOG - cam.y, w * FOG, h * FOG);
+    wg.drawImage(fog.layer, 0, 0);
+  }
+
+  /** 灯自己亮着的那一团。 */
+  function bloom(x, y, r, k) {
+    const cx = sx(x), cy = sy(y), g = wg.createRadialGradient(cx, cy, 1, cx, cy, r);
+    g.addColorStop(0, `rgba(255,196,110,${k})`); g.addColorStop(0.35, `rgba(255,150,60,${k * 0.4})`); g.addColorStop(1, 'rgba(255,130,40,0)');
+    wg.fillStyle = g; wg.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  /** 灯落在水上的那道光：一截截横条，往下越来越淡。still：一点也不晃。 */
+  function gleam(x, y, n, rgb, k, still) {
+    for (let i = 0; i < n; i++) {
+      const q = 1 - i / n, sway = still ? 0 : Math.sin(time * 2.4 + i * 1.7 + x) * (0.8 + i * 0.14), w = Math.max(1, Math.round((still ? 5 : 3.4 + 2.6 * Math.sin(time * 2.9 + i * 2.3 + x)) * (0.4 + 0.6 * q)));
+      wg.fillStyle = `rgba(${rgb},${(k * q).toFixed(3)})`;
+      wg.fillRect(Math.round(sx(x) + sway - w / 2), sy(y) + i * 3, w, i % 3 ? 1 : 2);
+    }
+  }
+
+  // 顶栏、横幅、按钮占着的地方（逻辑像素），光点绕开它们
+  const PLATES = ['.chip', '.quest', '.route', '.ev', '.service', '.bottom .btn', '.act-key', '.stick', '.lamp', '.lots-tube', '.homeward'].map((q) => '#hud ' + q).join();
+  let plates = [];
+  function readPlates() {
+    const box = world.getBoundingClientRect();
+    plates = [];
+    for (const n of document.querySelectorAll(PLATES)) {
+      const r = n.getBoundingClientRect();
+      if (r.width) plates.push([(r.left - box.left) / cssScale, (r.top - box.top) / cssScale, (r.right - box.left) / cssScale, (r.bottom - box.top) / cssScale]);
+    }
+  }
+  const covered = (x, y, pad) => plates.some((q) => x > q[0] - pad && y > q[1] - pad && x < q[2] + pad && y < q[3] + pad);
+  const crowded = (list, x, y, gap) => list.some((q) => Math.hypot(q.x - x, q.y - y) < gap);
+  let shown = {}, spots = [], bowls = [];                 // 每颗光点这一帧画在哪；它们要去的地方；小碗都摆在哪
+  /** 从船往 (ux, uy) 那边看过去，光点停在画面边上哪儿：让按钮、让别的光点占了，就往里挪、往两边让，挑近的。 */
+  function berth(me, ux, uy, x0, y0, x1, y1) {
+    const kx = ux > 0 ? (x1 - me.x) / ux : ux < 0 ? (x0 - me.x) / ux : 1e9, ky = uy > 0 ? (y1 - me.y) / uy : uy < 0 ? (y0 - me.y) / uy : 1e9, k = Math.min(kx, ky), x = me.x + ux * k, y = me.y + uy * k, flat = ky <= kx;
+    const free = (a, b) => a >= x0 && a <= x1 && b >= y0 && b <= y1 && !covered(a, b, 11) && !crowded(spots, a, b, 22);
+    for (let n = 0; n < 90; n++) {
+      const e = n * 3, a = k - e;
+      if (a > 52 && free(me.x + ux * a, me.y + uy * a)) return { x: me.x + ux * a, y: me.y + uy * a };
+      for (const s of [1, -1]) { const px = flat ? x + s * e : x, py = flat ? y : y + s * e; if (free(px, py)) return { x: px, y: py }; }
+    }
+    return { x, y };
+  }
+  const ROUND = [[1, 0], [0.7, 0.7], [0.7, -0.7], [0, 1], [0, -1], [-0.7, 0.7], [-0.7, -0.7]];      // 小碗先摆在光点里侧，再往两边绕
+  /** 屏幕边上的光点：看不见的那盏灯在哪边。船在晃，灯都跟着晃；家的那颗不晃。 */
+  function drawPoints(dt, s) {
+    pointsT -= dt;
+    if (pointsT <= 0) { points = G.Sea.points(s); pointsT = 0.25; readPlates(); }
+    const lit = G.Sea.lit(s), x0 = 12, x1 = viewW - 13, y0 = 12, y1 = viewH - 13, me = { x: G.clamp(G.player.x - cam.x, x0 + 20, x1 - 20), y: G.clamp(G.player.y - cam.y, y0 + 20, y1 - 20) };
+    spots = []; bowls = [];
+    const marks = [];
+    points.forEach((q, i) => {
+      const home = q.id === 'home', tx = q.x - cam.x, ty = q.y - 10 - cam.y, was = shown[q.id];
+      if (tx > 4 && tx < viewW - 4 && ty > 4 && ty < viewH - 4) { delete shown[q.id]; return; }
+      const dx = tx - me.x, dy = ty - me.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+      const at = berth(me, ux, uy, x0, y0, x1, y1), k = was ? 1 - Math.exp(-dt * 9) : 1, near = was || at;
+      spots.push(at); q.spot = at;
+      shown[q.id] = { x: near.x + (at.x - near.x) * k, y: near.y + (at.y - near.y) * k };
+      const wob = home ? 0 : 1, x = Math.round(shown[q.id].x + wob * Math.sin(time * 1.7 + i * 2.1) * 2.6), y = Math.round(shown[q.id].y + wob * Math.cos(time * 1.3 + i * 1.4) * 2.2);
+      const on = home ? 1 : (lit ? 0.72 : 0.42) + (lit ? 0.28 : 0.12) * Math.sin(time * 3.1 + i * 5), r = home || q.next ? 17 : 13, rgb = home ? '255,214,120' : lit ? '255,140,60' : '255,220,180';
+      wg.globalCompositeOperation = 'lighter';
+      const g = wg.createRadialGradient(x, y, 2, x, y, r);
+      g.addColorStop(0, `rgba(${rgb},${(0.7 * on).toFixed(3)})`); g.addColorStop(0.5, `rgba(${rgb},${(0.22 * on).toFixed(3)})`); g.addColorStop(1, `rgba(${rgb},0)`);
+      wg.fillStyle = g; wg.fillRect(x - r, y - r, r * 2, r * 2);
+      wg.globalCompositeOperation = 'source-over';
+      const c = G.SeaArt.pointer(Math.atan2(ty - y, tx - x), home, lit);
+      wg.drawImage(c, x - (c.width >> 1), y - (c.height >> 1));
+      if (q.next || q.ask) marks.push([q, x, y, ux, uy]);
+    });
+    for (const [q, x, y, ux, uy] of marks) {                                  // 等着吃饭的，边上一只小碗
+      const e = ROUND.map(([a, b]) => ({ x: x - (ux * a - uy * b) * 15, y: y - (uy * a + ux * b) * 14 })).find((v) => v.x > 8 && v.y > 8 && v.x < viewW - 8 && v.y < viewH - 8 && !covered(v.x, v.y, 7) && !crowded(bowls, v.x, v.y, 15) && !spots.some((o) => o !== q.spot && Math.hypot(o.x - v.x, o.y - v.y) < 13));
+      if (!e) continue;
+      bowls.push(e);
+      wg.drawImage(G.Icons.get('bowlmark'), Math.round(e.x) - 8, Math.round(e.y) - 8);
+    }
+  }
+
+  /** 灯底下的人要什么：靠近了，头顶冒个气泡，一样一个图标。 */
+  function drawAsks(s, t) {
+    const M = G.SeaMap;
+    if (G.Sea.lit(s)) for (const o of G.Sea.orders(s)) {
+      const l = M.light(o.id), left = o.parts.filter((p) => p.got < p.n), top = { zheng: 62, luo: 52, qian: 112, mo: 66, cai: 78, feng: 128 }[o.id], x = l.x * TILE - (left.length - 1) * 12;
+      if (!onScreen(l.x * TILE - 20, l.y * TILE - top - 20, 40, 40)) continue;
+      left.forEach((p, i) => {
+        const bob = Math.round(Math.sin(time * 2.2 + i) * 1.2), px = sx(x + i * 24), py = sy(l.y * TILE - top) + bob;
+        wg.drawImage(bubble(o.story), px - 11, py - 2); wg.drawImage(G.Icons.get('ask_' + p.kind), px - 8, py - 1);
+        if (p.n - p.got > 1) num(px + 9, py + 9, p.n - p.got);
+      });
+    }
+    for (const q of t.things) if (q.kind === 'boat' && !q.fed && q.dish) remind(q.x, q.y - 48, G.Icons.has(q.dish) ? q.dish : 'ask_any', false);
+  }
+  /** 气泡角上的小数字。 */
+  function num(x, y, n) {
+    const w = String(n).length * 4 + 3;
+    wg.fillStyle = PAL.line; wg.fillRect(x - w, y, w, 9); wg.fillStyle = '#c8553d'; wg.fillRect(x - w + 1, y + 1, w - 2, 7);
+    G.Room.digits({ p: (a, b, col) => { wg.fillStyle = col; wg.fillRect(a, b, 1, 1); } }, String(n), x - w + 2, y + 2, '#fff8e8');
+  }
+
+  /** 白天有海鸥跟着船飞一段。 */
+  function drawGulls(dt, clock) {
+    if (clock > 7 && clock < 18 && gulls.length < 2 && Math.random() < dt / 16) {
+      const left = Math.random() < 0.5;
+      gulls.push({ x: cam.x + (left ? viewW + 20 : -20), y: cam.y + inset.top + Math.random() * viewH * 0.6, v: (left ? -1 : 1) * (34 + Math.random() * 18), up: (Math.random() - 0.5) * 12, ph: Math.random() * 6 });
+    }
+    for (let i = gulls.length - 1; i >= 0; i--) {
+      const q = gulls[i], beat = Math.sin(time * 0.7 + q.ph) > 0.1, f = beat ? [0, 1, 2, 1][Math.floor(time * 8 + q.ph) % 4] : 1;
+      q.x += q.v * dt; q.y += q.up * dt;
+      if (q.x < cam.x - 60 || q.x > cam.x + viewW + 60) { gulls.splice(i, 1); continue; }
+      ellipse(sx(q.x) + 6, sy(q.y) + 34, 5, 1, 'rgba(8,22,58,0.24)');
+      wg.drawImage(G.SeaArt.gull(f, q.v < 0), sx(q.x) - 9, sy(q.y) - 6);
+    }
+  }
+
+  /** 海上的雨雪：雨点落在水上，一圈一圈的。 */
+  function drawSky(sky) {
+    if (sky === '飘雪') { drift('', sky, 12); return; }
+    if (sky !== '小雨') return;
+    wg.fillStyle = 'rgba(197,229,255,.5)';
+    for (let i = 0; i < 56; i++) wg.fillRect(Math.floor(wrapAt(i * 97 + time * 22 - cam.x, viewW)), Math.floor(wrapAt(i * 53 + time * 116 - cam.y, viewH)), 1, 4);
+    for (let i = 0; i < 26; i++) {
+      const k = wrapAt(time * 1.3 + i * 0.37, 1), n = Math.floor(time * 1.3 + i * 0.37), x = Math.floor(wrapAt(G.hash2(i, n) * 2000 - cam.x, viewW)), y = Math.floor(wrapAt(G.hash2(n, i) * 2000 - cam.y, viewH)), r = 1 + Math.floor(k * 4);
+      wg.fillStyle = `rgba(225,246,255,${(0.6 * (1 - k)).toFixed(3)})`;
+      wg.fillRect(x - r, y, 1, 1); wg.fillRect(x + r, y, 1, 1); wg.fillRect(x - (r >> 1), y - 1, r, 1); wg.fillRect(x - (r >> 1), y + 1, r, 1);
+    }
+  }
+
+  function drawSea(dt) {
+    const s = G.state, t = G.Sea.trip, clock = s.clock, look = G.Year.look(s), ang = G.Sea.wind(s).ang;
+    if (!t) return;
+    const env = { state: s, time, look, frame: Math.floor(time * 5) % 2, busy: 0 }, dark = nightAlpha(clock) * 1.24, warm = G.clamp(1.25 - Math.abs(clock - 17.8) / 1.35, 0, 1);
+    chase(dt);
+    drawWater();
+    const home = homeGround(look);
+    if (home) layHome(home.frames[Math.floor(time * 2.5) % 4], true);
+    drawWaves(clock, { x: Math.cos(ang), y: Math.sin(ang) }, warm);
+    if (home) layHome(G.SeaArt.land(home), true);
+    drawShoals(t);
+    drawWake(dt, t);
+    if (home) layHome(home.deck);
+    const shore = home ? drawHome(dt, env, dark > 0.01) : [];
+    list.length = 0;
+    const lamps = queueSea(dt, t, s, G.Sea.lit(s));
+    paint(list);
+    drawFight(dt);
+    drawEffects(dt);
+    drawGulls(dt, clock);
+    drawFog(dt);
+    drawSky(G.Year.sky(s));
+    drawDusk(warm * G.clamp((cam.y + viewH * 0.55 - SHORE) / 340, 0.3, 1));      // 挨着村子淡一点，和岸上的天色接得上
+    if (dark > 0.01) {
+      const k = Math.min(1, dark / 0.6), r = G.map.village.restaurant;
+      drawNight(dark, shore.concat(lamps), false, 0.1);
+      glowShoals(t, k);
+      wg.globalCompositeOperation = 'lighter';
+      for (const l of lamps) { bloom(l.x, l.y, l.own ? 15 : 22, 0.5 * k); if (l.foot) gleam(l.x, l.foot, l.own ? 9 : 15, '255,170,80', 0.42 * k); }
+      if (home) for (const e of [-78, 78]) gleam((r.ox + r.w / 2) * TILE + BACK.x + e, SHORE - 30, 30, '255,206,110', 0.34 * k, true);      // 自家小馆的窗，落在水上也是稳的
+      wg.globalCompositeOperation = 'source-over';
+    }
+    drawAsks(s, t);
+    drawPoints(dt, s);
+    drawFeedback(dt);
+    drawVeil(dt);
+    drawFloats(dt);
+  }
+  // 六盏灯的故事都讲完了：天黑以后，从村里往海上看，它们也都亮着。在村子地图最南边，几格几格
+  const YONDER = { cai: [6, 43.4], zheng: [18.2, 40.9], qian: [31, 41.7], feng: [39.5, 45.8], luo: [47, 41.2], mo: [60, 43.2] };
+  /** 这一刻看得见的：fn(q 影子, x, y 灯在哪, k 有几成亮, i)。 */
+  function yonder(fn) {
+    const s = G.state, k = G.clamp((s.clock - G.Sea.LIT) * 1.6, 0, 1);
+    if (k <= 0 || !G.Side.past(s, 'sea9')) return;
+    Object.keys(YONDER).forEach((id, i) => {
+      const [tx, ty] = YONDER[id], still = id === 'feng', x = tx * TILE + (still ? 0 : Math.sin(time * 0.11 + i * 2) * 9), y = ty * TILE + (still ? 0 : Math.sin(time * 1.1 + i * 1.7) * 1.4);
+      if (onScreen(x - 14, y - 22, 28, 50)) fn(G.SeaArt.speck(id), x, y, k * (still ? (Math.sin(time * 1.4) > -0.55 ? 1 : 0.2) : 0.85 + 0.15 * Math.sin(time * 3 + i * 2)));      // 塔上那盏一明一灭
+    });
+  }
+  const farLamps = () => yonder((q, x, y, k) => { wg.globalAlpha = Math.min(1, k * 1.2); wg.drawImage(q.c, sx(x - q.x), sy(y - q.y)); wg.globalAlpha = 1; floating.push({ x, y, r: 11 * k + 2 }); });
+  /** 那几点亮光：画在夜色上头。 */
+  function farGlow() {
+    if (G.Town.at) return;
+    yonder((q, x, y, k) => {
+      bloom(x, y, 17, 0.85 * k); gleam(x, y + 13, 7, '255,176,90', 0.6 * k);
+      wg.fillStyle = '#fff0c0'; wg.fillRect(sx(x) - 1, sy(y) - 1, 2, 2);
+    });
+  }
+
+  const MAST = { zheng: 60, luo: 50, qian: 112, mo: 64, cai: 76, feng: 126 };      // 每盏灯的船（塔）多高，气泡和话冒在它上头
+  /** 海上的动静：冒什么字、溅多少水。 */
+  function hearSea(bus) {
+    R.signs.push(farGlow);
+    const top = (id) => { const l = G.SeaMap.light(id); return { x: l.x * TILE, y: l.y * TILE - MAST[id] }; };
+    const coins = (x, y, n) => R.float(x, y, '+' + n, { icon: 'coin', color: '#ffe27a', big: true, dur: 1.8 });
+    const basket = (sp, x, y, big) => { const b = G.UI.basket(); catches.push({ sp, big, x, y, t: 0, tx: (b.x + 16) / cssScale, ty: (b.y + 16) / cssScale }); };
+    bus.on('sea:go', () => {
+      const p = G.player, r = G.map.village.restaurant, far = G.Sea.trip.first ? 1 : 0.5;
+      arrive(); veil = 1;
+      trail.length = gulls.length = 0; fog.n = -1; pointsT = jolt = 0; shown = {};
+      lead.x = ((r.ox + r.w / 2) * TILE + BACK.x - p.x) * far; lead.y = ((r.oy + 3) * TILE + BACK.y - p.y) * far;      // 镜头从自家小馆慢慢挪到船上
+    });
+    bus.on('sea:bump', (e) => {
+      jolt = 0.34;
+      burst(e.x, e.y, 14, [PAL.foam, '#ffffff', '#d7a468'], 52, 120, 0.6);
+      rings.push({ x: e.x, y: e.y, t: 0, dur: 0.5, water: true });
+      R.float(e.x, e.y - 22, e.spill ? '磕着礁石，汤洒了点' : '磕着礁石了', { color: '#ffb48a', dur: 1.6 });
+      if (G.state.settings.haptics && navigator.vibrate) navigator.vibrate(30);
+    });
+    bus.on('sea:mist', () => R.float(G.player.x, G.player.y - 46, G.SeaLore.MIST, { color: '#e6eef6', dur: 2.4 }));
+    bus.on('sea:clear', () => R.float(G.player.x, G.player.y - 60, '雾退开了一圈', { big: true, color: '#d8f0ff', dur: 3 }));
+    bus.on('sea:dash', () => { const p = G.player, a = G.Sea.trip.ang; burst(p.x - Math.cos(a) * 22, p.y - Math.sin(a) * 22, 12, [PAL.foam, '#ffffff', '#bfeef2'], 44, 90, 0.6); });
+    bus.on('sea:crate', (e) => {
+      const rest = Object.assign({}, e.got);
+      delete rest.coins;
+      if (e.got.coins) { coins(e.x, e.y - 14, e.got.coins); burst(e.x, e.y - 4, 10, ['#ffd65a', '#fff6c8', PAL.foam], 44, 110, 0.6); }
+      if (Object.keys(rest).length) R.gather(e.x, e.y, rest);
+    });
+    bus.on('sea:note', (e) => { burst(e.x, e.y - 4, 10, [PAL.foam, '#bfeef2', '#a8f0c0'], 40, 100, 0.6); });
+    bus.on('sea:sell', (e) => {
+      coins(e.x, e.y - 30, e.coins);
+      R.float(e.x, e.y - 44, e.hot ? '还烫嘴呢，香！' : '填饱肚子了，多谢！', { icon: e.id, color: '#fff3d6', dur: 2.4 });
+      burst(e.x, e.y - 12, 8, ['#ff9ab0', '#ffd65a'], 34, 80, 0.7);
+    });
+    bus.on('sea:dolphin', () => R.float(G.player.x, G.player.y - 48, '海豚带路，跟上！', { big: true, color: '#d8f0ff', dur: 2 }));
+    bus.on('sea:catch', (e) => {
+      const name = G.FISH[e.sp].name;
+      R.float(e.x, e.y - 8, e.big ? `${e.cm} 厘米的${name}！` : `+1 ${name}`, { icon: e.sp, big: e.big, color: e.big ? GOLD : '#fff6c8', dur: e.big ? 2.4 : 1.1 });
+      if (e.record) R.float(e.x, e.y - 20, `新纪录 ${e.cm} 厘米`, { color: GOLD, dur: 1.8 });
+      if (!e.left && !e.big && e.n > 3) R.float(G.player.x, G.player.y - 50, `一网打尽 ${e.n} 条！`, { big: true, color: GOLD, dur: 2 });
+      rings.push({ x: e.x, y: e.y, t: 0, dur: 0.45, water: true });
+      burst(e.x, e.y, e.big ? 16 : 6, [PAL.foam, '#bfeef2', '#ffffff'], e.big ? 58 : 34, 120, 0.6);
+      basket(e.sp, e.x, e.y, e.big);
+      if (G.state.settings.haptics && navigator.vibrate) navigator.vibrate(14);
+    });
+    bus.on('sea:lost', (e) => R.float(e.x, e.y - 8, '挣脱了！', { big: true, color: '#ffb48a' }));
+    bus.on('sea:sight', (e) => { if (e.first) { const q = top(e.id); R.float(q.x, q.y - 26, '就是那盏灯', { color: GOLD, dur: 2.6 }); } });
+    bus.on('sea:fed', (e) => {
+      const q = top(e.id), p = G.player;
+      coins(p.x, p.y - 40, e.coins);
+      if (e.done) burst(q.x, q.y + 26, 16, ['#ff9ab0', '#ffd65a', '#fff6c8'], 56, 80, 1);
+      if (e.gift) R.gather(p.x, p.y - 12, e.gift);
+    });
+  }
+
   R.draw = (dt) => {
     if (!wg || !G.map || !G.player) return;
     time += dt;
     if (G.Home.inside) return drawInside(dt);
+    if (G.Town.at === 'sea') return drawSea(dt);
     const town = G.Town.at, look = town ? '' : G.Year.look(G.state);
     ground = grounds[town];
     if (!ground || ground.stage !== G.map.restaurant.stage || (!town && ground.look !== look)) R.rebuild();
@@ -1199,7 +1738,7 @@
     lay(ground.frames[Math.floor(time * 2.5) % 4], true);
 
     list.length = 0;
-    if (!town) { drawRush(); drawLamps(); }
+    if (!town) { drawRush(); drawLamps(); farLamps(); }
     drawFish(true);                                           // 水里的鱼在木板下面
     lay(ground.deck);
     drawFish(false);                                          // 沙滩上的排进队列
