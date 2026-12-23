@@ -106,7 +106,7 @@
     if (!id) return;
     const dark = G.clamp((s.clock - 18.6) / 1.4, 0, 1);
     if (dark > 0) sky(wg, cam, time, dark);
-    const t = G.TOWNS[id], heard = s.towns[id].heard, can = !s.known[t.dish] && (s.inv[t.fish] || 0) >= t.give;
+    const t = G.TOWNS[id], heard = s.towns[id].heard, can = !s.known[t.dish] && G.Town.have(s, t.fish) >= t.give;
     for (const o of G.map.objects) {
       const x = (o.x + (o.w || 1) / 2) * TILE;
       if (o.act === 'folk' && !heard[t.folk.find((f) => f.id === o.id).axis]) R.remind(x, o.y * TILE - 34, 'chat');

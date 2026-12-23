@@ -52,6 +52,12 @@
     return Math.min(k, ...fish.map((it) => Math.floor((s.daily.fresh[it] || 0) / needs[it])));
   }
   const addTo = (o, id, n) => { if (n > 0) o[id] = (o[id] || 0) + n; };
+  /** 下 k 份料。外地的鱼是自己跑一趟叉来的，用到最后一条说一声，省得回头找不着。 */
+  function use(s, id, k) {
+    const needs = G.RECIPES[id].needs;
+    G.takeItems(s, needs, k);
+    for (const sp of Object.keys(needs)) if (G.FISH[sp] && G.FISH[sp].town && !s.inv[sp]) G.bus.emit('fish:gone', { sp, id });
+  }
 
   /**
    * 掌勺出锅：下 n 份料，菜立刻上出餐台。grade 是掌勺的成色（0 糊了点，1 不错，2 完美）。
@@ -61,7 +67,7 @@
     const sets = Math.min(n, C.wokMax(s, id)), k = sets * G.serves(id);
     if (k <= 0) return null;
     const fresh = freshOf(s, id, sets) * G.serves(id);
-    G.takeItems(s, G.RECIPES[id].needs, sets);
+    use(s, id, sets);
     if (G.Cards.use(s, 'divine')) grade = 2;
     const extra = (G.has(s, 'double') && G.chance(0.3) ? 1 : 0) + (G.Craft.extra(s, id) + (G.Cards.has(s, 'more') ? 1 : 0)) * G.serves(id), before = s.stats.cooked[id] || 0;
     addTo(s.dishes, id, k + extra);
@@ -98,7 +104,7 @@
     load(s);
     const fresh = freshOf(s, id, k);
     for (let i = 0; i < k; i++) s.stove.freshDays.push(i < fresh ? s.day : 0);
-    G.takeItems(s, G.RECIPES[id].needs, k);
+    use(s, id, k);
     for (let i = 0; i < k; i++) s.stove.queue.push(id);
     load(s);
     G.bus.emit('stove:queued', { id, n: k });

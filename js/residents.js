@@ -391,6 +391,7 @@
 
   /**
    * 厨师看一眼：有空灶眼时，先照单做最急的；没有单了再补货，主题菜在前，然后哪样最缺先补哪样，一样缺就先补贵的。
+   * 邻镇的菜不拿来补货：那儿的鱼要自己跑一趟去叉，客人点了才动。
    * 返回下锅的菜，没得做返回 null。
    */
   R.chefCook = (s) => {
@@ -403,7 +404,7 @@
     const spare = (id) => Object.keys(G.RECIPES[id].needs).every((it) => (inv[it] || 0) - (keep[it] || 0) >= G.RECIPES[id].needs[it]);
     const have = (id) => (s.dishes[id] || 0) + G.Cooking.making(s, id);
     const target = R.stockTarget(s);
-    const id = G.Orders.menu(s).filter((q) => know(q) && have(q) < target && spare(q))
+    const id = G.Orders.menu(s).filter((q) => !G.RECIPES[q].town && know(q) && have(q) < target && spare(q))
       .sort((a, b) => G.Feast.hot(s, b) - G.Feast.hot(s, a) || have(a) - have(b) || G.menuPrice(s, b) - G.menuPrice(s, a))[0];
     return id && G.Cooking.enqueue(s, id, 1) ? id : null;
   };
