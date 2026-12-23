@@ -608,8 +608,8 @@
     const mine = (c, job) => c.home || !G.Residents.count(s, job) || c.patience < c.patienceMax * RUSHED;
     const c = G.Restaurant.waiting()[0];
     if (c && mine(c, 'waiter')) return { kind: 'serve', x: c.actor.x, y: c.actor.y, label: '端菜', customer: c };
-    const t = G.Orders.next(s);
-    if (!t || !mine(t.customer, 'chef')) return null;
+    const own = G.Residents.count(s, 'chef') > 0 && G.Orders.next(s, (id) => !G.Craft.taught(s, id)), t = own || G.Orders.next(s);      // 厨师还不会的，当场就归自己
+    if (!t || (!own && !mine(t.customer, 'chef'))) return null;
     return Object.assign(thing(find('stove'), t.hint ? '做菜' : `做${G.RECIPES[t.id].name}`), { kind: 'cook', id: t.id, hint: t.hint, customer: t.customer });
   };
 
@@ -696,7 +696,7 @@
   /** 眼下的任务是雇人，村里又有闲着的居民：返回这一位，不然返回 null。 */
   S.hire = () => {
     const s = G.state, q = G.Quests.now(s);
-    return (q && !q.done && q.def.id === 'hire' && s.residents.find((r) => !r.job)) || null;
+    return (q && !q.done && (q.def.late || q.def.id) === 'hire' && G.Residents.openings(s).length && s.residents.find((r) => !r.job)) || null;
   };
 
   /**
@@ -1076,7 +1076,7 @@
     p.queued = null;
     const review = G.Evening.review(s) || { grade: '', score: 0, bonus: 0, parts: null };
     if (review.bonus) G.addCoins(s, review.bonus, false);      // 先拿奖金，再发工钱
-    const pay = G.Residents.payWages(s);
+    const pay = G.Residents.payWages(s), fix = G.Auto.maintain(s);      // 工钱先发，再修机器
     const story = G.Evening.story(s);
     const sum = {
       grade: review.grade, score: review.score, bonus: review.bonus, parts: review.parts,
@@ -1085,12 +1085,12 @@
       day: s.day, hour: s.clock,
       earned: s.stats.earnedToday, tips: s.stats.tipsToday,
       served: s.stats.servedToday, lost: s.stats.lostToday, caught: s.stats.caughtToday,
-      wages: pay.paid, quit: pay.quit, inn: s.daily.inn, mart: s.daily.bazaar.coins, sea: s.daily.sea.coins,
+      wages: pay.paid, quit: pay.quit, fix, inn: s.daily.inn, mart: s.daily.bazaar.coins, sea: s.daily.sea.coins,
       coins: s.coins, rep: s.rep, stars: G.stars(s),
     };
     // 睡着的时候工地照常干活：今天剩下的钟点，加上夜里的 6 小时
-    const site = s.construction;
-    if (site && G.Building.update(s, G.DAY_END - s.clock + NIGHT_HOURS)) sum.built = G.buildingName(site.id);
+    const built = G.Building.update(s, G.DAY_END - s.clock + NIGHT_HOURS);
+    if (built.length) sum.built = built.map((e) => G.buildingName(e.id)).join('、');
     s.stats.bestDay = Math.max(s.stats.bestDay, s.stats.earnedToday);
     S.summary = sum;
     G.bus.emit('day:end', sum);

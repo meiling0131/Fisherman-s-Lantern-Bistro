@@ -9,6 +9,7 @@ const plot = (map, id) => map.objects.find((o) => o.act === 'build' && o.id === 
 
 function begin(levels, seed) {
   const s = fresh(seed);
+  s.gate.free = 1;                                   // 第几天放开什么，见 gates.test.js
   Object.assign(s.buildings, { restaurant: 3, storage: 3 }, levels || {});
   G.Sim.init(s);
   s.clock = 12;
@@ -103,7 +104,7 @@ test('施工完那一下雾就散，不用等第二天', () => {
   s.coins = 9999; s.wood = s.stone = 200;
   assert.ok(G.Building.start(s, 'road'));
   assert.ok(G.map.fog);
-  assert.ok(G.Building.rush(s));
+  assert.ok(G.Building.rush(s, 'road'));
   assert.equal(G.map.fog, null);
 });
 
@@ -202,8 +203,8 @@ test('动作键：伐木风车旁是「收木头」，采石吊架旁是「收�
 });
 
 test('写明白一小时出多少：木头论根，石头论块', () => {
-  assert.equal(G.buildingEffect('lumber', 1), '每小时 6 根木头，箱子装 60 根');
-  assert.equal(G.buildingEffect('quarry', 1), '每小时 5 块石头，箱子装 50 块');
+  assert.equal(G.buildingEffect('lumber', 1), '每小时 6 根木头，箱子装 60 根，保养一天 20 金币');
+  assert.equal(G.buildingEffect('quarry', 1), '每小时 5 块石头，箱子装 50 块，保养一天 20 金币');
   assert.match(G.buildingEffect('road', 1), /东山/);
 });
 

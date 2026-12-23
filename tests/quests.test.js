@@ -91,6 +91,7 @@ test('进度显示不超过目标', () => {
 
 test('26 个任务按顺序逐个完成，全部领完后没有任务了', () => {
   const s = fresh();
+  s.day = 4;                                         // 这天起请得到人，见 gates.test.js
   let coins = s.coins;
   assert.equal(G.QUESTS.length, 26);
   for (let i = 0; i < G.QUESTS.length; i++) {
@@ -170,7 +171,7 @@ test('任务要的楼已经在盖了：没事可做，箭头不再指着工地',
   Object.assign(s, { coins: 80, wood: 12 });
   const at = (id, site) => {
     s.quest = { index: G.QUESTS.findIndex((q) => q.id === id), done: false };
-    s.construction = site ? { id: site, toLevel: 1, hoursLeft: 1, hoursTotal: 1 } : null;
+    s.sites = site ? [{ id: site, toLevel: 1, hoursLeft: 1, hoursTotal: 1 }] : [];
     return G.Quests.building(s);
   };
   assert.equal(at('workshop'), false);
@@ -188,7 +189,7 @@ test('叉鱼的任务：手上的叉子叉不住，先指着去升渔具台、�
   const s = G.newState();
   G.Sim.init(s);
   const at = (id) => { s.quest = { index: G.QUESTS.findIndex((q) => q.id === id), done: false }; return G.Quests.site(s); };
-  Object.assign(s, { coins: 1200, wood: 25, stone: 20 });
+  Object.assign(s, { coins: G.BUILDINGS.workshop.levels[2].coins, wood: 25, stone: 20 });
   Object.assign(s.buildings, { restaurant: 2, workshop: 1, pier: 1 });
   assert.equal(at('bream'), 'workshop');
   assert.equal(G.Sim.guide().obj.id, 'workshop');
@@ -208,9 +209,9 @@ test('凑居民的任务：先盖新民居，小馆容不下更多间了再加�
   s.quest = { index: G.QUESTS.findIndex((q) => q.id === 'res6'), done: false };
   Object.assign(s.buildings, { restaurant: 2, house1: 1 });
   assert.equal(G.Quests.site(s), 'house2');
-  s.construction = { id: 'house2', toLevel: 1, hoursLeft: 1, hoursTotal: 1 };
+  s.sites = [{ id: 'house2', toLevel: 1, hoursLeft: 1, hoursTotal: 1 }];
   assert.equal(G.Quests.building(s), true);
-  s.construction = null;
+  s.sites = [];
   s.buildings.house2 = 1;
   assert.equal(G.Quests.site(s), 'house1', '2 级小馆只能有 2 间，给民居一加盖');
   s.buildings.house1 = 2;
