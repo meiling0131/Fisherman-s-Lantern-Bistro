@@ -30,6 +30,7 @@
     branch: {},              // 今早分店送来的账：镇 -> 金币，见 flavor.js
     side: {},                // 今早沙枣驮来的、门口的柴、北叔捎来的：东西 -> 几份，见 side.js
     sea: { fed: {}, morning: {}, coins: 0 },      // 出海：今天哪几盏灯送过了、今早航线带回什么、今天在海上挣了多少，见 sea.js
+    early: 0, late: 0,       // 今天午市早开、晚市晚收几小时（早市、夜宵这些签，最长的一天），见 hours.js
     event: { id: '', st: '', n: 0, step: 0, foe: 0 },      // 今天的新鲜事：哪一件，'' 还没开始 | on 做着 | done | late，做了几个、第几步、对头做了几个，见 days.js
     cats: {},                // 今天和猫做过什么：哪只 -> { pet, fed, play }，见 cats.js
     sold: {},                // 今天每道菜卖了几份：卖多了会吃腻，见 restaurant.js
