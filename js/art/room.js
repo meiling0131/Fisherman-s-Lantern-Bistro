@@ -305,7 +305,7 @@
       calendar: () => calendar(s.day),
       window: () => windowArt(sky, wet, sky === 'day' && !wet ? Math.floor(env.time * 0.5) % 5 : wet ? Math.floor(env.time * (G.Year.look(s) === 'snow' ? 3 : 8)) % 3 : slow, G.Year.look(s), !!fest && fest.clear),
       medals: () => medals(Object.keys(G.THEMES).map((id) => s.plaques[id] || 0)),
-      lamps: () => lamps(G.Tale.hopes(s).map((h) => h.day > 0)), palace, bed: () => bed(env.who || '', S.her(s)), lots: () => lots(G.Cards.offer(s).length > 0, Math.floor(env.time * 3) % 2), table: () => desk(Rm.note(s)),
+      lamps: () => lamps(G.Tale.hopes(s).map((h) => h.day > 0)), palace, bed: () => bed(env.who || '', S.her(s)), lots: () => lots(s.lots > 0, Math.floor(env.time * 3) % 2), table: () => desk(Rm.note(s)),
       basket: () => basket(G.Cats.guest(s)), rug, plant, shelf, heater: () => heater(quick), door: mat, wardrobe: () => G.WearArt.closet(!s.wear.seen),
       seaview: () => seaview(Rm.sky(s), wet, Math.floor(env.time * (wet ? 4 : 0.7)) % 3, G.Year.look(s)),
     }[o.kind]();

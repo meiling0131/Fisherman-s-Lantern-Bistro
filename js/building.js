@@ -7,7 +7,7 @@
   B.HITS = 3;                 // 一棵树（一块石头）敲几下，也是给几份材料
   const BY_SKILL = 0.05;      // 工匠手艺每高一级，工期短几成
   /** 采一处能得几份：好斧头多 2 份，丰收日翻倍。 */
-  B.nodeYield = (s) => (B.HITS + (G.has(s, 'axe') ? 2 : 0)) * (G.card(s) === 'harvest' ? 2 : 1);
+  B.nodeYield = (s) => (B.HITS + (G.has(s, 'axe') ? 2 : 0)) * (G.Cards.has(s, 'harvest') ? 2 : 1);
 
   B.level = (s, id) => s.buildings[id] || 0;
 
@@ -16,7 +16,7 @@
   /** 升到下一级的花费 { coins, wood, stone, hours, served? }；满级返回 null。 */
   B.nextCost = (s, id) => {
     const cost = G.buildingDef(id).levels[B.level(s, id) + 1] || null, hurry = cost ? B.hurry(s) : 1;
-    return hurry < 1 ? Object.assign({}, cost, { hours: cost.hours * hurry }) : cost;
+    return cost && G.Cards.cost(s, hurry < 1 ? Object.assign({}, cost, { hours: cost.hours * hurry }) : cost);
   };
 
   /** 正在盖的几处：[{ id, toLevel, hoursLeft, hoursTotal }]，先开工的在前。 */
@@ -98,6 +98,7 @@
     G.spend(s, cost);
     const site = { id, toLevel: B.level(s, id) + 1, hoursLeft: cost.hours, hoursTotal: cost.hours };
     s.sites.push(site);
+    G.Cards.use(s, 'timber');
     G.bus.emit('build:start', { id, toLevel: site.toLevel, hours: cost.hours });
     return true;
   };
@@ -165,7 +166,7 @@
 
   // ---------- 货郎 ----------
 
-  const LIMITED = { wood: true, stone: true };
+  const LIMITED = { wood: true, stone: true };           // 不进厨房的，另外记在 s.wood、s.stone 里
   const CARTS = [1, 5, 12, 25];                          // 木头、石头一天最多拉几车，各是平价的几倍：头一车平价，后头的要去外村调
 
   /** 木头、石头一车有多少：老主顾多一倍。 */
@@ -175,20 +176,26 @@
   const ALWAYS = { veg: 1, rice: 1, spice: 1, wood: 1, stone: 1 };
   const TREAT = { flour: 1, sugar: 1 };                  // 只在做节日菜的那几天有
   const SAUCE = { soy: 1, vinegar: 1, sugar: 1 };        // 去过邻镇以后，改良菜要用
-  /** 货郎今天摆出来的：平日那几样，当季的时令料，节日菜要用的面粉和糖，改良菜用的调料，和邻镇搭上了线的料。 */
+  /** 货郎今天摆出来的：最前头是节气菜的料，再是平日那几样，当季的时令料，节日菜要用的面粉和糖，改良菜用的调料，和邻镇搭上了线的料。 */
   B.shopList = (s) => {
     const treats = {};
     for (const id of G.RECIPE_ORDER) { const r = G.RECIPES[id]; if (r.fest && G.Year.near(s, r.fest)) Object.assign(treats, r.needs); }
-    return G.SHOP_ORDER.filter((it) => ALWAYS[it] || it === G.Forage.item(s) || (TREAT[it] && treats[it]) || (SAUCE[it] && G.Flavor.open(s)) || G.Town.traded(s, it));
+    const term = G.Terms.goods(s);
+    return term.concat(G.SHOP_ORDER.filter((it) => !term.includes(it) && (ALWAYS[it] || it === G.Forage.item(s) || (TREAT[it] && treats[it]) || (SAUCE[it] && G.Flavor.open(s)) || G.Town.traded(s, it))));
   };
-  /** 眼前这一车还剩多少（四车都卖完了是 0）；配菜不限量；不卖的东西是 0。 */
+  /** 眼前还能买几份：木头、石头是这一车剩下的（四车都卖完了是 0），节气的料每天限量，别的配菜不限；不卖的东西是 0。 */
   B.shopLeft = (s, item) => {
     if (!B.shopList(s).includes(item)) return 0;
-    if (!LIMITED[item]) return Infinity;
-    return Math.max(0, B.shopLimit(s) * (B.cart(s, item) + 1) - (s.shop[item] || 0));
+    const term = G.ITEMS[item] && G.ITEMS[item].term;
+    if (!LIMITED[item] && !term) return Infinity;
+    return Math.max(0, (term ? G.Terms.limit(s, item) : B.shopLimit(s) * (B.cart(s, item) + 1)) - (s.shop[item] || 0));
   };
-  const tag = (s, item, cart) => Math.ceil(G.SHOP[item] * CARTS[cart] / (G.has(s, 'bargain') ? 2 : 1));
-  /** 货郎眼下的价钱：老主顾半价，木头、石头越往后的车越贵。 */
+  /** 第几车的价钱：老主顾半价，抽到货郎让利再半价；两样都有，也不低于收货摊急收的价，省得倒买倒卖。 */
+  const tag = (s, item, cart) => {
+    const k = (G.has(s, 'bargain') ? 2 : 1) * (G.Cards.has(s, 'sale') ? 2 : 1);
+    return Math.max(k > 2 ? G.Bazaar.hot(item) : 1, Math.ceil(G.SHOP[item] * CARTS[cart] / k));
+  };
+  /** 货郎眼下的价钱：木头、石头越往后的车越贵。 */
   B.price = (s, item) => tag(s, item, B.cart(s, item));
   /** 买 n 份一共要多少钱，跨着几车也算；今天买不到这么多是 Infinity。 */
   B.shopCost = (s, item, n) => {
@@ -213,8 +220,8 @@
     if (k <= 0) return 0;
     const cost = k * B.price(s, item);
     s.coins -= cost;
-    if (LIMITED[item]) { s[item] += k; s.shop[item] = (s.shop[item] || 0) + k; }
-    else s.inv[item] = (s.inv[item] || 0) + k;
+    if (LIMITED[item]) s[item] += k; else s.inv[item] = (s.inv[item] || 0) + k;
+    if (LIMITED[item] || G.ITEMS[item].term) s.shop[item] = (s.shop[item] || 0) + k;
     G.bus.emit('shop:buy', { item, n: k, cost });
     return k;
   };
@@ -225,7 +232,7 @@
   B.harvestGarden = (s) => {
     const lv = s.buildings.garden;
     if (!lv || !s.garden.ripe) return 0;
-    const amount = G.BUILDINGS.garden.yield[lv] * (G.card(s) === 'harvest' ? 2 : 1);
+    const amount = G.BUILDINGS.garden.yield[lv] * (G.Cards.has(s, 'harvest') ? 2 : 1);
     s.inv.veg = (s.inv.veg || 0) + amount;
     s.garden.ripe = false;
     s.stats.harvests++;

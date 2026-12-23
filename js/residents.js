@@ -25,7 +25,7 @@
   const TWO_HANDS = 4;           // 手艺到这一级，服务员一趟端两盘
   const RETRY = 0.5;             // 鱼篓满着，隔多久再放一次；顺便看看客人缺不缺手上这种
   const PICK_X = 8, PICK_UP = 22, PICK_DOWN = 3;      // 点居民的容差（像素）：身体这么大
-  const CREW = 1.3;              // 帮厨日，雇员走路快几成
+  const CREW = 1.3, BOSS = 1.15; // 抽到帮厨、有好东家，雇员手脚快几成
   const GLOW_WALK = 1.5;         // 渔火时刻
   const center = (t) => t * TILE + 8;
 
@@ -94,11 +94,11 @@
   /** 手艺几级（1–5）；老存档里的人都从学徒算起。 */
   const skill = R.skill = (r) => r.lv || 1;
   const rank = (r) => (r ? skill(r) - 1 : 0);
-  /** 再练一级要多少金币；练满了是 0。 */
-  R.trainCost = (r) => { const next = G.SKILLS[skill(r) + 1]; return next ? next.cost : 0; };
+  /** 再练一级要多少金币；练满了是 0。抽到名师，半价。 */
+  R.trainCost = (r, s) => { const next = G.SKILLS[skill(r) + 1]; return next ? Math.ceil(next.cost / (s && G.Cards.has(s, 'master') ? 2 : 1)) : 0; };
   /** 花钱练一级。钱不够、练满了返回 false。 */
   R.train = (s, id) => {
-    const r = s.residents.find((x) => x.id === id), cost = r ? R.trainCost(r) : 0;
+    const r = s.residents.find((x) => x.id === id), cost = r ? R.trainCost(r, s) : 0;
     if (!cost || s.coins < cost) return false;
     s.coins -= cost;
     r.lv = skill(r) + 1;
@@ -106,10 +106,12 @@
     return true;
   };
 
+  /** 雇员手脚快几倍：走路、抓鱼、砍树、守灶都算。 */
+  R.pace = (s) => (G.Cards.has(s, 'crew') ? CREW : 1) * (G.has(s, 'boss') ? BOSS : 1);
   /** 渔夫一小时抓几条：渔具台越高越快，手艺越好越快。 */
-  R.fishRate = (s, r) => (G.FISHER_RATE + BY_BENCH * s.buildings.workshop) * (1 + BY_SKILL * rank(r));
+  R.fishRate = (s, r) => (G.FISHER_RATE + BY_BENCH * s.buildings.workshop) * (1 + BY_SKILL * rank(r)) * R.pace(s);
   /** 杂工干活是平常的几倍：小馆越大，雇来的人越有力气。 */
-  R.laborRate = (s, r) => (1 + BY_INN * (s.buildings.restaurant - 1)) * (1 + BY_SKILL * rank(r));
+  R.laborRate = (s, r) => (1 + BY_INN * (s.buildings.restaurant - 1)) * (1 + BY_SKILL * rank(r)) * R.pace(s);
 
   // ---------- 每个人今天的账 ----------
 
@@ -149,8 +151,8 @@
   /** 今天该领哪份工钱：上过什么班领什么。工匠没工地的日子不要钱。 */
   const dueJob = (s, r) => r.shift || (r.job === 'builder' && !s.sites.length ? null : r.job);
 
-  /** 这个人干这份工，今天多少工钱：手艺越好越贵，帮厨日减半。 */
-  const wageOf = R.wage = (s, r, job) => { const n = Math.round(G.JOBS[job].wage * G.SKILLS[skill(r)].wage); return G.card(s) === 'crew' ? Math.ceil(n / 2) : n; };
+  /** 这个人干这份工，今天多少工钱：手艺越好越贵，抽到帮厨减半。 */
+  const wageOf = R.wage = (s, r, job) => { const n = Math.round(G.JOBS[job].wage * G.SKILLS[skill(r)].wage); return G.Cards.has(s, 'crew') ? Math.ceil(n / 2) : n; };
   /** 今天日结要发的工资总额。 */
   R.wageBill = (s) => s.residents.reduce((n, r) => { const job = dueJob(s, r); return n + (job ? wageOf(s, r, job) : 0); }, 0);
 
@@ -414,7 +416,7 @@
     go(n, map.restaurant.chefStand);
     if (!there(n, dt)) return;
     n.actor.dir = 'up';
-    G.Cooking.update(s, dt * COOK_SKILL * rank(n.res));        // 有好师傅守着，灶上熟得快
+    G.Cooking.update(s, dt * (COOK_SKILL * rank(n.res) + R.pace(s) - 1));        // 有好师傅守着，灶上熟得快
     if (!s.open && !G.Hours.due(s) && !G.Orders.next(s, (q) => G.Craft.taught(s, q))) return;      // 开门前一个钟头先备几份；打了烊，只把客人点了的（他会做的）做完
     n.think -= dt;
     if (n.think > 0) return;
@@ -554,7 +556,7 @@
     const r = n.res, a = n.actor;
     if (r.job && (r.job !== 'builder' || s.sites.length)) r.shift = r.job;
     a.speed = G.Actor.SPEED[r.job ? 'worker' : 'resident'];
-    if (r.job && G.card(s) === 'crew') a.speed *= CREW;
+    if (r.job) a.speed *= R.pace(s);
     if (r.job === 'waiter' || r.job === 'page') a.speed *= 1 + WALK_SKILL * rank(r);
     a.boost = G.Glow.active() ? GLOW_WALK : 1;
 

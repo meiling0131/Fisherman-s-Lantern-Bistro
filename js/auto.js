@@ -119,7 +119,7 @@
   function work(s, id, hours, got) {
     const lv = s.buildings[id];
     if (!lv) return;
-    got[id] = (got[id] || 0) + def(id).rate[lv] * hours;
+    got[id] = (got[id] || 0) + def(id).rate[lv] * hours * G.Cards.haul(s);
     while (got[id] >= 1) {
       const it = A.count(s, id) < A.cap(s, id) ? choose(s, id) : '';
       if (!it) { got[id] = 0; return; }                    // 满着、歇着的时候不攒时间
@@ -180,7 +180,7 @@
       if (!G.ITEMS[it]) continue;                                      // 木头、石头不送
       const lack = goal - have(s, it);
       if (lack < goal * 0.25 || !menu.some((id) => G.RECIPES[id].needs[it])) continue;
-      const k = Math.min(n, lack, Math.floor(s.coins / G.Building.price(s, it)));
+      const k = Math.min(n, lack, G.Building.shopMax(s, it));            // 限量的卖光了就跳过，看下一样
       if (k > 0) return { [it]: k };
     }
     return null;

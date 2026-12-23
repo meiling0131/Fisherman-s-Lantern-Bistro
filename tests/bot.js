@@ -84,8 +84,7 @@ function createBot(opts) {
       const cards = G.Perks.offer(st);
       G.Perks.choose(st, LIKE.find((id) => cards.includes(id)) || cards[0]);
     }
-    const today = G.Cards.offer(st);
-    if (today.length) G.Cards.choose(st, G.pick(today));
+    if (st.lots) G.Cards.choose(st, G.pick(G.Cards.offer(st)));
     const notes = G.Booking.offer(st), worth = (q) => q.coins + q.wood * G.SHOP.wood + q.stone * G.SHOP.stone;
     if (notes.length) G.Booking.choose(st, BOOK ? (worth(notes[0]) >= worth(notes[1]) ? 0 : 1) : -1);
     // 拿手菜的路子：头一道选大锅，不愁卖以后都选精做
@@ -118,6 +117,12 @@ function createBot(opts) {
     if (Object.keys(st.known).length) { need('rice', ['shrimp', 'clam', 'crab'], 6); need('veg', ['crucian'], 4); }
     if (tier >= 2) need('spice', ['carp', 'crab', 'squid', 'lobster', 'trout'], 8);
     if (tier >= 3) { need('veg', ['bass', 'catfish', 'lobster', 'trout'], 8); need('rice', ['bream', 'tuna'], 8); }
+    // 今天的节气菜：货郎摊上的料买够卖一天的
+    const term = G.Terms.now(st), sets = 6 + 4 * st.buildings.restaurant;
+    if (term) for (const [it, k] of Object.entries(G.RECIPES[term].needs)) {
+      const want = sets * k - (st.inv[it] || 0);
+      if (G.SHOP[it] && want > 0 && st.coins > 60 + want * G.SHOP[it]) G.Building.shopBuy(st, it, want);
+    }
     if (!SOLO) staff();
   }
   /** 排班：这会儿请得到的岗位照 JOBS 的先后排满；多出来的人换到还缺的岗上。付得起工资才添人。 */
@@ -281,7 +286,7 @@ function createBot(opts) {
     }
     if (business && st.glow >= 100 && G.Orders.meals(st) >= 6 && G.Sim.light()) bot.glows++;
     // 鱼汛难得，店里没人就去抓
-    if (G.Events.run && !p().serve && !inside) { fish(); return; }
+    if (G.Events.run && !p().serve && !inside && !G.Sim.dayOver) { fish(); return; }      // 半夜抽到鱼信，汛还没过天就亮了
 
     if ((st.open || inside) && mind()) return;
     // 服务员、厨师都雇了，才不用自己守着店；缺一样就在出餐台旁边等着

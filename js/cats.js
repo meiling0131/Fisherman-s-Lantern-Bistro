@@ -640,7 +640,7 @@
     if (!s.cat.home) return;
     roster(s);
     if (!me) return;
-    if (s.daily.cats.lot === 1) { s.daily.cats.lot = 2; G.Cards.add(s, 1, `${C.all(s)[0].name}叼回一支签`); emit('cat:lot', Object.assign({ id: 'cat' }, at('cat'))); }
+    if (s.daily.cats.lot === 1) { s.daily.cats.lot = 2; G.Cards.add(s, 1, `${C.all(s)[0].name}叼回来的`); emit('cat:lot', Object.assign({ id: 'cat' }, at('cat'))); }
     visit(s);
     prank(s);
     greet(s);

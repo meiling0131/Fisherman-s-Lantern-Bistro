@@ -321,6 +321,7 @@
     const j = job;
     j.out = G.Cooking.wok(G.state, j.id, j.n, j.g.grade);
     if (!j.out) { G.Panels.open('cook'); return; }
+    j.g.grade = j.out.grade;                       // 抽到神来之锅，手生也算完美
     j.phase = 'done';
     j.doneT = 0;
     if (j.g.grade) spark(75, 44, j.g.grade === 2 ? 34 : 14, j.g.grade === 2 ? ['#fff6c8', GOLD, '#ff9a3c'] : ['#fff6c8', '#c8f0a0'], j.g.grade === 2 ? 90 : 50, 40);

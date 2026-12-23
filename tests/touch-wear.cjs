@@ -12,7 +12,7 @@ module.exports = ({ assert, forward, says }) => {
       G.Sim.sleep(); G.Sim.nextDay(); G.Panels.close();
       G.UI.toast = toast;
       s.coins = 900;
-      G.Cards.offer = () => []; G.Booking.offer = () => []; G.Tale.mail = () => null;
+      s.lots = 0; G.Booking.offer = () => []; G.Tale.mail = () => null;
       return out;
     });
     assert.ok(told.some((text) => text.includes('衣橱')), told.join(' / '));

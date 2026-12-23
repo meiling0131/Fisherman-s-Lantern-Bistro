@@ -8,8 +8,7 @@
 
   /** 只管一天的经营数据：每天早上换新的。 */
   G.newDaily = (day) => ({
-    plan: '',                // 今天抽到的签（G.CARDS 的 id）
-    cards: [],               // 今早摆出来的三张签
+    plan: '', cards: [],     // 旧版每天抽一回的签：老存档当天抽的那一支还算数，见 cards.js
     weather: day === 1 ? '和风' : day % 2 ? '晴天' : '小雨',
     special: '', fresh: {}, premium: {}, sales: {},
     fired: {},               // 今天已经来过的事：鱼汛、馋猫、旅行团……（时间自己走也会变）
@@ -50,6 +49,7 @@
     draws: 0,             // 抽过几次锦囊
     bonusDraws: 0,        // 熟客送的额外抽取次数
     draft: [],            // 正摆在面前的三张锦囊（存下来，刷新也不会变）
+    dealt: {},            // 这一轮摆出来过的锦囊：没摆过的先出，见 perks.js
     regulars: {},         // 熟客 -> 来过几次
     story: {},            // 熟客 -> 讲过几段心事
     known: {},            // 试出来（或学来）的隐藏菜
@@ -61,14 +61,14 @@
     cat: { fed: 0, home: false, love: 0, name: '', kits: [] },      // 馋猫：喂过几次、住下了没有、亲密度、叫什么、带来还没挑的小猫，见 cats.js
     cats: [],             // 收养的小猫：{ id, name, coat, temper, fish, love, day }
     lots: 0,              // 手里有几支签，见 cards.js
-    cards: { bag: [], offer: [], on: {}, seen: {} },      // 抽签：洗牌袋、正摆着的三张、签 -> 管用到第几天、见过哪几种
+    cards: { bag: [], gone: [], offer: [], swap: 0, on: {}, left: {}, only: '', seen: {}, last: 1, more: 0 },      // 抽签，每一项是什么见 cards.js 开头
     terms: {},            // 二十四节气食单：菜 -> 第几天头一回做出来，见 terms.js
     taught: {},           // 教会了厨师的菜，见 craft.js
     gate: { free: 0 },    // 自动的东西按日子放开；free 是早先的存档，一律不拦，见 gates.js
     home: { own: {}, put: [], wall: '', floor: '', top: 0 },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y }、墙纸、地板、温馨度到过第几档，见 decor.js
     wear: { own: {}, hat: '', seen: 0 },      // 头饰：有哪几样、戴着哪一样（衣裳在 bazaar 里）；seen 开过衣橱没有，见 wear.js
     days: { seen: {}, pick: {}, bag: [] },      // 新鲜事：哪件 -> 1 做成了 | 2 没赶上，选过的话，委托的洗牌袋，见 days.js
-    lastCard: '',         // 昨天选的签，今天不再摆
+    lastCard: '',         // 旧版的，不用了；留着，没玩过的老存档才认得出来
     daily: G.newDaily(1),
     clock: G.DAY_START,
     coins: 30,
@@ -129,25 +129,24 @@
   G.fishCount = (s) => G.fishIn(s.inv);
   /** 有没有这张锦囊（G.PERKS 的 id）。 */
   G.has = (s, perk) => !!s.perks[perk];
-  /** 今天抽到的签（G.CARDS 的 id），没抽是空串。 */
-  G.card = (s) => s.daily.plan;
+  /** 眼下管着用的头一支签（G.CARDS 的 id），没有是空串。要问某一支管不管用，用 G.Cards.has。 */
+  G.card = (s) => (G.Cards.live(s)[0] || { id: '' }).id;
   /** 一共放得下多少生鲜：几座仓库加在一起。 */
   G.fishCap = (s) => G.STORE_IDS.reduce((n, id) => n + G.BUILDINGS[id].cap[s.buildings[id]], 0) + (G.has(s, 'basket') ? 10 : 0);
   G.tableCount = (s) => G.BUILDINGS.restaurant.tables[s.buildings.restaurant];
   G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant] + (G.has(s, 'menu') ? 0.08 : 0);
-  /** 菜谱上的价钱；时令菜、节日菜跟着灶台长。 */
-  G.basePrice = (s, id) => { const r = G.RECIPES[id]; return r.price * (r.season || r.fest ? G.SEASONAL[s.buildings.stove] : 1); };
+  /** 菜谱上的价钱；时令菜、节日菜、节气菜跟着灶台长。 */
+  G.basePrice = (s, id) => { const r = G.RECIPES[id]; return r.price * (r.season || r.fest || r.term ? G.SEASONAL[s.buildings.stove] : 1); };
   /** 菜单上写的价，也是收的价。fresh 为真时不算吃腻，也不算今天爱点：别处的客人、明天的鱼宴用。 */
   G.menuPrice = (s, id, fresh) => {
-    const r = G.RECIPES[id], card = G.card(s);
-    const bonus = card === 'simple' && r.tier === 1 ? 0.25 : card === 'fine' && r.tier >= 3 ? 0.2 : 0;
-    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id) + G.Year.markup(s, id) + G.Fest.markup(s) + (fresh ? 0 : G.Crowd.markup(s, id));
-    return Math.round(G.basePrice(s, id) * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1) * (fresh ? 1 : 1 - G.stale(s, id)));
+    const more = G.priceBonus(s) + G.Cards.markup(s, id) + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id)
+      + Math.max(G.Year.markup(s, id) + G.Fest.markup(s) + (fresh ? 0 : G.Crowd.markup(s, id)), G.Terms.markup(s, id));      // 当季、许的愿、今天爱点，和节气比，取大的那边，不叠上去
+    return Math.round(G.basePrice(s, id) * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1) * G.Cards.times(s, id) * (fresh ? 1 : 1 - G.stale(s, id)));
   };
   // 吃腻了：同一道菜一天卖过 STALE.free 份，往后每多一份便宜几成，第二天重新算
   G.STALE = { free: 10, step: 0.03, max: 0.45 };
-  /** 这道菜的下一份要便宜几成（0–0.45）。鱼宴的主题菜不算：客人就是冲它来的。 */
-  G.stale = (s, id) => (G.Feast.hot(s, id) ? 0 : G.clamp(((s.daily.sold[id] || 0) - G.STALE.free + 1) * G.STALE.step, 0, G.STALE.max));
+  /** 这道菜的下一份要便宜几成（0–0.45）。鱼宴的主题菜、当天的节气菜不算：客人就是冲它来的。 */
+  G.stale = (s, id) => (G.Feast.hot(s, id) || G.Terms.off(s, id) === 0 ? 0 : G.clamp(((s.daily.sold[id] || 0) - G.STALE.free + 1) * G.STALE.step, 0, G.STALE.max));
   /** 卖出去 n 份菜，记到今天的数上（例汤是自己盛的，不记）。刚卖到吃腻的份数，喊一声。 */
   G.sold = (s, id, n) => {
     const was = G.stale(s, id);
@@ -205,7 +204,7 @@
     s.stone -= c.stone || 0;
     return true;
   };
-  G.addRep = (s, delta) => { s.rep = G.clamp(s.rep + delta, 0, 100); };
+  G.addRep = (s, delta) => { s.rep = G.clamp(s.rep + delta * (delta > 0 && G.Cards.has(s, 'scent') ? 2 : 1), 0, 100); };
 
   // ---- 序列化 ----
   const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -250,6 +249,7 @@
     data.perk = '';
     rename(data);
     G.Flavor.clean(data);
+    G.Terms.clean(data);
     G.Decor.clean(data);
     return data;
   };

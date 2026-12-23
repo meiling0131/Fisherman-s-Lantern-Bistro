@@ -238,7 +238,7 @@
   /** n 张单子里挂得下几张；挂不下的留一截写 +几（宽度和 css 里的 .slip 对得上）。 */
   function slipRoom(n) {
     const w = window.innerWidth, h = window.innerHeight, big = w >= 700 && h >= 700, flat = w > h && h <= 520;
-    const room = w - 24 - (flat ? 76 : 0), one = big ? 83 : 62;
+    const room = w - 24 - (flat ? 76 : 0) - (G.state.lots && !(flat && w >= 620) ? 58 : 0), one = big ? 83 : 62;
     return n * one <= room ? n : Math.max(1, Math.floor((room - 40) / one));
   }
   const WANT = { water: 'kettle', dish: 'tray', bed: 'bed' };
@@ -392,7 +392,7 @@
       : G.Boat.list(s).some((o, i) => G.Boat.ready(s, i)) ? ['boat', '货船要的货齐了 · 去交货']
       : G.Boat.here(s) && !s.flags.boat ? ['boat', '收鱼的货船来了 · 去看看']
       : G.Craft.pending(s) ? ['forte', `${G.RECIPES[G.Craft.pending(s)].name}练到拿手了 · 选条路子`]
-      : G.Cards.offer(s).length ? ['cards', '今天还没抽签 · 抽一根']
+      : s.lots > 0 && !G.Cards.live(s).length ? ['cards', `手里有 ${s.lots} 支签 · 抽一支`]
       : G.Fest.today(s) && !G.Fest.played(s) ? ['fair', `${G.FESTS[G.Fest.today(s)].name}到了 · 去${G.FESTS[G.Fest.today(s)].play}`]
       : G.Perks.pending(s) ? ['perk', '有锦囊可抽 · 三选一']
       : martNews(s) ? ['mart', martNews(s).say]
@@ -571,7 +571,6 @@
     const tell = (key, long, short, kind) => { const text = told[key] ? short : long; told[key] = 1; if (text) U.toast(text, kind); };
     far('fish:gone', (e) => U.toast(`最后一条${G.ITEMS[e.sp].name}下锅了，做的是${name(e.id)}`));
     on('perk:chosen', (e) => U.toast(`得到锦囊「${G.PERKS[e.id].name}」：${G.PERKS[e.id].desc}`, 'good'));
-    on('card:chosen', (e) => U.toast(`今天是「${G.CARDS[e.id].name}」：${G.CARDS[e.id].desc}`, 'good'));
     on('run:start', (e) => { if (!G.Sim.resting) U.toast(e.kind === 'sea' ? '海边来鱼汛了！快去抓' : '河里来鱼汛了！快去抓', 'good'); sync(); });
     on('run:end', (e) => U.toast(e.caught ? `鱼汛过去了，抓到 ${e.caught} 条${e.best > 1 ? `，最多连抓 ${e.best} 条` : ''}` : '鱼汛过去了，下回早点去', e.caught ? 'good' : ''));
     on('glow:full', () => { tell('glow', '灯笼攒满了！点它一下，菜价翻倍，客人涌进来', '灯笼满了，挑个好时候点亮', 'good'); sync(); });

@@ -29,6 +29,10 @@
     steamed_crab: { salt: 1, sweet: 1 }, osmanthus_crab: { salt: 1, sweet: 1, aroma: 1 }, bream_sushi: { salt: 1, sour: 1 }, sweet_carp: { salt: 1, sweet: 2, sour: 1, aroma: 1 },
     osmanthus_cake: { sweet: 2, aroma: 1 }, qingtuan: { sweet: 1, aroma: 1 }, tangyuan: { sweet: 2 }, zongzi: { sweet: 1, aroma: 1 },
     qiaoguo: { sweet: 2, aroma: 1 }, mooncake: { sweet: 2, aroma: 1 }, dumplings: { salt: 1, aroma: 1 },
+    // 节气菜：甜的不咸，青梅、陈醋是酸的
+    persimmon_cake: { sweet: 2 }, lamb_soup: { salt: 1, aroma: 1 }, laba_congee: { sweet: 1, aroma: 1 }, babao_rice: { sweet: 2, aroma: 1 }, pear_soup: { sweet: 2 },
+    toon_egg: { salt: 1, aroma: 2 }, tea_egg: { salt: 2, aroma: 2 }, bitter_greens: { salt: 1, sour: 1 }, plum_fish: { salt: 1, sour: 2, aroma: 1 }, cold_noodle: { salt: 1, sour: 1, aroma: 1 },
+    bean_soup: { sweet: 1 }, plum_soup: { sweet: 1, sour: 2 }, melon_ice: { sweet: 2 }, wine_dumpling: { sweet: 2, aroma: 1 }, osmanthus_taro: { sweet: 2, aroma: 1 },
   };
   const put = (o, t, top) => { for (const k of Object.keys(t)) o[k] = Math.min(top, o[k] + t[k]); return o; };
   /** 一道菜本来的味道。 */

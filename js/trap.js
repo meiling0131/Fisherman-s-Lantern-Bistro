@@ -7,7 +7,7 @@
   const T = (G.Trap = {});
   // 笼子跟着小馆长大：装得更多，进得更快。每多一只，多装五成、快两成半
   T.cap = (s) => Math.round(G.BUILDINGS.restaurant.trap[s.buildings.restaurant] * (1 + 0.5 * s.buildings.traps));               // 最多几条
-  T.every = (s) => G.BUILDINGS.restaurant.trapEvery[s.buildings.restaurant] / (1 + 0.25 * s.buildings.traps);                   // 几秒进一条
+  T.every = (s) => G.BUILDINGS.restaurant.trapEvery[s.buildings.restaurant] / (1 + 0.25 * s.buildings.traps) / G.Cards.haul(s);                   // 几秒进一条
   T.FIRST = { crucian: 4, shrimp: 4 };          // 头一回收，正好够一整锅大锅鱼汤
   // 下标是渔具的档：手上抓得住的，笼里才进
   const POOL = [

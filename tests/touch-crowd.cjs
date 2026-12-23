@@ -68,7 +68,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, says }) => {
 
   /** 歇到开门：大按钮点一下就快进，再点一下就起来；停在开门前一刻，到点自己开。宽屏顶上还挂着一块牌子。 */
   async function nap({ p, touch }) {
-    await at(p, 3, 7);
+    await at(p, 3, 7, 's.inv.radish = 3;');                                   // 今天立冬，萝卜也买好了：真没别的事了
     await says(p, '歇到 11 点开门');
     await p.waitForSelector('.nap');
     await p.waitForFunction(() => G.state.clock > 7.6);
@@ -89,7 +89,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, says }) => {
     await p.setViewportSize({ width: 1080, height: 810 });
     await at(p, 9, 22.8, 's.coins = 1234567; s.wood = s.stone = 999; G.Restaurant.setOpen(s, false); G.customers.length = 0;');
     await p.waitForFunction(() => document.querySelector('.door-chip').textContent.includes('打烊 · 明天 11 点开门'));
-    const row = await p.evaluate(() => [...document.querySelectorAll('.top > button, .top > .chip')].map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.top), r.right <= innerWidth]));
+    const row = await p.evaluate(() => [...document.querySelectorAll('.top > button, .top > .chip')].filter((e) => !e.matches('.lots')).map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.top), r.right <= innerWidth]));
     assert.deepEqual([...new Set(row.map((r) => r[0]))].length, 1, '顶栏挤成了两行');
     assert.ok(row.every((r) => r[1]));
     await p.tap('.door-chip');

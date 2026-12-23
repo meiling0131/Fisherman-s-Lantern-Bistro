@@ -138,12 +138,13 @@ test('每样新料、每道新菜都有名字；配菜的组合不和别的菜�
 // ---------- 货郎 ----------
 
 test('货郎摆出当季的料；节日快到了，摆出节日菜要用的面粉和糖', () => {
-  assert.deepEqual(G.Building.shopList(begin(2)), ['veg', 'rice', 'spice', 'wood', 'stone']);
+  const plain = (s) => G.Building.shopList(s).filter((it) => !G.Terms.goods(s).includes(it));      // 节气菜的料另外摆在前头，见 terms.test.js
+  assert.deepEqual(plain(begin(2)), ['veg', 'rice', 'spice', 'wood', 'stone']);
   const s = begin(4);
-  assert.deepEqual(G.Building.shopList(s), ['veg', 'rice', 'spice', 'bamboo', 'flour', 'wood', 'stone'], '冬至要包饺子');
+  assert.deepEqual(plain(s), ['veg', 'rice', 'spice', 'bamboo', 'flour', 'wood', 'stone'], '冬至要包饺子');
   assert.ok(G.Building.shopList(begin(17)).includes('leaf'));
   assert.ok(G.Building.shopList(begin(20)).includes('sugar'), '七夕的巧果');
-  assert.ok(!G.Building.shopList(begin(12)).includes('sugar'));
+  assert.ok(!G.Building.shopList(begin(14)).includes('sugar'));
   s.coins = 1000;
   assert.equal(G.Building.shopBuy(s, 'bamboo', 5), 5);
   assert.equal(s.inv.bamboo, 5);

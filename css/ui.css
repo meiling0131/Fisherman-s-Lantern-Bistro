@@ -1181,6 +1181,117 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 @media (orientation: landscape) and (max-height: 520px) { .nap > div { top: 14%; padding: 8px 22px 9px; } .nap b { font-size: 30px; } }
 
 /* 二包：节气食单、抽签 */
+/* 签筒：挂在设置底下，不挡星级；单子和任务条给它让出一格。宽度改了，ui.js 的 slipRoom 跟着改 */
+button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 100%; width: 44px; height: 42px; margin: 6px 0 0; padding: 0; justify-content: center; background: #ffe9a0; }
+.chip.lots b { position: absolute; left: -7px; bottom: -6px; min-width: 20px; height: 20px; padding: 0 4px; border: 2px solid var(--wood-dark); border-radius: 10px; background: var(--lantern); color: #fff8e8; font: normal 13px/16px var(--font-body); text-align: center; }
+#hud.with-lots .tickets[hidden] + .mission { max-width: min(calc(100% - 78px - var(--safe-l) - var(--safe-r)), 460px); }
+.lots-sheet .picks { margin-bottom: 4px; }
+.picks.still .pick { animation: none; }
+.picks.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.picks.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.lot-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin: 10px 0 14px; font-size: 13px; color: #3f6e34; }
+.lot-foot .act { min-height: 44px; }
+.lot-none { margin: 4px 0 14px; }
+.lot-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 4px 2px; border-bottom: 2px dotted var(--paper-2); font-size: 13px; line-height: 1.35; color: var(--ink-soft); }
+.lot-line b { display: block; font: normal 16px/1.2 var(--font-display); color: var(--ink); }
+.lot-line em { font-style: normal; color: #3f6e34; white-space: nowrap; }
+.lot-line + .sec { margin-top: 14px !important; }
+.lot-ways { display: grid; gap: 2px; font-size: 13px; line-height: 1.35; color: var(--ink-soft); }
+.lot-ways > div { display: grid; grid-template-columns: 24px 2.4em minmax(0, 1fr); align-items: center; gap: 6px; min-height: 30px; }
+.lot-ways b { font: normal 15px/1.2 var(--font-display); color: var(--wood-dark); }
+.lot-say { min-height: 44px; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+.lot-say b { margin-right: 6px; font: normal 16px/1.2 var(--font-display); color: var(--wood-dark); }
+.lot-say i { font-style: normal; color: #a2382a; }
+.lot-book { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; }
+.lot-book button { display: grid; place-items: center; height: 40px; padding: 0; border: 2px solid var(--paper-2); border-radius: 6px; background: #fff3d6; }
+.lot-book .seen img { opacity: 0.55; }
+.lot-book .unmet { background: var(--paper-2); }
+.lot-book .unmet img { opacity: 0.3; }
+.lot-book .drawn { border-color: var(--gold); }
+.lot-book .on { border-color: var(--lantern); box-shadow: 0 0 0 1px var(--lantern); }
+.lot-slip { display: grid; justify-items: center; gap: 6px; max-width: 280px; margin: 4px auto 12px; padding: 18px 16px 14px; background: #fff3d6; border: 2px solid var(--wood-dark); border-radius: 9px; box-shadow: 0 4px 0 var(--wood-dark), inset 0 0 0 3px #efd79a; text-align: center; animation: bump 0.3s ease-out; }
+.lot-slip b { font: normal 26px/1.2 var(--font-display); color: #a2382a; }
+.lot-slip i { font: normal 17px/1.4 var(--font-display); color: var(--wood-dark); text-wrap: balance; }
+.lots-sheet .ask small { display: block; font-size: 13px; color: #3f6e34; }
+
+/* 食单：二十四格绕成一圈，中间是正看着的那道 */
+.ring { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 56px; gap: 4px; margin-bottom: 8px; }
+.tm { grid-column: var(--pc); grid-row: var(--pr); position: relative; display: grid; align-content: center; justify-items: center; gap: 1px; padding: 0; border: 0; border-radius: 7px; color: var(--ink-soft); }
+.tm b { font: normal 14px/1.1 var(--font-display); }
+.tm img { opacity: 0.4; filter: grayscale(1); }
+.tm.done { color: var(--ink); }
+.tm.done img { opacity: 1; filter: none; }
+.tm.done::after, .mid-pic.done::after { content: '尝'; position: absolute; right: 1px; top: 1px; width: 17px; height: 17px; border-radius: 4px; background: #c8352a; color: #fff3d6; font: normal 12px/17px var(--font-display); text-align: center; transform: rotate(-9deg); }
+.tm.now { box-shadow: 0 0 0 3px var(--lantern); }
+.tm.now img { opacity: 1; filter: none; }
+.tm.on { outline: 3px solid var(--wood-dark); outline-offset: -3px; }
+.tm.autumn { background: #f4d59c; }
+.tm.winter { background: #dbe6f0; }
+.tm.spring { background: #d6e8b8; }
+.tm.summer { background: #f8c9ad; }
+.mid { grid-column: 2 / 6; grid-row: 2 / 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; margin: 4px; padding: 8px 10px; background: #fffaf0; border: 2px solid var(--paper-2); border-radius: 9px; text-align: center; }
+.mid-pic { position: relative; flex: none; padding: 4px 10px; }
+.mid-pic img.ico.xl { width: 64px; height: 64px; }
+.mid-pic.done::after { right: -8px; width: 26px; height: 26px; font-size: 18px; line-height: 26px; }
+.mid-day { display: flex; align-items: baseline; justify-content: center; gap: 8px; font-size: 13px; color: var(--ink-soft); }
+.mid-day b { font: normal 24px/1.2 var(--font-display); color: #a2382a; }
+.mid-dish { display: flex; align-items: center; justify-content: center; gap: 6px; font: normal 18px/1.3 var(--font-display); }
+.mid .needs { justify-content: center; }
+.mid .act { margin-top: 4px; }
+.mid-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; width: 100%; min-height: 44px; margin-top: auto; padding: 4px 0 0; border: 0; border-top: 2px dotted var(--paper-2); background: none; color: var(--ink-soft); font: 13px/1.35 var(--font-body); }
+.mid-next b { font: normal 15px/1.2 var(--font-display); color: var(--wood-dark); }
+@media (min-width: 620px) {
+  .ring { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-auto-rows: 64px; gap: 5px; }
+  .tm { grid-column: var(--c); grid-row: var(--r); }
+  .mid { grid-column: 2 / 8; grid-row: 2 / 6; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; align-items: center; gap: 4px 20px; padding: 8px 18px; text-align: left; }
+  .mid-pic { justify-self: end; margin-left: 24px; }
+  .mid-pic img.ico.xl { width: 80px; height: 80px; }
+  .mid-day, .mid-dish, .mid .needs { justify-content: flex-start; }
+  .mid-next { grid-column: 1 / -1; }
+}
+@media (min-width: 700px) and (min-height: 700px) {
+  button.chip.lots { width: 50px; height: 48px; }
+  .chip.lots img.ico { width: 32px; height: 32px; }
+  .sheet.terms-sheet { width: min(100%, 700px); }
+}
+@media (min-width: 700px) and (min-height: 521px) {
+  .sheet.dialog.lots-sheet { width: 680px; }
+  .lots-sheet .duo { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 18px; }
+  .lots-sheet .duo > div + div .sec { margin-top: 0; }
+}
+@media (max-width: 619px) {
+  .picks.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .picks.n5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .picks.n5 .pick { grid-column: span 2; }
+  .picks.n5 .pick:nth-child(n + 4) { grid-column: span 3; }
+  .picks.n4 .pick, .picks.n5 .pick { min-height: 150px; padding: 12px 6px 10px; gap: 5px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .sheet.dialog.lots-sheet { width: min(calc(100% - 32px), 640px); }
+  .lot-slip { grid-template-columns: auto auto; justify-content: center; justify-items: start; gap: 0 16px; max-width: none; margin-bottom: 8px; padding: 10px 16px; text-align: left; }
+  .lot-slip img { grid-row: span 2; }
+  .ring { grid-auto-rows: 45px; gap: 4px; }
+  .tm img.ico.l { width: 24px; height: 24px; }
+  .mid { margin: 2px; padding: 4px 14px 0; gap: 0 18px; }
+  .mid-pic img.ico.xl { width: 64px; height: 64px; }
+  .mid-day b { font-size: 20px; }
+  .mid-dish { font-size: 17px; }
+  .mid .needs, .mid .note { margin: 1px 0; }
+  .mid .act { min-height: 40px; margin: 0; }
+  .mid-next { min-height: 34px; padding: 0; }
+}
+
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 619px) {
+  button.chip.lots { right: calc(78px + var(--safe-r)); }      /* 顶栏占了两行，底下就是右边那排按钮：挪到它左边 */
+}
+
+/* 年历：点得进去，盖过戳的有个小红点 */
+.year > div { position: relative; cursor: pointer; }
+.year .ate::after { content: ''; position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 2px; background: #c8352a; transform: rotate(-9deg); }
+.term-row { background: #fff3c4; border: 2px solid var(--gold); border-radius: 8px; padding: 8px 6px; margin-bottom: 4px; }
+.term-row.grand { background: #b83542; color: #fff3d6; border-color: var(--wood-dark); box-shadow: inset 0 0 0 2px #f2c84a; padding: 12px 10px; margin-bottom: 8px; }
+.term-row.grand .name { color: #ffe9b0; font-size: 20px; }
+.term-row.grand .desc, .term-row.grand .price { color: #fff3d6; }
 
 /* 三包：工地、仓库、放开的日子 */
 .jobs { grid-template-columns: repeat(var(--jobs-slim, 5), 1fr); }          /* 岗位多了：窄屏排成齐整的两行，宽屏一行放得下 */

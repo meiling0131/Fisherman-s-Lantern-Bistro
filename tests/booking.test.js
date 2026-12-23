@@ -299,20 +299,22 @@ test('读档时那一桌正在店里：当他们还没来', () => quiet(() => {
 
 // ---------- 早上在屋里看得到，日程里也有 ----------
 
-test('早上大按钮：抽完签，有条子就指到桌子；桌子点开是条子，接了以后说说是谁', () => {
+test('早上大按钮：有条子先指到桌子，再抽签；桌子点开是条子，接了以后说说是谁', () => {
   const s = start({ clock: 6 });
   G.Home.wake();
   run(5, () => !(G.Home.waking > 0));
   const desk = G.Home.map.objects.find((o) => o.act === 'table');
   G.Tale.read(s, 0);
   s.flags.hopes = true;
-  G.Cards.choose(s, G.Cards.offer(s)[0]);
+  s.lots = 1;
   assert.equal(G.Sim.guide().obj, desk);
   let log = record('ui:open');
   G.Sim.navigate(G.Sim.guide());
   assert.ok(run(10, () => log.length));
   assert.equal(log[0].p.panel, 'book');
   K().choose(s, 0);
+  assert.equal(G.Sim.guide().obj.act, 'lots');
+  G.Cards.choose(s, G.Cards.offer(s)[0]);
   assert.equal(G.Sim.guide().obj.act, 'door');
   log = record('toast');
   G.Home.visit(desk);

@@ -7,10 +7,10 @@
 
   const busy = (s) => s.stove.slots.reduce((n, x) => n + (x ? 1 : 0), 0);
 
-  /** 会不会做这道菜：灶台等级够；隐藏菜、节日菜、邻镇的菜还得学会；时令菜、节日菜过了时候就不做。 */
+  /** 会不会做这道菜：灶台等级够；隐藏菜、节日菜、邻镇的菜还得学会；时令菜、节日菜、节气菜过了时候就不做。 */
   C.unlocked = (s, id) => {
     const r = G.RECIPES[id];
-    return !r.odd && r.tier <= G.stoveDef(s).tier && (!(r.hidden || r.fest || r.town) || !!s.known[id]) && (!(r.season || r.fest) || G.Year.timely(s, id));
+    return !r.odd && r.tier <= G.stoveDef(s).tier && (!(r.hidden || r.fest || r.town) || !!s.known[id]) && (!(r.season || r.fest || r.term) || G.Year.timely(s, id));
   };
 
   /** 排队加上正在做的份数。 */
@@ -37,12 +37,12 @@
   C.maxCookable = (s, id) => afford(s, id, G.STOVE_QUEUE_MAX - C.pending(s));
 
   /** 亲手掌勺，一锅最多几份。 */
-  C.batch = (s) => G.WOK_BATCH[s.buildings.stove] + (G.has(s, 'ember') ? 2 : 0);
+  C.batch = (s) => G.WOK_BATCH[s.buildings.stove] + (G.has(s, 'ember') ? 2 : 0) + (G.Cards.has(s, 'blaze') ? 3 : 0);
   C.wokMax = (s, id) => afford(s, id, C.batch(s));
   /** 这一锅的判定有多宽松。 */
   C.wokOpts = (s) => ({
     easy: !s.stats.cookedTotal,
-    wide: 1 + (G.has(s, 'hands') ? 0.5 : 0) + (G.card(s) === 'steady' ? 0.5 : 0),
+    wide: 1 + (G.has(s, 'hands') ? 0.5 : 0) + (G.Cards.has(s, 'steady') ? 0.5 : 0),
   });
 
   /** 从 k 份里算出几份用的是当天的鲜鱼。 */
@@ -68,7 +68,8 @@
     if (k <= 0) return null;
     const fresh = freshOf(s, id, sets) * G.serves(id);
     use(s, id, sets);
-    const extra = (G.has(s, 'double') && G.chance(0.3) ? 1 : 0) + G.Craft.extra(s, id) * G.serves(id), before = s.stats.cooked[id] || 0;
+    if (G.Cards.use(s, 'divine')) grade = 2;
+    const extra = (G.has(s, 'double') && G.chance(0.3) ? 1 : 0) + (G.Craft.extra(s, id) + (G.Cards.has(s, 'more') ? 1 : 0)) * G.serves(id), before = s.stats.cooked[id] || 0;
     addTo(s.dishes, id, k + extra);
     addTo(s.daily.premium, id, fresh);
     s.stats.cookedTotal += k;
@@ -78,6 +79,7 @@
     const out = { n: k, extra, grade, craft: G.Craft.practice(s, id, grade) };
     G.bus.emit('wok:done', Object.assign({ id }, out));
     out.taught = G.Craft.teach(s, id, before, grade === 2);
+    G.Terms.cooked(s, id);
     return out;
   };
 
@@ -91,7 +93,7 @@
     for (let i = 0; i < def.slots && st.queue.length; i++) {
       if (st.slots[i]) continue;
       const id = st.queue.shift();
-      st.slots[i] = { id, freshDay: st.freshDays.shift(), t: 0, dur: G.RECIPES[id].time / (def.speed * (G.has(s, 'ember') ? 1.25 : 1)) };
+      st.slots[i] = { id, freshDay: st.freshDays.shift(), t: 0, dur: G.RECIPES[id].time / (def.speed * (G.has(s, 'ember') ? 1.25 : 1) * (G.Cards.has(s, 'blaze') ? 1.5 : 1)) };
     }
   }
 
@@ -128,6 +130,7 @@
         addTo(s.stats.cooked, cur.id, n);
         G.bus.emit('dish:cooked', { id: cur.id, n });
         G.Craft.teach(s, cur.id, before);
+        G.Terms.cooked(s, cur.id);
       }
     }
     load(s);

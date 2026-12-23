@@ -128,7 +128,8 @@
       want: G.weightedPick(pool, (id) => {
         const recipe = G.RECIPES[id];
         return Math.sqrt(G.basePrice(s, id)) * (G.serves(id) > 1 ? PLAIN : 1) * (s.daily.special === id ? 2 : 1) * (1 - G.stale(s, id))
-          * (G.Feast.hot(s, id) || G.Year.liked(s, id) ? G.Feast.LIKE : 1) * (G.Crowd.likes(s, id) ? G.Crowd.LIKE : 1) * (c.guest && c.guest.likes(recipe) ? LIKE : 1)
+          * (G.Feast.hot(s, id) || G.Year.liked(s, id) ? G.Feast.LIKE : 1) * (c.guest && c.guest.likes(recipe) ? LIKE : 1)
+          * Math.max(G.Crowd.likes(s, id) ? G.Crowd.LIKE : 1, G.Terms.pull(s, id))         // 今天爱点的、节气当天抢着点的：取大的那边，不叠上去
           * (c.town ? 1 + G.Flavor.stars(s, c.town, id) : 1);                          // 外地客人：越合口味越想点
       }),
       hint: '',

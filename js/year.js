@@ -81,8 +81,8 @@
   Y.pair = (s) => today(s, 'pair', false);
   /** 眼下做不做得了这个节的菜：节前两天到节后一天。 */
   Y.near = (s, id) => [-1, 0, 1, 2].some((k) => { const f = Y.fest(s, s.day + k); return !!f && f.id === id; });
-  /** 这道菜眼下应不应景：当季的时令菜，正赶上的节日菜。平常的菜返回 false。 */
-  Y.timely = (s, id) => { const r = G.RECIPES[id]; return r.season ? r.season === Y.season(s) : r.fest ? Y.near(s, r.fest) : false; };
+  /** 这道菜眼下应不应景：当季的时令菜，正赶上的节日菜、节气菜。平常的菜返回 false。 */
+  Y.timely = (s, id) => { const r = G.RECIPES[id]; return (!!r.season && r.season === Y.season(s)) || (!!r.fest && Y.near(s, r.fest)) || (!!r.term && G.Terms.off(s, id) !== null); };
   /** 这道菜是不是今天大家都想吃的。 */
   Y.liked = (s, id) => { const like = today(s, 'like', null); return Y.timely(s, id) || (!!like && like(G.RECIPES[id])); };
 })(globalThis.G = globalThis.G || {});

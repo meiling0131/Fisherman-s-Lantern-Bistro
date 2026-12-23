@@ -99,6 +99,7 @@
     G.Bazaar.init(G.map, state);
     G.Cats.init(state);
     G.Days.init(state);
+    G.Cards.init();
   };
 
   /**
@@ -915,7 +916,7 @@
     if (p.act) { p.act.t += dt; if (p.act.t >= p.act.dur) p.act = null; }
 
     const s = G.state, rest = G.Decor.rest(s);
-    p.boost = (G.has(s, 'swift') ? SWIFT : 1) * (G.Glow.active() ? GLOW_WALK : 1) * (s.daily.rested && s.clock < rest.until ? rest.boost : 1) * G.Town.boost(p, s);
+    p.boost = (G.has(s, 'swift') ? SWIFT : 1) * (G.Cards.has(s, 'wind') ? 1.25 : 1) * (G.Glow.active() ? GLOW_WALK : 1) * (s.daily.rested && s.clock < rest.until ? rest.boost : 1) * G.Town.boost(p, s);
     if (p.swing > 0) p.swing -= dt;
     if (p.steer) {
       if (!p.serve) { p.intent = null; p.afterServe = null; }
@@ -1128,7 +1129,6 @@
     const night = G.DAY_END - s.clock + NIGHT_HOURS;
     G.Inn.overnight(s);
     s.day++;
-    s.lastCard = s.daily.plan;
     s.daily = G.newDaily(s.day);
     G.Year.clear(s);
     s.daily.rested = !!s.flags.rested;
@@ -1146,6 +1146,7 @@
     G.Decor.morning(s);
     G.Cats.morning(s);
     G.Days.morning(s);
+    G.Cards.morning(s);
     s.flags.trout = G.chance(G.FISH.trout.daily);
     return G.Events.catGift(s);
   }

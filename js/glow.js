@@ -16,7 +16,7 @@
   /** 往槽里添渔火；攒满的那一下发 'glow:full'。正亮着的时候不攒。 */
   L.add = (s, n) => {
     if (L.active() || s.glow >= 100) return;
-    const rate = (G.has(s, 'oil') ? 1.4 : 1) * (G.card(s) === 'lamp' ? 2 : 1) * G.Year.glow(s);
+    const rate = (G.has(s, 'oil') ? 1.4 : 1) * (G.Cards.has(s, 'lamp') ? 2 : 1) * G.Year.glow(s);
     s.glow = Math.min(100, s.glow + Math.round(n * rate) / (1 + SLOW[s.buildings.restaurant] * s.daily.lamps));
     if (s.glow >= 100) G.bus.emit('glow:full');
   };

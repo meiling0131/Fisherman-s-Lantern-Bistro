@@ -1,10 +1,11 @@
 // 锦囊：接待的客人够数就抽一次，三张里选一张，永久生效。不依赖 DOM。
-// state.perks 记已经有的，state.draft 是正摆在面前的三张，state.draws 是抽过几次。
+// state.perks 记已经有的，state.draft 是正摆在面前的三张，state.draws 是抽过几次，state.dealt 是这一轮摆出来过的（没摆过的先出，都摆过了再来一轮）。
 (function (G) {
   'use strict';
 
   const P = (G.Perks = {});
 
+  /** when(s)：用得上才摆出来。 */
   G.PERKS = {
     basket: { name: '大鱼篓', desc: '鱼篓多装 10 条', icon: 'basket' },
     menu: { name: '好招牌', desc: '所有菜价 +8%', icon: 'coin' },
@@ -25,15 +26,24 @@
     wish: { name: '有求必应', desc: '点名菜付三倍价', icon: 'heart' },
     grip: { name: '铁腕', desc: '大鱼拉得更快', icon: 'spear' },
     tide: { name: '听涛', desc: '鱼汛多来 8 条鱼', icon: 'wave' },
+    smile: { name: '嘴甜', desc: '小费多三成', icon: 'perk_smile' },
+    voice: { name: '好嗓门', desc: '招客多一成', icon: 'perk_voice' },
+    almanac: { name: '老黄历', desc: '时令、节日、节气菜贵一成半', icon: 'perk_almanac' },
+    memory: { name: '好记性', desc: '掌勺攒手艺，快一半', icon: 'perk_memory' },
+    luck: { name: '手气旺', desc: '抽到的签多管一天', icon: 'perk_luck' },
+    foreman: { name: '好工头', desc: '盖楼的工期短两成', icon: 'perk_foreman' },
+    mesh: { name: '密眼笼', desc: '鱼笼和机器快三成', icon: 'perk_mesh' },
+    boss: { name: '好东家', desc: '雇员手脚快一成半', icon: 'perk_boss', when: (s) => s.residents.some((r) => r.job) },
+    scale: { name: '好秤', desc: '收货摊收鱼，多给两成', icon: 'perk_scale', when: (s) => s.buildings.bazaar > 0 },
   };
   const IDS = Object.keys(G.PERKS);
 
   /** 累计接待到这些人数时，各抽一次。 */
-  P.THRESHOLDS = [1, 8, 18, 30, 45, 65, 90, 120, 155, 195, 240, 290, 345, 405, 470];
+  P.THRESHOLDS = [1, 8, 18, 30, 45, 65, 90, 120, 155, 195, 240, 290, 345, 405, 470, 540, 620, 710, 810, 920, 1040, 1170, 1320, 1500];
   /** 第一次只摆这几张：拿到手马上看得出不一样。 */
   P.FIRST = ['tray', 'swift', 'menu', 'bigfish', 'hands', 'basket'];
 
-  const left = (s) => IDS.filter((id) => !G.has(s, id));
+  const left = (s) => IDS.filter((id) => !G.has(s, id) && (!G.PERKS[id].when || G.PERKS[id].when(s)));
 
   /** 还能抽几次。 */
   P.pending = (s) => {
@@ -51,7 +61,13 @@
     if (!P.pending(s)) return [];
     if (!s.draft.length) {
       const pool = Object.keys(s.perks).length ? left(s) : P.FIRST.slice();
-      while (s.draft.length < 3 && pool.length) s.draft.push(pool.splice(Math.floor(G.random() * pool.length), 1)[0]);
+      while (s.draft.length < 3 && pool.length) {
+        if (pool.every((id) => s.dealt[id])) for (const id of pool) delete s.dealt[id];      // 都摆过了，重来一轮
+        const id = G.pick(pool.filter((q) => !s.dealt[q]));
+        s.dealt[id] = 1;
+        s.draft.push(id);
+        pool.splice(pool.indexOf(id), 1);
+      }
     }
     return s.draft;
   };
