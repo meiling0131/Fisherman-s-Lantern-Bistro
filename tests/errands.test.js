@@ -12,6 +12,7 @@ function mid(seed) {
   s.quest.index = G.QUESTS.findIndex((q) => q.id === 'star3');
   s.buildings.restaurant = 3; s.buildings.pier = 1;
   s.coins = 1e6; s.wood = s.stone = 9999;
+  s.gate.free = 1;                                   // 不看日子，见 gates.test.js
   G.Sim.init(s);
   return s;
 }
@@ -86,7 +87,7 @@ test('见识：要盖楼的指着工地；那座楼正盖着就先不催', () =>
   Q().pin(s, 'bazaar');
   assert.equal(Q().site(s), 'bazaar');
   assert.equal(G.Sim.guide().obj.id, 'bazaar');
-  s.construction = { id: 'bazaar', toLevel: 1, hoursLeft: 1, hoursTotal: 1 };
+  s.sites = [{ id: 'bazaar', toLevel: 1, hoursLeft: 1, hoursTotal: 1 }];
   assert.equal(Q().building(s), true);
   assert.equal(G.Sim.guide(), null);
 });
@@ -146,7 +147,7 @@ test('见识：老存档没有这几个字段，也照样能玩', () => {
   const s = mid();
   s.quest = { index: 3, done: false };
   const back = G.deserialize(G.serialize(s));
-  assert.deepEqual(back.quest, { index: 3, done: false, side: {}, pin: '' });
+  assert.deepEqual(back.quest, { index: 3, done: false, side: {}, pin: '', later: {} });
   delete s.quest.side; delete s.quest.pin;
   Q().update(s);
   assert.ok(Q().now(s));

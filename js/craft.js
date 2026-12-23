@@ -42,6 +42,17 @@
     return { gain, level, up };
   };
 
+  // state.taught = { 菜: 1 }：教会了厨师的
+  /** 厨师会不会做这道：老板娘教过的才会。 */
+  C.taught = (s, id) => !!s.taught[id];
+  /** 做成一锅，看看算不算教会：这一锅完美，或者从前就做过。before 是这一锅以前做过几份。 */
+  C.teach = (s, id, before, perfect) => {
+    if (s.taught[id] || !(perfect || before > 0)) return false;
+    s.taught[id] = 1;
+    G.bus.emit('teach:done', { id });
+    return true;
+  };
+
   /** 哪道菜到了拿手、还没选路子；没有返回空串。 */
   C.pending = (s) => G.RECIPE_ORDER.find((id) => C.level(s, id) >= 2 && !s.forte[id]) || '';
   C.choose = (s, id, path) => {

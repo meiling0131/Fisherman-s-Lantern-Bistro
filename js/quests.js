@@ -27,15 +27,16 @@
   /** 做这个任务还差哪座楼没盖（没升）到；用不着盖楼、已经盖到了，都返回空串。 */
   function siteOf(s, id) {
     if (id === 'res6') return nextHouse(s);
-    const step = (SITE[id] || []).find(([at, level]) => s.buildings[at] < level);
-    return step ? step[0] : '';
+    const B = G.Building, todo = (SITE[id] || []).filter(([at, level]) => s.buildings[at] < level).map((q) => q[0]);
+    const going = todo.find((at) => B.site(s, at)), next = todo.find((at) => !B.site(s, at));
+    return (going && s.sites.length >= B.crews(s) ? going : next || going) || '';      // 有一处正盖着：还有空着的工匠就接着盖下一处，没有就等它
   }
   /** 眼下的任务还差哪座楼。 */
   Q.site = (s) => { const q = Q.now(s); return q ? siteOf(s, q.def.id) : ''; };
   /** 它正盖着：眼下没事可做，等它盖好。 */
   Q.building = (s) => {
-    const id = Q.site(s), at = s.construction && s.construction.id;
-    return !!id && !!at && (G.HOUSE_IDS.includes(id) ? G.HOUSE_IDS.includes(at) : at === id);
+    const id = Q.site(s);
+    return !!id && (G.HOUSE_IDS.includes(id) ? G.HOUSE_IDS : [id]).some((at) => G.Building.site(s, at));
   };
 
   // ---------- 见识 ----------
@@ -51,7 +52,7 @@
   function ripe(s, def) {
     if (def.now && !def.now(s)) return false;
     const id = siteOf(s, def.id);
-    return !id || G.Building.canUpgrade(s, id).reasons.every((r) => ['busy', 'wood', 'stone'].includes(r.code));
+    return !id || G.Building.canUpgrade(s, id).reasons.every((r) => ['going', 'busy', 'wood', 'stone'].includes(r.code));
   }
   const EASED = G.QUESTS.findIndex((q) => q.id === 'rest3');      // 主线到这儿为止是教人上手的，见识不来抢
   /** 屏幕上挂哪一件：做好的先挂出来领；再是自己挑的；上手以后，挂头一件眼下做得了的见识；都没有就是主线。 */
@@ -59,6 +60,7 @@
     const main = Q.current(s), list = Q.errands(s);
     if (main && main.done) return main;
     return list.find((e) => e.done) || list.find((e) => e.def.id === s.quest.pin)
+      || list.find((e) => e.def.late && ripe(s, e.def))
       || (main && s.quest.index <= EASED ? main : list.find((e) => ripe(s, e.def)) || main || list[0] || null);
   };
   /** 挑一件见识先做；再点一下放下。 */
@@ -66,7 +68,11 @@
 
   /** 每帧看一眼：刚达成时记下来，并发一次 'quest:done'。 */
   Q.update = (s) => {
-    const def = G.QUESTS[s.quest.index];
+    let def = G.QUESTS[s.quest.index];
+    while (def && def.wait && !s.quest.done && progress(s, def) < def.goal && def.wait(s)) {      // 日子没到的先放一放，到了日子挪到见识那边再做
+      (s.quest.later || (s.quest.later = {}))[def.id] = 1;      // 见 G.ERRANDS 里带 late 的
+      def = G.QUESTS[++s.quest.index];
+    }
     if (!s.quest.done && def && progress(s, def) >= def.goal) {
       s.quest.done = true;
       G.bus.emit('quest:done', { id: def.id, index: s.quest.index, reward: def.reward });

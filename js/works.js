@@ -44,6 +44,15 @@
     const c = Mc.hamper(heap > env.time), d = G.map.spots.drop, base = d.y * TILE + 5;
     add(base, c, Math.round((d.x - 0.6) * TILE - c.width / 2), base - c.height + 1);
   }
+  /** 工匠站定了敲：手上抡着锤子。朝北站着的，锤子在身子那边。 */
+  function hammers(add) {
+    for (const n of G.npcs) {
+      const a = n.actor;
+      if (n.res.job !== 'builder' || !n.foot || n.inside || n.customer || a.moving || a.floor === 2 || G.dist(a.x, a.y, (n.foot.x + 0.5) * TILE, (n.foot.y + 0.5) * TILE) > 6) continue;
+      const down = !!a.act && a.act.t < a.act.dur * 0.7, left = a.dir === 'left', c = Mc.hammer(down, left);
+      add(a.y + (a.dir === 'up' ? -0.5 : 0.5), c, Math.round(a.x + (left ? -4 - c.width : 4)), Math.round(a.y - (down ? 19 : 26)));
+    }
+  }
   function village(add, env) {
     const p = G.player, g = G.map.gate, dt = G.clamp(env.time - last, 0, 0.1);
     last = env.time;
@@ -67,6 +76,7 @@
     if (G.Town.at) return;
     village(add, env);
     hamper(add, env);
+    hammers(add);
     if (!s.buildings.line) return;
     if (has(s, 'trap')) {
       pipe(add, 'trap', A.ROUTES.trap.at);
