@@ -27,7 +27,7 @@ function world(list, o) {
   D.show = p.show || null; D.play = p.play || null;
   s.day = p.day; s.tale.from = 1; s.tale.read = 1;
   s.daily = G.newDaily(s.day);
-  s.daily.fired = { am: 1, pm: 1, cat: 1, fair: 1, lunch: 1, dinner: 1 };      // 鱼汛、馋猫都先不来
+  s.daily.fired = { am: 1, pm: 1, cat: 1, fair: 1, lunch: 1, dinner: 1, lunchShut: 1, dinnerShut: 1 };      // 鱼汛、馋猫都先不来，午市晚市也不自己开门
   s.clock = p.clock;
   if (p.with) p.with(s);
   D.morning(s);
@@ -542,6 +542,19 @@ test('catch：数条数、数长短、只认一种；能比赛', () => {
   assert.equal(ev(s).grade, 2);
 });
 
+test('比抓鱼的时候鱼篓满了也装得下；没在比、比完了，满了还是满了', () => {
+  const hands = (s) => { const f = G.fish[0]; G.player.cooldown = 0; return G.Fishing.strike({ state: s, map: G.map, player: G.player }, f.x, f.y); };
+  const s = began({ kind: 'catch', goal: 300, by: 'cm', rival: { who: 'sanniang', pace: 1 } });
+  s.inv.crucian = G.fishCap(s);
+  assert.notEqual(hands(s), 'full');
+  caught('crucian', { cm: 400 });
+  assert.equal(ev(s).step, 1);
+  assert.equal(hands(s), 'full', '比完了');
+  const t = began(gather('still', {}));
+  t.inv.crucian = G.fishCap(t);
+  assert.equal(hands(t), 'full', '捡东西的时候没这回事');
+});
+
 test('cook：做成几锅；要火候正好的，差一点不算；糊了都不算', () => {
   const s = began({ kind: 'cook', goal: 2, dish: DISH, perfect: true });
   const wok = (grade, id) => G.bus.emit('wok:done', { id: id || DISH, n: 1, grade });
@@ -1032,4 +1045,20 @@ test('真的剧本：用到的东西都有名字、有画法；来的人都有�
     for (const key of [e.who].concat(e.with || [], stepsOf(e).flatMap((t) => t.who || []), stepsOf(e).map((t) => t.rival && t.rival.who).filter(Boolean))) assert.ok(BOOK.cast[key] && (BOOK.cast[key].look || BOOK.cast[key].name === G.Story.HIM), `${e.id} ${key}`);
     for (const t of stepsOf(e)) if (t.prop) assert.ok(D.PROPS[t.prop], `${e.id} ${t.prop}`);
   }
+});
+
+test('机器人开了 days：一边开店一边把每天的新鲜事做成；默认不理它，过期拉倒', () => {
+  const { createBot } = require('./bot.js');
+  const play = (opts, n) => {
+    const got = { done: [], late: [] }, s = fresh(7);
+    G.Sim.init(s);
+    for (const k of ['done', 'late']) G.bus.on('day:' + k, (e) => got[k].push(e.id));
+    createBot(opts).play(n);
+    return Object.assign(got, { served: G.state.stats.served });
+  };
+  const a = play({ days: true }, 5), b = play({}, 3);
+  assert.deepEqual(a.done, BOOK.events.filter((e) => e.day <= 5).map((e) => e.id));
+  assert.deepEqual(a.late, []);
+  assert.ok(a.served > 200, `五天才接待了 ${a.served} 位`);
+  assert.deepEqual(b.done, []);
 });

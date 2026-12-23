@@ -1,0 +1,146 @@
+'use strict';
+// 新鲜事：话一下下点得动、选得了、跳得过；横幅点开能带路；摇杆推过去、动作键按得成；小游戏不玩了还能再来；委托两张挑一张。
+module.exports = ({ assert, forward, settle }) => {
+  /** 第 n 天推开门；o：clock 几点、at 站哪一格、all 三十天的都见过了、dishes 台上的菜。 */
+  const day = (p, n, o) => p.evaluate(([nth, q]) => {
+    const s = G.state, E = G.DayLore.EVENTS;
+    s.day = nth; s.tale.from = 1; s.tale.read = 9; s.tale.home = nth > 24 ? 24 : 0; s.flags.told = nth;
+    for (const e of E) if (e.day < nth || q.all) s.days.seen[e.id] = 1;
+    s.daily = G.newDaily(nth); Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1 });
+    const e = E.find((x) => x.day === nth);
+    s.clock = q.clock || (e && !q.all ? e.at : 6) + 0.02;
+    if (q.dishes) Object.assign(s.dishes, q.dishes);
+    G.Sim.init(s); G.Home.reset();
+    const at = q.at || [G.map.spots.home.x, G.map.spots.home.y];
+    G.Actor.place(G.player, at[0], at[1]); G.Render.reset(); G.UI.refresh();
+  }, [n, o || {}]);
+  const ev = (p) => p.evaluate(() => JSON.parse(JSON.stringify(G.state.daily.event)));
+  const talking = (p, on = true) => p.waitForFunction((v) => G.Talk.on() === v, on, { timeout: 9000 });
+  /** 听到人开口，跳过去，开始做。 */
+  const begin = async (p) => { await talking(p); await p.waitForTimeout(200); await p.tap('.talk-skip'); await talking(p, false); assert.equal((await ev(p)).st, 'on'); };
+  /** 这些东西有没有互相压住、出了屏幕、小得点不准。 */
+  const crowd = (p, box, others, small) => p.evaluate(([a, list, taps]) => {
+    const rect = (el) => el.getBoundingClientRect(), out = [], r = rect(document.querySelector(a));
+    if (r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(a + ' 出了屏幕');
+    for (const n of list) for (const el of document.querySelectorAll(n)) { const b = rect(el); if (b.width > 1 && Math.min(r.right, b.right) - Math.max(r.left, b.left) > 2 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 2) out.push(a + ' 压住 ' + n); }
+    for (const n of taps) for (const el of document.querySelectorAll(n)) { const b = rect(el), pad = parseFloat(getComputedStyle(el, '::after').height) || 0; if (Math.max(b.height, pad) < 40) out.push(`${n} 只有 ${b.height.toFixed(0)} 高`); }
+    return out;
+  }, [box, others, small]);
+
+  async function talk({ p }) {
+    await day(p, 2);
+    await talking(p);
+    assert.equal(await p.evaluate(() => G.Sim.paused), true, '说话的时候世界停着');
+    const whole = () => p.textContent('.talk:not(.out) p'), out = () => p.evaluate(() => [...document.querySelectorAll('.talk:not(.out) .ph span:not(.off)')].map((x) => x.textContent).join(''));
+    const first = await whole();
+    await p.waitForTimeout(180);
+    assert.ok((await out()).length < first.length, '一个字一个字出');
+    await p.tap('.talk-box');
+    assert.equal(await out(), first, '点一下出全');
+    await p.waitForTimeout(200);
+    await p.tap('.talk-box');
+    assert.notEqual(await whole(), first, '再点走下一句');
+    assert.deepEqual(await crowd(p, '.talk-box', ['.time', '.stars', '.gear', '.dock button', '.actions button'], []), []);
+    for (let i = 0; i < 60 && !(await p.locator('.talk-picks').count()); i++) { await p.waitForTimeout(170); await p.keyboard.press(i % 2 ? 'Enter' : 'Space'); }
+    assert.equal(await p.locator('.talk-picks button').count(), 2, '键盘也走得到二选一');
+    assert.deepEqual(await crowd(p, '.talk-box', ['.time', '.stars', '.gear', '.dock button', '.actions button'], ['.talk-picks button', '.talk-skip']), []);
+    await p.waitForTimeout(400);
+    await p.tap('.talk-picks [data-i="1"]');
+    assert.deepEqual(await p.evaluate(() => Object.values(G.state.days.pick)), [1], '选了哪一句记下来');
+    await p.waitForTimeout(200);
+    await p.tap('.talk-skip');
+    await talking(p, false);
+    assert.equal((await ev(p)).st, 'on');
+    assert.equal(await p.evaluate(() => G.Sim.paused), false, '说完接着走');
+
+    // 做成了：收尾的话末了把礼摆出来看一眼，点一下收下
+    const coins = await p.evaluate(() => { const s = G.state, v = s.daily.event; v.step = 1; v.grade = 1; G.Days.init(s); return s.coins; });
+    await talking(p);
+    await p.waitForTimeout(200);
+    await p.tap('.talk-skip');
+    await p.waitForSelector('.talk.gift .got');
+    assert.equal(await p.evaluate(() => G.state.coins), coins, '还没点');
+    await p.waitForTimeout(250);
+    await p.tap('.talk-box');
+    await talking(p, false);
+    assert.equal(await p.evaluate(() => G.state.coins), coins + 60);
+    await p.waitForFunction(() => document.querySelector('.ev.day').hidden, null, { timeout: 3000 });
+  }
+
+  async function strip({ p, touch }) {
+    await day(p, 2);
+    await p.waitForFunction(() => /等你/.test(document.querySelector('.ev.day').textContent), null, { timeout: 4000 });
+    await begin(p);
+    await p.waitForFunction(() => /0\/8/.test(document.querySelector('.ev.day').textContent));
+    await p.tap('.ev.day');
+    await p.waitForSelector('.day-card');
+    assert.match(await p.textContent('.day-card'), /豆包[^]*影子[^]*金币/);
+    const from = await p.evaluate(() => { G.Actor.place(G.player, 40, 21); return { x: G.player.x, y: G.player.y }; });
+    await p.tap('.day-card [data-a=go]');
+    await p.waitForFunction((a) => !G.Panels.isOpen() && G.dist(G.player.x, G.player.y, a.x, a.y) > 20, from, { timeout: 5000 });
+    await forward(p, '() => { const t = G.Days.spot(); return G.dist(G.player.x, G.player.y, t.x * 16 + 8, t.y * 16 + 8) < 60; }', 40);
+    // 掉下来的，走过去就捡着
+    await forward(p, "() => G.Days.props.some((q) => q.st === 'lie')", 30);
+    await p.evaluate(() => { const q = G.Days.props.find((x) => x.st === 'lie'); G.Actor.stop(G.player); G.player.intent = null; G.player.x = q.x - 30; G.player.y = q.y; });
+    await settle(p);
+    const box = await p.evaluate(() => { const r = document.querySelector('.stick').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }), n = (await ev(p)).n;
+    await touch('touchStart', box.x, box.y);
+    await touch('touchMove', box.x + 46, box.y);
+    await p.waitForFunction((k) => G.state.daily.event.n > k, n, { timeout: 5000 });
+    await touch('touchEnd');
+  }
+
+  /** 送热的：动作键装食盒，走到跟前自动递过去。 */
+  async function carry({ p }) {
+    await day(p, 17, { dishes: { salt_shrimp: 3 } });
+    await begin(p);
+    await p.evaluate(() => { const c = G.map.restaurant.pickup[0]; G.Actor.place(G.player, c.x, c.y); });
+    await p.waitForFunction(() => /装上/.test(document.querySelector('.act-key').textContent), null, { timeout: 4000 });
+    await p.tap('.act-key');
+    assert.deepEqual((await ev(p)).hold, { salt_shrimp: 3 });
+    const coins = await p.evaluate(() => { const q = G.Days.props.find((x) => x.st === 'wait'); G.Actor.place(G.player, Math.floor(q.x / 16), Math.floor(q.y / 16)); return G.state.coins; });
+    await p.waitForFunction((c) => G.state.daily.event.n === 1 && G.state.coins > c, coins, { timeout: 4000 });
+  }
+
+  async function game({ p }) {
+    await day(p, 12, { at: [27, 22] });
+    await begin(p);
+    await p.waitForSelector('.dp-sheet', { timeout: 5000 });
+    await p.waitForTimeout(300);
+    await p.tap('.dp-sheet .x');
+    assert.deepEqual([(await ev(p)).st, await p.evaluate(() => G.Panels.isOpen())], ['on', false], '不玩了，事情还在');
+    await p.evaluate(() => { const f = G.Days.folk.a; G.player.x = f.x - 18; G.player.y = f.y; });
+    await p.waitForFunction(() => /再来一局/.test(document.querySelector('.act-key').textContent), null, { timeout: 4000 });
+    await p.tap('.act-key');
+    await p.waitForSelector('.dp [data-a=go]');
+    await p.waitForTimeout(300);
+    await p.tap('.dp [data-a=go]');
+    await p.evaluate(() => { const j = G.DayPlay.current(); for (let i = 0; i < 9000 && !j.g.done; i++) { G.DayPlay.auto(j.g, 1 / 60); G.DayPlay.tick(j.g, 1 / 60); } });
+    await p.waitForFunction(() => G.DayPlay.current().phase === 'done');
+    await p.waitForTimeout(550);
+    await p.tap('.dp .wok-foot .go');
+    await talking(p);
+    await p.waitForTimeout(200);
+    await p.tap('.talk-skip');
+    await p.waitForSelector('.talk.gift');
+    await p.waitForTimeout(250);
+    await p.tap('.talk-box');
+    await talking(p, false);
+    assert.equal((await ev(p)).st, 'done');
+  }
+
+  async function jobs({ p }) {
+    await day(p, 40, { all: true });
+    await p.waitForFunction(() => /街坊有事相托/.test(document.querySelector('.ev.day').textContent), null, { timeout: 4000 });
+    await p.tap('.ev.day');
+    await p.waitForSelector('.day-jobs');
+    assert.equal(await p.locator('.day-job').count(), 2);
+    const two = (await ev(p)).offer;
+    assert.deepEqual(await crowd(p, '.day-card', [], ['.day-job button']), []);
+    await p.tap('.day-job:nth-child(2) button');
+    const v = await ev(p);
+    assert.equal(v.id, two[1]);
+    assert.equal(await p.evaluate(() => G.Panels.isOpen()), false);
+  }
+  return { '新鲜事：听人说话': talk, '新鲜事：横幅带路': strip, '新鲜事：送热的': carry, '新鲜事：小游戏再来一局': game, '新鲜事：挑一张委托': jobs };
+};

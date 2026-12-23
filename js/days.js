@@ -1013,6 +1013,8 @@
     return { t, kind: t.kind, mode: t.kind === 'gather' ? t.mode || 'still' : '', hot: run.hot || 0, full: run.full || 1, hold: holding(s), dish: held || (t.kind === 'carry' && menu(s, t).length === 1 ? menu(s, t)[0] : ''), rest: !!run.rest, tree: run.tree || null };
   };
   D.wind = { on: false, a: 0 };
+  /** 正比着抓鱼：鱼篓满了也装得下，不然比到一半没处放。 */
+  D.racing = () => !!run && run.k === KINDS.catch && !run.say;
 
   /** 还没接的委托，一句话说怎么做。 */
   D.brief = (s, e) => { const t = steps(e)[0]; return t ? KINDS[t.kind].tip(t, s) : ''; };
