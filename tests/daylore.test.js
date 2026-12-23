@@ -370,6 +370,28 @@ test('没赶上的话，几点说都对：没碰上面、店里忙了一晚上�
   });
 });
 
+test('说到天气，和当天的天是一回事：下雨的日子不说太阳，晴天不说正下着；由头是躲雨的那天提得到雨', () => {
+  let rainy = 0;
+  for (const e of E) {
+    const s = world(e.day, e.day > 24 ? { home: true, seen: 1 } : { seen: 1 }), words = [];
+    G.Year.clear(s);
+    for (const i of [0, 1]) for (const [part, lines] of parts(cast(e, s))) if (part !== 'late') words.push(...said(run(s, lines, i)).map((l) => l.text));
+    const sky = G.Year.sky(s), all = words.join('');
+    if (sky === '小雨') { rainy++; assert.doesNotMatch(all, /太阳(站|晒|底下|一晒)|大晴天|晒衣裳/, `${e.id}：第 ${e.day} 天下着雨`); }
+    if (sky === '晴天') assert.doesNotMatch(all, /站在雨里|下着[^，。]*雨|雨丝/, `${e.id}：第 ${e.day} 天是晴天`);
+    if (G.Crowd && G.Crowd.of(s, e.day).id === 'rain') assert.match(all, /雨/, `${e.id}：今天的由头是躲雨`);
+  }
+  assert.ok(rainy >= 4, '这些日子本来就有几天下雨');
+});
+
+test('长桌：下午就吃完的，先天黑、点上灯，灯芯才跳', () => {
+  const s = world(30, { home: true, seen: 1 }), e = E.find((q) => q.day === 30), last = (clock) => { s.clock = clock; return said(run(s, e.done, 0)).slice(-2).map((l) => l.text); };
+  assert.match(last(15)[0], /天黑.*灯/);
+  assert.match(last(15)[1], /灯芯跳了一下/);
+  assert.doesNotMatch(last(20)[0], /天黑/);
+  assert.match(last(20)[1], /灯芯跳了一下/);
+});
+
 // ---------- 真的演一遍 ----------
 
 test('引擎接得住：第 2 天到第 30 天，天天推得开门、说得上话', () => {
