@@ -222,14 +222,12 @@ test('日结界面上存的档，是第二天早上的样子；存档这件事�
 
 // ---------- 来路 ----------
 
-/** 隔开几天，免得排队。 */
-const wait = (s) => { s.day += 5; };
+/** 一共挣了几支：进了签筒的，加上并进下一支的。 */
+const total = (s) => s.lots + s.cards.more;
 test('过节玩一回给一支，玩出头等再加一支；抽红包、放河灯人人一样，只给一支', () => {
-  const s = world(rich(1, 0, 6));
-  const got = () => s.lots + s.cards.wait.length;
+  const s = world(rich(1, 0, 6)), got = () => total(s);
   G.bus.emit('fest:done', { id: 'solstice', grade: 0, first: true });
   assert.equal(got(), 1);
-  wait(s);
   G.bus.emit('fest:done', { id: 'solstice', grade: 2, first: true });
   assert.equal(got(), 3);
   G.bus.emit('fest:done', { id: 'solstice', grade: 2, first: false });
@@ -239,7 +237,7 @@ test('过节玩一回给一支，玩出头等再加一支；抽红包、放河�
 });
 
 test('鱼宴得金匾、小馆升级、见识每做成 4 件，各给一支', () => {
-  const s = world(rich(1, 0, 6)), got = () => s.lots + s.cards.wait.length;
+  const s = world(rich(1, 0, 6)), got = () => total(s);
   G.bus.emit('feast:medal', { theme: 'carp', medal: 2, coins: 9 });
   assert.equal(got(), 0, '银匾没有');
   G.bus.emit('feast:medal', { theme: 'carp', medal: 3, coins: 9 });
@@ -257,27 +255,34 @@ test('鱼宴得金匾、小馆升级、见识每做成 4 件，各给一支', ()
   assert.equal(got(), 4, '主线不算');
 });
 
-test('挣来的签隔一天进一支：不会天天都有，多出来的先供在灯前', () => {
-  const s = world(rich(1, 0, 10)), log = record('lots:got', 'lots:wait');
+test('挣来的签隔一天才进一支：不会天天都有；隔得太近的并进下一支，下回多摆一张，最多五张', () => {
+  const s = world(rich(1, 0, 10)), log = record('lots:got', 'lots:more');
   C().earn(s, 3, '过节');
-  assert.deepEqual([s.lots, s.cards.wait.length], [1, 2]);
-  assert.deepEqual(log.map((e) => e.evt), ['lots:got', 'lots:wait', 'lots:wait']);
-  const days = [];
-  for (let i = 0; i < 5; i++) { G.Sim.sleep(); G.Sim.nextDay(); days.push(s.lots); }
-  assert.deepEqual(days, [1, 2, 2, 3, 3]);
-  assert.deepEqual(s.cards.wait, []);
+  assert.deepEqual([s.lots, s.cards.more], [1, 2]);
+  assert.deepEqual(log.map((e) => e.evt), ['lots:got', 'lots:more', 'lots:more']);
+  s.day++;
+  C().earn(s, 1, '食单');
+  assert.deepEqual([s.lots, s.cards.more], [1, 3], '昨天刚得过');
+  s.day++;
+  C().earn(s, 1, '见识');
+  assert.deepEqual([s.lots, s.cards.more], [2, 3], '隔了一天，又进一支');
+  const five = C().offer(s).slice();
+  assert.deepEqual([five.length, new Set(five).size, s.cards.more], [5, 5, 1], '最多五张，多的留给再下一支');
+  assert.equal(C().swap(s), true);
+  assert.equal(C().offer(s).length, 5, '换一批也是五张');
+  assert.ok(!C().offer(s).some((id) => five.includes(id)));
+  C().choose(s, C().offer(s)[0]);
+  assert.equal(C().offer(s).length, 4);
+  C().choose(s, C().offer(s)[3]);
+  assert.deepEqual([s.lots, s.cards.more], [0, 0]);
 });
 
-test('头两天挣的，第 3 天早上才进签筒；别处直接给的当场就有', () => {
-  const s = world(fresh());
-  C().earn(s, 1, '小馆升级');
-  assert.deepEqual([s.lots, s.cards.wait.length], [0, 1]);
-  G.Sim.sleep(); G.Sim.nextDay();
-  assert.equal(s.lots, 0);
-  G.Sim.sleep(); G.Sim.nextDay();
-  assert.deepEqual([s.day, s.lots], [3, 1]);
-  C().add(s, 1, '新鲜事');
-  assert.equal(s.lots, 2);
+test('别处直接给的（新鲜事、猫带回来的）当场就有，不管上一支是哪天', () => {
+  const s = world(rich(1, 0, 10));
+  C().add(s, 1, '新鲜事'); C().add(s, 2, '猫');
+  assert.deepEqual([s.lots, s.cards.more], [3, 0]);
+  C().earn(s, 1, '过节');
+  assert.deepEqual([s.lots, s.cards.more], [3, 1]);
 });
 
 test('头一支签：第 3 天早上白送；在那以前手里没有', () => {
@@ -291,7 +296,7 @@ test('重开一局、读档以后，来路不会挂两遍', () => {
   const s = rich(1, 0, 6);
   world(s); world(s); world(s);
   G.bus.emit('build:done', { id: 'restaurant', level: 4 });
-  assert.equal(s.lots + s.cards.wait.length, 1);
+  assert.equal(total(s), 1);
 });
 
 test('老存档送 2 支；没玩过的空白档不受影响', () => {

@@ -58,7 +58,7 @@
     cat: { fed: 0, home: false, love: 0, name: '' },      // 馋猫：喂过几次、住下了没有、亲密度、叫什么，见 cats.js
     cats: [],             // 收养的小猫：{ id, name, coat, temper, love, day }
     lots: 0,              // 手里有几支签，见 cards.js
-    cards: { bag: [], gone: [], offer: [], swap: 0, on: {}, left: {}, only: '', seen: {}, last: 1, wait: [] },      // 抽签，每一项是什么见 cards.js 开头
+    cards: { bag: [], gone: [], offer: [], swap: 0, on: {}, left: {}, only: '', seen: {}, last: 1, more: 0 },      // 抽签，每一项是什么见 cards.js 开头
     terms: {},            // 二十四节气食单：菜 -> 第几天头一回做出来，见 terms.js
     taught: {},           // 教会了厨师的菜，见 craft.js
     gate: { free: 0 },    // 自动的东西按日子放开；free 是早先的存档，一律不拦，见 gates.js

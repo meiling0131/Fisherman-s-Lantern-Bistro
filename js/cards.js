@@ -1,17 +1,17 @@
 // 抽签：签是挣来的（过节、得金匾、食单、见识、小馆升级……），攒着随时抽。抽一支摆三张、选一张，多数管上两三天，几支能一起管用。不依赖 DOM。
 // state.lots 手里几支。state.cards = { bag 洗牌袋里还没发的, gone 刚发过的几张, offer 正摆着的三张, swap 这回换过没有, seen 签 -> 1 摆出来过 | 2 抽过,
-//   on 签 -> 管用到第几天, left 签 -> 还剩几回, only 独沽一味是哪道菜, last 上回进签是第几天, wait 供在灯前、还没进签筒的：各是哪来的 }
+//   on 签 -> 管用到第几天, left 签 -> 还剩几回, only 独沽一味是哪道菜, last 上回得签是第几天, more 往后抽签一共还能多摆几张 }
 // 做成了事才有，学《星露谷》的特别订单；三选一学《PlateUp!》隔几天挑一回；发牌用洗牌袋：没见过的先出，整袋发完才重洗。
 (function (G) {
   'use strict';
 
   const C = (G.Cards = {});
-  const SHOW = 3;                  // 一回摆几张
+  const SHOW = 3, MOST = 5;        // 一回摆几张；并进来的多，最多摆几张
   const NIGHT = 20;                // 几点以后抽的从明天算起，今晚白送
   const KEEP = 9;                  // 重洗的时候，刚发过的这么几张先不放回去
   const GIFT = 3;                  // 第几天早上白送头一支
   const EVERY = 4;                 // 见识做成几件得一支
-  C.GAP = 2;                       // 挣来的签最快几天进一支：过年那几天天天过节，不拦着就又成了每天一抽
+  const GAP = 2;                   // 挣来的签最快几天进一支：过年那几天天天过节，不拦着就又成了每天一抽
 
   const canBuild = (s) => Object.keys(s.buildings).some((id) => G.Building.nextCost(s, id));
   /** 菜单上最贵的那道；做出来过的优先，免得挑中一道从没做成的。 */
@@ -96,10 +96,12 @@
 
   /** 发 n 张：没见过的先出，都见过了就从袋里摸；袋子空了整副重洗。not 里的、眼下管着用的、用不上的不发。 */
   function deal(s, n, not) {
-    const c = s.cards, out = [], met = Object.keys(c.seen), first = met.length <= SHOW && !met.some((id) => c.seen[id] === 2);
+    const c = s.cards, out = [], met = Object.keys(c.seen);
+    let first = met.length <= MOST && !met.some((id) => c.seen[id] === 2);
     const ok = (id) => !out.includes(id) && !not.includes(id) && !C.has(s, id) && (!G.CARDS[id].when || G.CARDS[id].when(s)) && (!first || C.FIRST.includes(id));
     for (let wash = 0; out.length < n && wash < 3;) {
       const fresh = IDS.filter((id) => !c.seen[id] && ok(id)), pool = fresh.length ? fresh : c.bag.filter(ok);
+      if (!pool.length && first) { first = false; continue; }
       if (!pool.length) { c.bag = IDS.filter((id) => wash || !c.gone.includes(id)); wash++; continue; }      // 头一遍重洗先留着刚发过的，还不够才全放回去
       const id = G.pick(pool);
       out.push(id);
@@ -110,18 +112,23 @@
     return out;
   }
 
-  /** 正摆着的三张；手里没有签是空的。摆出来就记进存档，刷新页面也换不了。 */
+  /** 正摆着的几张；手里没有签是空的。摆出来就记进存档，刷新页面也换不了。 */
   C.offer = (s) => {
     const c = s.cards;
     if (s.lots <= 0) return [];
-    if (!c.offer.length || c.offer.some((id) => !G.CARDS[id])) { c.offer = deal(s, SHOW, []); c.swap = 0; }
+    if (!c.offer.length || c.offer.some((id) => !G.CARDS[id])) {
+      const k = Math.min(MOST - SHOW, c.more);
+      c.more -= k;
+      c.offer = deal(s, SHOW + k, []);
+      c.swap = 0;
+    }
     return c.offer;
   };
-  /** 三张都不中意，换一批：一支签只能换一回。 */
+  /** 都不中意，换一批：一支签只能换一回。 */
   C.swap = (s) => {
     const c = s.cards;
     if (!C.offer(s).length || c.swap) return false;
-    c.offer = deal(s, SHOW, c.offer);
+    c.offer = deal(s, c.offer.length, c.offer);
     c.swap = 1;
     return true;
   };
@@ -172,14 +179,13 @@
     if (!--left[id]) delete left[id];
     return true;
   };
-  /** 每天早上：过期的收走，早市夜宵接着算，灯前供着的隔一天进一支。存档时会拿一份副本先走一遍，只许改传进来的 s。 */
+  /** 每天早上：过期的收走，早市夜宵接着算，第 3 天白送头一支。存档时会拿一份副本先走一遍，只许改传进来的 s。 */
   C.morning = (s) => {
     const c = s.cards;
     for (const id of Object.keys(c.on)) if (c.on[id] < s.day) delete c.on[id];
     if (!C.has(s, 'only')) c.only = '';
     for (const id of IDS) if (G.CARDS[id].begin && C.has(s, id)) G.CARDS[id].begin(s);
-    if (s.day === GIFT) c.wait.unshift('开张第三天');
-    if (c.wait.length && s.day - c.last >= C.GAP) C.add(s, 1, c.wait.shift());
+    if (s.day === GIFT) C.add(s, 1, '开张第三天');
   };
   /** 册子：每种签见过没有、抽过没有。 */
   C.album = (s) => IDS.map((id) => ({ id, seen: !!s.cards.seen[id], drawn: s.cards.seen[id] === 2 }));
@@ -193,17 +199,14 @@
     s.cards.last = s.day;
     say(s, 'lots:got', { n, total: s.lots, why: why || '' });
   };
-  /** 挣来 n 支：离上一支够久了就进签筒，不然先供在灯前排着。 */
+  /** 挣来 n 支：昨天今天都没得过，就进签筒一支；隔得太近的并进下一支，下回多摆一张。 */
   C.earn = (s, n, why) => {
-    const c = s.cards;
     for (let i = 0; i < n; i++) {
-      if (!c.wait.length && s.day - c.last >= C.GAP) { C.add(s, 1, why); continue; }
-      c.wait.push(why || '');
-      say(s, 'lots:wait', { n: c.wait.length, why: why || '', left: C.due(s) });
+      if (s.day - s.cards.last >= GAP) { C.add(s, 1, why); continue; }
+      s.cards.more++;
+      say(s, 'lots:more', { more: s.cards.more, why: why || '' });
     }
   };
-  /** 灯前供着的，过几天进下一支；没有是 0。 */
-  C.due = (s) => (s.cards.wait.length ? Math.max(1, s.cards.last + C.GAP - s.day) : 0);
 
   const SAME = { pick: 1, wish: 1 };                   // 抽红包、放河灯没有好坏，人人一样
   const HOOKS = [
