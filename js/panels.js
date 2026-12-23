@@ -1002,8 +1002,8 @@
     if (!id) return '';
     const off = G.Terms.off(s, id), big = id === 'lamb_soup', day = off === 0 ? `今天${G.Year.term(s)}` : off === 1 ? `明天${G.Year.term(s, s.day + 1)}` : `昨天${G.Year.term(s, s.day - 1)}`;
     return `<div class="row term-row${big ? ' grand' : ''}">${ico(id, big ? 'xl' : 'l')}
-      <div><div class="name">${day}，${big ? '家家喝羊肉汤' : `${off < 0 ? '还能吃' : '该吃'}${itemName(id)}`} ${price(G.menuPrice(s, id))}</div>
-      <div class="desc">${off === 0 ? '今天卖贵一半，客人抢着点。' : ''}要${Object.keys(G.RECIPES[id].needs).map(itemName).join('、')}。</div></div>
+      <div><div class="name">${G.UI.phrases(`${day}，${big ? '家家喝羊肉汤' : `${off < 0 ? '还能吃' : '该吃'}${itemName(id)}`}`)} ${price(G.menuPrice(s, id))}</div>
+      <div class="desc">${G.UI.phrases(`${off === 0 ? '今天卖贵一半，客人抢着点。' : ''}要${Object.keys(G.RECIPES[id].needs).map(itemName).join('、')}。`)}</div></div>
       <div class="acts"><button class="act alt" data-a="terms">食单</button></div></div>`;
   }
   P.define('shop', {

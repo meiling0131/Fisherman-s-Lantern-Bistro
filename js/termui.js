@@ -105,7 +105,7 @@
     render: () => {
       const s = G.state, live = C.live(s);
       if (got) return drawn(s);
-      const top = s.lots ? table(s) : '<div class="note center lot-none">做成了事就有签：过节玩一回，鱼宴得金匾，食单、见识攒够数。攒着随时能抽。</div>';
+      const top = s.lots ? table(s) : `<div class="note center lot-none">${G.UI.phrases('做成了事就有签：过节玩一回，鱼宴得金匾，食单、见识攒够数。攒着随时能抽。')}</div>`;
       dealt = true;
       return `${top}<div class="duo"><div>${live.length ? `<div class="sec">眼下管着用的</div>${live.map((q) => line(q.id, q.text)).join('')}` : ''}${ways(s)}</div><div>${album(s)}</div></div>`;
     },
