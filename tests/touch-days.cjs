@@ -65,6 +65,11 @@ module.exports = ({ assert, forward, settle }) => {
     await talking(p, false);
     assert.equal(await p.evaluate(() => G.state.coins), coins + 60);
     await p.waitForFunction(() => document.querySelector('.ev.day').hidden, null, { timeout: 3000 });
+
+    // 没碰上面、睡下才结清的：没有人当面给，第二天早上说一声留了什么
+    await day(p, 4);
+    await p.evaluate(() => { G.Sim.sleep(); G.Sim.nextDay(); });
+    await p.waitForFunction(() => /风把布吹跑了.*阿锦的棉袄/.test(document.querySelector('.toasts').textContent), null, { timeout: 4000 });
   }
 
   async function strip({ p, touch }) {

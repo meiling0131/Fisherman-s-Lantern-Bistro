@@ -87,6 +87,12 @@
     const i = c.tip.indexOf('。') + 1;
     U.toast((i < c.tip.length ? c.tip.slice(i) : c.tip).replace(/。$/, ''), 'good');
   }
+  /** 当面给的，对话框末尾一样样摆出来看过了；没碰上面、睡下才结清的，第二天早上说一声。 */
+  let note = '';
+  const bye = (how) => (e) => {
+    if (G.Sim.dayOver && e.gifts.length) note = `昨天「${e.title}」${how}：${e.gifts.map((g) => g.name + (g.n > 1 ? ` ×${g.n}` : '')).join('、')}`;
+    U.refresh();
+  };
   const EVENTS = {
     'talk:line': (e) => play('say', 1, e.small ? 620 : e.who ? 392 : 494),
     'talk:pick': () => play('order'),
@@ -116,7 +122,8 @@
     'day:foe': (e) => { if (e.foe > e.n && e.foe - 1 <= e.n) U.toast(`${e.who}赶到前头了，${e.foe} 比 ${e.n}`, 'warn'); },
     'day:step': (e) => { play('chime'); if (e.grade === 2) U.toast('做得漂亮，金币多给两成半', 'good'); U.refresh(); },
     'day:retry': () => U.toast('没关系，歇口气再来一局'),
-    'day:go': () => U.refresh(), 'day:done': () => U.refresh(), 'day:late': () => U.refresh(),
+    'day:go': () => U.refresh(), 'day:done': bye('的谢礼'), 'day:late': bye('没赶上，给你留了'),
+    'day:start': () => { U.toast(note, 'good'); note = ''; },
   };
 
   /** 横幅快来不及了变红；左右上角的提示由 sync 照着 data 画。 */
