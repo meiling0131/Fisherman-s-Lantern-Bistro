@@ -170,6 +170,8 @@
     if (G.Tale.night || (G.Tale.due(s) && s.clock >= DUE)) return '他今晚就到了，哪儿也不去';
     if (s.clock >= LAST) return '太晚了，明天再出海';
     if (G.Sim.hosting()) return '店里还有客人，招呼完再走';
+    const meal = s.open && !G.Sim.staffed(s) && G.Hours.MEALS.find((m) => m.key === G.Hours.meal(s));
+    if (meal) return `${meal.name}还没收，店里离不开人。收了市再走，或者请齐厨师和服务员`;
     return '';
   };
   /** 出海。load 是装哪几样菜：{ 菜: 几份 }。 */
@@ -435,7 +437,7 @@
       const id = t.hold[q.dish] ? q.dish : G.pick(ids), n = Math.min(t.hold[id].n, G.randInt(1, 2)), fine = serve(id, n);
       const one = (f) => Math.round(G.menuPrice(s, id) * (1 + t.warm / 100) * EXTRA * (f ? FINE : 1)), coins = one(true) * fine + one(false) * (n - fine);
       earn(s, t, coins);
-      t.sold += n;
+      sell(s, t, id, n);
       q.fed = true; q.t = 0;
       G.bus.emit('sea:sell', Object.assign({ id, n, coins, hot: t.warm >= HOT }, pos));
       return false;
@@ -450,6 +452,8 @@
   }
   /** 捞到过几张条子。 */
   Z.found = (s) => bottles().filter((id) => s.sea.notes[id]).length;
+  /** 卖掉 n 份：海上卖的和店里卖的算在一起，同一道菜卖多了一样会吃腻。 */
+  function sell(s, t, id, n) { t.sold += n; s.daily.sold[id] = (s.daily.sold[id] || 0) + n; }
   function earn(s, t, coins) { G.addCoins(s, coins, false); s.daily.sea.coins += coins; t.coins += coins; }
 
   function drift(dt, s, t) {
@@ -562,7 +566,7 @@
     if (!give.length) return say(id, Z.loaded() ? 'wrong' : 'ask');
     const got = o.parts.map((p) => p.got), dishes = {};
     let coins = 0;
-    for (const [dish, i] of give) { coins += Z.price(s, dish, serve(dish, 1)); got[i]++; dishes[dish] = (dishes[dish] || 0) + 1; }
+    for (const [dish, i] of give) { coins += Z.price(s, dish, serve(dish, 1)); sell(s, t, dish, 1); got[i]++; dishes[dish] = (dishes[dish] || 0) + 1; }
     const done = o.parts.every((p, i) => got[i] >= p.n), hot = t.warm >= HOT;
     let gift = null;
     if (done) {
@@ -573,7 +577,6 @@
       if (!o.story) { gift = THANKS[id]; gain(s, gift); }
       t.fed.push(id);
     } else s.sea.got[id] = got;
-    t.sold += give.length;
     earn(s, t, coins);
     t.hot = hot; t.gave = dishes;                      // 故事里说得出刚送到的是什么、烫不烫，见 sealore.js
     G.bus.emit('sea:fed', { id, n: give.length, dishes, coins, done, story: o.story, hot, gift, left: o.parts.reduce((a, p, i) => a + p.n - got[i], 0), text: o.story && done ? '' : G.SeaLore.line(id, done ? (hot ? 'hot' : 'cold') : 'part') });

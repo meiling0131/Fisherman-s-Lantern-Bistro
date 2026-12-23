@@ -16,6 +16,8 @@
     cai: { name: '海上飞', place: '乱礁', boat: '插黑旗的快船' },
     feng: { name: '冯伯', place: '石头塔', boat: '一座守灯的塔' },
   };
+  /** 鱼册上写在哪儿捞得到。 */
+  V.WHERE = { hairtail: '外海', croaker: '外海', flyfish: '外海，再远一点', urchin: '珠湾', grouper: '乱礁、石头塔', sailfish: '石头塔那边' };
   /** 下水那天给船起的名字。 */
   V.boat = (s) => ['小灯', '不等'][s.side.pick.boat || 0];
 
