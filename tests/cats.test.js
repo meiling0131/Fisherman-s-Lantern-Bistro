@@ -224,6 +224,27 @@ test('盖了客栈就在二楼玩：换着花样，走的都是走得到的路',
   assert.ok(C().list.some((c) => c.actor.floor === 2));
 });
 
+test('住客上楼来：醒着的猫多半跟过去，送到房里；胆小的不去', () => {
+  const s = begin(5, { restaurant: 5, inn: 5 });
+  kitten(s, { temper: 'naughty' }); kitten(s, { id: 'k2', name: '芝麻', coat: 'black', temper: 'shy' });
+  C().init(s);
+  const met = new Set(), led = new Set();
+  for (let day = 0; day < 6; day++) {
+    s.inn.rooms.forEach((r) => Object.assign(r, { st: 'free', ask: '' })); G.Inn.guests.length = 0;
+    for (let i = 0; i < 80 / STEP; i++) {
+      s.clock = 18;
+      G.Sim.update(STEP);
+      for (const g of G.Inn.guests) {
+        if (g.stage !== 'climb') continue;
+        met.add(g);
+        for (const c of C().list) if (c.act === 'follow' && c.plan.who() === g.actor) { led.add(g); assert.notEqual(c.id, 'k2'); }
+      }
+    }
+  }
+  assert.ok(met.size >= 15, `来了 ${met.size} 位`);
+  assert.ok(led.size / met.size > 0.35 && led.size < met.size, `${met.size} 位里送了 ${led.size} 位`);
+});
+
 test('没盖客栈：在大堂里玩，不出门，不挡在门口', () => {
   const s = begin(5, { inn: 0, restaurant: 2 });
   run(20);                                           // 早上它从小屋出来，先走回店里

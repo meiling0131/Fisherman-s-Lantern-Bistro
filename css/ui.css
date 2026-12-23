@@ -1267,6 +1267,7 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 @media (orientation: landscape) and (max-height: 520px) {
   .sheet.ct-sheet { width: min(calc(100% - 24px), 760px); }
   .sheet.dialog.ct-kitten, .sheet.dialog.ct-name { width: min(calc(100% - 32px), 620px); top: 8px; bottom: auto; transform: none; animation-name: fade; }
+  .ct-stage { height: 124px; object-fit: cover; object-position: 50% 100%; }      /* 横着的手机矮，只留地上那半截 */
   .ct-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
 }
 

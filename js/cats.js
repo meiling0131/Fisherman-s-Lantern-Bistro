@@ -226,6 +226,8 @@
   const TROT = 1.35, DASH = 2;                   // 平常走、追东西，各是 Actor 里那个速度的几倍
   const NEARBY = 17;                             // 跟着走，离多近就停（像素）
   const EARS = 14 * TILE;                        // 戴着猫耳朵，多远以内的猫会跟过来
+  const ESCORT = 0.7;                            // 来了住客，几成会有猫去送
+  const BUSY = ['nap', 'follow', 'home', 'door', 'oops'];      // 正忙着这些的猫不去送
   /** 每只猫眼下在哪儿、在干什么：{ id, actor, act, up 离地多高（像素）, left 脸朝左, glad, ball 毛线球 { x, y }, crouch 蹲着要扑, away 在小屋里 }。 */
   C.list = [];
   function find(id, then) { const c = C.list.find((q) => q.id === id); if (c && then) then(c); return c || null; }
@@ -429,6 +431,17 @@
     return true;
   }
 
+  /** 住客刚上楼来：醒着的猫多半跟过去，一直送到房里。胆小的不去。 */
+  function greet(s) {
+    if (!G.Inn.map) return;
+    for (const g of G.Inn.guests) {
+      if (g.stage !== 'climb' || g.met) continue;
+      g.met = true;
+      const c = C.list.find((q) => q.actor.floor === 2 && !q.away && !BUSY.includes(q.act) && C.get(s, q.id).temper !== 'shy');
+      if (c && G.chance(ESCORT)) turn(c, { act: 'follow', who: () => (g.actor.floor === 2 ? g.actor : null), t: 14 });
+    }
+  }
+
   /** 一只猫过一会儿。 */
   function live(s, c, dt) {
     const a = c.actor, p = c.plan;
@@ -630,6 +643,7 @@
     if (s.daily.cats.lot === 1) { s.daily.cats.lot = 2; G.Cards.add(s, 1, `${C.all(s)[0].name}叼回一支签`); emit('cat:lot', Object.assign({ id: 'cat' }, at('cat'))); }
     visit(s);
     prank(s);
+    greet(s);
     parade(s);
     const g = C.guest(s);
     for (const c of C.list) {
