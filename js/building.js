@@ -46,7 +46,7 @@
     if (rest < need) no('restaurant', `要先把小馆升到 ${need} 级`);
     else { const why = G.Side.why(s, id, lv + 1); if (why) no('story', why); }      // 故事还没讲到，见 side.js
     const wait = G.Gate.why(s, id, lv + 1);
-    if (wait) no('day', wait);                                                      // 还没到日子，见 gates.js
+    if (wait) no('gate', wait);                              // 日子还没到，见 gates.js
     for (const [dep, n] of Object.entries(B.needs(id, lv + 1))) {
       if (B.level(s, dep) < n) no('need', n > 1 ? `要先把${G.buildingName(dep)}升到 ${n} 级` : `要先有${G.buildingName(dep)}`);
     }

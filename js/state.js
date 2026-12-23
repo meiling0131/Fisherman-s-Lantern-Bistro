@@ -34,7 +34,7 @@
     event: { id: '', st: '', n: 0, step: 0, foe: 0 },      // 今天的新鲜事：哪一件，'' 还没开始 | on 做着 | done | late，做了几个、第几步、对头做了几个，见 days.js
     cats: {},                // 今天和猫做过什么：哪只 -> { pet, fed, play }，见 cats.js
     sold: {},                // 今天每道菜卖了几份：卖多了会吃腻，见 restaurant.js
-    decor: { bought: {}, call: '', gave: false, lot: false },      // 今天买的家具 -> 几件（当天能退）；今早谁来串门、东西放下没有、多给的那支签给了没有，见 decor.js
+    decor: { bought: {}, call: '', gave: '', lot: false },      // 今天买的家具 -> 几件（当天能退）；今早谁来串门、东西放下没有、多给的那支签给了没有，见 decor.js
     bazaar: { sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 bazaar.js
   });
 

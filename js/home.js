@@ -87,7 +87,12 @@
     p.intent = p.queued = p.afterServe = p.act = null;
   }
 
-  H.reset = () => { H.inside = false; H.asleep = false; H.waking = 0; H.map = null; H.seat = null; H.guest = null; };
+  H.reset = () => {
+    H.inside = false; H.asleep = false; H.waking = 0; H.map = null; H.seat = null; H.guest = null;
+    G.bus.off('rest:end', rested); G.bus.on('rest:end', rested);
+  };
+  /** 歇到点了，从躺椅上起来。 */
+  function rested() { if (H.seat && G.FURNITURE[H.seat.id].use === 'rest') H.seat = null; }
   /** 刚到早上，还没出过门。 */
   H.morning = (s) => s.clock === G.DAY_START;
 
@@ -146,6 +151,7 @@
   H.visit = (o) => {
     if (!o) return 'none';
     up();
+    if (o.act === 'decorate') { G.bus.emit('decor:open', {}); return 'open'; }      // 大按钮上那句「布置小屋」
     const p = G.player, stand = reach(o);
     if (!stand || !G.Actor.goTo(p, H.map, stand.x, stand.y)) return 'blocked';
     p.intent = { type: 'use', obj: o, stand };
@@ -263,9 +269,10 @@
     o.n++; o.t = 0;
     if (lit !== null) light(H.map, s);
     G.bus.emit('decor:use', { id: o.id, use: f.use, how: f.how || '', n: o.n, lit, x: (o.x + o.w / 2) * TILE, y: (o.y + o.h) * TILE - 8 - o.tall });
-    if (f.use === 'rest' && G.Sim.rest && G.Sim.rest()) return;                       // 躺下歇到开门；歇不了（没到时候、店里有客人）就只是躺一躺
+    const nap = f.use === 'rest' && !!G.Sim.rest;
+    if (nap) G.Sim.rest();                                                            // 歇到开门。歇不了（没到时候、店里有客人）它自己说为什么，人就只是躺一躺
     if (f.use === 'sit' || f.use === 'rest') { H.seat = o; p.dir = 'down'; }
-    const text = G.Decor.line(s, o.id, n);
+    const text = !nap && G.Decor.line(s, o.id, n);
     if (text) G.bus.emit('toast', { text, kind: 'info' });
   }
 
@@ -307,8 +314,9 @@
       : G.Tale.mail(s) ? ['table', '看看桌上的信']
       : !s.flags.hopes && G.Year.nth(s) >= 2 ? ['hopes', '看看墙上的灯']
       : G.Cards.offer(s).length ? ['lots', '抽今天的签']
-      : G.Booking.offer(s).length ? ['table', '看看桌上的条子'] : ['door', '出门'];
-    const o = thing(act);
+      : G.Booking.offer(s).length ? ['table', '看看桌上的条子']
+      : !s.flags.decor && !G.Decor.wait(s) ? ['decorate', '布置小屋'] : ['door', '出门'];
+    const o = thing(act) || { act, x: 5, y: 4, w: 1, h: 1 };
     return { x: (o.x + o.w / 2) * TILE, y: o.y * TILE + 8, label, obj: o };
   };
 })(globalThis.G = globalThis.G || {});

@@ -1,6 +1,6 @@
 // 小屋的家具：有几件、摆在哪儿、屋里有多温馨。不依赖 DOM。
 // state.home = { own: { 家具 -> 手里几件（摆出去的也算）}, put: [{ id, x, y, r 朝左, off 熄了 }], wall 墙纸, floor 地板, top 温馨度到过第几档 }
-// state.daily.decor = { bought 今天买的 -> 几件（当天能退）, call 今早来串门的, lot 今早给过签没有 }
+// state.daily.decor = { bought 今天买的 -> 几件（当天能退）, call 今早来串门的, gave 他放下的是什么, lot 今早给过签没有 }
 (function (G) {
   'use strict';
 
@@ -113,12 +113,13 @@
   D.OPEN = 5;                          // 第 5 天大雪封路，木匠闲下来了
   /** 还不能扩建、不能买家具：返回一句话；能了返回空串。早先的存档不拦。 */
   D.wait = (s) => {
-    const n = D.OPEN - G.Year.nth(s);
+    const n = D.OPEN - (G.Year.nth(s) || s.day);
     return s.gate.free || n <= 0 ? '' : `再过 ${n} 天，木匠忙完就能上门`;
   };
-  // 日程表是 gates.js 的事，小屋这一项在这儿添上
-  const gate = G.Gate.why;
+  // 日程表是 gates.js 的事，小屋这一项在这儿添上：它从 1 级起，扩到哪一级都是同一天放开
+  const { why: gate, day } = G.Gate;
   G.Gate.why = (s, key, nth) => (key === 'cottage' ? D.wait(s) : gate(s, key, nth));
+  G.Gate.day = (key, nth) => (key === 'cottage' ? D.OPEN : day ? day(key, nth) : 0);
 
   // ---------- 手里几件 ----------
 
@@ -134,6 +135,22 @@
   D.has = (s, id) => D.placed(s, id) > 0;
   /** 手里没摆的，按家具册的次序。 */
   D.bag = (s) => Object.keys(F).filter((id) => D.left(s, id) > 0);
+  /** 屋里能布置了没有：能买家具了，或者手里有别人送的。 */
+  D.ready = (s) => !D.wait(s) || D.count(s) > 0 || D.bag(s).length > 0;
+  /**
+   * 家具册的一页，便宜的在前：[{ id, price 0 是送的, left 手里几件, placed 摆着几件（墙纸、地板：用着是 1）, short 还差多少金币, wait 还没到能买的日子 }]。
+   * tab 见 G.FURN_TABS，'mine' 是手里没摆的。送的到了手才列出来。墙纸、地板的头一格 id 是空串：原来那样。
+   */
+  D.shelf = (s, tab) => {
+    const mine = tab === 'mine', wait = !mine && !!D.wait(s);
+    const row = (id) => {
+      const price = F[id].price, paid = !F[id].w && D.owns(s, id);      // 墙纸、地板买一回就够
+      return { id, price: paid ? 0 : price, left: D.left(s, id), placed: D.placed(s, id), short: mine || paid ? 0 : Math.max(0, price - s.coins), wait: wait && !paid };
+    };
+    const ids = mine ? D.bag(s).filter((id) => F[id].w) : Object.keys(F).filter((id) => F[id].tab === tab && (F[id].price || D.owns(s, id))).sort((a, b) => F[a].price - F[b].price);
+    const plain = tab === 'paper' ? s.home.wall : tab === 'board' ? s.home.floor : null;
+    return (plain === null ? [] : [{ id: '', price: 0, left: 0, placed: plain ? 0 : 1, short: 0, wait: false }]).concat(ids.map(row));
+  };
 
   /** 送一件家具。 */
   D.give = (s, id, n) => {
@@ -377,9 +394,9 @@
   // ---------- 早上：来串门的、多一支签 ----------
 
   const CALL = 3, LOT = 5;             // 每三天、每五天
-  // need：来过店里几回才算熟。gift：带什么、几份。
+  // need：来过店里几回才算熟。gift：带什么、几份。鱼篓装不下的时候，换成 other，说 swap。
   const FOLK = [
-    { id: 'father', name: () => G.Story.FATHER, seed: 131, gift: ['shrimp', 4], bye: '后河刚捞的虾，还在蹦' },
+    { id: 'father', name: () => G.Story.FATHER, seed: 131, gift: ['shrimp', 4], bye: '后河刚捞的虾，还在蹦', other: ['veg', 4], swap: '你那鱼篓满得，虾都挤不进去。给把青菜' },
     { id: 'xiaoman', name: () => '行商小满', seed: 524, need: 1, gift: ['spice', 5], bye: '多带了一包香料，压得肩膀疼' },
     { id: 'yunjie', name: () => '食客云姐', seed: 879, need: 1, gift: ['veg', 6], bye: '集上的菜水灵，顺手多买了一把' },
   ];
@@ -402,7 +419,9 @@
     const seen = s.home.put.map((q) => q.id).filter((id) => REMARK[id]), pick = Math.floor(G.hash2(s.day, 91) * 997);
     const near = seen.length ? seen[pick % seen.length] : '';
     if (one) return { id: k, name: one.name, look: one.look, gift: ['wood', 8], near, lines: [near ? REMARK[near] : PLAIN[pick % PLAIN.length], '劈柴多出来的，放门口了'] };
-    return f ? { id: k, name: f.name(), seed: f.seed, gift: f.gift, near, lines: [near ? REMARK[near] : PLAIN[pick % PLAIN.length], f.bye] } : null;
+    if (!f) return null;
+    const gave = s.daily.decor.gave, swap = f.other && (gave ? gave === f.other[0] : G.fishCount(s) + f.gift[1] > G.fishCap(s));
+    return { id: k, name: f.name(), seed: f.seed, gift: swap ? f.other : f.gift, near, lines: [near ? REMARK[near] : PLAIN[pick % PLAIN.length], swap ? f.swap : f.bye] };
   };
   /** 翻到第二天早上：只改数据，记下今早谁来。东西等醒来那一刻再给。 */
   D.morning = (s) => {
@@ -414,8 +433,8 @@
   D.wake = (s) => {
     const d = s.daily.decor, c = D.caller(s);
     if (c && !d.gave) {
-      d.gave = true;
       const [it, n] = c.gift;
+      d.gave = it;
       if (it === 'wood') s.wood += n; else s.inv[it] = (s.inv[it] || 0) + n;
       G.bus.emit('decor:call', { id: c.id, name: c.name, item: it, n, text: c.lines[0] });
     }
