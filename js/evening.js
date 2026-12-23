@@ -73,7 +73,7 @@
       const name = G.RECIPES[n].name;
       return s.known[n] ? { icon: 'coin', text: `${name}你早就会了，换成 ${KNOWN_ALREADY} 金币` } : { icon: n, text: `学会「${name}」` };
     }
-    if (kind === 'draw') return { icon: 'gift', text: '多抽一次锦囊' };
+    if (kind === 'draw') return G.Perks.room(s) ? { icon: 'gift', text: '多抽一次锦囊' } : { icon: 'lots', text: '锦囊你都齐了，换成一支签' };
     if (kind === 'dress') return { icon: 'dress', text: '一块好料子，裁了身新衣裳' };
     return { icon: kind.replace('coins', 'coin'), text: `${kind === 'coins' ? '金币' : kind === 'wood' ? '木头' : G.ITEMS[kind].name} ×${n}` };
   };
@@ -81,7 +81,7 @@
   E.accept = (s, gift) => {
     const say = E.gift(s, gift), [kind] = Object.keys(gift), n = gift[kind];
     if (kind === 'recipe') { if (s.known[n]) G.addCoins(s, KNOWN_ALREADY, false); else s.known[n] = 1; }
-    else if (kind === 'draw') s.bonusDraws += n;
+    else if (kind === 'draw') for (let i = 0; i < n; i++) G.Perks.extra(s, '人家送的');
     else if (kind === 'wood') s.wood += n;
     else if (kind === 'coins') G.addCoins(s, n, false);
     else if (G.ITEMS[kind]) s.inv[kind] = (s.inv[kind] || 0) + n;

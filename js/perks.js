@@ -38,17 +38,24 @@
   };
   const IDS = Object.keys(G.PERKS);
 
-  /** 累计接待到这些人数时，各抽一次。 */
-  P.THRESHOLDS = [1, 8, 18, 30, 45, 65, 90, 120, 155, 195, 240, 290, 345, 405, 470, 540, 620, 710, 810, 920, 1040, 1170, 1320, 1500];
+  /** 累计接待到这些人数时，各抽一次。最后一道在小馆升六级（2600 位）前头，早早抽完，后半程就没盼头；比锦囊少几道，留给熟客和船家送。 */
+  P.THRESHOLDS = [1, 8, 18, 30, 45, 65, 90, 120, 155, 195, 240, 290, 345, 405, 470, 650, 900, 1250, 1750, 2420];
   /** 第一次只摆这几张：拿到手马上看得出不一样。 */
   P.FIRST = ['tray', 'swift', 'menu', 'bigfish', 'hands', 'basket'];
 
   const left = (s) => IDS.filter((id) => !G.has(s, id) && (!G.PERKS[id].when || G.PERKS[id].when(s)));
 
+  /** 挣来了、还没抽的次数。 */
+  const owed = (s) => Math.max(0, P.THRESHOLDS.filter((n) => s.stats.served >= n).length + s.bonusDraws - s.draws);
   /** 还能抽几次。 */
-  P.pending = (s) => {
-    const earned = P.THRESHOLDS.filter((n) => s.stats.served >= n).length + s.bonusDraws;
-    return Math.max(0, Math.min(earned - s.draws, left(s).length));
+  P.pending = (s) => Math.min(owed(s), left(s).length);
+  /** 再送一次锦囊，还有没有得抽：没拿到的（眼下用不上的也算）都有主了，就没有了。 */
+  P.room = (s) => IDS.filter((id) => !G.has(s, id)).length > owed(s);
+  /** 别人送一次锦囊。没有得抽了就换成一支签，不叫人白收：返回 'draw' 或 'lot'。 */
+  P.extra = (s, why) => {
+    if (P.room(s)) { s.bonusDraws++; return 'draw'; }
+    G.Cards.add(s, 1, why);
+    return 'lot';
   };
   /** 再接待几位能抽下一次；都抽完了返回 0。 */
   P.next = (s) => {

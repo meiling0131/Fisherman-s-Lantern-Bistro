@@ -91,15 +91,48 @@ test('菜价、鱼篓两张锦囊的数值', () => {
   assert.equal(G.fishCap(s), 40);
 });
 
-test('接待到一千五百位还有得抽：24 个门槛，一个比一个远；抽到最后也还剩几张可挑', () => {
+test('抽锦囊一路抽到小馆快升六级：20 个门槛，一个比一个远，还给别人送的那几次留了几张', () => {
   const list = P().THRESHOLDS;
-  assert.equal(list.length, 24);
-  assert.deepEqual([list[0], list[14], list[23]], [1, 470, 1500]);
+  assert.equal(list.length, 20);
+  assert.deepEqual([list[0], list[14], list[19]], [1, 470, 2420]);
+  const six = G.BUILDINGS.restaurant.levels[6].served;
+  assert.ok(list[19] < six && list[19] > six * 0.9, `最后一道 ${list[19]}，升六级要接待 ${six}`);
   for (let i = 2; i < list.length; i++) assert.ok(list[i] - list[i - 1] >= list[i - 1] - list[i - 2], `第 ${i + 1} 个`);
-  assert.ok(Object.keys(G.PERKS).length - list.length >= 3);
+  assert.ok(Object.keys(G.PERKS).length - list.length >= 7);
   const s = fresh();
   s.stats.served = 1000;
-  assert.equal(P().next(s), 40);
+  assert.equal(P().next(s), 250);
+});
+
+test('别人再送一次锦囊：没拿到的都有主了，就换成一支签，不叫人白收', () => {
+  const s = fresh(), ids = Object.keys(G.PERKS), log = [];
+  G.state = s;
+  G.bus.on('lots:got', (e) => log.push(e.why));
+  for (const id of ids.slice(2)) s.perks[id] = 1;
+  s.draws = ids.length - 2; s.stats.served = 9999; s.bonusDraws = s.draws - P().THRESHOLDS.length;
+  assert.equal(P().pending(s), 0, '还差两张，一次都没攒着');
+  assert.deepEqual(G.Evening.gift(s, { draw: 1 }), { icon: 'gift', text: '多抽一次锦囊' });
+  for (let i = 0; i < 2; i++) G.Evening.accept(s, { draw: 1 });
+  assert.deepEqual([P().pending(s), s.lots], [2, 0], '两张都有主了');
+  const say = G.Evening.accept(s, { draw: 1 });
+  assert.deepEqual([P().pending(s), s.lots], [2, 1], '第三次换成签');
+  assert.match(say.text, /锦囊.*齐.*一支签/);
+  assert.equal(say.icon, 'lots');
+  assert.equal(log.length, 1);
+  P().choose(s, P().offer(s)[0]);
+  P().choose(s, P().offer(s)[0]);
+  assert.deepEqual([Object.keys(s.perks).length, P().pending(s), P().next(s)], [ids.length, 0, 0]);
+  assert.match(G.Evening.gift(s, { draw: 1 }).text, /一支签/);
+});
+
+test('还没用得上的锦囊也算没拿到：等大集开了再抽，不换成签', () => {
+  const s = fresh();
+  for (const id of Object.keys(G.PERKS)) if (id !== 'scale') s.perks[id] = 1;
+  s.draws = Object.keys(s.perks).length; s.stats.served = 9999; s.bonusDraws = s.draws - P().THRESHOLDS.length;
+  G.Evening.accept(s, { draw: 1 });
+  assert.deepEqual([s.lots, P().pending(s)], [0, 0]);
+  s.buildings.bazaar = 1;
+  assert.deepEqual([P().pending(s), P().offer(s)], [1, ['scale']]);
 });
 
 test('没见过的先摆：全摆过一遍才有重的；重来一遍也不重', () => {

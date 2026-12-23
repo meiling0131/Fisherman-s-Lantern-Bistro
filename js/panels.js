@@ -692,7 +692,7 @@
       const s = G.state, list = s.daily.boat.list;
       return `${wallet()}<div class="note">船家拿木头、石头和金币换鱼。三箱都装上，再给 ${G.Boat.fullPay(s)} 金币。</div>
         ${list.map((o, i) => crateRow(s, o, i)).join('')}
-        <div class="note">装满过 ${s.boat.loads} 船，再装满 ${G.Boat.EVERY - (s.boat.loads % G.Boat.EVERY)} 船就送一次锦囊。</div>`;
+        <div class="note">装满过 ${s.boat.loads} 船，再装满 ${G.Boat.EVERY - (s.boat.loads % G.Boat.EVERY)} 船就送一${G.Perks.room(s) ? '次锦囊' : '支签'}。</div>`;
     },
     on: (a, d) => {
       const s = G.state;

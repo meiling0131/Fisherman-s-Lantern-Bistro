@@ -129,6 +129,18 @@ test('三箱齐了是满载：另给一笔，船提前开走；每满载 3 次�
   assert.equal(log.length, 6, '走都走了，17 点不再走一次');
 });
 
+test('锦囊都齐了，装满船送的那一次换成一支签', () => {
+  const s = at(4, 9), log = record('boat:full');
+  for (const id of Object.keys(G.PERKS)) s.perks[id] = 1;
+  s.draws = Object.keys(s.perks).length; s.stats.served = 9999; s.boat.loads = 2;
+  s.inv = { crucian: 9, shrimp: 9, clam: 9, crab: 9 };
+  s.daily.big = { sp: 'carp', cm: 99 };
+  const lots = s.lots, extra = s.bonusDraws;
+  for (let i = 0; i < 3; i++) assert.ok(G.Boat.deliver(s, i), `第 ${i} 箱`);
+  assert.deepEqual([s.lots - lots, s.bonusDraws - extra], [1, 0]);
+  assert.deepEqual(log.map((e) => [e.p.draw, e.p.lot]), [[true, true]]);
+});
+
 test('不想要的单子每天能换一次：换成第三种鱼；彩头箱、交过的不能换', () => {
   const s = at(2, 9);
   const [a, b] = list(s).map((o) => o.sp);

@@ -643,7 +643,7 @@
     on('tour:come', () => U.toast('旅行团到了，一队客人正往店里走', 'good'));
     on('pot:new', () => U.toast('老周扛来一口老汤锅。它自己捞笼里的鱼煮汤，客人等急了会先盛一碗垫垫', 'good'));
     on('boat:come', () => { tell('boat', '货船靠岸了，拿木头、石头和金币换鱼，17 点开走', '货船靠岸了', 'good'); sync(); });
-    on('boat:full', (e) => U.toast(`装满一船！船家多给 ${e.coins} 金币${e.draw ? '，还送一次锦囊' : ''}`, 'good'));
+    on('boat:full', (e) => U.toast(`装满一船！船家多给 ${e.coins} 金币${e.draw && !e.lot ? '，还送一次锦囊' : ''}`, 'good'));      // 送的是签的话，签筒那边会说
     on('boat:leave', (e) => { if (!e.full) U.toast('货船开走了，明早再来'); sync(); });
     far('feast:medal', (e) => { quiet = -2; U.toast(`${G.THEMES[e.theme].name}得了${G.Feast.MEDALS[e.medal]}，贺礼 ${e.coins} 金币`, 'good'); });      // 得匾的热闹先看完，再弹别的
     on('craft:chosen', (e) => U.toast(`${name(e.id)}走「${G.Craft.PATHS[e.path].name}」的路子：${G.Craft.desc(e.id, e.path)}`, 'good'));

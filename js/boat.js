@@ -114,8 +114,8 @@
     if (list.every((x) => x.done)) {
       const coins = B.fullPay(s), draw = ++s.boat.loads % B.EVERY === 0;
       G.addCoins(s, coins, true);
-      if (draw) s.bonusDraws++;
-      G.bus.emit('boat:full', { coins, loads: s.boat.loads, draw });
+      const lot = draw && G.Perks.extra(s, '船家送的') === 'lot';
+      G.bus.emit('boat:full', { coins, loads: s.boat.loads, draw, lot });
       leave(s, true);
     }
     return got;
