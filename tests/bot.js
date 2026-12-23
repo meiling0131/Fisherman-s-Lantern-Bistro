@@ -260,7 +260,7 @@ function createBot(opts) {
     if (!business && st.open && (has('waiter') || (h >= 20 && G.Tale.due(st)))) G.Restaurant.setOpen(st, false);
     if (business && st.glow >= 100 && G.Orders.meals(st) >= 6 && G.Sim.light()) bot.glows++;
     // 鱼汛难得，店里没人就去抓
-    if (G.Events.run && !p().serve && !inside) { fish(); return; }
+    if (G.Events.run && !p().serve && !inside && !G.Sim.dayOver) { fish(); return; }      // 半夜抽到鱼信，汛还没过天就亮了
 
     if ((st.open || inside) && mind()) return;
     // 雇了服务员就不用自己守着店了；没雇的，在出餐台旁边等
