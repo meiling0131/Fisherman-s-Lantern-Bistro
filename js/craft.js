@@ -35,7 +35,7 @@
 
   /** 掌勺出锅以后记一笔。返回 { gain 涨了几点, level 现在的称号, up 是不是刚升上来 }。 */
   C.practice = (s, id, grade) => {
-    const before = C.level(s, id), gain = GAIN[grade] * (G.Cards.has(s, 'wit') ? 2 : 1);
+    const before = C.level(s, id), gain = Math.round(GAIN[grade] * (G.Cards.has(s, 'wit') ? 2 : 1) * (G.has(s, 'memory') ? 1.5 : 1));
     s.craft[id] = C.points(s, id) + gain;
     const level = C.level(s, id), up = level > before;
     if (up) G.bus.emit('craft:up', { id, level });

@@ -221,13 +221,16 @@
   /** 挂到事件上：重开一局、读档，都只挂一遍。 */
   C.init = () => { for (const [evt, fn] of HOOKS) { G.bus.off(evt, fn); G.bus.on(evt, fn); } };
 
-  // ---------- 各处来问 ----------
+  // ---------- 各处来问（签和锦囊一起算好） ----------
 
-  const up = (s, id, k) => (C.has(s, id) ? k : 1);
+  const up = (s, id, k) => (C.has(s, id) ? k : 1), own = (s, id, k) => (G.has(s, id) ? k : 1);
   /** 客人多几成：几支签乘在一起。clock 是几点。 */
-  C.crowd = (s, clock) => (clock >= 17 ? up(s, 'night', 1.7) : 1) * up(s, 'full', 1.4) * up(s, 'cheap', 1.5) * up(s, 'rare', 0.85);
+  C.crowd = (s, clock) => (clock >= 17 ? up(s, 'night', 1.7) : 1) * up(s, 'full', 1.4) * up(s, 'cheap', 1.5) * up(s, 'rare', 0.85) * own(s, 'voice', 1.1);
   /** 这道菜卖贵几成，和别处的加价加在一起。 */
-  C.markup = (s, id) => (G.RECIPES[id].tier === 1 && C.has(s, 'simple') ? 0.3 : 0) + (G.RECIPES[id].tier >= 3 && C.has(s, 'fine') ? 0.3 : 0);
+  C.markup = (s, id) => {
+    const r = G.RECIPES[id];
+    return (r.tier === 1 && C.has(s, 'simple') ? 0.3 : 0) + (r.tier >= 3 && C.has(s, 'fine') ? 0.3 : 0) + ((r.season || r.fest || r.term) && G.has(s, 'almanac') ? 0.15 : 0);
+  };
   /** 整张菜单涨跌、独沽一味：最后再乘上去。 */
   C.times = (s, id) => up(s, 'cheap', 0.85) * up(s, 'rare', 1.25) * (s.cards.only === id ? up(s, 'only', 1.6) : 1);
   /** 这位客人的饭钱几倍：回头客翻倍（大胃王连吃几道算一位），财神到多一成半。 */
@@ -236,12 +239,12 @@
     return (c.back ? 2 : 1) * up(s, 'fortune', 1.15);
   };
   /** 小费几倍。 */
-  C.tip = (s) => up(s, 'praise', 2);
+  C.tip = (s) => up(s, 'praise', 2) * own(s, 'smile', 1.3);
   /** 鱼笼、机器快几倍。 */
-  C.haul = (s) => up(s, 'cage', 2);
-  /** 盖楼的花费：木匠还情便宜四分之一，吉日动土工期减半。cost 是价目表上的，不改它。 */
+  C.haul = (s) => up(s, 'cage', 2) * own(s, 'mesh', 1.3);
+  /** 盖楼的花费：木匠还情便宜四分之一，吉日动土工期减半，好工头再短两成。cost 是价目表上的，不改它。 */
   C.cost = (s, cost) => {
-    const k = up(s, 'timber', 0.75), h = up(s, 'ground', 0.5);
+    const k = up(s, 'timber', 0.75), h = up(s, 'ground', 0.5) * own(s, 'foreman', 0.8);
     return k * h === 1 ? cost : Object.assign({}, cost, { coins: Math.ceil(cost.coins * k), wood: Math.ceil(cost.wood * k), stone: Math.ceil(cost.stone * k), hours: cost.hours * h });
   };
 })(globalThis.G = globalThis.G || {});

@@ -164,7 +164,7 @@
 
   function buyPage(s) {
     const wants = Z.wants(s), list = Z.sellable(s);
-    const card = (id) => { const left = Z.wantLeft(s, id); return `<div class="bz-want${left ? '' : ' full'}">${ico(id, 'l')}<div><b>${esc(name(id))} ${P.price(Z.hot(id))}</b><span>${words(left ? `还收 ${left} ${Z.unitOf(id)}，${hands(s, id)}` : '收够了，再卖按平价')}</span></div></div>`; };
+    const card = (id) => { const left = Z.wantLeft(s, id); return `<div class="bz-want${left ? '' : ' full'}">${ico(id, 'l')}<div><b>${esc(name(id))} ${P.price(Z.give(s, id, true))}</b><span>${words(left ? `还收 ${left} ${Z.unitOf(id)}，${hands(s, id)}` : '收够了，再卖按平价')}</span></div></div>`; };
     const row = ({ id, n }) => {
       const hot = Z.wantLeft(s, id), some = hot ? Math.min(hot, n) : n > 20 ? 10 : n > 5 ? 5 : 1;
       const btn = (k, text, cls) => `<button class="act ${cls}" data-a="sell" data-id="${id}" data-n="${k}">${text}<small>+${Z.quote(s, id, k)}</small></button>`;

@@ -24,7 +24,7 @@
   const TWO_HANDS = 4;           // 手艺到这一级，服务员一趟端两盘
   const RETRY = 0.5;             // 鱼篓满着，隔多久再放一次；顺便看看客人缺不缺手上这种
   const PICK_X = 8, PICK_UP = 22, PICK_DOWN = 3;      // 点居民的容差（像素）：身体这么大
-  const CREW = 1.3;              // 帮厨日，雇员走路快几成
+  const CREW = 1.3, BOSS = 1.15; // 抽到帮厨、有好东家，雇员手脚快几成
   const GLOW_WALK = 1.5;         // 渔火时刻
   const center = (t) => t * TILE + 8;
 
@@ -99,10 +99,12 @@
     return true;
   };
 
+  /** 雇员手脚快几倍：走路、抓鱼、砍树、守灶都算。 */
+  R.pace = (s) => (G.Cards.has(s, 'crew') ? CREW : 1) * (G.has(s, 'boss') ? BOSS : 1);
   /** 渔夫一小时抓几条：渔具台越高越快，手艺越好越快。 */
-  R.fishRate = (s, r) => (G.FISHER_RATE + BY_BENCH * s.buildings.workshop) * (1 + BY_SKILL * rank(r));
+  R.fishRate = (s, r) => (G.FISHER_RATE + BY_BENCH * s.buildings.workshop) * (1 + BY_SKILL * rank(r)) * R.pace(s);
   /** 杂工干活是平常的几倍：小馆越大，雇来的人越有力气。 */
-  R.laborRate = (s, r) => (1 + BY_INN * (s.buildings.restaurant - 1)) * (1 + BY_SKILL * rank(r));
+  R.laborRate = (s, r) => (1 + BY_INN * (s.buildings.restaurant - 1)) * (1 + BY_SKILL * rank(r)) * R.pace(s);
 
   // ---------- 每个人今天的账 ----------
 
@@ -399,7 +401,7 @@
     go(n, map.restaurant.chefStand);
     if (!there(n, dt)) return;
     n.actor.dir = 'up';
-    G.Cooking.update(s, dt * COOK_SKILL * rank(n.res));        // 有好师傅守着，灶上熟得快
+    G.Cooking.update(s, dt * (COOK_SKILL * rank(n.res) + R.pace(s) - 1));        // 有好师傅守着，灶上熟得快
     if (!s.open) return;
     n.think -= dt;
     if (n.think > 0) return;
@@ -512,7 +514,7 @@
     const r = n.res, a = n.actor;
     if (r.job) r.shift = r.job;
     a.speed = G.Actor.SPEED[r.job ? 'worker' : 'resident'];
-    if (r.job && G.Cards.has(s, 'crew')) a.speed *= CREW;
+    if (r.job) a.speed *= R.pace(s);
     if (r.job === 'waiter' || r.job === 'page') a.speed *= 1 + WALK_SKILL * rank(r);
     a.boost = G.Glow.active() ? GLOW_WALK : 1;
 
