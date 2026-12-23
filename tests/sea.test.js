@@ -251,8 +251,7 @@ test('撞上礁石弹开，洒一点汤；不会穿过去，也不会一直扣',
   for (let i = 0; i < 90; i++) { G.Sim.update(DT); assert.ok(Math.hypot(at().x - r.x, at().y - r.y) > r.r + 0.69, '开进石头里了'); }
   assert.ok(log.length >= 1 && log.length <= 3, `${log.length}`);
   const ram = () => { put(r.x, r.y - r.r - 0.75); G.player.vy = 5 * T; run(DT); }, k = log.length;
-  run(1.1); ram(); assert.equal(log.length, k + 1); ram(); run(0.5); ram(); assert.equal(log.length, k + 1, '一下撞上只洒一回'); run(0.6); ram(); assert.equal(log.length, k + 2);
-  assert.ok(Z().trip.warm < 100 - 7);
+  run(1.1); const w = Z().trip.warm; ram(); assert.equal(log.length, k + 1); assert.ok(w - Z().trip.warm > 7.5, '洒掉一点汤'); ram(); run(0.5); ram(); assert.equal(log.length, k + 1, '一下撞上只洒一回'); run(0.6); ram(); assert.equal(log.length, k + 2);
   const n = log.length; put(r.x, r.y - r.r - 1.2); push(0, 0.15); run(3);
   assert.equal(log.length, n, '轻轻蹭着不算撞');
 });
@@ -842,6 +841,17 @@ test('从漂来的那盏灯，到六盏灯靠岸：一段一段走得通，中�
   assert.equal(log[8], 'sea9'); assert.ok(G.Side.done(s, 'sea'));
   for (const id of G.RECIPE_ORDER) if (G.RECIPES[id].town === 'sea') assert.ok(s.known[id], `${G.RECIPES[id].name} 没人教`);
   assert.equal(new Set(log).size, 9);
+});
+
+test('从前的存档没有出海这几样：读进来补齐，当天就看得见漂来的灯', () => {
+  const s = begin({ lv: 0, clock: 9 }); s.side.free = 1;
+  const old = JSON.parse(JSON.stringify(G.Sim.snapshot()));
+  delete old.sea; delete old.buildings.dock; delete old.daily.sea; delete old.daily.sold; delete old.daily.log.sea;
+  for (const q of arc().steps) delete old.side.seen[q.id]; delete old.side.open.sea;
+  const back = G.deserialize(JSON.stringify(old)); G.Sim.init(back); if (G.Home.inside) G.Home.leave(); run(0.2);
+  assert.equal(back.buildings.dock, 0); assert.deepEqual(back.sea.got, {}); assert.deepEqual(back.daily.sea.fed, {});
+  assert.equal(G.Side.due(back), 'sea1'); assert.match(Z().why(back), /由头/);
+  G.Side.play('sea1'); assert.ok(!G.Building.canUpgrade(back, 'dock').reasons.some((r) => r.code === 'story'), '看过了，船坞就盖得了');
 });
 
 test('近的三盏，22 点收了市再出发也送得到；六盏灯单程都用不了一个钟头', () => {
