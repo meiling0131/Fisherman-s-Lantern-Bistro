@@ -14,7 +14,7 @@ const PHONE = { viewport: { width: WIDE, height: TALL }, isMobile: true, hasTouc
 
 /** 屏幕上的零件有没有互相压住、有没有跑出屏幕（在页面里执行）。 */
 function layout() {
-  const names = ['.time', '.door-chip', '.stars', '.gear', '.lots', '.coin', '.wood', '.stone', '.res.fish', '.tickets', '.quest', '.route', '.ev.trip', '.ev.glow', '.ev.run', '.ev.book', '.ev.feast', '.lamp-art', '.combo b', '.service', '.btn.open', '.btn.build', '.btn.people', '.btn.bag', '.stick', '.act-key'];
+  const names = ['.time', '.door-chip', '.stars', '.gear', '.lots', '.coin', '.wood', '.stone', '.res.fish', '.tickets', '.quest', '.route', '.ev.day', '.ev.trip', '.ev.glow', '.ev.run', '.ev.book', '.ev.feast', '.lamp-art', '.combo b', '.service', '.btn.open', '.btn.build', '.btn.people', '.btn.bag', '.stick', '.act-key'];
   const seen = [];
   for (const e of document.querySelectorAll('#hud .bump')) e.classList.remove('bump');      // 数字一变，那格会放大跳一下；量的是跳完以后
   for (const n of names) {
