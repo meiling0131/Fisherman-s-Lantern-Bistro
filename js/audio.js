@@ -94,6 +94,13 @@
       notes: [[7, 1], [10, 1], [12, 2], [10, 2], [7, 2], [5, 1], [7, 1], [10, 2], [7, 4], [3, 1], [5, 1], [7, 2], [10, 1], [7, 1], [5, 2], [3, 1], [5, 1], [0, 2], [3, 4],
         [7, 1], [10, 1], [15, 2], [12, 2], [10, 2], [12, 1], [10, 1], [7, 1], [5, 1], [7, 4], [10, 1], [7, 1], [5, 1], [3, 1], [5, 2], [0, 2], [3, 6], [null, 2]],
     },
+    // 海上：慢，一句歇一口气，中间听得见水声；第三句是家里那支曲子的头几个音
+    sea: {
+      beat: 0.62, bass: [-12, -12, -19, -19, -14, -14, -9, -9, -12, -12, -9, -9, -14, -19, -12, -12, -9, -14, -19, -19, -14, -9, -12, -12],
+      notes: [[7, 3], [null, 1], [10, 2], [7, 2], [5, 4], [null, 4], [3, 3], [5, 1], [7, 2], [3, 2], [0, 4], [null, 4],
+        [7, 1], [10, 1], [12, 2], [10, 2], [7, 2], [5, 4], [null, 4], [0, 1], [3, 1], [5, 2], [3, 2], [-2, 2], [0, 4], [null, 4],
+        [12, 3], [10, 1], [7, 4], [null, 2], [5, 2], [3, 4], [5, 1], [7, 1], [3, 2], [0, 4], [null, 4], [null, 4]],
+    },
   };
   let tune = null;          // 正放着的：{ name, out, at 下一遍从什么时候起 }
   function pluck(type, semi, t0, dur, vol, out) {
@@ -135,6 +142,48 @@
     } catch (e) { /* 忽略 */ }
     if (TUNES[name]) keepUp(tune = { name, out: null, at: 0 });
   };
+
+  // ---------- 人在海上，一直有的声音 ----------
+  // 远处的浪一起一伏，船走得越快船边的水越响；没帆的时候一桨一桨，有了帆偶尔吱呀一声；白天有海鸥。
+  // 夜里离得近了，听得见广顺号敲盆、石头塔的钟。离了海（返航、重开一局）自己就停。
+  let surf = null;          // { far 远处的浪, near 船边的水：音量旋钮, stop, 各样还有几秒再响 }
+  /** 一直响着的水声：白噪声过一道滤波，返回音量旋钮。 */
+  function water(kind, freq, q) {
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = noiseBuf; src.loop = true;
+    f.type = kind; f.frequency.value = freq; f.Q.value = q;
+    g.gain.value = 0;
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start();
+    return { gain: g.gain, stop: () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.4); setTimeout(() => { src.stop(); g.disconnect(); }, 2500); } };
+  }
+  function sail() {
+    const Z = G.Sea, t = Z.trip, STEP = 0.2;
+    try {
+      if (!t) {
+        if (surf && surf.far) { surf.far.stop(); surf.near.stop(); }
+        surf = null;
+        if (tune && tune.name === 'sea') A.tune('');
+        return;
+      }
+      if (ctx && ctx.state === 'running') {
+        if (!surf.far) { surf.far = water('lowpass', 380, 0.6); surf.near = water('bandpass', 950, 0.5); }
+        const p = G.player, now = ctx.currentTime, still = G.Sim.paused || G.Scenes.on(), v = still ? 0 : Math.min(1, Math.hypot(p.vx, p.vy) / 110), s = G.state;
+        surf.far.gain.setTargetAtTime(0.075 + 0.035 * Math.sin(now * 0.75) + 0.02 * Math.sin(now * 0.43 + 1), now, 0.4);
+        surf.near.gain.setTargetAtTime(0.06 * v, now, 0.25);
+        const every = (key, sec, name, vol) => { if ((surf[key] = (surf[key] == null ? sec * 0.6 : surf[key]) - STEP) > 0) return; surf[key] = sec * (0.7 + Math.random() * 0.6); A.play(name, vol); };
+        if (!still) {
+          if (s.buildings.dock < Z.SAIL) { if (v > 0.15 && (surf.row -= STEP) <= 0) { surf.row = 0.8; A.play('stroke', 0.5 + v * 0.4); } } else if (v > 0.3) every('creak', 9, 'creak', 0.7);
+          if (s.clock > 7 && s.clock < 17.5) every('gull', 13, 'gull', 0.7);
+          if (Z.lit(s)) for (const [id, reach, sec, name] of [['qian', 34, 6, 'pan'], ['feng', 60, 8, 'toll']]) {      // 离得越近越响；吃过了就不敲了
+            const l = G.SeaMap.light(id), d = G.SeaMap.off(l, p.x / G.TILE, p.y / G.TILE);
+            if (Z.shown(s).includes(id) && d < reach && !(id === 'qian' && s.daily.sea.fed.qian)) every(id, sec, name, 0.15 + 0.85 * Math.pow(1 - Math.max(0, d) / reach, 1.5));
+          }
+        }
+      }
+    } catch (e) { /* 出不了声就算了 */ }
+    setTimeout(sail, STEP * 1000);
+  }
 
   const run = (freqs, type, step, dur, vol) => freqs.forEach((f, i) => tone(type, f, f, dur, vol, i * step));
 
@@ -235,6 +284,20 @@
     say: (f) => tone('triangle', f, f * 1.12, 0.08, 0.1),
     lit: () => { noise(0.18, 0.08, 4200, 0.8); run([G5, C6, E6], 'sine', 0.12, 0.7, 0.12); },
     rain: () => { noise(1, 0.16, 1700, 0.4); noise(1, 0.13, 900, 0.5, 0.35); for (let i = 0; i < 8; i++) noise(0.03, 0.1, 3200, 3, 0.1 + i * 0.13); },
+    // 出海：一桨、帆绳吱呀、海鸥；撞上礁石；加把劲；网上来（一条比一条高）；海豚；雾退开；敲盆；塔上的钟
+    stroke: () => { noise(0.2, 0.15, 480, 0.7); noise(0.05, 0.08, 1700, 2, 0.14); },
+    creak: () => { tone('sawtooth', 150, 205, 0.2, 0.012); tone('sawtooth', 205, 165, 0.26, 0.01, 0.22); },
+    gull: () => { for (const d of [0, 0.5]) { tone('triangle', 1180, 1620, 0.1, 0.035, d); tone('triangle', 1600, 960, 0.3, 0.04, d + 0.1); } },
+    reef: () => { noise(0.18, 0.5, 170, 1); noise(0.06, 0.3, 1100, 2, 0.02); tone('triangle', 150, 80, 0.18, 0.16); noise(0.4, 0.2, 700, 0.6, 0.1); },
+    dash: () => { noise(0.34, 0.24, 760, 0.6); noise(0.2, 0.14, 1900, 0.9, 0.05); tone('triangle', 330, 560, 0.2, 0.06); },
+    net: (n) => { const f = C5 * Math.pow(2, SCALE[Math.min(SCALE.length - 1, (n || 1) - 1)] / 12); noise(0.14, 0.2, 700, 0.7); tone('triangle', f, f, 0.12, 0.13, 0.03); },
+    dolphin: () => { for (let i = 0; i < 5; i++) tone('sine', 1500 + i * 180, 2500 + i * 160, 0.07, 0.05, i * 0.085); noise(0.3, 0.16, 700, 0.7, 0.3); },
+    clearing: () => { noise(1.6, 0.07, 1300, 0.4); run([G5 / 2, C5, D5, G5, C6], 'sine', 0.24, 1.1, 0.1); },
+    misty: () => { tone('sine', 104, 98, 1.3, 0.13); tone('triangle', 156, 148, 1.1, 0.04); },
+    pan: () => { for (const [i, d] of [0, 0.2, 0.4, 0.56, 0.72].entries()) { tone('triangle', i % 2 ? 830 : 760, i % 2 ? 810 : 740, 0.13, 0.07, d); noise(0.04, 0.16, 2700, 3, d); } },
+    toll: () => { tone('sine', 262, 260, 3, 0.16); tone('sine', 392, 390, 2.2, 0.06); tone('sine', 629, 624, 1.5, 0.05); noise(0.05, 0.12, 900, 2); },
+    cast: () => { noise(0.3, 0.2, 520, 0.7); noise(0.08, 0.2, 380, 1.4); noise(0.26, 0.16, 610, 0.7, 0.45); run([G5, C6, D6], 'triangle', 0.16, 0.5, 0.08); },
+    ashore: () => { noise(0.26, 0.18, 520, 0.7); tone('triangle', 130, 90, 0.1, 0.14, 0.3); noise(0.07, 0.24, 420, 1.2, 0.3); run([C6, G5, E6], 'triangle', 0.14, 0.4, 0.1); },
     // 客人点菜：笔划两下，单子往杆上一夹
     order: () => { noise(0.05, 0.12, 3400, 1.6); noise(0.05, 0.12, 3900, 1.6, 0.07); tone('square', A5, A5, 0.04, 0.05, 0.16); tone('square', D6, D6, 0.07, 0.05, 0.2); },
   };
@@ -408,16 +471,25 @@
     bus.on('town:pet', () => play('camel'));
     bus.on('town:soak', () => play('warm'));
     // 一年的故事
-    const PITCH = { [G.Story.HER]: 620, [G.Story.HIM]: 370, 老周: 240, 老人: 215, 老何: 215, 小满: 395, 麻婶: 540, 书生: 430, 阿岭: 460, 松伯: 200, 北叔: 228 };
+    const PITCH = { [G.Story.HER]: 620, [G.Story.HIM]: 370, 老周: 240, 老人: 215, 老何: 215, 小满: 395, 麻婶: 540, 书生: 430, 阿岭: 460, 松伯: 200, 北叔: 228,
+      郑伯: 225, 郑婆: 480, 阿螺: 560, 钱管事: 330, 墨先生: 290, 海上飞: 205, 冯伯: 188 };
     // 支线的画里，跟着哪句话变的，配个什么声；不写的不出声
     const CUE = {
       token: 'clink', leave: 'steps', jar: 'thud', bite: 'pluck', more: 'pluck', eat: 'pluck', zhou: 'steps', down: 'camel', sit: 'thud', rain: 'rain', clear: 'chime', nudge: 'thud',
       box: 'crate', gone: 'clink', turn: 'chop', go: 'steps', pole: 'cart', snort: 'camel', wood: 'chop', home: 'snowy', queue: 'steps', plate: 'clink', basket: 'thud', full: 'splash', back: 'steps', boy: 'steps', bright: 'glowFull', seat: 'thud',
     };
+    // 出海那几幅里的（名字和别的画重了，另起一张）；「画 名字」只管那一幅
+    const SEA = {
+      open: 'sheet', slide: 'splash', model: 'clink', lamp: 'lit', bowls: 'clink', swap: 'clink', bowl: 'clink', far: 'wish', up: 'splash', pearls: 'found', food: 'crate', book: 'sheet', lots: 'deal', man: 'oar',
+      star: 'lit', smudge: 'sheet', dish: 'clink', look: 'hello', pay: 'coin', again: 'hello', in: 'door', soup: 'clink', empty: 'clink', bell: 'toll', turn: 'sheet', 'light6 up': 'steps', six: 'lit', north: 'glowFull',
+      words: 'wish', cake: 'clink', boats: 'oar', cai: 'steps', qian: 'steps', mo: 'steps', feng: 'steps', luo: 'steps', pot: 'bubble', paper: 'sheet', sleeve: 'sheet', write: 'order', seven: 'glowFull', gift: 'reward',
+    };
+    let scene = '';
+    bus.on('scene:start', (e) => { scene = /^(sea|light)\d/.test(e.id) ? e.id : ''; });
     bus.on('scene:start', (e) => { if (e.id !== 'ride') A.tune(e.id === 'prologue' ? 'away' : 'home'); });
-    bus.on('scene:end', () => setTimeout(() => { if (!G.Scenes.on() && !G.Tale.night) A.tune(''); }, 150));      // 接着还有一幕、或者他正等着汤，曲子就不停
+    bus.on('scene:end', () => setTimeout(() => { if (!G.Scenes.on() && !G.Tale.night) A.tune(G.Sea.trip ? 'sea' : ''); }, 150));      // 接着还有一幕、或者他正等着汤，曲子就不停
     bus.on('scene:line', (e) => { if (PITCH[e.who]) play('say', 1, PITCH[e.who]); });
-    bus.on('scene:cue', (e) => play(CUE[e.name] || e.name, 0.8));
+    bus.on('scene:cue', (e) => play((scene && (SEA[scene + ' ' + e.name] || SEA[e.name])) || CUE[e.name] || e.name, 0.8));
     G.bus.on('side:met', () => play('wish'));
     G.bus.on('side:step', (e) => { if (e.gift || e.site || e.done) play(e.done ? 'fanfare' : 'reward', 0.8); });
     bus.on('side:box', () => play('crate'));
@@ -431,6 +503,24 @@
     bus.on('tale:lamp', (e) => play('lit', at(e.x, e.y)));
     bus.on('tale:chat', () => play('say', 1, 370));
     for (const evt of ['home:enter', 'home:leave']) bus.on(evt, () => play('door'));
+    // 出海
+    const VOICE = { zheng: 480, luo: 560, qian: 330, mo: 290, cai: 205, feng: 188 };
+    bus.on('sea:go', () => { play('cast'); A.tune('sea'); if (!surf) { surf = { row: 0 }; sail(); } });
+    bus.on('sea:home', (e) => play(e.coins || e.fish ? 'ashore' : 'oar'));
+    bus.on('sea:bump', () => play('reef'));
+    bus.on('sea:dash', () => play('dash', 0.8));
+    bus.on('sea:catch', (e) => play(e.big ? 'big' : 'net', 1, e.n));
+    bus.on('sea:lost', () => play('snap'));
+    bus.on('sea:crate', () => play('crate'));
+    bus.on('sea:note', () => play('found'));
+    bus.on('sea:sell', () => { play('coin'); setTimeout(() => play('good', 0.8), 160); });
+    bus.on('sea:dolphin', () => play('dolphin'));
+    bus.on('sea:mist', () => play('misty'));
+    bus.on('sea:clear', () => play('clearing'));
+    bus.on('sea:sight', () => play('wish'));
+    bus.on('sea:say', (e) => play('say', 1, VOICE[e.id]));
+    bus.on('sea:fed', (e) => { play('coin'); if (!e.story) setTimeout(() => play(e.done ? 'reward' : 'good'), 200); });
+    bus.on('sea:route', () => play('reward'));
     bus.on('toast', (e) => { if (e && e.kind === 'warn') play('warn', 0.8); });
   };
 })(globalThis.G = globalThis.G || {});

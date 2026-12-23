@@ -46,8 +46,8 @@
     tags2: ['mart'], tags4: ['home'], camel1: ['road'], camel3: ['desert'], camel4: ['known'], camel5: ['been'], camel6: ['late'],
     bench1: ['inn', 'memo', 'again'], bench2: ['inn', 'home'], bench3: ['kept', 'home'], jar2: ['peak', 'tags'], jar3: ['tags', 'mart'], table: ['home', 'shu'],
   };
-  /** 放这一段时的光景：只记它用得到、而且是真的那几样。 */
-  L.facts = (s, id) => { const f = {}; for (const k of USES[id] || []) if (FACTS[k](s)) f[k] = 1; return f; };
+  /** 放这一段时的光景：只记它用得到、而且是真的那几样；是哪一样东西的，记它的名字。 */
+  L.facts = (s, id) => { const f = {}; for (const k of USES[id] || []) { const v = FACTS[k](s); if (v) f[k] = v === true ? 1 : v; } return f; };
 
   // ---------- 一段一段 ----------
   // 一句是 { pic 画哪一幅, who 谁说的（空的是旁白）, text }。
@@ -428,6 +428,11 @@
     shu: ['他睡着了，怀里还抱着书。'],
     wait: ['他坐在那儿，小声背着什么。'],
   };
+  /** 别的文件接着往里写（sealore.js）：{ scenes 一段一段, hints 在等什么, waits 还不能动工时怎么说, facts 光景, uses 哪一段用得到哪几样光景 }。 */
+  L.add = (o) => { Object.assign(SCENES, o.scenes); Object.assign(HINTS, o.hints); Object.assign(WAITS, o.waits); Object.assign(FACTS, o.facts); Object.assign(USES, o.uses); };
+  /** 写剧本的几样零件，用法见 SCENES 前头。 */
+  L.kit = { on, ask, if0, if1, show };
+
   /** 大集一级一级盖起来，拿着牌子的人又回来了几位。 */
   L.STALLS = {
     2: '拾壹号回来了，捞金鱼的。他记得你小时候捞破过九张网',
