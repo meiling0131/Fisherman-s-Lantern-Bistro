@@ -1186,6 +1186,26 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 .talk .got u { text-decoration: none; white-space: nowrap; }
 .talk.gift em { flex-basis: 100%; font: normal 16px/1.35 var(--font-display); color: #a2382a; }
 .ev.day { background: #7a4a78; }
+/* 点开看的说明、委托的条子 */
+.day-top { display: flex; gap: 12px; align-items: flex-end; }
+.day-top .bust { flex: none; width: 72px; height: 81px; image-rendering: crisp-edges; image-rendering: pixelated; border-bottom: 3px solid var(--wood-dark); }
+.day-top > div { flex: 1; min-width: 0; padding-bottom: 4px; }
+.day-top b { font: normal 18px/1.2 var(--font-display); }
+.day-top p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; }
+.day-bar { display: grid; grid-template-columns: 4em 1fr 2.4em; gap: 8px; align-items: center; margin-top: 10px; font: normal 16px/1 var(--font-display); }
+.day-bar .bar { height: 12px; }
+.day-bar b { text-align: right; font-weight: normal; }
+.day-bar.foe .bar i { background: var(--lantern); }
+.day-bar.solo b { display: none; }
+.day-bar.solo { grid-template-columns: 3em 1fr; }
+.day-gifts { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.day-gifts span { display: inline-flex; align-items: center; gap: 4px; font: normal 15px/1.2 var(--font-display); }
+.day-card .btns { margin-top: 14px; }
+.day-jobs { display: grid; gap: 12px; }
+.day-job { padding: 10px 12px 12px; border: 2px solid var(--wood); border-radius: 9px; background: #fff3d6; }
+.day-job .bust { width: 56px; height: 63px; }
+.day-job .day-top { margin-bottom: 8px; }
+.day-job .act { width: 100%; min-height: 44px; margin-top: 10px; }
 .ev.day.hot { background: #a8432f; }
 @media (min-width: 700px) and (min-height: 700px) {
   .talk-box { --face: 112px; bottom: calc(92px + var(--safe-b)); width: min(calc(100% - 60px), 780px); min-height: 136px; padding: 24px 30px 24px calc(var(--face) + 34px); font-size: 21px; }
