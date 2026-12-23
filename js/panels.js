@@ -710,7 +710,7 @@
   /** 哪些菜算主题菜：会做的标价钱，不会的灰着。 */
   const themeDishes = (s, theme) => `<div class="grid">${G.Feast.dishes(theme).filter((id) => !inTime(id) || G.Year.timely(s, id)).map((id) => {
     const seen = learnt(s, id), can = G.Cooking.unlocked(s, id);
-    const cost = G.menuPrice(s, id) * (G.Feast.hot(s, id) ? 1 : G.Feast.TIMES);
+    const cost = G.menuPrice(s, id, true) * (G.Feast.hot(s, id) ? 1 : G.Feast.TIMES);
     return `<div class="cell${can ? '' : ' dim'}">${ico(seen ? id : 'ask', 'l')}<span>${seen ? esc(itemName(id)) : '？？？'}</span>${can ? price(cost) : '<small>还不会</small>'}</div>`;
   }).join('')}</div>`;
   /** 三块匾各要卖几份，得了的亮着。 */

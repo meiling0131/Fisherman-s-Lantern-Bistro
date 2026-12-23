@@ -107,3 +107,14 @@ test('吃腻了的，点的人也少些', () => {
   s.daily.sold[A] = 30;
   assert.ok(count() < before * 0.8, `${before} 回里点它，吃腻了还有 ${count()} 回`);
 });
+test('不算吃腻的价也问得到：明天的鱼宴、别处的客人，跟今天卖了几份没关系', () => {
+  const s = start();
+  for (const id of G.DISH_ORDER) {
+    delete s.daily.sold[id];
+    const full = G.menuPrice(s, id);
+    assert.equal(G.menuPrice(s, id, true), full);
+    s.daily.sold[id] = 30;
+    assert.equal(G.menuPrice(s, id, true), full, id);
+    assert.ok(G.menuPrice(s, id) < full, id);
+  }
+});
