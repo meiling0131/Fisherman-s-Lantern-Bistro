@@ -7,10 +7,10 @@
 
   const busy = (s) => s.stove.slots.reduce((n, x) => n + (x ? 1 : 0), 0);
 
-  /** 会不会做这道菜：灶台等级够；隐藏菜、节日菜、邻镇的菜还得学会；时令菜、节日菜过了时候就不做。 */
+  /** 会不会做这道菜：灶台等级够；隐藏菜、节日菜、邻镇的菜还得学会；时令菜、节日菜、节气菜过了时候就不做。 */
   C.unlocked = (s, id) => {
     const r = G.RECIPES[id];
-    return !r.odd && r.tier <= G.stoveDef(s).tier && (!(r.hidden || r.fest || r.town) || !!s.known[id]) && (!(r.season || r.fest) || G.Year.timely(s, id));
+    return !r.odd && r.tier <= G.stoveDef(s).tier && (!(r.hidden || r.fest || r.town) || !!s.known[id]) && (!(r.season || r.fest || r.term) || G.Year.timely(s, id));
   };
 
   /** 排队加上正在做的份数。 */
@@ -71,6 +71,7 @@
     if (grade) G.Glow.add(s, grade === 2 ? 4 : 2);
     const out = { n: k, extra, grade, craft: G.Craft.practice(s, id, grade) };
     G.bus.emit('wok:done', Object.assign({ id }, out));
+    G.Terms.cooked(s, id);
     return out;
   };
 
@@ -119,6 +120,7 @@
         s.stats.cookedTotal += n;
         addTo(s.stats.cooked, cur.id, n);
         G.bus.emit('dish:cooked', { id: cur.id, n });
+        G.Terms.cooked(s, cur.id);
       }
     }
     load(s);

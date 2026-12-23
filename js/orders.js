@@ -126,6 +126,7 @@
         const recipe = G.RECIPES[id];
         return Math.sqrt(G.basePrice(s, id)) * (G.serves(id) > 1 ? PLAIN : 1) * (s.daily.special === id ? 2 : 1)
           * (G.Feast.hot(s, id) || G.Year.liked(s, id) ? G.Feast.LIKE : 1) * (c.guest && c.guest.likes(recipe) ? LIKE : 1)
+          * G.Terms.pull(s, id)                                                            // 节气当天，抢着点那一道
           * (c.town ? 1 + G.Flavor.stars(s, c.town, id) : 1);                          // 外地客人：越合口味越想点
       }),
       hint: '',

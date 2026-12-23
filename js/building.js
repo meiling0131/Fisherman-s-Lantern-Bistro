@@ -127,24 +127,26 @@
 
   // ---------- 货郎 ----------
 
-  const LIMITED = { wood: true, stone: true };
+  const LIMITED = { wood: true, stone: true };           // 不进厨房的，另外记在 s.wood、s.stone 里
 
   /** 木头、石头今天一共卖多少：老主顾多卖一倍。 */
   B.shopLimit = (s) => G.shopLimit(s.buildings.restaurant) * (G.has(s, 'bargain') ? 2 : 1);
   const ALWAYS = { veg: 1, rice: 1, spice: 1, wood: 1, stone: 1 };
   const TREAT = { flour: 1, sugar: 1 };                  // 只在做节日菜的那几天有
   const SAUCE = { soy: 1, vinegar: 1, sugar: 1 };        // 去过邻镇以后，改良菜要用
-  /** 货郎今天摆出来的：平日那几样，当季的时令料，节日菜要用的面粉和糖，改良菜用的调料，和邻镇搭上了线的料。 */
+  /** 货郎今天摆出来的：最前头是节气菜的料，再是平日那几样，当季的时令料，节日菜要用的面粉和糖，改良菜用的调料，和邻镇搭上了线的料。 */
   B.shopList = (s) => {
     const treats = {};
     for (const id of G.RECIPE_ORDER) { const r = G.RECIPES[id]; if (r.fest && G.Year.near(s, r.fest)) Object.assign(treats, r.needs); }
-    return G.SHOP_ORDER.filter((it) => ALWAYS[it] || it === G.Forage.item(s) || (TREAT[it] && treats[it]) || (SAUCE[it] && G.Flavor.open(s)) || G.Town.traded(s, it));
+    const term = G.Terms.goods(s);
+    return term.concat(G.SHOP_ORDER.filter((it) => !term.includes(it) && (ALWAYS[it] || it === G.Forage.item(s) || (TREAT[it] && treats[it]) || (SAUCE[it] && G.Flavor.open(s)) || G.Town.traded(s, it))));
   };
-  /** 今天还能买多少；配菜不限量；不卖的东西是 0。 */
+  /** 今天还能买多少；节气的料、木头、石头限量，别的配菜不限；不卖的东西是 0。 */
   B.shopLeft = (s, item) => {
     if (!B.shopList(s).includes(item)) return 0;
-    if (!LIMITED[item]) return Infinity;
-    return Math.max(0, B.shopLimit(s) - (s.shop[item] || 0));
+    const term = G.ITEMS[item] && G.ITEMS[item].term;
+    if (!LIMITED[item] && !term) return Infinity;
+    return Math.max(0, (term ? G.Terms.limit(s, item) : B.shopLimit(s)) - (s.shop[item] || 0));
   };
   /** 货郎今天的价钱：老主顾半价。 */
   B.price = (s, item) => (G.has(s, 'bargain') ? Math.ceil(G.SHOP[item] / 2) : G.SHOP[item]);
@@ -157,8 +159,8 @@
     if (k <= 0) return 0;
     const cost = k * B.price(s, item);
     s.coins -= cost;
-    if (LIMITED[item]) { s[item] += k; s.shop[item] = (s.shop[item] || 0) + k; }
-    else s.inv[item] = (s.inv[item] || 0) + k;
+    if (LIMITED[item]) s[item] += k; else s.inv[item] = (s.inv[item] || 0) + k;
+    if (LIMITED[item] || G.ITEMS[item].term) s.shop[item] = (s.shop[item] || 0) + k;
     G.bus.emit('shop:buy', { item, n: k, cost });
     return k;
   };

@@ -178,7 +178,7 @@
       if (!G.ITEMS[it]) continue;                                      // 木头、石头不送
       const lack = goal - have(s, it);
       if (lack < goal * 0.25 || !menu.some((id) => G.RECIPES[id].needs[it])) continue;
-      const k = Math.min(n, lack, Math.floor(s.coins / G.Building.price(s, it)));
+      const k = Math.min(n, lack, G.Building.shopMax(s, it));            // 限量的卖光了就跳过，看下一样
       if (k > 0) return { [it]: k };
     }
     return null;

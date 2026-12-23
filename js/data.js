@@ -46,6 +46,22 @@
     soy: { name: '酱油', kind: 'side' },
     vinegar: { name: '陈醋', kind: 'side' },
     pepper: { name: '胡椒', kind: 'side' },          // 只有海上的大商船才有
+    // 节气的料：货郎只在那三天卖，见 terms.js
+    persimmon: { name: '柿子', kind: 'side', term: true },
+    radish: { name: '萝卜', kind: 'side', term: true },
+    tofu: { name: '豆腐', kind: 'side', term: true },
+    mushroom: { name: '香菇', kind: 'side', term: true },
+    lamb: { name: '羊肉', kind: 'side', term: true },
+    bean: { name: '豆子', kind: 'side', term: true },
+    pear: { name: '梨', kind: 'side', term: true },
+    cress: { name: '荠菜', kind: 'side', term: true },
+    toon: { name: '香椿', kind: 'side', term: true },
+    egg: { name: '鸡蛋', kind: 'side', term: true },
+    plum: { name: '青梅', kind: 'side', term: true },
+    melon: { name: '西瓜', kind: 'side', term: true },
+    duck: { name: '鸭子', kind: 'side', term: true },
+    wine: { name: '米酒', kind: 'side', term: true },
+    taro: { name: '芋头', kind: 'side', term: true },
   };
 
   // ---- 五种味道：各地人的口味、改良菜都按这五样算，一样 0–3 ----
@@ -141,10 +157,10 @@
     lobster_congee: { name: '龙虾粥', tier: 5, needs: { lobster: 1, rice: 2 }, time: 16, price: 250, style: 'stew', hidden: true },
 
     osmanthus_cake: { name: '桂花糕', tier: 1, needs: { osmanthus: 1, rice: 1 }, time: 8, price: 34, style: 'stew', season: 'autumn' },
-    osmanthus_crab: { name: '桂花蒸蟹', tier: 2, needs: { crab: 1, osmanthus: 1 }, time: 9, price: 52, style: 'toss', season: 'autumn' },
+    osmanthus_crab: { name: '桂花蒸蟹', tier: 2, needs: { crab: 1, osmanthus: 1 }, time: 9, price: 52, style: 'toss', season: 'autumn', term: 1 },
     bamboo_carp: { name: '冬笋鱼片', tier: 2, needs: { carp: 1, bamboo: 1 }, time: 10, price: 56, style: 'heat', season: 'winter' },
     winter_pot: { name: '暖锅', tier: 2, needs: { shrimp: 2, bamboo: 1, spice: 1 }, time: 12, price: 66, style: 'stew', season: 'winter' },
-    qingtuan: { name: '青团', tier: 1, needs: { mugwort: 1, rice: 1 }, time: 8, price: 36, style: 'stew', season: 'spring' },
+    qingtuan: { name: '青团', tier: 1, needs: { mugwort: 1, rice: 1 }, time: 8, price: 36, style: 'stew', season: 'spring', term: 13 },
     mugwort_clam: { name: '艾香煎蛤', tier: 2, needs: { clam: 2, mugwort: 1 }, time: 9, price: 52, style: 'heat', season: 'spring' },
     leaf_carp: { name: '荷叶蒸鲤', tier: 2, needs: { carp: 1, leaf: 1 }, time: 11, price: 58, style: 'stew', season: 'summer' },
     leaf_rice: { name: '荷香虾仁饭', tier: 2, needs: { shrimp: 2, leaf: 1, rice: 1 }, time: 10, price: 56, style: 'toss', season: 'summer' },
@@ -155,6 +171,30 @@
     zongzi: { name: '端午粽子', tier: 1, needs: { rice: 2, leaf: 1 }, time: 10, price: 46, style: 'stew', fest: 'dragon' },
     qiaoguo: { name: '七夕巧果', tier: 1, needs: { flour: 1, sugar: 1 }, time: 7, price: 36, style: 'heat', fest: 'seven' },
     mooncake: { name: '中秋月饼', tier: 2, needs: { flour: 1, sugar: 1, osmanthus: 1 }, time: 10, price: 60, style: 'heat', fest: 'moon' },
+
+    // 节气菜：一个节气一道，term 是第几个节气；前一天到后一天做得了，见 terms.js。寒露的桂花蒸蟹、清明的青团在上面
+    persimmon_cake: { name: '柿子饼', tier: 1, needs: { persimmon: 1, flour: 1 }, time: 7, price: 32, style: 'heat', term: 2 },
+    radish_crucian: { name: '萝卜鲫鱼汤', tier: 1, needs: { crucian: 1, radish: 1 }, time: 9, price: 34, style: 'stew', term: 3 },
+    tofu_pot: { name: '白菜豆腐锅', tier: 1, needs: { tofu: 1, veg: 1 }, time: 9, price: 30, style: 'stew', term: 4 },
+    mushroom_rice: { name: '香菇鱼片饭', tier: 1, needs: { mushroom: 1, rice: 1, crucian: 1 }, time: 9, price: 44, style: 'toss', term: 5 },
+    lamb_soup: { name: '羊肉汤', tier: 1, needs: { lamb: 1, radish: 1 }, time: 10, price: 58, style: 'stew', term: 6 },
+    laba_congee: { name: '腊八粥', tier: 1, needs: { rice: 1, bean: 1 }, time: 10, price: 13, style: 'stew', term: 7, serves: 3 },
+    babao_rice: { name: '八宝饭', tier: 1, needs: { rice: 1, bean: 1, sugar: 1 }, time: 9, price: 38, style: 'stew', term: 8 },
+    spring_pancake: { name: '春饼', tier: 1, needs: { flour: 1, veg: 1 }, time: 7, price: 30, style: 'heat', term: 9 },
+    wonton: { name: '荠菜馄饨', tier: 1, needs: { cress: 1, flour: 1 }, time: 8, price: 34, style: 'stew', term: 10 },
+    pear_soup: { name: '冰糖炖梨', tier: 1, needs: { pear: 1, sugar: 1 }, time: 9, price: 34, style: 'stew', term: 11 },
+    spring_soup: { name: '春菜鱼片汤', tier: 1, needs: { carp: 1, cress: 1 }, time: 9, price: 46, style: 'stew', term: 12 },
+    toon_egg: { name: '香椿炒蛋', tier: 1, needs: { toon: 1, egg: 1 }, time: 6, price: 38, style: 'toss', term: 14 },
+    tea_egg: { name: '五香蛋', tier: 1, needs: { egg: 2, spice: 1 }, time: 9, price: 40, style: 'stew', term: 15 },
+    bitter_greens: { name: '凉拌苦菜', tier: 1, needs: { cress: 1, vinegar: 1 }, time: 5, price: 32, style: 'toss', term: 16 },
+    plum_fish: { name: '青梅蒸鱼', tier: 1, needs: { carp: 1, plum: 1 }, time: 9, price: 48, style: 'heat', term: 17 },
+    cold_noodle: { name: '过水凉面', tier: 1, needs: { flour: 1, veg: 1, vinegar: 1 }, time: 7, price: 40, style: 'toss', term: 18 },
+    bean_soup: { name: '绿豆汤', tier: 1, needs: { bean: 1, sugar: 1 }, time: 10, price: 13, style: 'stew', term: 19, serves: 3 },
+    plum_soup: { name: '酸梅汤', tier: 1, needs: { plum: 1, sugar: 1 }, time: 10, price: 14, style: 'stew', term: 20, serves: 3 },
+    melon_ice: { name: '西瓜酪', tier: 1, needs: { melon: 1, sugar: 1 }, time: 6, price: 38, style: 'toss', term: 21 },
+    duck_soup: { name: '萝卜老鸭汤', tier: 1, needs: { duck: 1, radish: 1 }, time: 11, price: 56, style: 'stew', term: 22 },
+    wine_dumpling: { name: '酒酿圆子', tier: 1, needs: { wine: 1, rice: 1 }, time: 8, price: 36, style: 'stew', term: 23 },
+    osmanthus_taro: { name: '桂花芋头', tier: 1, needs: { taro: 1, osmanthus: 1 }, time: 8, price: 40, style: 'heat', term: 24 },
 
     cumin_loach: { name: '孜然烤鳅', tier: 3, needs: { loach: 1, cumin: 1 }, time: 10, price: 120, style: 'heat', town: 'sand' },
     butter_char: { name: '酥油煎雪鳟', tier: 4, needs: { char: 1, butter: 1 }, time: 12, price: 180, style: 'heat', town: 'snow' },
@@ -174,12 +214,13 @@
   };
   G.DISH_ORDER = Object.keys(G.RECIPES);                               // 出餐台上可能有的菜
   G.RECIPE_ORDER = G.DISH_ORDER.filter((id) => !G.RECIPES[id].odd);    // 做得出来的菜
-  G.SEASONAL = [1, 1, 1, 1.5, 1.9, 2.4];      // 时令菜、节日菜卖几倍价，下标是灶台等级
+  G.SEASONAL = [1, 1, 1, 1.5, 1.9, 2.4];      // 时令菜、节日菜、节气菜卖几倍价，下标是灶台等级
   /** 一份料出几份菜。 */
   G.serves = (id) => G.RECIPES[id].serves || 1;
 
   // ---- 货郎 ----
-  G.SHOP = { veg: 5, rice: 6, spice: 8, osmanthus: 10, bamboo: 10, mugwort: 10, leaf: 10, flour: 7, sugar: 7, cumin: 18, chili: 15, butter: 21, berry: 15, soy: 8, vinegar: 8, pepper: 24, wood: 4, stone: 6 };      // 邻镇的料比当地贵一半；胡椒货郎没有，写个价是给大集估货用的
+  G.SHOP = { veg: 5, rice: 6, spice: 8, osmanthus: 10, bamboo: 10, mugwort: 10, leaf: 10, flour: 7, sugar: 7, cumin: 18, chili: 15, butter: 21, berry: 15, soy: 8, vinegar: 8, pepper: 24,
+    persimmon: 8, radish: 6, tofu: 7, mushroom: 9, lamb: 16, bean: 6, pear: 8, cress: 7, toon: 10, egg: 6, plum: 8, melon: 10, duck: 16, wine: 10, taro: 8, wood: 4, stone: 6 };      // 邻镇的料比当地贵一半；胡椒货郎没有，写个价是给大集估货用的
   G.SHOP_ORDER = Object.keys(G.SHOP);          // 今天摆出来的是其中几样，见 G.Building.shopList
   G.shopLimit = (restaurantLevel) => 40 + 20 * (restaurantLevel - 1);   // 木头、石头每天各限量
 

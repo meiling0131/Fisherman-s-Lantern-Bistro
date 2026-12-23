@@ -9,6 +9,8 @@
 
   L.ids = G.RECIPE_ORDER.filter((id) => G.RECIPES[id].hidden);
   L.open = (s) => s.day >= L.FROM_DAY;
+  /** 手上能拿来试的：节气的料不算，没有哪道隐藏菜用得上，摆出来白白多出许多配不成的。 */
+  L.items = (s) => Object.keys(G.ITEMS).filter((it) => s.inv[it] > 0 && !G.ITEMS[it].term);
   /** 还有几道没试出来。 */
   L.left = (s) => L.ids.filter((id) => !s.known[id]).length;
 
@@ -47,7 +49,7 @@
     const r = G.RECIPES[id];
     const fresh = !!(r.hidden || r.fest || r.town) && !s.known[id];
     if (fresh) { s.known[id] = 1; G.bus.emit('recipe:found', { id }); }
-    const later = r.tier > G.stoveDef(s).tier ? `，灶台 ${r.tier} 级就能做` : (r.season || r.fest) && !G.Year.timely(s, id) ? '，到了时候就能做' : '';
+    const later = r.tier > G.stoveDef(s).tier ? `，灶台 ${r.tier} 级就能做` : (r.season || r.fest || r.term) && !G.Year.timely(s, id) ? '，到了时候就能做' : '';
     return { ok: true, id, fresh, hint: '', text: fresh ? `学会了「${r.name}」${later}` : `这不就是${r.name}嘛${later}` };
   };
 })(globalThis.G = globalThis.G || {});

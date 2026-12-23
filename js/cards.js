@@ -38,6 +38,7 @@
     s.lots += n;
     G.bus.emit('lots:got', { n, total: s.lots, why: why || '' });
   };
+  C.earn = C.add;
   /** 这支签眼下管不管用。 */
   C.has = (s, id) => G.card(s) === id;
 

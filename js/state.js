@@ -128,12 +128,13 @@
   G.fishCap = (s) => G.BUILDINGS.storage.cap[s.buildings.storage] + (G.has(s, 'basket') ? 10 : 0);
   G.tableCount = (s) => G.BUILDINGS.restaurant.tables[s.buildings.restaurant];
   G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant] + (G.has(s, 'menu') ? 0.08 : 0);
-  /** 菜谱上的价钱；时令菜、节日菜跟着灶台长。 */
-  G.basePrice = (s, id) => { const r = G.RECIPES[id]; return r.price * (r.season || r.fest ? G.SEASONAL[s.buildings.stove] : 1); };
+  /** 菜谱上的价钱；时令菜、节日菜、节气菜跟着灶台长。 */
+  G.basePrice = (s, id) => { const r = G.RECIPES[id]; return r.price * (r.season || r.fest || r.term ? G.SEASONAL[s.buildings.stove] : 1); };
   G.menuPrice = (s, id) => {
     const r = G.RECIPES[id], card = G.card(s);
     const bonus = card === 'simple' && r.tier === 1 ? 0.25 : card === 'fine' && r.tier >= 3 ? 0.2 : 0;
-    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id) + G.Year.markup(s, id) + G.Fest.markup(s);
+    const more = G.priceBonus(s) + bonus + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id)
+      + Math.max(G.Year.markup(s, id) + G.Fest.markup(s), G.Terms.markup(s, id));      // 当季、许的愿和节气，取大的那边，不叠上去
     return Math.round(G.basePrice(s, id) * (1 + more) * (G.Feast.hot(s, id) ? G.Feast.TIMES : 1));
   };
   G.fame = (s) => G.BUILDINGS.restaurant.fame[s.buildings.restaurant];
@@ -224,6 +225,7 @@
     data.perk = '';
     rename(data);
     G.Flavor.clean(data);
+    G.Terms.clean(data);
     return data;
   };
   /** 熟客「渔夫阿舟」后来改叫老周，交情照旧；叫阿舟的居民也换个名字，免得和出门赶考的那位弄混。 */
