@@ -577,7 +577,26 @@
       if (c2 > 0) { const c = slip(7, 6, since(v, 'write') > 0.8 ? mine : 0); shade(g, W, H, c2); card(g, c, W, paperAt(gy, c), c2); }
     },
   };
-  G.Scenery.add(PICS, {});
+  /** 一篮鸡蛋，插着一面小黑旗：海上飞倒贴的那篮。 */
+  const eggs = () => part('sea:eggs', () => {
+    const b = Px.brush(30, 34);
+    b.r(22, 0, 1, 24, WOODD).r(9, 1, 13, 9, '#262133').r(8, 3, 1, 5, '#262133').r(11, 5, 8, 1, '#f4eee0').r(12, 4, 1, 3, '#f4eee0').r(15, 4, 1, 3, '#f4eee0').p(18, 4, '#f4eee0').p(18, 6, '#f4eee0');      // 鱼骨头旗
+    for (const [x, y, c] of [[9, 17, '#f0c08e'], [16, 16, '#ffeed2'], [5, 20, '#ffeed2'], [20, 19, '#e8b080'], [13, 20, '#fff6e4']]) b.ell(x, y, 4, 4.6, '#a8744c').ell(x, y, 3, 3.6, c).p(x - 1, y - 2, '#ffffff');
+    b.r(2, 22, 23, 11, '#d9b36a').r(3, 32, 21, 1, '#a8813f').r(2, 22, 23, 2, '#c9a050').r(2, 22, 23, 1, '#f0d088');
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 23; x++) if ((x + (y >> 1) * 2) % 4 < 2) b.p(2 + x, 24 + y, y % 2 ? '#b8904a' : '#f0d088');
+    return out(b);
+  });
+  G.Scenery.add(PICS, {
+    /** 中秋回家路上：插黑旗的船泊在水边，非要给他引路，还倒贴一篮鸡蛋。 */
+    sea(g, x, y, t) {
+      const c = mini(4), bx = x - 28, by = y - 9 + rock(t, 2);
+      g.fillStyle = 'rgba(8,12,40,0.45)'; g.fillRect(bx - 15, y - 9, 30, 2);
+      g.drawImage(c, bx - (c.width >> 1), by - c.height + 3);
+      g.fillStyle = 'rgba(255,190,100,0.4)'; for (let i = 0; i < 2; i++) g.fillRect(Math.round(bx + c.lx - 2 + Math.sin(t * 2 + i * 2) * 2), y - 6 + i * 2, 4, 1);
+      stand(g, eggs(), x + 30, y + 2);
+      return [pole(g, Math.round(x) + 9, y, 48), { x: bx + c.lx, y: by - c.ly, r: 30, a: 0.3 }, { x: x + 30, y: y - 12, r: 26, a: 0.2 }];
+    },
+  });
 
   // ---------- 图鉴 ----------
   /** [[说明, 画布]…]：每幅画挑几个时候，横的一张、竖的一张。 */
