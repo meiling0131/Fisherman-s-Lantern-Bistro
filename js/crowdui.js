@@ -47,7 +47,10 @@
     let note = '', main;
     if (G.Tale.night) main = '';
     else if (s.open) { main = btn('toggle', '收牌', 'alt'); note = '收了牌，客人先不进门。这一市里想开随时再开。'; }
-    else if (H.canOpen(s)) main = btn('toggle', H.trial(s) ? '试菜' : '开门', 'go');
+    else if (plan.kind === 'wait' && !no && H.canOpen(s)) {
+      main = btn('toggle', '先开一会儿', 'alt') + btn('rest', restLabel(plan), 'go');
+      note = '他今晚就到。想先开一会儿也行，收了牌，船就来。';
+    } else if (H.canOpen(s)) main = btn('toggle', H.trial(s) ? '试菜' : '开门', 'go');
     else if (!no) main = btn('rest', restLabel(plan), 'go');
     else if (plan.to < s.clock && !G.Town.at) main = btn('home', '回屋睡觉', 'go');
     else { main = btn('rest', restLabel(plan), 'go', true); note = no + '。'; }

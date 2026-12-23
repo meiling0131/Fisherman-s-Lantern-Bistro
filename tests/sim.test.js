@@ -1225,6 +1225,17 @@ test('关门的钟点点不亮渔火：说一声几点开门，灯油一点不�
   assert.equal(s.open, true);
 });
 
+test('他回来那天下午点渔火：晚市不开，不许说「等 17 点开门」', () => {
+  const s = start();
+  Object.assign(s, { day: 24, clock: 15, glow: 100, inv: { crucian: 9 } });
+  s.tale.from = 1;
+  const log = record('toast');
+  assert.equal(G.Sim.light(), false);
+  assert.match(log[0].p.text, /今晚不开门/);
+  assert.doesNotMatch(log[0].p.text, /17 点/);
+  assert.equal(s.glow, 100);
+});
+
 test('点亮渔火：没攒满点不亮；菜少先提醒一次；没开门会顺便开门', () => {
   const s = start();
   assert.equal(G.Sim.light(), false);

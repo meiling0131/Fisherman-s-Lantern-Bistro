@@ -1162,6 +1162,8 @@ img.px { image-rendering: pixelated; height: 24px; width: auto; -webkit-user-dra
 .door-sheet .kv span { display: inline-flex; align-items: center; gap: 6px; }
 .door-sheet .kv.few b { color: var(--lantern); }
 .door-sheet .grid .cell .price { font-size: 13px; }
+.door-sheet .btns { flex-wrap: wrap; }
+.door-sheet .btns .act { min-width: max-content; }      /* 窄屏三个按钮挤不下，就换一行 */
 @media (orientation: landscape) and (min-width: 700px) {      /* 横着放得下两栏：左边今天，右边爱点的菜和明天 */
   .sheet.dialog.door-sheet { width: min(calc(100% - 32px), 700px); }
   .door-sheet .duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; }

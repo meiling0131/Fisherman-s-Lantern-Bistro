@@ -98,5 +98,30 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, says }) => {
     await settle(p);
   }
 
-  return { '门口的牌子': board, '歇到开门': nap };
+  /** 他回来那晚：晚市不自己开。牌子上两样都给，先开一会儿，或者去渡口等他；等着等着船就到了。 */
+  async function wait({ p }) {
+    await at(p, 24, 17.6, 's.tale.from = 1; G.Restaurant.arrivalRate = () => 0; G.Tale.visitor = G.Side.visitor = () => null;');      // 没有客人进来，收了牌就能走
+    await p.waitForFunction(() => document.querySelector('.btn.open span').textContent === '今晚不开');
+    assert.equal(await p.evaluate(() => G.state.open), false, '不自己开门');
+    await sign(p);
+    for (const [width, height] of [[WIDE, TALL], [1180, 710], [844, 390], [320, 640]]) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(120);
+      assert.deepEqual(await fits(p), [], `${width}×${height}`);
+    }
+    await p.setViewportSize({ width: WIDE, height: TALL });
+    assert.deepEqual(await p.locator('.door-sheet .btns .act').allTextContents(), ['看菜单', '先开一会儿', '去渡口等他']);
+    await p.tap('.door-sheet [data-a=toggle]');
+    assert.equal(await p.evaluate(() => G.state.open), true);
+    await sign(p);
+    await p.tap('.door-sheet [data-a=toggle]');                               // 收牌
+    assert.equal(await p.evaluate(() => G.state.open), false);
+    await sign(p);
+    await p.tap('.door-sheet [data-a=rest]');
+    await p.waitForSelector('.nap');
+    await p.waitForFunction(() => !G.Sim.resting && G.Tale.night, null, { timeout: 9000 });
+    await says(p, '他到渡口了');
+  }
+
+  return { '门口的牌子': board, '歇到开门': nap, '他回来那晚的牌子': wait };
 };

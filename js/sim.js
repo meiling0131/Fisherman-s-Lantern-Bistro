@@ -375,7 +375,11 @@
   S.light = () => {
     const s = G.state;
     if (S.dayOver || S.paused || G.Home.inside || G.Town.at || G.Fight.cur || s.glow < 100 || G.Glow.active() || G.Tale.night) return false;
-    if (!s.open && !G.Hours.canOpen(s)) { toast(`这会儿没客人，等 ${G.Hours.at(G.Hours.next(s).at)}开门再点`); return false; }
+    if (!s.open && !G.Hours.canOpen(s)) {
+      const next = G.Hours.next(s);
+      toast(G.Hours.off(s, next.key) ? '今晚不开门，留着明天点' : `这会儿没客人，等 ${G.Hours.at(next.at)}开门再点`);
+      return false;
+    }
     const n = G.Orders.meals(s);
     if (n < GLOW_STOCK && !warned) {
       warned = true;
