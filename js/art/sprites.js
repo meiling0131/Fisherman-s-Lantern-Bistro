@@ -226,6 +226,10 @@
     233: { skin: 1, hair: 0, style: 'short', shirtColor: '#8b6fc0', pantsColor: '#76599f', cut: 'robe', hat: 'cap', hatColor: '#5a3f7a' },         // 京城来的客商
     77: { skin: 0, hair: 1, style: 'short', shirtColor: '#c9b48a', pantsColor: '#a8926a', cut: 'robe', hat: 'scholar', hatColor: '#4a4258' },      // 落第的书生
     640: { skin: 2, hair: 1, style: 'short', shirtColor: '#d9a45a', pants: 3, hat: 'band', hatColor: '#4f7fb0' },                                  // 送书箱的脚夫
+    524: { skin: 2, hair: 1, style: 'short', shirtColor: '#e08a3a', pantsColor: '#5a4a6a', hat: 'straw' },                                         // 行商小满，月牙镇人
+    879: { skin: 0, hair: 1, style: 'bun', shirtColor: '#9a5a9c', pantsColor: '#f0c4cc', cut: 'dress' },                                            // 食客云姐
+    903: { skin: 1, hair: 4, style: 'short', shirtColor: '#a8b47a', pantsColor: '#7f8a58', cut: 'robe', hat: 'cap', hatColor: '#5f6f48', beard: true },      // 老何，编竹器的
+    904: { skin: 1, hair: 1, style: 'short', shirtColor: '#6f8fc0', pantsColor: '#46587a', hat: 'fur', hatColor: '#4f6a58' },                       // 阿岭，云顶镇人
   };
   S.OLD_ZHOU = S.CAST[131];
   S.MERCHANT = { skin: 1, hair: 4, style: 'short', shirt: 3, pants: 1, hat: 'straw' };

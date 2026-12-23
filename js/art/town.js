@@ -619,8 +619,8 @@
     return { c, x: o.x * TILE + Math.round((o.w * TILE - c.width) / 2), y: bottom - c.height + 1, sort: bottom - 1, flat: false, foot: FOOT[o.kind] || 0 };
   };
 
-  /** 画路上那几秒、驿站面板上的小画时接着用（ride.js）。 */
-  A.kit = { sky, dune, peak, puff, smallPine, wagon, adobe, pavilion, camel, palm, cabin, pine, snowman, tent, awning, jar, sled };
+  /** 画路上那几秒、驿站面板上的小画（ride.js）、支线的画（lore.js）时接着用。 */
+  A.kit = { sky, dune, peak, puff, smallPine, wagon, adobe, pavilion, camel, palm, cabin, pine, snowman, tent, awning, jar, sled, oven };
 
   /** 图鉴用。 */
   A.gallery = () => {

@@ -37,13 +37,16 @@
   T.letter = (s, i) => {
     const l = G.Story.LETTERS[i], prev = G.Story.LETTERS[i - 1];
     const echo = l.echo && l.echo[s.tale.said[prev.id] || 0];
+    const lines = l.lines.map((t) => (t === '*' ? echo : t)), note = noteOf(s, i);
+    if (note) lines.splice(note.at, 0, note.text);
     return {
-      i, id: l.id, term: G.Year.TERMS[(l.day - 1) % G.Year.DAYS], where: l.where, replies: l.replies,
-      lines: l.lines.map((t) => (t === '*' ? echo : t)),
+      i, id: l.id, term: G.Year.TERMS[(l.day - 1) % G.Year.DAYS], where: l.where, replies: l.replies, lines,
       gift: l.gift ? G.Evening.gift(s, l.gift) : null,
       said: s.tale.read > i ? l.replies[s.tale.said[l.id]] || '' : '',
     };
   };
+  /** 第 i 封信里，说起支线的那一段，见 side.js；没有返回 null。 */
+  const noteOf = (s, i) => { const l = G.Story.LETTERS[i]; return G.Side.note(s, l.id, l.day + s.tale.from - 1, s.tale.read > i); };
   /** 今早桌上还没读的那封；没有返回 null。 */
   T.mail = (s) => {
     const i = s.tale.read, l = G.Story.LETTERS[i];
@@ -55,7 +58,8 @@
   T.read = (s, pick) => {
     const m = T.mail(s);
     if (!m) return null;
-    const l = G.Story.LETTERS[m.i];
+    const l = G.Story.LETTERS[m.i], note = noteOf(s, m.i);
+    if (note) s.side.told[l.id] = note.key;
     s.tale.read++;
     if (l.replies.length) s.tale.said[l.id] = pick ? 1 : 0;
     const got = l.gift ? G.Evening.accept(s, l.gift) : null;
@@ -69,22 +73,26 @@
   T.visitor = (s) => {
     if (!s.tale.from || s.tale.home || s.clock < NOON || s.clock < retry) return null;
     const n = G.Year.nth(s);
-    return G.Story.VISITORS.find((v) => n >= v.day && !s.tale.met[v.id]) || null;
+    const v = G.Story.VISITORS.find((q) => n >= q.day && !s.tale.met[q.id]);
+    return v ? G.Side.fellow(s, v) : null;
   };
-  const caller = (id) => G.Story.VISITORS.find((v) => v.id === id);
+  const caller = (s, id) => { const v = G.Story.VISITORS.find((q) => q.id === id); return v && G.Side.fellow(s, v); };
+  /** 他坐下时头顶那句。支线的客人也从这儿问。 */
+  T.hello = (s, id) => { const v = caller(s, id); return v ? v.hello : G.Side.hello(id); };
   /** 他吃完了：留下话和东西。话先记着，等玩家手上没事再说。 */
   T.met = (s, id) => {
-    const v = caller(id);
-    if (!v || s.tale.met[id]) return;
+    const v = caller(s, id);
+    if (!v) return G.Side.met(s, id);
+    if (s.tale.met[id]) return;
     s.tale.met[id] = s.day;
     s.tale.news = id;
     G.bus.emit('tale:visit', { id, name: v.name, gift: G.Evening.accept(s, v.gift) });
   };
   /** 捎来的话还没说给玩家听：{ name, seed, lines, gift }；没有返回 null。 */
-  T.news = (s) => { const v = caller(s.tale.news); return v ? { name: v.name, seed: v.seed, lines: v.lines, gift: G.Evening.gift(s, v.gift) } : null; };
+  T.news = (s) => { const v = caller(s, s.tale.news); return v ? { name: v.name, seed: v.seed, lines: v.lines, gift: G.Evening.gift(s, v.gift) } : null; };
   T.heard = (s) => { s.tale.news = ''; };
   /** 他没吃上就走了：过一阵子再来。 */
-  T.missed = (s) => { retry = s.clock + AGAIN; };
+  T.missed = (s, id) => { if (caller(s, id)) retry = s.clock + AGAIN; else G.Side.missed(s); };
 
   // ---------- 心愿 ----------
 

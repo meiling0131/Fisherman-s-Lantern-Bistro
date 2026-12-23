@@ -47,7 +47,7 @@
   Z.stock = (s, id) => Math.floor((isStuff(id) ? s[id] : isDish(id) ? s.dishes[id] : s.inv[id]) || 0);
   function take(s, id, n) {
     if (isStuff(id)) s[id] -= n;
-    else if (isDish(id)) { s.dishes[id] -= n; if (s.fine[id] > s.dishes[id]) s.fine[id] = s.dishes[id]; }
+    else if (isDish(id)) { s.dishes[id] -= n; for (const pile of [s.fine, s.daily.premium]) if (pile[id] > s.dishes[id]) pile[id] = s.dishes[id]; }
     else G.takeItems(s, { [id]: n });
   }
   function give(s, id, n) { if (isStuff(id)) s[id] += n; else G.addItem(s, id, n, true); }
@@ -159,7 +159,7 @@
   Z.fame = (s) => RULES.fame.filter((n) => s.bazaar.sold >= n).length;
   Z.fameNext = (s) => RULES.fame[Z.fame(s)] || 0;
   /** 今天还有几位买主。 */
-  Z.guests = (s) => Math.max(0, RULES.guests + Z.fame(s) + (Z.market(s) ? RULES.extra : 0) - s.daily.bazaar.guests);
+  Z.guests = (s) => Math.max(0, RULES.guests + Z.fame(s) + (Z.market(s) ? RULES.extra : 0) + (G.Side.done(s, 'tags') ? 1 : 0) - s.daily.bazaar.guests);
   Z.put = (s, id) => {
     const t = s.bazaar.tray;
     if (t.length >= RULES.slots || t.includes(id) || Z.stock(s, id) <= 0) return false;

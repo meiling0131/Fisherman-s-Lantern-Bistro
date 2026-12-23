@@ -43,7 +43,7 @@
         { id: 'xue', name: '滑冰的小雪', axis: 'sweet', say: '我喜欢甜的！嘴里甜甜的，就不冷了。', more: ['雪人叫阿胖，是我堆的，不许碰他的帽子。', '从湖这头滑到那头，数到八就到了！'] },
         { id: 'ji', name: '采沙棘的阿棘', axis: 'sour', say: '放一点点酸就好，开胃。多了可不行，牙受不了。', more: ['沙棘带刺，得一小枝一小枝剪。', '鸟起得比我早，好果子都让它们挑走了。'] },
         { id: 'po', name: '守温泉的温婆婆', axis: 'hot', say: '辣的可不行，吃一口嗓子疼半天。', more: ['进去泡泡吧，赶路的人都得泡一泡。', '水是山自己烧热的，不用添柴。'] },
-        { id: 'bei', name: '赶雪橇的北叔', axis: 'aroma', say: '要香，闻着香才有胃口。我的狗隔着两里地就知道开饭了。', more: ['雪地上的路，一夜就没了，明天得重新踩。', '山底下也下雪？落地就化了吧。'] },
+        { id: 'bei', name: '赶雪橇的北叔', axis: 'aroma', say: '要香，闻着香才有胃口。我的狗隔着两里地就知道开饭了。', more: ['雪地上的路，一夜就没了，明天得重新踩。', '山底下的雪，落地就化了吧？我记得是。'] },
       ],
       hello: ['鞋底抹点油，就不滑了。', '今晚大概还要下雪。', '进屋烤烤火吧。', '湖上走得了人，冻得结实着呢。'],
       fest: {
@@ -97,7 +97,7 @@
   /** 现在为什么去不了；去得了是空串。 */
   T.why = (s, id) => {
     const t = G.TOWNS[id];
-    if (s.buildings.road < t.road) return `去${t.land}的路还没通，先把东山路修到 ${t.road} 级`;
+    if (s.buildings.road < t.road) return G.Side.why(s, 'road', t.road) || `去${t.land}的路还没通，先把东山路修到 ${t.road} 级`;
     if (G.Tale.night || (G.Tale.due(s) && s.clock >= DUE)) return '他今晚就到了，哪儿也不去';
     if (s.clock >= LAST) return '太晚了，车夫睡了，明天再去';
     if (G.Sim.hosting()) return '店里还有客人，招呼完再走';
@@ -243,6 +243,8 @@
   /** 货郎肯不肯捎这样料：在当地买过一回，就搭上线了。 */
   T.traded = (s, item) => T.IDS.some((id) => s.towns[id].trade && G.TOWNS[id].goods[item]);
 
+  /** 这个镇掌勺的是谁，支线里用的名字。 */
+  const cook = () => ({ sand: 'ma', snow: 'song' }[T.at]);
   /** 动作键上怎么说，见 G.Sim 的 handy()。 */
   T.handy = (o) => {
     const s = G.state, t = G.TOWNS[T.at];
@@ -250,7 +252,8 @@
       case 'station': return { label: '驿站' };
       case 'cart': return { label: '回村', late: 2 };
       case 'market': return { label: '市集' };
-      case 'master': { const q = T.lesson(s); return q && G.Flavor.total(s, T.at) >= q.star ? { label: '学菜' } : { label: '聊聊', late: 4 }; }
+      case 'chat': return G.Side.handy(o);
+      case 'master': { if (G.Side.due(s, cook())) return { label: '递上食盒' }; const q = T.lesson(s); return q && G.Flavor.total(s, T.at) >= q.star ? { label: '学菜' } : { label: '聊聊', late: 4 }; }
       case 'branch': return s.branch[T.at] ? { label: '分店', late: 3 } : { label: '看铺子', late: 3 };
       case 'folk': { const f = t.folk.find((q) => q.id === o.id); return s.towns[T.at].heard[f.axis] ? { label: '聊聊', late: 4 } : { label: '搭话' }; }
       case 'camel': return { label: '摸摸', late: s.daily.pet ? 5 : 1 };
@@ -263,6 +266,8 @@
     const p = G.player;
     if (o.act === 'camel') return T.pet(G.state, o);
     if (o.act === 'race') return G.bus.emit('ui:open', { panel: 'play', id: o.id });
+    if (o.act === 'chat') return G.Side.talk(o);
+    if (o.act === 'master' && G.Side.due(G.state, cook())) return G.Side.play(G.Side.due(G.state, cook()));      // 食盒先递上去，别的回头再说
     if (o.act === 'folk') { const dx = p.x - (o.x + 0.5) * TILE, dy = p.y - (o.y + 0.5) * TILE; o.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down'; }
     G.bus.emit('ui:open', { panel: o.act, id: o.id });
   };
@@ -280,6 +285,7 @@
     const to = (o, label) => ({ x: (o.x + o.w / 2) * TILE, y: o.y * TILE + 8, label, obj: o });
     const find = (act) => G.map.objects.find((o) => o.act === act);
     if (s.clock >= LATE) return to(find('cart'), '天晚了 · 回村');
+    if (G.Side.due(s, cook())) return to(find('master'), `找${t.master.name}`);
     if (n < t.folk.length) {
       const far = (o) => G.dist(p.x, p.y, o.x * TILE + 8, o.y * TILE + 8);
       const left = G.map.objects.filter((o) => o.act === 'folk' && !s.towns[T.at].heard[t.folk.find((f) => f.id === o.id).axis]);

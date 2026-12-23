@@ -1,7 +1,7 @@
 // 故事里的几幅画：渡口送别、船走远、点灯、中秋接人、一路走回家、一碗鱼汤、满河的灯，还有标题页。
 // 都是整屏的低分辨率画，字幕在 scenes.js。画面下方三成多留给字幕，所以地面都在 60% 高的地方。
 // 用法：G.Scenery.draw(g, W, H, v)
-//   v = { pic 哪一幅, s 状态, t 这一幅放了几秒, dt, i 这一幅里的第几句, lt 这一句放了几秒, who 谁在说, hope 走到哪桩心愿, stops 一路要停的心愿, mem 这一幅自己记事用 }
+//   v = { id 哪一段, pic 哪一幅, s 状态, t 这一幅放了几秒, dt, i 这一幅里的第几句, lt 这一句放了几秒, who 谁在说, hope 走到哪桩心愿, stops 一路要停的心愿, mem 这一幅自己记事用；台词里的 show 也记在这儿：{ 名字: 说到那句时放了几秒 } }
 (function (G) {
   'use strict';
 
@@ -640,6 +640,10 @@
   PICS.ride = (g, W, H, v) => G.RideArt.draw(g, W, H, v);
   V.night = night;
   V.STOPS = Object.keys(STOPS);
+  /** 别的文件接着添画、添路上的停处时用的零件（lore.js）。 */
+  V.kit = { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, hop, held, bank, treeAt, shop, pole, stand, beam, lay, ease, wrap, out };
+  /** 添几幅画、回家路上的几处停处。 */
+  V.add = (pics, stops) => { Object.assign(PICS, pics); Object.assign(STOPS, stops); V.STOPS = Object.keys(STOPS); };
   V.names = () => Object.keys(PICS);
 
   V.draw = (g, W, H, v) => {

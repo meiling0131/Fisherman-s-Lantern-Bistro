@@ -114,6 +114,7 @@ test('驿站一直立在大路边上，走到跟前打开它', () => {
 
 test('路没通去不了：二级通大漠，三级通雪岭', () => {
   const s = begin({ road: 1 });
+  s.side.free = 1;                          // 故事没讲到时怎么说，见 side.test.js
   assert.match(G.Town.why(s, 'sand'), /路/);
   assert.equal(G.Town.go('sand'), false);
   assert.equal(G.Town.at, '');

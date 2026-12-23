@@ -597,7 +597,7 @@
   /** 船上装了几箱货。 */
   O.cargo = (st) => st.daily.boat.list.filter((q) => q.done).length;
   // 露天的东西，下雪天头上都顶着雪；店里的、水里的、会动的不顶
-  const OUTSIDE = new Set(['tree', 'rock', 'cottage', 'stall', 'fair', 'plot', 'dock', 'board', 'lantern', 'slide', 'cliff', 'mart', 'post']);
+  const OUTSIDE = new Set(['tree', 'rock', 'cottage', 'stall', 'fair', 'plot', 'dock', 'board', 'lantern', 'slide', 'cliff', 'mart', 'post']);      // 长凳上的雪见 art/lore.js：有人坐着就没有
   O.sprite = (o, env) => {
     const st = env.state, look = env.look || '', white = look === 'snow' && (OUTSIDE.has(o.kind) || (o.kind === 'wall' && o.side === 'back'));
     let c = null, sortTop = false, flat = false, bob = 0;
@@ -630,6 +630,7 @@
       case 'mart': c = G.BazaarArt.sprite(o, env); break;
       case 'post': if (o.id !== 'bazaar') return G.TownArt.sprite(o, env); c = G.BazaarArt.post(); break;      // 镇上的灯柱也叫 post
       case 'cliff': c = G.East.cliff(o.w); break;
+      case 'bench': case 'wares': c = G.LoreArt.sprite(o, env); break;
       case 'plot': {
         const w = o.w * TILE, h = o.h * TILE;
         if (o.building) c = o.id === 'pier' ? memo('pierPost:0', () => pierPost(0)) : memo(`scaffold:${w}:${h}`, () => scaffold(w - 2, h - 4));

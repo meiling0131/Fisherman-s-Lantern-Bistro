@@ -375,18 +375,27 @@
   // 见识：和主线并排的一串，讲后来才有的新鲜玩意儿，做不做、先做哪件都行。
   // when 什么时候冒出来；now 眼下做不做得了（没写就是随时能做），做不了的只列在任务面板里，不挂到屏幕上。
   const at = (id, n) => (s) => s.buildings[id] >= n, been = (s) => G.Town.IDS.some((t) => s.towns[t].been > 0), count = (o) => Object.values(o).filter(Boolean).length;
+  // 支线：故事讲到能盖它了（小馆还得到几级）、讲过哪一段、正等着哪一步
+  const told = (id, lv, rest) => (s) => s.buildings.restaurant >= rest && !G.Side.why(s, id, lv), past = (id) => (s) => +G.Side.past(s, id), on = (id) => (s) => s.tale.from > 0 && G.Side.at(s, id);
   G.ERRANDS = [
     { id: 'wheel', icon: 'wheel', text: '造一架捞鱼水车', hint: '在“建造”的“渔具和机器”里。它自己捞河里的鱼虾，攒在箱子里等你收。', goal: 1, reward: 150, when: at('restaurant', 2), cur: (s) => s.buildings.wheel },
-    { id: 'bazaar', icon: 'market', text: '在海湾开一座大集', hint: '出村口往南是片沙滩，招牌就立在那儿。每三天赶一回集。', goal: 1, reward: 150, when: at('restaurant', 2), cur: (s) => s.buildings.bazaar },
+    // 支线走到这儿，要动手的几步，见 side.js
+    { id: 'bazaar', icon: 'market', text: '把海湾的棚子支起来', hint: '出村口往南那片沙滩，从前逢三赶集。招牌就立在那儿，点它开工。', goal: 1, reward: 150, when: told('bazaar', 1, 2), cur: (s) => s.buildings.bazaar },
+    { id: 'gong', icon: 'chat', text: '逢三，去赶一回集', hint: '每三天赶一回集。那天到海湾的棚子底下走走，看看来了谁。', goal: 1, reward: 200, when: (s) => s.buildings.bazaar > 0 && past('tags2')(s), now: (s) => G.Bazaar.market(s), cur: past('tags3') },
+    { id: 'road', icon: 'boots', text: '把上东山的路清开', hint: '骆驼翻得过来，山上就还有路。村东的落石清开，就能上山去看看。', goal: 1, reward: 300, when: told('road', 1, 3), cur: (s) => s.buildings.road },
+    { id: 'dunes', icon: 'boots', text: '照着脚印修进大漠', hint: '在“建造”里把东山路修到 2 级，车就能到月牙镇。那儿是小满的家。', goal: 2, reward: 500, when: on('desert'), cur: (s) => s.buildings.road },
+    { id: 'shrimp', icon: 'spicy_shrimp', text: '带份香辣虾去月牙镇', hint: '多做一份香辣虾，自己会装进食盒。坐车到月牙镇，交给灶台边上的麻婶。', goal: 1, reward: 500, when: past('camel4'), cur: past('camel5') },
+    { id: 'visit', icon: 'cart', text: '去月牙镇看看小满', hint: '他回家挨骂去了。过一天坐车去瞧瞧。', goal: 1, reward: 500, when: past('camel6'), now: (s) => s.day > Math.floor(s.side.seen.camel6 / 24), cur: past('camel7') },
+    { id: 'inn', icon: 'key', text: '在二楼盖起客房', hint: '楼上一直空着。盖起客栈，傍晚就有人来投宿，早上退房付钱。', goal: 1, reward: 800, when: told('inn', 1, 4), cur: (s) => s.buildings.inn },
+    { id: 'ridge', icon: 'boots', text: '把路修上雪岭', hint: '在“建造”里把东山路修到 3 级，车就能到云顶镇，送阿岭回家。', goal: 3, reward: 800, when: on('peak'), cur: (s) => s.buildings.road },
+    { id: 'jar', icon: 'cart', text: '送阿岭和海水回家', hint: '坐车去云顶镇。罐子他自己抱着，一滴也不会洒。', goal: 1, reward: 800, when: (s) => s.buildings.road > 2 && past('jar2')(s), cur: past('jar3') },
     { id: 'haggle', icon: 'chat', text: '在自家摊位卖出 300 金币', hint: '大集上有你自己的摊位。摆几样东西，请买主来看：他开价，你说“再添点”，看脸色收手。', goal: 300, reward: 200, when: at('bazaar', 1), cur: (s) => s.bazaar.sold },
-    { id: 'road', icon: 'boots', text: '把上东山的路清开', hint: '村东的落石挡着路，清开就能上山，后头还通两座镇子。', goal: 1, reward: 300, when: at('restaurant', 3), cur: (s) => s.buildings.road },
     { id: 'line', icon: 'line', text: '接通第一段运输线', hint: '在“建造”的“渔具和机器”里。接通以后，鱼笼和水车的鱼自己进厨房，不用跑去收。', goal: 1, reward: 300, when: at('restaurant', 3), cur: (s) => s.buildings.line },
     { id: 'toss', icon: 'ring', text: '一把套圈赢 10 个彩头', hint: '大集升到 2 级就有套圈的摊子。按住往后拉，松手抛出去，拉得越远抛得越远。', goal: 10, reward: 300, when: at('bazaar', 1), cur: (s) => s.bazaar.best.toss || 0 },
     { id: 'fest', icon: 'lantern', text: '去节庆台过一个节', hint: '逢年过节，广场上搭起台子，玩一回有节礼，还能学会一道节日菜。', goal: 1, reward: 300, when: (s) => s.buildings.restaurant >= 2 && !!(G.Fest.today(s) || G.Fest.next(s)), now: (s) => !!G.Fest.today(s) && !G.Fest.played(s), cur: (s) => count(s.fests) },
     { id: 'skill', icon: 'book', text: '教一个帮手练成熟手', hint: '在“居民”里点“练手艺”。练高一级，干活快一截，带回来的也多。', goal: 1, reward: 300, when: (s) => s.buildings.restaurant >= 3 && s.residents.some((r) => r.job), cur: (s) => s.residents.filter((r) => r.lv >= 2).length },
     { id: 'machines', icon: 'axe', text: '东山上造好两样机器', hint: '伐木风车和采石吊架，造好就自己往箱子里攒木头、石头。', goal: 2, reward: 600, when: at('road', 1), cur: (s) => Math.min(1, s.buildings.lumber) + Math.min(1, s.buildings.quarry) },
-    { id: 'inn', icon: 'key', text: '在二楼盖起客房', hint: '小馆 4 级以后，在“建造”里盖客栈。傍晚有人来投宿，早上退房付钱。', goal: 1, reward: 800, when: at('restaurant', 4), cur: (s) => s.buildings.inn },
-    { id: 'town', icon: 'cart', text: '坐车去一趟邻镇', hint: '东山路修到 2 级，村东的驿站就有车去月牙镇。镇上能买料、叉鱼、学菜，还能赛骆驼。', goal: 1, reward: 800, when: at('road', 1), cur: (s) => count({ sand: s.towns.sand.been, snow: s.towns.snow.been }) },
+    { id: 'town', icon: 'cart', text: '坐车去一趟邻镇', hint: '村东的驿站，天天有车去月牙镇。镇上能买料、叉鱼、学菜，还能赛骆驼。', goal: 1, reward: 800, when: at('road', 2), cur: (s) => count({ sand: s.towns.sand.been, snow: s.towns.snow.been }) },
     { id: 'taste', icon: 'spice', text: '改良出一道三星的菜', hint: '在灶台翻到“改良”，给菜加一到三样料。五样味道越接近那边的口味，星越多。', goal: 3, reward: 1000, when: been, cur: (s) => Math.max(0, ...G.Town.IDS.map((t) => Math.max(0, ...Object.values(s.flavor[t]).map((q) => q.star)))) },
     { id: 'goldfish', icon: 'goldfish', text: '捞到 3 种金鱼', hint: '大集 2 级有捞金鱼的木盆。对准了再按，纸泡久了会破。每养一种，店里客人多一点。', goal: 3, reward: 500, when: at('bazaar', 2), cur: (s) => G.Bazaar.kinds(s) },
     { id: 'crab', icon: 'crab', text: '赛螃蟹跑个第一', hint: '大集升到 3 级，沙滩上画了跑道。点哪条道就往哪条道跑，躲石头，吃小虾。', goal: 8, reward: 600, when: at('bazaar', 2), cur: (s) => s.bazaar.best.crab || 0 },

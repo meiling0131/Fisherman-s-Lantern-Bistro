@@ -42,6 +42,8 @@
   const BOARD = { x: 26, y: 21 };                               // 告示牌，和招牌一左一右
   const FAIR = { x: 27, y: 24, w: 3, h: 2, stands: [{ x: 28, y: 26 }, { x: 27, y: 26 }, { x: 29, y: 26 }] };      // 节庆台：过节前一天搭起来，过了就拆
   const DECOR = { fest: { x: 19, y: 25, w: 3, h: 1 }, season: { x: 32, y: 25, w: 2, h: 1 } };                     // 广场左边摆过节的东西，菜园边上摆四季的
+  const BENCH = { x: 17, y: 21, w: 2, h: 1 }, CAMEL = { x: 28, y: 21, w: 2, h: 1 };                                 // 门口的长凳，在路灯底下；骆驼卧在告示牌那边
+  const PEERS = { bei: { x: 55, y: 30, wares: 54 }, he: { x: 58, y: 30, wares: 59 } };                            // 赶集日，贰号卖盐的、叁号卖竹器的站在牌坊里头，一左一右，货摆在旁边那一格
   const GATE = { x: 48, y: 21, w: 3, h: 4 };                    // 门楼：头尾两排是墙，中间过大路
   const FOG = { x: 51, y: 17 };                                 // 东山路没修通时，这一列以东、这一行以北罩着雾
   const SLIDE = { x: 55, y: 18, w: 2, h: 1, stands: [{ x: 55, y: 19 }, { x: 56, y: 19 }] };      // 路口的落石
@@ -418,6 +420,15 @@
     add(map, Object.assign({ kind: 'dock', act: 'boat', tall: 10 }, DOCK));
     add(map, { kind: 'planks', x: DOCK.x, y: BOAT.y, h: 2 }, false);
     if (G.Boat.here(state)) add(map, Object.assign({ kind: 'boat', act: 'boat', tall: 2 }, BOAT));
+    const who = G.Side.sight(state);                               // 支线里的人和骆驼，见 side.js
+    add(map, Object.assign({ kind: 'bench', act: who.bench ? 'chat' : '', id: who.bench === 'sit' ? 'wait' : 'shu', sit: who.bench === 'sit', asleep: who.bench === 'sleep', tall: who.bench ? 14 : 4 }, BENCH));
+    if (who.camel) add(map, Object.assign({ kind: 'camel', act: 'chat', id: who.stand ? 1 : 0, tall: 14 }, CAMEL));
+    for (const id of Object.keys(PEERS)) {
+      const p = PEERS[id];
+      if (!who[id]) continue;
+      add(map, { kind: 'folk', act: 'chat', id, x: p.x, y: p.y });
+      add(map, { kind: 'wares', id, x: p.wares, y: p.y, tall: 4 });
+    }
     const night = G.Tale.night;                                    // 他回来那晚的船，停在同一个小湾里
     if (night) add(map, Object.assign({ kind: 'skiff', act: 'skiff', tall: 14, empty: !!night.guest }, BOAT));
     add(map, Object.assign({ kind: 'board', act: 'feast', tall: 12 }, BOARD));

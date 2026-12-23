@@ -296,12 +296,12 @@
   const KEY = {
     stove: 'pan', home: 'bed', sign: 'open', shop: 'bag', trap: 'basket', boat: 'boat', skiff: 'boat', feast: 'plaque3', build: 'hammer',
     bed: 'bed', calendar: 'plan', window: 'sun', medals: 'plaque3', lots: 'lots', table: 'tea', basket: 'cat', trophy: 'basket', plant: 'veg', shelf: 'book', heater: 'flame', hopes: 'lantern', palace: 'lantern', door: 'boots',
-    stairs: 'up', down: 'down', desk: 'key', station: 'cart', cart: 'cart', market: 'basket', folk: 'chat', camel: 'heart', branch: 'lantern',
+    stairs: 'up', down: 'down', desk: 'key', station: 'cart', cart: 'cart', market: 'basket', folk: 'chat', chat: 'chat', camel: 'heart', branch: 'lantern',
   };
   const MART = { buy: 'coin', fresh: 'basket', mine: 'chat', toss: 'ring', scoop: 'goldfish', prize: 'token', cloth: 'dress', crab: 'crab', stage: 'mask', sky: 'skywheel' };      // 大集的摊子
   const lookingAway = () => !G.Home.inside && G.Render.away() > FAR;
   const holding = (id) => G.Auto.IDS.includes(id) && G.Auto.count(G.state, id) > 0;
-  const keyIcon = (n) => (n.kind === 'cat' ? 'cat' : n.target.act === 'bazaar' ? MART[n.target.id] : n.target.act === 'race' ? n.target.id : n.target.act === 'master' ? G.TOWNS[G.Town.at].dish : n.target.act === 'fair' ? G.FestArt.emblem(n.target.id) : n.kind === 'serve' ? 'tray' : n.kind === 'tree' ? 'wood' : n.kind === 'rock' ? 'stone'
+  const keyIcon = (n) => (n.kind === 'cat' ? 'cat' : n.target.kind === 'camel' ? 'heart' : n.target.act === 'bazaar' ? MART[n.target.id] : n.target.act === 'race' ? n.target.id : n.target.act === 'master' ? G.TOWNS[G.Town.at].dish : n.target.act === 'fair' ? G.FestArt.emblem(n.target.id) : n.kind === 'serve' ? 'tray' : n.kind === 'tree' ? 'wood' : n.kind === 'rock' ? 'stone'
     : n.target.act === 'room' ? WANT[G.state.inn.rooms[n.target.id].ask] || 'bed' : n.target.sp ? n.target.sp : n.target.id === 'garden' && G.state.garden.ripe ? 'veg' : n.target.act === 'build' && holding(n.target.id) ? { lumber: 'wood', quarry: 'stone' }[n.target.id] || 'basket' : KEY[n.target.act] || 'hand');
   /** 动作键上画什么、写什么：跟着身边的东西变。 */
   function syncKey() {
@@ -418,7 +418,7 @@
   /** 天晚了，店里也用不着自己了。 */
   const lateNight = (s) => s.clock >= 21 && (staffed(s) || (!s.open && !G.customers.some((c) => c.state !== 'leave')));
   const THING = { station: '驿站', branch: '铺子', stove: '灶台', counter: '出餐台', sign: '招牌', trap: '鱼笼', boat: '货船', skiff: '渡口', home: '小屋', shop: '货郎', feast: '告示牌', fair: '节庆台', tree: '砍树', rock: '采石', stairs: '楼上', down: '楼下', desk: '客栈柜台', room: '客房' };
-  const thingName = (o) => (o.act === 'bazaar' ? G.STALLS[o.id].name : o.act === 'race' ? G.GAMES[o.id].name : THING[o.act] || G.buildingName(o.id));
+  const thingName = (o) => (o.act === 'bazaar' ? G.STALLS[o.id].name : o.act === 'chat' ? G.Side.name(o) : o.act === 'race' ? G.GAMES[o.id].name : THING[o.act] || G.buildingName(o.id));
   /** 大按钮上怎么说下一张单。 */
   function cookLabel(s, step) {
     const t = G.Orders.tickets(s).find((q) => q.list.includes(step.customer));
@@ -426,7 +426,7 @@
     return `${t.n > 1 ? `${t.n} 桌` : `${step.customer.table + 1} 桌`}点了${G.RECIPES[step.id].name} · 去做`;
   }
 
-  // ---------- 自己弹出来的：鱼宴告示、练成的菜、够数的锦囊 ----------
+  // ---------- 自己弹出来的：捎来的话、支线、鱼宴告示、练成的菜、够数的锦囊 ----------
   const QUIET = 0.7;                        // 手上没事这么久才弹（秒）
   let quiet = 0, idle = 0, seen = null, asked = { draws: -1, forte: '' };
   /** 忙着的时候先等等；弹过一次、玩家关掉了，就不再追着弹（按钮还留着）。 */
@@ -444,6 +444,7 @@
     quiet = busy ? 0 : quiet + dt;
     if (quiet < QUIET) return;
     if (s.tale.news) { const v = G.Tale.news(s); G.Tale.heard(s); G.Panels.open('visit', v); }
+    else if (G.Side.due(s)) G.Side.play(G.Side.due(s));
     else if (G.Feast.news(s)) G.Panels.open('feast');
     else if (asked.forte !== G.Craft.pending(s) && G.Craft.pending(s)) G.Panels.open('forte', G.Craft.pending(s));
     else if (asked.draws !== s.draws && G.Perks.pending(s)) { asked.draws = s.draws; G.Panels.open('perk'); }
@@ -650,6 +651,7 @@
     G.FlavorUI.init();
     G.BazaarUI.init();
     G.PlayUI.init();
+    G.SideUI.init();
 
     G.Town.hear('toast', (e) => U.toast(e.text, e.kind));
     G.Town.hear('ui:open', (e) => G.Panels.open(e.panel, e));

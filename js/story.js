@@ -244,8 +244,9 @@
     },
 
     walk: (s) => {
-      const done = S.HOPES.filter((h) => s.tale.hopes[h.id]);
-      const talk = done.length ? [].concat(...done.map((h) => h.walk.map(([who, text]) => say('walk', who, text, { hope: h.id })))) : [
+      // 做成的心愿一处一处走过去，再是讲完了的支线
+      const done = S.HOPES.filter((h) => s.tale.hopes[h.id]).map((h) => [h.id, h.walk]).concat(Object.keys(G.Lore.WALK).filter((id) => G.Side.done(s, id)).map((id) => [id, G.Lore.WALK[id](s)]));
+      const talk = done.length ? [].concat(...done.map(([hope, walk]) => walk.map(([who, text]) => say('walk', who, text, { hope })))) : [
         say('walk', '阿舟', '还是老样子。'),
         say('walk', '阿渔', '老样子不好？'),
         say('walk', '阿舟', '好。我在京城想的，就是这个样子。'),
@@ -277,6 +278,6 @@
       say('river', '', lamps(s) ? '门外一河的灯，都亮着。' : '门外那盏灯，还亮着。'),
     ]),
   };
-  /** 一幕里的话：[{ pic, who, text, hope }]。o.grade 是那碗汤做得怎么样。 */
-  S.scene = (id, s, o) => SCENES[id](s, o || {});
+  /** 一幕里的话：[{ pic, who, text, hope }]。o.grade 是那碗汤做得怎么样。支线的在 lore.js。 */
+  S.scene = (id, s, o) => (SCENES[id] ? SCENES[id](s, o || {}) : G.Lore.scene(id, s, o));
 })(globalThis.G = globalThis.G || {});

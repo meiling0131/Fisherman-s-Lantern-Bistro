@@ -6,6 +6,7 @@
   const Sc = (G.Scenes = {});
   const SPEED = 26;                // 一秒出几个字
   const GUARD = 160;               // 连着两下点得太近，第二下不算（毫秒）
+  const THINK = 350;               // 两句话摆出来，过这么久才点得动，免得手快替自己选了（毫秒）
   const VEIL = 0.5;                // 每换一幅，从黑里亮起来要多久（秒）
   const CUES = { sail: [0.3, 'oar'], door: [1, 'lit'], ferry: [0.3, 'oar'], ride: [0.1, 'cart'] };      // 画到第几秒，该出个声
   let layer = null;
@@ -45,14 +46,15 @@
     cur = {
       id, lines, done, node, i: -1, shown: 0, last: 0, canvas: node.querySelector('canvas'),
       who: node.querySelector('b'), p: node.querySelector('p'), more: node.querySelector('.next'),
-      view: { s, stops: [...new Set(lines.map((l) => l.hope).filter(Boolean))] },
+      view: { id, s, stops: [...new Set(lines.map((l) => l.hope).filter(Boolean))] },
     };
     // 动作键一按下就开演，同一下的 click 会落在刚铺满的画面上：手指重新按过才算数
     let pressed = false;
     node.addEventListener('pointerdown', () => { pressed = true; }, true);
     node.addEventListener('click', (e) => {
       if (e.isTrusted && e.detail > 0 && !pressed) return;
-      if (e.target.closest('[data-a=skip]')) finish(); else step();
+      const pick = e.target.closest('[data-a=pick]');
+      if (e.target.closest('[data-a=skip]')) finish(); else if (pick) choose(+pick.dataset.i); else step();
     });
     layer.appendChild(node);
     G.Sim.paused = true;
@@ -67,8 +69,17 @@
     v.i++; v.lt = 0; v.l = l; v.who = l.who; v.hope = l.hope || v.hope;
     cur.who.textContent = l.who;
     cur.who.className = { [G.Story.HER]: 'her', [G.Story.HIM]: 'him' }[l.who] || '';
+    for (const name of l.show || []) { v.mem[name] = v.t; G.bus.emit('scene:cue', { name }); }      // 画里跟着这句话变的：东西摆出来了，人走了，灯亮了
     cur.node.classList.toggle('told', !l.who);          // 旁白：没有名字，字居中
+    cur.node.classList.toggle('ask', !!l.pick);
     cur.p.textContent = '';
+    if (l.pick) {                                       // 二选一：两句话摆成两个按钮
+      cur.text = ''; cur.clauses = []; cur.last = performance.now();
+      l.text.forEach((t, k) => { const el = G.UI.node('<button class="act alt" data-a="pick"></button>'); el.dataset.i = k; el.textContent = t; cur.p.appendChild(el); });
+      cur.more.hidden = true;
+      G.bus.emit('scene:line', { who: l.who });
+      return;
+    }
     cur.clauses = G.UI.clauses(l.text).map((text) => {   // 按标点分段，一段尽量不拆到两行
       const el = cur.p.appendChild(G.UI.node('<i class="ph"><span></span><span class="off"></span></i>'));
       return { text, k: -1, on: el.firstChild, off: el.lastChild };
@@ -93,11 +104,24 @@
   /** 点一下：字还没出完就全出来，出完了走下一句。 */
   function step() {
     const now = performance.now();
-    if (now - cur.last < GUARD) return;
+    if (now - cur.last < GUARD || cur.view.l.pick) return;
     cur.last = now;
-    if (cur.shown < cur.text.length) write(cur.text.length);
-    else if (cur.i + 1 < cur.lines.length) line(cur.i + 1);
-    else finish();
+    if (cur.shown < cur.text.length) write(cur.text.length); else next();
+  }
+  /** 走下一句，跟选过的接不上的跳过去；没有了就放完。 */
+  function next() {
+    let i = cur.i + 1;
+    while (i < cur.lines.length && !G.Side.fits(cur.view.s, cur.lines[i])) i++;
+    if (i < cur.lines.length) line(i); else finish();
+  }
+  /** 选了第 i 句。 */
+  function choose(i) {
+    const now = performance.now();
+    if (now - cur.last < THINK) return;
+    cur.last = now;
+    G.Side.choose(cur.view.s, cur.view.l.pick, i);
+    G.bus.emit('scene:pick', { i });
+    next();
   }
   function finish() {
     const c = cur;
@@ -119,7 +143,7 @@
   /** 再看一遍：一幕接一幕放，什么都不改。 */
   Sc.again = (ids) => {
     const [id, ...rest] = ids;
-    if (id) Sc.play(id, () => Sc.again(rest), { grade: G.state.tale.grade });
+    if (id) Sc.play(id, () => Sc.again(rest), { grade: G.state.tale.grade, again: true });
   };
 
   /** 标题页的背景画在这张画布上；给 null 就收起来。 */
@@ -132,7 +156,7 @@
       if (n > cur.shown) write(n);
       paint(cur, dt);
       const { hold } = cur.lines[cur.i];
-      if (hold && cur.view.lt > hold) { if (cur.i + 1 < cur.lines.length) line(cur.i + 1); else finish(); }      // 赶路的那几句不用点，到时候自己往下走
+      if (hold && cur.view.lt > hold) next();      // 赶路的那几句不用点，到时候自己往下走
       return true;
     }
     if (!back) return false;
@@ -146,8 +170,12 @@
     G.Tale.show = Sc.play;
     window.addEventListener('keydown', (e) => {
       if (!cur || e.metaKey || e.ctrlKey || e.altKey) return;
+      const go = [' ', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.key), picks = [...cur.p.querySelectorAll('[data-a=pick]')];
       if (e.key === 'Escape') finish();
-      else if ([' ', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.key)) step();
+      else if (picks.length && ['1', '2'].includes(e.key)) choose(e.key - 1);
+      else if (picks.length && e.key.startsWith('Arrow')) picks[document.activeElement === picks[0] ? 1 : 0].focus();
+      else if (picks.length && go) { const i = picks.indexOf(document.activeElement); if (i < 0) picks[0].focus(); else choose(i); }
+      else if (go) step();
       else return;
       e.preventDefault();
     });

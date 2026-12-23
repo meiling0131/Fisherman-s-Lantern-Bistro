@@ -4,7 +4,7 @@
 
   G.SAVE_VERSION = 1;
   /** 更新说到第几回。老存档里比它小，就把村里新添的东西说一遍，见 panels.js 的 fresh。 */
-  G.NEWS = 2;
+  G.NEWS = 3;
 
   /** 只管一天的经营数据：每天早上换新的。 */
   G.newDaily = (day) => ({
@@ -28,6 +28,7 @@
     pet: 0,                  // 摸过月牙镇的骆驼没有
     soak: 0,                 // 泡过云顶镇的温泉没有，今天走路快些
     branch: {},              // 今早分店送来的账：镇 -> 金币，见 flavor.js
+    side: {},                // 今早沙枣驮来的、门口的柴、北叔捎来的：东西 -> 几份，见 side.js
     bazaar: { sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 bazaar.js
   });
 
@@ -94,6 +95,7 @@
     },
     quest: { index: 0, done: false, side: {}, pin: '' },      // 主线做到第几个；side 见识：1 做好了、2 领过了；pin 自己挑出来先做的那件
     tale: { from: 0, read: 0, said: {}, met: {}, news: '', hopes: {}, lit: false, home: 0, grade: 1 },      // 一年的故事，见 year.js、tale.js
+    side: { free: 0, seen: {}, open: {}, news: '', came: 0, pick: {}, how: {}, box: 0, told: {} },      // 支线「十年前那场雨」讲到哪了，见 side.js
     flags: { reachedRiver: false, trout: false, boat: false, told: 0, hopes: false, rested: false, forage: {} },      // boat 看过货船要什么，told 上次弹鱼宴告示是哪天，hopes 看过心愿单，rested 今晚睡得早，forage 头一回捡到过哪几样时令料
     settings: { sound: true, haptics: true, stick: 'left', zoom: 1, roof: true },      // stick 摇杆在哪边：left | right | off；zoom 画面放大几倍；roof 人在外头时显示整栋楼，false 是一直露着一楼
   });
@@ -192,8 +194,10 @@
     let data;
     try { data = JSON.parse(json); } catch (e) { return null; }
     if (!isObj(data) || typeof data.v !== 'number') return null;
-    if (data.news == null && data.day > 1) data.news = 1;      // 上一版玩过来的
+    if (!(data.day > 1)) data.news = G.NEWS; else if (data.news == null) data.news = 1;      // 头一天的什么都是新的，不用说；1 是还不记这个的时候玩过来的
+    const before = data.side == null;                          // 还没有支线的时候存的：盖什么都不用等故事
     fill(data, G.newState());
+    if (before && data.buildings.restaurant > 1) data.side.free = 1;
     data.v = G.SAVE_VERSION;
     // 旧版的首单礼物（鱼篓扩容、菜价加成）就是现在的两张锦囊
     if (data.perk === 'basket' || data.perk === 'menu') {

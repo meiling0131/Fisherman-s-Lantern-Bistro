@@ -233,6 +233,7 @@
     // 说一句话：她高，他低，老周更低；点上一盏灯
     say: (f) => tone('triangle', f, f * 1.12, 0.08, 0.1),
     lit: () => { noise(0.18, 0.08, 4200, 0.8); run([G5, C6, E6], 'sine', 0.12, 0.7, 0.12); },
+    rain: () => { noise(1, 0.16, 1700, 0.4); noise(1, 0.13, 900, 0.5, 0.35); for (let i = 0; i < 8; i++) noise(0.03, 0.1, 3200, 3, 0.1 + i * 0.13); },
     // 客人点菜：笔划两下，单子往杆上一夹
     order: () => { noise(0.05, 0.12, 3400, 1.6); noise(0.05, 0.12, 3900, 1.6, 0.07); tone('square', A5, A5, 0.04, 0.05, 0.16); tone('square', D6, D6, 0.07, 0.05, 0.2); },
   };
@@ -397,11 +398,21 @@
     bus.on('town:pet', () => play('camel'));
     bus.on('town:soak', () => play('warm'));
     // 一年的故事
-    const PITCH = { [G.Story.HER]: 620, [G.Story.HIM]: 370, 老周: 240 };
+    const PITCH = { [G.Story.HER]: 620, [G.Story.HIM]: 370, 老周: 240, 老人: 215, 老何: 215, 小满: 395, 麻婶: 540, 书生: 430, 阿岭: 460, 松伯: 200, 北叔: 228 };
+    // 支线的画里，跟着哪句话变的，配个什么声；不写的不出声
+    const CUE = {
+      token: 'clink', leave: 'steps', jar: 'thud', bite: 'pluck', more: 'pluck', eat: 'pluck', zhou: 'steps', down: 'camel', sit: 'thud', rain: 'rain', clear: 'chime', nudge: 'thud',
+      box: 'crate', gone: 'clink', turn: 'chop', go: 'steps', pole: 'cart', snort: 'camel', wood: 'chop', home: 'snowy', queue: 'steps', plate: 'clink', basket: 'thud', full: 'splash', back: 'steps', boy: 'steps', bright: 'glowFull', seat: 'thud',
+    };
     bus.on('scene:start', (e) => { if (e.id !== 'ride') A.tune(e.id === 'prologue' ? 'away' : 'home'); });
     bus.on('scene:end', () => setTimeout(() => { if (!G.Scenes.on() && !G.Tale.night) A.tune(''); }, 150));      // 接着还有一幕、或者他正等着汤，曲子就不停
     bus.on('scene:line', (e) => { if (PITCH[e.who]) play('say', 1, PITCH[e.who]); });
-    bus.on('scene:cue', (e) => play(e.name, 0.8));
+    bus.on('scene:cue', (e) => play(CUE[e.name] || e.name, 0.8));
+    G.bus.on('side:met', () => play('wish'));
+    G.bus.on('side:step', (e) => { if (e.gift || e.site || e.done) play(e.done ? 'fanfare' : 'reward', 0.8); });
+    bus.on('side:box', () => play('crate'));
+    bus.on('side:say', (e) => (e.who === 'camel' ? play('camel') : play('say', 1, 370)));
+    bus.on('scene:pick', () => play('order'));
     bus.on('tale:hello', () => play('wish'));
     G.bus.on('tale:hope', () => { play('glowFull'); setTimeout(() => play('reward'), 500); });
     bus.on('tale:boat', () => { play('oar'); setTimeout(() => play('rush'), 900); });

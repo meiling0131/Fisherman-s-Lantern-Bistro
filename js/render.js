@@ -345,7 +345,7 @@
       for (let i = 0; i < 3; i++) burst((r.ox + r.w * (i + 0.5) / 3) * TILE, r.oy * TILE, 14, ['#ff6a5a', '#ffd65a', '#fff6c8', '#8fd46a'], 66, 80, 1.2);
     });
     bus.on('build:done', (e) => {
-      const { x, y } = G.Works.siteAt(e.id);
+      const { x, y } = G.Town.at ? { x: G.player.x, y: G.player.y - 24 } : G.Works.siteAt(e.id);      // 人在外镇给它加急的：那座楼不在这张图里，字冒在自己头上
       R.float(x, y - 22, G.doneText(e.id, e.level), { color: '#ffe27a', big: true, dur: 2.4 });
       burst(x, y - 12, 18, ['#ffd65a', '#fff6c8', '#f08a6a', '#8fd46a'], 60, 110, 0.9);
     });

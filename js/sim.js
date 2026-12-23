@@ -46,6 +46,7 @@
     ['tale:boat', refresh],       // 他的船靠岸、下来了人、撑走了
     ['tale:seat', refresh],
     ['tale:home', refresh],
+    ['side:look', refresh],       // 骆驼来了、走了，长凳上换了人
   ];
 
   let warned = false;        // 菜不够就想点渔火，已经提醒过了
@@ -54,6 +55,7 @@
     for (const [evt, fn] of hooks) { G.bus.off(evt, fn); G.bus.on(evt, fn); }
     G.state = state;
     G.Tale.init();
+    G.Side.init();
     G.Town.init();
     G.map = G.Map.build(state);
     const st = G.map.spots.start;
@@ -440,6 +442,7 @@
       case 'desk': G.bus.emit('ui:open', { panel: 'inn' }); break;
       case 'room': tend(o.id); break;
       case 'station': case 'cart': case 'market': case 'master': case 'folk': case 'camel': case 'branch': case 'race': G.Town.use(o); break;
+      case 'chat': G.Side.talk(o); break;
       case 'bazaar': G.Bazaar.use(o); break;
       case 'build':
         if (o.id === 'garden' && G.Building.harvestGarden(s) > 0) break;      // 菜熟了就直接收
@@ -500,6 +503,7 @@
       case 'tree': case 'rock': return o.depleted ? null : { label: NODE[o.act], late: 2 };
       case 'build': return o.id === 'garden' && s.garden.ripe ? { label: '收菜' } : holds(o.id) ? { label: '收' + (G.buildingDef(o.id).thing || '鱼') } : { label: G.buildingName(o.id), late: 6 };
       case 'station': case 'cart': case 'market': case 'master': case 'folk': case 'camel': case 'branch': case 'race': return G.Town.handy(o);
+      case 'chat': return G.Side.handy(o);
       case 'bazaar': return G.Bazaar.handy(o);
       default: return null;
     }
@@ -636,8 +640,16 @@
     if (place) return thing(find(place[0]), place[1]);
     const stall = { haggle: 'mine', fame: 'mine', toss: 'toss', goose: 'toss', goldfish: 'scoop', crab: 'crab', suit: 'cloth', decor: 'prize', opera: 'stage', sky: 'sky' }[id];
     if (stall) { const o = G.map.objects.find((q) => q.act === 'bazaar' && q.id === stall); return o ? Object.assign(thing(o, G.STALLS[stall].name), { away: true }) : null; }
-    if (id === 'town' || id === 'branch') return find('station') ? Object.assign(thing(find('station'), '驿站'), { away: true }) : null;
+    if (id === 'gong') return Object.assign(thing(plot('bazaar'), '去赶集'), { away: true });
+    if (id === 'shrimp' && !s.side.box) return dish('spicy_shrimp');
+    if (['town', 'branch', 'shrimp', 'visit', 'jar'].includes(id)) return find('station') ? Object.assign(thing(find('station'), '驿站'), { away: true }) : null;
     return id === 'garden' && s.garden.ripe ? thing(plot('garden'), '菜园') : null;
+  }
+  /** 要亲手做的一道菜：料齐了去灶台；缺鱼虾去河边，缺配菜去货郎那儿买。 */
+  function dish(id) {
+    const s = G.state, needs = G.RECIPES[id].needs, lack = Object.keys(needs).find((it) => (s.inv[it] || 0) < needs[it]);
+    if (!lack) return Object.assign(thing(find('stove'), `做${G.RECIPES[id].name}`), { kind: 'cook', id });
+    return G.SHOP[lack] ? thing(find('shop'), `买${G.ITEMS[lack].name}`) : Object.assign(spot(G.map.spots.fisherRiver[1], `抓${G.ITEMS[lack].name}`), { away: true });
   }
   /** 盖楼还缺木头、石头：连料带工钱都付得起，就近找货郎买；不然自己去砍、去采。不缺返回 null。 */
   function material(s, cost) {
@@ -653,10 +665,10 @@
     const node = G.map.objects.filter((o) => o.act === act && !o.depleted).sort((a, b) => dist(a) - dist(b))[0];
     return node ? thing(node, act === 'tree' ? '砍树' : '采石') : thing(find('shop'), '货郎摊');
   }
-  /** 眼下的任务是升级小馆、灶台，而且样样都够了：返回升哪座，不然返回空串。空地上的楼有箭头指着，不归这里管。 */
+  /** 眼下的任务是升级小馆、灶台、山路，而且样样都够了：返回升哪座，不然返回空串。空地上的楼有箭头指着，不归这里管。 */
   S.upgrade = () => {
     const s = G.state, q = G.Quests.now(s), id = q && !q.done ? G.Quests.site(s) : '';
-    return ['restaurant', 'stove', 'line', 'inn'].includes(id) && G.Building.canUpgrade(s, id).ok ? id : '';
+    return (['restaurant', 'stove', 'line', 'inn'].includes(id) || (id === 'road' && s.buildings.road > 0)) && G.Building.canUpgrade(s, id).ok ? id : '';
   };
   /** 眼下的任务是雇人，村里又有闲着的居民：返回这一位，不然返回 null。 */
   S.hire = () => {
@@ -934,8 +946,8 @@
     }
   }
 
-  /** 任务和心愿：看一眼有没有刚做成的。 */
-  function goals(s) { G.Quests.update(s); G.Tale.check(s); }
+  /** 任务、心愿、支线：看一眼有没有刚做成的。支线放在任务后头，盖好的楼先算进见识里。 */
+  function goals(s) { G.Quests.update(s); G.Tale.check(s); G.Side.check(s); }
 
   S.update = (dt) => {
     const s = G.state;
@@ -1000,6 +1012,7 @@
     G.Fest.morning(s);
     G.Auto.overnight(s, night);
     G.Flavor.morning(s);
+    G.Side.morning(s);
     s.flags.trout = G.chance(G.FISH.trout.daily);
     return G.Events.catGift(s);
   }
@@ -1009,6 +1022,7 @@
     if (S.dayOver || !G.state) return null;
     G.Town.back('night');                          // 还在镇上，连夜赶回来
     if (G.Tale.hold(G.state)) return null;         // 他回来那晚，先别睡
+    if (G.Side.hold(G.state, S.sleep)) return null;      // 支线还有一段没轮上：听完再睡
     const s = G.state, p = G.player;
     S.dayOver = true;
     G.Inn.leave();
@@ -1056,6 +1070,7 @@
     G.Glow.reset();
     G.Hours.init();
     G.Tale.init();
+    G.Side.init();
     G.Fishing.init(G.map, s);
     G.Restaurant.init(G.map, s);
     G.Residents.init(G.map, s);

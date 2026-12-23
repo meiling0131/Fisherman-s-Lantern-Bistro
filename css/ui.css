@@ -278,6 +278,7 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .row.food.off img.ico.l, .row.food.off .needs { opacity: 0.5; }
 .row .desc.next { color: #3f6e34; }
 .row .desc.warn { color: var(--lantern); }
+.row .desc.wait { display: flex; align-items: flex-start; gap: 5px; color: #6b4a78; }
 .maxed { font-family: var(--font-display); font-size: 15px; color: var(--ink-soft); padding: 0 8px; }
 .kv.dim { opacity: 0.6; font-size: 14px; }
 .kv.dim b { font-size: 15px; }
@@ -422,6 +423,11 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .scene-box b.her { background: var(--lantern); }
 .scene-box b.him { background: #3f6f96; }
 .scene.told p { text-align: center; text-wrap: balance; }
+/* 二选一：短的并排，摆不下就上下叠 */
+.scene.ask { cursor: default; }
+.scene.ask .scene-box { padding-top: 24px; }
+.scene.ask .scene-box p { display: flex; flex-wrap: wrap; gap: 11px 12px; }
+.scene.ask .act { flex: 1 1 8.4em; min-height: 48px; padding: 6px 10px; font-size: inherit; }
 .scene-box .next { position: absolute; right: 14px; bottom: 9px; border: 7px solid transparent; border-top: 9px solid var(--lantern); border-bottom: 0; animation: nod 0.9s ease-in-out infinite; }
 @keyframes nod { 50% { transform: translateY(3px); } }
 @media (orientation: landscape) and (max-height: 520px) {

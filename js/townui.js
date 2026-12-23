@@ -143,7 +143,8 @@
   let later = [], brought = false;          // 等车停了再说的话；昨晚是不是被连夜送回来的
   const tell = (text, kind) => { if (later) later.push([text, kind]); else G.UI.toast(text, kind); };
   function stopped() {
-    const list = later;
+    const id = G.Side.due(G.state), list = later;
+    if (id) return G.Side.play(id, stopped);             // 支线正好讲到这个镇：先讲，讲完再说别的
     later = null;
     if (list) for (const [text, kind] of list) G.UI.toast(text, kind);
     G.UI.refresh();

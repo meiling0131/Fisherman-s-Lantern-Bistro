@@ -28,3 +28,9 @@ test('补文件的那段写在网页里，赶在头一个自己的文件前面',
   assert.ok(guard > 0, '没有补文件的那段');
   assert.ok(guard < page.indexOf('href="css/ui.css"') && guard < page.indexOf('<script src='));
 });
+
+test('图标一个名字只画一次：重名的，后头那个会把前头的盖掉', () => {
+  const names = [...read('js/art/icons.js').matchAll(/^  defs\.(\w+) = /gm)].map((m) => m[1]);
+  assert.ok(names.length > 60);
+  assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
+});

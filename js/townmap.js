@@ -107,6 +107,7 @@
       { kind: 'folk', act: 'folk', id: 'bei', x: 3, y: 15 },
     ],
   };
+  const VISITS = { sand: [{ id: 'man', x: 15, y: 6 }], snow: [{ id: 'ling', x: 17, y: 6 }] };      // 支线讲到了才在：小满在他娘的灶边，阿岭在他爹旁边，见 side.js
   const START = { x: 3, y: 11 };
   const POOL = { x: 25, y: 16 };                 // 温泉里站的地方
   const POSTS = [[10, 6], [16, 6], [24, 6]];     // 大路边的灯柱
@@ -161,6 +162,7 @@
       else if (c === 'r') add({ kind: 'boulder', x, y, tall: 2, v: Math.floor(G.hash2(x, y) * 3) });
     }));
     for (const t of THINGS[id]) add(Object.assign({}, t, t.act === 'branch' ? { open: !!(state && state.branch[id]) } : {}));
+    for (const t of state ? VISITS[id].filter((q) => G.Side.sight(state)[q.id]) : []) add(Object.assign({ kind: 'folk', act: 'chat' }, t));
     for (const [x, y] of POSTS) add({ kind: 'post', x, y, tall: 18 });
     for (const [x, y, r, dy] of LIGHTS[id]) map.lights.push({ x: x * TILE + 8, y: y * TILE + 8 + dy, r, in: false });
     for (const [x, y] of POSTS) map.lights.push({ x: x * TILE + 8, y: y * TILE - 6, r: 46, in: false });

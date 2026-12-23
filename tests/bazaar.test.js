@@ -259,6 +259,18 @@ test('讲价：加一次多一成半，成交就把东西给他、钱收下，�
   assert.equal(s.coins, offer, '不会收两回钱');
 });
 
+test('摆摊卖掉做好的菜：完美的、当天鲜鱼做的份数跟着减，不会比剩下的还多', () => {
+  const s = begin(1);
+  s.dishes = { grilled_fish: 3 }; s.fine = { grilled_fish: 3 }; s.daily.premium = { grilled_fish: 3 };
+  Z().put(s, 'grilled_fish');
+  const d = Z().call(s);
+  assert.equal(d.item, 'grilled_fish');
+  Z().accept(s, d);
+  const left = 3 - d.n;
+  assert.ok(left < 3);
+  assert.deepEqual([s.dishes.grilled_fish, s.fine.grilled_fish, s.daily.premium.grilled_fish], [left, left, left]);
+});
+
 test('讲价：加过了头，他扭头就走，东西还是你的', () => {
   const s = begin(1);
   s.wood = 40; s.coins = 0;

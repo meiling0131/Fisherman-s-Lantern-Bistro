@@ -9,7 +9,7 @@
 //   easy 没招待到也不扣口碑（点名的、渔火时刻里涌来的、订桌的）
 //   party 早上订了桌的，见 booking.js
 //   town 打邻镇来的，菜照那边的口味改良过就多付钱，见 flavor.js
-//   msg 替阿舟捎话来的，home 阿舟自己，都见 tale.js
+//   msg 有话要说的：替阿舟捎话的见 tale.js，支线里的见 side.js；home 阿舟自己
 (function (G) {
   'use strict';
 
@@ -359,7 +359,7 @@
       G.addRep(s, c.mood === 'rush' ? G.REP.rush : G.REP[reason]);
       G.Glow.miss();
     }
-    if (c.msg && reason !== 'done') G.Tale.missed(s);
+    if (c.msg && reason !== 'done') G.Tale.missed(s, c.msg);
     c.server = null;
     c.carried = false;
     c.state = 'leave';
@@ -393,7 +393,7 @@
         if (c.t <= 1e-9) {
           c.state = 'wait';
           if (c.guest) G.bus.emit('guest:hello', { customer: c, again: !!s.regulars[c.guest.name] });
-          if (c.msg) G.bus.emit('tale:hello', { customer: c, text: G.Story.VISITORS.find((v) => v.id === c.msg).hello });
+          if (c.msg) G.bus.emit('tale:hello', { customer: c, text: G.Tale.hello(s, c.msg) });
           if (tryWish(c, s)) break;
           setPatience(c, s, c.party ? G.Booking.WAIT : waitOf(c));
           c.loose = R.loose(s, c);
@@ -428,7 +428,7 @@
   function nextRegular(s) {
     if (nextId % 4 !== 1) return null;
     const g = G.REGULARS[(s.day - 1 + Math.floor(nextId / 4)) % G.REGULARS.length];
-    return G.customers.some((c) => c.guest === g) ? null : g;
+    return G.customers.some((c) => c.seed === g.seed) || G.Side.away(s, g.seed) ? null : g;
   }
 
   /** 按客流来人。 */
@@ -442,7 +442,7 @@
       return;
     }
     nextGlow = 0;
-    const told = G.Tale.visitor(s);                           // 替阿舟捎话的，一开门就来
+    const told = G.Tale.visitor(s) || G.Side.visitor(s);      // 有话要说的，一开门就来：替阿舟捎话的在先
     if (told && !G.customers.some((c) => c.msg) && G.Orders.room(s)) {
       R.spawn('traveler', { seed: told.seed, easy: true, msg: told.id });
       return;

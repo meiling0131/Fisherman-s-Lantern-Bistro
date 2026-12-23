@@ -906,6 +906,7 @@
       info += `<div class="needs">${P.costHtml(cost)}<span class="need">${ico('sun', 's')}${realTime(cost.hours)}</span></div>`;
       for (const r of can.reasons) {
         if (['restaurant', 'houses', 'served', 'need'].includes(r.code)) info += `<div class="desc warn">${esc(r.text)}</div>`;
+        if (r.code === 'story') info += `<div class="desc wait">${ico('chat', 's')}<span>${G.UI.phrases(r.text)}</span></div>`;
       }
       act = `<button class="act${lv > 0 && !focus ? '' : ' go'}" data-a="build" data-id="${id}" ${can.ok ? '' : 'disabled'}>${more ? '添一只' : lv > 0 ? '升级' : '建造'}</button>`;
     }
@@ -1130,6 +1131,10 @@
     return `<div class="row errand${on ? ' focus' : ''}">${ico(d.icon, 'l')}<div><div class="name">${esc(d.text)} ${many ? `<span class="lv${e.done ? ' leaf' : ' off'}">${e.cur}/${e.goal}</span>` : ''}</div>
       <div class="desc">${G.UI.phrases(d.hint)}</div>${e.done ? '' : `<div class="needs">${price(d.reward)}</div>`}</div><div class="acts">${act}</div></div>`;
   }
+  /** 支线那一栏：讲到哪了、在等什么；讲过的能回看。 */
+  const sideHtml = (list) => (!list.length ? '' : `<div class="sec">支线 <small>${G.Lore.TITLE}</small></div>${list.map((e) => `<div class="row side">${ico(e.icon, 'l')}<div>
+      <div class="name">${esc(e.name)} ${e.done ? '<span class="lv leaf">讲完了</span>' : ''}</div><div class="desc">${G.UI.phrases(e.hint)}</div></div>
+      <div class="acts">${e.seen.length ? `<button class="act alt" data-a="again" data-id="${e.id}">回看</button>` : ''}</div></div>`).join('')}`);
   P.define('quest', {
     title: '任务',
     sub: () => `主线 ${Math.min(G.state.quest.index, G.QUESTS.length)}/${G.QUESTS.length}`,
@@ -1146,6 +1151,7 @@
         const next = G.QUESTS.slice(q.index + 1, q.index + (list.length ? 3 : 4));
         for (const d of next) h += `<div class="kv dim"><span>${esc(d.text)}</span><b>${ico('coin', 's')}${d.reward}</b></div>`;
       } else h += '<div class="note">主线都做完了。小馆是你的了，慢慢经营吧。</div>';
+      h += sideHtml(G.Side.list(s));
       if (list.length) h += `<div class="sec">见识 <small>做不做都行，挑一件喜欢的先做</small></div>${list.sort((x, y) => y.done - x.done).map((e) => errandRow(s, e)).join('')}`;
       return h;
     },
@@ -1154,6 +1160,7 @@
       else if (a === 'all') G.Quests.claimAll(G.state);
       else if (a === 'side') G.Quests.claimSide(G.state, d.id);
       else if (a === 'pin') G.Quests.pin(G.state, d.id);
+      else if (a === 'again') { P.close(); G.Scenes.again(G.Side.list(G.state).find((e) => e.id === d.id).seen); return; }
       P.redraw();
       G.UI.refresh();
     },
@@ -1171,13 +1178,13 @@
       ['抓鱼', '徒手点鱼会走近抓一次，用鱼叉要在圈内瞄准。闪光的是大个头：按住往回拉，它发力时松手。'],
       ['楼上楼下', '小馆 3 级以后盖起屋顶：人在外头看见整栋楼，走进门就掀开屋顶，上了二楼就看二楼。在外头点一下楼，就走进店里。'],
       ['小屋', '每天在这儿醒来，夜里回来上床，结束这一天。22 点半以前躺下，明天中午前走路快两成。'],
-      ['任务', '屏幕上那张条子就是眼下要做的，点一下看怎么做，点旁边的箭头带你去。小馆 3 级往后，任务里多一串「见识」：不分先后，挑喜欢的先做。'],
+      ['任务', '屏幕上那张条子就是眼下要做的，点一下看怎么做，点旁边的箭头带你去。支线讲到哪儿、在等什么，也写在任务里。小馆 3 级往后还多一串「见识」：不分先后，挑喜欢的先做。'],
     ]],
     stock: ['备料', [
       ['鱼笼', '小馆西边的河里有只笼子，放着自己进鱼，过一夜准满。隔一会儿去收一趟。还能再添四只，收一只就全收。'],
       ['渔机', '捞鱼水车捞河里的，起网机捞海里的，自己装箱，缺什么先捞什么。在「建造」里点鱼的图案，能划掉不想捞的。'],
       ['运输线', '一级一级接过去：先是鱼笼和水车，再是起网机、菜园，后头货郎的菜也自己来，最后连上菜都有水道漂着去。接上了就不用跑腿去收。'],
-      ['东山', '出了村口往东，山上罩着雾。小馆 3 级以后把落石清开，就能上去砍树采石，再造伐木风车和采石吊架，木头石头自己往箱子里攒。'],
+      ['东山', '出了村口往东，山上罩着雾，路塌了十年。小馆 3 级以后，留神哪天早上门口来了谁，落石就能动手清了。上去砍树采石，再造伐木风车和采石吊架，木头石头自己往箱子里攒。'],
       ['时令', '地上会闪光的就是时令料：秋天桂花、冬天冬笋、春天艾草、夏天荷叶，走过去就捡起来，货郎也卖。时令菜只有当季能做，客人爱点。'],
       ['鱼汛', '每天都来，看顶上的横幅。连抓五条多送一条，鱼篓满了也装得下。'],
       ['加急', '施工的时候多花点金币，当场就盖好。'],
@@ -1202,25 +1209,26 @@
     life: ['日子', [
       ['节气', '一天过一个节气，二十四天是一年。四季各有一种鱼正当季，过节有过节的热闹。点顶上的日期看年历。'],
       ['节庆台', '逢年过节，广场上搭起台子：包饺子、放烟花、猜灯谜、赛龙舟、做月饼。玩一回有节礼，还学会那道节日菜，节前两天到节后一天都能卖。'],
-      ['客栈', '小馆 4 级能在二楼盖客房。傍晚来人投宿，要热水、要热菜就送上去，早上退房付钱，走了把床铺好。也能请一位小二来办。'],
+      ['支线', '有的客人吃完了不走，是有话要说。话听到了，沙滩、山路和二楼才好动工。没招呼好也不要紧，过一阵他还来。听过的，在任务里能回看。'],
+      ['客栈', '小馆 4 级，有人在门口的长凳上过了一夜，二楼就能盖客房。傍晚来人投宿，要热水、要热菜就送上去，早上退房付钱，走了把床铺好。也能请一位小二来办。'],
       ['家书', '隔几天早上，小屋桌上有他的信，常带着东西。回他哪一句，下封信里会接着说。'],
       ['心愿', '小屋墙上那串灯。做成一桩亮一盏，有赏钱，夜里来的客人也多一点。做不完也不要紧，中秋他照样回来。'],
     ]],
     trip: ['出门', [
-      ['大集', '出村口往南的沙滩，小馆 2 级以后能在那儿开一座大集。多出来的鱼和木石有人收，还有便宜的鲜货。每三天赶一回集，人最多。'],
+      ['大集', '出村口往南的沙滩空了十年。小馆 2 级以后，等有人在店里押下一块竹牌，那儿就能重新开集。多出来的鱼和木石有人收，还有便宜的鲜货。每三天赶一回集，人最多。'],
       ['摆摊', '大集上有你自己的摊位。摆几样东西，请买主来看：他开价，你说「再添点」。看他脸色，快恼了就成交，加过头他就走了。'],
       ['游艺', '大集 2 级有套圈和捞金鱼，3 级有赛螃蟹；月牙镇能赛骆驼，云顶镇能滑雪橇。每样每天头三把给彩头；大集上的三样，赶集那天加倍。'],
       ['彩头铺', '彩头拿来换大堂里的摆设，摆上就一直管用。捞到的金鱼养在缸里，每养一种，客人多一点。'],
       ['衣裳', '大集 3 级开布庄，买了就换上，随时换回来。去过外镇，那边的衣裳也能裁。'],
       ['看戏', '大集 4 级搭起戏台，赶集和过节的晚上 6 点开锣。看完一出，当晚小费多三成。'],
       ['观海轮', '大集升到 5 级转起来，一天能坐一回，看得见官道的尽头。坐过了，当天走路都轻快。'],
-      ['邻镇', '把东山路修到 2 级，村东的驿站就有车去沙漠里的月牙镇，3 级通到雪山下的云顶镇。镇上能问口味、买当地的料、叉当地的鱼、跟掌勺的学菜。单程半个钟头，厨师和服务员都雇齐了，你出门以后，小馆到了饭点自己开门。'],
+      ['邻镇', '东山路一段一段往外修，故事讲到哪儿，路就能修到哪儿：2 级通到沙漠里的月牙镇，3 级通到雪山下的云顶镇，坐村东驿站的车。镇上能问口味、买当地的料、叉当地的鱼、跟掌勺的学菜。单程半个钟头，厨师和服务员都雇齐了，你出门以后，小馆到了饭点自己开门。'],
       ['改良', '去过外镇，那边的人就会来小馆吃饭、住店。在灶台翻到「改良」，挑一道菜加一到三样料，请人尝尝。五样味道越接近那边的口味，星越多，一颗星多付两成。'],
       ['分店', '在一个镇攒够 15 颗星，镇上的空铺子就能盘下来开分店。每天早上送账来，还捎当地的鱼和料；菜改得越合口味，账越多。'],
     ]],
   };
   // ---------- 老存档头一回打开新版：村里添了什么 ----------
-  // [图标, 名字, 一句话, 点了打开哪个面板, 参数]
+  // [图标, 名字, 一句话, 点了打开哪个面板, 参数, 第几版添的（不写是 2，见 G.NEWS）]
   const FRESH = [
     ['hand', '左手推摇杆', '左半边按住就能走，右半边拖一拖看别处。右下角的圆按钮，做手边的事。', 'settings'],
     ['wheel', '自己捞鱼的机器', '捞鱼水车和起网机，缺什么先捞什么，都能升级。', 'build', { id: 'wheel' }],
@@ -1231,17 +1239,19 @@
     ['cart', '月牙镇和云顶镇', '东山路接着往外修，坐车去沙漠和雪山。学那边的菜，把咱们的菜改到他们爱吃。', 'build', { id: 'road' }],
     ['book', '帮手', '谁干了多少都写着，还能花金币教他们练手艺。', 'people'],
     ['lantern', '四季和节日', '每季有新菜，过节的时候广场上有得玩。', 'plan'],
+    ['chat', '支线：十年前那场雨', '海湾的集、东山的路、二楼的客房，原来都连着那场雨。开着门做生意，自然有人来说起。', 'quest', undefined, 3],
   ];
+  const fresh = () => FRESH.filter((f) => (f[5] || 2) > (G.state.news || 0));
   let going = false;                      // 点了一样去看，看完还回到这张单子
   P.define('fresh', {
     title: '村里添了新东西',
     sub: '点一样去看看',
-    render: () => FRESH.map(([icon, name, text], i) => `<button class="row news" data-a="see" data-id="${i}">${ico(icon, 'l')}<span><b class="name">${name}</b><span class="desc">${text}</span></span><i>›</i></button>`).join('')
-      + '<div class="note">不知道先做哪样，点屏幕上的任务条，挑一件「见识」。</div><button class="act wide go" data-a="ok">知道了</button>',
+    render: () => fresh().map(([icon, name, text], i) => `<button class="row news" data-a="see" data-id="${i}">${ico(icon, 'l')}<span><b class="name">${name}</b><span class="desc">${text}</span></span><i>›</i></button>`).join('')
+      + `${fresh().length > 1 ? '<div class="note">不知道先做哪样，点屏幕上的任务条，挑一件「见识」。</div>' : ''}<button class="act wide go" data-a="ok">知道了</button>`,
     on: (a, d) => {
       if (a === 'ok') { P.close(); return; }
       if (a !== 'see') return;
-      const [, , , name, arg] = FRESH[+d.id];
+      const [, , , name, arg] = fresh()[+d.id];
       going = true;
       P.open(name, arg);
     },

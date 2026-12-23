@@ -651,13 +651,14 @@ async function whatsNew({ p }) {
   });
   const q = await p.context().browser().newPage(PHONE);
   await q.route(/^https:/, (r) => r.abort());
-  await q.addInitScript((raw) => { if (!sessionStorage.put) { sessionStorage.put = 1; localStorage.setItem('yuhuo-xiaoguan.save.v1', raw); } }, old);
   await q.goto(PAGE);
+  await q.evaluate((raw) => localStorage.setItem('yuhuo-xiaoguan.save.v1', raw), old);      // 页面开好了再放：抢在开页前写的，浏览器偶尔会丢
+  await q.reload();
   await q.tap('[data-a=start]');
   await q.waitForSelector('.row.news', { timeout: 5000 });
   assert.equal(await q.evaluate(() => document.querySelector('.sheet .body').scrollWidth <= document.querySelector('.sheet .body').clientWidth), true, '单子横着出了界');
   assert.deepEqual(await q.evaluate(() => G.ERRANDS.map((e) => e.icon).filter((n) => !G.Icons.has(n))), [], '见识里有图标没画');
-  assert.equal(await q.evaluate(() => [...document.querySelectorAll('.row.news img')].filter((i) => i.naturalWidth).length), 9, '单子上有图标没画');
+  assert.equal(await q.evaluate(() => [...document.querySelectorAll('.row.news img')].filter((i) => i.naturalWidth).length), 10, '单子上有图标没画');
   await q.tap('.row.news:has-text("海湾大集")');
   await q.waitForSelector('.row.build.focus');
   assert.match(await q.textContent('.row.build.focus'), /海湾大集/);
@@ -671,7 +672,148 @@ async function whatsNew({ p }) {
   await q.tap('[data-a=start]');
   await q.waitForTimeout(1800);
   assert.equal(await q.locator('.row.news').count(), 0, '下回打开又说一遍');
+  // 上一版来过的，只说这一版新添的那样
+  await q.evaluate(() => { G.Panels.close(); G.state.news = 2; });
+  await q.waitForSelector('.row.news', { timeout: 5000 });
+  assert.equal(await q.locator('.row.news').count(), 1, '说过的又说了一遍');
+  await q.tap('.row.news:has-text("支线")');
+  await q.waitForSelector('.sheet:has-text("任务")');
   await q.close();
+}
+
+/** 支线：早上门口多了一峰骆驼。二选一点得动；任务里看得到讲到哪，能回看；故事没讲到，大集盖不了；上床前把没听的听完；车到镇上接着讲。 */
+async function side({ p }) {
+  const begin = (day, clock, more) => p.evaluate(([d, at, code]) => {
+    const s = G.newState();
+    Object.assign(s, { day: d, clock: at, coins: 60000, wood: 400, stone: 400, draws: 99, daily: G.newDaily(d) });
+    s.tale.from = 1; s.quest.index = 27; s.daily.plan = 'simple'; s.flags.told = 99; s.buildings.restaurant = 3;
+    for (const h of G.Story.HOPES) s.tale.hopes[h.id] = 1;
+    for (const e of G.ERRANDS) s.quest.side[e.id] = 2;
+    new Function('s', code)(s);
+    if (G.Scenes.on()) G.Scenes.stop();
+    G.Panels.close();
+    G.Main.begin(s);
+    if (G.Home.inside) G.Home.leave();
+  }, [day, clock, more]);
+  const playing = (id) => p.waitForFunction((q) => G.Side.playing === q && document.querySelector('.scene:not(.out) canvas'), id, { timeout: 8000 });
+  const line = () => p.locator('.scene:not(.out) .scene-box p').textContent();
+  const sky = () => p.touchscreen.tap(WIDE / 2, TALL * 0.3);
+
+  // 早上推开门：手上没事就自己放起来，一句句点到二选一
+  await begin(3, 6.6, 's.buildings.bazaar = 1; Object.assign(s.side.seen, { tags1: 60, tags2: 63 });');
+  await playing('camel1');
+  const early = p.evaluate(() => new Promise((ok) => { const t = setInterval(() => { const b = document.querySelector('.scene:not(.out).ask [data-a=pick]'); if (b) { clearInterval(t); b.click(); ok(!!document.querySelector('.scene.ask')); } }, 5); }));
+  for (let i = 0; i < 40 && !(await p.locator('.scene.ask').count()); i++) { await p.waitForTimeout(190); await sky(); }
+  assert.equal(await early, true, '两句话刚摆出来，手快点到的不能算');
+  await p.waitForTimeout(400);
+  await sky();
+  assert.equal(await p.locator('.scene.ask [data-a=pick]').count(), 2, '点别处不该替人选');
+  const [a, b] = await p.locator('.scene.ask [data-a=pick]').evaluateAll((list) => list.map((q) => { const r = q.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, fit: q.scrollWidth <= q.clientWidth + 1 }; }));
+  for (const q of [a, b]) assert.ok(q.l >= 0 && q.r <= WIDE && q.b <= TALL && q.b - q.t >= 44 && q.r - q.l >= 120 && q.fit, `选项摆不下：${JSON.stringify(q)}`);
+  assert.ok(a.r <= b.l || a.b <= b.t, '两个选项叠在一起');
+  await p.tap('.scene.ask [data-a=pick] >> nth=1');
+  await p.waitForTimeout(500);
+  assert.match(await line(), /放回了篮子里/, '接的该是选过的那一句');
+  await skip(p);
+  await p.waitForFunction(() => /东山路/.test(document.querySelector('.toasts').textContent));      // 讲到这儿，路能动工了
+  assert.deepEqual(await p.evaluate(() => [G.state.side.pick.feed, G.state.side.seen.camel1 > 0, G.Sim.paused]), [1, true, false]);
+
+  // 骆驼卧在门口，走过去能摸
+  await p.evaluate(() => { const o = G.map.objects.find((q) => q.kind === 'camel'), t = G.Map.standTile(G.map, o, G.player.x, G.player.y); G.Actor.place(G.player, t.x, t.y); });
+  await p.waitForFunction(() => document.querySelector('.act-key').textContent.includes('摸摸'));
+  await p.evaluate(() => { const R = G.Render, float = R.float; window.heard = ''; R.float = (x, y, text, o) => { window.heard += text; float(x, y, text, o); }; });
+  await p.tap('.act-key');
+  await p.waitForFunction(() => G.Lore.TALK.camel.some((t) => window.heard.includes(t)));      // 话从它头顶冒出来
+
+  // 能动工了：小馆还差几级的，一并说
+  assert.deepEqual(await p.evaluate(() => [4, 3].map((lv) => G.SideUI.open(Object.assign({}, G.state, { construction: null, buildings: Object.assign({}, G.state.buildings, { restaurant: lv, road: 1 }) }), { site: 'road', lv: 2 }))),
+    ['照着沙枣的脚印，东山路能修进大漠了', '照着沙枣的脚印，东山路能修进大漠了，要先把小馆升到 4 级']);
+
+  // 任务里：讲到哪、在等什么；讲过的能回看，看的是当时选的那句
+  await p.evaluate(() => G.Panels.open('quest'));
+  await p.waitForSelector('.row.side');
+  assert.equal(await p.locator('.row.side').count(), 3);                   // 逢三、骆驼、骆驼来了才轮到的长凳
+  assert.deepEqual(await p.evaluate(() => Object.values(G.Lore.ARCS).map((q) => q.icon).filter((n) => !G.Icons.has(n))), [], '支线有图标没画');
+  assert.match(await p.textContent('.row.side:has-text("认路的骆驼")'), /骆驼赖在门口不走/);
+  const before = await p.evaluate(() => JSON.stringify(G.state.side));
+  await p.tap('.row.side:has-text("认路的骆驼") [data-a=again]');
+  await p.waitForSelector('.scene:not(.out)');
+  for (let i = 0; i < 9; i++) { await p.waitForTimeout(190); await sky(); assert.equal(await p.locator('.scene.ask').count(), 0, '回看不用再选'); }
+  await skip(p);
+  await p.waitForSelector('.scene', { state: 'detached' });
+  assert.equal(await p.evaluate(() => JSON.stringify(G.state.side)), before, '回看一遍，什么都不该变');
+
+  // 跳过的算选了头一句
+  await begin(8, 12, "Object.assign(s.buildings, { restaurant: 5, bazaar: 1, road: 2 }); Object.assign(s.side.seen, { tags1: 60, tags2: 63, camel1: 78, camel2: 84, bench1: 110 }); s.side.news = 'jar1'; s.side.came = 203;");
+  await playing('jar1');
+  await skip(p);
+  await p.waitForFunction(() => G.state.side.seen.jar1 > 0);
+  assert.equal(await p.evaluate(() => G.state.side.pick.pot), 0);
+
+  // 故事没讲到，大集盖不了：说在等什么；讲到了就能盖
+  await begin(2, 10, 's.buildings.restaurant = 2;');
+  await p.evaluate(() => G.Panels.open('build', { id: 'bazaar' }));
+  assert.match(await p.textContent('.row.build.focus'), /那片沙滩空了十年/);
+  assert.equal(await p.locator('.row.build.focus [data-a=build]').isDisabled(), true);
+  await p.evaluate(() => { Object.assign(G.state.side.seen, { tags1: 50, tags2: 53 }); G.Panels.redraw(); });
+  assert.equal(await p.locator('.row.build.focus [data-a=build]').isDisabled(), false);
+
+  // 忙到半夜，老周的灯还没看：躺下之前先放，放完接着睡
+  await begin(3, 21, 's.buildings.bazaar = 1; Object.assign(s.side.seen, { tags1: 50, tags2: 53, camel1: 78, tags3: 84 }); s.side.open.tags = 40;');
+  await p.evaluate(() => { G.player.x = 30 * 16; G.player.y = 40 * 16; G.Panels.open('sleep'); });
+  await p.tap('.sheet .act.go');
+  await playing('tags4');
+  await skip(p);
+  await p.waitForSelector('.sum-sheet', { timeout: 8000 });
+  assert.equal(await p.evaluate(() => G.state.side.seen.tags4 > 0), true);
+
+  // 谁吃好了、什么装进了食盒、收到什么、哪条讲完了，都说一声
+  const told = (text) => p.waitForFunction((t) => document.querySelector('.toasts').textContent.includes(t), text);
+  await begin(9, 19, 'Object.assign(s.buildings, { restaurant: 5, bazaar: 1, road: 3, inn: 1 }); for (const a of G.Side.ARCS.slice(0, 4)) for (const q of a.steps) s.side.seen[q.id] = 100;');
+  await p.evaluate(() => G.Actor.place(G.player, 24, 22));
+  await playing('table');
+  await skip(p);
+  await told('能多抽一次锦囊了');
+  await told('支线「一桌人」讲完了');
+  await begin(9, 13, 'Object.assign(s.buildings, { restaurant: 5, bazaar: 1, road: 2 }); Object.assign(s.side.seen, { tags1: 50, tags2: 53, camel1: 78, camel2: 84, camel3: 90, camel4: 130 });');
+  await p.evaluate(() => { G.state.dishes.spicy_shrimp = 1; });
+  await told('装进食盒了');
+  await p.evaluate(() => G.Side.met(G.state, 'bench1'));
+  await told('书生吃好了，坐到门口的长凳上去了');
+
+  // 坐车到月牙镇，车一停就接着讲
+  await begin(9, 10, 'Object.assign(s.buildings, { road: 2, bazaar: 1 }); Object.assign(s.side.seen, { tags1: 50, tags2: 53, camel1: 78, camel2: 84, camel3: 90, camel4: 130, box: 134, camel5: 135, camel6: 180 }); s.towns.sand.been = 1;');
+  await p.evaluate(() => G.Town.go('sand'));
+  await skip(p);
+  await playing('camel7');
+  await skip(p);
+  await p.waitForFunction(() => G.state.side.seen.camel7 > 0 && !G.Sim.paused);
+  assert.equal(await p.evaluate(() => G.map.objects.some((o) => o.kind === 'folk' && o.id === 'man')), true, '小满该在他娘的灶边');
+
+  // 骆驼那条讲完了：第二天早上出门，看见它驮来的料
+  await p.evaluate(() => { const s = G.state; if (G.Town.at) G.Town.back(); s.day = 13; s.clock = 22; G.Home.enter(); G.Sim.sleep(); G.Sim.nextDay(); });
+  await p.waitForTimeout(400);
+  await p.evaluate(() => { G.Panels.close(); if (G.Scenes.on()) G.Scenes.skip(); });
+  const chili = await p.evaluate(() => G.state.inv.chili || 0);
+  assert.ok(chili >= 5, '第 14 天该驮来辣椒');
+  await p.evaluate(() => { if (G.Home.inside) G.Home.leave(); });
+  await p.waitForFunction(() => /沙枣驮来辣椒 ×5/.test(document.querySelector('.toasts').textContent));
+
+  // 端着菜的时候又点了别处，大按钮上写「送 1 桌 → 哪儿」：村里每样能点的都叫得出名字
+  await begin(9, 13, 'Object.assign(s.buildings, { restaurant: 5, bazaar: 5, road: 3, inn: 2, garden: 1, pier: 1 }); for (const a of G.Side.ARCS) for (const q of a.steps) s.side.seen[q.id] = 100; delete s.side.seen.camel6; delete s.side.seen.camel7; delete s.side.seen.table; s.side.came = 9 * 24 + 1; s.side.seen.bench1 = 9 * 24 + 1;');
+  const names = await p.evaluate(() => {
+    const me = G.player, was = [me.serve, me.afterServe], out = {};
+    for (const o of G.map.objects.filter((q) => q.act)) {
+      const key = `${o.act} ${o.id || o.kind}`;
+      me.serve = { customer: { table: 0 } }; me.afterServe = { o };
+      try { G.UI.refresh(); out[key] = document.querySelector('.service').textContent.trim(); } catch (e) { out[key] = '报错 ' + e.message; }
+    }
+    [me.serve, me.afterServe] = was;
+    G.UI.refresh();
+    return out;
+  });
+  for (const [key, label] of Object.entries(names)) assert.match(label, /^送 1 桌\s+→ [^\s\w]+\s+× 取消$/, `${key} 叫不出名字：${label}`);
+  assert.deepEqual(['chat camel', 'chat shu', 'chat he', 'chat bei'].map((k) => names[k].match(/→ (\S+)/)[1]), ['骆驼', '书生', '老何', '北叔']);
 }
 
 /** 一年的故事：开场一句句点过去；墙上的心愿单；中秋去接他，做一碗汤，团圆。 */
@@ -949,6 +1091,21 @@ async function trip({ p, touch }) {
 
   // 人在外头这一阵，家里没停
   assert.ok(await p.evaluate(() => G.state.open && G.state.stats.servedToday > 0), '家里没接着开');
+
+  // 在外头也能给家里的工程加急：面板关上，提示照出，字冒在自己头上（那座楼不在这张图里）
+  for (const [id, word] of [['traps', '一共 2 只'], ['bazaar', '海湾大集开张了']]) {
+    await p.evaluate((what) => {
+      const s = G.state, R = G.Render, float = R.float;
+      s.coins += 5000;
+      s.construction = { id: what, toLevel: 1, hoursLeft: 1, hoursTotal: 3 };
+      R.float = (x, y, ...rest) => { globalThis.__float = [x - G.player.x, y - G.player.y].map(Math.round); R.float = float; float(x, y, ...rest); };
+      G.Panels.open('build');
+    }, id);
+    await p.tap('.sheet [data-a=rush]');
+    await p.waitForSelector('.sheet', { state: 'detached', timeout: 3000 });
+    await p.waitForFunction((t) => document.querySelector('.toasts').textContent.includes(t), word);
+    assert.deepEqual(await p.evaluate(() => globalThis.__float), [0, -46], id + ' 的字冒在哪儿');
+  }
   await says(p, '回村');
   await forward(p, () => G.Panels.isOpen(), 40);
   assert.match(await p.textContent('.sheet .body'), /进账/);
@@ -1232,7 +1389,7 @@ async function evening({ p }) {
 
 firstOrder.indoors = true;
 tale.opening = true;
-const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '标题页不存档': peek, '老存档换新版': whatsNew, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '歇业去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
+const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '标题页不存档': peek, '老存档换新版': whatsNew, '支线故事': side, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '歇业去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome' });
