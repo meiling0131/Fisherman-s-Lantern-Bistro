@@ -251,8 +251,7 @@ test('撞上礁石弹开，洒一点汤；不会穿过去，也不会一直扣',
   for (let i = 0; i < 90; i++) { G.Sim.update(DT); assert.ok(Math.hypot(at().x - r.x, at().y - r.y) > r.r + 0.69, '开进石头里了'); }
   assert.ok(log.length >= 1 && log.length <= 3, `${log.length}`);
   const ram = () => { put(r.x, r.y - r.r - 0.75); G.player.vy = 5 * T; run(DT); }, k = log.length;
-  run(1.1); ram(); assert.equal(log.length, k + 1); ram(); run(0.5); ram(); assert.equal(log.length, k + 1, '一下撞上只洒一回'); run(0.6); ram(); assert.equal(log.length, k + 2);
-  assert.ok(Z().trip.warm < 100 - 7);
+  run(1.1); const w = Z().trip.warm; ram(); assert.equal(log.length, k + 1); assert.ok(w - Z().trip.warm > 7.5, '洒掉一点汤'); ram(); run(0.5); ram(); assert.equal(log.length, k + 1, '一下撞上只洒一回'); run(0.6); ram(); assert.equal(log.length, k + 2);
   const n = log.length; put(r.x, r.y - r.r - 1.2); push(0, 0.15); run(3);
   assert.equal(log.length, n, '轻轻蹭着不算撞');
 });
