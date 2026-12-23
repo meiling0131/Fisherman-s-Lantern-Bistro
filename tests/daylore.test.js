@@ -1,0 +1,335 @@
+'use strict';
+// 三十天的剧本：每件都有头有尾，话短，二选一两边都接得上，任务和礼物都认得，时间不和开门营业打架。
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { G, fresh } = require('./helpers.js');
+
+const L = G.DayLore, E = L.EVENTS, J = L.JOBS;
+
+/** 总日程（设计文档）：第几天 → 哪一件。 */
+const PLAN = {
+  2: 'persimmon', 3: 'rival', 4: 'cloth', 5: 'snow', 6: 'shepherd', 7: 'laba', 8: 'couplet', 9: 'kids', 10: 'apprentice', 11: 'bugs', 12: 'egg',
+  13: 'kite', 14: 'critic', 15: 'scale', 16: 'birthday', 17: 'field', 18: 'longday', 19: 'sunning', 20: 'firefly', 21: 'notes', 22: 'openseason', 23: 'polish',
+  25: 'school', 26: 'sick', 27: 'brew', 28: 'exam', 29: 'snowball', 30: 'longtable',
+};
+const MODES = ['still', 'fall', 'wind', 'run', 'fly', 'hide', 'pop', 'sweep'];
+const GAMES = ['couplet', 'egg', 'scale', 'critic', 'snow', 'brew', 'taste'];
+const PLACES = ['home', 'road', 'garden', 'river', 'beach', 'village', 'houses'];
+const POSTS = ['home', 'shop', 'garden', 'river', 'beach', 'bridge'];
+/** 二包的料、菜，四五包的家具、衣裳：没合进来之前照文档认。 */
+const TERM_ITEMS = ['persimmon', 'radish', 'tofu', 'mushroom', 'lamb', 'bean', 'pear', 'cress', 'toon', 'egg', 'plum', 'melon', 'duck', 'wine', 'taro'];
+const TERM_DISHES = ['laba_congee', 'lamb_soup', 'cold_noodle'];
+const DECOR = ['term_screen', 'kid_drawing', 'firefly_jar', 'snowman', 'village_photo', 'old_kite', 'couplet', 'wine_jar'];
+const WEAR = ['padded', 'newyear', 'sundress'];
+const isItem = (id) => !!G.ITEMS[id] || TERM_ITEMS.includes(id);
+const isDish = (id) => !!G.RECIPES[id] || TERM_DISHES.includes(id);
+
+/** 第几天的一份存档。o：home 阿舟回来了 | seen 前头的都见过（1 做成 2 没赶上）| pick 前头选的都是第几个 | max 房子都盖满 | camel 小满回过家了。 */
+function world(day, o) {
+  const p = o || {}, s = fresh(3);
+  s.day = day; s.tale.from = 1; s.tale.read = 9;
+  s.daily = G.newDaily(day);
+  if (p.home) { s.tale.home = 24; s.tale.said = { post: p.pick || 0 }; }
+  if (p.seen) for (const e of E) if (e.day < day) s.days.seen[e.id] = p.seen;
+  if (p.seen) for (const k of KEYS) s.days.pick[k] = p.pick || 0;
+  if (p.max) for (const id of Object.keys(s.buildings)) s.buildings[id] = G.buildingDef(id).max;
+  if (p.camel) for (const id of ['camel1', 'camel2', 'camel3', 'camel4', 'camel5', 'camel6', 'camel7']) s.side.seen[id] = 1;
+  G.state = s;
+  return s;
+}
+/** 剧本里问过的每一处二选一的名字。 */
+const KEYS = [];
+(function walk(x) {
+  if (typeof x === 'function') { const m = String(x).match(/ask\('(\w+)'/g); if (m) for (const q of m) KEYS.push(q.slice(5, -1)); return; }
+  if (!x || typeof x !== 'object') return;
+  if (x.ask) KEYS.push(x.ask);
+  for (const k of Object.keys(x)) walk(Object.getOwnPropertyDescriptor(x, k).get ? null : x[k]);
+})(E.map((e) => [e.talk, e.done, e.lose, e.late, e.alt, e.task]));
+
+/** 会碰上的几种光景：头一遍玩的、没赶上的、老存档头一回碰见的、第二年的。 */
+const LIVES = [
+  ['头一遍，都赶上了，选头一个', { seen: 1, pick: 0 }],
+  ['头一遍，都赶上了，选后一个', { seen: 1, pick: 1 }],
+  ['一件都没赶上', { seen: 2, pick: 0 }],
+  ['老存档，前头的都没见过', { max: true, camel: true }],
+  ['老存档，阿舟回来了', { max: true, camel: true, home: true }],
+  ['第二年，前头的都见过', { seen: 1, pick: 1, home: true, max: true }],
+];
+const life = (e, o) => world(e.day, e.day > 24 && !o.max ? Object.assign({ home: true }, o) : o);
+/** 这时候演的是哪一套。 */
+const cast = (e, s) => (e.alt && e.when && !e.when(s) ? Object.assign({}, e, e.alt) : e);
+/** 走一遍：二选一都选 i。返回 [{ who, text } | { ask, opts }]。 */
+function run(s, lines, i) {
+  const c = G.Days.script(s, lines), out = [];
+  for (let l; (l = c.next());) { out.push(l); if (l.ask) c.choose(i); }
+  return out;
+}
+const steps = (e) => (!e.task ? [] : e.task.kind === 'steps' ? e.task.list : [e.task]);
+/** 一件事里的每一段话：[哪一段, 剧本]。 */
+const parts = (e) => [['talk', e.talk], ['done', e.done], ['late', e.late]].concat(e.lose ? [['lose', e.lose]] : [], steps(e).filter((t) => t.say).map((t, i) => ['say' + i, t.say]));
+/** 每件、每种光景、每种选法，都叫 fn(哪一件, 哪一段, 一句句, 说明)。 */
+function every(list, fn) {
+  for (const e of list) for (const [name, o] of LIVES) for (const i of [0, 1]) {
+    const s = life(Object.assign({ day: 31 }, e.day ? { day: e.day } : {}), o), v = cast(e, s);
+    if (e.when && !e.when(s) && !e.alt) continue;                 // 这时候轮不到它
+    for (const [part, lines] of parts(v)) fn(v, part, run(s, lines, i), `${e.id}.${part}（${name}，选 ${i}）`);
+  }
+}
+const said = (list) => list.filter((l) => !l.ask);
+
+// ---------- 排得对不对 ----------
+
+test('二十八件，一天一件，和总日程一样；第 24 天没有', () => {
+  assert.equal(E.length, 28);
+  assert.deepEqual(Object.fromEntries(E.map((e) => [e.day, e.id])), PLAN);
+  assert.equal(new Set(E.map((e) => e.id)).size, E.length);
+  assert.deepEqual(E.map((e) => e.day), E.map((e) => e.day).sort((a, b) => a - b), '照日子排');
+});
+
+test('每件都齐：题目、图标、谁来说、几点、站哪儿、开头收尾没赶上、礼', () => {
+  for (const e of E.concat(J)) {
+    assert.ok(e.title && e.title.length <= 9, `${e.id} 的题目：${e.title}`);
+    assert.ok(e.icon, e.id + ' 没有图标');
+    assert.ok(L.CAST[e.who], `${e.id} 的 ${e.who} 不在名单里`);
+    for (const k of e.with || []) assert.ok(L.CAST[k], `${e.id} 一起来的 ${k} 不在名单里`);
+    assert.ok(e.at >= 6 && e.until <= 24 && e.until - e.at >= 2, `${e.id} 的时辰 ${e.at}–${e.until}`);
+    assert.ok(POSTS.includes(e.post) || (Array.isArray(e.post) && e.post.length === 2), e.id + ' 站哪儿');
+    assert.ok(e.talk && e.done && e.late && e.task && e.gift, e.id + ' 缺一段');
+    if (e.when) assert.ok(typeof e.when === 'function');
+  }
+});
+
+test('出场的人：十二位街坊都在，名字不和村里的居民重，孩子标着小', () => {
+  const names = Object.values(L.CAST).map((c) => c.name);
+  for (const n of ['豆包', '二妞', '铁蛋', '柳三娘', '阿锦', '鲁木匠', '秦羊倌', '陶先生', '老周', '老何', '小满', '云姐', '阿渔', '阿舟']) assert.ok(names.includes(n), n + ' 不在名单里');
+  assert.equal(new Set(names).size, names.length);
+  for (const n of names) assert.ok(!G.NAMES.includes(n), n + ' 和居民重名');
+  for (const k of ['doubao', 'erniu', 'tiedan']) assert.equal(L.CAST[k].small, true);
+  const looks = Object.values(L.CAST).filter((c) => c.look).map((c) => JSON.stringify(c.look));
+  assert.equal(new Set(looks).size, looks.length, '没有两个人长得一样');
+});
+
+// ---------- 话 ----------
+
+test('每句话：说话的人在名单里，不超过 44 个字，有标点收住，没有占位的字', () => {
+  const names = Object.values(L.CAST).map((c) => c.name).concat('');
+  every(E.concat(J), (e, part, list, at) => {
+    for (const l of list) {
+      if (l.ask) {
+        assert.equal(l.opts.length, 2, at);
+        for (const o of l.opts) assert.ok(o.length >= 2 && o.length <= 14 && !/[。]$/.test(o), `${at}：选项「${o}」`);
+        assert.notEqual(l.opts[0], l.opts[1]);
+        continue;
+      }
+      assert.ok(names.includes(l.who), `${at}：${l.who} 是谁`);
+      assert.ok(l.text.length > 0 && l.text.length <= 44, `${at}：${l.text.length} 字「${l.text}」`);
+      assert.match(l.text, /[。！？…」—]$/, `${at}：没收住「${l.text}」`);
+      assert.doesNotMatch(l.text, /undefined|null|NaN|TODO|XX|待补|占位|\.\.\.|[a-zA-Z]{2,}/, `${at}「${l.text}」`);
+      assert.doesNotMatch(l.text, /["'“”‘’,;:!?]/, `${at}：标点「${l.text}」`);
+    }
+  });
+});
+
+test('不解释情绪、不喊口号：不用这些词', () => {
+  const BAN = /仿佛|似乎|不禁|忍不住|感动|温暖|幸福|热泪|眼眶|心里一|心头|不由得|宛如|犹如|默默地|微微一笑|加油|努力|梦想|坚持就是/;
+  every(E.concat(J), (e, part, list, at) => { for (const l of said(list)) assert.doesNotMatch(l.text, BAN, `${at}「${l.text}」`); });
+});
+
+test('长短：开头 5–12 句，收尾 3–10 句，没赶上 1–4 句；全村长桌那天可以长', () => {
+  every(E, (e, part, list, at) => {
+    const n = said(list).length, big = e.id === 'longtable';
+    if (part === 'talk') assert.ok(n >= 5 && n <= 12, `${at}：${n} 句`);
+    if (part === 'done' || part === 'lose') assert.ok(n >= 3 && n <= (big ? 34 : 10), `${at}：${n} 句`);
+    if (part === 'late') assert.ok(n >= 1 && n <= 4, `${at}：${n} 句`);
+    if (part.startsWith('say')) assert.ok(n >= 1 && n <= 6, `${at}：${n} 句`);
+  });
+});
+
+test('二选一：多数的日子都有，选了哪边都有回应，两边不一样', () => {
+  const asked = new Set();
+  for (const e of E) for (const [name, o] of LIVES) {
+    const s = life(e, o), v = cast(e, s);
+    for (const [part, lines] of parts(v)) {
+      const a = run(s, lines, 0), b = run(s, lines, 1), i = a.findIndex((l) => l.ask);
+      if (i < 0) continue;
+      asked.add(e.id);
+      const tail = (list) => said(list.slice(i + 1)).map((l) => l.text).join('|');
+      assert.notEqual(tail(a), tail(b), `${e.id}.${part}（${name}）：选哪边都一样`);
+      assert.ok(a[i + 1] && !a[i + 1].ask && b[i + 1] && !b[i + 1].ask, `${e.id}.${part}（${name}）：选完没人接话`);
+    }
+  }
+  assert.ok(asked.size >= 22, `只有 ${asked.size} 天有得选`);
+});
+
+test('隔几天还有人提起：前头选的，后头的话跟着变', () => {
+  const text = (id, o, i) => { const e = E.find((q) => q.id === id), s = life(e, o), v = cast(e, s); return parts(v).map(([, lines]) => said(run(s, lines, i || 0)).map((l) => l.text).join('|')).join('||'); };
+  const swap = (id, key) => { const e = E.find((q) => q.id === id), s = life(e, { seen: 1, pick: 0 }), at = (k) => { s.days.pick[key] = k; return parts(cast(e, s)).map(([, lines]) => said(run(s, lines, 0)).map((l) => l.text).join('|')).join('||'); }; return [at(0), at(1)]; };
+  for (const [id, key] of [['longtable', 'lamb'], ['longtable', 'ledger'], ['longtable', 'wine'], ['school', 'kite']]) { const [a, b] = swap(id, key); assert.notEqual(a, b, `${id} 没人提起 ${key}`); }
+  // 没见过的，不会凭空提起
+  const none = text('longtable', { max: true, home: true });
+  assert.doesNotMatch(none, /账本|那本账|那年满街跑/);
+  assert.doesNotMatch(text('school', { max: true, home: true }), /风筝|去年的糖/);
+});
+
+test('阿舟回来以后，没人再说他在京城、在路上', () => {
+  for (const e of E) {
+    const s = life(e, { max: true, camel: true, home: true }), v = cast(e, s);
+    for (const [part, lines] of parts(v)) for (const i of [0, 1]) for (const l of said(run(s, lines, i))) assert.doesNotMatch(l.text, /京城|等他回来|往年都是他写|还没回来/, `${e.id}.${part}「${l.text}」`);
+  }
+});
+
+test('没走到阿舟回来的存档，第 25 天以后不会让他开口', () => {
+  for (const e of E.filter((q) => q.day > 24)) for (const o of [{ max: true }, { seen: 1, pick: 1, max: true }]) {
+    const s = world(e.day, o), v = cast(e, s);
+    for (const [part, lines] of parts(v)) for (const i of [0, 1]) for (const l of said(run(s, lines, i))) assert.notEqual(l.who, '阿舟', `${e.id}.${part}「${l.text}」`);
+  }
+});
+
+test('不泄底：海上的事一个字不提', () => {
+  every(E.concat(J), (e, part, list, at) => { for (const l of said(list)) assert.doesNotMatch(l.text, /第七盏|七盏|海上看|外海|冯伯/, `${at}「${l.text}」`); });
+});
+
+test('一句话不说两遍：除了几个人的口头禅', () => {
+  const TIC = ['老夫只是路过。', '我先准备准备。', '叮。'], from = {};
+  for (const e of E.concat(J)) {
+    const own = new Set();
+    for (const [, o] of LIVES) for (const i of [0, 1]) { const s = life(Object.assign({ day: 31 }, e.day ? { day: e.day } : {}), o); for (const [, lines] of parts(cast(e, s))) for (const l of said(run(s, lines, i))) if (l.text.length > 5) own.add(l.text); }
+    for (const t of own) { if (from[t] && !TIC.includes(t)) assert.fail(`${from[t]} 和 ${e.id} 都说了「${t}」`); from[t] = e.id; }
+  }
+});
+
+// ---------- 任务 ----------
+
+const walk = {};
+/** 一开局、都盖满，这一格都走得到。 */
+function reach(x, y) {
+  for (const max of [false, true]) {
+    const m = walk[max] || (walk[max] = G.Map.build(world(20, { max })));
+    if (!G.Map.walkable(m, x, y)) return false;
+  }
+  return true;
+}
+function check(t, at, e) {
+  const has = (...ks) => { for (const k of Object.keys(t)) assert.ok(['kind', 'tip', 'verb', 'say', 'bring', ...ks].includes(k), `${at}：不认得的参数 ${k}`); };
+  const int = (n, k) => assert.ok(Number.isInteger(n) && n > 0, `${at}：${k}＝${n}`);
+  const spots = () => { const w = t.spots; if (typeof w === 'string') return assert.ok(PLACES.includes(w), `${at}：地方 ${w}`); assert.ok(Array.isArray(w) && w.length, at + '：没写地方'); for (const p of w) if (typeof p === 'string') assert.ok(PLACES.includes(p), `${at}：地方 ${p}`); else assert.ok(reach(p[0], p[1]), `${at}：[${p}] 走不到`); };
+  const hint = () => { assert.ok(!(t.dish && t.hint), at); if (t.hint) assert.ok(G.Orders.HINTS[t.hint], `${at}：没有这类菜 ${t.hint}`); if (t.dish) assert.ok(isDish(t.dish), `${at}：没有这道菜 ${t.dish}`); };
+  if (t.tip != null) assert.ok(t.tip.length > 4 && t.tip.length <= 30, `${at}：说明 ${t.tip}`);
+  if (t.verb != null) assert.ok(t.verb.length <= 5, `${at}：动作键 ${t.verb}`);
+  if (t.bring) for (const k of Object.keys(t.bring)) { assert.ok(isItem(k), `${at}：捎来的 ${k}`); int(t.bring[k], k); }
+  if (t.rival) { assert.ok(L.CAST[t.rival.who], at); assert.ok(t.rival.pace > 0, at); }
+  if (t.kind === 'gather') { has('prop', 'goal', 'spots', 'mode', 'secs', 'hint'); assert.ok(t.prop, at); assert.ok(MODES.includes(t.mode), `${at}：${t.mode}`); int(t.goal, 'goal'); assert.ok(t.goal <= 10, at); spots(); if (t.secs) assert.ok(t.secs >= 40, at); if (t.mode === 'hide') assert.ok(t.hint, at + '：躲着的要有动静'); }
+  else if (t.kind === 'serve') { has('goal', 'meal', 'hint', 'rival'); int(t.goal, 'goal'); assert.ok(['lunch', 'dinner'].includes(t.meal), at); hint(); }
+  else if (t.kind === 'carry') { has('goal', 'dish', 'hint', 'spots', 'secs', 'who'); for (const k of [].concat(t.who || [])) assert.ok(L.CAST[k], `${at}：${k} 是谁`); int(t.goal, 'goal'); assert.ok(t.goal <= 4, at + '：别跑断腿'); spots(); hint(); }
+  else if (t.kind === 'catch') { has('goal', 'sp', 'by', 'rival', 'until'); int(t.goal, 'goal'); assert.ok(['n', 'cm'].includes(t.by), at); if (t.sp) assert.ok(G.FISH[t.sp], at); }
+  else if (t.kind === 'cook') { has('goal', 'dish', 'hint', 'perfect'); int(t.goal, 'goal'); assert.ok(t.goal <= 3, at); hint(); }
+  else if (t.kind === 'play') { has('game', 'opts'); assert.ok(GAMES.includes(t.game), `${at}：${t.game}`); }
+  else if (t.kind === 'wear') { has('tag'); assert.ok(['spring', 'summer', 'autumn', 'winter'].includes(t.tag), `${at}：${t.tag}`); }
+  else if (t.kind === 'place') { has('n'); int(t.n, 'n'); }
+  else assert.fail(`${at}：不认得的任务 ${t.kind}`);
+  // 要跑开的排在关门的时候，招呼客人的排在那一市里
+  if (t.kind === 'serve') assert.ok(t.meal === 'lunch' ? e.at < 11 && e.until >= 14 : e.at < 17 && e.until >= 22, `${at}：时辰对不上${t.meal}`);
+  else if (steps(e).every((q) => q.kind !== 'serve')) assert.ok(e.until <= 11 || (e.at >= 14 && e.until <= 17) || e.until >= 23, `${at}：${e.at}–${e.until} 撞上开门营业`);
+}
+
+test('任务：种类和参数都认得，地方都走得到，不和开门营业打架', () => {
+  for (const e of E) for (const [name, o] of LIVES) {
+    const v = cast(e, life(e, o));
+    assert.ok(steps(v).length >= 1 && steps(v).length <= 5, e.id);
+    steps(v).forEach((t, i) => check(t, `${e.id}（${name}）第 ${i + 1} 步`, v));
+  }
+});
+
+test('玩法天天换：同一种玩法不连着两天，三十天里用全了', () => {
+  const kind = (e) => { const t = steps(e)[0]; return t.kind + (t.mode || t.game || ''); }, used = new Set();
+  for (const e of E) for (const t of steps(e)) used.add(t.kind + ':' + (t.mode || t.game || ''));
+  for (let i = 1; i < E.length; i++) assert.notEqual(kind(E[i]), kind(E[i - 1]), `${E[i - 1].id} 和 ${E[i].id} 一样`);
+  for (const g of GAMES) assert.ok(used.has('play:' + g), '没用上小游戏 ' + g);
+  for (const m of MODES) assert.ok(used.has('gather:' + m), '没用上 ' + m);
+  for (const k of ['serve:', 'carry:', 'catch:', 'cook:']) assert.ok(used.has(k), '没用上 ' + k);
+});
+
+// ---------- 礼 ----------
+
+function gift(g, at) {
+  for (const k of Object.keys(g)) assert.ok(['coins', 'lot', 'item', 'wood', 'stone', 'decor', 'wear', 'rep'].includes(k), `${at}：礼 ${k}`);
+  for (const k of ['coins', 'lot', 'wood', 'stone', 'rep']) if (g[k] != null) assert.ok(Number.isInteger(g[k]) && g[k] > 0, `${at}：${k}＝${g[k]}`);
+  for (const id of Object.keys(g.item || {})) { assert.ok(isItem(id), `${at}：没有 ${id}`); assert.ok(Number.isInteger(g.item[id]) && g.item[id] > 0 && g.item[id] <= 12, at); }
+  for (const id of [].concat(g.decor || [])) assert.ok(DECOR.includes(id) || (G.FURNITURE && G.FURNITURE[id]), `${at}：没有家具 ${id}`);
+  for (const id of [].concat(g.wear || [])) assert.ok(WEAR.includes(id), `${at}：没有衣裳 ${id}`);
+}
+
+test('礼：照总日程给；金币跟着家底慢慢涨；签八支上下，不连着给', () => {
+  const FIXED = { 4: ['wear', 'padded'], 9: ['decor', 'kid_drawing'], 13: ['decor', 'old_kite'], 19: ['wear', 'sundress'], 20: ['decor', 'firefly_jar'], 27: ['decor', 'wine_jar'], 29: ['decor', 'snowman'], 30: ['decor', 'village_photo'] };
+  let last = 0, lots = 0, lotDay = 0;
+  for (const e of E) {
+    gift(e.gift, e.id);
+    assert.ok(e.gift.coins >= last, `${e.id} 的金币比前一天少`);
+    last = e.gift.coins;
+    if (e.gift.lot) { assert.equal(e.gift.lot, 1); assert.ok(e.day - lotDay > 1, '连着两天给签'); lots++; lotDay = e.day; }
+    if (FIXED[e.day]) assert.equal(e.gift[FIXED[e.day][0]], FIXED[e.day][1], e.id);
+  }
+  const at = (day) => E.find((e) => e.day === day).gift;
+  assert.equal(at(3).lot, 1, '第 3 天头一支签');
+  assert.deepEqual([at(8).decor, at(8).wear], ['couplet', 'newyear']);
+  assert.ok(at(2).coins === 60 && at(15).coins === 800 && at(30).coins === 3000);
+  assert.ok(lots >= 7 && lots <= 9, `一共 ${lots} 支签`);
+});
+
+test('当天放开了什么，用一句话说一声', () => {
+  for (const day of [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13]) { const e = E.find((q) => q.day === day); assert.ok(e.open, `第 ${day} 天没说`); }
+  for (const e of E) if (e.open) assert.ok(e.open.length <= 44 && !/[。]$/.test(e.open), `${e.id}：${e.open}`);
+  assert.match(E.find((e) => e.day === 10).open, /厨师/);
+  assert.match(E.find((e) => e.day === 6).open, /羊肉/);
+});
+
+// ---------- 街坊的委托 ----------
+
+test('委托：十六张以上，话短，跟着小馆的级数走', () => {
+  assert.ok(J.length >= 16, `只有 ${J.length} 张`);
+  const ids = J.map((e) => e.id);
+  assert.equal(new Set(ids.concat(E.map((e) => e.id))).size, ids.length + E.length);
+  every(J, (e, part, list, at) => {
+    const n = said(list).length;
+    if (part === 'talk') assert.ok(n >= 2 && n <= 5, `${at}：${n} 句`);
+    else assert.ok(n >= 1 && n <= 4, `${at}：${n} 句`);
+  });
+  for (const e of J) {
+    const low = world(31, {}), a = { coins: e.gift.coins || 0, goal: steps(e)[0].goal || 0 };
+    steps(e).forEach((t, i) => check(t, `${e.id} 第 ${i + 1} 步（低）`, e)); gift(e.gift, e.id);
+    assert.ok(low);
+    world(31, { max: true });
+    steps(e).forEach((t, i) => check(t, `${e.id} 第 ${i + 1} 步（满）`, e)); gift(e.gift, e.id);
+    assert.ok((e.gift.coins || 0) >= a.coins && (steps(e)[0].goal || 0) >= a.goal, e.id + ' 级数高了反倒少');
+  }
+  assert.ok(new Set(J.map((e) => steps(e)[0].kind + (steps(e)[0].mode || steps(e)[0].game || ''))).size >= 12, '玩法不够花');
+  assert.ok(new Set(J.map((e) => e.who)).size >= 9, '来的人不够多');
+});
+
+test('委托：一年四季、老少存档，哪天都凑得出两张以上合适的', () => {
+  for (const o of [{}, { max: true, home: true, camel: true }]) for (let day = 31; day < 31 + 24; day++) {
+    const s = world(day, o), ok = J.filter((e) => !e.when || e.when(s) || e.alt);
+    assert.ok(ok.length >= 10, `第 ${day} 天只有 ${ok.length} 张`);
+  }
+});
+
+// ---------- 真的演一遍 ----------
+
+test('引擎接得住：第 2 天到第 30 天，天天推得开门、说得上话', () => {
+  for (const e of E) {
+    const s = world(e.day, e.day > 24 ? { home: true, seen: 1 } : { seen: 1 }), heard = [];
+    G.Days.show = (lines, done) => { heard.push(...said(run(s, lines, 0))); done(); };
+    s.daily.fired = { am: 1, pm: 1, cat: 1, fair: 1, lunch: 1, dinner: 1 };
+    s.clock = e.at;
+    G.Days.morning(s);
+    assert.equal(s.daily.event.id, e.id, `第 ${e.day} 天`);
+    G.Sim.init(s); G.Home.reset();
+    const at = G.map.spots.home;
+    G.Actor.place(G.player, at.x, at.y);
+    for (let t = 0; t < 12 && s.daily.event.st !== 'on'; t += 1 / 30) G.Sim.update(1 / 30);
+    assert.equal(s.daily.event.st, 'on', e.id + ' 没开口');
+    assert.ok(heard.length >= 5, e.id);
+    assert.ok(G.Days.card(s), e.id + ' 没有横幅');
+  }
+  G.Days.show = null;
+});
