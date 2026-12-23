@@ -194,7 +194,7 @@
     btn.addEventListener('click', () => { play('tap'); P.open('cards'); });
     hud.querySelector('.top').appendChild(btn);
     G.UI.asks.soon.push((s) => (G.Hours.due(s) ? null : errand(s, true)));
-    G.UI.asks.later.push((s) => errand(s, false));
+    G.UI.asks.later.push((s) => (s.inn.rooms.length && !G.Residents.count(s, 'page') && G.Inn.todo(s).length ? null : errand(s, false)));      // 客房的活儿先做
     news();
   };
   U.update = (dt) => {

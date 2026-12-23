@@ -14,7 +14,7 @@ const PHONE = { viewport: { width: WIDE, height: TALL }, isMobile: true, hasTouc
 
 /** 屏幕上的零件有没有互相压住、有没有跑出屏幕（在页面里执行）。 */
 function layout() {
-  const names = ['.time', '.stars', '.gear', '.coin', '.wood', '.stone', '.res.fish', '.tickets', '.quest', '.route', '.ev.trip', '.ev.glow', '.ev.run', '.ev.book', '.ev.feast', '.lamp-art', '.combo b', '.service', '.btn.open', '.btn.build', '.btn.people', '.btn.bag', '.stick', '.act-key'];
+  const names = ['.time', '.stars', '.gear', '.lots', '.coin', '.wood', '.stone', '.res.fish', '.tickets', '.quest', '.route', '.ev.trip', '.ev.glow', '.ev.run', '.ev.book', '.ev.feast', '.lamp-art', '.combo b', '.service', '.btn.open', '.btn.build', '.btn.people', '.btn.bag', '.stick', '.act-key'];
   const seen = [];
   for (const e of document.querySelectorAll('#hud .bump')) e.classList.remove('bump');      // 数字一变，那格会放大跳一下；量的是跳完以后
   for (const n of names) {
@@ -333,7 +333,7 @@ async function thief({ p, touch }) {
   await p.waitForFunction(() => G.Events.cat && G.Events.cat.state === 'leave');
 }
 
-/** 第二天在屋里醒来：抽签、挑一张订桌的条子、出门；顶上记着这一桌，点它就去凑缺的料。 */
+/** 第二天在屋里醒来：手里有签就抽、挑一张订桌的条子、出门；顶上记着这一桌，点它就去凑缺的料。 */
 async function morning({ p }) {
   await p.evaluate(() => {
     const s = G.state;
@@ -341,15 +341,17 @@ async function morning({ p }) {
     G.Tale.read(s, 0);                                                     // 头一封信已经读过了
     G.Sim.sleep(); G.Sim.nextDay(); G.Panels.close();
     s.inv = {}; s.wood = 0;
+    G.Cards.add(s, 1, '过节');                                              // 签要挣，不是天天有
   });
   await says(p, '看看墙上的灯');                                             // 第 2 天还没看过心愿单，先指一回
   await forward(p, () => G.Panels.current() === 'hopes');
   await p.waitForTimeout(600);
   await p.tap('.sheet .x');
-  await says(p, '抽今天的签');
-  await p.waitForSelector('.pick-sheet .pick');
+  await says(p, '抽一支签');
+  await p.waitForSelector('.lots-sheet .pick');
   await p.waitForTimeout(700);
   await p.locator('.pick').first().tap();
+  await p.tap('.lots-sheet [data-a=ok]');
   await says(p, '看看桌上的条子');
   await p.waitForSelector('.pick.book');
   await p.waitForTimeout(700);
@@ -466,6 +468,7 @@ async function lantern({ p }) {
     G.state.daily.book = { list: [{ who: '修桥的师傅', line: '', at: 18, n: 4, dish: 'fried_sardine', coins: 40, wood: 0, stone: 0 }], pick: 0, left: 4, got: 0, state: '', told: false };
     G.Glow.combo = 12; G.Glow.comboT = G.Glow.WINDOW; G.Glow.left = 20;
     G.state.coins = 123456;
+    G.state.lots = 12;                                                     // 签筒也占一格
     G.Sim.paused = true;
     G.UI.refresh();
   });
@@ -971,6 +974,7 @@ async function festival({ p, touch }) {
 
   // 冬至当天：大按钮领过去，到了褶子就点一下
   await day(6);
+  await p.evaluate(() => { G.state.inv.lamb = G.state.inv.radish = 9; });                       // 羊肉汤的料备齐了，才轮到过节
   await says(p, '冬至到了 · 去包饺子');
   await forward(p, () => G.Panels.isOpen(), 15);
   const before = (await paid()).coins;
