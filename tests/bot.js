@@ -172,7 +172,7 @@ function createBot(opts) {
   const BEACH = { x: 19, y: 29 };
   function fish() {
     const st = s(), tool = G.tool(st), run = G.Events.run;
-    if (!run && G.fishCount(st) >= G.fishCap(st)) return false;
+    if (!run && !G.Days.racing() && G.fishCount(st) >= G.fishCap(st)) return false;      // 比抓鱼的时候，满了也装得下
     // 有码头和鱼叉以后，下午去码头叉海鱼；鱼汛来了往鱼多的地方跑
     const pier = G.map.spots.fisherPier;
     const sea = !run && !!pier && !tool.hand && st.clock >= 13.9 && st.clock < 16.6;

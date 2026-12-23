@@ -23,16 +23,12 @@ function createDays(does) {
     G.Sim.steer(d.x - p.x, d.y - p.y);
     moving = true;
   }
-  /** 这件事要的菜里，挑一道会做、料也够的；还缺鱼返回 null。 */
-  function dish(s, t) {
-    const can = G.DISH_ORDER.filter((id) => G.Cooking.unlocked(s, id)), fit = can.filter((id) => (t.dish ? id === t.dish : !t.hint || G.Orders.match(t.hint, id)));
-    return (fit.length ? fit : can).find((id) => G.Cooking.wokMax(s, id) > 0) || null;
-  }
-  /** 掌勺：料够就做 n 份，不够先去抓鱼。 */
+  /** 掌勺：这件事要的菜里挑一道会做、料也够的，做 n 份。缺鱼就去抓；鱼篓满着抓不进，先随便做两锅腾地方。 */
   function cook(s, t, n) {
-    const id = dish(s, t);
-    if (!id) { me.fishing = true; return; }
-    if (cool <= 0) { cool = 2; does.wok(id, Math.max(1, Math.ceil(n / G.serves(id)))); }
+    const can = G.DISH_ORDER.filter((id) => G.Cooking.unlocked(s, id)), fit = can.filter((id) => (t.dish ? id === t.dish : !t.hint || G.Orders.match(t.hint, id)));
+    const ripe = (list) => list.find((id) => G.Cooking.wokMax(s, id) > 0), id = ripe(fit.length ? fit : can), full = G.fishCount(s) >= G.fishCap(s);
+    if (!id && !full) { me.fishing = true; return; }
+    if (cool <= 0) { cool = 2; does.wok(id || ripe(can), id ? Math.max(1, Math.ceil(n / G.serves(id))) : 6); }
   }
   /** 动作键上写着这几个字就按一下。 */
   function press(label) {
@@ -85,9 +81,9 @@ function createDays(does) {
     }
   }
 
-  /** 先顾别的：在屋里、端着菜、来了鱼汛（事情做到一半的先做完）；有客人等着自己；到点了店里又没雇齐人。 */
+  /** 先顾别的：在屋里、端着菜；有客人等着自己；到点了店里又没雇齐人。鱼汛让一让，先把这件做了。 */
   function busy(s) {
-    if (G.Sim.dayOver || G.Home.inside || G.Town.at || G.Tale.night || G.Fight.cur || G.player.serve || (G.Events.run && s.daily.event.st !== 'on')) return true;
+    if (G.Sim.dayOver || G.Home.inside || G.Town.at || G.Tale.night || G.Fight.cur || G.player.serve) return true;
     if (G.Sim.next() || G.Sim.hosting()) return true;
     return !G.Sim.staffed(s) && G.CUSTOMER.meals.some(([a, b]) => s.clock >= a - 0.4 && s.clock < b);
   }
