@@ -166,9 +166,12 @@
   // ---------- 货郎 ----------
 
   const LIMITED = { wood: true, stone: true };
+  const CARTS = [1, 5, 12, 25];                          // 木头、石头一天最多拉几车，各是平价的几倍：头一车平价，后头的要去外村调
 
-  /** 木头、石头今天一共卖多少：老主顾多卖一倍。 */
+  /** 木头、石头一车有多少：老主顾多一倍。 */
   B.shopLimit = (s) => G.shopLimit(s.buildings.restaurant) * (G.has(s, 'bargain') ? 2 : 1);
+  /** 木头、石头今天卖到第几车了（0 是平价那一车）；别的东西不分车，都是 0。 */
+  B.cart = (s, item) => (LIMITED[item] ? Math.min(CARTS.length - 1, Math.floor((s.shop[item] || 0) / B.shopLimit(s))) : 0);
   const ALWAYS = { veg: 1, rice: 1, spice: 1, wood: 1, stone: 1 };
   const TREAT = { flour: 1, sugar: 1 };                  // 只在做节日菜的那几天有
   const SAUCE = { soy: 1, vinegar: 1, sugar: 1 };        // 去过邻镇以后，改良菜要用
@@ -178,18 +181,33 @@
     for (const id of G.RECIPE_ORDER) { const r = G.RECIPES[id]; if (r.fest && G.Year.near(s, r.fest)) Object.assign(treats, r.needs); }
     return G.SHOP_ORDER.filter((it) => ALWAYS[it] || it === G.Forage.item(s) || (TREAT[it] && treats[it]) || (SAUCE[it] && G.Flavor.open(s)) || G.Town.traded(s, it));
   };
-  /** 今天还能买多少；配菜不限量；不卖的东西是 0。 */
+  /** 眼前这一车还剩多少（四车都卖完了是 0）；配菜不限量；不卖的东西是 0。 */
   B.shopLeft = (s, item) => {
     if (!B.shopList(s).includes(item)) return 0;
     if (!LIMITED[item]) return Infinity;
-    return Math.max(0, B.shopLimit(s) - (s.shop[item] || 0));
+    return Math.max(0, B.shopLimit(s) * (B.cart(s, item) + 1) - (s.shop[item] || 0));
   };
-  /** 货郎今天的价钱：老主顾半价。 */
-  B.price = (s, item) => (G.has(s, 'bargain') ? Math.ceil(G.SHOP[item] / 2) : G.SHOP[item]);
+  const tag = (s, item, cart) => Math.ceil(G.SHOP[item] * CARTS[cart] / (G.has(s, 'bargain') ? 2 : 1));
+  /** 货郎眼下的价钱：老主顾半价，木头、石头越往后的车越贵。 */
+  B.price = (s, item) => tag(s, item, B.cart(s, item));
+  /** 买 n 份一共要多少钱，跨着几车也算；今天买不到这么多是 Infinity。 */
+  B.shopCost = (s, item, n) => {
+    if (!LIMITED[item]) return n > B.shopLeft(s, item) ? Infinity : n * B.price(s, item);
+    const full = B.shopLimit(s);
+    let sold = s.shop[item] || 0, left = n, sum = 0;
+    while (left > 0) {
+      const cart = Math.floor(sold / full), k = Math.min(left, full * (cart + 1) - sold);
+      if (cart >= CARTS.length) return Infinity;
+      sum += k * tag(s, item, cart);
+      sold += k;
+      left -= k;
+    }
+    return sum;
+  };
   /** 现在最多买得起、买得到几份。 */
   B.shopMax = (s, item) => (G.SHOP[item] ? Math.min(B.shopLeft(s, item), Math.floor(s.coins / B.price(s, item))) : 0);
 
-  /** 买 n 份，钱或限量不够就能买几份算几份。返回实际买到的数量。 */
+  /** 买 n 份，钱不够、眼前这一车不够，就能买几份算几份。返回实际买到的数量。 */
   B.shopBuy = (s, item, n) => {
     const k = Math.max(0, Math.min(Math.floor(n), B.shopMax(s, item)));
     if (k <= 0) return 0;

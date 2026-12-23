@@ -684,12 +684,14 @@
     if (!lack) return Object.assign(thing(find('stove'), `做${G.RECIPES[id].name}`), { kind: 'cook', id });
     return G.SHOP[lack] ? thing(find('shop'), `买${G.ITEMS[lack].name}`) : Object.assign(spot(G.map.spots.fisherRiver[1], `抓${G.ITEMS[lack].name}`), { away: true });
   }
-  /** 盖楼还缺木头、石头：连料带工钱都付得起，就近找货郎买；不然自己去砍、去采。不缺返回 null。 */
+  const EASE = 4;                  // 外村调来的木石贵：手里有几倍的钱，才算宽裕
+  /** 盖楼还缺木头、石头：连料带工钱都付得起，就近找货郎买（调来的贵，手头宽裕才去）；不然自己去砍、去采。不缺返回 null。 */
   function material(s, cost) {
     const lack = ['wood', 'stone'].filter((m) => s[m] < cost[m]);
     if (!lack.length) return null;
-    const bill = lack.reduce((sum, m) => sum + (cost[m] - s[m]) * G.Building.price(s, m), cost.coins);
-    if (s.coins >= bill && G.Building.shopLeft(s, lack[0]) > 0) return thing(find('shop'), lack[0] === 'wood' ? '买木头' : '买石头');
+    const B = G.Building, dear = (m) => B.cart(s, m) > 0 || cost[m] - s[m] > B.shopLeft(s, m);
+    const bill = lack.reduce((sum, m) => sum + B.shopCost(s, m, cost[m] - s[m]) * (dear(m) ? EASE : 1), cost.coins);
+    if (s.coins >= bill) return thing(find('shop'), lack[0] === 'wood' ? '买木头' : '买石头');
     return Object.assign(nearestNode(lack[0] === 'wood' ? 'tree' : 'rock'), { away: true });
   }
   /** 最近的一棵树、一块石头；都采光了去货郎那里买。 */

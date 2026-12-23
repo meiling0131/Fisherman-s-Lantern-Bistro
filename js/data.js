@@ -181,7 +181,7 @@
   // ---- 货郎 ----
   G.SHOP = { veg: 5, rice: 6, spice: 8, osmanthus: 10, bamboo: 10, mugwort: 10, leaf: 10, flour: 7, sugar: 7, cumin: 18, chili: 15, butter: 21, berry: 15, soy: 8, vinegar: 8, pepper: 24, wood: 4, stone: 6 };      // 邻镇的料比当地贵一半；胡椒货郎没有，写个价是给大集估货用的
   G.SHOP_ORDER = Object.keys(G.SHOP);          // 今天摆出来的是其中几样，见 G.Building.shopList
-  G.shopLimit = (restaurantLevel) => 40 + 20 * (restaurantLevel - 1);   // 木头、石头每天各限量
+  G.shopLimit = (restaurantLevel) => 40 + 20 * (restaurantLevel - 1);   // 木头、石头一车各有多少，见 building.js
 
   // ---- 建筑：levels[n] 是升到 n 级的花费 ----
   const cost = (coins, wood, stone, hours, extra) => Object.assign({ coins, wood, stone, hours }, extra || {});

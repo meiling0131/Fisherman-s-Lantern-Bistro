@@ -47,7 +47,7 @@ function createBot(opts) {
     }
     return out;
   }
-  const MONEY = ['coins', 'wood', 'stone'];
+  const MONEY = ['coins', 'wood', 'stone'], DEAR = 0.3;      // 外村调来的木石，最多肯多花造价的几成
   /** 开工：排在前头的先盖；差钱差料的那处先把钱留出来，剩下的富余够了才动后面的。 */
   function build() {
     const st = s();
@@ -66,9 +66,10 @@ function createBot(opts) {
         for (const item of ['wood', 'stone']) {
           const lack = cost[item] - st[item];
           if (lack <= 0) continue;
-          const spare = st.coins - cost.coins - G.Residents.wageBill(st) - 30;
-          const n = Math.min(lack, Math.floor(spare / G.SHOP[item]));
-          if (n > 0) G.Building.shopBuy(st, item, n);
+          const B = G.Building, spare = st.coins - cost.coins - G.Residents.wageBill(st) - 30;
+          if (B.cart(st, item) && B.shopCost(st, item, lack) > Math.min(spare, cost.coins * DEAR)) continue;      // 平价的卖完了：调来的太贵就算了
+          const n = Math.min(lack, Math.floor(spare / B.price(st, item)));
+          if (n > 0) B.shopBuy(st, item, n);
         }
       }
       keep += cost.coins;
