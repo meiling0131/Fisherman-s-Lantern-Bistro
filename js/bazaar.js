@@ -258,7 +258,7 @@
 
   // look 盖在平常那身上，见 art/sprites.js 的 S.her；need：sand、snow 要先去过那个镇，home 要等他回来；tags 哪些日子应景，见 wear.js（阿锦裁的、人家送的也写在那儿）
   G.CLOTHES = {
-    indigo: { name: '蓝印花布', from: 'mart', tags: ['spring'], coins: 800, desc: '耐洗，沾了鱼腥也不怕', look: { shirtColor: '#4f7fc4', pantsColor: '#35508c', hatColor: '#dfe8f6', apron: false, trim: '#eaf1fb', print: { kind: 'flower', ink: '#eaf1fb', on: 'all' } } },
+    indigo: { name: '蓝印花布', from: 'mart', tags: ['spring'], coins: 800, desc: '耐洗，沾了鱼腥也不怕', look: { shirtColor: '#4f7fc4', pantsColor: '#35508c', hatColor: '#dfe8f6', apron: false, print: { kind: 'calico', ink: '#eaf1fb', on: 'all' } } },
     bamboo: { name: '竹青短打', from: 'mart', tags: ['summer'], coins: 1500, desc: '袖口扎紧，跑堂利索', look: { shirtColor: '#8fbf6a', pantsColor: '#4f7a4a', cut: '', hatColor: '#d8c27a', sash: '#d8c27a', trim: '#4f7a4a' } },
     peach: { name: '桃花襦裙', from: 'mart', tags: ['spring'], coins: 3000, desc: '裙摆像开春的河岸', look: { shirtColor: '#ffd6dc', pantsColor: '#e07f95', hatColor: '#f28aa0', apron: false, cut: 'gown', sash: '#fff3f2', print: { kind: 'petal', ink: '#ffe9ec', on: 'skirt' } } },
     fisher: { name: '渔娘斗笠', from: 'mart', tags: ['sea', 'summer'], coins: 4500, desc: '日头再大也晒不着', look: { shirtColor: '#e8dcb8', pantsColor: '#5b8a9c', hat: 'straw', hatColor: '#d9a45a', apron: false, sash: '#c8553d', trim: '#5b8a9c' } },
