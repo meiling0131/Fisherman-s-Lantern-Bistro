@@ -406,8 +406,10 @@ test('下一段在外镇的，说得出是哪处、哪条线：日子没到、�
     q.when = () => false; assert.equal(D().abroad(s).length, 1, '那边还有事没办完，也得人到了才办得了');
     q.home = () => true; assert.deepEqual(D().abroad(s), [], '家里还没备齐');
     delete q.home;
+    q.dark = true; assert.deepEqual(D().abroad(s), [], '天黑才讲的，早上先不催');
+    to(s, 13, 14.5); assert.equal(D().abroad(s).length, 1, '午场收了再动身，赶得上天黑');
     G.Tale.due = () => true; assert.deepEqual(D().abroad(s), [], '他回来那天，哪儿也不去');
-  } finally { delete q.when; delete q.home; G.Tale.due = due; }
+  } finally { delete q.when; delete q.home; delete q.dark; G.Tale.due = due; }
   told(s, 'camel7', 13);
   assert.deepEqual(D().abroad(s), []);
 });

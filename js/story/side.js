@@ -12,6 +12,7 @@
   const AGAIN = 2;                 // 没招待好，隔多久再来（游戏小时）
   const GAP = 1.5;                 // 在家讲的两段之间，至少歇多久
   const DAWN = 8, DARK = 18;       // 早上的几点以前，天黑的几点以后
+  const SET = 14;                  // 天黑的那段在外镇：午场收了动身，正好赶上
   const PATIENT = 2;               // 前头那条线等了几天还没开头，后头的就不等它了
   const NEAR = 13;                 // 在小馆周围几格之内，才算在家
   const BAY = { x: 42, y: 26 };    // 海湾：这一格往东往南
@@ -106,7 +107,7 @@
     if (!begun(s, arc) && (!ready(s, arc) || behind(s, arc) || opened(s, arc))) return false;
     const prev = i ? s.side.seen[arc.steps[i - 1].id] || 0 : 0, from = q.from && waited(s, arc) >= PATIENT ? NOON : q.from || (q.guest ? NOON : 0);
     return s.buildings.restaurant >= (q.rest || 0) && (!q.after || past(s, q.after)) && (there || !q.when || q.when(s))
-      && s.clock >= from && (!q.morning || s.clock < DAWN) && (!q.dark || (s.clock >= DARK && !darkToday(s))) && (!q.market || G.Bazaar.market(s))
+      && s.clock >= from && (!q.morning || s.clock < DAWN) && (!q.dark || (s.clock >= (there ? SET : DARK) && !darkToday(s))) && (!q.market || G.Bazaar.market(s))
       && now(s) - prev >= (q.gap || 0) && s.day - dayOf(prev) >= (q.days || 0)
       && (q.guest || q.place || q.morning || q.quick || now(s) - last(s) >= GAP);
   }
