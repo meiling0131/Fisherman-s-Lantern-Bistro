@@ -222,7 +222,7 @@
     if (!n.tub || !B.tubs.includes(n.tub) || !wants(n.tub)) n.tub = B.tubs.filter((q) => wants(q) && !G.npcs.some((o) => o !== n && o.tub === q)).sort((p, q) => B.inTub(q).length - B.inTub(p).length)[0] || null;
     const q = n.tub;
     if (!q) { const [x, y] = POSTS[i % POSTS.length]; if (walk(a, x, y)) a.dir = 'down'; return; }
-    const [x, y] = q.def.edge[q.def.edge.length - 1];
+    const [x, y] = q.def.post || q.def.edge[q.def.edge.length - 1];
     if (!walk(a, x, y)) return;
     G.Actor.face(a, (q.def.x + q.def.w / 2) * TILE, (q.def.y + q.def.h / 2) * TILE);
     if (n.swing > 0) return;

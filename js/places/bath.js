@@ -13,12 +13,12 @@
   B.LONG = 6; B.SLIPS = 8;                       // 自己起名字，最多几个字；往日的条子留几张
   B.MORE = 2;                                    // 泡透了又早睡的，第二天多管几个钟头
 
-  // 几级起有、占哪几格、坐哪儿（格，带小数）、从哪一格下水
+  // 几级起有、占哪几格、坐哪儿（格，带小数）、从哪一格下水、汤倌站在哪一格照看（不写就是下水的最后一格；大池南边让竹篱挡着，站到西边去）
   const POOLS = (B.POOLS = [
     { id: 'spring', name: '头泉', lv: 1, x: 1, y: 14, w: 2, h: 2, seats: [[1.55, 14.85], [2.5, 15.1]], edge: [[3, 14], [3, 15]] },
     { id: 'fence', name: '竹篱池', lv: 2, x: 5, y: 14, w: 2, h: 2, seats: [[5.52, 15.1], [6.45, 14.85]], edge: [[4, 14], [4, 15]] },
     { id: 'herb', name: '药汤', lv: 3, x: 1, y: 11, w: 2, h: 2, seats: [[1.55, 12.1], [2.5, 12.35]], edge: [[3, 11], [3, 12]] },
-    { id: 'big', name: '大池', lv: 4, x: 4, y: 10, w: 3, h: 3, seats: [[4.6, 12.2], [5.55, 11.7], [6.4, 12.3]], edge: [[4, 13], [5, 13], [6, 13]] },
+    { id: 'big', name: '大池', lv: 4, x: 4, y: 10, w: 3, h: 3, seats: [[4.6, 12.2], [5.55, 11.7], [6.4, 12.3]], edge: [[4, 13], [5, 13], [6, 13]], post: [3, 11] },
   ]);
 
   // ---------- 几级、几点 ----------
@@ -33,8 +33,10 @@
   B.today = (s) => s.daily.bath.got.reduce((n, q) => n + q.coins, 0);
   /** 今晚她泡透了没有。泡透了的，睡得晚也算睡足；早睡、泡汤两样都占，多管两个钟头。 */
   B.soaked = (s) => s.bath.dip === s.day;
+  // 晚到的几份是一份到了才下一份：先到的用着后到的，也得先垫一个空的（后一行：bathguest.js 要用、bathnight.js 才写的）
   const idle = () => {};
   Object.assign(B, { init: idle, fill: idle, update: idle, morning: idle, settle: idle, mind: idle, coming: () => -1, slow: () => 1, fresh: () => 1 });
+  Object.assign(B, { join: idle, wake: idle, nightly: idle, bed: idle, dipping: () => false });
 
   // ---------- 摆在地上的东西，见 base/map.js ----------
 
