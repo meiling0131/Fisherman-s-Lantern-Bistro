@@ -2117,3 +2117,6 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
 .row.ver i { font: normal 24px/1 var(--font-display); color: var(--wood); }
 .row.ver.on i { transform: rotate(90deg); }
 .ver-body { padding: 0 0 8px 12px; }
+
+/* ---------- 温泉馆 ---------- */
+.bath-plate { position: absolute; left: 0; top: 0; z-index: 0; font-family: "ZCOOL KuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif; line-height: 1; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 0 rgba(58, 36, 52, .55); }

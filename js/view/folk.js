@@ -48,7 +48,7 @@
   /** 街坊。从海上看村子的时候也画。 */
   F.residents = () => {
     for (const n of G.npcs) {
-      if (n.inside || n.customer) continue;                   // 进屋了；在小馆吃饭时跟客人一起画
+      if (n.inside || n.customer || n.soak) continue;         // 进屋了；在小馆吃饭时跟客人一起画；泡在温泉里的见 view/bathshow.js
       const job = n.res.job || '';
       if (n.lookJob !== job) { n.lookObj = S.jobLook(S.look(n.res.look), n.res.job); n.lookJob = job; }
       queue(n.actor, n.lookObj, { carry: n.actor.carry });
@@ -69,11 +69,11 @@
   /** 老板娘；在村里还有客人、街坊、阿舟、馋猫。 */
   F.queue = () => {
     const p = G.player;
-    queue(p, S.her(G.state), Object.assign({ carry: p.carry, carry2: p.carry2 }, R.perch && R.perch()));
+    if (!G.Bath.bathing) queue(p, S.her(G.state), Object.assign({ carry: p.carry, carry2: p.carry2 }, R.perch && R.perch()));
     if (G.Town.at) return;
     customers();
     F.residents();
-    if (G.Tale.zhou) queue(G.Tale.zhou.actor, S.ZHOU);
+    if (G.Tale.zhou && !G.Bath.mate) queue(G.Tale.zhou.actor, S.ZHOU);
     cat();
   };
 

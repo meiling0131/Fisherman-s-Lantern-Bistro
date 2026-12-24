@@ -30,7 +30,7 @@
     g.globalCompositeOperation = 'destination-out';
     for (const l of lit) L.shine(g, HOLE(l.r), l.x - cam.x, l.y - cam.y);
   };
-  /** 夜色压下来，灯照到的地方亮着。lit：亮着的灯 [{ x, y, r }]；own：主角身边那一小圈，躺在床上时没有；soft：灯影有多浓。 */
+  /** 夜色压下来，灯照到的地方亮着。lit：亮着的灯 [{ x, y, r, cool 只照亮、不染暖色 }]；own：主角身边那一小圈，躺在床上时没有；soft：灯影有多浓。 */
   L.night = (alpha, lit, own = true, soft = 0.32) => {
     lit = lit.filter((l) => onScreen(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2));
     shade = R.sheet(shade);
@@ -39,7 +39,7 @@
     wg.drawImage(shade, 0, 0);
     const glow = (op, reach, art, a) => {
       wg.globalCompositeOperation = op; wg.globalAlpha = Math.min(1, a * alpha / 0.56);
-      for (const l of lit) L.shine(wg, art(l.r * reach), l.x - cam.x, l.y - cam.y);
+      for (const l of lit) if (!l.cool) L.shine(wg, art(l.r * reach), l.x - cam.x, l.y - cam.y);
     };
     // 雪地本来就白，再加亮就成了一片惨白：改成往暖里染
     if (G.Town.at ? G.TownArt.white(G.Town.at) : G.Year.look(G.state) === 'snow') { glow('multiply', 1, AMBER, 0.62); glow('lighter', 0.5, EMBER, 0.1); }

@@ -417,7 +417,7 @@
       if (own !== 'gone') add(map, { kind: own ? 'fruit' : 'tree', act: own ? '' : seen(t, 'tree'), id: i, item: own, x: t.x, y: t.y, tall: 16, variant: t.variant, depleted: !own && (state.nodes.trees[i] || 0) >= 3 });
     });
     G.Farm.lay(state, (o) => add(map, o), (x, y, r) => light(map, x, y, r));
-    G.Bath.lay(state, (o, solid) => add(map, o, solid), (o) => block(map, o), (x, y, r, dy) => light(map, x, y, r, dy));
+    G.Bath.lay(state, (o, solid) => add(map, o, solid), (o) => block(map, o), (x, y, r, dy, cool) => { light(map, x, y, r, dy); map.lights[map.lights.length - 1].cool = !!cool; });
     map.rocks.forEach((t, i) => (fair && inRect(t.x, t.y, spare)) || G.Farm.rock(state, t) || M.under(state, t) || add(map, { kind: 'rock', act: seen(t, 'rock'), id: i, x: t.x, y: t.y, tall: 4, variant: t.variant, depleted: (state.nodes.rocks[i] || 0) >= 3 }));
 
     // 小馆：1–2 级露天小摊，3–4 级木屋，5–6 级大餐馆

@@ -391,6 +391,7 @@
     if (job === 'laborer') return Object.assign({}, look, { hat: 'band', hatColor: '#5a86c8', shirtColor: '#b98952' });
     if (job === 'farmer') return Object.assign({}, look, { hat: 'straw', shirtColor: '#6f9a5a', apron: true });
     if (job === 'builder') return Object.assign({}, look, { hat: 'band', hatColor: '#d8604a', shirtColor: '#5a7f96', apron: true });
+    if (job === 'bather') return Object.assign({}, look, { hat: 'band', hatColor: '#ffffff', shirtColor: '#33597f', pantsColor: '#28405e' });
     if (job === 'sailor') return Object.assign({}, look, { hat: 'band', hatColor: '#3f9a92', shirtColor: '#e8dcc0', sash: '#c8553d', sleeve: 'bare' });
     return look;
   };
