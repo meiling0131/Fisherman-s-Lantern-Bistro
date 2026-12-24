@@ -374,6 +374,7 @@
     j.phase = 'done';
     j.doneT = 0;
     if (j.g.grade) j.fx.cheer(j.g.grade === 2);
+    if (j.to) G.Audio.play(['burnt', 'good', 'perfect'][j.g.grade]);      // 平常这一声由 cook:wok 去响
     show();
   }
 

@@ -1,5 +1,4 @@
-// 京城在自家村子里也看得见的：镇上的人、那边来的客人长什么样；料、鱼、菜、小玩意的图标；送的四样家具。
-// 这一份跟着头一批下载，要小（压好了 6KB 以内）；城里的画在 art/capital.js、art/capitalland.js，标题出来以后才来。
+// 京城在自家村子里也看得见的：人的长相、图标、家具。跟着头一批下载，压好不过 6KB。
 (function (G) {
   'use strict';
 
@@ -7,10 +6,8 @@
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', INK = '#3a2c34', IRON = '#c9c4d0', RED = ['#8f342e', '#c8483a', '#f08a6a'], GILT = ['#b87a24', '#eeb440', '#ffe08a'], PAPER = ['#cbb48c', '#f0e2c4', '#fffaf0'];
   const each = (list, fn) => list.forEach((q) => fn(...q));
   const robe = (skin, hair, shirtColor, more) => Object.assign({ skin, hair, style: 'short', shirtColor, pantsColor: shirtColor, cut: 'robe' }, more);
-  /** 一串糖葫芦，从 (x, y) 往上斜着插出去。 */
   const haws = (b, x, y, dx, dy, n) => { b.line(x, y, x + dx * (n + 0.6), y + dy * (n + 0.6), WOODL); for (let i = 1; i <= n; i++) b.ell(x + dx * i + 0.5, y + dy * i + 0.5, 1.2, 1.2, '#d8302e').p(x + dx * i, y + dy * i, '#ff9a8a'); };
 
-  // ---------- 人 ----------
   G.TownArt.add('capital', {
     folk: {
       capitalhu: robe(1, 1, '#a83c4a', { hat: 'cap', hatColor: '#5a3a4a', beard: true }),
@@ -39,11 +36,10 @@
     stranger: (k, n) => ({ cut: k < 3 ? 'robe' : 'dress', hat: k < 3 ? ['cap', 'scholar', '', 'straw', 'band'][n] : '', style: k < 3 ? 'short' : 'bun', hatColor: ['#4a3a5a', '#3a4a50', '#8f342e', '#2f3a5a', '#5a4a34'][n], shirtColor: ['#c8483a', '#4f86a8', '#8a5a9a', '#d8a03c', '#4f8a72'][(k + n) % 5], pantsColor: ['#7a2f3a', '#34567a', '#5a3a6a', '#a8702a', '#345a4a'][(k + n) % 5] }),
   });
 
-  // ---------- 送的四样 ----------
   const YU = ['.x...xxx....', '..x.x..x....', '....xxxxxxx.', 'x...x..x..x.', '.x..xxxxxxx.', '....x..x..x.', '..x.xxxxxxx.', '.x..........', 'x..xxxxxxxxx'], HUO = ['....x....', '....x....', 'x...x...x', '.x..x..x.', '.x..x.x..', '...x.x...', '...x.x...', '.xx...xx.', 'x.......x'];
   const write = (b, rows, x, y) => rows.forEach((r, j) => [...r].forEach((c, i) => c === 'x' && b.p(x + i, y + j, INK)));
   G.DecorArt.add({
-    capitalturn: [17, 28, (b, f) => {      // 走马灯：纸上转过去的是城墙、桥、柳树
+    capitalturn: [17, 28, (b, f) => {      // 走马灯
       b.r(2, 24, 13, 3, WOODD).r(1, 23, 15, 2, WOOD).r(1, 23, 15, 1, WOODL).r(2, 27, 2, 1, WOODD).r(13, 27, 2, 1, WOODD);
       b.r(1, 6, 15, 17, RED[0]).r(3, 7, 11, 15, f ? '#ffd76a' : '#d8c49a').r(5, 9, 7, 10, f ? '#fff2b0' : '#e8d8b4');
       const S = f ? '#b0502a' : '#a88a64', at = (x) => 3 + ((x + (f || 1) * 6) % 24), put = (x, y, w, h, c) => { for (let i = 0; i < w; i++) { const q = at(x + i); if (q < 14) b.r(q, y, 1, h, c); } };
@@ -57,7 +53,7 @@
     }],
     capitalscroll: [33, 18, (b) => {
       b.r(5, 0, 23, 1, RED[1]).r(1, 2, 31, 14, '#a8542e').r(3, 3, 27, 12, PAPER[1]).r(3, 3, 27, 1, PAPER[2]).r(0, 1, 2, 16, WOODD).r(31, 1, 2, 16, WOODD).r(0, 2, 1, 14, WOODL).r(31, 2, 1, 14, WOODL);
-      write(b, YU, 4, 4); write(b, HUO, 17, 4); b.r(26, 4, 2, 2, INK).p(28, 4, '#f0a03c').r(28, 11, 2, 2, '#d8302e');                         // 多出来的那一点
+      write(b, YU, 4, 4); write(b, HUO, 17, 4); b.r(26, 4, 2, 2, INK).p(28, 4, '#f0a03c').r(28, 11, 2, 2, '#d8302e');      // 多出来的那一点
     }],
     capitalspear: [35, 15, (b) => {
       b.line(1, 12, 21, 7, WOOD).line(1, 11, 21, 6, WOODL).r(1, 11, 2, 3, WOODD).line(19, 5, 20, 9, RED[1]).line(20, 5, 21, 9, RED[1]);
@@ -65,7 +61,6 @@
     }],
   });
 
-  // ---------- 小图标 ----------
   I.fish('capitalhead', { W: 4.7, back: '#59606e', side: '#c4c4b4', tail: '#6a707c', peak: 0.74, spots: '#8a8c8c' });
   I.define('town_capital', (b) => {
     b.r(0, 0, 14, 14, '#a8c8d8').r(0, 8, 14, 6, RED[1]).r(0, 8, 14, 1, RED[2]).r(0, 13, 14, 1, RED[0]).ell(7, 11.4, 2, 2.2, INK).r(5, 11, 4, 3, INK);

@@ -1,5 +1,4 @@
-// 京城的线「糊了的鱼」：一封信、一块招牌、一间号舍、一锅真的、一城的灯。他除夕糊的那条鱼成了讨彩头的，他说过的地方，这回两个人走一遍。
-// 什么时候轮到，见 story/side.js 的 ARCS；话怎么写，见 story/lore.js 的 SCENES；画在 art/capitallore.js，头一段在家里放，用的是现成的画。
+// 京城的线「糊了的鱼」。什么时候轮到，见 side.js；话怎么写，见 lore.js；画在 art/capitallore.js。
 (function (G) {
   'use strict';
 

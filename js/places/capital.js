@@ -1,6 +1,5 @@
-// 京城：阿舟写信回来的地方，这回两个人一起去。大街、擂台、夜市、客栈灶房、贡院、桥头、城墙上；镇上的人、口味、市集、手艺，地图。
-// 画在 art/capital.js（房子、摊子）、art/capitalland.js（地面、城墙、屋顶），图标、家具在 art/capitalicons.js；小吃、灯谜、号舍、叉鱼、糊鱼的规矩在 places/capitalplay.js，擂台在 places/capitalfair.js，面板在 ui/capital.js。
-// 故事「糊了的鱼」在 story/capitallore.js。每一项是什么意思，见 places/town.js、places/townmap.js、places/outing.js 开头。
+// 京城：阿舟写信回来的地方，这回两个人一起去。每一项什么意思，见 town.js、townmap.js、outing.js 开头。
+// 几样玩在 capitalplay.js，擂台在 capitalfair.js，故事在 story/capitallore.js。
 (function (G) {
   'use strict';
 
@@ -9,14 +8,12 @@
   const later = (area) => (s, m) => m.open[area] && s.day > m.open[area];      // 那一片打开的第二天起
   const heard = (m) => Object.keys(m.heard).length;
 
-  // ---------- 送的几样 ----------
   G.Decor.add('glow', 'floor', 'capitalturn', '满城灯影', 1, 1, 18, 0, 8, '转一圈，数得出哪盏是咱家的', { use: 'flip', label: '转一转', lamp: 64, say: ['城墙转过去了，后头是桥，桥后头是灯', '停在那一盏上头了'] });
   G.Decor.add('play', 'floor', 'capitalstraw', '草靶子', 1, 1, 24, 0, 5, '小六换下来的，插什么都行', { use: 'look', label: '看看', say: ['插了一串，回头就少一颗', '草缝里还粘着糖'] });
   G.Decor.add('wall', 'wall', 'capitalscroll', '多一点的字', 2, 1, 0, 0, 6, '「渔火」。多的那一点，是灯', { use: 'look', label: '看看', say: ['多出来那一点，墨最浓', '纪先生写的。没有错字'] });
   G.Decor.add('wall', 'wall', 'capitalspear', '歪了的鱼叉', 2, 1, 0, 0, 4, '老丁使了二十年，是叉子歪', { use: 'look', label: '看看', say: ['闭上一只眼看，真是歪的', '叉尖上，一回也没沾过鱼'] });
 
-  // ---------- 街上的话 ----------
-  // 话晚到（art/capitalbook.js），这儿只有跟谁说、什么时候说、要什么、给什么。排在前头的先说
+  // 话晚到，在 art/capitalbook.js；排在前头的先说
   const TALKS = [
     { id: 'inn', who: 'capitalhu', open: 'inn', when: (s) => G.Side.past(s, 'capital2') },
     { id: 'night', who: 'capitalfang', open: 'night', when: (s, m) => heard(m) >= 3 },
@@ -69,7 +66,7 @@
         use: (s, o) => K.note(s, spot(o)),
       },
       capitalstove: {
-        handy: (s) => (K.lit(s) ? { label: '糊一条', late: 2 } : { label: '看看', late: 4 }), call: (s) => (K.lit(s) && !O.did(s, 'char', 0) && !(s.towns.capital.bag.char > 2) ? '糊一条「金榜鱼」' : ''),      // 糊过三回，就不再催了
+        handy: (s) => (K.lit(s) ? { label: '糊一条', late: 2 } : { label: '看看', late: 4 }), call: (s) => (K.lit(s) && !O.did(s, 'char', 0) && !(s.towns.capital.bag.char > 2) ? '糊一条「金榜鱼」' : ''),
         use: (s, o) => (K.lit(s) ? panel('capitalchar')(s, o) : say('锅底一圈黑的，没人舍得刷')(s, o)),
       },
       capitalcell: {
@@ -82,7 +79,6 @@
         handy: (s) => (K.dark(s) ? { label: '猜灯谜' } : { label: '看看', late: 4 }), call: (s) => (K.dark(s) && K.left(s).length && K.count(s, 'riddle') < K.RIDDLES ? `猜灯谜 ${K.NIGHTLY - K.left(s).length}/${K.NIGHTLY}` : ''),
         use: (s, o) => (K.dark(s) ? panel('capitalriddle')(s, o) : say('灯还没点。婆婆说，天黑了……')(s, o)),
       },
-      // 等天黑：别的都办完了才叫她去坐
       capitaltea: {
         handy: (s) => (K.waits(s) ? { label: '歇到掌灯', late: 2 } : { label: '喝碗茶', late: 4 }), call: (s) => (K.waits(s) && !G.map.objects.some((o) => o.act !== 'capitaltea' && O.called(s, o)) ? '喝碗茶，歇到掌灯' : ''),
         use: (s, o) => (K.waits(s) ? K.rest(s) : say(() => G.pick(['茶烫，慢慢喝', '掌柜的，再来一碗', '他把碗沿转过来，豁口冲着自己']))(s, o)),
@@ -95,7 +91,6 @@
     },
     fame: (s) => (G.Side.done(s, 'capital') ? 0.05 : 0),
     enter: (s) => K.enter(s), tick: (dt, s) => K.tick(dt, s),
-    /** 城墙上，眼睛往城里抬。 */
     eye: () => { const { x, y } = G.player; return x < 576 && y > 572 && y < 612 ? { x: 0, y: -76 } : null; },
   };
 
@@ -103,7 +98,7 @@
 
   G.Town.add('capital', {
     name: '京城', land: '官道尽头', road: 3, hours: 1.5, desc: '红墙黄瓦，一街的灯，走到哪儿都有人', open: (s) => G.Side.past(s, 'capital1'),
-    mate: (s) => s.tale.home > 0, mateSays: (s) => ((K.book && K.book.says[K.where(s)]) || []).concat(ANY),
+    mate: (s) => s.tale.home > 0, mateSays: (s) => (K.words.says[K.where(s)] || []).concat(ANY),
     water: '桥底下', fish: 'capitalhead', dish: 'capitalpot', give: 3, goods: { capitalpaste: 8, capitalsesame: 7, pepper: 15 },
     taste: { salt: 3, sweet: 1, sour: 1, hot: 2, aroma: 1 },
     master: { id: 'capitalhu', name: HU, ask: '胖头鱼，头大，聪明！赶考的就爱吃这口。叉三条来，我教你炖。', done: '胡椒撒得高高的，这叫步步高。', known: '鱼头朝着客人放。这叫独占鳌头。' },
