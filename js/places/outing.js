@@ -375,11 +375,12 @@
     r.t += dt; r.shake = Math.max(0, r.shake - dt);
     const end = left < TAIL, top = end ? HALT : G.lerp(feel.slow, feel.fast, r.s / r.L.len) + Math.min(r.chain, LINKS) * CHAIN + fwd * LEAN;
     r.v += (top - r.v) * (1 - Math.exp(-dt / (end ? 0.4 : 0.7)));
-    const to = side * feel.side * (r.air ? 0.6 : 1) - r.v * r.v * at.bend * OUTWARD - (end ? r.u * 2 : 0);      // 快到底了，往路中间收
+    const to = side * feel.side * (r.air ? 0.6 : 1) - r.v * r.v * at.bend * OUTWARD, wide = end ? r.q.w * left / TAIL : r.q.w;      // 快到底了路越收越窄，停下来总在路中间
     r.du += (to - r.du) * Math.min(1, dt / feel.ease);
     r.u += r.du * dt;
     r.rub = Math.abs(r.u) >= r.q.w;
-    if (r.rub) { r.u = G.clamp(r.u, -r.q.w, r.q.w); r.du = 0; r.v *= Math.exp(-0.5 * dt); }
+    if (r.rub) r.v *= Math.exp(-0.5 * dt);
+    if (Math.abs(r.u) > wide) { r.u = G.clamp(r.u, -wide, wide); r.du = 0; }
     r.s = Math.min(r.L.len, r.s + r.v * dt);
     if (r.air) {
       r.air.k += dt / r.air.t;

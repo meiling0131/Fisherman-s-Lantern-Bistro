@@ -187,6 +187,24 @@ for (const id of G.Town.IDS) {
     G.Town.back();
   });
 
+  test(`${t.name}：滑到底，手一路往边上推着也好，人都落在走得了的地方`, () => {
+    const s = grown(9, 5);
+    if (!G.Town.known(s, id)) s.towns[id].been = 1;
+    for (const a of Object.keys(areas)) s.towns[id].open[a] = 1;
+    assert.ok(G.Town.go(id), G.Town.why(s, id));
+    for (const q of out.slopes) for (const side of [-1, 0, 1]) {
+      const top = O.trail(q.id).at(0);
+      G.Actor.stop(G.player);
+      G.player.x = top.x; G.player.y = top.y;
+      assert.ok(O.slide(q.id));
+      for (let i = 0; i < 3600 && O.run; i++) { const at = O.run.L.at(O.run.s); G.Sim.steer(at.nx * side, at.ny * side); G.Sim.update(1 / 60); }
+      G.Sim.steer(0, 0);
+      const { x, y } = G.Actor.tileOf(G.player);
+      assert.ok(!O.run && reach(G.map, x, y), `${q.name}，往${['左', '中间', '右'][side + 1]}推着，落在 (${x},${y})`);
+    }
+    G.Town.back();
+  });
+
   const mine = Object.values(out.acts).some((q) => q.call);
   test(`${t.name}：大按钮一路领着走得通`, () => {
     if (mine) {      // 有自己的面板，得自己告诉机器人怎么办
