@@ -36,7 +36,7 @@
     if (yard) { wg.fillStyle = VOID; wg.fillRect(0, 0, R.w, R.h); Rm.yard(yard, s); }
     wg.drawImage(Rm.shell(H.map, paper, board), left, roof);
     for (const o of H.map.objects) if (o.kind === 'furn') o.busy = !fit && (H.seat === o || !!guest && guest.on === o);      // 有人坐着的摇椅、秋千一直晃
-    const env = { state: s, time: R.time, who }, things = H.map.objects.filter((o) => o.kind !== 'guest' && !o.held).map((o) => { const q = Rm.sprite(o, env); if (o.hop) q.y -= V.hop(o.hop); return q; });
+    const env = { state: s, time: R.time, who, snowy: yard && G.Year.look(s) === 'snow' ? yard.x : 0 }, things = H.map.objects.filter((o) => o.kind !== 'guest' && !o.held).map((o) => { const q = Rm.sprite(o, env); if (o.hop) q.y -= V.hop(o.hop); return q; });
     R.paint(things.filter((q) => q.sort < 0));                // 挂墙上的、铺地上的
     Rm.beam(wg, cam.x, cam.y, s, H.map);
     for (const fn of R.rooms) fn(wg, cam, R.time, false);

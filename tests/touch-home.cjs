@@ -1,5 +1,5 @@
 'use strict';
-// 触屏：家具四面转着摆（按「转个向」、按影子边上的圆钮、一只手拖着另一只手按）；小屋接上厢房、小院以后点哪间看哪间，床拖去厢房，走进院子打水、从院门出去。
+// 触屏：家具四面转着摆（按「转个向」、按影子边上的圆钮、一只手拖着另一只手按）；小屋接上厢房、小院以后点哪间看哪间，床拖去厢房，走进院子打水、从院门出去；院子里的家具买来摆上，摸蛋、坐石凳、点灯串。
 module.exports = ({ assert, forward, says, onScreen, settle }) => {
   /** 第 25 天，小屋盖到几级就几级，手头宽裕，屋里没有别的事。 */
   const calm = (p, cot, own) => p.evaluate(([cot, own]) => {
@@ -189,5 +189,56 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
   }
   yard.indoors = true;
 
-  return { '家具四面转': spin, '厢房和小院': wings, '走进院子': yard };
+  async function things({ p }) {
+    const tabs = () => p.$$eval('.deco-tabs button', (list) => list.map((e) => e.dataset.id));
+    await calm(p, 6);
+    await furnish(p);
+    assert.ok((await tabs()).includes('yard'), '接了厢房，先看得见院子那页');
+    await p.tap('.deco-tabs [data-id=yard]');
+    assert.match(await p.textContent('.deco-list'), /小院/, '没院子的时候说一声等什么');
+    await p.tap('.deco-done');
+    await calm(p, 7);
+    await p.evaluate(() => { const s = G.state; s.inv.egg = 0; s.clock = 9; G.Year.look = () => 'summer'; G.Actor.place(G.player, 43, 9); });
+    await furnish(p);
+    await p.tap('.deco-tabs [data-id=yard]');
+    const coins = await p.evaluate(() => G.state.coins);
+    // 鸡窝、石桌、灯串：点一下册子里的，再点一下地，就买来摆上了
+    for (const [id, x, y, w, h] of [['henhouse', 46, 12, 2, 1], ['stone_table', 39, 11, 3, 2], ['string_lights', 44, 8, 3, 1]]) {
+      await p.evaluate((q) => document.querySelector(`.deco-cell[data-id=${q}]`).scrollIntoView({ block: 'center', inline: 'center' }), id);
+      await p.tap(`.deco-cell[data-id=${id}]`);
+      await settle(p);
+      const at = await cell(p, x, y, w, h);
+      await p.touchscreen.tap(at.x, at.y);
+      const last = (await put(p)).at(-1);
+      assert.equal(last && last.id, id, JSON.stringify([id, last, at, await p.textContent('.deco-bar')]));
+      assert.ok(Math.abs(last.x - x) <= 1 && Math.abs(last.y - y) <= 1, JSON.stringify(last));
+      const no = await p.$('.deco-bar [data-a=drop]');
+      if (no) await no.tap();
+    }
+    assert.equal(await p.evaluate(() => G.state.coins), coins - 1800 - 1500 - 2600);
+    await p.tap('.deco-done');
+    /** 走到那件跟前，按动作键。 */
+    const press = async (id, word) => {
+      await p.evaluate((q) => { document.querySelectorAll('.toast').forEach((e) => e.remove()); const o = G.Home.map.objects.find((e) => e.id === q); G.Actor.place(G.player, o.x, o.y + o.h); G.player.dir = 'up'; }, id);
+      await p.waitForFunction((q) => document.querySelector('.act-key span').textContent === q, word);
+      await p.tap('.act-key');
+    };
+    const told = (re) => p.waitForFunction((q) => new RegExp(q).test(document.querySelector('.toasts').textContent), re);
+    await press('henhouse', '摸摸蛋');
+    await told('两个蛋');
+    assert.equal(await p.evaluate(() => G.state.inv.egg), 2);
+    await press('henhouse', '摸摸蛋');
+    await told('今天的给过了|还来');
+    assert.equal(await p.evaluate(() => G.state.inv.egg), 2, '一天就一回');
+    await press('stone_table', '坐坐');
+    await p.waitForFunction(() => G.Home.seat && G.Home.seat.id === 'stone_table');
+    await p.waitForFunction(() => document.querySelector('.act-key span').textContent === '起来');
+    await p.tap('.act-key');
+    await p.waitForFunction(() => !G.Home.seat);
+    await press('string_lights', '点灯');
+    await p.waitForFunction(() => { const o = G.Home.map.objects.find((q) => q.id === 'string_lights'); return !!o.put.off; });
+  }
+  things.indoors = true;
+
+  return { '家具四面转': spin, '厢房和小院': wings, '走进院子': yard, '院子里的家具': things };
 };
