@@ -611,6 +611,15 @@ test('carry：「带我去」一路送到底：到出餐台自己装上，再一
   assert.equal(ev(s).grade, 2, '走得不慢，都还热着');
 });
 
+test('carry：帮手正好站在等着的人身边，点一下只有等着的人应声', () => {
+  began(TRIP, {}, { with: (q) => { q.buildings.house1 = 1; q.residents = [{ id: 'h0', name: '甲', house: 'house1', slot: 0, job: 'waiter', grade: 0, trait: '' }]; } });
+  const it = live()[0], npc = G.npcs[0], log = record('day:call', 'resident:tap');
+  Object.assign(npc.actor, { x: it.x + 3, y: it.y - 2 });
+  assert.equal(G.Residents.pick(it.x, it.y - 6), npc, '手指底下也有帮手');
+  tap(it);
+  assert.deepEqual(log.map((q) => q.evt), ['day:call']);
+});
+
 test('carry：空着手点等着的人，他应一声；先去装上，头一个就送给他', () => {
   const s = began(TRIP);
   s.dishes[DISH] = 3;
