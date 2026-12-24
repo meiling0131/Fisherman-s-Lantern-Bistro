@@ -163,7 +163,7 @@
   function pick(s, o) {
     drop(o);
     s.daily.out[today('wild', o.i)] = 1;
-    G.bus.emit('out:pick', { item: o.item, n: gain(s, o.item, o.each), x: center(o.x), y: center(o.y) });
+    G.bus.emit('out:pick', { item: o.item, n: gain(s, o.item, o.each), name: O.name(o.item), x: center(o.x), y: center(o.y) });
   }
 
   // ---------- 换 ----------

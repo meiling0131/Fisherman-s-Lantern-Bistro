@@ -351,6 +351,15 @@ test('采：走过去就摘下来，今天摘过的没了，明天又长', () =>
   assert.equal(things('wild').length, 2);
 });
 
+test('采：摘下来的也可以只是带在身上的小东西，嫩茶叶那样的，照样叫得出名字', () => {
+  G.Town.add('leafy', sampleTown({ name: '有茶的地方', games: {}, out: { curios: { bud: { name: '嫩叶', all: 9 } }, wild: [{ item: 'bud', each: 2, n: 1, at: { '': [[30, 20]] } }] } }));
+  const s = begin('leafy'), log = record('out:pick'), o = things('wild')[0];
+  put(o.x, o.y);
+  run(0.1);
+  assert.deepEqual(log.map((e) => [e.p.item, e.p.n, e.p.name]), [['bud', 2, '嫩叶']]);
+  assert.equal(s.towns.leafy.bag.bud, 2);
+});
+
 // ---------- 换 ----------
 
 test('换：隔几天来一回，一天三样，拿东西换东西；一样一天换一回，菜也能拿来换', () => {
