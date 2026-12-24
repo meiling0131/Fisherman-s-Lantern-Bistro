@@ -61,8 +61,8 @@
   const shore = (x) => { const d = Math.max(HOME.x + 3 - x, x - (HOME.x + G.MAP_W - 3)); return d <= 0 ? -99 : Math.min(34, 20 + d * 1.2); };
   /** 这儿在雾里多深（格）；雾外头是 0。 */
   M.mist = (n, x, y) => {
-    const far = Math.hypot(x - START.x, y - START.y) - REACH[n], l = LIGHTS[n];
-    return Math.max(0, l ? Math.min(far, Math.hypot(x - l.x, y - l.y) - BUBBLE) : far, EDGE - x, x - (W - EDGE), y - (H - EDGE), shore(x) - y);
+    const far = G.dist(x, y, START.x, START.y) - REACH[n], l = LIGHTS[n];
+    return Math.max(0, l ? Math.min(far, G.dist(x, y, l.x, l.y) - BUBBLE) : far, EDGE - x, x - (W - EDGE), y - (H - EDGE), shore(x) - y);
   };
 
   // ---------- 岸 ----------

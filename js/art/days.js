@@ -383,7 +383,7 @@
 
   // ---------- 夜色上头：萤火虫、气泡、进度条、风 ----------
 
-  const glow = (r) => memo('glow' + r, () => { const c = Px.make(r * 2, r * 2), g = c.getContext('2d'), k = g.createRadialGradient(r, r, 0, r, r, r); k.addColorStop(0, 'rgba(232,255,140,0.85)'); k.addColorStop(0.3, 'rgba(190,240,90,0.4)'); k.addColorStop(1, 'rgba(150,220,70,0)'); g.fillStyle = k; g.fillRect(0, 0, r * 2, r * 2); return c; });
+  const glow = Px.halo([[0, '232,255,140', 0.85], [0.3, '190,240,90', 0.4], [1, '150,220,70', 0]], 0);
   function signs(wg, cam, time) {
     const D = G.Days, R = G.Render, f = D.folk, now = D.now();
     if (G.Town.at) return;

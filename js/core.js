@@ -13,7 +13,7 @@
 
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   G.lerp = (a, b, t) => a + (b - a) * t;
-  G.dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
+  G.dist = (ax, ay, bx, by) => Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));      // 每帧要算几千回，比 Math.hypot 快好几倍
 
   // ---- 随机数（mulberry32），测试里用 setSeed 固定 ----
   let seed = 20261213;

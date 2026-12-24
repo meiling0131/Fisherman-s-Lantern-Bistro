@@ -200,6 +200,23 @@
     return out;
   };
 
+  /**
+   * 一种光斑：从中间往外怎么淡下去，stops 是 [[走到几成, 'r,g,b', 浓淡], …]，from 是中间一般亮的那一小块多大。
+   * 返回 (半径) => 小图，同样大的只画一回；要多亮，贴的时候用 globalAlpha 调。
+   */
+  Px.halo = (stops, from) => {
+    const made = [];
+    return (r) => {
+      const n = Math.max(1, Math.round(r));
+      if (made[n]) return made[n];
+      const c = (made[n] = Px.make(n * 2, n * 2)), g = c.getContext('2d'), q = g.createRadialGradient(n, n, Math.min(from ?? 1, n / 2), n, n, n);
+      for (const [at, rgb, a] of stops) q.addColorStop(at, `rgba(${rgb},${a})`);
+      g.fillStyle = q;
+      g.fillRect(0, 0, n * 2, n * 2);
+      return c;
+    };
+  };
+
   Px.flipX = (src) => {
     const out = Px.make(src.width, src.height);
     const g = out.getContext('2d');

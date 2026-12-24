@@ -407,12 +407,24 @@
   const sy = (y) => Math.round(y) - cam.y;
   const onScreen = (x, y, w, h) => x + w > cam.x - 4 && y + h > cam.y - 4 && x < cam.x + viewW + 4 && y < cam.y + viewH + 4;
 
+  const stamps = new Map(), ROOM = 96;       // 收着的小图，最多这么多张，满了先扔最早画的
+  /** 画好一回就收着，往后照着贴。 */
+  function stamp(key, w, h, paint) {
+    let c = stamps.get(key);
+    if (c) return c;
+    const b = Px.brush(w, h);
+    paint(b);
+    stamps.set(key, c = b.c);
+    if (stamps.size > ROOM) stamps.delete(stamps.keys().next().value);
+    return c;
+  }
   function ellipse(cx, cy, rx, ry, col) {
-    wg.fillStyle = col;
-    for (let y = -ry; y <= ry; y++) {
-      const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry + 0.01))));
-      if (half > 0) wg.fillRect(cx - half, cy + y, half * 2, 1);
-    }
+    wg.drawImage(stamp(`ellipse:${rx}:${ry}:${col}`, rx * 2, ry * 2 + 1, (b) => {
+      for (let y = -ry; y <= ry; y++) {
+        const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry + 0.01))));
+        if (half > 0) b.r(rx - half, ry + y, half * 2, 1, col);
+      }
+    }), cx - rx, cy - ry);
   }
   function pline(x0, y0, x1, y1, col) {
     wg.fillStyle = col;
@@ -696,32 +708,26 @@
     }
   }
 
-  /** 出手范围圈：转动的虚线，底下垫一道暗色，沙地和水面上都看得清。 */
+  const TURN = Math.PI * 2, NOTCH = 9;      // 虚线每转过一节，中间分几张画
+  /** 出手范围圈：转动的虚线，底下垫一道暗色，沙地和水面上都看得清。刚出过手时从头补起，补满了才能再出手。 */
   function drawRing() {
     const r = G.Sim.ring();
     if (!r) return;
-    const p = G.player;
-    const cx = sx(p.x), cy = sy(p.y);
-    const n = Math.ceil(Math.PI * 2 * r * 1.3);
-    const dashes = Math.max(8, Math.round((Math.PI * 2 * r) / 9));
-    const spin = time * 0.35;
-    const ready = p.cooldown <= 0;
-    const nearby = ready && G.Fishing.nearest(p.x, p.y, r, f => !G.Fishing.hidden(f) && f.def.tier <= G.tool(G.state).tier);
-    const charge = 1 - p.cooldown / G.tool(G.state).cooldown;
-    let lx = null, ly = null;
-    for (let pass = 0; pass < 2; pass++) {
-      wg.fillStyle = pass === 0 ? 'rgba(58,36,52,0.38)' : nearby ? '#95ff92' : '#fff8da';
-      lx = ly = null;
-      for (let i = 0; i < n; i++) {
-        if (i / n > charge) break;
-        const a = (i / n) * Math.PI * 2;
-        if (Math.floor(((a + spin) / (Math.PI * 2)) * dashes * 2) % 2) continue;
-        const x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r);
-        if (x === lx && y === ly) continue;
-        lx = x; ly = y;
-        wg.fillRect(x, y + (pass === 0 ? 1 : 0), 1, 1);
+    const p = G.player, tool = G.tool(G.state), charge = 1 - p.cooldown / tool.cooldown, size = Math.ceil(r) + 2, dashes = Math.max(8, Math.round((TURN * r) / 9));
+    const nearby = p.cooldown <= 0 && G.Fishing.nearest(p.x, p.y, r, (f) => !G.Fishing.hidden(f) && f.def.tier <= tool.tier), at = Math.floor(((time * 0.35 * dashes) / TURN) * NOTCH) % NOTCH;
+    const c = stamp(`ring:${r}:${at}:${nearby ? 1 : 0}`, size * 2, size * 2, (b) => {
+      const n = Math.ceil(TURN * r * 1.3);
+      for (const [col, low] of [['rgba(58,36,52,0.38)', 1], [nearby ? '#95ff92' : '#fff8da', 0]]) for (let i = 0, last = ''; i < n; i++) {
+        const a = (i / n) * TURN, x = Math.round(size + Math.cos(a) * r), y = Math.round(size + Math.sin(a) * r);
+        if (Math.floor((a / TURN) * dashes * 2 + (at / NOTCH) * 2) % 2 || last === x + ',' + y) continue;
+        last = x + ',' + y;
+        b.p(x, y + low, col);
       }
-    }
+    });
+    const cx = sx(p.x), cy = sy(p.y);
+    if (charge < 1) { wg.save(); wg.beginPath(); wg.moveTo(cx, cy); wg.arc(cx, cy, size + 2, 0, TURN * Math.max(0, charge)); wg.clip(); }
+    wg.drawImage(c, cx - size, cy - size);
+    if (charge < 1) wg.restore();
   }
 
   function drawSpears() {
@@ -774,38 +780,29 @@
     }
   }
 
+  const even = (rgb) => Px.halo([[0, rgb, 1], [1, rgb, 0]]);
+  const HOLE = Px.halo([[0, '0,0,0', 0.95], [0.55, '0,0,0', 0.5], [1, '0,0,0', 0]], 2), LAMP = even('255,190,90'), AMBER = even('255,196,112'), EMBER = even('255,170,70');
+  /** 把一团光的中心摆在画面的 (x, y)。 */
+  const shine = (g, c, x, y) => g.drawImage(c, Math.round(x) - (c.width >> 1), Math.round(y) - (c.height >> 1));
   /** 夜色压下来，灯照到的地方亮着。lit：亮着的灯 [{ x, y, r }]；own：主角身边那一小圈，躺在床上时没有；soft：灯影有多浓，海上淡一点。 */
   function drawNight(alpha, lit, own, soft) {
+    lit = lit.filter((l) => onScreen(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2));
     lg.globalCompositeOperation = 'source-over';
     lg.clearRect(0, 0, viewW, viewH);
     lg.fillStyle = `rgba(22,24,66,${alpha})`;
     lg.fillRect(0, 0, viewW, viewH);
     lg.globalCompositeOperation = 'destination-out';
-    const lights = own === false ? lit : lit.concat([{ x: G.player.x, y: G.player.y - lift(G.player) - 10, r: 30 }]);
-    for (const l of lights) {
-      if (!onScreen(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2)) continue;
-      const x = l.x - cam.x, y = l.y - cam.y;
-      const g = lg.createRadialGradient(x, y, 2, x, y, l.r);
-      g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(0.55, 'rgba(0,0,0,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      lg.fillStyle = g;
-      lg.fillRect(x - l.r, y - l.r, l.r * 2, l.r * 2);
-    }
+    for (const l of lit) shine(lg, HOLE(l.r), l.x - cam.x, l.y - cam.y);
+    if (own !== false) shine(lg, HOLE(30), G.player.x - cam.x, G.player.y - lift(G.player) - 10 - cam.y);
     wg.drawImage(light, 0, 0);
-    const k = alpha / 0.56, glow = (op, reach, rgb, a) => {
-      wg.globalCompositeOperation = op;
-      for (const l of lit) {
-        if (!onScreen(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2)) continue;
-        const x = l.x - cam.x, y = l.y - cam.y;
-        const g = wg.createRadialGradient(x, y, 1, x, y, l.r * reach);
-        g.addColorStop(0, `rgba(${rgb},${a * k})`); g.addColorStop(1, `rgba(${rgb},0)`);
-        wg.fillStyle = g;
-        wg.fillRect(x - l.r, y - l.r, l.r * 2, l.r * 2);
-      }
+    const glow = (op, reach, art, a) => {
+      wg.globalCompositeOperation = op; wg.globalAlpha = Math.min(1, a * alpha / 0.56);
+      for (const l of lit) shine(wg, art(l.r * reach), l.x - cam.x, l.y - cam.y);
     };
     // 雪地本来就白，再加亮就成了一片惨白：改成往暖里染
-    if (G.Town.at ? G.Town.at === 'snow' : G.Year.look(G.state) === 'snow') { glow('multiply', 1, '255,196,112', 0.62); glow('lighter', 0.5, '255,170,70', 0.1); }
-    else glow('lighter', 0.8, '255,190,90', soft || 0.32);
-    wg.globalCompositeOperation = 'source-over';
+    if (G.Town.at ? G.Town.at === 'snow' : G.Year.look(G.state) === 'snow') { glow('multiply', 1, AMBER, 0.62); glow('lighter', 0.5, EMBER, 0.1); }
+    else glow('lighter', 0.8, LAMP, soft || 0.32);
+    wg.globalCompositeOperation = 'source-over'; wg.globalAlpha = 1;
   }
 
   function drawFloats(dt) {
@@ -1041,29 +1038,19 @@
 
   const FLAGS = ['#e2483a', '#ffd342', '#56be9c', '#5a9ad8'];
   const EAVE = 305, TOP_EAVE = 264; // 小馆门前的屋檐、二楼的屋檐在哪一行（像素）
-  /** 鱼宴当天：沿后墙拉两串三角彩旗；还没有墙的时候，挂在三根竹竿上。 */
+  /** 鱼宴当天：沿后墙拉两串三角彩旗，两张画轮着飘；还没有墙的时候，挂在三根竹竿上。 */
   function bunting(r, y) {
-    const x0 = r.ox * TILE + 2, w = (r.w * TILE - 4) / 2;
-    if (r.stage === 'A') for (let i = 0; i < 3; i++) {
-      wg.fillStyle = PAL.line; wg.fillRect(sx(x0 + i * w) - 1, sy(y) - 3, 4, 28);
-      wg.fillStyle = '#c9b45a'; wg.fillRect(sx(x0 + i * w), sy(y) - 2, 2, 26);
-    }
-    for (let side = 0; side < 2; side++) {
-      const from = x0 + side * w;
-      let last = null;
-      for (let i = 0; i <= w; i++) {
-        const k = i / w, sag = Math.round(4 * k * (1 - k) * 11);
-        const px = sx(from + i), py = sy(y + sag);
-        wg.fillStyle = PAL.line;
-        wg.fillRect(px, last == null ? py : Math.min(py, last), 1, last == null ? 1 : Math.abs(py - last) + 1);
-        last = py;
+    const w = (r.w * TILE - 4) / 2, poles = r.stage === 'A', wave = Math.floor(time * 3) % 2;
+    wg.drawImage(stamp(`bunting:${w}:${poles}:${wave}`, w * 2 + 4, 29, (b) => {
+      if (poles) for (let i = 0; i < 3; i++) b.r(i * w, 0, 4, 28, PAL.line).r(1 + i * w, 1, 2, 26, '#c9b45a');
+      for (let side = 0; side < 2; side++) for (let i = 0, last = null; i <= w; i++) {
+        const k = i / w, top = 3 + Math.round(4 * k * (1 - k) * 11), x = 1 + side * w + i, from = last == null ? top : Math.min(top, last);
+        b.r(x, from, 1, Math.max(top, last || 0) - from + 1, PAL.line);
+        last = top;
         const n = Math.floor(i / 8), at = i % 8;
-        if (at > 5) continue;
-        const wave = Math.floor(time * 3 + n) % 2, h = [2, 5, 7, 6, 4, 1][at] + (at > 1 && at < 5 ? wave : 0);
-        wg.fillStyle = FLAGS[(n + side) % FLAGS.length];
-        wg.fillRect(px, py + 1, 1, h);
+        if (at < 6) b.r(x, top + 1, 1, [2, 5, 7, 6, 4, 1][at] + (at > 1 && at < 5 ? (wave + n) % 2 : 0), FLAGS[(n + side) % FLAGS.length]);
       }
-    }
+    }), sx(r.ox * TILE + 1), sy(y) - 3);
   }
 
   /** 过节那天，沿后墙挂一串红灯笼；还没有墙的时候挂在竹竿上。 */
@@ -1224,7 +1211,8 @@
   const BACK = { x: G.SeaMap.HOME.x * TILE, y: G.SeaMap.HOME.y * TILE };      // 村子的 (0, 0) 在海图的哪儿
   const lead = { x: 0, y: 0 };      // 镜头往船头多看多少
   const trail = [];                 // 尾浪：{ x, y, ang, k 多浓, t }
-  const fog = { n: -1, was: -1, k: 1, mask: null, data: null, layer: null };      // was → n：雾正从哪一圈退到哪一圈，退了几成
+  // 海雾。was → n：正从哪一圈退到哪一圈，退了 k 成；at 上回什么时候算的、那时镜头在哪一格；any 画面里有没有雾
+  const fog = { n: -1, was: -1, k: 1, mask: null, data: null, layer: null, at: 0, gx: 0, gy: 0, any: false };
   let jolt = 0, points = [], pointsT = 0, gulls = [];
   const wrapAt = (v, n) => ((v % n) + n) % n;
 
@@ -1482,16 +1470,10 @@
     if (p >= 0) { const c = G.SeaArt.splash(p); wg.drawImage(c, sx(x) - 17, sy(y) - 16); }
   }
 
-  /** 雾：先按格子算浓淡，放大抹匀，再盖上一层流动的雾气。讲完一段故事，它退开一圈。 */
-  function drawFog(dt) {
-    const M = G.SeaMap, A = G.SeaArt, n = G.map.n;
-    if (fog.n !== n) { fog.was = fog.n < 0 ? n : fog.n; fog.k = fog.was === n ? 1 : 0; fog.n = n; }
-    fog.k = Math.min(1, fog.k + dt / 3.4);
-    const w = Math.ceil(viewW / FOG) + 2, h = Math.ceil(viewH / FOG) + 2, gx = Math.floor(cam.x / FOG), gy = Math.floor(cam.y / FOG), open = fog.k * fog.k * (3 - 2 * fog.k), mo = M.light('mo');
-    if (!fog.mask || fog.mask.width !== w || fog.mask.height !== h) { fog.mask = Px.make(w, h, true); fog.data = new ImageData(w, h); }
-    if (!fog.layer || fog.layer.width !== viewW || fog.layer.height !== viewH) fog.layer = Px.make(viewW, viewH, true);
-    const d = fog.data.data;
-    let any = false;
+  /** 哪儿有雾、多浓：一格一格算好，放在 fog.mask 里。 */
+  function thicken(gx, gy, w, h) {
+    const M = G.SeaMap, A = G.SeaArt, n = fog.n, open = fog.k * fog.k * (3 - 2 * fog.k), mo = M.light('mo'), d = fog.data.data;
+    fog.at = time; fog.gx = gx; fog.gy = gy; fog.any = false;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const x = (gx + i + 0.5) * FOG, y = (gy + j + 0.5) * FOG, tx = x / TILE, ty = y / TILE;
       let m = M.mist(n, tx, ty), a = 0;
@@ -1501,11 +1483,20 @@
         const q = G.clamp((24 - Math.hypot(tx - mo.x, ty - mo.y)) / 9, 0, 1);
         if (q > 0) a = Math.max(a, q * G.clamp((A.fuzz(x + time * 8, y * 2.8 - time * 2, 96, 15) * 0.66 + A.fuzz(x + time * 13, y * 2.6, 34, 25) * 0.34 - 0.48) * 1.9, 0, 0.42));
       }
-      if (a > 0.004) any = true;
+      if (a > 0.004) fog.any = true;
       d[(j * w + i) * 4 + 3] = a * 255;
     }
-    if (!any) return;
-    fog.mask.getContext('2d').putImageData(fog.data, 0, 0);
+    if (fog.any) fog.mask.getContext('2d').putImageData(fog.data, 0, 0);
+  }
+  /** 雾：先按格子算浓淡，放大抹匀，再盖上一层流动的雾气。讲完一段故事，它退开一圈。它飘得慢，浓淡一秒算十五回就够。 */
+  function drawFog(dt) {
+    const A = G.SeaArt, n = G.map.n, w = Math.ceil(viewW / FOG) + 2, h = Math.ceil(viewH / FOG) + 2, gx = Math.floor(cam.x / FOG), gy = Math.floor(cam.y / FOG), wide = !fog.mask || fog.mask.width !== w || fog.mask.height !== h, moved = fog.n !== n;
+    if (moved) { fog.was = fog.n < 0 ? n : fog.n; fog.k = fog.was === n ? 1 : 0; fog.n = n; }
+    fog.k = Math.min(1, fog.k + dt / 3.4);
+    if (wide) { fog.mask = Px.make(w, h, true); fog.data = new ImageData(w, h); }
+    if (!fog.layer || fog.layer.width !== viewW || fog.layer.height !== viewH) fog.layer = Px.make(viewW, viewH, true);
+    if (wide || moved || gx !== fog.gx || gy !== fog.gy || time - fog.at >= 1 / 15) thicken(gx, gy, w, h);
+    if (!fog.any) return;
     const g = fog.layer.getContext('2d');
     g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, viewW, viewH);
     tiled(g, A.haze(), time * 7, time * 2);
@@ -1514,12 +1505,9 @@
     wg.drawImage(fog.layer, 0, 0);
   }
 
+  const BLOOM = Px.halo([[0, '255,196,110', 1], [0.35, '255,150,60', 0.4], [1, '255,130,40', 0]]), dot = (rgb) => Px.halo([[0, rgb, 0.7], [0.5, rgb, 0.22], [1, rgb, 0]], 2), DOTS = { home: dot('255,214,120'), lit: dot('255,140,60'), dim: dot('255,220,180') };
   /** 灯自己亮着的那一团。 */
-  function bloom(x, y, r, k) {
-    const cx = sx(x), cy = sy(y), g = wg.createRadialGradient(cx, cy, 1, cx, cy, r);
-    g.addColorStop(0, `rgba(255,196,110,${k})`); g.addColorStop(0.35, `rgba(255,150,60,${k * 0.4})`); g.addColorStop(1, 'rgba(255,130,40,0)');
-    wg.fillStyle = g; wg.fillRect(cx - r, cy - r, r * 2, r * 2);
-  }
+  function bloom(x, y, r, k) { wg.globalAlpha = k; shine(wg, BLOOM(r), sx(x), sy(y)); wg.globalAlpha = 1; }
   /** 灯落在水上的那道光：一截截横条，往下越来越淡。still：一点也不晃。 */
   function gleam(x, y, n, rgb, k, still) {
     for (let i = 0; i < n; i++) {
@@ -1570,12 +1558,9 @@
       spots.push(at); q.spot = at;
       shown[q.id] = { x: near.x + (at.x - near.x) * k, y: near.y + (at.y - near.y) * k };
       const wob = home ? 0 : 1, x = Math.round(shown[q.id].x + wob * Math.sin(time * 1.7 + i * 2.1) * 2.6), y = Math.round(shown[q.id].y + wob * Math.cos(time * 1.3 + i * 1.4) * 2.2);
-      const on = home ? 1 : (lit ? 0.72 : 0.42) + (lit ? 0.28 : 0.12) * Math.sin(time * 3.1 + i * 5), r = home || q.next ? 17 : 13, rgb = home ? '255,214,120' : lit ? '255,140,60' : '255,220,180';
-      wg.globalCompositeOperation = 'lighter';
-      const g = wg.createRadialGradient(x, y, 2, x, y, r);
-      g.addColorStop(0, `rgba(${rgb},${(0.7 * on).toFixed(3)})`); g.addColorStop(0.5, `rgba(${rgb},${(0.22 * on).toFixed(3)})`); g.addColorStop(1, `rgba(${rgb},0)`);
-      wg.fillStyle = g; wg.fillRect(x - r, y - r, r * 2, r * 2);
-      wg.globalCompositeOperation = 'source-over';
+      wg.globalCompositeOperation = 'lighter'; wg.globalAlpha = home ? 1 : (lit ? 0.72 : 0.42) + (lit ? 0.28 : 0.12) * Math.sin(time * 3.1 + i * 5);
+      shine(wg, DOTS[home ? 'home' : lit ? 'lit' : 'dim'](home || q.next ? 17 : 13), x, y);
+      wg.globalCompositeOperation = 'source-over'; wg.globalAlpha = 1;
       const c = G.SeaArt.pointer(Math.atan2(ty - y, tx - x), home, lit);
       wg.drawImage(c, x - (c.width >> 1), y - (c.height >> 1));
       if (q.next || q.ask) marks.push([q, x, y, ux, uy]);

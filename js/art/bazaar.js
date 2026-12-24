@@ -287,7 +287,7 @@
     return { c: b.c, x, y, spots };
   });
   /** 灯泡周围那一团光。 */
-  Z.halo = (col) => memo('halo:' + col, () => { const c = Px.make(18, 18), g = c.getContext('2d'), q = g.createRadialGradient(9, 9, 0.5, 9, 9, 9); q.addColorStop(0, col); q.addColorStop(0.35, col + '66'); q.addColorStop(1, col + '00'); g.fillStyle = q; g.fillRect(0, 0, 18, 18); return c; });
+  Z.halo = (col) => memo('halo:' + col, () => { const rgb = C.hex2rgb(col).join(); return Px.halo([[0, rgb, 1], [0.35, rgb, 0.4], [1, rgb, 0]], 0.5)(9); });
 
   // ---------- 栈道和沙滩上的小东西 ----------
   // 每一段栈道：[x0, y0, x1, y1, 大集几级铺上]
