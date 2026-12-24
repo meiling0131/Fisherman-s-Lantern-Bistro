@@ -147,6 +147,7 @@
   for (const k of ['tap', 'hold', 'act', 'visit', 'order', 'navigate', 'walk']) {
     const fn = S[k];
     S[k] = (...arg) => {
+      if (k === 'tap' && B.bathing && !G.Town.muted && poke(G.state, ...arg)) return 'extra';      // 隔着篱笆说句话，用不着起来
       if (B.bathing && !G.Town.muted) { const p = B.bathing; B.rise(G.state); if (k === 'act' || (k === 'tap' && arg[0] > p.def.x * TILE && arg[0] < (p.def.x + p.def.w) * TILE && arg[1] > p.def.y * TILE && arg[1] < (p.def.y + p.def.h) * TILE)) return 'use'; }
       return fn(...arg);
     };
@@ -162,17 +163,41 @@
 
   // ---------- 动作键、点击 ----------
 
+  /** 点在谁身上：客人、泡着的帮手、隔壁的阿舟，各答一声（见 ui/bathplay.js）。泡在水里的，那一口顺手归她照看；在外头站着的，照旧还能走过去。 */
+  function poke(s, x, y) {
+    const on = (a, tall) => Math.abs(x - a.x) <= 9 && y <= a.y + 5 && y >= a.y - tall, say = (who, a) => G.bus.emit('bath:poke', Object.assign({ x: a.x, y: a.y }, who));
+    const guest = B.guests.find((g) => on(g.actor, g.st === 'soak' ? 21 : 26));
+    if (guest) { say({ guest }, guest.actor); if (!guest.tub || !B.here(s)) return false; if (!B.bathing) B.look(guest.tub.i); return true; }
+    const n = G.npcs.find((o) => o.soak && on(o.actor, 21));
+    if (n) { say({ resident: n.res }, n.actor); return B.here(s); }
+    const [mx, my] = B.mate ? B.mate.tub.def.seats[B.mate.seat] : [0, 0], him = { x: mx * TILE, y: my * TILE };
+    if (B.mate && on(him, 21)) { say({ mate: true }, him); return true; }
+    return false;
+  }
+  /** 这一口下得去泡：空着；客人还在、又没请人的时候，得先招呼。 */
+  const free = (s, i) => B.empty(B.tubs[i]) && (B.hands(s) > 0 || !B.guests.some((g) => g.st !== 'gone'));
+
   const mod = {
     near(p) {
       const s = G.state;
       if (!B.here(s)) return null;
       if (B.bathing) return { kind: 'bath', label: '起来', target: { icon: 'bh_steam', rise: true } };
       if (s.bath.left && !B.beast && G.dist(p.x, p.y, (LEFT.x + 0.5) * TILE, (LEFT.y + 0.5) * TILE) < 26) return { kind: 'bath', label: '捡起来', target: { icon: 'bh_paw', gift: true } };
-      return null;
+      const egg = B.doneness(), [q, far] = B.beside(p);
+      if (B.guests.some((g) => g.st === 'soak')) return { kind: 'bath', label: !egg ? '放蛋' : egg === 'raw' ? '看着蛋' : '捞蛋', target: { icon: 'bh_egg', egg: egg || 'none' } };      // 招呼客人的时候，动作键管蛋篮
+      return q && far < 20 ? { kind: 'bath', label: free(s, q.i) ? '泡一会儿' : '照看这池', target: { icon: 'bh_steam', tub: q.i } } : null;
     },
-    act(o) { if (o.gift) B.gather(G.state); },
+    act(o) {
+      const s = G.state;
+      if (o.gift) B.gather(s);
+      else if (o.egg === 'none') { if (!B.lower(s)) G.bus.emit('toast', { text: '买蛋的钱不够' }); }
+      else if (o.egg === 'raw') G.bus.emit('bath:early', {});
+      else if (o.egg) B.lift(s);
+      else if (o.tub >= 0) mod.use({ act: 'bath', id: o.tub });
+    },
     /** 点中了池边留下的东西：走过去捡。 */
     pick(x, y) {
+      if (poke(G.state, x, y)) return true;
       const s = G.state, gx = (LEFT.x + 0.5) * TILE, gy = (LEFT.y + 0.5) * TILE;
       if (!s.bath.left || B.beast || Math.abs(x - gx) > 10 || y < gy - 14 || y > gy + 8) return false;
       S.walk(gx, gy, () => B.gather(s), 12);
@@ -180,16 +205,16 @@
     },
     use(o) {
       const s = G.state;
-      if (o.act === 'build' && o.id === 'bath') { if (!B.level(s) || !s.bath.day) return false; G.bus.emit('bath:door', {}); return true; }
+      if (o.act === 'build' && o.id === 'bath') { if (!B.level(s)) return false; G.bus.emit('bath:door', {}); return true; }      // 还没起名字的，先起名
       if (o.act !== 'bath') return false;
-      B.sel = o.id;
-      if (B.empty(B.tubs[o.id])) B.enter(s, o.id); else G.bus.emit('bath:look', { tub: B.tubs[o.id] });
+      B.look(o.id);
+      if (free(s, o.id)) B.enter(s, o.id); else G.bus.emit('bath:look', { tub: B.tubs[o.id] });
       return true;
     },
     handy(o) {
       if (o.act === 'build' && o.id === 'bath') return { label: B.title(G.state), late: 6 };
       if (o.act !== 'bath') return null;
-      return { label: B.empty(B.tubs[o.id]) ? '泡一会儿' : '照看这池', late: 3 };
+      return { label: free(G.state, o.id) ? '泡一会儿' : '照看这池', late: 3 };
     },
   };
   /** 登记给动作键。开局、每天早上各来一回，不会登记两遍。 */

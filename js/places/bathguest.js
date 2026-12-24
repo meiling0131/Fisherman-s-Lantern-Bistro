@@ -149,6 +149,7 @@
         }
         g.fit = B.soak(g, q, dt);
         g.soaked += dt;
+        B.lucky(g, q);
         const all = g.warm >= 1 && g.cure > 0 && g.egg > 0, first = g.who === 'po' && debut(s);
         g.done = all || (g.warm >= 1 && !first && !g.last) ? g.done + dt : 0;
         if (first) { if (g.done >= SIP) { s.bath.met.po = s.day; g.last = 1; g.done = 0; G.bus.emit('bath:first', { guest: g }); } return true; }      // 会了：话说完再起来
@@ -213,8 +214,8 @@
 
   const POSTS = [[3, 13], [4, 13], [2, 13]], CARE = 1.6;      // 没事站在哪儿；兑水、撒药，一样要几秒
   const pale = (g) => !g.egg && !g.asked && g.warm > 0.4;
-  /** 这一口要不要人管：老板娘刚碰过的归她。 */
-  const wants = (q) => q.hold <= 0 && B.around(q).length > 0 && (q.key !== B.who(q) || !q.aim || B.inTub(q).some((g) => !g.cure || pale(g)));
+  /** 这一口要不要人管：老板娘刚碰过的归她；头一位客人（温婆婆）也归她。 */
+  const wants = (q) => q.hold <= 0 && !debut(G.state) && B.around(q).length > 0 && (q.key !== B.who(q) || !q.aim || B.inTub(q).some((g) => !g.cure || pale(g)));
   function tend(n, dt, s) {
     const a = n.actor, r = n.res, lv = G.Residents.skill(r), i = s.residents.filter((q) => q.job === 'bather').indexOf(r);
     n.swing -= dt;
@@ -243,14 +244,21 @@
 
   // ---------- 每帧 ----------
 
-  /** 手上那一口空了，别的有人：自己换过去，省得来回点。 */
-  function turn() {
-    const q = B.tubs[B.sel];
-    if (!q || q.hold > HANDS || B.guests.some((g) => g.tub === q && (g.st === 'soak' || g.st === 'hot' || g.st === 'dress'))) return;
+  let stay = 0;                                  // 她自己挑的这一口，还有几秒不替她换
+  /** 手上归哪一口。 */
+  B.look = (i) => { B.sel = i; stay = STAY; };
+  /** 池边离得最近的一口，隔着几像素：[池子, 几像素]。 */
+  B.beside = (p) => B.tubs.map((q) => [q, Math.min(...q.def.edge.map(([x, y]) => G.dist(p.x, p.y, center(x), center(y))))]).sort((a, b) => a[1] - b[1])[0] || [null, Infinity];
+  /** 推着摇杆走到哪口池边，手上就是哪一口。手上那一口空了，别的有人：自己换过去，省得来回点。 */
+  function turn(dt) {
+    const q = B.tubs[B.sel], p = G.player, [by, far] = p.steer && B.here(G.state) ? B.beside(p) : [null, 0];
+    stay -= dt;
+    if (by && by !== q && far < 18) return B.look(by.i);
+    if (!q || stay > 0 || q.hold > HANDS || B.guests.some((g) => g.tub === q && (g.st === 'soak' || g.st === 'hot' || g.st === 'dress'))) return;
     const next = B.tubs.filter((o) => B.inTub(o).length).sort((a, b) => Math.max(...B.inTub(b).map((g) => g.soaked)) - Math.max(...B.inTub(a).map((g) => g.soaked)))[0];
     if (next) B.sel = next.i;
   }
-  const HANDS = 6.5;                             // 刚碰过的这一口，先不替她换
+  const HANDS = 6.5, STAY = 4;                   // 刚碰过的这一口，先不替她换；她点着挑的，多等几秒
 
   B.update = (dt, s, me) => {
     if (!B.level(s)) return;
@@ -261,7 +269,7 @@
     B.flow(dt, s);
     serveBowl();
     for (let i = 0; i < B.guests.length; i++) if (!live(s, B.guests[i], dt)) B.guests.splice(i--, 1);
-    if (me) turn();
+    if (me) turn(dt);
     [0, 1].forEach((i) => { if (!s.daily.bath.got[i].shut && s.clock >= B.HOURS[i][1] && !B.guests.some((g) => g.k === i && g.st !== 'gone')) B.close(s, i); });
     B.nightly(dt, s, me);
   };

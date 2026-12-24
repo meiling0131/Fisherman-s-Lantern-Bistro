@@ -183,6 +183,17 @@ test('水温：拖热水就烫起来，松手慢慢凉；他爱的那段水里�
   q.t = 34; const slow = g.warm; run(4); assert.ok(g.warm - slow < 0.1);
 });
 
+test('一只手只管一口：拖着闸门换了池子，原来那口就不流了；药包落进扔的那一口', () => {
+  const s = open(4, {}, 15), [a, b] = B().tubs, g = sitter(s, 0, 'foot'), h = sitter(s, 1, 'cold');
+  B().sel = 0; B().valve(1);
+  B().look(1); B().valve(1);
+  assert.deepEqual([a.v, b.v], [0, 1]);
+  B().valve(0);
+  assert.deepEqual([a.v, b.v], [0, 0]);
+  B().throwHerb('mugwort', a);
+  assert.deepEqual([g.cure, h.cure, h.tries], [1, 0, 0], '药包飞着的时候换了池子，还是落在原来那口');
+});
+
 test('烫过了头，他先跳起来；凉到合适又下去，不生气', () => {
   const s = open(1, {}, 15), q = B().tubs[0], g = sitter(s, 0, 'fire'), log = record('bath:hot', 'bath:in');
   s.daily.bath.got[0].n = 99;
@@ -209,6 +220,19 @@ test('草药：听话挑对了，身上那样毛病就好了；挑错只是一�
   assert.equal(B().dose(B().tubs[1], '孜然'), null);
   for (const id of Object.keys(B().AILS)) assert.ok(B().HERBS[B().AILS[id].herb], id);
   assert.equal(new Set(Object.values(B().AILS).map((q) => q.herb)).size, 6, '一样毛病一包药，六样各管一样');
+});
+
+test('池里的药味还没散，下一位正好对症：坐稳了就算治好，也开一朵；药味淡了、不对症的不算', () => {
+  const s = open(4, {}, 15), q = B().tubs, log = record('bath:bloom');
+  stand(4, 13); s.daily.bath.got[0].n = 99;
+  for (const o of q) { o.t = 42; B().dose(o, 'mugwort'); }
+  q[1].tint = 0.2;
+  const a = sitter(s, 0, 'foot'), b = sitter(s, 1, 'foot'), c = sitter(s, 2, 'weak');
+  run(0.8);
+  assert.equal(a.cure, 0, '刚坐下，还没闻出来');
+  run(0.8);
+  assert.deepEqual([a.cure, a.flowers, b.cure, c.cure, c.tries], [1, 1, 0, 0, 0]);
+  assert.deepEqual(log.map((e) => [e.p.by, !!e.p.still]), [['herb', true]]);
 });
 
 test('温泉蛋：早了稀、晚了老，正好是溏心；吃上的开一朵花，多的搁碗里给下一位', () => {
@@ -416,6 +440,83 @@ test('泡着的时候点别处：先起来，再走过去；阿舟在家，隔�
   assert.equal(B().bathing, null);
 });
 
+test('点到谁，谁都答一声：泡着的、门口等着的、来泡汤的帮手、隔壁的阿舟；她泡着的时候点，也不用起来', () => {
+  const s = open(4, {}, 22.2), log = record('bath:poke');
+  hire(s, 1);
+  s.daily.bath.got[1].n = 99;
+  stand(4, 13);
+  const g = sitter(s, 1, 'foot');
+  assert.equal(G.Sim.tap(g.actor.x, g.actor.y - 8), 'extra');
+  assert.deepEqual([log.length, log[0].p.guest, B().sel], [1, g, 1], '那一口归手上了');
+  const w = sitter(s, 0, 'cold'); w.st = 'wait'; w.tub = null; G.Actor.place(w.actor, 5, 17);
+  G.Sim.tap(w.actor.x, w.actor.y - 8);
+  assert.equal(log[1].p.guest, w);
+  const n = G.npcs.find((o) => o.res.job !== 'bather'); n.soak = { tub: B().tubs[2], seat: 0, t: 1 }; B().sit(n.actor, B().tubs[2], 0);
+  G.Sim.tap(n.actor.x, n.actor.y - 8);
+  assert.equal(log[2].p.resident, n.res);
+  B().guests.length = 0; s.tale.home = 5;
+  stand(3, 14);
+  assert.ok(B().enter(s, 0) && B().mate);
+  const [x, y] = B().mate.tub.def.seats[B().mate.seat];
+  G.Sim.tap(x * T, y * T - 8);
+  assert.ok(log[3].p.mate && B().bathing, '隔着篱笆说话，用不着起来');
+  assert.equal(G.Sim.tap(4.5 * T, 17.5 * T) !== 'extra' && B().bathing, null);
+});
+
+test('客人还在、又没请人：点空池子是先兑好水，不是下去泡；请了汤倌就随她', () => {
+  const s = open(2, {}, 15), log = record('bath:look'), o = () => G.map.objects.find((q) => q.act === 'bath' && q.id === 0);
+  s.daily.bath.got[0].n = 99;
+  const g = sitter(s, 1, 'foot');
+  stand(3, 14);
+  G.Sim.visit(o()); run(0.3);
+  assert.deepEqual([B().bathing, B().sel, log.length], [null, 0, 1]);
+  run(2);
+  assert.equal(B().sel, 0, '挑好的这一口，不马上替她换回去');
+  run(4);
+  assert.equal(B().sel, 1, '老空着，才换到有人的');
+  g.st = 'wait'; g.tub = null;
+  assert.equal(G.Sim.near().label, '照看这池', '门口还有人等着');
+  hire(s, 1);
+  assert.equal(G.Sim.near().label, '泡一会儿');
+  G.Sim.visit(o()); run(0.3);
+  assert.ok(B().bathing);
+});
+
+test('动作键：招呼客人的时候管蛋篮，火候没到不替她捞；推着摇杆走到哪口池边，手上就是哪一口', () => {
+  const s = open(4, {}, 15), key = () => G.Sim.near().label;
+  s.daily.bath.got[0].n = 99;
+  const g = sitter(s, 0, 'foot'), h = sitter(s, 1, 'foot');
+  stand(3, 13);
+  assert.equal(key(), '放蛋');
+  G.Sim.act();
+  assert.ok(B().basket && key() === '看着蛋');
+  G.Sim.act();
+  assert.ok(B().basket, '还早，不捞');
+  B().basket.t = B().EGG.soft + 1;
+  assert.equal(key(), '捞蛋');
+  G.Sim.act();
+  assert.deepEqual([B().basket, g.egg, h.egg], [null, 1, 1]);
+  B().sel = 0; stand(4, 15);
+  G.Sim.steer(0, -1); run(0.3); G.Sim.steer(0, 0);
+  assert.equal(B().sel, 1, '竹篱池就在手边');
+  B().guests.length = 0;
+  stand(3, 14);
+  assert.equal(key(), '泡一会儿', '河里有鱼，也先管跟前的池子');
+});
+
+test('点门头：起了名字是打开温泉馆，没起名字是先起名；还没盖好，照旧是建造', () => {
+  const gate = () => G.map.objects.find((q) => q.act === 'build' && q.id === 'bath');
+  let s = begin(1);
+  const log = record('bath:door', 'ui:open'); stand(4, 17);
+  G.Sim.visit(gate()); run(0.3);
+  assert.deepEqual(log.map((e) => e.evt), ['bath:door']);
+  s = begin(0); s.side.seen.spring3 = 1; G.Map.refresh(G.map, s);
+  if (!gate()) return;
+  const more = record('bath:door', 'ui:open'); stand(4, 17);
+  G.Sim.visit(gate()); run(0.3);
+  assert.deepEqual(more.map((e) => e.evt), ['ui:open']);
+});
+
 // ---------- 半夜的客人 ----------
 
 test('开过门的夜里：头一个准有谁来过，往后四天里至少一回，没见过的先来；东西捡一回就没了', () => {
@@ -597,9 +698,9 @@ test('头一位客人是温婆婆：别的人等她泡完才来；她在门口�
   run(14, () => { stand(4, 15); return B().guests[0].st === 'soak'; });
   const po = B().guests[0], q = B().tubs[0];
   assert.equal(po.ail, 'foot');
-  s.residents.find((r) => r.job === 'bather').job = null;
   run(45, () => { stand(4, 15); return po.st !== 'soak'; });
   assert.equal(po.st, 'soak', '没教会，她不走');
+  assert.deepEqual([po.cure, po.egg], [0, 0], '头一位归老板娘，汤倌不插手');
   q.t = 42.5; q.hold = 0; B().dose(q, 'mugwort');
   po.warm = 1; B().lower(s); B().basket.t = B().EGG.soft + 1; B().lift(s);
   run(3, () => { stand(4, 15); return s.bath.met.po; });

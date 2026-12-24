@@ -26,6 +26,7 @@
   // 舒坦：泡在刚好的水里一秒多几成；差一点（两度以内）、差得远
   const WARM = [0.1, 0.035, 0.012], NEAR = 2;
   const CURE = [1, 0.75, 0.55];                  // 草药第几回才对，治好几成
+  const SETTLED = 1.2, STRONG = 0.35;            // 坐下几秒才闻得出来；药色还剩几成，算味道没散
   B.EGG = { soft: 13, hard: 18, cost: 6, room: [0, 1, 2, 2, 3, 3], plain: 0.3 };      // 温泉蛋：放下去几秒到溏心、几秒煮老；一个几文；一篮放几个；没赶上火候的算几成
   const PAY = { base: 0.45, warm: 0.2, cure: 0.25, egg: 0.25, wait: 0.05 }, LATE = 25;      // 付钱：级价的几成；在门口等得太久（秒）的少给一点
   // 一场来几位：看几级，再看名声；下雪天多三成
@@ -95,7 +96,7 @@
     if (was < 1 && g.warm >= 1) bloom(g, 'water');
     return 1 - fit;
   };
-  const bloom = (B.bloom = (g, by) => { g.flowers++; G.bus.emit('bath:bloom', { guest: g, by, x: g.actor.x, y: g.actor.y }); });
+  const bloom = (B.bloom = (g, by, still) => { g.flowers++; G.bus.emit('bath:bloom', { guest: g, by, still: !!still, x: g.actor.x, y: g.actor.y }); });
   B.scalds = (g, q) => q.t > g.hi + SCALD;
   B.cooled = (g, q) => q.t <= g.hi + BACK;
 
@@ -111,15 +112,18 @@
     return e;
   };
 
+  /** 池里的药味还没散，刚坐稳的这位正好对症：不用再撒，也算治好。 */
+  B.lucky = (g, q) => { if (!g.cure && g.soaked >= SETTLED && q.tint > STRONG && B.AILS[g.ail].herb === q.herb) { g.cure = 1; bloom(g, 'herb', true); } };
+
   /** 他这一趟给多少钱。 */
   B.price = (s, g) => Math.round(B.fee(s) * (PAY.base + PAY.warm * g.warm + PAY.cure * g.cure + PAY.egg * g.egg - (g.waited > LATE ? PAY.wait : 0)));
 
   // ---------- 她亲手来 ----------
 
   /** 拖闸门：v 从 -1（凉）到 1（热），松手是 0。手上那一口归她管一会儿，汤倌不来抢。 */
-  B.valve = (v) => { const q = B.tubs[B.sel]; if (!q) return; q.v = G.clamp(v, -1, 1); q.hold = HOLD; q.aim = 0; };
-  /** 她撒一包药下去。 */
-  B.throwHerb = (id) => { const q = B.tubs[B.sel]; if (!q) return null; q.hold = HOLD; return B.dose(q, id); };
+  B.valve = (v) => { const q = B.tubs[B.sel]; if (!q) return; for (const o of B.tubs) o.v = 0; q.v = G.clamp(v, -1, 1); q.hold = HOLD; q.aim = 0; };
+  /** 她撒一包药，落进 q 那一口（不说就是手上这一口）。 */
+  B.throwHerb = (id, q = B.tubs[B.sel]) => { if (!q) return null; q.hold = HOLD; return B.dose(q, id); };
 
   // ---------- 账 ----------
 
