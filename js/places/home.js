@@ -151,6 +151,7 @@
     if (G.state.tale.from) rise(); else G.Tale.begin(G.state, rise);
   };
   function rise() {
+    if (!H.inside) return;                        // 开场还没放完就换了一局
     H.waking = WAKE;
     G.bus.emit('home:wake', { day: G.state.day, rested: G.state.daily.rested });
     G.Decor.wake(G.state);
