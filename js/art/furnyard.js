@@ -5,8 +5,8 @@
 
   const Rm = G.Room, Px = G.Px, PAL = G.PAL, C = G.Color, L = G.Light, TILE = G.TILE;
   const { lit, mix } = C, { out } = Px, memo = Px.memo();
-  const TOP = 60, MORE = 48;                   // 后墙连天多高；院子外头再多画这么宽一圈，免得一出篱笆就是黑的
-  const W = 14 * TILE, F = 15 * TILE, DOOR = 6 * TILE + 8, CW = W + 24 + MORE, CH = TOP + F + 16 + 2 * MORE;      // 院子多宽、篱笆在哪一行、院门正中；一整张多大
+  const TOP = 60, MORE = 48, EAST = 144, SOUTH = 96;      // 后墙连天多高；院子外头上边、东边、下边再多画这么宽，免得一出篱笆就是黑的。手机横着拿，右边那几个按钮压在东边这截上；竖着拿，压在下边这截上
+  const W = 14 * TILE, F = 15 * TILE, DOOR = 6 * TILE + 8, CW = W + 24 + EAST, CH = TOP + F + 16 + MORE + SOUTH;      // 院子多宽、篱笆在哪一行、院门正中；一整张多大
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', HI = '#ecc48a';
   const STONE = ['#d3d0cc', '#b4b1b2', '#918e95', '#6c6975'], TILES = ['#8fa0b8', '#66788f', '#48566b'], BAM = ['#d8c878', '#b8a452', '#8e7c38'];
   // 四季的草、砖缝里的苔、墙头爬的藤
@@ -72,7 +72,7 @@
   const land = (look, gy) => memo(`land:${look}:${gy}`, () => {
     const b = Px.brush(CW, CH), r = pen(b), q = LOOK[look], white = look === 'snow', K = white ? ['#e2e6ea', '#cfd5dc', '#b9c0ca', '#98a0ac'] : ['#b8bdbf', '#a3a9ad', '#8f969c', '#6d747c'];
     // 草和砖，院墙外头也是草
-    for (let y = 32; y < F + 16 + MORE; y++) for (let x = -8; x < CW - 8; x++) {
+    for (let y = 32; y < F + 16 + SOUTH; y++) for (let x = -8; x < CW - 8; x++) {
       const n = soft(x, y, 24, 7) * 0.7 + soft(x, y, 9, 31) * 0.3, h = G.hash2(x, y);
       let col = n > 0.6 ? q.grass[0] : n < 0.36 ? q.grass[2] : q.grass[1];
       if (h < 0.03) col = q.grass[2]; else if (h > 0.98) col = q.grass[0];
@@ -84,8 +84,8 @@
       }
       r(x, y, 1, 1, col);
     }
-    for (let i = 0; i < 110; i++) {                                                                      // 草尖、小花、落叶
-      const x = Math.floor(G.hash2(i, 61) * (W + MORE)), y = 40 + Math.floor(G.hash2(61, i) * (F + 30 - 40)), dot = q.dots[i % q.dots.length];
+    for (let i = 0; i < 160; i++) {                                                                      // 草尖、小花、落叶
+      const x = Math.floor(G.hash2(i, 61) * (i < 110 ? W + MORE : EAST)) + (i < 110 ? 0 : W + 12), y = 40 + Math.floor(G.hash2(61, i) * (F + 30 - 40)), dot = q.dots[i % q.dots.length];
       if (paved(x, y, gy) || paved(x + 4, y + 3, gy) || Math.abs(y - F - 2) < 12 || Math.abs(x - W - 4) < 8) continue;
       if (i % 3) r(x, y, 1, 3, q.tuft)(x + 2, y - 1, 1, 4, q.tuft)(x + 4, y, 1, 3, q.tuft); else r(x, y, 2, 2, dot)(x, y, 1, 1, lit(dot, 0.4));
     }
@@ -212,9 +212,9 @@
   /** 院子的底子：天、墙、地、篱笆。yard 见 G.Home.rooms，(x0, y0) 是它在画面上的左上角。 */
   Rm.yard = ({ x }, s) => {
     const { wg, cam, time } = G.Render, look = G.Year.look(s) || '', fest = G.Year.fest(s), x0 = x * TILE - 8 - cam.x, y0 = -TOP - MORE - cam.y;
+    const c = land(look, G.Home.map.gates[1].y * TILE), from = TOP + MORE - 14;      // 地最费工夫：一进屋就画好，走到院门口不顿
     if (x0 > G.Render.w) return;
     wg.drawImage(sky(Rm.sky(s), look, Math.floor(time * 0.6) % 4, !!fest && fest.clear), x0, y0);
-    const c = land(look, G.Home.map.gates[1].y * TILE), from = TOP + MORE - 14;
     wg.drawImage(c, 0, from, CW, CH - from, x0, y0 + from, CW, CH - from);
   };
   /** 院子里要排在人前头的：院门的两根柱子。 */
