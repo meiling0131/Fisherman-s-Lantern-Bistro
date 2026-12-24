@@ -642,7 +642,7 @@ async function swap({ p }) {
   const site = await flaky((f, n) => (typeof now === 'function' ? now(f, n) : now)), q = await p.context().browser().newPage(PHONE);
   const ready = () => q.waitForFunction(() => document.querySelector('[data-a=start]') && !document.querySelector('#boot'), null, { timeout: 15000 });
   const seen = () => q.evaluate((late) => ({ ran: ran.filter((f) => !late.includes(f.replace('旧 ', ''))), build: G.BUILD, stale: getComputedStyle(document.documentElement).getPropertyValue('--stale').trim() }), LATE);
-  const lateIn = () => q.waitForFunction((n) => ran.filter((f) => /^(旧 )?js\/(art|ui)\/(sand|snow)/.test(f)).length >= n, LATE.length);
+  const lateIn = () => q.waitForFunction((late) => late.every((f) => ran.includes(f) || ran.includes('旧 ' + f)), LATE);
   await q.goto(site.url);
   await ready();
   await lateIn();
