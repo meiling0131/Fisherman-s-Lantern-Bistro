@@ -114,7 +114,7 @@
   // ---------- 在哪一层 ----------
 
   /** 老板娘脚下这一层的地图。 */
-  const here = () => (G.player.floor === 2 && G.Inn.map ? G.Inn.map : G.map);
+  const here = () => (G.player.floor === 2 && G.Inn.map ? G.Inn.map : G.Outing.ground());
   const indoors = (a) => {
     const r = G.map.restaurant, x = tileX(a.x), y = tileX(a.y);
     return x >= r.ox - 1 && x <= r.ox + r.w && y >= r.oy - 1 && y <= r.oy + r.h;
@@ -174,7 +174,7 @@
 
   /** 找一个站上去就够得着 (x,y) 的格子；找不到返回 null。 */
   function findStand(x, y, range) {
-    const map = G.map, p = G.player;
+    const map = here(), p = G.player;
     const from = G.Actor.tileOf(p);
     const r = Math.ceil(range / TILE) + 1;
     const tx = tileX(x), ty = tileX(y);
@@ -224,7 +224,7 @@
    * 给了 fish 就一路跟着它，鱼游到哪跟到哪。
    */
   function approach(x, y, strike, fish) {
-    const map = G.map, p = G.player;
+    const map = here(), p = G.player;
     const range = G.tool(G.state).range * TILE;
     let stand = findStand(x, y, range - 2);
     let reachable = true;
@@ -260,7 +260,7 @@
     if (it.repath > 0 && walking) return true;
     it.repath = REPATH;
     const stand = findStand(it.x, it.y, it.range - 2);
-    if (!stand || !G.Actor.goTo(p, G.map, stand.x, stand.y)) return false;
+    if (!stand || !G.Actor.goTo(p, here(), stand.x, stand.y)) return false;
     it.dest = stand;
     return true;
   }
@@ -347,6 +347,7 @@
   S.visit = (o, arg) => {
     if (S.paused || S.dayOver) return 'none';
     if (G.Home.inside) return G.Home.visit(o);
+    if (G.Outing.run) return G.Outing.act();
     if (G.Town.at && !G.map.objects.includes(o)) { toast(atSea() ? '先返航，再去忙这件' : '先坐车回村，再去忙这件'); return 'none'; }
     if (o.depleted) { toast('今天采完了，明天再来'); return 'none'; }
     if (!G.player.serve) return use(o, arg);
@@ -442,6 +443,8 @@
   const FULL_BAG = '鱼篓满了，先去做几道菜';
   /** 人在海上（不算家里那一遍）：动作键、点击、指路都归 places/sea.js。 */
   const atSea = () => G.Town.at === 'sea' && !G.Town.muted;
+  /** 这会儿动作键、点击、指路归谁管：海上归 places/sea.js，正滑着坡归 places/outing.js，平常是 null。 */
+  const helm = () => (atSea() ? G.Sea : G.Outing.run && !G.Town.muted ? G.Outing : null);
   /** 有船，也下过水了。 */
   const afloat = (s) => s.buildings.dock > 0 && G.Side.past(s, 'sea2');
   /** 这块地上的机器箱子里有几件；不是机器是 0。 */
@@ -481,7 +484,7 @@
         if (o.id === 'dock' && afloat(s)) { G.bus.emit('ui:open', { panel: 'sea' }); break; }      // 船下过水了，点它就是要出海
         G.bus.emit('ui:open', { panel: 'build', id: o.id });
         break;
-      default: break;
+      default: if (G.Town.at) G.Town.use(o);
     }
   }
 
@@ -542,14 +545,14 @@
       case 'station': case 'cart': case 'market': case 'master': case 'folk': case 'camel': case 'branch': case 'race': return G.Town.handy(o);
       case 'chat': return G.Side.handy(o);
       case 'bazaar': return G.Bazaar.handy(o);
-      default: return null;
+      default: return G.Town.at ? G.Town.handy(o) : null;
     }
   }
 
   /** 脚下这一层，跟前用得上的东西里最近的一样。 */
   function beside() {
-    let best = null, bestD = REACH;
-    for (const o of here().objects) {
+    let best = G.Town.at ? G.Outing.near() : null, bestD = REACH;
+    for (const o of (G.player.floor === 2 ? here() : G.map).objects) {
       if (!o.act) continue;
       const d = apart(o);
       if (d > REACH) continue;
@@ -566,7 +569,7 @@
   S.near = () => {
     const s = G.state, p = G.player;
     if (!p || G.Town.muted || S.paused || S.dayOver || S.resting || G.Fight.cur) return null;
-    if (atSea()) return G.Sea.near();
+    if (helm()) return helm().near();
     if (G.Home.inside) return G.Home.near();
     if (p.floor === 2) return beside() || extra('near', p);
     return (!G.Town.at && people(p)) || (p.serve ? null : (!G.Town.at && extra('near', p)) || around(s, p));
@@ -598,7 +601,7 @@
   S.act = () => {
     const n = S.near(), p = G.player;
     if (!n) return 'none';
-    if (atSea()) return G.Sea.act();
+    if (helm()) return helm().act();
     const o = n.target;
     if (n.kind === 'cat') return S.touchCat();
     if (n.kind === 'serve') { const r = S.order(o); S.serveAll(); return r; }
@@ -647,7 +650,7 @@
    */
   S.guide = () => {
     if (G.Home.inside) return G.Home.guide();
-    if (G.Town.at) return G.Town.muted ? null : atSea() ? G.Sea.guide() : G.Town.guide();      // 家里那一遍里问的：人不在，没有该去的地方
+    if (G.Town.at) return G.Town.muted ? null : (helm() || G.Town).guide();      // 家里那一遍里问的：人不在，没有该去的地方
     const s = G.state, step = S.next();
     if (step) return step;
     if (G.Tale.night) return G.Tale.night.stage === 'boat' ? thing(find('skiff'), '接阿舟') : null;
@@ -747,7 +750,7 @@
   /** 照着指路的目标去做。 */
   S.navigate = (target) => {
     if (!target || S.paused || S.dayOver) return;
-    if (atSea()) return G.Fight.cur ? 'none' : G.Sea.navigate(target);
+    if (helm()) return G.Fight.cur ? 'none' : helm().navigate(target);
     if (G.player.floor === 2 && !(target.obj && target.obj.floor === 2)) return onFloor(1, () => S.navigate(target));      // 楼下、外头的事，先下楼
     if (target.kind === 'serve') return S.serveAll() ? 'serve' : 'none';
     if (target.kind === 'cook') return S.cook(target.id, target.hint);
@@ -781,7 +784,7 @@
   S.tap = (x, y) => {
     const p = G.player, map = G.map;
     if (!p || S.paused || S.dayOver || G.Fight.cur) return 'none';
-    if (atSea()) return G.Sea.tap(x, y);
+    if (helm()) return helm().tap(x, y);
     if (G.Home.inside) return G.Home.tap(x, y);
     if (p.floor === 2) return upstairs(x, y);
     const met = G.Town.at ? '' : meet(x, y);
@@ -883,7 +886,7 @@
   /** 按住拖动：只走路，不出手。 */
   S.hold = (x, y) => {
     if (!G.player || S.paused || S.dayOver || G.Fight.cur) return 'none';
-    if (atSea()) return G.Sea.hold(x, y);
+    if (helm()) return helm().hold(x, y);
     if (G.Home.inside) return G.Home.hold(x, y);
     if (G.player.floor === 2) return moveTo(x, y + G.Inn.LIFT, false);
     if (G.player.serve) S.cancel();
@@ -1016,9 +1019,9 @@
       G.Town.atHome(() => S.tick(dt * G.Sea.SLOW, false));
       G.Sea.update(dt, s);
     } else if (G.Town.at) {                                        // 人在镇上：家里照常过，眼前是镇子
-      G.Town.atHome(() => S.tick(dt, false));
+      G.Town.atHome(() => S.tick(dt * G.Town.SLOW, false));
       G.Fishing.update(dt, S.ctx);
-      updatePlayer(dt);
+      if (!G.Outing.update(dt, s)) updatePlayer(dt);
       G.Town.update(dt, s);
     } else S.tick(dt, true);
     goals(s);

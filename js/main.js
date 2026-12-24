@@ -52,6 +52,7 @@
     G.Lodge.init();
     G.Dress.init();
     G.Trip.init();
+    G.OutingView.init();
     G.Render.init();
     G.Input.init(document.getElementById('stage'), document.getElementById('hud'));
     G.Audio.init();

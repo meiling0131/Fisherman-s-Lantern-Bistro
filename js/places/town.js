@@ -2,7 +2,7 @@
 // 人在镇上时，G.map、G.player、G.Sim.ctx 都是镇上的；家里照常过日子：每一帧先在 T.atHome 里把村子的地图换回来跑一遍，
 // 那时候 G.player 是个站在天边的替身，T.muted 为真，家里的事不冒字、不出声。
 // 在外头到手的鱼和料先背在身上（T.pack），家里的厨师拿不到，回村才放进鱼篓。T.pack 也是运行时的，存档时算进鱼篓里。
-// state.towns = { 镇: { been 去过几回, trade 买过东西（货郎以后肯捎）, heard: { 问到了的那几样味道: 1 } } }
+// state.towns = { 镇: { been 去过几回, trade 买过东西（货郎以后肯捎）, heard: { 问到了的那几样味道: 1 }, 别的见 places/outing.js } }
 // 人在哪个镇是运行时的 T.at，不进存档：读档回来人在村里。
 (function (G) {
   'use strict';
@@ -14,12 +14,13 @@
   //   name 叫什么，land 在什么地方，desc 一句话；road 要东山路几级，hours 单程几个钟头，way 路上看见的（go 去，back 回）
   //   fish 水里是什么鱼，dish 掌勺的教哪道菜、give 要几条鱼才教，goods 市集上的料和价钱，taste 那儿的人爱吃什么味道（0–3）
   //   master 掌勺的；second 攒够了星，再教一道，见 shop/flavor.js
-  //   folk 五位镇民：axis 说的是哪一样口味，say 是那句话，more 是问过以后的闲话；hello 过路人随口说的；fest 过节那天说的
-  //   notes 从那儿来的客人在客栈留的条子；games 自己的跑道，跟 places/play.js 里的一样写法；map 见 places/townmap.js
+  //   folk 镇民：五位各说一样口味（axis），say 是那句话，more 是问过以后的闲话；别的人不写 axis，只有 more。hello 过路人随口说的；fest 过节那天说的
+  //   notes 从那儿来的客人在客栈留的条子；games 自己的跑道，跟 places/play.js 里的一样写法；map 见 places/townmap.js；out 见 places/outing.js
   G.TOWNS = {};
   T.IDS = [];
   T.add = (id, def) => {
     G.TOWNS[id] = def;
+    def.out = G.Outing.fit(def.out);
     T.IDS.push(id);
     for (const k of Object.keys(def.games)) G.Play.add(k, Object.assign({ town: id }, def.games[k]));
   };
@@ -27,10 +28,11 @@
   const LAST = 21.5;                   // 几点以后没有车了
   const LATE = 22;                     // 在镇上待到几点，催着回
   const DUE = 17, DUSK = 19.4;         // 他回来那天：几点以后不出门；人在外头的，几点往回赶
+  T.SLOW = 0.5;                        // 外头的时辰走得慢一半，家里跟着慢
   const STEP = 1 / 15;                 // 路上那些工夫，家里一步跑多久（秒）
   const SOAK = 3;                      // 在温泉里待够几秒
   const WARM = 1.2, ICE = 1.55, SKY = 1.15;      // 泡过温泉、踩在冰上、坐过观海轮，走路快几成
-  const PEOPLE = 5;                    // 街上有几个过路的
+  const PEOPLE = 5, STROLL = 8;        // 街上至少几个过路的；一个人只在离得最近的几处闲逛点之间走
   const SECOND = 8;                    // 攒够几颗星，掌勺的教第二道
   const GIFT = 2, LESSON = 3;          // 骆驼驮来几份料；学会了菜，掌勺的送几份料
   let home = null;                     // 人在外头时，村里那一套：{ map, ctx, ghost }
@@ -39,7 +41,7 @@
   /** 只听跟前的动静：人在镇上时，家里的事不算。画面、声音、提示都从这儿订。 */
   T.hear = (evt, fn) => G.bus.on(evt, (e) => { if (!T.muted) fn(e); });
 
-  T.init = () => { T.at = ''; T.muted = false; T.crowd = []; T.trip = null; T.pack = {}; home = null; wet = 0; };
+  T.init = () => { T.at = ''; T.muted = false; T.crowd = []; T.trip = null; T.pack = {}; home = null; wet = 0; G.Outing.reset(); };
 
   // ---------- 背在身上的 ----------
 
@@ -109,6 +111,7 @@
   T.land = (act, id, dir) => {
     const s = G.state, p = G.player, got = T.haul();
     G.Fight.reset();
+    G.Outing.reset();
     const o = home.map.objects.find((q) => q.act === act && (id == null || q.id === id));
     G.map = home.map;
     G.Sim.ctx = { state: s, map: G.map, player: p };
@@ -127,7 +130,9 @@
     const map = G.TownMap.build(id, s);
     T.leave(id, map, map.spots.start, 'right');
     G.Fishing.init(G.map, s);
-    T.crowd = G.map.spots.wander.slice(0, PEOPLE).map((at, i) => {
+    G.Outing.arrive(s);
+    const { wander } = G.map.spots;
+    T.crowd = wander.slice(0, Math.max(PEOPLE, wander.length >> 1)).map((at, i) => {
       const a = G.Actor.create('resident', at.x * TILE + 8, at.y * TILE + 8);
       return { actor: a, seed: s.day * 31 + i * 7 + 1, rest: G.randRange(1, 6) };
     });
@@ -166,7 +171,7 @@
 
   const under = (a) => Math.floor(a.y / TILE) * G.map.w + Math.floor(a.x / TILE);
   /** 走路快几成：泡过温泉、坐过观海轮的一整天，踩在冰上的时候。 */
-  T.boost = (p, s) => (s.daily.soak ? WARM : 1) * (s.daily.bazaar.ride ? SKY : 1) * (T.at && G.map.slick[under(p)] ? ICE : 1);
+  T.boost = (p, s) => (s.daily.soak ? WARM : 1) * (s.daily.bazaar.ride ? SKY : 1) * (T.at && G.map.slick[under(p)] ? ICE : 1) * G.Outing.pace();
 
   T.update = (dt, s) => {
     for (const c of T.crowd) stroll(c, dt);
@@ -181,7 +186,7 @@
     c.rest -= dt;
     if (c.rest > 0) return;
     c.rest = G.randRange(2, 8);
-    const to = G.pick(G.map.spots.wander);
+    const far = (q) => Math.hypot(q.x * TILE - a.x, q.y * TILE - a.y), to = G.pick(G.map.spots.wander.slice().sort((q, r) => far(q) - far(r)).slice(0, STROLL));
     G.Actor.goTo(a, G.map, to.x + G.randInt(-1, 1), to.y, { avoidWater: true });
   }
   /** 点到过路的人：说句话。没点到返回 false。 */
@@ -197,12 +202,16 @@
 
   /** 问到了几样口味。 */
   T.heard = (s, id) => Object.keys(s.towns[id].heard).length;
+  /** 说得出口味的那几位。 */
+  T.tasters = (id) => G.TOWNS[id].folk.filter((f) => f.axis);
+  /** 镇民、掌勺的叫什么。 */
+  T.called = (who) => { const t = G.TOWNS[T.at]; return (t.master.id === who ? t.master : t.folk.find((f) => f.id === who)).name; };
   /** 跟这位镇民说话：{ name, axis, level, text, fresh 是不是头一回说口味 }。 */
   T.talk = (s, who) => {
     const t = G.TOWNS[T.at], f = t && t.folk.find((q) => q.id === who);
     if (!f) return null;
-    const heard = s.towns[T.at].heard, fresh = !heard[f.axis];
-    heard[f.axis] = 1;
+    const heard = s.towns[T.at].heard, fresh = !!f.axis && !heard[f.axis];
+    if (f.axis) heard[f.axis] = 1;
     if (fresh) G.bus.emit('town:heard', { id: T.at, axis: f.axis, n: T.heard(s, T.at) });
     return { name: f.name, axis: f.axis, level: t.taste[f.axis], fresh, text: fresh ? f.say : f.more[talked++ % f.more.length] };
   };
@@ -247,9 +256,12 @@
 
   /** 支线里带给掌勺的那只食盒，是不是该递上去了。 */
   const gift = () => G.Side.due(G.state, G.TOWNS[T.at].master.id);
+  /** 走到跟前的这个人有要紧话说。 */
+  const word = (o) => (o.act === 'folk' ? G.Outing.wants(G.state, o.id) : o.act === 'master' ? G.Outing.wants(G.state, G.TOWNS[T.at].master.id) : null);
   /** 动作键上怎么说，见 G.Sim 的 handy()。 */
   T.handy = (o) => {
     const s = G.state, t = G.TOWNS[T.at];
+    if (word(o)) return { label: '搭话' };
     switch (o.act) {
       case 'station': return { label: '驿站' };
       case 'cart': return { label: '回村', late: 2 };
@@ -257,10 +269,10 @@
       case 'chat': return G.Side.handy(o);
       case 'master': { if (gift()) return { label: '递上食盒' }; const q = T.lesson(s); return q && G.Flavor.total(s, T.at) >= q.star ? { label: '学菜' } : { label: '聊聊', late: 4 }; }
       case 'branch': return s.branch[T.at] ? { label: '分店', late: 3 } : { label: '看铺子', late: 3 };
-      case 'folk': { const f = t.folk.find((q) => q.id === o.id); return s.towns[T.at].heard[f.axis] ? { label: '聊聊', late: 4 } : { label: '搭话' }; }
+      case 'folk': { const f = t.folk.find((q) => q.id === o.id); return !f.axis || s.towns[T.at].heard[f.axis] ? { label: '聊聊', late: 4 } : { label: '搭话' }; }
       case 'camel': return { label: '摸摸', late: s.daily.pet ? 5 : 1 };
       case 'race': return { label: G.GAMES[o.id].name, late: 2 };
-      default: return null;
+      default: return G.Outing.handy(o);
     }
   };
   /** 走到跟前以后做什么。 */
@@ -271,7 +283,9 @@
     if (o.act === 'chat') return G.Side.talk(o);
     if (o.act === 'master' && gift()) return G.Side.play(gift());      // 食盒先递上去，别的回头再说
     if (o.act === 'folk') { const dx = p.x - (o.x + 0.5) * TILE, dy = p.y - (o.y + 0.5) * TILE; o.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down'; }
-    G.bus.emit('ui:open', { panel: o.act, id: o.id });
+    const say = word(o);
+    if (say) return G.Outing.tell(G.state, say);
+    if (!G.Outing.use(o)) G.bus.emit('ui:open', { panel: o.act, id: o.id });
   };
   /** 摸摸骆驼：一天头一回，它驮来一包料。 */
   T.pet = (s, o) => {
@@ -288,10 +302,12 @@
     const find = (act) => G.map.objects.find((o) => o.act === act);
     if (s.clock >= LATE) return to(find('cart'), '天晚了 · 回村');
     if (gift()) return to(find('master'), `找${t.master.name}`);
-    if (n < t.folk.length) {
+    const call = G.Outing.calls(s), folk = T.tasters(T.at);
+    if (call) return call;
+    if (n < folk.length) {
       const far = (o) => G.dist(p.x, p.y, o.x * TILE + 8, o.y * TILE + 8);
-      const left = G.map.objects.filter((o) => o.act === 'folk' && !s.towns[T.at].heard[t.folk.find((f) => f.id === o.id).axis]);
-      return to(left.sort((a, b) => far(a) - far(b))[0], `问问口味 ${n}/${t.folk.length}`);
+      const left = G.map.objects.filter((o) => o.act === 'folk' && folk.some((f) => f.id === o.id && !s.towns[T.at].heard[f.axis]));
+      return to(left.sort((a, b) => far(a) - far(b))[0], `问问口味 ${n}/${folk.length}`);
     }
     if (!s.known[t.dish]) {
       const have = T.have(s, t.fish), def = G.FISH[t.fish];
@@ -303,6 +319,6 @@
     const more = T.lesson(s);
     if (more && G.Flavor.total(s, T.at) >= more.star) return to(find('master'), `找${t.master.name}学菜`);
     if (!G.Flavor.branchWhy(s, T.at)) return to(find('branch'), '盘下铺子，开分店');
-    return to(find('cart'), '回村');
+    return G.Outing.guide(s) || to(find('cart'), '回村');
   };
 })(globalThis.G = globalThis.G || {});

@@ -136,7 +136,7 @@
   // ---------- 外地客人 ----------
 
   /** 来客里有几成是那个镇的。 */
-  F.share = (s, town) => (s.towns[town].been ? SHARE + MORE * Math.min(FULL, F.total(s, town)) : 0);
+  F.share = (s, town) => (s.towns[town].been ? SHARE + MORE * Math.min(FULL, F.total(s, town)) + G.Outing.fame(s, town) : 0);
   /** 这位客人打哪儿来：本地的是空串。times 是比例乘几倍（出远门的人更要住店）。 */
   F.visitor = (s, times) => {
     const ids = F.towns(s);

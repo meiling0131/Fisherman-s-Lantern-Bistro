@@ -39,7 +39,8 @@
 
   /** 这个名字长什么样。 */
   function lookOf(name) {
-    const C = G.DayLore.CAST, k = Object.keys(C).find((x) => C[x].name === name);
+    const C = G.DayLore.CAST, k = Object.keys(C).find((x) => C[x].name === name), local = !k && G.TownArt.face(name);      // 外镇的人，长相在各镇自己的文件里
+    if (local) return { bust: { down: [local] } };
     return name ? G.DaysArt.look(k ? C[k] : { name }) : null;
   }
   function line(l) {

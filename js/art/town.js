@@ -3,7 +3,8 @@
 //   ground 地面的颜色，写法跟 tiles.js 的 LOOKS 一样
 //   folk 镇民和掌勺的长相，代号别跟别处的重；props 正对着人时手上拿的，画在 16×24 上；stranger(k, n, shirt) 过路人、住客的打扮，k、n 都是 0–4
 //   sprites 地图上的东西怎么画：{ kind: (o, t) => 画布 }，o 是那样东西，t 是几秒；foot 脚下的影子半宽多少
-//   horizon(b, W) 最上头四行的天和远山，b 是画笔，W 是地图多宽；rim(b, W, H, map) 左右、底下走不进去的那一圈
+//   horizon(b, W) 最上头四行的天和远山，b 是画笔，W 是地图多宽；rim(b, W, H, map) 左右、底下走不进去的那一圈；land(b, W, H, map) 地上大块的景（沙丘、崖壁），可以不写
+//   out 外头玩法的样子（坡、挖的、骑的），见 art/outing.js
 //   post 灯柱：lamp 灯的颜色，foot 柱脚的颜色，cap 柱头；cart 回村的车，画在 44×38 上
 //   shop 分店：house 是哪座房子，front 门脸 [棚子左边, 棚子顶, 棚子宽, 棚子高, 铺面左边, 铺面宽]，clerk 伙计；没盘下来时 door 门 [左边, 多高]、window 窗 [左边, 顶]、note 招租的纸在哪
 //   ride 坐车路上，见 art/ride.js；card 驿站里那张小画，见 V.card
@@ -40,6 +41,9 @@
     return b.c;
   });
 
+  /** 眼前这个镇上叫这个名字的人的脸（16×24），说话的时候用；不是镇上的人是 null。 */
+  A.face = (name) => { const t = G.TOWNS[G.Town.at], f = t && t.folk.concat(t.master).find((q) => q.name === name); return f ? A.folk(f.id, 'down', 0) : null; };
+
   // ---------- 远景 ----------
   const LONG = 544;                              // 一段山画多长，地图更宽就一段一段接下去
   const again = (W, fn) => { for (let x = 0; x < W; x += LONG) fn(x); };
@@ -53,6 +57,8 @@
   A.backdrop = (map) => {
     const W = map.w * TILE, H = map.h * TILE, b = Px.brush(W, H), me = ARTS[map.town];
     me.horizon(b, W);
+    if (me.land) me.land(b, W, H, map);
+    G.OutingArt.lanes(b, map.town);
     me.rim(b, W, H, map);
     return b.c;
   };
@@ -144,14 +150,14 @@
 
   // ---------- 摆到地图上 ----------
   const fire = (t) => Math.floor(t * 5) % 2, slow = (t, k) => Math.floor(t * 1.1 + k * 0.7) % 4 === 0 ? 1 : 0;
-  const COMMON = {
+  const COMMON = (A.COMMON = {
     station: (o, t, env) => { const c = A.station(slow(t, 0)); return env.look === 'snow' ? c.snow || (c.snow = K.snowed(c, 2)) : c; },
     branch: (o, t) => branch(G.map.town, o.open, slow(t * 3, 1)),
     cart: () => cart(G.map.town),
     post: () => post(G.map.town),
     track: (o, t) => G.BazaarArt.track(slow(t * 2, 0)),
     camel: (o, t) => A.kit.camel(o.id, slow(t * 2, o.id * 2)),      // 支线里，老沙的骆驼会到村里来
-  };
+  });
   const FOOT = { post: 4, camel: 14 };           // 脚下影子的半宽
   /** 地图上的东西对应哪张画。返回 { c, x, y, sort, flat }；不认识返回 null。 */
   A.sprite = (o, env) => {
@@ -171,7 +177,7 @@
 
   /** 图鉴用。 */
   A.gallery = () => {
-    const list = [['驿站', A.station(0)]];
+    const list = [['驿站', A.station(0)], ...G.OutingArt.gallery()];
     for (const id of G.Town.IDS) list.push(...ARTS[id].gallery(), ...[['车', cart(id)], ['灯柱', post(id)], ['空铺子', branch(id, false, 0)], ['分店', branch(id, true, 0)]].map((q) => q.concat(ARTS[id].white ? '' : 'sand')));
     for (const k of Object.keys(LOOKS)) list.push([k, A.folk(k, 'down', 0)]);
     return list;

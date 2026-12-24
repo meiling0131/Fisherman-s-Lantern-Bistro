@@ -17,6 +17,19 @@
   F.item = (s) => (s.day >= F.FROM && ITEMS[G.Year.season(s)]) || '';
   const many = (s) => { const f = G.Year.fest(s); return F.COUNT * (f && f.wild ? 2 : 1); };
 
+  /** 从候选 [{ i, x, y, k 先后 }] 里挑 n 处，先挑隔开 apart 格的，排不下再挨近些。 */
+  F.spread = (all, n, apart) => {
+    const list = [];
+    all.sort((a, b) => a.k - b.k);
+    for (let gap = apart; gap > 1 && list.length < n; gap--) {
+      for (const p of all) {
+        if (list.length >= n) break;
+        if (list.every((q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y) >= gap)) list.push({ i: p.i, x: p.x, y: p.y });
+      }
+    }
+    return list;
+  };
+
   let memo = { key: '', map: null, list: [] };
   /** 今天长出来的每一处（捡过的也算）：[{ i 第几个候选格, x, y }]。 */
   function grown(s) {
@@ -24,16 +37,9 @@
     if (!item || !G.map || !G.map.wild) return [];
     const n = many(s), key = `${s.day}:${item}:${n}`;
     if (memo.key === key && memo.map === G.map) return memo.list;
-    const all = G.map.wild[WHERE[item]].map((p, i) => ({ i, x: p.x, y: p.y, k: G.hash2(p.x * 31 + s.day * 7, p.y * 17 + s.day * 101) })).sort((a, b) => a.k - b.k);
-    const list = [];
-    for (let gap = APART; gap > 1 && list.length < n; gap--) {
-      for (const p of all) {
-        if (list.length >= n) break;
-        if (list.every((q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y) >= gap)) list.push({ i: p.i, x: p.x, y: p.y });
-      }
-    }
-    memo = { key, map: G.map, list };
-    return list;
+    const all = G.map.wild[WHERE[item]].map((p, i) => ({ i, x: p.x, y: p.y, k: G.hash2(p.x * 31 + s.day * 7, p.y * 17 + s.day * 101) }));
+    memo = { key, map: G.map, list: F.spread(all, n, APART) };
+    return memo.list;
   }
 
   /** 地上还有哪几处没捡。 */

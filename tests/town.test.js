@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { G, fresh, record } = require('./helpers');
 
-const T = 16, HOUR = G.SEC_PER_HOUR;
+const T = 16, HOUR = G.SEC_PER_HOUR, AWAY = HOUR / G.Town.SLOW;      // AWAY 外头的一个钟头
 const IDS = ['sand', 'snow'];
 
 /** 路都通了的一局，中午十二点，站在驿站跟前。 */
@@ -194,7 +194,7 @@ test('人在镇上，家里照常开着：客人照来、菜照卖、机器照�
   const map = G.map, me = G.player, from = s.stats.earnedToday, clock = s.clock, water = G.fishCount(s);
   let muted = 0, loud = 0;
   G.bus.on('customer:served', () => { if (G.Town.muted) muted++; else loud++; });
-  run(HOUR * 3);
+  run(AWAY * 3);
   assert.equal(G.map, map, '跑完一帧，眼前还是镇子');
   assert.equal(G.player, me);
   assert.ok(Math.abs(s.clock - clock - 3) < 0.05);
@@ -213,18 +213,18 @@ test('人在镇上，到了饭点家里自己开门：出门时关着，午市�
   const log = record('shift:open');
   assert.equal(G.Town.go('sand'), true);
   assert.equal(s.open, false, '还没到饭点');
-  run(HOUR * 1.2);                                           // 十点到，过了十一点
+  run(AWAY * 1.2);                                           // 十点到，过了十一点
   assert.equal(s.open, true, '午市开门');
   assert.deepEqual(log.map((e) => e.p), [{ key: 'lunch', away: false }]);
   assert.equal(G.Town.news(s).idle, false);
-  run(HOUR * 1.5);
+  run(AWAY * 1.5);
   assert.ok(s.stats.earnedToday > 100, `午市进账 ${s.stats.earnedToday}`);
   G.Sim.toggleOpen();                                        // 自己收了牌，这一市就不再开
   assert.equal(s.open, false);
-  run(HOUR * 0.5);
+  run(AWAY * 0.5);
   assert.equal(s.open, false);
   s.clock = 16.9;
-  run(HOUR * 0.3);
+  run(AWAY * 0.3);
   assert.equal(s.open, true, '晚市照样开');
   assert.deepEqual(log.map((e) => e.p.key), ['lunch', 'dinner']);
 });
@@ -238,7 +238,7 @@ test('没雇齐人的，家里也到点开门：说一声没人照应；只有�
     s.clock = 10.3;
     const log = record('shift:open', 'customer:arrive');
     G.Town.go('sand');
-    run(HOUR * 1.2);
+    run(AWAY * 1.2);
     assert.equal(s.open, true);
     assert.deepEqual(log.map((e) => [e.evt, e.p.away]), [['shift:open', true]], jobs.join() || '一个人也没有');
   }
@@ -250,7 +250,7 @@ test('人不在的时候：没有鱼汛，馋猫不来，也不报走远了', ()
   s.clock = 7;
   G.Town.go('sand');
   const log = record('run:start', 'cat:come', 'cat:steal');
-  run(HOUR * 10, 1 / 20);
+  run(AWAY * 10, 1 / 20);
   assert.deepEqual(log, []);
   assert.equal(s.dishes.grilled_fish, 5);
 });

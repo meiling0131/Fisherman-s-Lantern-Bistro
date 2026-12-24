@@ -155,7 +155,7 @@
     g.gain.value = 0;
     src.connect(f); f.connect(g); g.connect(master);
     src.start();
-    return { gain: g.gain, stop: () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.4); setTimeout(() => { src.stop(); g.disconnect(); }, 2500); } };
+    return { gain: g.gain, freq: f.frequency, stop: () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.4); setTimeout(() => { src.stop(); g.disconnect(); }, 2500); } };
   }
   function sail() {
     const Z = G.Sea, t = Z.trip, STEP = 0.2;
@@ -183,6 +183,29 @@
       }
     } catch (e) { /* 出不了声就算了 */ }
     setTimeout(sail, STEP * 1000);
+  }
+
+  // ---------- 滑坡的时候，一直有的声音 ----------
+  // 板子底下沙沙地响，越快越响；沙子会唱歌的地方（各镇美术里的 out.hum，几赫兹）再跟着嗡嗡地唱。滑完自己就停。
+  let slip = null;          // { hiss 沙沙声, hum 唱的那几个音 }
+  function hum(f) {
+    const g = ctx.createGain(), list = [1, 1.5, 2].map((n) => { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f * n; o.connect(g); o.start(); return o; });
+    g.gain.value = 0;
+    g.connect(master);
+    return { set: (v) => { g.gain.setTargetAtTime(0.09 * v, ctx.currentTime, 0.12); list.forEach((o, i) => o.frequency.setTargetAtTime(f * [1, 1.5, 2][i] * (0.86 + 0.3 * v), ctx.currentTime, 0.12)); }, stop: () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.3); setTimeout(() => { for (const o of list) o.stop(); g.disconnect(); }, 1500); } };
+  }
+  function slide() {
+    const r = G.Outing.run;
+    try {
+      if (!r || !ctx || !soundOn()) { if (slip) { slip.hiss.stop(); if (slip.hum) slip.hum.stop(); } slip = null; if (!r) return; } else {
+        const pitch = G.OutingArt.of(G.Town.at).hum, v = r.z || G.Sim.paused ? 0 : G.clamp((r.v - 50) / 180, 0, 1);
+        if (!slip) slip = { hiss: water('bandpass', 700, 0.5), hum: pitch ? hum(pitch) : null };
+        slip.hiss.gain.setTargetAtTime(v * 0.3 + Math.min(0.16, Math.abs(r.du) * 0.0016) * (v && 1), ctx.currentTime, 0.05);
+        slip.hiss.freq.setTargetAtTime(520 + 1500 * v, ctx.currentTime, 0.1);
+        if (slip.hum) slip.hum.set(v);
+      }
+    } catch (e) { /* 出不了声就算了 */ }
+    setTimeout(slide, 50);
   }
 
   const run = (freqs, type, step, dur, vol) => freqs.forEach((f, i) => tone(type, f, f, dur, vol, i * step));
@@ -298,6 +321,12 @@
     toll: () => { tone('sine', 262, 260, 3, 0.16); tone('sine', 392, 390, 2.2, 0.06); tone('sine', 629, 624, 1.5, 0.05); noise(0.05, 0.12, 900, 2); },
     cast: () => { noise(0.3, 0.2, 520, 0.7); noise(0.08, 0.2, 380, 1.4); noise(0.26, 0.16, 610, 0.7, 0.45); run([G5, C6, D6], 'triangle', 0.16, 0.5, 0.08); },
     ashore: () => { noise(0.26, 0.18, 520, 0.7); tone('triangle', 130, 90, 0.1, 0.14, 0.3); noise(0.07, 0.24, 420, 1.2, 0.3); run([C6, G5, E6], 'triangle', 0.14, 0.4, 0.1); },
+    // 外头：一铲子下去；蹦起来、飞出去、落下来；给景照个相
+    dig: () => { noise(0.13, 0.34, 760, 0.7); noise(0.16, 0.2, 2300, 0.6, 0.05); tone('triangle', 150, 90, 0.08, 0.08); },
+    hop: () => { tone('sine', 320, 640, 0.13, 0.12); noise(0.1, 0.12, 1700, 0.8); },
+    whoosh: () => { noise(0.5, 0.2, 1100, 0.5); tone('triangle', 290, 880, 0.42, 0.08); },
+    land: () => { noise(0.18, 0.34, 380, 0.7); noise(0.2, 0.16, 1900, 0.6, 0.02); },
+    shutter: () => { noise(0.03, 0.34, 3400, 2); noise(0.04, 0.26, 2100, 2, 0.09); run([G5, C6, E6], 'sine', 0.09, 0.5, 0.1); },
     // 客人点菜：笔划两下，单子往杆上一夹
     order: () => { noise(0.05, 0.12, 3400, 1.6); noise(0.05, 0.12, 3900, 1.6, 0.07); tone('square', A5, A5, 0.04, 0.05, 0.16); tone('square', D6, D6, 0.07, 0.05, 0.2); },
     // 小屋的家具：弹一段琴、黄雀叫、落子、织几梭、推磨、摇椅吱呀、浇水、拨星星、吹灯；搬东西：放稳了、挂上墙、收起来
@@ -319,12 +348,13 @@
   const ON = {
     miss: 'fish:toobig', pop: 'node:done garden:harvest resident:job', buy: 'shop:buy bazaar:buy town:buy', hammer: 'build:start',
     reward: 'quest:claimed resident:train craft:chosen run:bonus perk:chosen card:chosen branch:open book:done bazaar:redeem wear:got sea:route',
-    chime: 'resident:new cat:grown shift:end bazaar:ride', hello: 'resident:tap bazaar:guest', glowFull: 'glow:full', glowOn: 'glow:on', glowOff: 'glow:off',
+    chime: 'resident:new cat:grown shift:end bazaar:ride', hello: 'resident:tap bazaar:guest', glowFull: 'glow:full out:open', glowOn: 'glow:on', glowOff: 'glow:off',
     haul: 'trap:haul auto:collect tale:fish', steps: 'floor', sheet: 'inn:tidy', potIn: 'pot:new', oar: 'boat:come', crate: 'boat:deliver side:box sea:crate',
-    fanfare: 'boat:full tale:home', gong: 'feast:medal', rush: 'rush:soon', horn: 'run:start', splash: 'fight:start', meow: 'cat:wait cat:play cat:kitten',
+    fanfare: 'boat:full tale:home out:full', gong: 'feast:medal', rush: 'rush:soon', horn: 'run:start', splash: 'fight:start', meow: 'cat:wait cat:play cat:kitten',
     hiss: 'cat:steal cat:shoo', wish: 'cat:heart wish:new tale:hello sea:sight', order: 'book:chosen scene:pick', morning: 'home:wake', drum: 'fair:drum',
-    whistle: 'fair:launch', paper: 'fair:open', pluck: 'forage:pick', coin: 'bazaar:sell', grumble: 'bazaar:gone', snip: 'bazaar:dress wear:buy', curtain: 'bazaar:gong',
+    whistle: 'fair:launch', paper: 'fair:open', pluck: 'forage:pick out:pick', coin: 'bazaar:sell out:trade', grumble: 'bazaar:gone', snip: 'bazaar:dress wear:buy', curtain: 'bazaar:gong',
     wheel: 'bazaar:turn', camel: 'town:pet', warm: 'town:soak', reef: 'sea:bump', snap: 'sea:lost', found: 'sea:note', dolphin: 'sea:dolphin', misty: 'sea:mist',
+    dig: 'out:hit', hop: 'out:hop', whoosh: 'out:fly', land: 'out:land', shutter: 'out:sight',
     clearing: 'sea:clear', purr: 'cat:fed cat:home cat:pet cat:eat cat:round', door: 'home:enter home:leave',
   };
 
@@ -432,7 +462,13 @@
     // 邻镇
     bus.on('town:arrive', (e) => setTimeout(() => play(G.TownArt.of(e.id).song), 3000));      // 等路上那几秒放完
     bus.on('town:hello', () => play('hello', 0.7));
-    bus.on('town:heard', (e) => play(e.n === 5 ? 'found' : 'wish'));
+    bus.on('town:heard', (e) => play(e.n === G.Town.tasters(e.id).length ? 'found' : 'wish'));
+    bus.on('out:go', () => { play('dash', 0.8); if (!slip) slide(); });
+    bus.on('out:gem', (e) => { play('combo', 0.8, e.n + 1); buzz(6); });
+    bus.on('out:bump', () => { play('hit0'); buzz(30); });
+    bus.on('out:end', (e) => play(['land', 'chime', 'good', 'perfect'][e.grade]));
+    bus.on('out:dug', (e) => play(e.all ? 'found' : 'good'));
+    bus.on('out:ride', () => play(G.TOWNS[G.Town.at].out.mount.boat ? 'splash' : 'camel', 0.7));
     // 一年的故事
     const PITCH = { [G.Story.HER]: 620, [G.Story.HIM]: 370, 老周: 240, 老人: 215, 老何: 215, 小满: 395, 麻婶: 540, 书生: 430, 阿岭: 460, 松伯: 200, 北叔: 228,
       郑伯: 225, 郑婆: 480, 阿螺: 560, 钱管事: 330, 墨先生: 290, 海上飞: 205, 冯伯: 188 };

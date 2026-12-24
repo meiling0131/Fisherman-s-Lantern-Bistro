@@ -79,7 +79,7 @@
     const t = G.TOWNS[id], heard = s.towns[id].heard, can = !s.known[t.dish] && G.Town.have(s, t.fish) >= t.give;
     for (const o of G.map.objects) {
       const x = (o.x + (o.w || 1) / 2) * TILE;
-      if (o.act === 'folk' && !heard[t.folk.find((f) => f.id === o.id).axis]) R.remind(x, o.y * TILE - 34, 'chat');
+      if (o.act === 'folk' && !G.Outing.wants(s, o.id) && t.folk.some((f) => f.id === o.id && f.axis && !heard[f.axis])) R.remind(x, o.y * TILE - 34, 'chat');
       else if (o.act === 'master' && can) R.remind(x, o.y * TILE - 40, t.dish, true);
       else if (o.act === 'cart' && s.clock >= G.Town.LATE) R.remind(x, o.y * TILE - 26, 'cart', true);
     }

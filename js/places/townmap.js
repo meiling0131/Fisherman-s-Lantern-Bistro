@@ -2,7 +2,8 @@
 // 一个字一格，多大都行。最上面四行、最下面三行、左右两边留给远景，走不进去，顶栏和按钮挡住的也只是风景。
 // 登记里的 map 写在各镇自己的文件里（places/sand.js、places/snow.js），每一项是：
 //   rows 地形；tree 图上的 p 是哪种树；start 下车站的地方；things 房子、摊子、人（flat 的贴着地，不挡路）；visits 支线讲到了才在的人
-//   posts 灯柱；lights 灯（格子、多亮、往上挪几个像素）；wander 过路人爱去的地方；fest 过节在哪块空地摆一件
+//   posts 灯柱；lights 灯（格子、多亮、往上挪几个像素）；wander 过路人爱去的地方 [x, y, 哪一片开了才去]；fest 过节在哪块空地摆一件
+//   things 里写了 open、shut、when 的，看那一片开没开、故事到没到，见 places/outing.js
 //   strung 过节的彩串沿着房檐、棚檐拉过去：foot 是那排房子脚下那一行，at 是绳子拐弯的地方（像素）
 (function (G) {
   'use strict';
@@ -28,7 +29,7 @@
       plots: {}, border: [], trees: [], rocks: [], restaurant: M.NOWHERE, pier: { x: -99, reach: 0, level: 0 },
       decor: { fest: d.fest },
       strung: d.strung.at.map(([px, py]) => ({ px, py, foot: d.strung.foot * TILE - 0.5 })),
-      spots: { start: d.start, wander: M.at(...d.wander), spawn: [d.start] },
+      spots: { start: d.start, wander: M.at(...d.wander.filter((p) => G.Outing.shown(state, id, { open: p[2] }))), spawn: [d.start] },
     };
     const zone = Z[G.FISH[town.fish].zones[0].toUpperCase()];
     const add = (o) => {
@@ -47,7 +48,7 @@
       else if (c === 'p') add({ kind: d.tree, x, y, tall: 26, v: Math.floor(G.hash2(x * 3, y * 5) * 3) });
       else if (c === 'r') add({ kind: 'boulder', x, y, tall: 2, v: Math.floor(G.hash2(x, y) * 3) });
     }));
-    for (const t of d.things) add(Object.assign({}, t, t.act === 'branch' ? { open: !!(state && state.branch[id]) } : {}));
+    for (const t of d.things.filter((q) => G.Outing.shown(state, id, q))) add(Object.assign({}, t, t.act === 'branch' ? { open: !!(state && state.branch[id]) } : {}));
     for (const t of state ? d.visits.filter((q) => G.Side.sight(state)[q.id]) : []) add(Object.assign({ kind: 'folk', act: 'chat' }, t));
     for (const [x, y] of d.posts) add({ kind: 'post', x, y, tall: 18 });
     for (const [x, y, r, dy] of d.lights) map.lights.push({ x: x * TILE + 8, y: y * TILE + 8 + dy, r, in: false });
@@ -60,6 +61,7 @@
     }
     for (const name of G.ZONE_NAMES) if (name !== 'none') map.zoneTiles[name] = [];
     for (let i = 0; i < w * h; i++) if (map.zone[i]) map.zoneTiles[G.ZONE_NAMES[map.zone[i]]].push(i);
+    if (state) G.Outing.dress(map, id, state);
     return map;
   };
 })(globalThis.G = globalThis.G || {});

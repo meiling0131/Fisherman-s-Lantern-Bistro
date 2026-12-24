@@ -34,7 +34,7 @@
           <div class="where"><b>${t.name}</b><span class="lv${me.been ? '' : ' off'}">${me.been ? `去过 ${me.been} 回` : '没去过'}</span>${me.been ? `<span class="star-n">${ico('star', 's')}${G.Flavor.total(s, id)}</span>` : ''}${s.branch[id] ? '<span class="lv leaf">开着分店</span>' : ''}</div>
           <p>${t.desc}</p>
           ${things(goodsOf(t).concat([t.dish, t.second.dish].filter((q) => s.known[q])))}
-          ${me.been ? `<div class="sec">口味本 <small>${G.Town.heard(s, id)}/5</small></div>${V.tastes(id, me.heard)}` : ''}
+          ${me.been ? `<div class="sec">口味本 <small>${G.Town.heard(s, id)}/5</small></div>${V.tastes(id, me.heard)}${G.OutingUI.button(id)}` : ''}
           ${shut ? `<div class="note warn">${why}</div><button class="act alt wide" data-a="road">去看东山路</button>`
             : `${why ? `<div class="note warn">${why}</div>` : ''}<button class="act go wide" data-a="go" data-id="${id}" ${why ? 'disabled' : ''}>坐车去</button>`}
         </div>`;
@@ -43,6 +43,7 @@
     },
     on: (a, d) => {
       if (a === 'road') return P.open('build', { id: 'road' });
+      if (a === 'journal') return G.OutingUI.open(d.id);
       if (a !== 'go') return;
       P.close();
       G.Town.go(d.id);
@@ -64,9 +65,10 @@
         ${n.earned ? `<div class="kv"><span>出门以后进账</span><b class="plus">${ico('coin', 's')}+${n.earned}</b></div>` : ''}
         <div class="sec">这一趟带上了</div>${ids.length ? `<div class="grid">${ids.map((it) => P.cell(it, got[it])).join('')}</div>` : '<div class="note">还空着手。水里能叉鱼，市集上能买料。</div>'}
         ${todo.length ? `<div class="note">还没做的：${todo.join('，')}。</div>` : ''}
-        <div class="btns"><button class="act alt" data-a="stay">再逛逛</button><button class="act go" data-a="back">上车</button></div>`;
+        <div class="btns">${G.OutingUI.button(G.Town.at)}<button class="act alt" data-a="stay">再逛逛</button><button class="act go" data-a="back">上车</button></div>`;
     },
-    on: (a) => {
+    on: (a, d) => {
+      if (a === 'journal') return G.OutingUI.open(d.id);
       P.close();
       if (a === 'back') G.Town.back();
       G.UI.refresh();
@@ -132,8 +134,8 @@
       const s = G.state, q = said(arg), me = s.towns[G.Town.at], n = G.Town.heard(s, G.Town.at);
       return `${speaker(arg.id, q.name, q.text)}
         ${q.fresh ? `<div class="jot">记进口味本：<span class="taste ${q.axis}"><b>${G.TASTES[q.axis]}</b>${G.MUCH[q.level]}</span></div>` : ''}
-        <div class="sec">${here().name}的口味 <small>${n}/5${n < 5 ? '，再问问别人' : '，全问到了'}</small></div>${V.tastes(G.Town.at, me.heard)}
-        <div class="btns"><button class="act go wide" data-a="ok">记下了</button></div>`;
+        ${q.axis ? `<div class="sec">${here().name}的口味 <small>${n}/5${n < 5 ? '，再问问别人' : '，全问到了'}</small></div>${V.tastes(G.Town.at, me.heard)}` : ''}
+        <div class="btns"><button class="act go wide" data-a="ok">${q.axis ? '记下了' : '好'}</button></div>`;
     },
     on: () => { P.close(); G.UI.refresh(); },
   });
@@ -161,7 +163,7 @@
       if (ids.length) tell(`这趟带回${ids.map((it) => `${name(it)} ×${got[it]}`).join('、')}，都放好了`, 'good');
     });
     on('home:wake', () => { if (brought) toast(brought === 'sea' ? '昨晚在海上待到半夜，是认着家里那盏灯回来的' : '昨晚太晚了，车夫连夜把你送回来的'); brought = ''; });
-    on('town:heard', ({ id, n }) => { if (n === 5) toast(`${G.TOWNS[id].name}的口味全问到了。回灶台翻到「改良」，照着加料`, 'good'); });
+    on('town:heard', ({ id, n }) => { if (n === G.Town.tasters(id).length) toast(`${G.TOWNS[id].name}的口味全问到了。回灶台翻到「改良」，照着加料`, 'good'); });
     on('town:buy', ({ first }) => { if (first) toast('跟市集搭上线了，货郎以后也会捎这儿的料', 'good'); });
   };
 })(globalThis.G = globalThis.G || {});

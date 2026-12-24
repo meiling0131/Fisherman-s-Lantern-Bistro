@@ -583,6 +583,7 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .ev.feast { background: #8f2f3a; }
 .ev.book { background: #4d6b3a; }
 .ev.trip { background: #6a5a3e; }
+.ev.slide { background: #8f5f2a; }
 
 /* ---------- 灯笼按钮 ---------- */
 .lamp {
@@ -1019,6 +1020,36 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
 .jot { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0 4px; font: normal 16px/1.3 var(--font-display); color: #3f6e34; }
 .jot .taste { animation: stamp 0.35s ease-out; }
 @media (min-width: 620px) { .trips { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- 外头：换东西、游记、明信片 ---------- */
+.row.trade { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; }
+.row.trade .needs { margin: 0; gap: 4px 12px; }
+.row.trade .need i { font-style: normal; }
+.row.trade.off .needs, .row.trade.off .turn { opacity: 0.5; }
+.trade .turn { font: normal 20px/1 var(--font-display); color: var(--wood); }
+.sheet.journal-sheet { width: min(100%, 860px); }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 10px 0; }
+.shot { margin: 0; padding: 6px 6px 8px; background: #fffaf0; border: 1px solid #e2cfa4; box-shadow: 0 2px 5px rgba(58, 36, 52, 0.18); }
+.shot:nth-child(3n+1) { rotate: -0.8deg; } .shot:nth-child(3n) { rotate: 0.7deg; }
+.shot img:not(.ico), .shot > i { display: block; width: 100%; aspect-ratio: 116 / 76; image-rendering: pixelated; }
+.shot > i { display: grid; place-items: center; background: #eadcb8; color: #b9a58a; font: normal 26px/1 var(--font-display); }
+.shot figcaption { display: grid; grid-template-columns: 1fr auto; align-items: baseline; margin-top: 5px; }
+.shot b { font: normal 16px/1.25 var(--font-display); color: var(--wood-dark); }
+.shot small { font-size: 12px; color: var(--ink-soft); }
+.shot p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 13px; line-height: 1.4; }
+.shot.blank b { color: #a08c70; }
+.postcard {
+  position: absolute; z-index: 6; right: calc(16px + var(--safe-r)); top: 27%; width: 248px; padding: 7px 7px 9px; rotate: 1.6deg; text-align: left;
+  background: #fffaf0; border: 1px solid #e2cfa4; border-radius: 2px; box-shadow: 0 6px 18px rgba(40, 24, 40, 0.38); animation: snap 0.35s ease-out;
+}
+.postcard img { display: block; width: 100%; aspect-ratio: 116 / 76; image-rendering: pixelated; margin-bottom: 6px; }
+.postcard b { font: normal 18px/1.2 var(--font-display); color: var(--wood-dark); }
+.postcard small { float: right; font-size: 12px; line-height: 20px; color: var(--ink-soft); }
+.postcard span { display: block; font-size: 14px; line-height: 1.4; color: var(--ink); }
+.postcard.out { opacity: 0; translate: 40px 0; transition: opacity 0.28s, translate 0.28s; }
+@keyframes snap { from { opacity: 0; translate: 60px -20px; rotate: 9deg; } }
+@media (max-width: 520px) { .postcard { width: 208px; top: 24%; } .row.trade { gap: 6px; } }
+@media (max-height: 520px) { .postcard { width: 190px; top: 60px; } }
 
 /* ---------- 改良菜 ---------- */
 .star-n { display: inline-flex; align-items: center; gap: 2px; font: normal 16px/1.2 var(--font-display); color: var(--wood-dark); white-space: nowrap; }

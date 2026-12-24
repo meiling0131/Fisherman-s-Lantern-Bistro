@@ -35,6 +35,7 @@
     cats: {},                // 今天和猫做过什么：哪只 -> { pet, fed, play }，还有 lot、oops、came，见 places/cats.js
     sold: {},                // 今天每道菜卖了几份：卖多了会吃腻，见 shop/restaurant.js
     decor: { bought: {}, call: '', gave: '', lot: false },      // 今天买的家具 -> 几件（当天能退）；今早谁来串门、东西放下没有、多给的那支签给了没有，见 places/decor.js
+    out: {},                 // 今天在外头滑过、挖过、摘过、换过的，见 places/outing.js
     bazaar: { sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 places/bazaar.js
   });
 
@@ -102,7 +103,7 @@
     feast: { day: 0, theme: '' },      // 下一场（或刚办过的）鱼宴，见 shop/feast.js
     plaques: {},          // 鱼宴得的匾：主题 -> 1 铜 2 银 3 金
     shop: { wood: 0, stone: 0 },       // 今天已买的限量材料
-    towns: each(() => ({ been: 0, trade: false, heard: {} })),      // 邻镇：去过几回、货郎捎不捎那边的料、问到了哪几样口味，见 places/town.js
+    towns: each(() => ({ been: 0, trade: false, heard: {}, open: {}, said: {}, seen: {}, bag: {}, miss: {}, best: {} })),      // 邻镇：去过几回、货郎捎不捎那边的料、问到了哪几样口味，见 places/town.js；后头几样见 places/outing.js
     flavor: each(() => ({})),          // 改良过的菜：镇 -> 菜 -> { star, add }，见 shop/flavor.js
     branch: each(() => 0),             // 分店哪天开的，0 没开
     bazaar: { sold: 0, tokens: 0, tray: [], decor: {}, fish: {}, clothes: {}, wear: '', best: {}, shows: {} },      // 大集：自家摊位一共卖了多少、彩头、摊上摆什么、换来的摆设、养的金鱼、衣裳、游艺最好成绩、看过的戏，见 places/bazaar.js

@@ -69,7 +69,7 @@
   /** 老板娘；在村里还有客人、街坊、阿舟、馋猫。 */
   F.queue = () => {
     const p = G.player;
-    queue(p, S.her(G.state), { carry: p.carry, carry2: p.carry2 });
+    queue(p, S.her(G.state), Object.assign({ carry: p.carry, carry2: p.carry2 }, R.perch && R.perch()));
     if (G.Town.at) return;
     customers();
     F.residents();

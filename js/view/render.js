@@ -17,11 +17,13 @@
   R.pad = null;                               // 布置小屋的时候：四边让出来多少 t r b l（CSS 像素），凑近 k 倍，正中对着屋里的 (x, y)；平常是 null
 
   // ---------- 别的模块往一帧里加东西 ----------
+  R.under = [];                               // 铺在地上、踩在脚下的：fn(wg, cam, time, dt)
   R.actors = [];                              // 人：fn(queue)
   R.things = [];                              // 要按前后排的：fn(add, env)
   R.overlays = [];                            // 盖在上头、天黑了跟着变暗的：fn(wg, cam, time, dt)
   R.signs = [];                               // 画在夜色上头的小牌子：fn(wg, cam, time)
   R.rooms = [];                               // 小屋里头的：fn(wg, cam, time, 是不是盖在家具上头)
+  R.lead = R.perch = null;                    // 镇上，镜头离主角多远（滑坡的时候往前带）；老板娘坐在什么上头，见 view/outing.js
 
   // ---------- 尺寸 ----------
   const FAR = 0.72;                           // 海上看得远：画面缩到陆上的几成
@@ -224,7 +226,7 @@
   // ---------- 一队东西 ----------
   /** 排一张图进这一帧，(x, y) 是它左上角在世界里的哪儿；画面外头的不排。 */
   R.add = (sort, c, x, y, alpha) => { if (onScreen(x, y, c.width, c.height)) list.push({ sort, c, x, y, alpha }); };
-  /** 排一个人进这一帧。opts: { sit 坐着, up 脚下没影子, carry、carry2 手上端着, alpha } */
+  /** 排一个人进这一帧。opts: { sit 坐着, z 坐多高, up 脚下没影子, carry、carry2 手上端着, alpha }；a.z 是跳起来离地几像素 */
   R.queue = (a, look, opts) => {
     const up = a.floor === 2, y = a.y - lift(a);
     if (!onScreen(a.x - 10, y - 40, 20, 44)) return;
@@ -258,7 +260,7 @@
   const WALK = [1, 0, 2, 0];
   function person({ actor: a, look, opts: o, y: foot }) {
     const frames = S.char(look), step = a.moving ? WALK[Math.floor(a.anim * 8) % 4] : 0, c = (frames[a.dir] || frames.down)[step];
-    let x = sx(a.x) - S.CHAR_AX, y = sy(foot) - S.CHAR_AY - (step ? 1 : 0);
+    let x = sx(a.x) - S.CHAR_AX, y = sy(foot) - S.CHAR_AY - (step ? 1 : 0) - Math.round((a.z || 0) + (o.z || 0));
     if (!a.wade && !o.sit && !o.up) ellipse(sx(a.x), sy(foot), 5, 2, PAL.shadow);
     if (a.act) {                                              // 出手时身体往前探一下
       const k = Math.sin(Math.min(1, a.act.t / a.act.dur) * Math.PI) * 2;
@@ -301,13 +303,14 @@
   function ashore(dt) {
     const s = G.state, away = G.TownArt.of(G.Town.at), home = !away, look = away ? '' : G.Year.look(s), env = R.env(look), W = G.Water, L = G.Light;
     G.Lodge.frame(dt);
-    R.follow(dt);
+    R.follow(dt, away && R.lead ? R.lead(dt) : null);
     const g = R.ground(G.map, away ? away.ground : look);
     lay(g.frames[R.wave()], true);
     if (home) { W.rush(); W.lamps(); G.SeaView.yonder(); }
     W.fish(true);                                             // 水里的鱼在木板下面
     lay(g.deck);
     W.fish(false);                                            // 沙滩上的排进队里
+    for (const fn of R.under) fn(wg, cam, R.time, dt);
     if (home) W.boat(dt);
     north(env);
     R.objects(G.map, env, dt, W.sail ? 'boat' : '');          // 还没靠稳的船归 W.boat 画
