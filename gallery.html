@@ -146,6 +146,12 @@
   if ((row = section('decor', '小屋的家具')) && G.DecorArt) {
     for (const [cap, c] of G.DecorArt.gallery()) show(row, c, 3, 'cell-room', cap);
   }
+  if (G.FarmArt) for (const [name, title, list] of G.FarmArt.gallery()) {
+    if ((row = section(name, title))) for (const [cap, c, cls] of list()) show(row, c, 3, cls || '', cap);
+  }
+  if ((row = section('farmlore', '支线：她的地')) && G.FarmLoreArt) {
+    for (const [cap, c] of G.FarmLoreArt.gallery()) show(row, c, 2, 'dark', cap);
+  }
   if ((row = section('objects', '物体')) && G.Objects && G.Objects.gallery) {
     for (const [cap, c, cls] of G.Objects.gallery()) show(row, c, 3, cls || '', cap);
   }
