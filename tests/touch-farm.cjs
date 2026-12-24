@@ -92,11 +92,13 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await forward(p, () => G.Farm.drag() === 1, 6);
     const f = await farm(p);
     assert.ok([26, 27].every((i) => f.bed[i]), '划过的地都该种上：' + f.bed.slice(20, 30));
-    // 地外头起手，还是拖着看别处
-    const c = await spot(p, 8, WIDE > 500 ? -1 : 6);                      // 平板和横屏上，地底下那一块压着大按钮
+    // 地外头起手，还是拖着看别处。镜头停稳了再挑地方：左半边归摇杆，得按在右半边
+    await settle(p);
+    const c = await spot(p, 11, 2);
+    assert.ok(c.x > WIDE * 0.45, '这一格也该在右半边');
     await touch('touchStart', c.x, c.y);
     for (let i = 1; i <= 6; i++) { await touch('touchMove', c.x - 12 * i, c.y); await p.waitForTimeout(16); }
-    assert.ok(await p.evaluate(() => G.Render.away() > 1), '拖着看别处不灵了');
+    await p.waitForFunction(() => G.Render.away() > 1).catch(() => assert.fail('拖着看别处不灵了'));
     await touch('touchEnd');
   }
 
