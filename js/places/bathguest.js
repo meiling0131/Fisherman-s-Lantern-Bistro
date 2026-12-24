@@ -34,7 +34,7 @@
   }
   function plan(s, k) {
     const [from] = B.HOURS[k], end = from + SPAN[k], start = Math.max(from - AHEAD, s.clock);
-    if (debut(s)) { due = [{ at: start, who: 'po' }]; return; }
+    if (debut(s)) { due = [{ at: start, size: 1, who: 'po' }]; return; }
     const who = regular(s, k), lv = B.level(s);
     due = [];
     for (let left = Math.max(0, B.expect(s, k) - s.daily.bath.got[k].n); left > 0;) {
@@ -150,8 +150,9 @@
         g.fit = B.soak(g, q, dt);
         g.soaked += dt;
         const all = g.warm >= 1 && g.cure > 0 && g.egg > 0, first = g.who === 'po' && debut(s);
-        g.done = all || (g.warm >= 1 && !first) ? g.done + dt : 0;
-        if (first ? !all || g.done < SIP : g.done < (all ? SIP : LINGER) && g.soaked < MOST) return true;
+        g.done = all || (g.warm >= 1 && !first && !g.last) ? g.done + dt : 0;
+        if (first) { if (g.done >= SIP) { s.bath.met.po = s.day; g.last = 1; g.done = 0; G.bus.emit('bath:first', { guest: g }); } return true; }      // 会了：话说完再起来
+        if (g.done < (g.last ? 3 : all ? SIP : LINGER) && g.soaked < MOST + (g.last ? 999 : 0)) return true;
         const [x, y] = rim(q, g.seat);
         G.Actor.place(a, x, y);
         step(g, 'out');
@@ -165,7 +166,7 @@
         if (g.t < PAYS) return true;
         B.take(s, g, g.k);
         credit(s, q);
-        if (g.who === 'po' && debut(s)) { s.bath.met.po = s.day; cur = -1; G.bus.emit('bath:first', {}); }      // 她走了，别的客人这才来
+        if (g.last) cur = -1;                                         // 她走了，别的客人这才来
         step(g, 'gone');
         g.tub = null;
         return true;

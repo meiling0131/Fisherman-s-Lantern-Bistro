@@ -505,3 +505,107 @@ test('没盖温泉馆的局，样样照旧：客流、工钱、钟，一点没�
   assert.deepEqual([B().tubs.length, B().guests.length, s.daily.bath.got[0].n], [0, 0, 0]);
   assert.ok(!G.Residents.openings(s).includes('bather'));
 });
+
+// ---------- 故事：底下是活的 ----------
+
+const STEPS = ['spring1', 'spring2', 'spring3', 'baths', 'spring4', 'spring5'];
+/** 讲故事用的一局：第 day 天，云顶镇 ago 天前去过。 */
+function tale(o) {
+  const q = Object.assign({ day: 12, clock: 14.5, lv: 4, ago: 3, home: 0 }, o), s = fresh(q.seed);
+  Object.assign(s, { day: q.day, clock: q.clock, daily: G.newDaily(q.day) });
+  s.tale.from = 1; s.tale.home = q.home; s.side.free = 1; s.gate.free = 1;
+  Object.assign(s.buildings, { restaurant: q.lv, road: 3 }, q.b);
+  if (q.ago != null) Object.assign(s.towns.snow, { been: 1, last: q.day - q.ago });
+  for (const a of G.Side.ARCS) if (a.id !== 'spring') for (const p of a.steps) s.side.seen[p.id] = 1;      // 别的线都讲完了
+  G.Tale.show = null;
+  G.Sim.init(s);
+  if (G.Home.inside) G.Home.leave();
+  s.clock = q.clock;
+  G.Side.check(s);
+  return s;
+}
+const bank = () => G.Actor.place(G.player, 5, 17);
+const home = () => G.Actor.place(G.player, 24, 22);
+
+test('云顶镇去过三天以后、小馆四级以后开口；老玩家读进来，三天里就碰得上头一段', () => {
+  for (const [o, due] of [[{}, 'spring1'], [{ ago: 1 }, ''], [{ lv: 3 }, ''], [{ ago: null }, ''], [{ day: 22, lv: 6, ago: 9 }, 'spring1'], [{ day: 30, lv: 6, ago: 9, home: 25 }, 'spring1']]) {
+    const s = tale(o); home();
+    assert.equal(G.Side.due(s), due, JSON.stringify(o));
+  }
+  const s = tale({ day: 26, lv: 6, ago: 0, home: 25 }); home();
+  let days = 0;
+  while (G.Side.due(s) !== 'spring1') { assert.ok(++days <= 3, '三天里碰得上'); s.day++; s.daily = G.newDaily(s.day); s.clock = 14.5; }
+});
+
+test('一段一段讲到能盖：回信隔天到，动锄头要走过桥去，讲完西岸能动工', () => {
+  const s = tale();
+  home(); G.Side.play('spring1');
+  assert.equal(G.Side.due(s), '', '回信还没到');
+  s.day++; s.clock = 15;
+  assert.equal(G.Side.due(s), 'spring2');
+  G.Side.play('spring2');
+  s.day++; s.clock = 15;
+  assert.equal(G.Side.due(s), '', '在小馆门口，讲不了这一段');
+  assert.ok(G.Building.canUpgrade(s, 'bath').reasons.some((r) => r.code === 'story'));
+  bank();
+  assert.equal(G.Side.due(s), 'spring3');
+  const log = record('side:step');
+  G.Side.play('spring3');
+  assert.deepEqual([log[0].p.site.site, log[0].p.site.lv], ['bath', 1]);
+  assert.ok(!G.Building.canUpgrade(s, 'bath').reasons.some((r) => r.code === 'story'));
+  assert.ok(G.Lore.OPEN.bath1);
+  s.buildings.bath = 1; G.Side.check(s);
+  assert.equal(G.Side.step(s, 'spring').id, 'spring4');
+  bank(); s.clock = 15;
+  assert.equal(G.Side.due(s), '', '头一位客人还没泡上');
+  s.bath.met.po = s.day;
+  assert.equal(G.Side.due(s), 'spring4');
+  G.Side.play('spring4');
+  s.day += 2; s.clock = 20; s.buildings.bath = 2;
+  assert.equal(G.Side.due(s), '', '他没回来，末一段等着');
+  s.tale.home = s.day - 1;
+  assert.equal(G.Side.due(s), 'spring5');
+  G.Side.play('spring5');
+  assert.ok(G.Side.done(s, 'spring'));
+});
+
+test('这几段话：一句不过三十四个字，一段不过十四句；他没回来以前，哪儿都不提他', () => {
+  assert.deepEqual(G.Side.ARCS.find((a) => a.id === 'spring').steps.map((q) => q.id), STEPS);
+  const words = (list) => list.map((l) => [].concat(l.text).join('')).join('');
+  for (const id of STEPS.filter((q) => q !== 'baths')) for (const him of [0, 1]) for (const day of [5, 12, 30]) {
+    if (id === 'spring5' && !him) continue;
+    const s = tale({ day, home: him, b: { bath: 2 } }), lines = G.Lore.scene(id, s).filter((l) => l.text);
+    const n = lines.filter((l) => !l.if || l.if[1] === 0).length;
+    assert.ok(n >= 5 && n <= 14, `${id} ${n} 句`);
+    for (const l of lines) for (const text of [].concat(l.text)) assert.ok([...text].length <= (l.pick ? 8 : 34) && !/系统|功能|点击|undefined/.test(text), `${id}：${text}`);
+    if (!him) assert.ok(!/阿舟|回来以后/.test(words(lines) + lines.map((l) => l.who).join('')), id);
+    assert.ok(G.Lore.hint(id, s) && (him || !/阿舟|他回/.test(G.Lore.hint(id, s))), id);
+  }
+  for (const seen of [{}, { spring1: 1 }, { spring1: 1, spring2: 1 }]) for (const ago of [null, 5]) { const s = tale({ ago }); Object.assign(s.side.seen, seen); assert.ok(G.Lore.wait('bath1', s).length > 6); }
+});
+
+test('头一位客人是温婆婆：别的人等她泡完才来；她在门口等老板娘自己招呼，三样都会了才起来', () => {
+  const s = tale({ b: { bath: 1, house1: 3 } });
+  for (const id of STEPS.slice(0, 4)) s.side.seen[id] = 1;
+  G.Side.check(s);
+  B().rename(s, '听雪汤');
+  hire(s, 1);
+  s.clock = 13.8; G.Bath.init(s); home();
+  run(40);
+  assert.deepEqual(B().guests.map((g) => [g.who, g.st]), [['po', 'wait']], '请了汤倌，她也只等老板娘');
+  stand(4, 15);
+  run(14, () => { stand(4, 15); return B().guests[0].st === 'soak'; });
+  const po = B().guests[0], q = B().tubs[0];
+  assert.equal(po.ail, 'foot');
+  s.residents.find((r) => r.job === 'bather').job = null;
+  run(45, () => { stand(4, 15); return po.st !== 'soak'; });
+  assert.equal(po.st, 'soak', '没教会，她不走');
+  q.t = 42.5; q.hold = 0; B().dose(q, 'mugwort');
+  po.warm = 1; B().lower(s); B().basket.t = B().EGG.soft + 1; B().lift(s);
+  run(3, () => { stand(4, 15); return s.bath.met.po; });
+  assert.equal(s.bath.met.po, s.day);
+  assert.equal(G.Side.due(s), 'spring4', '话说在她还泡着的时候');
+  assert.equal(po.st, 'soak');
+  run(30, () => { stand(4, 15); return B().guests.length > 1; });
+  assert.ok(B().guests.some((g) => g.who !== 'po'), '往后别的客人才来');
+});
