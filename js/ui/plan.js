@@ -199,7 +199,7 @@
   }
   /** 支线那一栏：讲到哪了、在等什么；讲过的能回看。 */
   const sideHtml = (list, title, sub) => (!list.length ? '' : `<div class="sec">${title} <small>${sub}</small></div>${list.map((e) => `<div class="row side">${ico(e.icon, 'l')}<div>
-      <div class="name">${esc(e.name)} ${e.done ? '<span class="lv leaf">讲完了</span>' : ''}</div><div class="desc">${G.UI.phrases(e.hint)}</div></div>
+      <div class="name">${esc(e.name)}</div><div class="desc">${G.UI.phrases(e.hint)}</div></div>
       <div class="acts">${e.seen.length ? `<button class="act alt" data-a="again" data-id="${e.id}">回看</button>` : ''}</div></div>`).join('')}`);
   P.define('quest', {
     title: '任务',
@@ -217,10 +217,10 @@
         const next = G.QUESTS.slice(q.index + 1, q.index + (list.length ? 3 : 4));
         for (const d of next) h += `<div class="kv dim"><span>${esc(d.text)}</span><b>${ico('coin', 's')}${d.reward}</b></div>`;
       } else h += '<div class="note">主线都做完了。小馆是你的了，慢慢经营吧。</div>';
-      const sides = G.Side.list(s), sea = (e) => e.id === 'sea';
-      h += sideHtml(sides.filter(sea), '出海', '海上有六盏灯') + sideHtml(sides.filter((e) => !sea(e)), '支线', G.Lore.TITLE);
+      const sides = G.Side.list(s), on = sides.filter((e) => !e.done), sea = (e) => e.id === 'sea';
+      h += sideHtml(on.filter(sea), '出海', '海上有六盏灯') + sideHtml(on.filter((e) => !sea(e)), '支线', '不赶时间，碰上了就听一段');
       if (list.length) h += `<div class="sec">见识 <small>做不做都行，挑一件喜欢的先做</small></div>${list.sort((x, y) => y.done - x.done).map((e) => errandRow(s, e)).join('')}`;
-      return h;
+      return h + sideHtml(sides.filter((e) => e.done), '讲完的故事', '随时能再看一遍');
     },
     on: (a, d) => {
       if (a === 'claim') G.Quests.claim(G.state);

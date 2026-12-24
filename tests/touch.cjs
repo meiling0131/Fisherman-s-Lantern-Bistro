@@ -876,6 +876,9 @@ async function side({ p }) {
   await skip(p);
   await told('能多抽一次锦囊了');
   await told('支线「一桌人」讲完了');
+  await p.evaluate(() => { G.state.side.seen.field1 = 100; G.Panels.open('quest'); });      // 任务里正在讲的排在前头，讲完的收到最底下
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.sheet .sec, .row.side .name')].map((q) => q.firstChild.textContent.trim())),
+    ['支线', '她的地', '讲完的故事', '逢三', '认路的骆驼', '门口的长凳', '一罐海水', '一桌人']);
   await begin(9, 13, 'Object.assign(s.buildings, { restaurant: 5, bazaar: 1, road: 2 }); Object.assign(s.side.seen, { tags1: 50, tags2: 53, camel1: 78, camel2: 84, camel3: 90, camel4: 130 });');
   await p.evaluate(() => { G.state.dishes.spicy_shrimp = 1; });
   await told('装进食盒了');
