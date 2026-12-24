@@ -268,7 +268,8 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
     await poke("G.HomeFolk.list.find((g) => g.id === 'zhou')");
     await p.waitForFunction(() => { const e = document.querySelector('.home-say b'); return e && e.textContent === '阿舟'; });
     assert.equal((await words()).in, true);
-    // 猫：点一下，走过去摸摸
+    // 猫：点一下，走过去摸摸。它自己在院子里溜达，先叫到她跟前来，免得它在屏幕外头
+    await p.evaluate(() => { const [x, y] = [G.player.x / 16, G.player.y / 16].map(Math.floor); G.Actor.place(G.HomeFolk.cat.actor, x - 1, y + 1); });
     const had = await p.evaluate(() => { const c = G.HomeFolk.cat; return G.Cats.get(G.state, c.id).love; });
     await poke('G.HomeFolk.cat');
     await p.waitForFunction((n) => G.Cats.get(G.state, G.HomeFolk.cat.id).love > n, had);
