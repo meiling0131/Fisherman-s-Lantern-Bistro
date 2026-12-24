@@ -22,6 +22,15 @@
     corn: { text: '比我高了。站在里头，谁也找不着我。', mine: true },
     chili: { text: '一个个朝着天，跟吵架似的。', mine: true },
     pumpkin: { text: '爬到篱笆外头去了。随它。', mine: true },
+    garlic: { text: '一瓣埋下去，长出一头。这买卖做得过。' },
+    carrot: { text: '熟没熟，问兔子。它天天来看。' },
+    pea: { text: '给根棍，自己就往上爬。阿舟那会儿也这样。' },
+    scallion: { text: '灶台边剩的几根，栽下去，第二天就站直了。', mine: true },
+    ginger: { text: '忘在灶台边，它自己发了芽。催我呢。', mine: true },
+    sweetpotato: { text: '船家说藤子绞在缆绳里带来的。那截缆绳，他现在还在找。', mine: true },
+    cane: { text: '鲁木匠打篱笆的桩子。现在桩子比篱笆高了。', mine: true },
+    peanut: { text: '上头什么也没有。一拔，全在底下躲着。', mine: true },
+    strawberry: { text: '红一颗，少一颗。豆包说是鸟吃的。她嘴是红的。', mine: true },
   };
 
   /** 挖出来的旧东西：看见什么，上头写着什么。 */

@@ -48,7 +48,8 @@
     ['tale:seat', refresh],
     ['tale:home', refresh],
     ['side:look', refresh],       // 骆驼来了、走了，长凳上换了人
-    ['farm:open', refresh],       // 开了地；石头敲开、大个头拔走了
+    ['farm:open', refresh],       // 开了地、又开一垄；石头敲开、大个头拔走了
+    ['farm:bed', refresh],
     ['farm:clear', refresh],
     ['farm:big', refresh],
   ];

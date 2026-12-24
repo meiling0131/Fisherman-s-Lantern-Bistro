@@ -26,6 +26,12 @@
     }
     return b.c;
   });
+  /** 垄和垄之间那道沟，四个像素宽，一垄占一半：right 是画在左边那垄的右手，不然是右边那垄的左手。 */
+  F.ditch = (right) => memo('ditch:' + (right ? 1 : 0), () => {
+    const b = Px.brush(16, 16);
+    if (right) b.r(13, 0, 1, 16, 'rgba(255,236,196,0.28)').r(14, 0, 2, 16, 'rgba(58,32,30,0.62)'); else b.r(0, 0, 1, 16, 'rgba(58,32,30,0.62)').r(1, 0, 1, 16, 'rgba(255,236,196,0.2)');
+    return b.c;
+  });
   /** 田埂，盖在最外一圈的土上。mask 是哪几边挨着外头：1 上 2 右 4 下 8 左。 */
   F.edge = (mask) => memo('edge:' + mask, () => {
     const b = Px.brush(16, 16), top = mask & 1, right = mask & 2, down = mask & 4, left = mask & 8, L = '#d9b27c', M = '#b98d5a', D = '#8a6440', S = 'rgba(58,36,52,0.3)';
@@ -168,11 +174,15 @@
     ],
   };
   F.IDS = Object.keys(CROP);
-  /** 别处带回来的种子，画写在那一处的 <代号>icons.js 里，来这儿登记：leaf 叶子本色，seed 种子本色，more 字符画里另用的颜色，rows 半大、快熟、熟了三幅，sprout 冒芽那幅（不写是两片嫩叶）。写法照上头几张表。 */
-  F.add = (id, { leaf, seed, more = {}, rows, sprout }) => { G.join(CROP, { [id]: rows }); Object.assign(LEAF, { [id]: leaf }); Object.assign(SEED, { [id]: seed }); Object.assign(MORE, { [id]: more }); if (sprout) SPROUT[id] = sprout; F.IDS.push(id); };
+  /** 别处带回来的种子，画写在那一处的 <代号>icons.js 里，来这儿登记：leaf 叶子本色，seed 种子本色，more 字符画里另用的颜色，rows 半大、快熟、熟了三幅，sprout 冒芽那幅（不写是两片嫩叶），giant 大个头（写法见 GIANT）。写法照上头几张表。 */
+  F.add = (id, { leaf, seed, more = {}, rows, sprout, giant }) => { G.join(CROP, { [id]: rows }); Object.assign(LEAF, { [id]: leaf }); Object.assign(SEED, { [id]: seed }); Object.assign(MORE, { [id]: more }); if (sprout) SPROUT[id] = sprout; if (giant) GIANT[id] = giant; F.IDS.push(id); };
+  /** 从土里提起来跟长着的时候不一样的，自己画一张，见 art/farmfield.js。 */
+  F.PULLED = {};
+  F.pulled = (id, v) => (F.PULLED[id] ? memo('pulled:' + id, F.PULLED[id]) : F.crop(id, 4, v));
   /** 远远看过去是什么颜色：[叶子, 果子]。 */
   F.tint = (id) => [LEAF[id], MORE[id].R || MORE[id].Y || '#fffaea'];
-  F.crop = (id, step, v) => memo(`crop:${id}:${step}:${v ? 1 : 0}`, () => {
+  F.crop = (id, step, v) => (CROP[id] ? grown(id, step, v) : grown('greens', Math.min(step, 1), v));      // 长相还没下载到的（见 art/farmfield.js），先画成刚冒芽
+  const grown = (id, step, v) => memo(`crop:${id}:${step}:${v ? 1 : 0}`, () => {
     if (step === 0) return sown(id, v);
     const rows = step === 1 ? SPROUT[id] || SPROUT.two : CROP[id][step - 2];
     const c = rows.call ? rows(inkOf(id), v) : Px.map(v ? mirror(rows) : rows, inkOf(id)), body = Px.outline(c, dim(LEAF[id], 0.74)), b = Px.brush(16, body.height + 2);
@@ -277,7 +287,10 @@
       heap(b, 23, 56.5, 17);
     }],
   };
-  F.giant = (id) => memo('giant:' + id, () => { const [h, draw] = GIANT[id], b = Px.brush(46, h); draw(b); return Px.outline(b.c, LINE); });
+  F.giant = (id) => memo('giant:' + (GIANT[id] ? id : ''), () => { const [h, draw] = GIANT[id] || GIANT.radish, b = Px.brush(46, h); draw(b); return Px.outline(b.c, LINE); });
+
+  /** 画作物、大个头的家伙什，art/farmfield.js 也用。 */
+  F.kit = { CANE, orb, tone, frond, heart, heap, curl, tuft };
 
   // ---------- 荒着的地 ----------
   const STRAW = { '': '#74b04a', spring: '#86c456', summer: '#5aa040', autumn: '#c6a648', snow: '#b8a07a' };      // 荒草每个季节什么颜色
@@ -395,14 +408,14 @@
   });
 
   // ---------- 水渠、暖棚 ----------
-  /** 竹筒水渠：劈开的竹子一根接一根，横在五垄地的北边，160 宽；每垄当中开个口子往下淌。四帧。 */
-  F.canal = (f) => memo('canal:' + f, () => {
-    const b = Px.brush(160, 20), [L, M, D] = CANE, W = ['#d8f6f8', '#8fdce4', '#58bcd2'];
-    for (let x = 0; x < 160; x += 32) for (const [x0, x1] of [[x - 3, x + 4], [x + 4, x - 3]]) for (let y = 7; y < 19; y++) { const q = Math.round(x0 + (x1 - x0) * (y - 7) / 11); b.r(q - 1, y, 4, 1, LINE).r(q, y, 2, 1, y % 5 === 0 ? D : M).p(q, y, L); }
-    b.r(0, 0, 160, 10, LINE).r(0, 1, 160, 1, L).r(0, 2, 160, 3, W[2]).r(0, 2, 160, 1, W[1]).r(0, 5, 160, 1, L).r(0, 6, 160, 2, M).r(0, 8, 160, 1, D);
-    for (let x = 0; x < 160; x += 16) { const q = (x + f * 4) % 160; b.r(q, 3, 6, 1, W[0]).r((q + 9) % 160, 4, 4, 1, W[1]).r((q + 7) % 160, 2, 3, 1, W[0]); }
-    for (let x = 27; x < 160; x += 32) b.r(x, 5, 1, 4, D).r(x + 1, 5, 1, 4, '#fff2c0').r(x, 1, 1, 1, D).r(x - 1, 4, 4, 1, L);                      // 竹节，压着水
-    for (let x = 15; x < 160; x += 32) {
+  /** 竹筒水渠：劈开的竹子一根接一根，横在 beds 垄地的北边，一垄 32 宽；每垄当中开个口子往下淌。四帧。 */
+  F.canal = (f, beds) => memo(`canal:${f}:${beds}`, () => {
+    const len = beds * 32, b = Px.brush(len, 20), [L, M, D] = CANE, W = ['#d8f6f8', '#8fdce4', '#58bcd2'];
+    for (let x = 0; x < len; x += 32) for (const [x0, x1] of [[x - 3, x + 4], [x + 4, x - 3]]) for (let y = 7; y < 19; y++) { const q = Math.round(x0 + (x1 - x0) * (y - 7) / 11); b.r(q - 1, y, 4, 1, LINE).r(q, y, 2, 1, y % 5 === 0 ? D : M).p(q, y, L); }
+    b.r(0, 0, len, 10, LINE).r(0, 1, len, 1, L).r(0, 2, len, 3, W[2]).r(0, 2, len, 1, W[1]).r(0, 5, len, 1, L).r(0, 6, len, 2, M).r(0, 8, len, 1, D);
+    for (let x = 0; x < len; x += 16) { const q = (x + f * 4) % len; b.r(q, 3, 6, 1, W[0]).r((q + 9) % len, 4, 4, 1, W[1]).r((q + 7) % len, 2, 3, 1, W[0]); }
+    for (let x = 27; x < len; x += 32) b.r(x, 5, 1, 4, D).r(x + 1, 5, 1, 4, '#fff2c0').r(x, 1, 1, 1, D).r(x - 1, 4, 4, 1, L);                      // 竹节，压着水
+    for (let x = 15; x < len; x += 32) {
       b.r(x - 1, 5, 4, 5, LINE).r(x, 4, 2, 15, W[1]).r(x, 4, 1, 15, W[0]);
       for (let y = 5 + f; y < 18; y += 4) b.r(x, y, 2, 1, '#ffffff').p(x + 1, y + 1, W[2]);
       b.r(x - 2, 18, 6, 1, W[1]).r(x - 3 + (f & 1), 17, 1, 1, '#ffffff').r(x + 4 - (f & 1), 16 + (f >> 1), 1, 1, '#ffffff').r(x - 1, 19, 4, 1, W[2]);
@@ -414,16 +427,16 @@
   /** 一道拱：左脚、右脚落在第 y 行，当中拱起来。 */
   const hoop = (b, y, c, d) => { for (let x = 0; x < 32; x++) { const u = (x - 15.5) / 16, h = Math.round(ARCH * Math.sqrt(1 - u * u)), n = Math.round(ARCH * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u) + 1 / 16, 2)))); b.r(x, y - h, 1, Math.max(1, h - n), x < 16 ? c : d); } };
   /**
-   * 暖棚：竹架子糊油纸，盖住一垄（两列五行）。32 宽，96 高，底边对着那一垄的底边，顶上多出 16。
+   * 暖棚：竹架子糊油纸，盖住一垄（两列八行）。32 宽，144 高，底边对着那一垄的底边，顶上多出 16。
    * back 画在作物后头，front 画在前头，纸是半透明的；f 0、1 是门口那角纸叫风掀着。
    */
   F.shed = (part, f) => memo(`shed:${part}:${f ? 1 : 0}`, () => {
-    const b = Px.brush(32, 96), [L, M, D] = CANE, H = 96, rise = (x) => ARCH * Math.sqrt(1 - Math.pow((x - 15.5) / 16, 2));
+    const H = 144, b = Px.brush(32, H), [L, M, D] = CANE, rise = (x) => ARCH * Math.sqrt(1 - Math.pow((x - 15.5) / 16, 2));
     if (part === 'back') {
-      for (let x = 0; x < 32; x++) { const h = Math.round(rise(x)); b.r(x, 19 - h, 1, h + 1, 'rgba(255,240,206,0.5)').r(x, 20, 1, 76, 'rgba(255,238,196,0.12)'); }
+      for (let x = 0; x < 32; x++) { const h = Math.round(rise(x)); b.r(x, 19 - h, 1, h + 1, 'rgba(255,240,206,0.5)').r(x, 20, 1, H - 20, 'rgba(255,238,196,0.12)'); }
       hoop(b, 19, LINE, LINE); hoop(b, 20, M, D);
       b.r(0, 20, 32, 1, 'rgba(58,36,52,0.35)');
-      for (let y = 20; y < 96; y += 15) b.r(0, y - 6, 2, 8, D).r(0, y - 6, 1, 8, M).r(30, y - 6, 2, 8, D);                            // 两边落地的桩
+      for (let y = 20; y < H; y += 15) b.r(0, y - 6, 2, 8, D).r(0, y - 6, 1, 8, M).r(30, y - 6, 2, 8, D);                            // 两边落地的桩
       return b.c;
     }
     for (let x = 0; x < 32; x++) {                                  // 油纸：左边亮，右边暗，越往下越透
@@ -432,7 +445,7 @@
     }
     for (let y = 34; y < H - 2; y += 15) { hoop(b, y - 1, 'rgba(255,250,226,0.7)', 'rgba(240,216,160,0.6)'); hoop(b, y, M, D); }      // 一道道竹拱
     for (const x of [5, 15, 26]) { const y0 = Math.round(19 - rise(x)), y1 = Math.round(H - 2 - rise(x)); b.r(x, y0, 1, y1 - y0, 'rgba(216,192,106,0.75)').r(x + 1, y0, 1, y1 - y0, 'rgba(120,92,50,0.3)'); }
-    for (const [x, y, n] of [[8, 26, 9], [10, 24, 7], [9, 56, 8], [11, 54, 5]]) for (let i = 0; i < n; i++) b.p(x - (i >> 1), y + i, 'rgba(255,255,255,0.75)');      // 反光
+    for (const [x, y, n] of [[8, 26, 9], [10, 24, 7], [9, 56, 8], [11, 54, 5], [8, 101, 9], [10, 99, 6]]) for (let i = 0; i < n; i++) b.p(x - (i >> 1), y + i, 'rgba(255,255,255,0.75)');      // 反光
     for (const x of [0, 31]) b.r(x, 19, 1, H - 21, LINE);
     hoop(b, 18, LINE, LINE); hoop(b, H - 3, LINE, LINE); hoop(b, H - 2, L, M); hoop(b, H - 1, LINE, LINE);
     b.r(1, H - 6, 2, 5, M).r(1, H - 6, 1, 5, L).r(29, H - 6, 2, 5, D).r(0, H - 1, 4, 1, LINE).r(28, H - 1, 4, 1, LINE);

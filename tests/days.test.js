@@ -779,13 +779,13 @@ test('give：地里熟着他要的那样，箭头指着它；点「带我去」�
   s.farm.pick = '';
   assert.ok(until(() => ev(s).st === 'on'));
   const cell = () => F.index(Math.floor(G.Sim.guide().x / TILE), Math.floor(G.Sim.guide().y / TILE)), bed = (id, age) => ({ id, age, wet: 14, dry: 0, n: 0 });
-  for (const i of [0, 1, 2, 10, 11, 12]) s.farm.bed[i] = bed('greens', 9);
+  for (const i of [0, 1, 2, 16, 17, 18]) s.farm.bed[i] = bed('greens', 9);
   assert.equal(G.Sim.guide().label, '种萝卜');
-  s.farm.bed[47] = bed('radish', 1);
-  assert.deepEqual([G.Sim.guide().label, cell()], ['看看萝卜', 47]);
-  for (const i of [38, 48, 49]) s.farm.bed[i] = bed('radish', F.CROPS.radish.grow);
+  s.farm.bed[103] = bed('radish', 1);
+  assert.deepEqual([G.Sim.guide().label, cell()], ['看看萝卜', 103]);
+  for (const i of [88, 104, 105]) s.farm.bed[i] = bed('radish', F.CROPS.radish.grow);
   assert.equal(G.Sim.guide().label, '收萝卜');
-  assert.ok([38, 48, 49].includes(cell()), '指着熟了的萝卜，不是最近的青菜');
+  assert.ok([88, 104, 105].includes(cell()), '指着熟了的萝卜，不是最近的青菜');
   G.Sim.navigate(G.Sim.guide());
   assert.ok(until(() => ev(s).st === 'done', 60), `一路办完，不用再按：给了 ${ev(s).n} 份`);
   assert.equal(F.ripe(s, 'veg'), 6, '青菜没动');

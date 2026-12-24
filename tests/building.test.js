@@ -26,7 +26,7 @@ test('nextCost：下一级的花费；满级返回 null', () => {
   const s = fresh();
   assert.deepEqual(B().nextCost(s, 'workshop'), { coins: 80, wood: 12, stone: 0, hours: 1 });
   assert.equal(B().nextCost(s, 'restaurant').served, G.BUILDINGS.restaurant.levels[2].served);
-  s.buildings.garden = 3;
+  s.buildings.garden = 6;
   assert.equal(B().nextCost(s, 'garden'), null);
 });
 
@@ -82,7 +82,7 @@ test('码头要小馆 2 级', () => {
 });
 
 test('满级不能再升', () => {
-  const s = rich({ restaurant: 6, garden: 3 });
+  const s = rich({ restaurant: 6, garden: 6 });
   assert.deepEqual(codes(B().canUpgrade(s, 'garden')), ['max']);
 });
 

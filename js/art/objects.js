@@ -600,7 +600,9 @@
     logs(b, lv > 1 ? 27 : 31, H, lv > 1 ? 3 : 2);
     return out(b);
   }
+  /** 四级往上的画在 art/farmyard.js，晚一步到；没到先画三级的样子。 */
   function garden(lv, ripe) {
+    if (lv > 3) return O.lush ? O.lush(lv, ripe) : garden(3, ripe);
     const b = Px.brush(80, 46);
     const rail = '#e0b67c';
     b.r(3, 5, 74, 38, '#8a5a3c');
@@ -752,7 +754,7 @@
         else if (o.id === 'pier') c = memo('pierPost:' + o.level, () => pierPost(o.level));
         else if (o.level === 0) { c = memo(`lot:${w}:${h}`, () => lot(w - 2, h - 2)); flat = true; }
         else if (G.Auto.IDS.includes(o.id)) c = machine(o, env);
-        else if (o.id === 'garden') c = memo(`garden:${o.level}:${st.garden.ripe ? 1 : 0}`, () => garden(o.level, st.garden.ripe));
+        else if (o.id === 'garden') c = memo(`garden:${o.level}:${st.garden.ripe ? 1 : 0}:${O.lush ? 1 : 0}`, () => garden(o.level, st.garden.ripe));
         else if (o.id === 'workshop') c = memo('workshop:' + o.level, () => workshop(o.level));
         else if (G.STORE_IDS.includes(o.id)) c = store(o.id, o.level);
         else if (o.id === 'yard') c = memo('yard:' + o.level, () => yard(o.level));
@@ -775,7 +777,7 @@
   const urls = {};
   O.previewUrl = (id, lv) => {
     const n = Math.max(1, lv || 0);
-    const key = id + ':' + n;
+    const key = `${id}:${n}:${O.lush ? 1 : 0}`;
     if (urls[key]) return urls[key];
     let c;
     if (id === 'restaurant') c = O.sign(true);
@@ -783,7 +785,7 @@
     else if (id === 'workshop') c = workshop(Math.min(4, n));
     else if (G.STORE_IDS.includes(id)) c = store(id, Math.min(7, n));
     else if (id === 'yard') c = yard(Math.min(3, n));
-    else if (id === 'garden') c = garden(Math.min(3, n), true);
+    else if (id === 'garden') c = garden(Math.min(6, n), true);
     else if (id === 'pier') c = pierPost(Math.min(3, n));
     else if (id === 'traps') c = O.trap(Math.min(3, n), 0);
     else if (id === 'wheel') c = G.Machines.wheel(Math.min(5, n), 0, 2);
@@ -827,6 +829,7 @@
     for (const lv of [1, 2, 3, 4, 5, 6, 7]) list.push(['仓库' + lv, store(G.STORE_IDS[lv % 3], lv)]);
     for (const lv of [1, 2, 3]) list.push(['工棚' + lv, yard(lv)]);
     list.push(['菜园1熟', garden(1, true)], ['菜园3', garden(3, false)]);
+    for (const lv of [4, 5, 6]) list.push(['菜园' + lv + '熟', garden(lv, true)], ['菜园' + lv, garden(lv, false)]);
     for (const lv of [0, 1, 2, 3]) list.push(['码头牌' + lv, pierPost(lv), 'sand']);
     list.push(['空地', lot(46, 46)], ['脚手架', scaffold(46, 44)]);
     return list;

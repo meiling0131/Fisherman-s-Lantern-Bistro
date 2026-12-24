@@ -8,7 +8,7 @@
   const IN = 8, OUT = 20;                      // 离地边这么近就算到了地里；走出去这么远才算离开（像素）
   const MANY = 5;                              // 熟了这么多格，才叫人去收
 
-  const nth = (n) => '零一二三四五'[n];
+  const nth = (n) => '零一二三四五六七八'[n];
   const SEASONS = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
   /** 这样菜哪几季种得下：「春夏」。 */
   const when = (id) => Object.keys(SEASONS).filter((k) => F.CROPS[id].when.includes(k)).map((k) => SEASONS[k]).join('');
@@ -68,8 +68,8 @@
   const cut = (c, w, h) => { const k = G.Px.make(w, h); k.getContext('2d').drawImage(c, 0, 0); return k; };
   const TREES = ['persimmon', 'pear', 'plum', 'toon'];
   const PICTURE = {
-    tool: () => A.relic('hoe', true), coop: (n) => A.coop(n, 0), canal: () => cut(A.canal(0), 48, 20), graft: (n) => A.fruit(TREES[n - 1], 'summer', true), mill: (n) => A.mill(n, 0, true),
-    shed: () => { const c = G.Px.make(32, 96), g = c.getContext('2d'); g.drawImage(A.shed('back', 0), 0, 0); g.drawImage(A.shed('front', 0), 0, 0); return c; },
+    tool: () => A.relic('hoe', true), coop: (n) => A.coop(n, 0), canal: () => cut(A.canal(0, 2), 48, 20), graft: (n) => A.fruit(TREES[n - 1], 'summer', true), mill: (n) => A.mill(n, 0, true),
+    shed: () => { const c = G.Px.make(32, 96), g = c.getContext('2d'); for (const k of ['back', 'front']) g.drawImage(A.shed(k, 0), 0, 96 - A.shed(k, 0).height); return c; },
   };
 
   /** 种子那一页：一样一行，没得着的写在哪儿找。 */
@@ -192,11 +192,12 @@
     const on = G.Town.hear, tell = (evt, fn) => on(evt, (e) => { const text = fn(e); if (text) U.toast(text, 'good'); });
     tell('farm:open', () => '走进地里，草一踩就割。空着的地，走过去就种上了');
     tell('farm:bed', (e) => `又能开一垄了：第${nth(e.n)}垄`);
-    tell('farm:seed', (e) => (e.how === 'dig' ? `石头底下压着一包种子：${F.CROPS[e.id].name}` : e.how === 'boat' ? `会种${F.CROPS[e.id].name}了` : ''));
+    tell('farm:seed', (e) => (e.how === 'dig' ? F.CROPS[e.id].got || `石头底下压着一包种子：${F.CROPS[e.id].name}` : e.how === 'boat' ? `会种${F.CROPS[e.id].name}了` : ''));
     tell('farm:dish', (e) => (e.id === F.FEAST ? `收过 ${F.FEAST_AT} 格了，想出一道大锅菜：${G.RECIPES[e.id].name}` : `头一回收到${F.CROPS[e.crop].name}，想出一道菜：${G.RECIPES[e.id].name}`));
     tell('farm:shoo', (e) => (e.seed ? `${RAN[e.kind]}，落下一包种子：${F.CROPS[e.seed].name}` : `${RAN[e.kind]}，落下几样菜`));
     tell('farm:big', (e) => `大${F.CROPS[e.id].name}拔出来了，今天来看热闹的客人多一成半${e.gift ? `。${G.FURNITURE[e.gift].name}放进小屋的柜子里了` : ''}`);
     tell('home:wake', () => { const s = G.state, id = s.daily.farm.built, w = F.WORKS[id]; return id && `${w.name}装好了：${w.levels[F.lv(s, id) - (w.start || 0) - 1].text}`; });
+    tell('home:wake', () => { const list = G.state.daily.farm.sprout || []; return list.length && `灶台边的${list.map((id) => F.CROPS[id].name).join('和')}发了芽，会种了`; });
     const goods = (id, n) => ` ${n} 份${P.itemName(id)}`;
     on('swap:come', (e) => U.toast(`${e.name}到田头来了，想用${goods(e.give, e.m)}换${goods(e.want, e.n)}`, 'good'));
     on('swap:ask', (e) => U.toast(`${e.name}要${goods(e.want, e.n)}，还差 ${e.lack} 份`));

@@ -35,7 +35,7 @@ test('地里的东西：尺寸跟摆的时候说好的一样', () => {
   for (let m = 1; m < 16; m++) assert.deepEqual(size(F.edge(m)), [16, 16]);
   for (const hurt of [0, 1, 2]) for (const v of [0, 1]) assert.deepEqual([F.rock(v, hurt).width, F.stump(v, hurt).width], [16, 16]);
   for (const id of words('radish napa melon pumpkin taro')) { const [w, h] = size(F.giant(id)); assert.ok(w === 48 && h >= 40 && h <= 64, `大个头 ${id} 是 ${w}×${h}`); }
-  for (const f of [0, 1, 2, 3]) assert.equal(F.canal(f).width, 160);
+  for (const f of [0, 1, 2, 3]) for (const n of [1, 8]) assert.equal(F.canal(f, n).width, n * 32);
   assert.deepEqual(size(F.pole()), [16, 42]);
   for (const look of ['', 'spring', 'summer', 'autumn', 'snow']) for (const kind of ['tree', 'wine']) assert.ok(F.kept(kind, look).width <= 20 && F.kept(kind, look).height <= 26, kind);
   assert.deepEqual(size(F.shed('back', 0)), size(F.shed('front', 1)));
@@ -69,4 +69,20 @@ test('别处的种子，画也登记得进来：五步都有，自己的画法�
   assert.deepEqual(F.tint('testtea'), ['#4c8a4a', '#ffd65a']);
   assert.ok(F.IDS.includes('testtea'));
   assert.throws(() => F.add('testtea', {}), /撞上/);
+});
+
+test('后添的九样：长相晚一步到，没到的时候画成刚冒芽，不出错；到了以后五步都有，大个头也有', () => {
+  const late = words('garlic carrot pea scallion ginger sweetpotato cane peanut strawberry'), wait = F.crop('peanut', 4, 0);
+  assert.deepEqual(size(wait), size(F.crop('greens', 1, 0)));
+  assert.equal(F.giant('carrot').width, 48);
+  for (const id of late) assert.ok(G.Icons.has(id) && G.Icons.has(G.Farm.CROPS[id].dish), id + ' 的图标跟着头一批来');
+  require(resolve(root, 'js/art/farmfield.js'));
+  assert.deepEqual(late.filter((id) => !F.IDS.includes(id)), []);
+  for (const id of late) for (const step of [0, 1, 2, 3, 4]) for (const v of [0, 1]) {
+    const [w, h] = size(F.crop(id, step, v));
+    assert.ok(w === 16 && h >= 8 && h <= 40, `${id} 第 ${step} 步是 ${w}×${h}`);
+  }
+  assert.ok(F.crop('cane', 4, 0).height > 28, '甘蔗比人高');
+  assert.notEqual(F.crop('peanut', 4, 0), wait);
+  for (const id of words('carrot sweetpotato peanut')) { const [w, h] = size(F.giant(id)); assert.ok(w === 48 && h >= 40 && h <= 64, `大个头 ${id} 是 ${w}×${h}`); }
 });

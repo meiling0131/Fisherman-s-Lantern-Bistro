@@ -206,7 +206,7 @@
     });
     on('site:hit', (e) => { if (onScreen(e.x - 8, e.y - 8, 16, 16)) R.burst(e.x, e.y - 8, 3, ['#ecc48a', '#d9c7a8', '#fff6c8'], 30, 150, 0.35); });      // 工匠敲一下，蹦几点木屑
     on('node:done', (e) => R.float(e.x, e.y - 12, '+' + e.amount, { icon: e.kind === 'tree' ? 'wood' : 'stone', big: true, dur: 1.4 }));
-    on('garden:harvest', (e) => { const g = G.map.plots.garden; R.float((g.x + g.w / 2) * TILE, (g.y + 1) * TILE, '+' + e.amount, { icon: 'veg', color: '#d8f5b0', big: true, dur: 1.5 }); });
+    on('garden:harvest', (e) => { const g = G.map.plots.garden; R.float((g.x + g.w / 2) * TILE, (g.y + 1) * TILE, '+' + e.amount, { icon: 'veg', color: '#d8f5b0', big: true, dur: 1.5 }); R.gather((g.x + g.w / 2) * TILE, (g.y + 2) * TILE, e.more, true); });
     on('build:done', (e) => {
       const { x, y } = G.Town.at ? { x: G.player.x, y: G.player.y - 24 } : G.Works.siteAt(e.id);      // 人在外镇给它加急的：那座楼不在这张图里，字冒在自己头上
       R.float(x, y - 22, G.doneText(e.id, e.level), { color: '#ffe27a', big: true, dur: 2.4 });
