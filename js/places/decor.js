@@ -1,5 +1,5 @@
 // 小屋的家具：有几件、摆在哪儿、屋里有多温馨。不依赖 DOM。
-// state.home = { own: { 家具 -> 手里几件（摆出去的也算）}, put: [{ id, x, y, r 朝左, off 熄了 }], wall 墙纸, floor 地板, top 温馨度到过第几档 }
+// state.home = { own: { 家具 -> 手里几件（摆出去的也算）}, put: [{ id, x, y, r 朝左, off 熄了 }], fix: { 原来的摆设 -> [x, y] 挪到哪儿 | 0 收起来了 }, wall 墙纸, floor 地板, top 温馨度到过第几档 }
 // state.daily.decor = { bought 今天买的 -> 几件（当天能退）, call 今早来串门的, gave 他放下的是什么, lot 今早给过签没有 }
 (function (G) {
   'use strict';
@@ -12,6 +12,8 @@
   // use 碰一下怎样：sit 坐（how：rock 摇、swing 荡、lie 靠）| flip 点着、熄掉 | move 动一阵 | tune 出声 | open 开面板 | rest 躺下歇着 | look 看看
   // say 轮着说的话，可以是函数 (s, o) => 一句话。
   const F = (G.FURNITURE = {});
+  /** 查一样东西：家具，或者原来的摆设（G.FIXTURES，见 places/home.js）。 */
+  const def = (D.def = (id) => F[id] || G.FIXTURES[id]);
   G.FURN_TABS = [['home', '家常'], ['play', '好玩的'], ['glow', '灯火花草'], ['rug', '铺的'], ['wall', '墙上'], ['paper', '墙纸'], ['board', '地板']];
   const add = (tab, on, id, name, w, h, tall, price, cosy, text, more) => { F[id] = Object.assign({ name, tab, on, w, h, tall, price, cosy, text }, more); };
   const floor = (tab, ...a) => add(tab, 'floor', ...a);
@@ -121,20 +123,20 @@
   const owned = (s, id) => Math.max(0, Math.floor(+s.home.own[id]) || 0);
   /** 摆着几件（墙纸、地板：用着就是 1）。 */
   D.placed = (s, id) => (s.home.wall === id || s.home.floor === id ? 1 : s.home.put.reduce((n, q) => n + (q.id === id ? 1 : 0), 0));
-  /** 手里还有几件没摆。 */
-  D.left = (s, id) => Math.max(0, owned(s, id) - D.placed(s, id));
+  /** 手里还有几件没摆。原来的摆设：收着的、没地方摆的是 1。 */
+  D.left = (s, id) => (G.FIXTURES[id] ? (plan(s).spare.includes(id) ? 1 : 0) : Math.max(0, owned(s, id) - D.placed(s, id)));
   D.owns = (s, id) => owned(s, id) > 0;
   /** 一共摆着几件（墙纸、地板不算）。 */
   D.count = (s) => s.home.put.length;
   /** 这样东西摆出来了没有。 */
   D.has = (s, id) => D.placed(s, id) > 0;
-  /** 手里没摆的，按家具册的次序。 */
+  /** 手里没摆的家具，按家具册的次序。 */
   D.bag = (s) => Object.keys(F).filter((id) => D.left(s, id) > 0);
   /** 屋里能布置了没有：能买家具了，或者手里有别人送的。 */
   D.ready = (s) => !D.wait(s) || D.count(s) > 0 || D.bag(s).length > 0;
   /**
    * 家具册的一页，便宜的在前：[{ id, price 0 是送的, left 手里几件, placed 摆着几件（墙纸、地板：用着是 1）, short 还差多少金币, wait 还没到能买的日子 }]。
-   * tab 见 G.FURN_TABS，'mine' 是手里没摆的。送的到了手才列出来。墙纸、地板的头一格 id 是空串：原来那样。
+   * tab 见 G.FURN_TABS，'mine' 是手里没摆的，收着的原来那些摆设在前。送的到了手才列出来。墙纸、地板的头一格 id 是空串：原来那样。
    */
   D.shelf = (s, tab) => {
     const mine = tab === 'mine', wait = !mine && !!D.wait(s);
@@ -143,8 +145,8 @@
       return { id, price: paid ? 0 : price, left: D.left(s, id), placed: D.placed(s, id), short: mine || paid ? 0 : Math.max(0, price - s.coins), wait: wait && !paid };
     };
     const ids = mine ? D.bag(s).filter((id) => F[id].w) : Object.keys(F).filter((id) => F[id].tab === tab && (F[id].price || D.owns(s, id))).sort((a, b) => F[a].price - F[b].price);
-    const plain = tab === 'paper' ? s.home.wall : tab === 'board' ? s.home.floor : null;
-    return (plain === null ? [] : [{ id: '', price: 0, left: 0, placed: plain ? 0 : 1, short: 0, wait: false }]).concat(ids.map(row));
+    const free = (id, left, placed) => ({ id, price: 0, left, placed, short: 0, wait: false }), plain = tab === 'paper' ? s.home.wall : tab === 'board' ? s.home.floor : null;
+    return (mine ? plan(s).spare.map((k) => free(k, 1, 0)) : plain === null ? [] : [free('', 0, plain ? 0 : 1)]).concat(ids.map(row));
   };
 
   /** 送一件家具。 */
@@ -176,39 +178,40 @@
 
   // ---------- 摆得下摆不下 ----------
 
-  const NAMES = {
-    bed: '床', trophy: '大鱼匾', calendar: '年历', window: '窗户', medals: '牌匾', lots: '签筒', table: '小桌', basket: '猫窝', plant: '盆栽',
-    shelf: '鱼册', heater: '暖炉', hopes: '心愿灯', palace: '宫灯', door: '门', seaview: '落地窗', wardrobe: '衣橱',
-  };
-  /** 一直得空着的格子：门里头那格、床边那格（早上从这儿起来）。 */
-  const keep = (h) => [{ x: 4, y: h - 2, why: '门口得留着' }, { x: 3, y: 3, why: '床边得留着' }];
   const meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  /** 站在哪儿够得着：墙上的在它底下，落地的四面一圈。 */
+  D.around = (o) => {
+    const out = [], row = (y) => { for (let x = o.x; x < o.x + o.w; x++) out.push({ x, y }); };
+    if (o.on === 'wall' || o.on === 'beam') { row(2); return out; }
+    row(o.y + o.h);
+    for (let y = o.y + o.h - 1; y >= o.y; y--) out.push({ x: o.x - 1, y }, { x: o.x + o.w, y });
+    row(o.y - 1);
+    return out;
+  };
 
   /**
-   * 屋里的格子图。grid 里 1 是走不了的：墙、原来就有的、摆上去的。skip 是正拿在手里的那件（put 里第几个）。
-   * 后来才添的那几样（小馆升级的、别人送的，挡路的）让着家具：地方被占了，或者一摆就堵了路，就先不摆。
+   * 屋里的格子图。grid 里 1 是走不了的：墙、落地的东西。skip 是正拿在手里的那件（put 里第几个，或者原来的摆设叫什么）。
+   * things 是摆着的原来那些，items 是摆着的家具，spare 是收起来的、没地方摆的。
+   * 后来才添的那几样（小馆升级的、别人送的，挡路的）没挪过就让着家具：地方被占了，或者一摆就堵了路，就先不摆。
    */
   function plan(s, skip) {
-    const [w, h] = G.Home.size(s), grid = new Uint8Array(w * h);
+    const [w, h] = G.Home.size(s), grid = new Uint8Array(w * h), p = { w, h, rows: G.Home.rows(s), grid, things: [], items: [], spare: [], have: [] }, later = [];
     for (let x = 0; x < w; x++) { grid[x] = grid[w + x] = 1; if (x !== 4) grid[(h - 1) * w + x] = 1; }
     for (let y = 0; y < h; y++) grid[y * w] = grid[y * w + w - 1] = 1;
-    const cover = (o, v) => { for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) grid[y * w + x] = v; };
-    const things = [], later = [], items = [];
-    for (const t of G.Home.layout(s)) ((t.lv > 1 || t.when) && t.solid !== false ? later : things).push(t);
-    for (const t of things) if (t.solid !== false) cover(t, 1);
-    s.home.put.forEach((q, i) => {
-      const f = F[q.id];
-      if (i === skip || !f) return;
-      const o = { i, id: q.id, on: f.on, x: q.x, y: q.y, w: f.w, h: f.h };
-      items.push(o);
-      if (f.on === 'floor') cover(o, 1);
-    });
-    const p = { w, h, grid, things, items };
+    const cover = (o, v) => { if (o.on === 'floor') for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) grid[y * w + x] = v; };
+    const show = (list, o) => { list.push(o); cover(o, 1); };
+    for (const t of G.Home.layout(s)) {
+      p.have.push(t.kind);
+      if (t.kind === skip) continue;
+      if (t.off) p.spare.push(t.kind); else if (!t.moved && t.on === 'floor' && (t.lv || t.when)) later.push(t); else show(p.things, t);
+    }
+    s.home.put.forEach((q, i) => { const f = F[q.id]; if (i !== skip && f) show(p.items, { i, id: q.id, on: f.on, x: q.x, y: q.y, w: f.w, h: f.h }); });
     for (const t of later) {
-      if (!clear(p, t)) continue;
-      cover(t, 1);
-      things.push(t);
-      if (stuck(p)) { things.pop(); cover(t, 0); }
+      const fits = clear(p, t);
+      if (fits) show(p.things, t);
+      if (fits && !stuck(p)) continue;
+      if (fits) { p.things.pop(); cover(t, 0); }
+      p.spare.push(t.kind);
     }
     return p;
   }
@@ -218,54 +221,60 @@
     for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) if (p.grid[y * p.w + x]) return false;
     return true;
   }
-  /** 从门口走一遍：有哪样走不到了，返回它的名字；都走得到是空串。 */
+  /** 从门里头走一遍，走得到的格子是 1。门槛不算，一站上去就出门了。 */
+  function flood(p) {
+    const { w, h, grid } = p, seen = new Uint8Array(w * h), start = (h - 2) * w + 4, q = grid[start] ? [] : [start];
+    if (q.length) seen[start] = 1;
+    for (let k = 0; k < q.length; k++) for (const d of [1, -1, w, -w]) { const n = q[k] + d; if (n < (h - 1) * w && !grid[n] && !seen[n]) { seen[n] = 1; q.push(n); } }
+    return seen;
+  }
+  D.flood = flood;
+  /** 原来的摆设里有哪样走不到了，返回它的名字；都走得到是空串。墙上的不用走到跟前，地上的斜着够得着也行，只有床得从边上下来。 */
   function stuck(p) {
-    const { w, h, grid } = p, seen = new Uint8Array(w * h), start = (h - 2) * w + 4, q = [start];
-    if (grid[start]) return NAMES.door;
-    seen[start] = 1;
-    for (let k = 0; k < q.length; k++) for (const d of [1, -1, w, -w]) { const n = q[k] + d; if (n >= 0 && n < grid.length && !grid[n] && !seen[n]) { seen[n] = 1; q.push(n); } }
-    if (!seen[3 * w + 3]) return NAMES.bed;
-    const bad = p.things.find((t) => t.act && t.stands && !t.stands.some((a) => seen[a.y * w + a.x]));
-    return bad ? NAMES[bad.act] || '那边' : '';
+    const seen = flood(p), ok = (t) => seen[t.y * p.w + t.x];
+    const corner = (t) => t.kind !== 'bed' && [t.x - 1, t.x + t.w].some((x) => ok({ x, y: t.y - 1 }) || ok({ x, y: t.y + t.h }));
+    const bad = p.things.find((t) => t.on === 'floor' && !D.around(t).some(ok) && !corner(t));
+    return bad ? bad.name : '';
   }
 
   /** 照着格子图说：这儿摆不下的原因，摆得下是空串。 */
   function judge(p, id, x, y) {
-    const f = F[id];
+    const f = def(id);
     if (!f || !f.w) return '这件不是摆的';
+    if (f.kind && !p.have.includes(f.kind)) return '还没有这件';
     if (!Number.isInteger(x) || !Number.isInteger(y)) return '没对准格子';
-    const o = { x, y, w: f.w, h: f.h };
-    if (f.on === 'wall') {
-      if (y !== 1) return '这件要挂在后墙上';
-      if (x < 1 || x + f.w > p.w - 1) return '出了屋子';
-      const wide = { x, y: 0, w: f.w, h: 2 };
-      if (p.things.some((t) => t.y < 2 && t.act !== 'hopes' && meet(t, wide)) || p.items.some((t) => t.on === 'wall' && meet(t, o))) return '墙上这儿挂着东西了';
-      return '';
-    }
-    if (x < 1 || y < 2 || x + f.w > p.w - 1 || y + f.h > p.h - 1) return y < 2 ? '这件要摆在地上' : '出了屋子';
-    if (f.on === 'rug') return p.items.some((t) => t.on === 'rug' && meet(t, o)) ? '这儿铺着毯子了' : '';
+    const o = { x, y, w: f.w, h: f.h, on: f.on, name: f.name, kind: f.kind }, hits = (on) => p.things.concat(p.items).some((t) => t.on === on && meet(t, o));
+    if (x < 1 || x + f.w > p.w - 1 || y + f.h > p.h - 1) return '出了屋子';
+    if (f.on === 'beam') return y ? '这串灯挂在梁上' : '';
+    if (f.on === 'wall') return y < 2 - p.rows || y + f.h > 2 ? '这件要挂在后墙上' : hits('wall') ? '墙上这儿挂着东西了' : '';
+    if (y < 2) return '这件要摆在地上';
+    if (f.on === 'rug') return !f.kind && p.items.some((t) => t.on === 'rug' && meet(t, o)) ? '这儿铺着毯子了' : '';      // 原来那块圆毯垫在别的底下也行
+    if (f.back && y !== 2) return f.back;
     if (!clear(p, o)) return '这儿有东西了';
-    const k = keep(p.h).find((t) => meet(o, { x: t.x, y: t.y, w: 1, h: 1 }));
-    if (k) return k.why;
+    if (meet(o, { x: 4, y: p.h - 2, w: 1, h: 1 })) return '门口得留着';
     const cells = [];
     for (let j = y; j < y + f.h; j++) for (let i = x; i < x + f.w; i++) { cells.push(j * p.w + i); p.grid[j * p.w + i] = 1; }
+    if (f.kind) p.things.push(o);                                  // 原来的摆设，自己也得走得到
     const lost = stuck(p);
+    if (f.kind) p.things.pop();
     for (const c of cells) p.grid[c] = 0;
     return lost ? `这么摆，就走不到${lost}了` : '';
   }
-  /** 这件摆在 (x, y) 行不行：不行返回一句话，行是空串。skip：正拿着的那件（put 里第几个）。 */
-  D.why = (s, id, x, y, skip) => judge(plan(s, skip), id, x, y);
+  /** 正拿着的是哪件：没说的话，原来的摆设就是它自己（只有一样）。 */
+  const self = (id, skip) => (skip == null && G.FIXTURES[id] ? id : skip);
+  /** 这件摆在 (x, y) 行不行：不行返回一句话，行是空串。skip：正拿着的那件，见 plan。 */
+  D.why = (s, id, x, y, skip) => judge(plan(s, self(id, skip)), id, x, y);
   /** 每一格行不行，给布置界面画格子：[{ x, y }]，都是摆得下的左上角。 */
   D.spots = (s, id, skip) => {
-    const p = plan(s, skip), out = [], f = F[id];
+    const p = plan(s, self(id, skip)), out = [], f = def(id);
     if (!f || !f.w) return out;
-    const y0 = f.on === 'wall' ? 1 : 2, y1 = f.on === 'wall' ? 1 : p.h - 2;
+    const hung = f.on === 'wall' || f.on === 'beam', y0 = hung ? 0 : 2, y1 = hung ? 1 : p.h - 2;
     for (let y = y0; y <= y1; y++) for (let x = 1; x < p.w - 1; x++) if (!judge(p, id, x, y)) out.push({ x, y });
     return out;
   };
   /** 离 near（默认屋子正中）最近的空地方；没有返回 null。 */
   D.spot = (s, id, near) => {
-    const [w, h] = G.Home.size(s), f = F[id], at = near || { x: w / 2, y: h / 2 };
+    const [w, h] = G.Home.size(s), f = def(id), at = near || { x: w / 2, y: h / 2 };
     let best = null, bestD = Infinity;
     for (const q of D.spots(s, id)) { const d = G.dist(q.x + f.w / 2, q.y + f.h / 2, at.x, at.y); if (d < bestD) { bestD = d; best = q; } }
     return best;
@@ -285,32 +294,33 @@
   D.put = (s, id, x, y, r) => {
     if (D.left(s, id) < 1 || D.why(s, id, x, y)) return false;
     const before = full(s), q = { id, x, y };
-    if (r && F[id].turn) q.r = 1;
-    s.home.put.push(q);
+    if (r && def(id).turn) q.r = 1;
+    if (G.FIXTURES[id]) s.home.fix[id] = [x, y]; else s.home.put.push(q);
     G.bus.emit('decor:put', { id, x, y, n: D.count(s) });
     changed(s, before);
     return true;
   };
+  /** 挪个地方。i 是 put 里第几个，或者原来的摆设叫什么。 */
   D.move = (s, i, x, y) => {
-    const q = s.home.put[i];
+    const fix = G.FIXTURES[i], q = fix ? { id: i } : s.home.put[i];
     if (!q || D.why(s, q.id, x, y, i)) return false;
-    q.x = x; q.y = y;
+    if (fix) s.home.fix[i] = [x, y]; else { q.x = x; q.y = y; }
     G.bus.emit('decor:move', { id: q.id, x, y });
     return true;
   };
   /** 转个向：左右对调。 */
   D.turn = (s, i) => {
     const q = s.home.put[i];
-    if (!q || !F[q.id].turn) return false;
+    if (!q || !def(q.id).turn) return false;
     if (q.r) delete q.r; else q.r = 1;
     G.bus.emit('decor:move', { id: q.id, x: q.x, y: q.y });
     return true;
   };
-  /** 收回手里。 */
+  /** 收回手里。i 同上；原来的摆设里只能挪的那几样收不了。 */
   D.take = (s, i) => {
-    const q = s.home.put[i];
+    const fix = G.FIXTURES[i], q = fix ? plan(s).things.find((t) => t.kind === i && !t.keep) && { id: i } : s.home.put[i];
     if (!q) return false;
-    s.home.put.splice(i, 1);
+    if (fix) s.home.fix[i] = 0; else s.home.put.splice(i, 1);
     G.bus.emit('decor:take', { id: q.id, n: D.count(s) });
     return true;
   };
@@ -325,12 +335,14 @@
     return true;
   };
 
-  /** 读档时理一遍：不认识的、摆在墙里的、叠在一起的、堵了路的，收回手里。 */
+  /** 读档时理一遍：不认识的、摆在墙里的、叠在一起的、堵了路的，收回手里；原来的摆设回老地方。 */
   D.clean = (s) => {
-    const m = s.home, own = {};
+    const m = s.home, own = {}, fix = {};
+    for (const [k, v] of Object.entries(m.fix)) if (G.FIXTURES[k] && (v === 0 ? !G.FIXTURES[k].keep : Array.isArray(v) && v.length === 2)) fix[k] = v;
     for (const [id, n] of Object.entries(m.own && typeof m.own === 'object' ? m.own : {})) if (Math.floor(+n) > 0) own[id] = Math.floor(+n);
     const list = Array.isArray(m.put) ? m.put : [];
-    m.own = own; m.put = [];
+    m.own = own; m.put = []; m.fix = fix;
+    for (const k of Object.keys(fix).reverse()) if (fix[k] && D.why(s, k, fix[k][0], fix[k][1])) delete fix[k];      // 都照记下的摆好了，再一样样看
     for (const q of list) {
       if (!q || typeof q !== 'object' || !F[q.id] || D.why(s, q.id, q.x, q.y)) continue;
       const k = { id: q.id, x: q.x, y: q.y };

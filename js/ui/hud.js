@@ -351,7 +351,7 @@
     stairs: 'up', down: 'down', desk: 'key', station: 'cart', cart: 'cart', market: 'basket', folk: 'chat', chat: 'chat', camel: 'heart', branch: 'lantern',
   };
   const MART = { buy: 'coin', fresh: 'basket', mine: 'chat', toss: 'ring', scoop: 'goldfish', prize: 'token', cloth: 'dress', crab: 'crab', stage: 'mask', sky: 'skywheel' };      // 大集的摊子
-  const lookingAway = () => !G.Home.inside && G.Render.away() > FAR;
+  const lookingAway = () => G.Render.away() > FAR;
   const holding = (id) => G.Auto.IDS.includes(id) && G.Auto.count(G.state, id) > 0;
   const keyIcon = (n) => (n.kind === 'cat' ? 'cat' : n.kind === 'light' ? 'lantern' : n.kind === 'dash' || n.label === '出海' ? 'sloop' : n.target.kind === 'camel' ? 'heart' : n.target.act === 'bazaar' ? MART[n.target.id] : n.target.act === 'race' ? n.target.id : n.target.act === 'master' ? G.TOWNS[G.Town.at].dish : n.target.act === 'fair' ? G.FestArt.emblem(n.target.id) : n.kind === 'serve' ? 'tray' : n.kind === 'tree' ? 'wood' : n.kind === 'rock' ? 'stone'
     : n.target.act === 'room' ? WANT[G.state.inn.rooms[n.target.id].ask] || 'bed' : n.target.sp ? n.target.sp : n.target.id === 'garden' && G.state.garden.ripe ? 'veg' : n.target.act === 'build' && holding(n.target.id) ? { lumber: 'wood', quarry: 'stone' }[n.target.id] || 'basket' : n.target.act === 'furn' ? 'fu_' + n.target.id : KEY[n.target.act] || 'hand');

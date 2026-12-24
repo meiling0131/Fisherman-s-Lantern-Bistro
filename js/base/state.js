@@ -65,7 +65,7 @@
     terms: {},            // 二十四节气食单：菜 -> 第几天头一回做出来，见 shop/terms.js
     taught: {},           // 教会了厨师的菜，见 shop/craft.js
     gate: { free: 0 },    // 自动的东西按日子放开；free 是早先的存档，一律不拦，见 village/gates.js
-    home: { own: {}, put: [], wall: '', floor: '', top: 0 },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y }、墙纸、地板、温馨度到过第几档，见 places/decor.js
+    home: { own: {}, put: [], fix: {}, wall: '', floor: '', top: 0 },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y }、原来的摆设挪到哪儿、墙纸、地板、温馨度到过第几档，见 places/decor.js
     wear: { own: {}, hat: '', seen: 0 },      // 头饰：有哪几样、戴着哪一样（衣裳在 bazaar 里）；seen 开过衣橱没有，见 places/wear.js
     days: { seen: {}, pick: {}, bag: [] },      // 新鲜事：哪件 -> 1 做成了 | 2 没赶上，选过的话，委托的洗牌袋，见 story/days.js
     lastCard: '',         // 旧版的，不用了；留着，没玩过的老存档才认得出来
@@ -235,10 +235,12 @@
     const before = data.side == null;                          // 还没有支线的时候存的：盖什么都不用等故事
     const self = data.taught == null;                          // 厨师还不用教的时候存的：做过的都算教过
     const early = data.gate == null && data.day > 1;           // 2.0 以前存的：自动的东西不用等日子，签从今天攒起，先送两支
+    const small = isObj(data.home) && data.home.fix == null;   // 小屋还没这么宽的时候存的
     oldSite(data);
     fill(data, G.newState());
     if (before && data.buildings.restaurant > 1) data.side.free = 1;
     if (early) { data.gate.free = 1; data.lots = 2; }
+    if (small && data.buildings.cottage > 4) data.home.fix.seaview = [14, 0];      // 那时候落地窗开在这儿，家具都照着它摆的
     if (self) for (const id of Object.keys(data.stats.cooked)) if (data.stats.cooked[id] > 0) data.taught[id] = 1;
     data.v = G.SAVE_VERSION;
     // 旧版的首单礼物（鱼篓扩容、菜价加成）就是现在的两张锦囊

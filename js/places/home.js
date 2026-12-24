@@ -1,5 +1,5 @@
 // 小屋里面：早上在床上醒来，晚上回来睡觉。不依赖 DOM。
-// 屋里是一张小地图（9×9 到 17×13 格，跟着小屋的级数），和外面的地图同一种结构，寻路和角色照用；人在屋里时，钟不走，外面停着。
+// 屋里是一张小地图（9×9 到 24×16 格，跟着小屋的级数），和外面的地图同一种结构，寻路和角色照用；人在屋里时，钟不走，外面停着。
 (function (G) {
   'use strict';
 
@@ -12,39 +12,69 @@
   H.REST = { boost: 1.2, until: 12 }; // 睡得足：走路快几成，管到几点
   /** 屋里几格宽、几格高，连墙算。每一级往右、往下长，左上角不动。 */
   H.size = (s) => G.BUILDINGS.cottage.size[s.buildings.cottage] || G.BUILDINGS.cottage.size[1];
+  /** 后墙能挂几排。墙上的东西 y 是 0 上排、1 下排；只有一排的时候都在 1。 */
+  H.rows = (s) => G.BUILDINGS.cottage.rows[s.buildings.cottage] || 1;
+  H.ROW = 32;                         // 上排比下排高多少像素
   const door = (s) => ({ x: 4, y: H.size(s)[1] - 1 });      // 门跟着最底下那排
 
-  // lv：小馆几级才有；cot：小屋几级才有；when：什么时候才有；solid 为 false 的不挡路；挂在墙上的都算在 y 0–1 两行里
-  const THINGS = [
-    { kind: 'bed', act: 'bed', x: 1, y: 2, w: 2, h: 2, tall: 10, stands: [{ x: 3, y: 3 }, { x: 3, y: 2 }] },
-    { kind: 'trophy', act: 'trophy', x: 1, y: 0, w: 2, tall: 12, stands: [{ x: 3, y: 2 }] },
-    { kind: 'calendar', act: 'calendar', x: 3, y: 1, tall: 22, stands: [{ x: 3, y: 2 }] },
-    { kind: 'window', act: 'window', x: 4, y: 1, w: 2, tall: 22, stands: [{ x: 4, y: 2 }, { x: 5, y: 2 }] },
-    { kind: 'medals', act: 'medals', x: 6, y: 0, w: 2, tall: 12, stands: [{ x: 5, y: 2 }] },
-    { kind: 'lots', act: 'lots', x: 6, y: 2, tall: 8, stands: [{ x: 6, y: 3 }, { x: 5, y: 2 }] },
-    { kind: 'table', act: 'table', x: 6, y: 5, w: 2, tall: 8, stands: [{ x: 6, y: 4 }, { x: 7, y: 4 }, { x: 6, y: 6 }, { x: 7, y: 6 }] },
-    { kind: 'basket', act: 'basket', x: 7, y: 3, stands: [{ x: 7, y: 4 }, { x: 6, y: 3 }] },
-    { kind: 'rug', x: 3, y: 4, w: 3, h: 3, lv: 2, solid: false },
-    { kind: 'plant', act: 'plant', x: 7, y: 7, tall: 10, lv: 3, stands: [{ x: 6, y: 7 }] },
-    { kind: 'shelf', act: 'shelf', x: 1, y: 5, tall: 16, lv: 4, stands: [{ x: 1, y: 6 }, { x: 2, y: 5 }] },
-    { kind: 'heater', act: 'heater', x: 7, y: 2, tall: 12, lv: 5, stands: [{ x: 6, y: 3 }] },
-    { kind: 'lamps', act: 'hopes', x: 1, y: 0, w: 7, tall: 26, stands: [{ x: 4, y: 2 }, { x: 5, y: 2 }] },
-    { kind: 'palace', act: 'palace', x: 1, y: 7, tall: 18, lv: 6, stands: [{ x: 2, y: 7 }, { x: 1, y: 6 }] },
-    { kind: 'wardrobe', act: 'wardrobe', x: 2, y: 7, tall: 22, when: (s) => !G.Wear.why(s), stands: [{ x: 3, y: 7 }, { x: 2, y: 6 }] },
-    { kind: 'seaview', act: 'seaview', x: 14, y: 1, w: 2, tall: 38, cot: 5, stands: [{ x: 14, y: 2 }, { x: 15, y: 2 }, { x: 13, y: 2 }] },
-  ];
-  /** 原来就有的那些东西，按小馆、小屋的级数。家具占了地方的要先让一让，见 places/decor.js 的 plan。 */
-  H.layout = (s) => {
-    const at = door(s);
-    return THINGS.filter((t) => (t.lv || 1) <= s.buildings.restaurant && (t.cot || 1) <= s.buildings.cottage && (!t.when || t.when(s))).map((t) => Object.assign({ w: 1, h: 1 }, t))
-      .concat({ kind: 'door', act: 'door', solid: false, stands: [at], x: at.x, y: at.y, w: 1, h: 1 });
-  };
+  /**
+   * 原来就有的摆设，和家具（G.FURNITURE）一样能挪。on：floor 落地 | rug 铺着，能踩 | wall 挂后墙 | beam 挂在梁上。
+   * x、y 是原来摆在哪儿；挪过的、收起来的记在 state.home.fix 里。lv：小馆几级才有；cot：小屋几级才有；when：什么时候才有。
+   * keep：只能挪、不能收，写着为什么；back：得靠着后墙，写着为什么。
+   */
+  const THINGS = (G.FIXTURES = {
+    bed: { name: '床', on: 'floor', x: 1, y: 2, w: 2, h: 2, tall: 10, text: '早上从这儿醒来', keep: '床收了，晚上睡哪儿？' },
+    trophy: { name: '大鱼匾', on: 'wall', x: 1, y: 1, w: 2, text: '抓过最大的那条，就挂在这儿' },
+    calendar: { name: '年历', on: 'wall', x: 3, y: 1, text: '一天一页，数着日子' },
+    window: { name: '窗户', on: 'wall', x: 4, y: 1, w: 2, text: '外头什么天，一看就知道', keep: '窗是墙上开的，只能换个地方开' },
+    medals: { name: '牌匾', on: 'wall', x: 6, y: 1, w: 2, text: '鱼宴得的匾，一块一块攒着' },
+    lots: { name: '签筒', on: 'floor', x: 6, y: 2, tall: 8, text: '手里有签的时候，来抽一支' },
+    table: { name: '小桌', on: 'floor', x: 6, y: 5, w: 2, tall: 8, text: '信和条子都搁在这儿', keep: '收了它，信和条子没处搁' },
+    basket: { name: '猫窝', on: 'floor', x: 7, y: 3, text: '夜里有只猫会跟回来睡' },
+    rug: { name: '圆毯', on: 'rug', act: '', x: 3, y: 4, w: 3, h: 3, lv: 2, text: '小馆头一回翻新，铺上的' },
+    plant: { name: '盆栽', on: 'floor', x: 7, y: 7, tall: 10, lv: 3, text: '隔几天，长一片新叶子' },
+    shelf: { name: '鱼册', on: 'floor', x: 1, y: 5, tall: 16, lv: 4, text: '抓过的鱼，都记在里头' },
+    heater: { name: '暖炉', on: 'floor', x: 7, y: 2, tall: 12, lv: 5, text: '烧得旺旺的，满屋都暖', back: '烟管要从后墙出去，得靠着墙放' },
+    lamps: { name: '心愿灯', on: 'beam', act: 'hopes', x: 1, y: 0, w: 7, text: '做成一桩心愿，亮一盏', keep: '灯得一直亮着，他认得' },
+    palace: { name: '宫灯', on: 'floor', x: 1, y: 7, tall: 18, lv: 6, text: '小馆到顶那天，立起来的' },
+    wardrobe: { name: '衣橱', on: 'floor', x: 2, y: 7, tall: 22, when: (s) => !G.Wear.why(s), text: '换衣裳，都在这儿' },
+    seaview: { name: '落地窗', on: 'wall', x: 20, y: 0, w: 3, h: 2, cot: 5, text: '海就在外头', keep: '窗是墙上开的，只能换个地方开' },
+  });
+  for (const [kind, t] of Object.entries(THINGS)) THINGS[kind] = Object.assign({ kind, act: kind, w: 1, h: 1, tall: 0 }, t);
+  /** 这会儿该有哪些原来的摆设，各在哪儿。moved 是挪过的，off 是收起来的。 */
+  H.layout = (s) => Object.values(THINGS).filter((t) => (t.lv || 1) <= s.buildings.restaurant && (t.cot || 1) <= s.buildings.cottage && (!t.when || t.when(s))).map((t) => {
+    const at = s.home.fix[t.kind];
+    return Object.assign({}, t, at ? { x: at[0], y: at[1], moved: true } : at === 0 ? { off: true } : {});
+  });
 
+  const hung = (o) => o.on === 'wall' || o.on === 'beam';
+  /** 挂着的东西，手指点哪一截算点着它（世界里的 y，像素）。下排连着底下的护墙板。 */
+  function span(o, rows) {
+    const up = (y) => (1 - y) * H.ROW;
+    return o.on === 'beam' ? [-24 - up(2 - rows), -9 - up(2 - rows)] : [-12 - up(o.y), o.y + o.h > 1 ? 32 : -12];
+  }
+  /** 照着格子图搭一遍。open 是从门口走得到的格子。 */
   function build(s) {
-    const p = G.Decor.plan(s), { w, h } = p, layer = () => new Uint8Array(w * h);
-    const map = { w, h, terrain: layer().fill(T.FLOOR), zone: layer(), deck: layer(), blocked: p.grid, slow: layer(), objects: p.things.concat(p.items.map((q) => furn(s, q))), lights: [] };
+    const p = G.Decor.plan(s), { w, h, rows } = p, layer = () => new Uint8Array(w * h), at = door(s);
+    const map = { w, h, rows, terrain: layer().fill(T.FLOOR), zone: layer(), deck: layer(), blocked: p.grid, slow: layer(), open: G.Decor.flood(p), objects: p.things.concat(p.items.map((q) => furn(s, q))), lights: [] };
+    for (const o of map.objects) {
+      if (hung(o)) o.span = span(o, rows);
+      if (!o.act) continue;
+      const near = G.Decor.around(o).filter((t) => map.open[t.y * w + t.x]);
+      o.stands = near.length ? near : [closest(map, o.x + o.w / 2, o.y + o.h / 2)];      // 跟前站不了人，就站在走得到的里头最近的那格
+    }
+    map.objects.push({ kind: 'door', act: 'door', solid: false, stands: [at], x: at.x, y: at.y, w: 1, h: 1 });
     light(map, s);
     return map;
+  }
+  /** 走得到的格子里，离 (x, y)（格）最近的。no 说不行的不算；一格都没有是 null。 */
+  function closest(map, x, y, no) {
+    let best = null, bestD = Infinity;
+    map.open.forEach((v, i) => {
+      const t = { x: i % map.w, y: Math.floor(i / map.w) }, d = v ? G.dist(t.x + 0.5, t.y + 0.5, x, y) : Infinity;
+      if (d < bestD && !(no && no(t))) { bestD = d; best = t; }
+    });
+    return best;
   }
   /** 屋里的灯：桌上的油灯、炉火、宫灯、亮着的心愿灯，和点着的家具。 */
   function light(map, s) {
@@ -53,18 +83,14 @@
     for (const o of map.objects) {
       if (o.kind === 'table' || o.kind === 'heater') add((o.x + o.w / 2) * TILE, o.y * TILE, 62);
       if (o.kind === 'palace') add((o.x + 0.5) * TILE, (o.y - 0.5) * TILE, 58);
-      if (o.kind === 'lamps') G.Tale.hopes(s).forEach((h, i) => { if (h.day) add(20 + i * 9.35, -15, 22); });      // 点亮的那几盏
+      if (o.kind === 'lamps') G.Tale.hopes(s).forEach((h, i) => { if (h.day) add(o.x * TILE + 4 + i * 9.35, o.span[1] - 6, 22); });      // 点亮的那几盏
       if (o.lamp && G.Decor.lit(o.put)) add((o.x + o.w / 2) * TILE, (o.y + o.h) * TILE - 10 - o.tall / 2, o.lamp);
     }
   }
   /** 一件摆出来的家具，写成地图上的东西。 */
   function furn(s, q) {
-    const f = G.FURNITURE[q.id], o = { kind: 'furn', id: q.id, i: q.i, on: q.on, put: s.home.put[q.i], x: q.x, y: q.y, w: q.w, h: q.h, tall: f.tall, solid: q.on === 'floor', lamp: f.lamp || 0, n: 0, t: 99 };
-    if (!f.use) return o;
-    o.act = 'furn'; o.stands = [];
-    for (let x = q.x; x < q.x + q.w; x++) o.stands.push({ x, y: q.y + q.h });
-    if (q.on === 'floor') { for (let y = q.y + q.h - 1; y >= q.y; y--) o.stands.push({ x: q.x - 1, y }, { x: q.x + q.w, y }); for (let x = q.x; x < q.x + q.w; x++) o.stands.push({ x, y: q.y - 1 }); }
-    return o;
+    const f = G.FURNITURE[q.id];
+    return { kind: 'furn', act: f.use ? 'furn' : '', id: q.id, i: q.i, on: q.on, put: s.home.put[q.i], x: q.x, y: q.y, w: q.w, h: q.h, tall: f.tall, lamp: f.lamp || 0, n: 0, t: 99 };
   }
   /** 屋里变了（摆了家具、盖大了）：照着重搭一遍，人站的地方不动。 */
   H.refresh = () => {
@@ -72,16 +98,21 @@
     H.map = build(G.state);
     H.seat = null;
     seat(H.guest);
-    const p = G.player, t = G.Actor.tileOf(p), at = G.Map.nearestWalkable(H.map, t.x, t.y, H.map.w);
-    if (at && (at.x !== t.x || at.y !== t.y)) G.Actor.place(p, at.x, at.y);
+    const p = G.player, t = G.Actor.tileOf(p);
+    if (H.map.open[t.y * H.map.w + t.x]) return;
+    const at = closest(H.map, t.x + 0.5, t.y + 0.5);
+    G.Actor.place(p, at.x, at.y);
   };
   const thing = (act) => H.map.objects.find((o) => o.act === act);
+  /** 从床的哪边下来：右手边靠下最好，走不到就换一边。 */
+  const bedside = () => { const b = thing('bed'), far = (t) => G.dist(t.x, t.y, b.x + b.w, b.y + 1); return b.stands.slice().sort((p, q) => far(p) - far(q))[0]; };
 
-  /** 进到屋里，站在 at 这一格。 */
-  function step(at, dir) {
+  /** 进到屋里，站在 where 说的那一格。 */
+  function step(where, dir) {
     const p = G.player;
     H.inside = true; H.asleep = false; H.waking = 0; H.seat = null;
     H.map = build(G.state);
+    const at = where();
     G.Actor.place(p, at.x, at.y);
     p.dir = dir;
     p.boost = 1;
@@ -99,7 +130,7 @@
 
   /** 早上在床上醒来。头一回先放开场，放完再醒。 */
   H.wake = () => {
-    step({ x: 3, y: 3 }, 'down');
+    step(bedside, 'down');
     if (G.state.tale.from) rise(); else G.Tale.begin(G.state, rise);
   };
   function rise() {
@@ -113,7 +144,7 @@
   /** 从门口进屋。该睡了就自己走到床边。 */
   H.enter = () => {
     const at = door(G.state);
-    step({ x: at.x, y: at.y - 1 }, 'up');
+    step(() => ({ x: at.x, y: at.y - 1 }), 'up');
     G.bus.emit('home:enter', {});
     if (bedtime(G.state)) H.visit(thing('bed'));
   };
@@ -139,23 +170,12 @@
     return 'move';
   }
   H.pick = (x, y, pad) => G.Map.pickObject(H.map, x, y, pad);
-  /** 站到哪儿去碰它：站位里走得到、离得最近的；家具被围住了，就走到最靠近它的地方。 */
-  function reach(o) {
-    const p = G.player, me = G.Actor.tileOf(p), can = (t) => G.Path.find(H.map, me.x, me.y, t.x, t.y);
-    const first = G.Map.standTile(H.map, o, p.x, p.y);
-    if ((first && can(first)) || o.act !== 'furn') return first;
-    let best = null, bestD = Infinity;
-    for (let y = 2; y < H.map.h - 1; y++) for (let x = 1; x < H.map.w - 1; x++) {
-      const d = G.dist(x + 0.5, y + 0.5, o.x + o.w / 2, o.y + o.h / 2);
-      if (d < bestD && G.Map.walkable(H.map, x, y) && can({ x, y })) { bestD = d; best = { x, y }; }
-    }
-    return best;
-  }
   H.visit = (o) => {
     if (!o) return 'none';
     up();
     if (o.act === 'decorate') { G.bus.emit('decor:open', {}); return 'open'; }      // 大按钮上那句「布置小屋」
-    const p = G.player, stand = reach(o);
+    if (o.away) { interact(o); return 'open'; }                                    // 收起来了的：不用走过去
+    const p = G.player, stand = G.Map.standTile(H.map, o, p.x, p.y);
     if (!stand || !G.Actor.goTo(p, H.map, stand.x, stand.y)) return 'blocked';
     p.intent = { type: 'use', obj: o, stand };
     return 'use';
@@ -194,7 +214,7 @@
     for (const o of H.map.objects) {
       if (!o.act || !o.stands || (o.act === 'bed' && G.state.clock < BEDTIME) || (o.act === 'trophy' && !H.biggest(G.state))) continue;      // 早上刚起来，不催人再躺下；还没挂上鱼的空板也不提
       for (const t of o.stands) {
-        const d = G.dist(p.x, p.y, t.x * TILE + 8, t.y * TILE + 8) + (o.act === 'door' ? 0 : 1) + (o.tall > 20 || o.on === 'wall' ? 3 : 0);
+        const d = G.dist(p.x, p.y, t.x * TILE + 8, t.y * TILE + 8) + (o.act === 'door' ? 0 : 1) + (o.tall > 20 || hung(o) ? 3 : 0);
         if (d < bestD) { bestD = d; best = o; }
       }
     }
@@ -218,7 +238,7 @@
     const s = G.state, p = G.player;
     const say = (text) => G.bus.emit('toast', { text, kind: 'info' });
     const open = (panel, more) => G.bus.emit('ui:open', Object.assign({ panel }, more));
-    G.Actor.face(p, (o.x + o.w / 2) * TILE, (o.y + o.h / 2) * TILE);
+    if (!o.away) G.Actor.face(p, (o.x + o.w / 2) * TILE, (o.y + o.h / 2) * TILE);
     switch (o.act) {
       case 'bed': open('sleep'); break;
       case 'calendar': open('plan'); break;
@@ -267,7 +287,7 @@
     const lit = f.use === 'flip' ? G.Decor.flip(s, o.i) : null, n = lit === null ? o.n : lit ? 0 : 1;      // 点着说头一句，熄了说第二句
     o.n++; o.t = 0;
     if (lit !== null) light(H.map, s);
-    G.bus.emit('decor:use', { id: o.id, use: f.use, how: f.how || '', n: o.n, lit, x: (o.x + o.w / 2) * TILE, y: (o.y + o.h) * TILE - 8 - o.tall });
+    G.bus.emit('decor:use', { id: o.id, use: f.use, how: f.how || '', n: o.n, lit, x: (o.x + o.w / 2) * TILE, y: hung(o) ? o.span[0] + 14 : (o.y + o.h) * TILE - 8 - o.tall });
     const nap = f.use === 'rest' && !!G.Sim.rest;
     if (nap) G.Sim.rest();                                                            // 歇到开门。歇不了（没到时候、店里有客人）它自己说为什么，人就只是躺一躺
     if (f.use === 'sit' || f.use === 'rest') { H.seat = o; p.dir = 'down'; }
@@ -284,9 +304,9 @@
   }
   function seat(g) {
     if (!g) return;
-    const map = H.map, o = g.near && map.objects.find((q) => q.id === g.near), keep = (t) => (t.x === 3 && t.y === 3) || (t.x === 4 && t.y >= map.h - 2);
-    const ok = (t) => G.Map.walkable(map, t.x, t.y) && !keep(t) && !!G.Path.find(map, 3, 3, t.x, t.y);
-    const at = (o && o.stands.find(ok)) || [{ x: 5, y: 4 }, { x: 5, y: 3 }, { x: 5, y: 6 }, { x: 3, y: 5 }, { x: 2, y: 4 }, { x: 3, y: 6 }].find(ok) || { x: 4, y: 3 };
+    const map = H.map, o = g.near && map.objects.find((q) => q.id === g.near), bed = bedside();
+    const no = (t) => (t.x === bed.x && t.y === bed.y) || (t.x === 4 && t.y === map.h - 2);      // 床边、门口别站着人
+    const at = (o && o.stands.find((t) => !no(t))) || closest(map, 5.5, 4.5, no) || bed;
     G.Actor.place(g.actor, at.x, at.y);
     g.actor.dir = 'down';
     g.on = o && G.FURNITURE[o.id].use === 'sit' ? o : null;
@@ -316,7 +336,7 @@
       : s.lots > 0 && !G.Cards.live(s).length ? ['lots', '抽一支签']
       : s.day >= 4 && !s.wear.seen && thing('wardrobe') ? ['wardrobe', '看看新来的衣橱']
       : !s.flags.decor && !G.Decor.wait(s) ? ['decorate', '布置小屋'] : ['door', '出门'];
-    const o = thing(act) || { act, x: 5, y: 4, w: 1, h: 1 };
-    return { x: (o.x + o.w / 2) * TILE, y: o.y * TILE + 8, label, obj: o };
+    const o = thing(act) || { act, away: true, x: 5, y: 4, w: 1, h: 1 };
+    return { x: (o.x + o.w / 2) * TILE, y: o.span ? o.span[1] + 17 : o.y * TILE + 8, label, obj: o };
   };
 })(globalThis.G = globalThis.G || {});

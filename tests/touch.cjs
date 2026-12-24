@@ -888,7 +888,7 @@ async function tale({ p, touch }) {
   assert.deepEqual(await p.evaluate(() => [G.Scenes.on(), G.state.tale.from, G.Home.inside, G.Sim.paused]), [false, 1, true, false], '放完在小屋里醒来');
   await p.waitForSelector('.scene', { state: 'detached' });
 
-  const at = await p.evaluate(() => { const o = G.Home.map.objects.find((q) => q.act === 'hopes'); return { x: (o.x + o.w / 2) * G.TILE, y: o.y * G.TILE - 14 }; });      // 灯挂在窗户上头
+  const at = await p.evaluate(() => { const o = G.Home.map.objects.find((q) => q.act === 'hopes'); return { x: (o.x + o.w / 2) * G.TILE, y: o.span[0] + 8 }; });      // 灯挂在窗户上头
   await p.waitForTimeout(300);
   const lamps = await onScreen(p, at.x, at.y);
   await p.touchscreen.tap(lamps.x, lamps.y);

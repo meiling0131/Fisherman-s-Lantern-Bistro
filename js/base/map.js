@@ -187,7 +187,7 @@
     for (const o of map.objects) {
       if (!o.act) continue;
       const x0 = o.x * TILE, x1 = (o.x + o.w) * TILE;
-      const y0 = o.y * TILE - (o.tall || 0), y1 = (o.y + o.h) * TILE;
+      const [y0, y1] = o.span || [o.y * TILE - (o.tall || 0), (o.y + o.h) * TILE];      // span：挂在墙上的，见 places/home.js
       if (px < x0 - pad || px >= x1 + pad || py < y0 - pad || py >= y1 + pad) continue;
       if (!best || o.y + o.h > best.y + best.h) best = o;
     }

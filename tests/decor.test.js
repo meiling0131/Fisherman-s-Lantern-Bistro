@@ -33,11 +33,14 @@ const FLOOR = () => Object.keys(G.FURNITURE).filter((id) => G.FURNITURE[id].on =
 
 // ---------- 扩建 ----------
 
-test('小屋：1 级起、最高 5 级，一级比一级大，花费照总设计', () => {
+test('小屋：1 级起、最高 5 级，花费照总设计；一级比一级宽敞，满级的地面是头一级的六倍多', () => {
   const def = G.BUILDINGS.cottage;
   assert.deepEqual([def.name, def.start, def.max], ['小屋', 1, 5]);
   assert.deepEqual(def.levels.slice(2).map((c) => c.coins), [600, 5000, 22000, 70000]);
-  assert.deepEqual(def.size.slice(1), [[9, 9], [12, 9], [12, 12], [15, 12], [17, 13]]);
+  assert.deepEqual(def.size.slice(1), [[9, 9], [13, 10], [16, 12], [20, 14], [24, 16]]);
+  const floor = def.size.slice(1).map(([w, h]) => (w - 2) * (h - 3));
+  for (let i = 1; i < 5; i++) assert.ok(floor[i] >= floor[i - 1] * 1.4, `${i + 1} 级只比前一级大了一点：${floor}`);
+  assert.ok(floor[4] >= floor[0] * 6);
   assert.equal(G.newState().buildings.cottage, 1);
   for (let lv = 1; lv <= 5; lv++) assert.ok(G.buildingEffect('cottage', lv).length > 0);
   for (let lv = 2; lv <= 5; lv++) assert.ok(G.doneText('cottage', lv).includes('小屋'));
@@ -97,7 +100,7 @@ test('五级多一扇看海的落地窗，在新添的那一头', () => {
   assert.equal(thing('seaview'), undefined);
   start({ cot: 5, lv: 6 });
   H().enter();
-  assert.ok(thing('seaview').x >= 14, '四级时挂在墙上的不会被它占了');
+  assert.ok(thing('seaview').x > G.BUILDINGS.cottage.size[4][0] - 2, '四级时挂在墙上的不会被它占了');
   const log = record('toast');
   G.Sim.visit(thing('seaview'));
   assert.ok(run(20, () => log.length > 0));
@@ -233,11 +236,14 @@ test('摆不下的地方：墙里、屋外、床上、桌上、别的家具上',
   assert.equal(D().why(s, 'bench', 2, 6), '');
 });
 
-test('门口那格、床边那格一直空着', () => {
-  const s = start();
-  D().give(s, 'stool');
-  assert.ok(D().why(s, 'stool', 4, 7));
-  assert.ok(D().why(s, 'stool', 3, 3));
+test('门口那格一直空着；床边总得留一条下床的路', () => {
+  const s = start({ day: 3 });
+  D().give(s, 'stool', 9);
+  assert.match(D().why(s, 'stool', 4, 7), /门口/);
+  const side = [[3, 2], [3, 3], [1, 4], [2, 4]];
+  const left = side.filter(([x, y]) => !D().put(s, 'stool', x, y));
+  assert.equal(left.length, 1, '四面能站的地方，最后一格堵不上');
+  assert.match(D().why(s, 'stool', ...left[0]), /走不到床/);
 });
 
 test('不许把路堵死：床、桌、签筒、窗、年历、门都要走得到', () => {
@@ -260,11 +266,14 @@ test('随便怎么摆，哪一级小屋都不会把自己关住', () => {
   for (let cot = 1; cot <= 5; cot++) {
     const s = start({ cot, lv: cot + 1 });
     const [w, h] = G.BUILDINGS.cottage.size[cot], ids = FLOOR();
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < 480; i++) {
       const id = G.pick(ids);
+      if (i < 80 || i % 4 === 3) D().move(s, G.pick(FIX()), G.randInt(1, w - 2), G.randInt(0, h - 2));      // 原来的摆设也跟着乱挪
+      if (i < 80) continue;
       D().give(s, id);
       if (!D().put(s, id, G.randInt(1, w - 2), G.randInt(2, h - 2))) s.home.own[id]--;
     }
+    assert.ok(Object.keys(s.home.fix).length > 3, '挪动了好几样');
     H().enter();
     const me = G.Actor.tileOf(G.player);
     for (const o of H().map.objects.filter((q) => q.act && q.act !== 'furn')) {
@@ -324,6 +333,154 @@ test('小馆升级添的那几样：地方被家具占了就先不摆，家具�
   assert.ok(thing('plant'), '挪开了就摆上');
 });
 
+test('没地方摆的那一样在「手里的」那页等着，挑个别的地方也行', () => {
+  const s = start({ lv: 2, day: 3 });
+  set(s, 'stool', 7, 7);
+  assert.deepEqual(D().shelf(s, 'mine'), []);
+  s.buildings.restaurant = 3;
+  assert.deepEqual(D().shelf(s, 'mine').map((q) => [q.id, q.left, q.price]), [['plant', 1, 0]]);
+  assert.equal(D().put(s, 'plant', 5, 7), true);
+  assert.deepEqual(D().shelf(s, 'mine'), []);
+  H().enter();
+  assert.deepEqual([thing('plant').x, thing('plant').y], [5, 7]);
+});
+
+// ---------- 原来的摆设 ----------
+
+const FIX = () => Object.keys(G.FIXTURES);
+const kept = () => FIX().filter((k) => G.FIXTURES[k].keep);
+const kind = (k) => H().map.objects.find((o) => o.kind === k);
+const inside = (o, t) => t.x >= o.x && t.x < o.x + o.w && t.y >= o.y && t.y < o.y + o.h;
+/** 从门里头走不走得到。 */
+const goes = (t) => !!G.Path.find(H().map, 4, H().map.h - 2, t.x, t.y);
+
+test('原来的摆设都能挪：挪到哪儿，屋里就在哪儿，存档也记得', () => {
+  const s = start({ cot: 5, lv: 6, day: 9 });
+  for (const k of FIX()) {
+    const f = G.FIXTURES[k], other = D().spots(s, k).filter((q) => q.x !== f.x || q.y !== f.y);
+    assert.ok(f.name && f.text && f.text.length <= 24, `${k} 得有名字、有一句话`);
+    assert.ok(!G.FURNITURE[k], `${k} 和家具重名了`);
+    assert.ok(other.length, `${k} 没有别处可挪`);
+    const at = other[other.length >> 1];
+    assert.equal(D().move(s, k, at.x, at.y), true, k);
+    H().enter();
+    assert.deepEqual([kind(k).x, kind(k).y], [at.x, at.y], k);
+  }
+  assert.deepEqual(G.deserialize(G.serialize(s)).home, s.home);
+  assert.equal(D().move(s, 'bed', 0, 0), false);
+  assert.equal(D().move(s, 'nope', 5, 5), false);
+});
+
+test('收起来的在「手里的」那页，随时再摆；床、小桌、窗、心愿灯只能挪', () => {
+  const s = start({ cot: 5, lv: 6, day: 9 });
+  assert.deepEqual(kept().sort(), ['bed', 'lamps', 'seaview', 'table', 'window']);
+  for (const k of kept()) assert.ok(typeof G.FIXTURES[k].keep === 'string', `${k} 说得出为什么不能收`);
+  for (const k of FIX()) assert.equal(D().take(s, k), !G.FIXTURES[k].keep, k);
+  const mine = () => D().shelf(s, 'mine').map((q) => q.id), rest = FIX().filter((k) => !kept().includes(k)).sort();
+  assert.deepEqual(mine().sort(), rest);
+  assert.deepEqual([D().count(s), D().cosy(s), D().bag(s)], [0, 0, []], '不算家具，按钮上不冒数字');
+  H().enter();
+  assert.deepEqual(H().map.objects.map((o) => o.kind).sort(), kept().concat('door').sort());
+  const at = D().spot(s, 'plant');
+  assert.equal(D().put(s, 'plant', at.x, at.y), true);
+  assert.equal(D().put(s, 'plant', at.x + 2, at.y), false, '只有一盆');
+  assert.ok(!mine().includes('plant'));
+  assert.deepEqual(G.deserialize(G.serialize(s)).home, s.home);
+});
+
+test('腾出来的墙挂得上别的', () => {
+  const s = start();
+  D().give(s, 'hat');
+  assert.equal(D().spot(s, 'hat'), null);
+  assert.equal(D().take(s, 'trophy'), true);
+  const at = D().spot(s, 'hat');
+  assert.ok(at && at.x <= 2 && at.y === 1);
+  assert.equal(D().put(s, 'hat', at.x, at.y), true);
+  assert.notEqual(D().why(s, 'trophy', 1, 1), '', '原来的地方有东西了');
+});
+
+test('床挪到哪儿，就在哪儿醒，也走到哪儿睡', () => {
+  const s = start({ cot: 2, lv: 3, day: 9 });
+  const all = D().spots(s, 'bed');
+  assert.ok(all.length > 12);
+  for (let i = 0; i < all.length; i += 4) {
+    assert.equal(D().move(s, 'bed', all[i].x, all[i].y), true);
+    s.clock = 6;
+    H().wake();
+    run(3);
+    const me = G.Actor.tileOf(G.player), bed = thing('bed');
+    assert.ok(!inside(bed, me) && goes(me), `床在 (${bed.x}, ${bed.y})，醒来站在 (${me.x}, ${me.y})`);
+    assert.ok(Math.abs(me.x + 0.5 - bed.x - 1) <= 1.5 && Math.abs(me.y + 0.5 - bed.y - 1) <= 1.5, '挨着床');
+  }
+  s.clock = 22.5; s.open = false;
+  const log = record('ui:open');
+  H().enter();
+  assert.ok(run(12, () => log.length > 0));
+  assert.equal(log[0].p.panel, 'sleep');
+});
+
+test('后墙：头一级一排，往后上下两排；3 级起，墙饰一样一件全挂得上', () => {
+  const walls = Object.keys(G.FURNITURE).filter((id) => G.FURNITURE[id].on === 'wall');
+  const hang = (cot) => {
+    const s = start({ cot, lv: 6 });
+    return walls.filter((id) => { D().give(s, id); const at = D().spot(s, id); return at && D().put(s, id, at.x, at.y); });
+  };
+  assert.equal(hang(1).length, 0);
+  for (const cot of [3, 4, 5]) assert.deepEqual(hang(cot), walls, `小屋 ${cot} 级`);
+  const s = start({ cot: 2 });
+  assert.deepEqual([set(s, 'hat', 9, 1), set(s, 'hat', 9, 0), set(s, 'chili', 9, 0)], [true, true, false], '一格上下各一件');
+  assert.notEqual(D().why(start({ cot: 1 }), 'hat', 1, 0), '');
+  H().enter();
+  for (const o of H().map.objects.filter((q) => q.on === 'wall')) assert.ok(o.stands.some(goes), `${o.id || o.kind} 够不着`);
+});
+
+test('墙跟前摆满了，墙上的照样挂得上、碰得到', () => {
+  const s = start({ cot: 1, lv: 1, day: 3 });
+  D().give(s, 'stool', 9);
+  for (const [x, y] of [[4, 2], [5, 2], [7, 2]]) assert.equal(D().put(s, 'stool', x, y), true, `(${x}, ${y})`);
+  H().enter();
+  const log = record('toast');
+  G.Sim.visit(thing('window'));
+  assert.ok(run(10, () => log.length > 0));
+  assert.match(log[0].p.text, /窗外/);
+});
+
+test('暖炉的烟管要从后墙出去，得靠着后墙；心愿灯顺着房梁挪', () => {
+  const s = start({ cot: 3, lv: 6, day: 9 });
+  assert.equal(D().why(s, 'heater', 9, 2), '');
+  assert.match(D().why(s, 'heater', 9, 5), /后墙/);
+  assert.ok(D().spots(s, 'lamps').every((q) => q.y === 0));
+  assert.equal(D().move(s, 'lamps', 8, 0), true);
+  assert.equal(D().move(s, 'lamps', 9, 0), false, '出了屋子');
+  H().enter();
+  s.tale.hopes = { [G.Story.HOPES[0].id]: 1 };
+  H().refresh();
+  assert.ok(H().map.lights.some((l) => l.y < 0 && l.x > 8 * 16), '点亮的那盏，光跟着走');
+});
+
+test('签筒收起来了：大按钮上的「抽一支签」直接拿出来抽', () => {
+  const s = start({ day: 5, clock: 6 });
+  s.flags.hopes = true; s.lots = 1; s.daily.cards = [];
+  const offer = G.Booking.offer, mail = G.Tale.mail;
+  try {
+    G.Booking.offer = () => []; G.Tale.mail = () => null;
+    assert.equal(D().take(s, 'lots'), true);
+    H().enter();
+    assert.equal(H().guide().label, '抽一支签');
+    const log = record('ui:open');
+    G.Sim.navigate(H().guide());
+    assert.deepEqual(log.map((e) => e.p.panel), ['cards']);
+  } finally { G.Booking.offer = offer; G.Tale.mail = mail; }
+});
+
+test('猫窝收起来了，猫夜里就睡在客栈', () => {
+  const s = start({ day: 9, clock: 22 });
+  s.cat.home = true;
+  assert.ok(G.Cats.guest(s));
+  assert.equal(D().take(s, 'basket'), true);
+  assert.equal(G.Cats.guest(s), null);
+});
+
 test('扩建以后，原来摆的都还在', () => {
   const s = start({ cot: 1, lv: 5 });
   const list = [['stool', 5, 5], ['mat', 3, 5], ['bench', 1, 6]];
@@ -345,7 +502,7 @@ test('坏数据读进来：不认识的、摆在墙里的、叠在一起的，�
   s.home.own = { stool: 3, bench: 1, hat: 1, ghost: 2, orchid: -4, rocker: 'x' };
   s.home.put = [
     { id: 'stool', x: 5, y: 5 }, { id: 'stool', x: 5, y: 5 }, { id: 'stool', x: 0, y: 0 },
-    { id: 'bench', x: 4, y: 7 }, { id: 'hat', x: 9, y: 4 }, { id: 'ghost', x: 5, y: 6 }, { id: 'mill', x: 9, y: 5 }, null, 7, { x: 3 },
+    { id: 'bench', x: 4, y: 8 }, { id: 'hat', x: 9, y: 4 }, { id: 'ghost', x: 5, y: 6 }, { id: 'mill', x: 9, y: 5 }, null, 7, { x: 3 },
   ];
   s.home.wall = 'nope'; s.home.floor = 'f_brick';
   const t = G.deserialize(JSON.stringify(s));
@@ -357,6 +514,32 @@ test('坏数据读进来：不认识的、摆在墙里的、叠在一起的，�
   const u = JSON.parse(JSON.stringify(s));
   u.home = 'broken';
   assert.ok(G.deserialize(JSON.stringify(u)).home.own);
+});
+
+test('2.0 的满级小屋读进来：家具一件不动，落地窗还在老地方；新盖到满级的开在新添的那头', () => {
+  const s = start({ cot: 5, lv: 6, day: 23 });
+  delete s.home.fix;
+  s.home.put = [['hat', 8, 1], ['fan', 9, 1], ['tapestry', 11, 1], ['scroll', 13, 1], ['daybed', 13, 3], ['stool', 15, 2], ['bookcase', 15, 11], ['bluerug', 9, 6], ['chess', 10, 7], ['stool', 3, 6]].map(([id, x, y]) => ({ id, x, y }));
+  s.home.own = { hat: 1, fan: 1, tapestry: 1, scroll: 1, daybed: 1, stool: 2, bookcase: 1, bluerug: 1, chess: 1 };
+  const t = G.deserialize(JSON.stringify(s));
+  assert.deepEqual(t.home.put, s.home.put);
+  assert.deepEqual(t.home.fix, { seaview: [14, 0] });
+  assert.deepEqual(G.deserialize(JSON.stringify(t)).home, t.home, '再读一回也一样');
+  const u = G.deserialize(JSON.stringify(start({ cot: 5, lv: 6, day: 23 })));
+  assert.deepEqual(u.home.fix, {});
+  const v = JSON.parse(JSON.stringify(start({ cot: 4, lv: 5, day: 20 })));
+  delete v.home.fix;
+  assert.deepEqual(G.deserialize(JSON.stringify(v)).home.fix, {}, '还没有落地窗的，等盖好了开在新添的那头');
+});
+
+test('坏数据：原来的摆设挪到墙里、叠在一起、堵了门、不能收的收了，都回老地方', () => {
+  const s = start({ cot: 2, lv: 6, day: 9 });
+  const read = (fix) => { const q = JSON.parse(JSON.stringify(s)); q.home.fix = fix; return G.deserialize(JSON.stringify(q)).home.fix; };
+  assert.deepEqual(read({ bed: [0, 0], table: 0, ghost: [5, 5], plant: 'x', shelf: [5, 5.5], lots: [99, 2], rug: null }), {});
+  assert.deepEqual(read({ plant: [9, 5], shelf: [9, 5] }), { plant: [9, 5] }, '叠在一起的，后头那件回去');
+  assert.deepEqual(read({ basket: [4, 8] }), {}, '门口得留着');
+  assert.deepEqual(read({ trophy: 0, calendar: [9, 0], bed: [9, 4] }), { trophy: 0, calendar: [9, 0], bed: [9, 4] });
+  assert.deepEqual(read('broken'), {});
 });
 
 test('老存档没有小屋这一项：读进来是 1 级，手里空着', () => {
@@ -670,8 +853,8 @@ test('竹躺椅：能歇到开门就躺着歇，歇完自己起来；歇不了�
 
 test('家具被围在角落里也碰得到：走到最近的地方', () => {
   const s = start({ cot: 3, lv: 1 });
-  set(s, 'orchid', 10, 2);
-  for (const [x, y] of [[9, 2], [10, 3]]) set(s, 'stool', x, y);
+  set(s, 'orchid', 14, 2);
+  for (const [x, y] of [[13, 2], [14, 3]]) set(s, 'stool', x, y);
   assert.equal(D().count(s), 3);
   H().enter();
   const log = record('decor:use');

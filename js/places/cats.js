@@ -154,10 +154,10 @@
   };
   /** 翻到第二天早上：只改数据（日结的时候会对着存档的副本先翻一遍，这儿不能发事件）。 */
   C.morning = (s) => { if (s.cat.home && G.hash2(s.day, 91) < LOT) s.daily.cats.lot = 1; };
-  /** 这会儿睡在小屋篮子里的是哪一只；都在客栈里是 null。 */
+  /** 这会儿睡在小屋篮子里的是哪一只；都在客栈里（没到时候，或者把篮子收起来了）是 null。 */
   C.guest = (s) => {
     const dawn = s.clock === G.DAY_START;
-    if (!dawn && s.clock < BED) return null;
+    if ((!dawn && s.clock < BED) || s.home.fix.basket === 0) return null;
     const list = C.all(s).filter((c) => (c.id === 'cat' ? !C.door : c.rec.day !== s.day || dawn)), day = s.day - (dawn ? 1 : 0);
     return list[Math.floor(G.hash2(day, 77) * list.length)] || null;
   };

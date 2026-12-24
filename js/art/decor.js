@@ -523,7 +523,7 @@
   }];
 
   // ---------- 墙纸和地板 ----------
-  // 画法接到 Room.shell 里：r(x, y, 宽, 高, 颜色)；墙从 x0 到 x1、y0 到 y1（护墙板往上），地从 y 32 往下，rows 条、每条 8 像素。
+  // 画法接到 Room.shell 里：r(x, y, 宽, 高, 颜色)；墙从 x0 到 x1、y0 到 y1（护墙板往上），挂 n 排东西就有 n 排高；地从 y 32 往下，rows 条、每条 8 像素。
   const hash = G.hash2;
   A.PAPERS = {
     w_bamboo: (r, x0, x1, y0, y1) => {
@@ -535,20 +535,20 @@
         for (let y = y0 + 6 + (i % 3) * 2; y < y1; y += 9) { r(x, y, 2, 1, dim(c, 0.3)); const d = (i + y) % 2 ? 1 : -1; for (let k = 0; k < 4; k++) if (x + (d > 0 ? 2 + k : -1 - k) > x0 && x + 2 + k < x1) r(x + (d > 0 ? 2 + k : -1 - k), y + 1 + (k >> 1), 1, k ? 2 : 1, '#8ab05e'); }
       }
     },
-    w_peach: (r, x0, x1, y0, y1) => {
+    w_peach: (r, x0, x1, y0, y1, n) => {
       r(x0, y0, x1 - x0, y1 - y0 + 1, '#fbe3dc');
-      for (let i = 0; i < (x1 - x0) / 3; i++) r(x0 + Math.floor(hash(i, 11) * (x1 - x0 - 2)), y0 + Math.floor(hash(11, i) * (y1 - y0)), 2, 1, i % 2 ? '#f6d2cc' : '#fff2ee');
-      for (let x = x0 + 2, i = 0; x < x1 - 14; x += 26, i++) {
-        const y = y0 + 9 + (i % 2) * 13;
+      for (let i = 0; i < (x1 - x0) / 3 * n; i++) r(x0 + Math.floor(hash(i, 11) * (x1 - x0 - 2)), y0 + Math.floor(hash(11, i) * (y1 - y0)), 2, 1, i % 2 ? '#f6d2cc' : '#fff2ee');
+      for (let k = 0; k < n; k++) for (let x = x0 + 2 + k * 11, i = 0; x < x1 - 14; x += 26, i++) {
+        const y = y0 + 9 + (i % 2) * 13 + k * 32;
         for (let k = 0; k < 18; k++) r(x + k, y + 4 - Math.round(k * 0.3 + Math.sin(k / 3)), 1, 1, '#a87a68');
         for (const [dx, dy, s] of [[3, 1, 1], [8, -1, 0], [12, 2, 1], [16, -3, 0], [6, 6, 0]]) { const X0 = x + dx, Y0 = y + dy, c = s ? '#f08aa0' : '#f6aab8'; r(X0 - 1, Y0, 3, 1, c); r(X0, Y0 - 1, 1, 3, c); r(X0, Y0, 1, 1, '#ffe9a0'); }
         r(x + 10, y + 12, 2, 1, '#f6aab8'); r(x + 15, y + 9, 1, 2, '#f6aab8');
       }
     },
-    w_cloud: (r, x0, x1, y0, y1) => {
+    w_cloud: (r, x0, x1, y0, y1, n) => {
       for (let y = y0; y <= y1; y++) r(x0, y, x1 - x0, 1, mix('#7ab4d0', '#c4e4ea', (y - y0) / (y1 - y0)));
       const cloud = (x, y, s) => { for (const [dx, dy, w] of [[2, 0, 5], [0, 1, 11], [-3, 2, 18], [-1, 3, 13]]) { const a = Math.max(x0, x + dx), z = Math.min(x1, x + dx + w); if (z > a) r(a, y + dy, z - a, 1, dy > 2 ? '#d4ecf0' : '#ffffff'); } if (x + 3 < x1 && x + 3 > x0) { r(x + 3, y + 1, 2, 1, s); r(x + 5, y + 2, 1, 1, s); } };
-      for (let x = x0 + 4, i = 0; x < x1; x += 17, i++) cloud(x, y0 + 8 + ((i * 11) % 24), '#a8d0e0');
+      for (let k = 0; k < n; k++) for (let x = x0 + 4 + k * 9, i = 0; x < x1; x += 17, i++) cloud(x, y0 + 8 + ((i * 11) % 24) + k * 32, '#a8d0e0');
       for (let i = 0; i < (x1 - x0) / 38; i++) { const x = x0 + 20 + i * 38, y = y0 + 12 + (i % 2) * 7; if (x + 8 < x1) { r(x, y, 4, 1, '#ffffff'); r(x + 4, y - 1, 2, 1, '#ffffff'); r(x + 1, y + 1, 2, 1, '#5a6a80'); r(x - 2, y, 2, 1, '#e2634a'); r(x + 1, y - 2, 1, 2, '#ffffff'); } }      // 一只白鹤
     },
     w_lotus: (r, x0, x1, y0, y1) => {
@@ -562,14 +562,14 @@
       }
       for (let i = 0; i < 1 + (x1 - x0) / 140; i++) { const x = x0 + 62 + i * 84, y = y1 - 17; if (x + 9 > x1) break; r(x, y, 3, 2, '#ffffff'); r(x + 3, y, 3, 1, '#e8b040'); r(x, y + 2, 1, 5, '#ffffff'); r(x - 5, y + 6, 7, 4, '#ffffff'); r(x - 7, y + 7, 3, 2, '#dfe8ec'); r(x - 2, y + 10, 1, 7, '#8a7a5a'); r(x, y + 10, 1, 7, '#8a7a5a'); r(x + 1, y, 1, 1, '#3a2434'); }      // 鹭
     },
-    w_gold: (r, x0, x1, y0, y1) => {
+    w_gold: (r, x0, x1, y0, y1, n) => {
       r(x0, y0, x1 - x0, y1 - y0 + 1, '#a83a34');
       for (let x = x0, i = 0; x < x1; x += 8, i++) for (let y = y0, k = 0; y < y1; y += 8, k++) {
         const on = (i + k) % 2, cx = x + 4, cy = y + 4;
         if (cx + 2 >= x1 || cy + 2 > y1) continue;
         if (on) { r(cx - 1, cy, 3, 1, '#f0c860'); r(cx, cy - 1, 1, 3, '#f0c860'); r(cx, cy, 1, 1, '#fff3c0'); } else r(cx, cy, 1, 1, '#c8604a');
       }
-      for (let i = 0; i < (x1 - x0) * 0.9; i++) r(x0 + Math.floor(hash(i, 23) * (x1 - x0 - 1)), y0 + Math.floor(hash(23, i) * (y1 - y0)), hash(i, 7) > 0.8 ? 2 : 1, 1, hash(i, 9) > 0.5 ? '#ffd87a' : '#d89a48');
+      for (let i = 0; i < (x1 - x0) * 0.9 * n; i++) r(x0 + Math.floor(hash(i, 23) * (x1 - x0 - 1)), y0 + Math.floor(hash(23, i) * (y1 - y0)), hash(i, 7) > 0.8 ? 2 : 1, 1, hash(i, 9) > 0.5 ? '#ffd87a' : '#d89a48');
       r(x0, y1 - 3, x1 - x0, 1, '#f0c860'); r(x0, y1 - 1, x1 - x0, 1, '#f0c860');
     },
   };
@@ -660,7 +660,7 @@
   A.sprite = (o, env) => {
     const a = ART[o.id], c = A.draw(o.id, a[3] ? a[3](o, env.time) : 0, o.put && o.put.r, env.state);
     const x = o.x * TILE + Math.round((o.w * TILE - c.width) / 2), bottom = (o.y + o.h) * TILE;
-    if (o.on === 'wall') return { c, x, y: HANG - (c.height >> 1), sort: -49 };
+    if (o.on === 'wall') return { c, x, y: HANG - (o.y ? 0 : G.Home.ROW) - (c.height >> 1), sort: -49 };
     if (o.on === 'rug') return { c, x, y: o.y * TILE + Math.round((o.h * TILE - c.height) / 2), sort: -44 };
     return { c, x, y: bottom - c.height + 1, sort: bottom - 1 };
   };
@@ -692,30 +692,34 @@
   /** 墙纸、地板的一小块。id 是 'paper'、'board' 时，给原来那种。 */
   A.swatch = (id) => memo('swatch:' + id, () => {
     const f = G.FURNITURE[id], b = Px.brush(46, 32), on = f ? f.on : id, r = (x, y, w, h, c) => b.r(x, on === 'paper' ? y : y - 32, w, h, c);
-    if (on === 'paper') { if (f) A.PAPERS[id](r, 0, 46, 0, 31); else G.Room.LIME(r, 0, 46, 0, 31); } else if (f) A.BOARDS[id](r, 0, 46, 4); else G.Room.PINE(r, 0, 46, 4);
+    if (on === 'paper') { if (f) A.PAPERS[id](r, 0, 46, 0, 31, 1); else G.Room.LIME(r, 0, 46, 0, 31, 1); } else if (f) A.BOARDS[id](r, 0, 46, 4); else G.Room.PINE(r, 0, 46, 4);
     return out(b);
   });
-  const urls = {};
+  const urls = new WeakMap();
+  /** 原来就有的那件摆设，这会儿的样子。 */
+  const fixture = (id, s) => G.Room.sprite(G.FIXTURES[id], { state: s, time: 0, who: '' }).c;
   /** 家具册里那张画：一段图的网址，和它的宽高。 */
   A.pic = (id, s) => {
-    const c = ART[id] ? A.draw(id, 0, 0, s) : A.swatch(id), k = `${id}:${MORE[id] ? MORE[id](s) : ''}`;
-    return { url: urls[k] || (urls[k] = c.toDataURL()), w: c.width, h: c.height };
+    const c = ART[id] ? A.draw(id, 0, 0, s) : G.FIXTURES[id] ? fixture(id, s) : A.swatch(id);
+    if (!urls.has(c)) urls.set(c, c.toDataURL());
+    return { url: urls.get(c), w: c.width, h: c.height };
   };
   /** 图标：整件缩到 14 × 14 以内，边上不要半透明的，外头再描一圈边。 */
   function small(b, id) {
-    const w0 = ART[id] ? ART[id][0] : 46, h0 = ART[id] ? ART[id][1] : 32;
-    if (!ART[id]) { const [x, y] = id === 'w_lotus' ? [15, 18] : [6, 6]; b.g.drawImage(A.swatch(id), x, y, 14, 14, 0, 0, 14, 14); return; }
-    const q = Px.brush(w0, h0), k = Math.min(1, 14 / w0, 14 / h0), w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
-    ART[id][2](q, 0, MORE[id] ? MORE[id](null) : '');
+    let c = null, m = 0;
+    if (ART[id]) { const q = Px.brush(ART[id][0], ART[id][1]); ART[id][2](q, 0, MORE[id] ? MORE[id](null) : ''); c = q.c; }
+    else if (G.FIXTURES[id]) { c = fixture(id, G.state || G.newState()); m = 1; }      // 这张已经描过边了，去掉那一圈
+    else { const [x, y] = id === 'w_lotus' ? [15, 18] : [6, 6]; b.g.drawImage(A.swatch(id), x, y, 14, 14, 0, 0, 14, 14); return; }
+    const w0 = c.width - 2 * m, h0 = c.height - 2 * m, k = Math.min(1, 14 / w0, 14 / h0), w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
     b.g.imageSmoothingEnabled = true; b.g.imageSmoothingQuality = 'high';
-    b.g.drawImage(q.c, (14 - w) >> 1, 14 - h, w, h);
+    b.g.drawImage(c, m, m, w0, h0, (14 - w) >> 1, 14 - h, w, h);
     const d = b.g.getImageData(0, 0, 14, 14);
     for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 90 ? 255 : 0;
     b.g.putImageData(d, 0, 0);
   }
-  for (const id of Object.keys(G.FURNITURE)) {
+  for (const id of Object.keys(G.FURNITURE).concat(Object.keys(G.FIXTURES))) {
     G.Icons.define('fu_' + id, (b) => small(b, id));
-    if (!G.FURNITURE[id].price && !G.Icons.has(id)) G.Icons.define(id, (b) => small(b, id));      // 送的那十件，别的包直接拿名字当图标用
+    if (G.FURNITURE[id] && !G.FURNITURE[id].price && !G.Icons.has(id)) G.Icons.define(id, (b) => small(b, id));      // 送的那十件，别的包直接拿名字当图标用
   }
   /** 图鉴页用。 */
   A.gallery = () => Object.keys(G.FURNITURE).map((id) => [G.FURNITURE[id].name, ART[id] ? A.draw(id, ART[id][3] ? 1 : 0) : A.swatch(id)]);

@@ -1,6 +1,6 @@
 'use strict';
 // 触屏：布置小屋——大按钮带进去，点一件、点个地方就买下放好；按住放好的拖着挪，点一下收起来、退掉；从家具册里拖出来、拖回去。
-// 还有屋里的动静：坐摇椅、书架翻旧事、来串门的人头顶说话。
+// 原来就有的摆设一样能挪能收；屋子大了，两指捏开凑近看、按着空地拖着看。还有屋里的动静：坐摇椅、书架翻旧事、来串门的人头顶说话。
 module.exports = ({ assert, forward, says, onScreen }) => {
   const calm = (p, more) => p.evaluate((o) => {
     const s = G.state;
@@ -24,14 +24,10 @@ module.exports = ({ assert, forward, says, onScreen }) => {
     await p.waitForTimeout(400);
   };
 
-  async function decorate({ p, touch }) {
-    await calm(p);
-    await says(p, '布置小屋');
-    await p.waitForSelector('.deco');
-    assert.deepEqual(await p.evaluate(() => [G.Sim.paused, G.HomeUI.on(), G.state.flags.decor]), [true, true, true]);
-    // 整间屋都看得见，没被家具册和上头那条压住；能按的都够大
+  /** 整间屋都看得见，没被家具册和上头那条压住；能按的都够大。 */
+  async function whole(p) {
     const seen = await p.evaluate(() => {
-      const b = G.Room.box(G.Home.map.w, G.Home.map.h), v = G.Render.view().scale, c = G.Render.cam, at = (q) => document.querySelector(q).getBoundingClientRect();
+      const b = G.Room.box(G.Home.map), v = G.Render.view().scale, c = G.Render.cam, at = (q) => document.querySelector(q).getBoundingClientRect();
       const small = [...document.querySelectorAll('.deco button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.width < 39.5 || r.height < 39.5); }).map((e) => e.textContent);
       const book = at('.deco-book'), tall = book.height > book.width;      // 手机横着拿，家具册竖在右边
       const room = { left: (b.x - c.x) * v, top: (b.y - c.y) * v, right: (b.x + b.w - c.x) * v, bottom: (b.y + b.h - c.y) * v };
@@ -40,6 +36,14 @@ module.exports = ({ assert, forward, says, onScreen }) => {
     });
     for (const k of ['left', 'top', 'right', 'foot']) assert.ok(seen[k] >= 0, `屋子的 ${k} 边露不全：${JSON.stringify(seen)}`);
     assert.deepEqual([seen.small, seen.over], [[], []], '按钮要够大，屋子不能给压住');
+  }
+
+  async function decorate({ p, touch }) {
+    await calm(p);
+    await says(p, '布置小屋');
+    await p.waitForSelector('.deco');
+    assert.deepEqual(await p.evaluate(() => [G.Sim.paused, G.HomeUI.on(), G.state.flags.decor]), [true, true, true]);
+    await whole(p);
 
     // 点一件，点个地方：买下，放好
     await p.tap('.deco-tabs [data-id=home]');
@@ -53,14 +57,14 @@ module.exports = ({ assert, forward, says, onScreen }) => {
 
     // 按住拖着走：放得下就挪过去；拖到床上，回原处，说一声
     await p.waitForTimeout(400);
-    await slide(p, touch, await cell(p, 5, 6), await cell(p, 2, 6));
-    assert.deepEqual((await home(p)).put, [{ id: 'stool', x: 2, y: 6 }]);
-    await slide(p, touch, await cell(p, 2, 6), await cell(p, 1, 2), async () => assert.equal(await p.locator('.deco-bar.bad').count(), 1, '拖到床上该标红'));
-    assert.deepEqual((await home(p)).put, [{ id: 'stool', x: 2, y: 6 }]);
+    await slide(p, touch, await cell(p, 5, 6), await cell(p, 3, 6));
+    assert.deepEqual((await home(p)).put, [{ id: 'stool', x: 3, y: 6 }]);
+    await slide(p, touch, await cell(p, 3, 6), await cell(p, 1, 2), async () => assert.equal(await p.locator('.deco-bar.bad').count(), 1, '拖到床上该标红'));
+    assert.deepEqual((await home(p)).put, [{ id: 'stool', x: 3, y: 6 }]);
     assert.match(await p.textContent('.toasts'), /有东西/);
 
     // 点一下放好的：能收起来；手里就有一件，再摆不花钱
-    at = await cell(p, 2, 6);
+    at = await cell(p, 3, 6);
     await p.touchscreen.tap(at.x, at.y);
     await p.tap('.deco-bar [data-a=take]');
     h = await home(p);
@@ -121,6 +125,104 @@ module.exports = ({ assert, forward, says, onScreen }) => {
   }
   decorate.indoors = true;
 
+  async function rearrange({ p, touch, fingers }) {
+    await calm(p, { cottage: 5, restaurant: 6 });
+    const fix = () => p.evaluate(() => G.state.home.fix), look = () => p.evaluate(() => Object.assign({ cx: G.Render.cam.x, cy: G.Render.cam.y }, G.Render.near()));
+    /** 墙上第 x 格的正中在屏幕上哪里；up 是上排。 */
+    const wall = (x, up) => onScreen(p, (x + 0.5) * 16, up ? -35 : -3);
+    await p.evaluate(() => { G.state.flags.decor = true; });
+    await p.waitForFunction(() => !document.querySelector('.deco-in').hidden);
+    await p.tap('.deco-in');
+    await whole(p);
+
+    // 床：按住拖到屋子当中，松手就在那儿了
+    await slide(p, touch, await cell(p, 1, 2, 2, 2), await cell(p, 12, 6, 2, 2));
+    assert.deepEqual(await fix(), { bed: [12, 6] });
+    assert.deepEqual(await p.evaluate(() => { const b = G.Home.map.objects.find((o) => o.act === 'bed'); return [b.x, b.y]; }), [12, 6]);
+
+    // 大鱼匾：点一下收起来，再从「手里的」拿出来，挂到上排
+    let at = await wall(1.5);
+    await p.touchscreen.tap(at.x, at.y);
+    assert.match(await p.textContent('.deco-bar'), /大鱼匾.*收起来/s);
+    await p.tap('.deco-bar [data-a=take]');
+    assert.equal((await fix()).trophy, 0);
+    await p.tap('.deco-tabs [data-id=mine]');
+    await p.tap('.deco-cell[data-id=trophy]');
+    assert.match(await p.textContent('.deco-bar'), /大鱼匾.*放这儿/s);
+    at = await wall(9.5, true);
+    await p.touchscreen.tap(at.x, at.y);
+    assert.deepEqual((await fix()).trophy, [9, 0]);
+
+    // 小桌只能挪：点着没有「收起来」，拖回册子上会说为什么，还在原处
+    at = await cell(p, 6, 5, 2, 1);
+    await p.touchscreen.tap(at.x, at.y);
+    assert.match(await p.textContent('.deco-bar'), /小桌/);
+    assert.equal(await p.locator('.deco-bar [data-a=take]').count(), 0);
+    await p.waitForTimeout(400);
+    await slide(p, touch, at, await mid(p, '.deco-list'));
+    assert.match(await p.textContent('.toasts'), /没处搁/);
+    assert.equal((await fix()).table, undefined);
+
+    // 两指捏开：凑近了，什么都没挪；按着空地能拖着看
+    const before = await fix(), c = await cell(p, 9, 8), v0 = await look();
+    const two = (d) => [[0, c.x - d, c.y], [1, c.x + d, c.y]];
+    await fingers('touchStart', two(24).slice(0, 1));
+    await fingers('touchStart', two(24));
+    for (let d = 32; d <= 72; d += 8) { await fingers('touchMove', two(d)); await p.waitForTimeout(16); }
+    await fingers('touchEnd', []);
+    const v1 = await look();
+    assert.ok(v0.k === 1 && v1.k > 1.8, `该凑近了：${v0.k} → ${v1.k}`);
+    await p.waitForTimeout(400);
+    const spot = await cell(p, 9, 8);
+    assert.ok(Math.hypot(spot.x - c.x, spot.y - c.y) < 40, '手指底下还是那一块');
+    await slide(p, touch, spot, { x: spot.x - 60, y: spot.y + 40 });
+    const v2 = await look();
+    assert.ok(v2.cx > v1.cx + 8 && v2.cy < v1.cy - 5, '拖着看到了别处');
+    assert.deepEqual(await fix(), before);
+    // 拿着东西停在边上，镜头自己往那边走
+    const plant = await p.evaluate(() => { const o = G.Home.map.objects.find((q) => q.act === 'plant'), v = G.Render.near(); v.x = (o.x + 2) * 16; v.y = o.y * 16; return [o.x, o.y]; });
+    await p.waitForTimeout(100);
+    const edge = await p.evaluate(() => { const r = document.querySelector('.deco-book').getBoundingClientRect(), s = document.querySelector('.deco-card.sets').getBoundingClientRect(); return r.height > r.width ? r.left : s.width ? s.left : innerWidth; });
+    const from = await cell(p, plant[0], plant[1]), v3 = await look();
+    await slide(p, touch, from, { x: edge - 24, y: from.y }, () => p.waitForTimeout(700));
+    assert.ok((await look()).cx > v3.cx + 20, '镜头该跟过去');
+    assert.ok((await fix()).plant[0] > plant[0] + 3, '挪到了右边');
+
+    // 做好了再进来，又是整间屋；第二天在床边醒来，灯和匾都在新地方
+    await p.tap('.deco-done');
+    await p.waitForFunction(() => !document.querySelector('.deco-in').hidden);
+    await p.tap('.deco-in');
+    assert.equal((await look()).k, 1);
+    await p.tap('.deco-done');
+    const woke = await p.evaluate(() => { const s = G.deserialize(G.serialize(G.state)); G.Home.wake(); const me = G.Actor.tileOf(G.player); return { me, fix: s.home.fix }; });
+    assert.ok(Math.abs(woke.me.x - 12.5) <= 1.5 && Math.abs(woke.me.y - 6.5) <= 1.5, JSON.stringify(woke.me));
+    assert.deepEqual([woke.fix.bed, woke.fix.trophy], [[12, 6], [9, 0]]);
+  }
+  rearrange.indoors = true;
+
+  /** 屋子比画面大：走到墙边看得到墙头，拖着画面能看别处，动作键上写着回到身边。 */
+  async function roomy({ p, touch }) {
+    await calm(p, { cottage: 5 });
+    const frame = () => p.evaluate(() => { const c = G.Render.cam, v = G.Render.view(), b = G.Room.box(G.Home.map); return { up: (b.y - c.y) * v.scale, right: (b.x + b.w - c.x) * v.scale - innerWidth, x: c.x }; });
+    await p.evaluate(() => { G.Actor.place(G.player, 9, 2); });
+    await p.waitForTimeout(300);
+    assert.ok((await frame()).up >= 0, '站在后墙跟前，看得到墙头');
+    await p.evaluate(() => { G.Actor.place(G.player, 3, 9); });
+    await p.waitForTimeout(300);
+    const a = await frame();
+    if (a.right < 90) return;                                     // 屏幕够宽，一眼看得到右墙
+    const y = await p.evaluate(() => innerHeight * 0.5), x = await p.evaluate(() => innerWidth * 0.85);
+    await slide(p, touch, { x, y }, { x: x - 150, y });
+    const b = await frame();
+    assert.ok(b.x > a.x + 20, '拖着看到了右边');
+    if (await p.evaluate(() => G.Render.away() > 5)) {
+      await p.waitForFunction(() => document.querySelector('.act-key span').textContent === '回到身边');
+      await p.tap('.act-key');
+    } else await p.evaluate(() => G.Render.back());
+    await p.waitForFunction((x0) => Math.abs(G.Render.cam.x - x0) < 2, a.x);
+  }
+  roomy.indoors = true;
+
   async function living({ p }) {
     await calm(p, { cottage: 2 });
     await p.evaluate(() => {
@@ -172,5 +274,5 @@ module.exports = ({ assert, forward, says, onScreen }) => {
   }
   living.indoors = true;
 
-  return { '布置小屋': decorate, '屋里的动静': living };
+  return { '布置小屋': decorate, '挪原来的摆设': rearrange, '大屋子里拖着看': roomy, '屋里的动静': living };
 };

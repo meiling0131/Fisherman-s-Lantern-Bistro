@@ -32,11 +32,12 @@
   let off = 0;                      // 镜头现在离主角平时的样子差多远（逻辑像素）
   const glide = { x: 0, y: 0 };     // 上楼下楼那一下，镜头慢慢挪过去：还差多远
   let eye = { x: 0, y: 0 };         // 上一帧镜头对着哪儿
-  let frame = null;                 // 布置小屋：整间屋放进这四道边里头 { t, r, b, l }（CSS 像素）；null 是平常那样跟着人走
+  let frame = null;                 // 布置小屋：整间屋放进这四道边里头 { t, r, b, l }（CSS 像素），凑近 k 倍、正中对着屋里的 (x, y)；null 是平常那样跟着人走
   let tilt = 0;                     // 站在小馆门前时镜头往上抬多少，好看见整栋楼
   const TILT = 46;
   const NORTH = 48;                 // 地图上沿外头还能再往上看多少（逻辑像素）
   const ZOOM = [0.5, 1.6];
+  const TOP_BAR = 76, FOOT = 96;    // 在屋里：上头顶栏、下头大按钮占的高度（CSS 像素）
 
   R.cam = cam;
   R.view = () => ({ w: viewW, h: viewH, scale: cssScale });
@@ -52,10 +53,14 @@
     // 屏幕特别大、或者缩得太小时，别让画面比地图还宽
     const mapW = (G.map ? G.map.w : G.MAP_W) * TILE, mapH = (G.map ? G.map.h : G.MAP_H) * TILE;
     unit = Math.max(1, Math.round(baseK * R.zoom() * reach()), Math.ceil((box.width * dpr) / mapW), Math.ceil((box.height * dpr) / mapH));
-    if (frame && G.Home.inside) { const b = G.Room.box(G.Home.map.w, G.Home.map.h); unit = Math.max(1, Math.floor(Math.min((box.width - frame.l - frame.r) / b.w, (box.height - frame.t - frame.b) / b.h) * dpr)); }
+    if (frame && G.Home.inside) {
+      const b = G.Room.box(G.Home.map), whole = Math.max(1, Math.floor(Math.min((box.width - frame.l - frame.r) / b.w, (box.height - frame.t - frame.b) / b.h) * dpr));
+      frame.k = G.clamp(frame.k, 1, Math.max(1, baseK / whole));       // 最近凑到平常那么大
+      unit = Math.round(whole * frame.k);
+    }
     cssScale = unit / dpr;
-    viewW = Math.min(mapW, Math.ceil(box.width / cssScale));
-    viewH = Math.min(mapH, Math.ceil(box.height / cssScale));
+    viewW = Math.ceil(box.width / cssScale); viewH = Math.ceil(box.height / cssScale);
+    if (!frame) { viewW = Math.min(mapW, viewW); viewH = Math.min(mapH, viewH); }
     const flat = box.width > box.height && box.height <= 520, big = box.width >= 700 && box.height >= 700;
     inset.top = Math.round((flat ? 46 : big ? 52 : 84) / cssScale);
     inset.bottom = Math.round((flat ? 56 : big ? 100 : 96) / cssScale);
@@ -78,12 +83,33 @@
     return { x: cam.x + (clientX - rect.left) / cssScale, y: cam.y + (clientY - rect.top) / cssScale };
   };
 
-  /** 布置小屋的时候整间屋一起看，pad 是四边让出来多少；不给就回到跟着人走。 */
-  R.frame = (pad) => { frame = pad || null; R.resize(); };
+  /** 布置小屋的时候整间屋一起看，pad 是四边让出来多少（凑近了的照旧凑着）；不给就回到跟着人走。 */
+  R.frame = (pad) => { frame = pad ? Object.assign(frame || { k: 1, x: 0, y: 0 }, pad) : null; R.resize(); };
+  /** 布置的时候凑近看：放大到 k 倍（1 是整间屋），屏幕上 (cx, cy) 底下的那一点不动。返回现在 { k, x, y }。 */
+  R.near = (k, cx, cy) => {
+    if (k == null) return frame;
+    const at = R.toWorld(cx, cy);
+    frame.k = k; R.resize(); aim();
+    const now = R.toWorld(cx, cy);
+    frame.x += at.x - now.x; frame.y += at.y - now.y;
+    aim();
+    return frame;
+  };
+  /** 布置的时候镜头在哪：对着 frame 的 (x, y)，不出屋子；整间都看得见就摆在让出来的那块正中。 */
+  function aim() {
+    const b = G.Room.box(G.Home.map), k = 1 / cssScale;
+    const mid = (at, lo, size, room) => (size <= room ? lo + size / 2 : G.clamp(at, lo + room / 2 - 6, lo + size - room / 2 + 6));
+    const w = viewW - (frame.l + frame.r) * k, h = viewH - (frame.t + frame.b) * k;
+    frame.x = mid(frame.x, b.x, b.w, w); frame.y = mid(frame.y, b.y, b.h, h);
+    cam.x = Math.round(frame.x - w / 2 - frame.l * k); cam.y = Math.round(frame.y - h / 2 - frame.t * k);
+  }
 
   // ---------- 镜头 ----------
   /** 拖着画面看别处：手指挪了 (dx, dy)（CSS 像素）。 */
-  R.look = (dx, dy) => { pan.x -= dx / cssScale; pan.y -= dy / cssScale; held = true; homing = false; };
+  R.look = (dx, dy) => {
+    if (frame) { frame.x -= dx / cssScale; frame.y -= dy / cssScale; return; }
+    pan.x -= dx / cssScale; pan.y -= dy / cssScale; held = true; homing = false;
+  };
   /** 手指松开了：站着不动就停在那儿看，一走动镜头就回来。 */
   R.letGo = () => { held = false; };
   /** 回到主角身边。 */
@@ -103,14 +129,26 @@
   };
   /** 二楼画得高一截：人在楼上时，画面里比地图上高多少。 */
   const lift = (a) => (a.floor === 2 ? G.Inn.LIFT : 0);
-  /** 这一帧镜头在哪：人站在没被顶栏和按钮挡住的那块的正中。 */
+  /** 镜头看得到哪儿为止（世界像素）：[左, 上, 右, 下]。镇子最上面几行就是远景，不用再往上看；屋里连顶栏、按钮挡住的那截一起算。 */
+  function edges() {
+    if (!G.Home.inside) return [0, G.Town.at ? 0 : -Math.min(NORTH, inset.top), G.map.w * TILE, G.map.h * TILE];
+    const b = G.Room.box(G.Home.map);
+    return [b.x - 4, b.y - Math.round(TOP_BAR / cssScale), b.x + b.w + 4, b.y + b.h + Math.round(FOOT / cssScale)];
+  }
+  /** 这一帧镜头在哪：人站在没被顶栏和按钮挡住的那块的正中。屋里不一样：比画面小就整间摆在正中，装不下就按人走到了几成来挪，走到墙边正好看到墙头。 */
   function follow(dt) {
     const me = G.player;
     tilt += (G.Lodge.facing() * TILT - tilt) * (1 - Math.exp(-dt * 4));
-    const p = { x: me.x + glide.x, y: me.y - lift(me) + glide.y - Math.round(tilt), moving: me.moving }, mw = G.map.w * TILE, mh = G.map.h * TILE;
+    const p = { x: me.x + glide.x, y: me.y - lift(me) + glide.y - Math.round(tilt), moving: me.moving }, [x0, y0, x1, y1] = edges();
     const mid = inset.top + Math.round((viewH - inset.top - inset.bottom) / 2);
-    const atX = (x) => G.clamp(Math.round(x) - (viewW >> 1), 0, Math.max(0, mw - viewW));
-    const atY = (y) => G.clamp(Math.round(y) - mid, G.Town.at ? 0 : -Math.min(NORTH, inset.top), Math.max(0, mh - viewH));      // 镇子最上面几行就是远景，不用再往上看
+    if (G.Home.inside) {
+      const { w, h } = G.Home.map;
+      p.x = x0 + viewW / 2 + (x1 - x0 - viewW) * (me.x / TILE - 1) / (w - 2);
+      p.y = y0 + mid + (y1 - y0 - viewH) * (me.y / TILE - 2) / (h - 3);
+    }
+    const keep = (v, lo, hi) => (hi < lo ? Math.round((lo + hi) / 2) : G.clamp(v, lo, hi));
+    const atX = (x) => keep(Math.round(x) - (viewW >> 1), x0, x1 - viewW);
+    const atY = (y) => keep(Math.round(y) - mid, y0, y1 - viewH);
     eye = { x: p.x, y: p.y };
     if (glide.x || glide.y) { const k = Math.exp(-dt * 10); glide.x = Math.abs(glide.x) < 0.5 ? 0 : glide.x * k; glide.y = Math.abs(glide.y) < 0.5 ? 0 : glide.y * k; }
     if (homing || (!held && p.moving)) {
@@ -164,8 +202,8 @@
     G.Lodge.reset();
     R.resize();
   }
-  /** 画面正中偏上（世界里的坐标）：到了一个地方，冒大字用。 */
-  const middle = () => { follow(0); return { x: cam.x + viewW / 2, y: cam.y + inset.top + (viewH - inset.top - inset.bottom) * 0.4 }; };
+  /** 画面正中、从上往下 k 成的地方（世界里的坐标）：到了一个地方，冒大字用。 */
+  const middle = (k) => { follow(0); return { x: cam.x + viewW / 2, y: cam.y + inset.top + (viewH - inset.top - inset.bottom) * k }; };
 
   // ---------- 效果 ----------
   /** 飘字。opts: { color, icon, dur, big, size 字号（逻辑像素） } */
@@ -220,7 +258,7 @@
     bus.on('town:arrive', ({ id }) => {
       arrive(); veil = 1;
       if (!grounds[id]) R.rebuild();
-      const t = G.TOWNS[id], at = middle();
+      const t = G.TOWNS[id], at = middle(0.4);
       R.float(at.x, at.y, t.name, { size: 16, color: GOLD, dur: 3.4 });
       R.float(at.x, at.y + 15, t.desc, { size: 7, color: '#fff6c8', dur: 3.4 });
     });
@@ -234,13 +272,14 @@
     bus.on('town:buy', (e) => { const p = G.player, b = G.UI.basket(); catches.push({ sp: e.item, x: p.x, y: p.y - 14, t: 0, tx: (b.x + 16) / cssScale, ty: (b.y + 16) / cssScale }); });
     bus.on('town:soak', (e) => { R.float(e.x, e.y - 30, '浑身暖洋洋，今天走路快两成', { color: '#d8f0ff', big: true, dur: 2.8 }); burst(e.x, e.y - 12, 14, ['#ffffff', '#dff6f2'], 30, -20, 1.4); });
     // 进屋、出屋、醒来：换了地方，先前的字和水花都收掉
-    for (const evt of ['home:enter', 'home:leave', 'home:wake']) bus.on(evt, () => { sweep(); veil = 1; });
+    for (const evt of ['home:enter', 'home:leave', 'home:wake']) bus.on(evt, () => { sweep(); veil = 1; pan.x = pan.y = glide.x = glide.y = tilt = 0; homing = false; });
     bus.on('home:wake', (e) => {
       const s = G.state, Y = G.Year, term = Y.term(s), fest = Y.fest(s);
       const say = !term ? '' : s.tale.home ? (fest ? `${fest.name}：${fest.desc}` : '') : G.Story.MORNINGS[Y.of(s) - 1];
-      R.float(72, 102, `第 ${e.day} 天${term ? ' · ' + term : ''}`, { size: 15, color: GOLD, dur: 3.6 });
-      if (say) R.float(72, 118, say, { size: 8, color: '#fff6c8', dur: 3.6 });
-      if (e.rested) R.float(72, say ? 130 : 118, '睡得足，' + G.Decor.restText(G.state), { color: '#d8f0ff', dur: 3.6 });
+      const { x, y } = middle(0.76);
+      R.float(x, y, `第 ${e.day} 天${term ? ' · ' + term : ''}`, { size: 15, color: GOLD, dur: 3.6 });
+      if (say) R.float(x, y + 16, say, { size: 8, color: '#fff6c8', dur: 3.6 });
+      if (e.rested) R.float(x, y + (say ? 28 : 16), '睡得足，' + G.Decor.restText(G.state), { color: '#d8f0ff', dur: 3.6 });
     });
     bus.on('splash', (e) => {
       rings.push({ x: e.x, y: e.y, t: 0, dur: 0.45, water: e.water });
@@ -1147,11 +1186,7 @@
   }
 
   // ---------- 小屋里面 ----------
-  const TOP_BAR = 76, FOOT = 96;    // 上头顶栏、下头大按钮占的高度（CSS 像素）
   const ZED = ['111', '001', '010', '100', '111'];
-  /** 一边够宽就摆在正中，不够就跟着人走。 */
-  const frameAt = (lo, size, view, at) => (size <= view + 10 ? lo - Math.round((view - size) / 2) : G.clamp(Math.round(at) - (view >> 1), lo - 4, lo + size + 4 - view));
-
   /** 站着的照常；坐着的跟着椅子走，躺着的横过来。 */
   function queueSeated(a, look, on) {
     if (!on) return queueActor(a, look);
@@ -1160,20 +1195,14 @@
   }
 
   function drawInside(dt) {
-    const s = G.state, p = G.player, Rm = G.Room, H = G.Home, box = Rm.box(H.map.w, H.map.h);
-    const top = Math.round(TOP_BAR / cssScale), free = viewH - top - Math.round(FOOT / cssScale);
-    cam.x = frameAt(box.x, box.w, viewW, p.x);
-    cam.y = box.h <= free + 14 ? box.y - Math.round((free - box.h) / 2) - top : frameAt(box.y, box.h, viewH, p.y);
-    if (frame) {                                              // 布置的时候：摆在让出来的那块正中
-      cam.x = Math.round(box.x + box.w / 2 - (frame.l + (viewW * cssScale - frame.l - frame.r) / 2) / cssScale);
-      cam.y = Math.round(box.y + box.h / 2 - (frame.t + (viewH * cssScale - frame.t - frame.b) / 2) / cssScale);
-    }
+    const s = G.state, p = G.player, Rm = G.Room, H = G.Home, box = Rm.box(H.map);
+    if (frame) aim(); else follow(dt);
 
     const abed = H.waking > 0 || H.asleep, who = !abed ? '' : H.asleep || H.waking > 0.8 ? 'asleep' : 'awake';
     const env = { state: s, time, who };
     const left = box.x - cam.x, roof = box.y - cam.y;
     const trying = (frame && R.trying) || {};                 // 正试着的墙纸、地板
-    wg.drawImage(Rm.shell(H.map.w, H.map.h, trying.paper != null ? trying.paper : s.home.wall, trying.board != null ? trying.board : s.home.floor), left, roof);
+    wg.drawImage(Rm.shell(H.map, trying.paper != null ? trying.paper : s.home.wall, trying.board != null ? trying.board : s.home.floor), left, roof);
     for (const o of H.map.objects) if (o.kind === 'furn') o.busy = !frame && (H.seat === o || !!(H.guest && H.guest.on === o));      // 有人坐着的摇椅、秋千一直晃
     const things = H.map.objects.filter((o) => o.kind !== 'guest' && !o.held).map((o) => Rm.sprite(o, env));
     paint(things.filter((q) => q.sort < 0));                  // 挂墙上的、铺地上的
@@ -1194,8 +1223,9 @@
     wg.fillStyle = '#241b2c';                                 // 墙外面一片黑，灯光也漏不出去
     wg.fillRect(0, 0, viewW, roof); wg.fillRect(0, roof + box.h, viewW, viewH);
     wg.fillRect(0, 0, left, viewH); wg.fillRect(left + box.w, 0, viewW, viewH);
+    const bed = H.map.objects.find((o) => o.kind === 'bed');
     if (who === 'asleep') for (let i = 0; i < 3; i++) {       // 呼噜
-      const k = (time * 0.45 + i / 3) % 1, x = Math.round(sx(38 + k * 9 + Math.sin(k * 7) * 2)), y = Math.round(sy(36 - k * 22));
+      const k = (time * 0.45 + i / 3) % 1, x = Math.round(sx(bed.x * TILE + 22 + k * 9 + Math.sin(k * 7) * 2)), y = Math.round(sy(bed.y * TILE + 4 - k * 22));
       wg.fillStyle = `rgba(255,248,232,${k < 0.15 ? k / 0.15 : 1 - k})`;
       ZED.forEach((row, j) => [...row].forEach((c, n) => { if (c === '1') wg.fillRect(x + n, y + j, 1, 1); }));
     }
