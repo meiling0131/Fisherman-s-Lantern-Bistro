@@ -782,7 +782,7 @@
     if (G.FURNITURE[id] && !G.FURNITURE[id].price && !G.Icons.has(id)) G.Icons.define(id, (b) => small(b, id));      // 送的那十件，别的包直接拿名字当图标用
   }
   /** 别的文件画的家具（自家地里种出来的那几件，在 art/farm.js）从这儿登记，写法同 ART；vary 同 MORE。晚到的，先前画过的小样不要了。 */
-  A.add = (more, vary) => { G.join(ART, more); G.join(MORE, vary || {}); for (const id of Object.keys(more)) G.Icons.forget('fu_' + id); };
+  A.add = (more, vary) => { G.join(ART, more); G.join(MORE, vary || {}); for (const id of Object.keys(more)) { G.Icons.forget(id); G.Icons.forget('fu_' + id); } };
   /** 画家具用的几样小工具，别的文件里的家具也拿这些。 */
   A.kit = { plank, legs, jar, bloom, steam, folding, SEASON, LIT: { WOODL, HI, GOLD, RED, BAM, BAML, BAMD, ROSE, ROSEL, ROSED } };
   /** 图鉴页用。 */

@@ -50,16 +50,15 @@ test('地里的东西：尺寸跟摆的时候说好的一样', () => {
 test('种子包、旧东西、图标、家具：名单齐全，图标没有跟原来的重名', () => {
   for (const id of OWN) assert.deepEqual(size(F.packet(id)), [16, 16]);
   for (const id of words('plaque spool horse hoe wine')) assert.deepEqual([size(F.relic(id)), size(F.relic(id, true))], [[16, 16], [32, 32]]);
-  const icons = words('napa chive cuke tomato eggplant corn pumpkin potato smashed_cuke salt_bean roast_corn pumpkin_congee tomato_egg chive_shrimp napa_shrimp braised_eggplant tiger_chili sour_potato chive_box tomato_fish catfish_eggplant three_treasures chop_head big_harvest pumpkin_cup farm same nosow eggs');
+  const icons = words('napa chive cuke tomato eggplant corn pumpkin potato smashed_cuke salt_bean roast_corn pumpkin_congee tomato_egg chive_shrimp napa_shrimp braised_eggplant tiger_chili sour_potato chive_box tomato_fish catfish_eggplant three_treasures chop_head big_harvest pumpkin_cup farm same lack nosow eggs');
   assert.deepEqual(F.ICONS.slice().sort(), icons.sort());
   for (const id of icons) { assert.ok(!before.includes(id), `图标 ${id} 原来就有`); assert.deepEqual(size(G.Icons.get(id)), [16, 16]); }
   assert.deepEqual(Object.keys(F.FURN), words('radish_pillow melon_stool pumpkin_lamp napa_cushion taro_stool wood_horse'));
   for (const id of Object.keys(F.FURN)) assert.ok(F.furn(id, 0).width > 12);
 });
 
-test('三幅剧情画：每个时候都画得出来，横着竖着都行', () => {
+test('三幅剧情画跟着头一批来', () => {
   for (const name of ['field', 'bowl', 'fieldwine']) assert.ok(G.Scenery.names().includes(name), name);
-  assert.ok(G.FarmLoreArt.gallery().length >= 20);
   assert.ok(G.Scenery.STOPS.includes('field'), '中秋回家路上的那一站');
 });
 
@@ -84,5 +83,35 @@ test('后添的九样：长相晚一步到，没到的时候画成刚冒芽，�
   }
   assert.ok(F.crop('cane', 4, 0).height > 28, '甘蔗比人高');
   assert.notEqual(F.crop('peanut', 4, 0), wait);
+  for (const id of words('carrot_stand yam_stove peanut_bench')) assert.ok(G.DecorArt.draw(id, 0).width > 12, id);
   for (const id of words('carrot sweetpotato peanut')) { const [w, h] = size(F.giant(id)); assert.ok(w === 48 && h >= 40 && h <= 64, `大个头 ${id} 是 ${w}×${h}`); }
+});
+
+test('晚到的几件家具：画没到的时候，屋里那一块、家具册、图标都空着，不出错；到了自己补上', () => {
+  const D = G.DecorArt, late = words('king_plaque king_string king_stool coin_jar'), s = G.newState();
+  const thing = (id) => { const { w, h, on } = G.FURNITURE[id]; return { id, x: 2, y: 2, w, h, on, put: {} }; };
+  const blank = late.map((id) => {
+    assert.ok(!D.IDS().includes(id), `${id} 该是晚到的`);
+    D.sprite(thing(id), { state: s, time: 1 }); D.seat(thing(id), 1, {}); D.pic(id, s);
+    return G.Icons.get('fu_' + id);
+  });
+  for (const f of ['farmfair', 'farmknots']) require(resolve(root, `js/art/${f}.js`));
+  late.forEach((id, i) => {
+    assert.ok(D.draw(id, 0).width > 12, id);
+    assert.equal(D.pic(id, s).w, D.draw(id, 0).width, id);
+    assert.notEqual(G.Icons.get('fu_' + id), blank[i], `${id} 的图标该重画`);
+  });
+  for (const id of words('box pipe jar')) assert.deepEqual([size(F.relic(id)), size(F.relic(id, true))], [[16, 16], [32, 32]], id);
+  for (const name of words('knots knotjar knotworm')) assert.ok(G.Scenery.names().includes(name), name);
+  for (const age of [0, 1, 2, 3]) for (const look of ['', 'snow']) assert.ok(G.Objects.more.farm_zhou({ age }, { look, time: 1 }).width >= 48);
+});
+
+test('图鉴：一栏一栏都画得出来，六幅剧情画每个时候、横着竖着也都行', () => {
+  require(resolve(root, 'js/art/farmyard.js'));
+  for (const [name, title, list] of F.gallery()) {
+    const all = list();
+    assert.ok(all.length, title);
+    for (const [cap, c] of all) assert.ok(typeof cap === 'string' && c.width > 0 && c.height > 0, `${name} ${cap}`);
+  }
+  assert.ok(G.FarmLoreArt.gallery().length >= 40);
 });

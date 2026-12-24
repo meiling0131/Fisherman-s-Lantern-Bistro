@@ -12,7 +12,7 @@
   const MANY = 5;                              // 熟了这么多格，田上头冒个气泡
 
   // ---------- 土和作物：土一张底图，作物一行一张，哪格变了重画哪格 ----------
-  let soil = null, rows = [];                  // 只有地占到的那么宽，往东开一垄才换大的
+  let soil = null, rows = [];                  // 地占到多宽就多宽
   let dirt = [], crops = [], drawn = '';       // 每格上回画的什么样；上回是哪个季节、多宽
   let next = 0;                                // 几时再看一眼
   let ripe = 0, most = '';                     // 熟了几格，最多的是哪样
@@ -28,23 +28,23 @@
     g.clearRect(x, y, TILE, TILE);
     if (dirt[i] === '.') return;
     g.drawImage(A.soil((c.x + c.y * 3) % 4, dirt[i] === 'w'), x, y);
-    if (tilled(s, c.x + (odd ? 1 : -1), c.y)) g.drawImage(A.ditch(odd), x, y);      // 垄和垄之间一道浅沟
+    if (tilled(s, c.x + (odd ? 1 : -1), c.y)) g.drawImage(A.ditch(odd), x, y);      // 两垄之间一道沟
     const mask = DIRS.reduce((m, [dx, dy, bit]) => m + (tilled(s, c.x + dx, c.y + dy) ? 0 : bit), 0);
     if (mask) g.drawImage(A.edge(mask), x, y);
   }
-  /** 第 i 格长着什么：crops 里一小段是「草」或者「作物 长到哪步」。空着是 null。 */
+  /** 第 i 格长着什么：「草」或者「作物 长到哪步」，空着是 null。 */
   function picture(i, look) {
     const q = crops[i], h = G.hash2((i % COLS) * 7 + Math.floor(i / COLS), 13), [id, step] = (q || '').split(' ');
     return !q ? null : q === 'grass' ? A.weed(Math.floor(h * 4), look) : A.crop(id, +step, h > 0.5 ? 1 : 0);
   }
-  /** 重画第 i 格的作物；bare 只擦掉，晃着的那棵另外画。 */
+  /** 重画第 i 格；bare 只擦掉，晃着的另外画。 */
   function paintCrop(i, look, bare) {
     const c = rows[Math.floor(i / COLS)], g = c.getContext('2d'), x = (i % COLS) * TILE, img = bare ? null : picture(i, look);
     g.clearRect(x, 0, TILE, c.height);
     if (img) g.drawImage(img, x, c.height - img.height);
   }
   function fresh(s, env) {
-    const wide = F.reach(s) * BED, f = s.farm, rain = s.daily.weather === '小雨', key = env.look + wide + ':' + (G.LATE || []).length;      // 晚到的画又到了一份，重画一遍
+    const wide = F.reach(s) * BED, f = s.farm, rain = s.daily.weather === '小雨', key = env.look + wide + ':' + (G.LATE || []).length;      // 晚到的画到了，重画
     if (!soil || soil.width !== wide) { soil = Px.make(wide, H, true); rows = [...Array(ROWS)].map(() => Px.make(wide, TILE + HEAD, true)); drawn = ''; }
     if (drawn !== key) { drawn = key; dirt = []; crops = []; next = 0; stir = null; for (const c of rows) c.getContext('2d').clearRect(0, 0, wide, c.height); }
     const p = G.player, on = F.index(Math.floor(p.x / TILE), Math.floor(p.y / TILE));
@@ -58,7 +58,7 @@
         const b = f.bed[i], step = F.stage(s, i), wild = f.land[i] > 0;
         const d = wild || !F.free(s, i) ? '.' : rain || (b && b.wet > 0) ? 'w' : 'd', q = wild ? (F.wild(i) === 'grass' ? 'grass' : '') : step < 0 ? '' : b.id + ' ' + step;
         if (step === 4) { const k = F.grade(s, i); ripe++; n[b.id] = (n[b.id] || 0) + 1; if (k) choice.push([i, k]); }
-        if (dirt[i] !== d) { if ((dirt[i] || '.') === '.' || d === '.') for (const k of [i - COLS, i - 1, i + 1, i + COLS]) turned.push(k); dirt[i] = d; turned.push(i); }      // 翻开一格，挨着的田埂也要改
+        if (dirt[i] !== d) { if ((dirt[i] || '.') === '.' || d === '.') for (const k of [i - COLS, i - 1, i + 1, i + COLS]) turned.push(k); dirt[i] = d; turned.push(i); }      // 挨着的田埂也要改
         if (crops[i] !== q) { crops[i] = q; if (!stir || stir.i !== i) paintCrop(i, env.look); }
       }
       for (const i of new Set(turned)) if (dirt[i]) paintSoil(s, i);
@@ -72,7 +72,7 @@
     if (c) add(at.y * TILE + FEET + 0.1, c, at.x * TILE + (Math.floor(env.time * 14) % 2 ? 1 : -1), (at.y + 1) * TILE - c.height);
   }
 
-  const GLEAM = 5, SHINE = [null, ['#ffffff', '#e8f4ff'], ['#ffe27a', '#fff6c8']];      // 同时闪几下；好的闪白，顶好的闪金
+  const GLEAM = 5, SHINE = [null, ['#ffffff', '#e8f4ff'], ['#ffe27a', '#fff6c8']];      // 好的闪白，顶好的闪金
   const star = Px.memo(), gleam = (k, f) => star(k + ':' + f, () => { const b = Px.brush(7, 7), [c, w] = SHINE[k]; return b.r(3, 3 - f, 1, 1 + 2 * f, c).r(3 - f, 3, 1 + 2 * f, 1, c).p(3, 3, w).c; });
   /** 成色好的，一闪一闪。 */
   function glint(add, env) {
@@ -85,12 +85,12 @@
   }
 
   // ---------- 收上来的 ----------
-  let pops = [];                               // 刚收的那几棵往上一提就没了：{ c 画, x, y, from 几时起, dur }
+  let pops = [];                               // 刚收的那几棵往上一提：{ c 画, x, y, from 几时起, dur }
   function popping(add, env) {
     pops = pops.filter((q) => env.time - q.from < q.dur);
     for (const { c, x, y, from, dur } of pops) { const u = (env.time - from) / dur; add(y + 1, c, x, Math.round(y - c.height - 15 * Math.sin(u * 1.6)), 1 - u * u); }
   }
-  let pile = {};                               // 一下收了好几格：同一帧里一样的攒着，只冒一个字、只飞一个图标。东西 -> { n 几份, k 几格, x, y、成色都加起来, by }
+  let pile = {};                               // 同一帧里收的，一样只冒一个字、飞一个图标。东西 -> { n 几份, k 几格, x, y、成色都加起来, by }
   function tally() {
     for (const [key, { n, k, x, y, by, grade }] of Object.entries(pile)) {
       const item = key.split(' ')[0], at = [x / k, y / k], g = Math.round(grade / k);
@@ -123,7 +123,7 @@
     if (eggs > 0) LAID.slice(0, Math.ceil(eggs / 3)).forEach(([x, y]) => add((F.COOP.y + 2) * TILE + y, A.egg(), F.COOP.x * TILE + x, (F.COOP.y + 2) * TILE - 6 + y));
   }
 
-  // ---------- 蜜蜂：白天从蜂箱飞到开花的那几格，再飞回来 ----------
+  // ---------- 蜜蜂：白天在蜂箱和开花的那几格之间飞 ----------
   const HIVE = { x: (F.YARD.bees.x + 1) * TILE, y: F.YARD.bees.y * TILE + 4 };
   function bees(add, env) {
     const s = env.state, lv = F.lv(s, 'bees');
@@ -181,7 +181,7 @@
     glint(add, env);
     bees(add, env);
     const beds = F.beds(s), left = X + beds * BED, edge = X + F.reach(s) * BED;
-    if (edge > left) {                          // 下一垄拿矮篱笆围着：上下两道横的，左右两道竖的
+    if (edge > left) {                          // 下一垄拿矮篱笆围着
       for (const [y, sort] of [[Y + 3, Y - 1], [Y + H + 3, Y + H + 2]]) for (const k of [0, 1]) { const c = capped(A.fence('h', k), env); add(sort, c, left + k * TILE, y - c.height); }
       for (let r = 0; r < ROWS; r++) for (const x of [left, edge]) { const c = A.fence('v', r & 1); add(Y + r * TILE + FEET + 0.2, c, x - 3, Y + (r + 1) * TILE - c.height); }
     }
@@ -195,7 +195,7 @@
     add(foot, pole, at - 5, foot - pole.height);
     if (F.lit(s)) add(foot + 0.1, G.Extras.lamp(), at + 3 + Math.round(Math.sin(env.time * 1.6) * 0.8), foot - 34);
     if (kept) { const c = A.kept(kept, env.look); add(Y + TILE + 10, c, X + COLS * TILE + 6, Y + TILE + 10 - c.height); }
-    if (beds > 2) { const c = capped(A.scare(), env); add(Y + 4 * TILE - 4, c, edge + 2, Y + 4 * TILE - 4 - c.height); }      // 稻草人站在东头，地往外开，它也跟着挪
+    if (beds > 2) { const c = capped(A.scare(), env); add(Y + 4 * TILE - 4, c, edge + 2, Y + 4 * TILE - 4 - c.height); }      // 稻草人站在东头，跟着地往外挪
     coop(add, s, dt);
     haulers(add, env);
     sparrows(add, env);
@@ -266,12 +266,12 @@
       if (!seen(e)) return;
       const own = A.PULLED[e.id];
       if (pops.length < 40) pops.push({ c: A.pulled(e.id, e.i & 1), x: e.x - 8, y: e.y + 8, from: R.time, dur: own ? 0.75 : 0.32 });
-      if (e.by && e.by.guest) return;          // 客人自己摘走的，不进她的篮子
+      if (e.by && e.by.guest) return;          // 客人自己摘走的
       const key = `${e.item} ${e.by ? e.by.id : ''}`, q = pile[key] || (pile[key] = { n: 0, k: 0, x: 0, y: 0, grade: 0, by: e.by });
       q.n += e.n; q.k++; q.x += e.x; q.y += e.y; q.grade += e.grade;
       R.burst(e.x, e.y, 4, LEAFY, 30, 130, 0.4);
     });
-    let praised = -9;                          // 客人夸菜鲜，隔一会儿冒一句
+    let praised = -9;                          // 夸菜鲜，隔一会儿一句
     on('farm:savour', (e) => { if (R.time - praised < 2 && R.time >= praised) return; praised = R.time; R.float(e.x, e.y - 36, `${e.grade > 1 ? '这菜真鲜' : '菜挺鲜'} +${e.n}`, { icon: 'veg', color: '#d8f5b0', dur: 1.8 }); });
     on('farm:peek', (e) => R.float(e.x, e.y - 26, e.text, { color: '#fff3d6', dur: 2.6 }));
     on('farm:sow', (e) => { if (seen(e)) R.burst(e.x, e.y + 4, 3, DIRT, 18, 90, 0.3); });

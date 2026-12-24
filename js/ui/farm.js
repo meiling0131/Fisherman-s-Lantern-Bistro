@@ -25,12 +25,12 @@
     const p = G.player;
     return F.open(s) && !G.Town.at && !G.Home.inside && p.floor !== 2 && F.gap(p.x, p.y) < (here ? OUT : IN);
   }
-  /** 从左往右：照旧、当季会种的、先不种、过了季的（搭了暖棚就还能拿，只种得进棚底下）。 */
+  /** 从左往右：照旧、搭着种（会种三样以上才有）、当季会种的、先不种、过了季的（有暖棚才拿得动）。 */
   function seeds(s) {
     const mine = F.ORDER.filter((id) => s.farm.known[id]), ok = (id) => F.inSeason(s, id), lucky = F.lucky(s), roof = F.roofed(s) > 0;
     const one = (id, icon, name, small, cls) => `<button class="seed ${cls || ''}${s.farm.pick === id ? ' on' : ''}" data-id="${id}" aria-pressed="${s.farm.pick === id}">${ico(icon, 'l')}<b>${name}</b><small>${small}</small>${id && id === lucky ? '<u>宜</u>' : ''}</button>`;
     const crop = (id, small, cls) => one(id, F.CROPS[id].item, F.CROPS[id].name, small, cls);
-    return one('same', 'same', '照旧', '原来种啥') + mine.filter(ok).map((id) => crop(id, `${F.CROPS[id].grow} 小时`)).join('') + one('', 'nosow', '先不种', '空着')
+    return one('same', 'same', '照旧', '原来种啥') + (mine.filter(ok).length > 2 ? one('lack', 'lack', '搭着种', '缺啥种啥') : '') + mine.filter(ok).map((id) => crop(id, `${F.CROPS[id].grow} 小时`)).join('') + one('', 'nosow', '先不种', '空着')
       + mine.filter((id) => !ok(id)).map((id) => crop(id, roof ? '棚里种' : when(id) + '种', roof ? 'roof' : 'off')).join('');
   }
   function pick(id) {
@@ -64,7 +64,7 @@
   const pics = {};
   /** 画布换成图片地址，记着。 */
   const pic = (key, make) => pics[key] || (pics[key] = make().toDataURL());
-  /** 晚到的画还没来，先空着；来了再记。 */
+  /** 晚到的画来了再记。 */
   const late = (name, ...arg) => (A[name] ? A[name](...arg) : G.Px.make(16, 16));
   /** 从宽的里头截一段当插图。 */
   const cut = (c, w, h) => { const k = G.Px.make(w, h); k.getContext('2d').drawImage(c, 0, 0); return k; };
@@ -75,7 +75,7 @@
     shed: () => { const c = G.Px.make(32, 96), g = c.getContext('2d'); for (const k of ['back', 'front']) g.drawImage(A.shed(k, 0), 0, 96 - A.shed(k, 0).height); return c; },
   };
 
-  M.notes = []; M.tags = [];                    // 晚到的文件往种子那一页添的：顶上的告示 fn(s)，一样菜名字后头的标签 fn(s, id)
+  M.notes = []; M.tags = [];                    // 晚到的文件添的：顶上的告示 fn(s)，菜名后头的标签 fn(s, id)
   /** 种子那一页：一样一行，没得着的写在哪儿找。 */
   function seedPage(s) {
     const lucky = F.lucky(s), dishes = (id) => G.RECIPE_ORDER.filter((r) => G.RECIPES[r].needs[F.CROPS[id].item] && G.Cooking.learnt(s, r));
@@ -107,17 +107,19 @@
         <div class="acts">${next ? `<button class="act${why ? '' : ' go'}" data-a="build" data-id="${id}" ${why ? 'disabled' : ''}>${why || '添上'}</button>` : '<span class="maxed">到头了</span>'}</div></div>`;
     }).join('');
   }
-  /** 旧东西那一页：没挖着的只说在第几垄。 */
+  /** 旧东西放大看的样子。 */
+  const old = (id) => `<img src="${pic('relic:' + id + (A.RELIC[id] ? '' : '-'), () => A.relic(id, true))}" alt="" draggable="false">`;
+  /** 旧东西那一页：没挖着的只说在第几垄；没拿到绳子，后三样不提。 */
   function oldPage(s) {
     const bed = (id) => F.bed([...Array(F.N).keys()].find((i) => F.under(i) === id)) + 1;
-    return `<div class="relics">${Object.keys(F.RELICS).map((id) => (s.farm.found[id]
-      ? `<div class="relic"><img src="${pic('relic:' + id, () => A.relic(id, true))}" alt="" draggable="false"><div><b>${F.RELICS[id]}</b>${W.FOUND[id].map((q) => `<p>${U.phrases(q)}</p>`).join('')}</div></div>`
+    return `<div class="relics">${(s.farm.rope ? Object.keys(F.RELICS) : F.HERS).map((id) => (s.farm.found[id]
+      ? `<div class="relic">${old(id)}<div><b>${F.RELICS[id]}</b>${W.FOUND[id].map((q) => `<p>${U.phrases(q)}</p>`).join('')}</div></div>`
       : `<div class="relic none">${ico('ask', 'xl')}<div><b>还埋着一样</b><p>第${nth(bed(id))}垄底下</p></div></div>`)).join('')}</div>`;
   }
   const PAGES = { seed: ['种子', seedPage], work: ['添置', workPage], old: ['旧东西', oldPage] };
   P.define('farm', {
     title: '农事本',
-    sub: () => { const s = G.state, n = F.short(s); return `收过 ${s.farm.total} 格${n ? `，再收 ${n} 格开第${nth(F.beds(s) + 1)}垄` : ''}`; },
+    sub: () => { const s = G.state, n = F.short(s); return `收过 ${s.farm.total} 格${n ? `，再收 ${n} 格开第${nth(F.beds(s) + 1)}垄` : s.farm.rope ? '' : '。再往东，得问老周'}`; },
     render: (arg) => {
       const s = G.state, hot = Object.keys(F.WORKS).some((id) => !F.why(s, id));
       P.cur.tab = P.cur.tab || (arg && PAGES[arg.tab] ? arg.tab : 'seed');
@@ -136,8 +138,8 @@
   // 挖出一样旧东西：停下来看看
   P.define('relic', {
     title: '地里挖出来的', dialog: true,
-    render: ({ id, n }) => `<div class="dug"><img src="${pic('relic:' + id, () => A.relic(id, true))}" alt="" draggable="false">${W.FOUND[id].map((q) => `<p>${U.phrases(q)}</p>`).join('')}
-      <small>${n < 5 ? `地里还埋着 ${5 - n} 样` : '地里埋着的，都挖出来了'}</small></div><div class="btns"><button class="act go" data-a="ok">收好</button></div>`,
+    render: ({ id }) => `<div class="dug">${old(id)}${W.FOUND[id].map((q) => `<p>${U.phrases(q)}</p>`).join('')}
+      <small>${F.buried(G.state) ? `地里还埋着 ${F.buried(G.state)} 样` : '地里埋着的，都挖出来了'}</small></div><div class="btns"><button class="act go" data-a="ok">收好</button></div>`,
     on: () => P.close(),
   });
 

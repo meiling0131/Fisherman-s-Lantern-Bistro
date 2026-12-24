@@ -1,9 +1,9 @@
-// 菜王赛的画：地东头的四张桌子、彩旗、大红花，和评菜的那一幕。开了局才下载，没到的时候桌子先不画。
+// 菜王赛的画：地东头的四张桌子、彩旗、大红花，评菜的那一幕，菜王得的三样东西。开了局才下载，没到的时候桌子先不画。
 // 谁的盘子里摆什么写在 TRAYS；话和面板在 ui/farmfair.js，规则在 village/farmfair.js。
 (function (G) {
   'use strict';
 
-  const Px = G.Px, { out } = Px, PAL = G.PAL, S = G.Sprites, I = G.Icons, A = G.FarmArt, F = G.Farm, { lit, dim } = G.Color, memo = Px.memo();
+  const Px = G.Px, { out } = Px, PAL = G.PAL, S = G.Sprites, I = G.Icons, A = G.FarmArt, { lit } = G.Color, memo = Px.memo();
   const { still, fade, ridge, treeAt, bank, lay, cast, since, ease } = G.Scenery.kit;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', RED = '#d8353a', REDL = '#ff7a5e', REDD = '#96202c', GOLD = '#ffd65a', FLAGS = ['#e2483a', '#ffc83c', '#5aa84a', '#4f94c8'];
 
@@ -155,4 +155,28 @@
   });
   /** 图鉴：四位的盘子、桌子。 */
   A.fairGallery = () => Object.keys(TRAYS).flatMap((who) => TRAYS[who].flatMap((l, i) => [[`${NAMES[who]} 第 ${i + 1} 回`, tray(l)], ['', table(l, i === 2)]])).concat([['空桌', table(null)], ['彩旗', A.fairFlags(0)], ['大红花', A.redFlower(2)], ['告示', notice()]]);
+
+  // ---------- 菜王的三样奖品 ----------
+  G.DecorArt.add({
+    /** 「菜王」匾：黑漆底，红边，金字，「王」写歪了一点；两角垂着红绸。 */
+    king_plaque: [31, 22, (b) => {
+      const word = (rows, x, y) => rows.forEach((q, j) => [...q].forEach((c, i) => { if (c === '#') b.p(x + i, y + j, j < 5 ? '#ffe27a' : '#f4bc40'); }));
+      b.r(1, 3, 29, 16, '#a8282e').r(1, 3, 29, 1, '#e8584a').r(1, 18, 29, 1, '#6a1a24').r(3, 5, 25, 12, '#2a2030').r(3, 5, 25, 1, '#463850');
+      word(['..#...#..', '#########', '..#...#..', '#...#...#', '.#..#..#.', '....#....', '#########', '..#.#.#..', '.#..#..#.', '#...#...#'], 5, 6);
+      word(['########', '...#....', '...#....', '.######.', '...#....', '...#....', '...#..##', '######..'], 17, 7);
+      for (const x of [2, 26]) b.ell(x + 1, 4, 2.4, 2, '#e2483a').r(x, 6, 1, 8, '#c8303a').r(x + 2, 6, 1, 6, '#e2483a');
+    }],
+    /** 一挂蒜和辣椒：一根草绳，编着蒜头，坠着几只红辣椒。 */
+    king_string: [15, 27, (b) => {
+      b.r(7, 0, 1, 24, '#c8a04a').ell(7.5, 1.5, 2, 1.6, '#e0c070').clear(7, 1, 1, 1);
+      for (const [x, y] of [[4, 6], [10, 8], [5, 12], [10, 15]]) b.ell(x + 0.5, y, 3, 2.8, '#d8cabc').ell(x, y - 0.4, 2.2, 2.1, '#fffaf0').r(x, y - 1, 1, 3, '#e4d0dc').r(x + (x < 7 ? 2 : -1), y - 3, 1, 1, '#a8c070');
+      for (const [x, y, d] of [[2, 17, -1], [6, 19, 0], [11, 19, 1]]) b.line(x + 1, y - 2, x + 1, y - 1, '#4f9a3c').ell(x + 1.5, y + 1.5, 1.5, 3, '#d8302c').p(x + 1 + d, y + 4, '#a81e28').p(x + 1, y, '#ff9a80');
+    }],
+    /** 评菜的板凳：四条腿，凳面磨得发亮，边上刻着三道杠。 */
+    king_stool: [18, 13, (b) => {
+      for (const [x, y] of [[3, 5], [13, 5], [1, 7], [15, 7]]) b.r(x, y, 2, 6, WOODD).r(x, y, 1, 6, WOOD);
+      b.r(1, 3, 16, 5, WOOD).r(1, 3, 16, 3, '#d7a468').r(2, 3, 9, 1, '#f4d8a0').r(1, 7, 16, 1, WOODD);
+      for (const x of [11, 13, 15]) b.r(x, 5, 1, 2, '#7a4a30');
+    }],
+  });
 })(globalThis.G = globalThis.G || {});

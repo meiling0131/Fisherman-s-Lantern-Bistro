@@ -602,7 +602,7 @@
     logs(b, lv > 1 ? 27 : 31, H, lv > 1 ? 3 : 2);
     return out(b);
   }
-  /** 四级往上的画在 art/farmyard.js，晚一步到；没到先画三级的样子。 */
+  /** 四级往上的画在 art/farmyard.js（晚到），没到先画三级的。 */
   function garden(lv, ripe) {
     if (lv > 3) return O.lush ? O.lush(lv, ripe) : garden(3, ripe);
     const b = Px.brush(80, 46);

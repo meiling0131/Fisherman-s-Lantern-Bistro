@@ -26,7 +26,7 @@
     }
     return b.c;
   });
-  /** 垄和垄之间那道沟，四个像素宽，一垄占一半：right 是画在左边那垄的右手，不然是右边那垄的左手。 */
+  /** 两垄之间那道沟，四个像素宽，一垄占一半；right 是左边那垄的右手。 */
   F.ditch = (right) => memo('ditch:' + (right ? 1 : 0), () => {
     const b = Px.brush(16, 16);
     if (right) b.r(13, 0, 1, 16, 'rgba(255,236,196,0.28)').r(14, 0, 2, 16, 'rgba(58,32,30,0.62)'); else b.r(0, 0, 1, 16, 'rgba(58,32,30,0.62)').r(1, 0, 1, 16, 'rgba(255,236,196,0.2)');
@@ -174,14 +174,14 @@
     ],
   };
   F.IDS = Object.keys(CROP);
-  /** 别处带回来的种子，画写在那一处的 <代号>icons.js 里，来这儿登记：leaf 叶子本色，seed 种子本色，more 字符画里另用的颜色，rows 半大、快熟、熟了三幅，sprout 冒芽那幅（不写是两片嫩叶），giant 大个头（写法见 GIANT）。写法照上头几张表。 */
+  /** 别的文件画的作物来这儿登记：leaf 叶子本色，seed 种子本色，more 另用的颜色，rows 半大、快熟、熟了三幅，sprout 冒芽（不写是两片嫩叶），giant 大个头。写法照上头几张表、GIANT。 */
   F.add = (id, { leaf, seed, more = {}, rows, sprout, giant }) => { G.join(CROP, { [id]: rows }); Object.assign(LEAF, { [id]: leaf }); Object.assign(SEED, { [id]: seed }); Object.assign(MORE, { [id]: more }); if (sprout) SPROUT[id] = sprout; if (giant) GIANT[id] = giant; F.IDS.push(id); };
-  /** 从土里提起来跟长着的时候不一样的，自己画一张，见 art/farmfield.js。 */
+  /** 提起来跟长着不一样的，见 art/farmfield.js。 */
   F.PULLED = {};
   F.pulled = (id, v) => (F.PULLED[id] ? memo('pulled:' + id, F.PULLED[id]) : F.crop(id, 4, v));
   /** 远远看过去是什么颜色：[叶子, 果子]。 */
   F.tint = (id) => [LEAF[id], MORE[id].R || MORE[id].Y || '#fffaea'];
-  F.crop = (id, step, v) => (CROP[id] ? grown(id, step, v) : grown('greens', Math.min(step, 1), v));      // 长相还没下载到的（见 art/farmfield.js），先画成刚冒芽
+  F.crop = (id, step, v) => (CROP[id] ? grown(id, step, v) : grown('greens', Math.min(step, 1), v));      // 长相还没到的，先画成刚冒芽
   const grown = (id, step, v) => memo(`crop:${id}:${step}:${v ? 1 : 0}`, () => {
     if (step === 0) return sown(id, v);
     const rows = step === 1 ? SPROUT[id] || SPROUT.two : CROP[id][step - 2];
@@ -289,7 +289,7 @@
   };
   F.giant = (id) => memo('giant:' + (GIANT[id] ? id : ''), () => { const [h, draw] = GIANT[id] || GIANT.radish, b = Px.brush(46, h); draw(b); return Px.outline(b.c, LINE); });
 
-  /** 画作物、大个头的家伙什，art/farmfield.js 也用。 */
+  /** art/farmfield.js 也用。 */
   F.kit = { CANE, orb, tone, frond, heart, heap, curl, tuft };
 
   // ---------- 荒着的地 ----------
@@ -408,7 +408,7 @@
   });
 
   // ---------- 水渠、暖棚 ----------
-  /** 竹筒水渠：劈开的竹子一根接一根，横在 beds 垄地的北边，一垄 32 宽；每垄当中开个口子往下淌。四帧。 */
+  /** 竹筒水渠：横在 beds 垄地的北边，一垄 32 宽，每垄当中开个口子往下淌。四帧。 */
   F.canal = (f, beds) => memo(`canal:${f}:${beds}`, () => {
     const len = beds * 32, b = Px.brush(len, 20), [L, M, D] = CANE, W = ['#d8f6f8', '#8fdce4', '#58bcd2'];
     for (let x = 0; x < len; x += 32) for (const [x0, x1] of [[x - 3, x + 4], [x + 4, x - 3]]) for (let y = 7; y < 19; y++) { const q = Math.round(x0 + (x1 - x0) * (y - 7) / 11); b.r(q - 1, y, 4, 1, LINE).r(q, y, 2, 1, y % 5 === 0 ? D : M).p(q, y, L); }
@@ -475,7 +475,7 @@
   const peep = (b, x, y, way) => b.r(x, y, 4, 4, '#fffaf0').r(x, y + 3, 5, 2, '#dcd2c4').r(x + 1, y - 2, 2, 2, '#e2483a').p(x + (way > 0 ? 3 : 0), y + 1, LINE).r(x + (way > 0 ? 4 : -1), y + 2, 1, 1, '#f2a83a');
   const nest = (b, x, y, n) => { b.ell(x + 4, y + 1.6, 4.4, 1.8, '#c09a44').ell(x + 4, y + 1, 4, 1.2, '#f0d88a'); for (let i = 0; i < n; i++) b.r(x + 2 + i * 2, y - 1, 2, 2, '#f0c494').p(x + 2 + i * 2, y - 1, '#fff4e0'); };
   const slats = (b, x, y, w, h) => { b.r(x, y, w, h, '#4a3438'); for (let i = 0; i < w; i += 3) b.r(x + i, y, 1, h, CANE[1]).p(x + i, y, CANE[0]); b.r(x, y + (h >> 1), w, 1, CANE[2]); };
-  /** 鸡舍：lv 1 竹笼子盖草，2 木头屋子带跳板，3 瓦顶两层，4 三层的楼（在 art/farmyard.js，没到先画三级的）；32 宽。f 0、1 是鸡缩着、探出头来。 */
+  /** 鸡舍：lv 1 竹笼子盖草，2 木头屋子带跳板，3 瓦顶两层，4 三层的楼（在 art/farmyard.js，晚到）；32 宽。f 0、1 是鸡缩着、探出头来。 */
   F.coop = (lv, f) => (lv > 3 ? (F.roost ? F.roost(f) : F.coop(3, f)) : pen(lv, f));
   const pen = (lv, f) => memo(`coop:${lv}:${f ? 1 : 0}`, () => {
     const roof = O.kit.roofAt, b = Px.brush(30, [0, 27, 34, 43][lv]);
@@ -651,7 +651,7 @@
   /** 她那张「柒」字红纸，沾了泥。 */
   const seven = (b, x, y, c) => QI.forEach((row, j) => [...row].forEach((q, i) => { if (q === '#') b.p(x + i, y + j, c); }));
   const MUD = '#8a6040';
-  const RELIC = {
+  const RELIC = F.RELIC = {
     /** 木牌：别踩，有菜。 */
     plaque: [(b) => {
       b.r(6, 9, 2, 5, WOODD).r(6, 9, 1, 5, WOOD).r(0, 1, 14, 9, WOODL).r(0, 1, 14, 1, PALE).r(0, 9, 14, 1, WOODD).clear(0, 1, 1, 1).clear(13, 9, 1, 1).r(9, 1, 1, 3, WOODD).p(8, 3, WOODD);
@@ -713,8 +713,8 @@
     b.r(x + 13, y + 20, 3, 3, WOODD).r(x + 13, y + 22, 3, 1, PALE).r(x + 11, y + 23, 7, 3, PALE).r(x + 11, y + 23, 7, 1, '#fff0d0').r(x + 11, y + 25, 7, 1, '#c99a5c');                        // 断了的那条腿，垫着块新木片
     b.r(x + 1, y + 26, 26, 2, WOODD).r(x + 1, y + 26, 26, 1, WOODL);
   }
-  /** 旧东西：plaque 木牌 spool 线轴 horse 木马 hoe 锄头 wine 那坛酒。小的 16 见方，big 是放大看的 32 见方。 */
-  F.relic = (id, big) => memo(`relic:${id}:${big ? 1 : 0}`, () => { const n = big ? 30 : 14, b = Px.brush(n, n); RELIC[id][big ? 1 : 0](b); return out(b); });
+  /** 旧东西：plaque 木牌 spool 线轴 horse 木马 hoe 锄头 wine 那坛酒，后三样在 art/farmknots.js（晚到，先空着）。小的 16 见方，big 是放大看的 32 见方。 */
+  F.relic = (id, big) => !RELIC[id] ? Px.make(16, 16) : memo(`relic:${id}:${big ? 1 : 0}`, () => { const n = big ? 30 : 14, b = Px.brush(n, n); RELIC[id][big ? 1 : 0](b); return out(b); });
 
   // ---------- 图标 ----------
   const I = G.Icons, { plate, bowl, steam } = I.kit;
@@ -758,6 +758,7 @@
     pumpkin_cup: (b) => { b.ell(7, 9.4, 6.8, 4.6, '#c85c1e').ell(6.6, 9.2, 6, 4.2, '#f0862a').r(4, 8, 1, 5, '#c85c1e').r(9, 8, 1, 5, '#c85c1e').ell(3, 9, 1, 1.8, '#ffc878').ell(7, 6.4, 5.6, 2, '#ffd89a').ell(7, 6.4, 4.6, 1.5, '#fff0c8'); b.r(3, 3, 3, 3, '#e2382a').r(3, 3, 1, 3, '#ff8a6a').p(2, 2, '#e2382a').p(5, 2, '#e2382a').r(7, 4, 3, 2, '#fff8ee').r(7, 5, 3, 1, '#d8c4b0').p(8, 4, '#d8c4b0').p(6, 5, SCAL).p(10, 6, SCAL).ell(11.4, 2, 2.4, 1.6, '#f0862a').p(11, 0, '#6f8a3a').p(10, 1, '#ffc878'); },
     // 界面上的
     farm: (b) => { for (let y = 7; y < 14; y++) { const w = 4 + (y - 7) * 0.5; b.r(Math.round(7 - w), y, Math.round(w * 2), 1, y === 7 ? '#a06a48' : '#7a4f38'); } for (const [x0, x1] of [[5, 3], [7, 7], [9, 11]]) b.line(x0, 8, x1, 13, '#4a2d24').line(x0 - 1, 8, x1 - 1, 13, '#a06a48'); b.r(6, 3, 2, 6, '#4c8a3c').r(6, 3, 1, 6, '#8ed05a').ell(3.6, 2.8, 3.4, 2.3, '#4c9a3c').ell(3.2, 2.4, 2.6, 1.5, '#8ed05a').ell(10.4, 2.6, 3.4, 2.4, '#3f8a36').ell(10, 2.2, 2.6, 1.5, '#6cb24a'); },
+    lack: (b) => { b.r(0, 9, 14, 5, '#7a4f38').r(0, 9, 14, 1, '#a87a5a').r(0, 13, 14, 1, '#4a2d24'); [['#e23f2e', '#ff9a7a'], ['#ff8a2e', '#ffd08a'], ['#8a4fc0', '#c89af0']].forEach(([c, l], i) => b.r(1 + i * 5, 2, 3, 3, '#5fae4a').p(2 + i * 5, 1, '#8fd46a').ell(2 + i * 5, 7, 2, 2.4, c).p(1 + i * 5, 6, l)); },
     nosow: (b) => { b.r(0, 5, 14, 9, '#7a4f38'); for (const y of [5, 10]) b.r(0, y, 14, 1, '#a87a5a').r(0, y + 3, 14, 1, '#4a2d24'); b.r(2, 7, 2, 1, '#96664a').r(10, 11, 2, 1, '#96664a'); for (let i = 0; i < 9; i++) b.r(3 + i, 1 + i, 2, 2, '#c22f24').r(11 - i, 1 + i, 2, 2, '#c22f24'); for (let i = 0; i < 8; i++) b.p(3 + i, 1 + i, '#ff8a6a').p(12 - i, 1 + i, '#f0553a'); },
     eggs: (b) => { b.ell(7, 10.4, 7, 3.4, '#8a6430').ell(7, 9.8, 6.4, 2.8, '#c89c44'); for (const [x, y, c] of [[3.8, 6.4, '#e8b484'], [10.2, 6.4, '#f0c494'], [7, 6, '#fff6ea']]) b.ell(x, y, 2.9, 3.7, '#6a4a34').ell(x, y, 2.4, 3.2, dim(c, 0.2)).ell(x - 0.4, y - 0.4, 1.9, 2.6, c).p(x - 1, y - 2, '#ffffff'); b.r(1, 9, 12, 3, '#d8b050').r(2, 12, 10, 1, '#a87c34'); for (let i = 0; i < 12; i++) { const x = 1 + Math.floor(G.hash2(i, 95) * 10), y = 9 + Math.floor(G.hash2(i, 97) * 3); b.line(x, y, x + 2, y + (i % 2 ? 1 : -1), i % 3 ? '#f4dc8a' : '#a87c34'); } },
   };
@@ -814,31 +815,5 @@
   /** 单看一件家具，图鉴用。 */
   F.furn = (id, f) => memo(`furn:${id}:${f || 0}`, () => { const [w, h, draw] = F.FURN[id], b = Px.brush(w, h); draw(b, f || 0); return out(b); });
 
-  // ---------- 图鉴 ----------
-  const NAME = { greens: '青菜', radish: '萝卜', bean: '豆子', cress: '荠菜', napa: '白菜', chive: '韭菜', cuke: '黄瓜', eggplant: '茄子', melon: '西瓜', taro: '芋头', tomato: '番茄', chili: '辣椒', corn: '玉米', potato: '土豆', pumpkin: '南瓜', persimmon: '柿子', pear: '梨', plum: '青梅', toon: '香椿', plaque: '木牌', spool: '风筝线轴', horse: '小木马', hoe: '旧锄头', wine: '一坛酒', radish_pillow: '萝卜抱枕', melon_stool: '西瓜凳', pumpkin_lamp: '南瓜灯', napa_cushion: '白菜坐垫', taro_stool: '芋头墩子', wood_horse: '小木马' };
-  const named = (id) => NAME[id] || G.Farm.CROPS[id].name;
-  /** 几栏：[[栏名, 标题, () => [[说明, 画布, 底色]…]]…]，看哪一栏才画哪一栏。 */
-  F.gallery = () => {
-    const TWO = [0, 1], FOUR = [0, 1, 2, 3], LV = [1, 2, 3], LOOKS = [['', '平常'], ['spring', '春'], ['summer', '夏'], ['autumn', '秋'], ['snow', '冬']], WALK = ['跑', '跑', '跑', '停下'];
-    /** 几张底边对齐，排成一条。 */
-    const row = (list) => { const c = Px.brush(list.reduce((w, q) => w + q.width + 2, 2), Math.max(...list.map((q) => q.height)) + 4); let x = 2; for (const q of list) { c.put(q, x, c.c.height - 2 - q.height); x += q.width + 2; } return c.c; };
-    /** 一样作物连着种一片，看整不整齐。 */
-    const patch = (id, step) => { const c = Px.brush(64, 56); for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) c.put(F.soil((k * 3 + r) % 4, r > 0), k * 16, 8 + r * 16); for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { const q = F.crop(id, step, (k + r) % 2); c.put(q, k * 16, 24 + r * 16 - q.height); } return c.c; };
-    return [
-      ['farm', '田：土、田埂、荒着的时候', () => [
-        ...FOUR.map((i) => ['干土', F.soil(i, false)]), ...FOUR.map((i) => ['湿土', F.soil(i, true)]), ...[9, 1, 3, 8, 2, 12, 4, 6].map((m) => ['田埂 ' + m, F.edge(m)]),
-        ...LOOKS.map(([q, name]) => ['草 ' + name, row(FOUR.map((v) => F.weed(v, q)))]), ...FOUR.slice(0, 3).map((h) => ['石头 敲了' + h + '下', row(FOUR.slice(0, 3).map((v) => F.rock(v, h)))]), ...FOUR.slice(0, 3).map((h) => ['树桩 敲了' + h + '下', row(TWO.map((v) => F.stump(v, h)))]),
-        ['矮竹篱', row([F.fence('h', 0), F.fence('h', 1), F.fence('v', 0)])], ['田头木牌', F.sign()], ['稻草人', F.scare()], ['挂灯的竹竿', F.pole()],
-        ...LOOKS.map(([q, name]) => ['小树、酒坛 ' + name, row([F.kept('tree', q), F.kept('wine', q)])]),
-      ]],
-      ['crops', '十五样作物：刚下种、冒芽、半大、快熟、熟了', () => [...F.IDS.map((id) => [named(id), row([0, 1, 2, 3, 4].map((q) => F.crop(id, q, 0)))]), ...F.IDS.map((id) => ['一片 ' + named(id), patch(id, 4)])]],
-      ['giants', '大个头', () => Object.keys(GIANT).map((id) => [NAME[id], F.giant(id)])],
-      ['yard', '水渠、暖棚、鸡舍、石磨、果树、小动物', () => [
-        ...TWO.map((f) => ['水渠', F.canal(f)]), ['暖棚 后头', F.shed('back', 0)], ['暖棚 前头', F.shed('front', 0)], ...LV.map((lv) => ['鸡舍 ' + lv + ' 级', F.coop(lv, 1)]), ...FOUR.slice(0, 3).map((v) => ['鸡', row(FOUR.map((f) => F.hen(v, 'right', f)))]), ['蛋', F.egg()], ['石磨', F.mill(1, 0, false)], ['石磨酒坛', F.mill(2, 1, true)],
-        ...Object.keys(TREE).flatMap((k) => LOOKS.map(([q, name]) => [NAME[k] + ' ' + name, row([F.fruit(k, q, 0), F.fruit(k, q, 1)])])), ...Object.keys(BEAST).flatMap((k) => FOUR.map((f) => [WALK[f], F.critter(k, 'right', f)])),
-      ]],
-      ['fair', '菜王赛', () => (F.fairGallery ? F.fairGallery() : [])],
-      ['finds', '种子包、旧东西、家具', () => [...Object.keys(MINI).map((id) => [NAME[id], F.packet(id), 'paper']), ...Object.keys(RELIC).map((id) => [NAME[id], row([F.relic(id), F.relic(id, true)]), 'paper']), ...Object.keys(F.FURN).map((id) => [NAME[id], F.furn(id, F.FURN[id][3] ? 1 : 0), 'cell-room'])]],
-    ];
-  };
+  F.BOOK = { GIANT, TREE, BEAST, MINI };           // 图鉴在 art/farmfield.js
 })(globalThis.G = globalThis.G || {});
