@@ -26,7 +26,7 @@
     .sort((a, b) => s.buildings[a] - s.buildings[b])[0] || '';
   /** 做这个任务还差哪座楼没盖（没升）到；用不着盖楼、已经盖到了，都返回空串。 */
   function siteOf(s, id) {
-    if (id === 'res6') return nextHouse(s);
+    if (id === 'res6' || id === 'village') return nextHouse(s);
     const B = G.Building, todo = (SITE[id] || []).filter(([at, level]) => s.buildings[at] < level).map((q) => q[0]);
     const going = todo.find((at) => B.site(s, at)), next = todo.find((at) => !B.site(s, at));
     return (going && s.sites.length >= B.crews(s) ? going : next || going) || '';      // 有一处正盖着：还有空着的工匠就接着盖下一处，没有就等它

@@ -62,7 +62,7 @@
   /** 这块空地该不该立牌子：前头的都有了、日子到了，就差花钱。故事带出来的（story），讲到了才立。 */
   B.known = (s, id) => {
     const def = G.buildingDef(id);
-    return s.buildings.restaurant >= (def.reqRestaurant || 0) && Object.entries(def.needs || {}).every(([dep, n]) => B.level(s, dep) >= n) && !(def.story && G.Side.why(s, id, 1)) && !G.Gate.why(s, id, 1);
+    return s.buildings.restaurant >= Math.max(def.reqRestaurant || 0, G.HOUSE_IDS.indexOf(id) + 1) && Object.entries(def.needs || {}).every(([dep, n]) => B.level(s, dep) >= n) && !(def.story && G.Side.why(s, id, 1)) && !G.Gate.why(s, id, 1);
   };
 
   /** 能不能开工。reasons 里每条是 { code, text }；code: max going busy gate restaurant story need houses served coins wood stone */

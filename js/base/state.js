@@ -82,7 +82,7 @@
     dishes: {},     // 出餐台上的成品
     fine: {},       // 其中有几份是完美的
     buildings: {
-      restaurant: 1, stove: 1, workshop: 0, house1: 0, house2: 0, house3: 0, house4: 0, garden: 0, storage: 0, pier: 0,
+      restaurant: 1, stove: 1, workshop: 0, house1: 0, house2: 0, house3: 0, house4: 0, house5: 0, house6: 0, garden: 0, storage: 0, pier: 0,
       traps: 0, wheel: 0, net: 0, line: 0, road: 0, lumber: 0, quarry: 0, inn: 0, bazaar: 0, dock: 0,
       yard: 0, storage2: 0, storage3: 0, cottage: 1,
     },

@@ -12,7 +12,7 @@ test('造价照总表：小馆、灶台、渔具台、民居、仓库', () => {
   assert.deepEqual(G.BUILDINGS.restaurant.levels.slice(2).map((l) => l.served), [25, 450, 900, 1600, 2600]);
   assert.deepEqual(coins('stove'), [0, 700, 4500, 16000, 45000]);
   assert.deepEqual(coins('workshop'), [80, 2000, 12000, 32000]);
-  assert.deepEqual(coins('house1'), [500, 3200, 10000]);
+  for (const id of G.HOUSE_IDS) assert.deepEqual(coins(id), [500, 3200, 10000, 42000]);
   for (const id of G.STORE_IDS) assert.deepEqual(coins(id), [400, 2400, 8000, 24000, 60000, 96000, 160000]);
   assert.deepEqual(coins('yard'), [1500, 12000, 45000]);
 });

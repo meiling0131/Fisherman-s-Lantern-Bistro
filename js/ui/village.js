@@ -81,7 +81,8 @@
       P.cur.tab = P.cur.tab || tabOf(focus || sites[0] || G.Sim.upgrade() || 'restaurant');
       // 正盖着的几处总在最上面；没盖的民居、仓库各只列一处，免得列表太长
       const top = [...sites, tabOf(focus) === P.cur.tab && focus].filter((id, i, a) => id && a.indexOf(id) === i);
-      const ids = BUILD_TABS[P.cur.tab][1].filter((id) => !top.includes(id) && (!(G.HOUSE_IDS.includes(id) || G.STORE_IDS.includes(id)) || s.buildings[id] > 0 || lots.includes(id)));
+      const ids = BUILD_TABS[P.cur.tab][1].filter((id) => !top.includes(id) && (!(G.HOUSE_IDS.includes(id) || G.STORE_IDS.includes(id)) || s.buildings[id] > 0 || lots.includes(id))), built = (id) => (G.Building.nextCost(s, id) ? 0 : 1);
+      ids.sort((a, b) => built(a) - built(b));                                 // 盖到顶的沉到底下，还能动手的在上头
       const tabs = Object.keys(BUILD_TABS).map((k) => {
         const hot = BUILD_TABS[k][1].some((id) => G.Building.canUpgrade(s, id).ok);
         return `<button data-a="tab" data-id="${k}" class="${k === P.cur.tab ? 'selected' : ''}">${BUILD_TABS[k][0]}${hot ? '<i class="hot"></i>' : ''}</button>`;
@@ -245,25 +246,44 @@
   /** 手艺好了有什么用，按岗位说。 */
   const SKILL = { fisher: '抓鱼快两成半，老师傅抓得住金鳟', laborer: '干活快两成半', farmer: '干活快两成半', chef: '灶上熟得快一成', waiter: '走路快一成，老师傅一趟端两盘', page: '走路快一成', builder: '几处工地的工期都短半成' };
 
-  function personRow(r, focus) {
-    const s = G.state, Rs = G.Residents, cost = Rs.trainCost(r, s);
-    const job = r.job ? G.JOBS[r.job] : null;
+  /** 这一位能去的岗位，一排按钮。 */
+  function jobsOf(s, r) {
+    const Rs = G.Residents, list = jobList(s), n = list.length + 1;                // 加上「歇着」
     let jobs = `<button class="job${r.job ? '' : ' on'}" data-a="job" data-id="${r.id}" data-job="">歇着</button>`;
-    const list = jobList(s), n = list.length + 1;                // 加上「歇着」
     for (const id of list) {
-      const def = G.JOBS[id], n = Rs.count(s, id);
-      const no = r.job === id ? '' : n >= Rs.max(s, id) ? '满了' : G.Gate.short(s, id, n + 1);
-      jobs += `<button class="job${r.job === id ? ' on' : ''}" data-a="job" data-id="${r.id}" data-job="${id}" ${no ? 'disabled' : ''}>${esc(def.name)}<small>${no || ico('coin', 's') + Rs.wage(s, r, id)}</small></button>`;
+      const have = Rs.count(s, id), no = r.job === id ? '' : have >= Rs.max(s, id) ? '满了' : G.Gate.short(s, id, have + 1);
+      jobs += `<button class="job${r.job === id ? ' on' : ''}" data-a="job" data-id="${r.id}" data-job="${id}" ${no ? 'disabled' : ''}>${esc(G.JOBS[id].name)}<small>${no || ico('coin', 's') + Rs.wage(s, r, id)}</small></button>`;
     }
+    return `<div class="jobs" style="--jobs:${n > 7 ? Math.ceil(n / 2) : n};--jobs-slim:${n > 5 ? Math.ceil(n / 2) : n}">${jobs}</div>`;
+  }
+  /** 上头一排岗位：各请了几位、还缺不缺，点一下只看这一岗。 */
+  function postsOf(s) {
+    const Rs = G.Residents, open = Rs.openings(s), idle = s.residents.filter((r) => !r.job).length;
+    const chip = (id, name, n, short) => `<button class="post${(P.cur.post || '') === id ? ' on' : ''}${short ? ' short' : ''}" data-a="post" data-job="${id}">${name}<b>${n}</b></button>`;
+    return `<div class="posts">${chip('', '全部', s.residents.length)}${chip('idle', '闲着', idle)}${jobList(s).map((id) => chip(id, esc(G.JOBS[id].name), `${Rs.count(s, id)}/${Rs.max(s, id)}`, open.includes(id))).join('')}</div>`;
+  }
+  /** 谁排在前头：闲着的，再按岗位。面板开着的时候次序不动，免得刚点过的人跑了。 */
+  function roster(s) {
+    const at = (r) => (r.job ? G.JOB_ORDER.indexOf(r.job) : -1);
+    const ids = P.cur.ids || (P.cur.ids = s.residents.slice().sort((a, b) => at(a) - at(b)).map((r) => r.id));
+    return s.residents.slice().sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  }
+
+  /** want：正缺这个岗位，闲着的只给一个「来当」的按钮。 */
+  function personRow(r, focus, want) {
+    const s = G.state, Rs = G.Residents, cost = Rs.trainCost(r, s);
+    // 闲着的摊开岗位等着派活；上着班的、岗位都满了的，点一下再摊开
+    const job = r.job ? G.JOBS[r.job] : null, open = !want && (focus || P.cur.swap === r.id || (!job && (s.residents.length < 6 || Rs.openings(s).length > 0)));
     return `<div class="person${focus ? ' focus' : ''}">
       <div class="who">
         <img class="face" src="${P.face(r)}" alt="" draggable="false">
         <div><div class="name">${esc(r.name)} <span class="lv${job ? '' : ' off'}">${job ? esc(job.name) : '没上班'}</span><span class="rank r${Rs.skill(r)}">${G.SKILLS[Rs.skill(r)].name}</span></div>
         <div class="desc">住在${esc(houseOf(r))} · ${esc(Rs.status(s, r))}</div></div>
-        ${job ? (cost ? `<button class="act alt train" data-a="train" data-id="${r.id}" ${s.coins < cost ? 'disabled' : ''}>练手艺<small>${ico('coin', 's')}${cost}</small></button>` : '<span class="train done">手艺到顶了</span>') : ''}
+        <div class="mine">${want ? `<button class="act go train" data-a="job" data-id="${r.id}" data-job="${want}">来当${esc(G.JOBS[want].name)}<small>${ico('coin', 's')}${Rs.wage(s, r, want)}</small></button>` : open ? '' : `<button class="act alt swap" data-a="swap" data-id="${r.id}">${job ? '换岗' : '派活'}</button>`}
+        ${job ? (cost ? `<button class="act alt train" data-a="train" data-id="${r.id}" ${s.coins < cost ? 'disabled' : ''}>练手艺<small>${ico('coin', 's')}${cost}</small></button>` : '<span class="train done">手艺到顶了</span>') : ''}</div>
       </div>
       ${doings(s, r)}
-      <div class="jobs" style="--jobs:${n};--jobs-slim:${n > 5 ? Math.ceil(n / 2) : n}">${jobs}</div>
+      ${open ? jobsOf(s, r) : ''}
     </div>`;
   }
 
@@ -281,12 +301,15 @@
           <div class="btns"><button class="act wide go" data-a="house">去盖民居</button></div>`;
       }
       const focus = arg && arg.id != null ? s.residents.find((r) => r.id === arg.id) : null;
-      const list = focus ? [focus].concat(s.residents.filter((r) => r !== focus)) : s.residents;
-      let h = '';
+      const all = roster(s), post = P.cur.post || '', idle = all.filter((r) => !r.job);
+      const list = post === 'idle' ? idle : post ? all.filter((r) => r.job === post) : focus ? [focus].concat(all.filter((r) => r !== focus)) : all;
+      let h = postsOf(s);
       const bill = G.Residents.wageBill(s);
       if (bill > s.coins) h += `<div class="note warn">现在的金币不够发今天的工资（${bill}）。睡觉时发不出工资的人，明天就不来上班了。</div>`;
       if (!G.Residents.openings(s).length && !s.residents.some((r) => r.job)) h += `<div class="note">${G.UI.phrases(G.Gate.why(s, 'waiter', 1))}。</div>`;
       h += list.map((r) => personRow(r, r === focus)).join('');
+      if (post && post !== 'idle' && G.Residents.openings(s).includes(post)) h += `<div class="sec">还缺一位${esc(G.JOBS[post].name)} <small>${idle.length ? '闲着的，点一下就来' : '人都有活儿了，盖了民居才有新的人来'}</small></div>${idle.map((r) => personRow(r, false, post)).join('')}`;
+      else if (!list.length) h += `<div class="empty">${post === 'idle' ? '人人都有活儿。' : G.UI.phrases(G.Gate.why(s, post, 1) || '这一岗还空着')}</div>`;
       h += `<div class="sec">练手艺 <small>${G.SKILLS.slice(1).map((q) => q.name).join('、')}，一级比一级强，工钱也一级比一级高</small></div>`;
       h += '<div class="legend">' + jobList(s).map((id) => `<b>${esc(G.JOBS[id].name)}</b><span>每级${SKILL[id]}</span>`).join('') + '</div>';
       h += '<div class="sec">岗位 <small>工资每天睡觉时发</small></div>';
@@ -302,6 +325,8 @@
         P.open('build', { id });
         return;
       }
+      if (a === 'post') { P.cur.post = d.job; P.cur.swap = 0; P.cur.body.scrollTop = 0; P.redraw(); return; }
+      if (a === 'swap') { P.cur.swap = +d.id; P.redraw(); return; }
       if (a === 'train') {
         if (G.Residents.train(s, +d.id)) { P.redraw(); G.UI.refresh(); }
         return;

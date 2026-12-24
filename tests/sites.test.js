@@ -217,7 +217,7 @@ const NEW = ['yard', 'storage2', 'storage3'];
 /** 都盖起来的村子。 */
 function village(levels) {
   const s = fresh();
-  Object.assign(s.buildings, { restaurant: 6, storage: 5, storage2: 5, storage3: 5, yard: 3, pier: 3, garden: 3, bazaar: 5, road: 3, dock: 1, inn: 1 }, levels);
+  Object.assign(s.buildings, { restaurant: 6, house5: 1, house6: 1, storage: 5, storage2: 5, storage3: 5, yard: 3, pier: 3, garden: 3, bazaar: 5, road: 3, dock: 1, inn: 1 }, levels);
   return { s, map: G.Map.build(s) };
 }
 
@@ -264,7 +264,7 @@ test('盖得了的时候才立牌子；没立牌子时那块地照样走人', ()
 test('都盖满了，村里照样走得通：菜园、船坞、大集、各家门口', () => {
   const { map } = village();
   const from = map.spots.start, to = (x, y) => assert.ok(G.Path.find(map, from.x, from.y, x, y, { avoidWater: true }), `(${x},${y})`);
-  for (const id of ['house1', 'house2', 'house3', 'house4', 'storage', 'dock']) to(map.plots[id].stands[0].x, map.plots[id].stands[0].y);
+  for (const id of [...G.HOUSE_IDS, 'storage', 'dock']) to(map.plots[id].stands[0].x, map.plots[id].stands[0].y);
   for (const o of map.objects.filter((q) => ['mart', 'stall', 'cottage', 'station'].includes(q.kind))) { const t = G.Map.standTile(map, o, 0, 0); to(t.x, t.y); }
 });
 

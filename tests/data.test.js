@@ -130,9 +130,9 @@ test('建筑数值与设计文档一致（抽查）', () => {
   assert.equal(G.BUILDINGS.pier.reqRestaurant, 2);
 });
 
-test('四间民居共用同一份定义', () => {
+test('六间民居共用同一份定义', () => {
   assert.deepEqual(G.BUILDING_IDS.slice().sort(), Object.keys(G.newState().buildings).sort(), '每座建筑都有存档的位子');
-  for (const id of ['house1', 'house2', 'house3', 'house4']) {
+  for (const id of G.HOUSE_IDS) {
     assert.equal(G.buildingDef(id), G.BUILDINGS.house);
   }
   assert.equal(G.buildingDef('stove'), G.BUILDINGS.stove);

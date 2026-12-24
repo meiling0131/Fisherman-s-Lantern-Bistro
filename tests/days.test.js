@@ -1332,5 +1332,6 @@ test('机器人开了 days：一边开店一边把每天的新鲜事做成；默
   assert.deepEqual(a.done, BOOK.events.filter((e) => e.day <= 5).map((e) => e.id));
   assert.deepEqual(a.late, []);
   assert.ok(a.served > 200, `五天才接待了 ${a.served} 位`);
-  assert.deepEqual(b.done, []);
+  assert.deepEqual([...b.done, ...b.late], ['persimmon'], '不去理它：路过碰巧接着了也算，没接着就过期拉倒');
+  assert.ok(b.served > 200, `生意照做，三天接待了 ${b.served} 位`);
 });

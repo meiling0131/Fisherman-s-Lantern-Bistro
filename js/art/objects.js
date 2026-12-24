@@ -401,7 +401,6 @@
   O.wall = (stage, side, tx) => memo(`wall:${stage}:${side}:${side === 'back' ? tx % 3 : 0}`, () => out(wall(stage, side, tx)));
 
   // ---------- 房屋 ----------
-  const HOUSE_ROOF = { house1: '#d8604a', house2: '#5a86c8', house3: '#6fa85a', house4: '#a878c8' };
   // 老板娘的小屋：一级一级加宽、添窗、起二层，最后开一扇看海的大窗。占的地方不变，门一直在正中。
   const COTTAGE = [null,
     { W: 42, wallH: 17, roofH: 22, chimney: 31, wins: [[5, 5, 7, 6], [30, 5, 7, 6]] },
@@ -438,28 +437,53 @@
     const all = Px.brush(w + 2, c.height + 1);
     return all.put(c, 2, 1).put(out(b), 0, 0).c;
   }
+  // 六间民居各有各的屋顶。村东头的两间连墙也不一样：一间石头墙，爬着藤、檐下挂着辣椒玉米；一间木板楼，凉台上晒着花被子
+  const vine = (b, x, y, w, h) => { for (let i = 0; i < w * h * 0.75; i++) { const u = G.hash2(i, w), v = G.hash2(h, i); if (u * 1.1 < 1 - v * 0.55) b.r(x + Math.floor(u * w), y + h - 1 - Math.floor(v * h), 2, 1, ['#4c8c3a', '#6cb24a', '#3c7432'][i % 3]); } };
+  const HOMES = {
+    house1: { roof: '#d8604a' }, house2: { roof: '#5a86c8' }, house3: { roof: '#6fa85a' }, house4: { roof: '#a878c8' },
+    house5: { roof: '#3a9a96', wall: '#b9b3aa', style: 'stone', door: '#2f7472', dress(b, ox, wy, lv, q) {
+      vine(b, ox, wy + q.wallH - [0, 7, 11, 19, 21][lv], lv > 2 ? 5 : 4, [0, 7, 11, 19, 21][lv]);
+      const hang = lv === 1 ? [[20, 2]] : [[q.at - 3, 3], [q.at + 10, 3]];
+      for (const [x, n] of hang) for (let i = 0; i < n; i++) b.r(ox + x + i * 2 - (n > 2 ? 2 : 0), wy + q.eave, 1, 1, WOODL).r(ox + x + i * 2 - (n > 2 ? 2 : 0), wy + q.eave + 1, 1, 5 - (i & 1), i & 1 ? '#f2c84a' : '#e2483a');
+    } },
+    house6: { roof: '#dfa436', wall: '#b98450', style: 'plank', door: '#b84a38', dress(b, ox, wy, lv, q) {
+      const mid = ox + (q.W >> 1) + (lv === 2 ? 12 : 0);
+      if (lv > 1) b.r(mid - 5, 4, 1, 2, WOODD).r(mid - 8, 1, 6, 3, '#e8edf2').r(mid - 8, 3, 6, 1, '#a9bccb').p(mid - 9, 2, '#e8edf2').p(mid - 7, 1, '#33475a').p(mid - 2, 2, '#a9bccb').r(mid - 1, 0, 1, 2, '#e8edf2').r(mid - 1, 3, 1, 2, '#a9bccb');      // 屋脊上一条报风的鱼
+      if (lv < 3) return;
+      const y = wy + 9;                                                         // 二楼的凉台：一道栏杆，晒着一床花被子
+      b.r(ox + 1, y, q.W - 2, 1, WOODL).r(ox + 1, y + 5, q.W - 2, 2, WOODD);
+      for (let x = ox + 2; x < ox + q.W - 2; x += 4) b.r(x, y + 1, 1, 4, WOODL);
+      b.r(ox + 24, y - 1, 12, 7, '#d8505a').r(ox + 24, y - 1, 12, 1, '#f29aa6');
+      for (let i = 0; i < 12; i++) b.p(ox + 24 + (i % 6) * 2 + (i > 5 ? 1 : 0), y + 1 + (i > 5 ? 3 : 0), '#ffe9d0');
+    } },
+  };
+  /** 一间民居：草棚、瓦房、两层楼，四级再加一层阁楼，屋顶上开一扇老虎窗。 */
   function homeFor(id, lv) {
-    const roof = HOUSE_ROOF[id] || '#d8604a';
+    const h = HOMES[id] || HOMES.house1, wall = h.wall || PAL.plaster, dress = (q) => (b, ox, wy) => { if (q.extra) q.extra(b, ox, wy); if (h.dress) h.dress(b, ox, wy, lv, q); };
+    const build = (q) => house(Object.assign({ wall, wallStyle: h.style, timber: !h.style, roof: h.roof, roofStyle: 'tile', eave: 2, at: q.door.x }, q, { extra: dress(Object.assign({ eave: 2, at: q.door.x }, q)) }));
     if (lv === 1) {
-      return house({
-        W: 32, wallH: 13, roofH: 16, inset: 6, wall: '#c89a62', wallStyle: 'log', roof: PAL.thatch, roofStyle: 'thatch',
-        door: { x: 12, w: 7, h: 10, col: '#8a5630' }, wins: [[23, 4, 5, 5]],
-        extra: (b, ox, wy) => { b.r(ox + 2, wy - 3, 6, 2, roof).r(ox + 24, wy - 3, 6, 2, roof); },
+      return build({
+        W: 32, wallH: 13, roofH: 16, inset: 6, wall: h.wall || '#c89a62', wallStyle: h.style || 'log', timber: false, roof: PAL.thatch, roofStyle: 'thatch',
+        door: { x: 12, w: 7, h: 10, col: h.door || '#8a5630' }, wins: [[23, 4, 5, 5]],
+        extra: (b, ox, wy) => { b.r(ox + 2, wy - 3, 6, 2, h.roof).r(ox + 24, wy - 3, 6, 2, h.roof); },
       });
     }
-    if (lv === 2) {
-      return house({
-        W: 40, wallH: 16, roofH: 21, wall: PAL.plaster, timber: true, roof, roofStyle: 'tile', chimney: 8,
-        door: { x: 16, w: 8, h: 12, col: '#8a5630' }, wins: [[5, 5, 6, 6], [29, 5, 6, 6]],
-      });
-    }
-    return house({
-      W: 44, wallH: 25, roofH: 21, wall: PAL.plaster, timber: true, floors: 2, roof: dim(roof, 0.12), roofStyle: 'tile', chimney: 33,
-      door: { x: 18, w: 8, h: 11, col: '#7a4c2c' }, wins: [[5, 3, 6, 5], [19, 3, 6, 5], [33, 3, 6, 5], [5, 16, 6, 5], [33, 16, 6, 5]],
-      extra: (b, ox, wy) => {
-        for (const x of [4, 32]) { b.r(ox + x, wy + 23, 8, 2, WOOD); b.p(ox + x + 1, wy + 22, '#f29aa6').p(ox + x + 3, wy + 22, '#ffd65a').p(ox + x + 5, wy + 22, '#f29aa6'); }
+    if (lv === 2) return build({ W: 40, wallH: 16, roofH: 21, chimney: 8, door: { x: 16, w: 8, h: 12, col: h.door || '#8a5630' }, wins: [[5, 5, 6, 6], [29, 5, 6, 6]] });
+    const box = (b, ox, wy) => { for (const x of [4, 32]) { b.r(ox + x, wy + 23, 8, 2, WOOD); b.p(ox + x + 1, wy + 22, '#f29aa6').p(ox + x + 3, wy + 22, '#ffd65a').p(ox + x + 5, wy + 22, '#f29aa6'); } };
+    const two = { W: 44, wallH: 25, roofH: 21, floors: 2, roof: dim(h.roof, 0.12), chimney: 33, eave: 13, door: { x: 18, w: 8, h: 11, col: h.door || '#7a4c2c' }, wins: [[5, 3, 6, 5], [19, 3, 6, 5], [33, 3, 6, 5], [5, 16, 6, 5], [33, 16, 6, 5]], extra: box };
+    if (lv === 3) return build(two);
+    return build(Object.assign(two, {
+      roofH: 30, inset: 7, chimney: 36,
+      extra(b, ox, wy) {
+        box(b, ox, wy);
+        const x = ox + 14, y = wy - 24, roof = dim(h.roof, 0.12), edge = dim(h.roof, 0.6);
+        b.r(x + 1, y + 7, 14, 13, edge).r(x + 2, y + 7, 12, 12, wall).r(x + 2, y + 18, 12, 1, dim(wall, 0.32));                                          // 老虎窗：一个小山头，两边铺瓦，底下一扇窗
+        for (let i = 0; i < 9; i++) b.r(x + 6 - i, y + i, 4 + i * 2, 1, edge).r(x + 7 - i, y + i, 2 + i * 2, 1, wall).r(x + 7 - i, y + i, Math.min(3, 1 + i), 1, lit(roof, 0.38)).r(x + 8 + i - Math.min(2, i), y + i, Math.min(3, 1 + i), 1, roof);
+        windowAt(b, x + 5, y + 10, 6, 6);
+        b.r(ox + 5, wy - 30, 2, 2, lit(roof, 0.4)).r(ox + 37, wy - 30, 2, 2, lit(roof, 0.4));
+        for (const at of [13, 29]) b.r(ox + at, wy + 14, 2, 1, '#f2c84a').r(ox + at, wy + 15, 2, 4, '#e2483a').p(ox + at, wy + 16, '#ff9a7a');            // 门口一对小灯笼
       },
-    });
+    }));
   }
   function workshop(lv) {
     const roof = lv === 1 ? PAL.thatch : lv === 4 ? '#4f8fb8' : '#a8703f';
@@ -772,7 +796,7 @@
     else if (id === 'bazaar') c = G.BazaarArt.arch(Math.min(5, n), 0);
     else if (id === 'dock') c = G.SeaArt.boat({ lv: Math.min(5, n), ang: 0.4, step: -1, food: 1 }).c;
     else if (id === 'cottage') c = cottage(Math.min(5, n));
-    else c = homeFor(id, Math.min(3, n));
+    else c = homeFor(id, Math.min(4, n));
     return (urls[key] = c.toDataURL());
   };
 
@@ -798,8 +822,7 @@
     for (const s of ['B', 'C']) for (const side of ['back', 'front', 'left']) list.push([`${s}${side}`, O.wall(s, side, 1)]);
     for (const lv of [1, 2, 3, 4, 5]) list.push(['小屋' + lv, cottage(lv)]);
     list.push(['小屋扩建', cottage(3, true)], ['货郎', stall()]);
-    for (const lv of [1, 2, 3]) list.push(['民居' + lv, homeFor('house' + lv, lv)]);
-    list.push(['民居四', homeFor('house4', 2)]);
+    for (const [id, lv] of [[1, 1], [2, 2], [3, 3], [4, 4], [5, 2], [5, 4], [6, 3], [6, 4]]) list.push([`民居${id}·${lv}`, homeFor('house' + id, lv)]);
     for (const lv of [1, 2, 3, 4]) list.push(['渔具台' + lv, workshop(lv)]);
     for (const lv of [1, 2, 3, 4, 5, 6, 7]) list.push(['仓库' + lv, store(G.STORE_IDS[lv % 3], lv)]);
     for (const lv of [1, 2, 3]) list.push(['工棚' + lv, yard(lv)]);

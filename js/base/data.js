@@ -52,8 +52,8 @@
       levels: [null, cost(80, 12, 0, 1), cost(2000, 25, 20, 2), cost(12000, 45, 50, 3), cost(32000, 80, 100, 5)],
     },
     house: {
-      name: '民居', max: 3, start: 0,
-      levels: [null, cost(500, 25, 10, 2), cost(3200, 45, 30, 3), cost(10000, 80, 60, 4)],
+      name: '民居', max: 4, start: 0,
+      levels: [null, cost(500, 25, 10, 2), cost(3200, 45, 30, 3), cost(10000, 80, 60, 4), cost(42000, 200, 140, 6)],
     },
     garden: {
       name: '菜园', max: 3, start: 0,
@@ -156,12 +156,12 @@
   const store = (name, reqRestaurant, needs) => Object.assign({}, G.BUILDINGS.storage, { name, reqRestaurant, needs, cap: [0, 30, 60, 120, 200, 320, 440, 600] });
   G.BUILDINGS.storage2 = store('二号仓库', 3, { storage: 2 });
   G.BUILDINGS.storage3 = store('三号仓库', 4, { storage2: 2 });
-  G.HOUSE_IDS = ['house1', 'house2', 'house3', 'house4'];
-  G.BUILDING_IDS = ['restaurant', 'stove', 'workshop', 'house1', 'house2', 'house3', 'house4', 'garden', 'storage', 'pier', 'traps', 'wheel', 'net', 'line', 'road', 'lumber', 'quarry', 'inn', 'bazaar', 'dock', 'yard', 'storage2', 'storage3', 'cottage'];
+  G.HOUSE_IDS = ['house1', 'house2', 'house3', 'house4', 'house5', 'house6'];
+  G.BUILDING_IDS = ['restaurant', 'stove', 'workshop', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'garden', 'storage', 'pier', 'traps', 'wheel', 'net', 'line', 'road', 'lumber', 'quarry', 'inn', 'bazaar', 'dock', 'yard', 'storage2', 'storage3', 'cottage'];
   G.buildingDef = (id) => (id.indexOf('house') === 0 ? G.BUILDINGS.house : G.BUILDINGS[id]);
   G.buildingName = (id) => {
     const i = G.HOUSE_IDS.indexOf(id);
-    return i >= 0 ? `民居${'一二三四'[i]}` : G.BUILDINGS[id].name;
+    return i >= 0 ? `民居${'一二三四五六'[i]}` : G.BUILDINGS[id].name;
   };
 
   /** 完工那一下喊什么。 */
@@ -238,7 +238,8 @@
 
   G.REP = { start: 30, served: 0.5, fast: 0.5, critic: 2, angry: -2, nothing: -1, rush: -1 };
 
-  G.NAMES = ['阿木', '小栗', '秋生', '杏儿', '石头', '阿澄', '月牙', '大福', '小鹿', '茶茶', '阿麦', '苗苗', '冬青', '柚子', '阿拙', '禾禾'];
+  G.NAMES = ['阿木', '小栗', '秋生', '杏儿', '石头', '阿澄', '月牙', '大福', '小鹿', '茶茶', '阿麦', '苗苗', '冬青', '柚子', '阿拙', '禾禾',
+    '春桃', '石榴', '青禾', '半夏', '大顺', '阿桂', '云朵', '麦穗', '阿棠', '山杏', '小荷', '栓子'];
 
   // ---- 任务：cur(state) 返回当前进度，全部是对状态的纯函数 ----
   const caught = (s, ...ids) => ids.reduce((a, id) => a + (s.stats.caught[id] || 0), 0);
@@ -297,6 +298,7 @@
     { id: 'toss', icon: 'ring', text: '一把套圈赢 10 个彩头', hint: '大集升到 2 级就有套圈的摊子。按住往后拉，松手抛出去，拉得越远抛得越远。', goal: 10, reward: 300, when: at('bazaar', 1), cur: (s) => s.bazaar.best.toss || 0 },
     { id: 'fest', icon: 'lantern', text: '去节庆台过一个节', hint: '逢年过节，广场上搭起台子，玩一回有节礼，还能学会一道节日菜。', goal: 1, reward: 300, when: (s) => s.buildings.restaurant >= 2 && !!(G.Fest.today(s) || G.Fest.next(s)), now: (s) => !!G.Fest.today(s) && !G.Fest.played(s), cur: (s) => count(s.fests) },
     { id: 'skill', icon: 'book', text: '教一个帮手练成熟手', hint: '在“居民”里点“练手艺”。练高一级，干活快一截，带回来的也多。', goal: 1, reward: 300, when: (s) => s.buildings.restaurant >= 3 && s.residents.some((r) => r.job), cur: (s) => s.residents.filter((r) => r.lv >= 2).length },
+    { id: 'village', icon: 'people', text: '全村二十四口', hint: '民居能盖六间，一间盖到 4 级住四位。人够了，哪个岗位都请得满。', goal: 24, reward: 5000, when: (s) => s.residents.length >= 8, cur: (s) => s.residents.length },
     { id: 'machines', icon: 'axe', text: '东山上造好两样机器', hint: '伐木风车和采石吊架，造好就自己往箱子里攒木头、石头。', goal: 2, reward: 600, when: at('road', 1), cur: (s) => Math.min(1, s.buildings.lumber) + Math.min(1, s.buildings.quarry) },
     { id: 'town', icon: 'cart', text: '坐车去一趟外镇', hint: '村东的驿站，天天有车去月牙镇。镇上能买料、叉鱼、学菜，还能赛骆驼。', goal: 1, reward: 800, when: at('road', 2), cur: (s) => G.Town.IDS.filter((t) => s.towns[t].been > 0).length },
     { id: 'taste', icon: 'spice', text: '改良出一道三星的菜', hint: '在灶台翻到“改良”，五样味道一格一格地加、减，越接近那边的口味，星越多。', goal: 3, reward: 1000, when: been, cur: (s) => Math.max(0, ...G.Town.IDS.map((t) => Math.max(0, ...Object.values(s.flavor[t]).map((q) => q.star)))) },

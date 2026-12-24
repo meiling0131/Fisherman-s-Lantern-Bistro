@@ -20,6 +20,8 @@
     house2: { x: 42, y: 10, w: 3, h: 3, stands: [{ x: 43, y: 13 }] },
     house3: { x: 37, y: 15, w: 3, h: 3, stands: [{ x: 38, y: 18 }] },
     house4: { x: 42, y: 15, w: 3, h: 3, stands: [{ x: 43, y: 18 }] },
+    house5: { x: 47, y: 10, w: 3, h: 3, stands: [{ x: 48, y: 13 }] },                     // 村东头的两间，小馆 5、6 级才盖得起
+    house6: { x: 48, y: 15, w: 3, h: 3, stands: [{ x: 49, y: 18 }] },
     garden: { x: 36, y: 24, w: 5, h: 3 },
     pier: { x: 26, y: 29, w: 1, h: 1 },                         // 码头旁的告示牌
     wheel: { x: 15, y: 4, w: 3, h: 2, stands: [{ x: 16, y: 6 }, { x: 15, y: 6 }] },       // 水车：在鱼汛起头的上游，轮子伸进水里
@@ -32,8 +34,8 @@
     storage3: { x: 41, y: 24, w: 3, h: 3, stands: [{ x: 42, y: 27 }] },
   };
   const SLOOP = { x: 37, y: 31, w: 3, h: 2, stands: PLOTS.dock.stands };                   // 船停在船坞跟前的浅水里
-  const LATE = { wheel: 26, net: 26, lumber: 26, quarry: 26, dock: 26, yard: 14, storage2: 14, storage3: 14 };      // 造得了的时候才立牌子的空地，和盖起来以后多高（像素）
-  const TIGHT = { yard: 1, storage2: 1, storage3: 1 };          // 贴着老树添进来的地块，四周不留空：挤掉一棵树，后头树石的编号就全错位了
+  const LATE = { wheel: 26, net: 26, lumber: 26, quarry: 26, dock: 26, yard: 14, storage2: 14, storage3: 14, house5: 14, house6: 14 };      // 造得了的时候才立牌子的空地，和盖起来以后多高（像素）
+  const TIGHT = { yard: 1, storage2: 1, storage3: 1, house5: 1, house6: 1 };          // 贴着老树添进来的地块，四周不留空：挤掉一棵树，后头树石的编号就全错位了
   const CHUTE = [16, 6, 18, 11];                                // 水车到厨房的水槽从这儿过，底下不长树
   const PIER_X = 24;                                            // 码头板占 x=24、25
   const PIER_TOP = 29;
@@ -84,13 +86,14 @@
     [40, 13, 41, 21], [33, 13, 43, 13], [33, 18, 43, 18], [31, 13, 31, 21], [31, 13, 33, 13],
     [24, 24, 25, 26],
   ];
+  const LANES = [[44, 13, 46, 13], [46, 14, 48, 14], [48, 13, 48, 13], [44, 18, 49, 18], [47, 19, 47, 21]];      // 通到村东头那两间的小路：撒完树石再铺，绕着老树走
   // 树和石头的散布区域：[x0, y0, x1, y1, 数量]
   // 存档里按下标记着谁被砍了几下，新的一片只能加在末尾
   const TREE_AREAS = [[15, 1, 46, 8, 20], [0, 1, 6, 16, 7], [0, 21, 6, 26, 4], [45, 9, 47, 20, 3], [42, 24, 47, 26, 2],
     [51, 1, 62, 10, 17], [51, 11, 54, 16, 3], [66, 18, 74, 20, 3], [68, 24, 74, 26, 3]];
   const ROCK_AREAS = [[15, 1, 46, 8, 8], [0, 1, 6, 16, 4], [0, 21, 6, 26, 3], [45, 9, 47, 20, 1], [28, 24, 34, 26, 2],
     [63, 2, 74, 10, 13], [71, 12, 74, 20, 3]];
-  const WANDER = [[21, 23], [27, 22], [40, 15], [41, 19], [36, 13], [42, 18], [24, 26], [30, 22], [35, 21], [26, 28]];
+  const WANDER = [[21, 23], [27, 22], [40, 15], [41, 19], [36, 13], [42, 18], [24, 26], [30, 22], [35, 21], [26, 28], [46, 14], [47, 20]];
 
   const riverCenter = (y) => 11 + 1.3 * Math.sin(y / 4.2 + 0.6);
   const inRect = (x, y, r) => x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3];
@@ -259,9 +262,8 @@
     }
     for (const y of BRIDGE_ROWS) for (let x = 0; x < w; x++) if (map.zone[y * w + x] === Z.RIVER_SHALLOW || map.zone[y * w + x] === Z.RIVER_DEEP) map.deck[y * w + x] = 1;
     for (let y = BOAT.y; y < BOAT.y + BOAT.h; y++) map.terrain[y * w + BOAT.x] = T.SHALLOW;
-    for (const [x0, y0, x1, y1] of DIRT) {
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (map.terrain[y * w + x] === T.GRASS) map.terrain[y * w + x] = T.DIRT;
-    }
+    const pave = (list) => { for (const [x0, y0, x1, y1] of list) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (map.terrain[y * w + x] === T.GRASS) map.terrain[y * w + x] = T.DIRT; };
+    pave(DIRT);
 
     // 树与石头（位置固定，是否被砍看 state.nodes）
     const reserved = [
@@ -278,6 +280,7 @@
     for (const t of map.border) { taken.add(t.x + ',' + t.y); t.variant = Math.floor(G.hash2(t.x * 5 + 1, t.y * 9 + 2) * 3); }
     map.trees = scatter(map, TREE_AREAS, taken, reserved, 3);
     map.rocks = scatter(map, ROCK_AREAS, taken, reserved, 11);
+    pave(LANES);
 
     // 沙滩上螃蟹蛤蜊的活动范围
     for (let y = 28; y <= 30; y++) {
@@ -520,8 +523,9 @@
       const raised = level > 0 || going(id);
       const tall = id === 'pier' ? 6 : !raised ? 0 : id === 'garden' ? 6 : LATE[id] || 14;
       add(map, { kind: 'plot', act: 'build', id, x: p.x, y: p.y, w: p.w, h: p.h, stands: p.stands, level, building: going(id), tall });
-      if (level > 0 && id.indexOf('house') === 0) light(map, p.x + 1, p.y + 2, 34);
-      if (level > 0 && (id === 'workshop' || id === 'storage' || LATE[id])) light(map, p.x + 1, p.y + p.h - 1, 30);
+      if (!level) continue;
+      if (G.HOUSE_IDS.includes(id)) light(map, p.x + 1, p.y + 2, 34);
+      else if (id === 'workshop' || id === 'storage' || LATE[id]) light(map, p.x + 1, p.y + p.h - 1, 30);
     }
 
     // 船坞跟前停着的船；造好以前，那儿就是一片浅水
