@@ -619,6 +619,36 @@ test('农人：收、照旧种上、浇水，都看得见他在地里走；账�
   assert.ok(s.farm.bed.filter((b) => b && b.id === 'radish' && b.age < 90).length >= beds * 0.8, '种回去了');
 });
 
+test('农人没活的时候在田头站着，那几格走得到', () => {
+  const s = play({ beds: 5 });
+  Object.assign(s.farm.lv, { coop: 3, mill: 2 });
+  G.Sim.init(s);
+  for (const x of [F.SIGN.x + 1, F.SIGN.x + 2]) assert.ok(G.Path.find(G.map, G.map.spots.home.x, G.map.spots.home.y, x, F.SIGN.y), `(${x},${F.SIGN.y})`);
+});
+
+test('开了地，杂工不会对着让开了的那几棵树砍', () => {
+  const s = play();
+  Object.assign(s.farm, { at: 0, land: [], bed: [], known: {}, total: 0 });
+  s.buildings.house1 = 2;
+  s.stone = 999;                                       // 石头够多，尽着砍树
+  G.Residents.sync(s);
+  for (const r of s.residents.slice(0, 2)) G.Residents.assign(s, r.id, 'laborer');
+  G.Sim.init(s);
+  s.clock = 8;
+  G.Actor.place(G.player, 24, 23);
+  let inside = 0, outside = 0;
+  const chop = (e) => { if (F.covers(e.x, e.y)) inside++; else outside++; };
+  G.bus.on('resident:chop', chop);
+  run(33 * 4);
+  assert.ok(inside > 0, '没开地的时候，那几棵照砍');
+  F.start(s);
+  inside = outside = 0;
+  run(33 * 5);
+  G.bus.off('resident:chop', chop);
+  assert.equal(inside, 0);
+  assert.ok(outside > 0, '别处的照砍');
+});
+
 test('还没开地、收得不够，请不到农人', () => {
   const s = play();
   s.buildings.house1 = 1;

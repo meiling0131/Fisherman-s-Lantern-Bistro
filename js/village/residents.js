@@ -31,7 +31,7 @@
   const center = (t) => t * TILE + 8;
 
   let map = null;
-  let workSites = null;          // 杂工走得到的树和石头：{ tree: [{ o, stand }], rock: […] }
+  let workSites = null;          // 杂工走得到的树和石头：{ of 照哪张地图排的, tree: [{ kind, x, y, stand }], rock: […] }
 
   // ---------- 人口 ----------
 
@@ -465,14 +465,17 @@
   // ---------- 杂工 ----------
 
   function sites() {
-    if (workSites) return workSites;
-    workSites = { tree: [], rock: [] };
+    if (workSites && workSites.of === map.objects) return workSites;
+    const old = workSites;                               // 地图重排过：还在的照旧，不用再找一遍路
+    workSites = { of: map.objects, tree: [], rock: [] };
     const home = map.spots.home;
     const near = (o) => G.dist(o.x, o.y, home.x, home.y);
     for (const kind of ['tree', 'rock']) {
       const list = map.objects.filter((o) => o.act === kind).sort((a, b) => near(a) - near(b));
       for (const o of list) {
         if (workSites[kind].length >= NEAR_SITES) break;
+        const same = old && old[kind].find((q) => q.x === o.x && q.y === o.y);
+        if (same) { workSites[kind].push(same); continue; }
         const stand = G.Map.standTile(map, o, center(home.x), center(home.y));
         if (stand && G.Path.find(map, home.x, home.y, stand.x, stand.y)) workSites[kind].push({ kind, x: o.x, y: o.y, stand });
       }
@@ -493,8 +496,9 @@
         return;
       }
     }
-    if (!n.site || n.stint <= 0) {
-      const all = sites(), bag = n.res.load || {};
+    const all = sites();
+    if (!n.site || n.stint <= 0 || !all[n.site.kind].includes(n.site)) {
+      const bag = n.res.load || {};
       const want = s.wood + (bag.wood || 0) <= (s.stone + (bag.stone || 0)) * WOOD_PER_STONE ? 'tree' : 'rock';      // 哪样少干哪样
       const list = all[want].length ? all[want] : all.tree.concat(all.rock);
       if (!list.length) { wander(n, dt); return; }
