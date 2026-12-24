@@ -173,6 +173,7 @@
       if (crates.length) tiles += tile('货船', `${crates.filter((o) => o.done).length}/${crates.length} 箱`);
       if (sum.mart) tiles += tile('其中大集', `${ico('coin', 's')}+${sum.mart}`, 'plus');
       if (sum.inn) tiles += tile('客栈', `${ico('coin', 's')}+${sum.inn}`, 'plus');
+      if (G.state.daily.farm.paid) tiles += tile('来摘菜的', `${ico('coin', 's')}+${G.state.daily.farm.paid}`, 'plus');
       if (sum.sea) tiles += tile('出海', `${ico('coin', 's')}+${sum.sea}`, 'plus');
       if (sum.wages) tiles += tile('发工资', `${ico('coin', 's')}−${sum.wages}`, 'minus');
       if (sum.fix) tiles += tile('修机器', `${ico('coin', 's')}−${sum.fix}`, 'minus');

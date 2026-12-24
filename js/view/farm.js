@@ -266,6 +266,7 @@
       if (!seen(e)) return;
       const own = A.PULLED[e.id];
       if (pops.length < 40) pops.push({ c: A.pulled(e.id, e.i & 1), x: e.x - 8, y: e.y + 8, from: R.time, dur: own ? 0.75 : 0.32 });
+      if (e.by && e.by.guest) return;          // 客人自己摘走的，不进她的篮子
       const key = `${e.item} ${e.by ? e.by.id : ''}`, q = pile[key] || (pile[key] = { n: 0, k: 0, x: 0, y: 0, grade: 0, by: e.by });
       q.n += e.n; q.k++; q.x += e.x; q.y += e.y; q.grade += e.grade;
       R.burst(e.x, e.y, 4, LEAFY, 30, 130, 0.4);

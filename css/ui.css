@@ -599,6 +599,7 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .ev.book { background: #4d6b3a; }
 .ev.trip { background: #6a5a3e; }
 .ev.slide { background: #8f5f2a; }
+.ev.farm { background: #5a7a2e; }
 
 /* ---------- 灯笼按钮 ---------- */
 .lamp {
