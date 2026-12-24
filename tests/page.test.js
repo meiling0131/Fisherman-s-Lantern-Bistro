@@ -8,12 +8,21 @@ const { resolve } = require('node:path');
 
 const root = resolve(__dirname, '..'), read = (f) => readFileSync(resolve(root, f), 'utf8');
 const page = read('index.html'), listed = [...page.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
-const files = ['js', 'js/art'].flatMap((d) => readdirSync(resolve(root, d)).filter((f) => f.endsWith('.js')).map((f) => `${d}/${f}`));
+const files = readdirSync(resolve(root, 'js'), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => `js/${f}`);
 
 test('每个脚本都叫到了，只叫一回，开局的 main.js 在最后', () => {
   assert.deepEqual(listed.slice().sort(), files.sort());
   assert.equal(new Set(listed).size, listed.length);
   assert.equal(listed.at(-1), 'js/main.js');
+});
+
+test('规则归规则，画面归画面：base、shop、village、places、story 里的不碰浏览器，也不找画面和界面那边的模块', () => {
+  const made = (dirs) => new Set(files.filter((f) => dirs.test(f)).flatMap((f) => [...read(f).matchAll(/\bG\.([A-Z]\w+) = /g)].map((m) => m[1])));
+  const seen = made(/^js\/(art|view|ui)\//);
+  for (const f of files.filter((q) => /^js\/(core\.js|base|shop|village|places|story)/.test(q))) {
+    const code = read(f).replace(/\/\*[\s\S]*?\*\/|(^|[^:'"])\/\/.*$/gm, '$1'), bad = code.match(/\b(document|window|navigator|localStorage|requestAnimationFrame|getContext)\b(?!['":])/g) || [];
+    assert.deepEqual([...new Set(bad.concat([...code.matchAll(/\bG\.(\w+)/g)].map((m) => m[1]).filter((n) => seen.has(n)).map((n) => 'G.' + n)))], [], f);
+  }
 });
 
 test('每个脚本头一件事就是读 globalThis.G：前面断了一个，后面的才拦得住', () => {
@@ -54,7 +63,7 @@ test('图标一个名字只画一次：重名的，后头那个会把前头的�
   assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
 });
 test('音效也是一个名字只有一声：重名的，后头那个会把前头的盖掉', () => {
-  const code = read('js/audio.js'), from = code.indexOf('const SFX = {'), table = code.slice(from, code.indexOf('\n  };', from));
+  const code = read('js/ui/audio.js'), from = code.indexOf('const SFX = {'), table = code.slice(from, code.indexOf('\n  };', from));
   const names = [...table.matchAll(/^    (\w+): \(/gm)].map((m) => m[1]);
   assert.ok(names.length > 40);
   assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);

@@ -1,5 +1,5 @@
 // 「第七盏渔火」的十幅画：漂来的小灯、下水、六盏灯各一幅、塔顶上看见的七盏灯、六条船靠岸。台词在 js/sealore.js。
-// 画法和零件跟 scenery.js、lore.js 一样；船是 art/sea.js 里那些，不带人的那一版，人在这儿单画，好说话、端碗。
+// 画法和零件跟 scenery.js、story/lore.js 一样；船是 art/sea.js 里那些，不带人的那一版，人在这儿单画，好说话、端碗。
 (function (G) {
   'use strict';
 

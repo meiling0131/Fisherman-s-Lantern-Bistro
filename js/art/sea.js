@@ -1,5 +1,5 @@
 // 出海的美术：船（俯视，十六个朝向，跟着船坞变样）、六盏灯的船和人、石头塔、礁石浪花、漂在海上的东西、海货和海菜的图标。
-// 摆到海面上的事在 render.js「人在海上」那一段，剧情大图在 sealore.js。
+// 摆到海面上的事在 view/render.js「人在海上」那一段，剧情大图在 story/sealore.js。
 (function (G) {
   'use strict';
 

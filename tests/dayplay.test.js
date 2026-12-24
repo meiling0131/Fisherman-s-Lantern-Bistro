@@ -1,4 +1,4 @@
-// 新鲜事里的七个小游戏：规则都在 js/dayplay.js 的上半截，不碰 DOM。
+// 新鲜事里的七个小游戏：规则都在 js/story/dayplay.js 的上半截，不碰 DOM。
 const test = require('node:test');
 const assert = require('node:assert');
 const { G } = require('./helpers.js');
@@ -30,13 +30,6 @@ test('七个小游戏都在，剧本里用到的一个不缺，名字、玩法�
     assert.equal(new Set(d.win).size, 3, id);
     for (const w of d.win) assert.ok(w.length >= 4 && w.length <= 20 && !/[a-zA-Z,.!?]/.test(w), `${id}：${w}`);
   }
-});
-
-test('没有界面的时候，开一局就当玩好了，马上回话', () => {
-  let got = null;
-  P.open('egg', {}, (r) => { got = r; });
-  assert.deepStrictEqual(got, { grade: 1, score: 0 });
-  assert.doesNotThrow(() => P.open('egg'));
 });
 
 test('会玩的人每一样都拿得到最好的成绩，一局不超过四十秒', () => {

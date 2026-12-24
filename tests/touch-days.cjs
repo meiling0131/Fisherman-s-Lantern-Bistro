@@ -73,6 +73,12 @@ module.exports = ({ assert, forward, settle }) => {
   }
 
   async function strip({ p, touch }) {
+    // 横幅、动作键照名字去找图标，规则那边不管画了没有
+    assert.deepEqual(await p.evaluate(() => {
+      const out = [], dig = (t) => { if (t && t.kind === 'gather' && !G.Icons.has('day_' + t.prop)) out.push(t.prop); for (const q of (t && t.list) || []) dig(q); };
+      for (const e of G.DayLore.EVENTS.concat(G.DayLore.JOBS)) { dig(e.task); dig(e.alt && e.alt.task); if (!G.Icons.has(e.icon)) out.push(e.id); }
+      return out;
+    }), [], '有图标没画');
     await day(p, 2);
     await p.waitForFunction(() => /等你/.test(document.querySelector('.ev.day').textContent), null, { timeout: 4000 });
     await begin(p);
@@ -120,8 +126,8 @@ module.exports = ({ assert, forward, settle }) => {
     await p.waitForSelector('.dp [data-a=go]');
     await p.waitForTimeout(300);
     await p.tap('.dp [data-a=go]');
-    await p.evaluate(() => { const j = G.DayPlay.current(); for (let i = 0; i < 9000 && !j.g.done; i++) { G.DayPlay.auto(j.g, 1 / 60); G.DayPlay.tick(j.g, 1 / 60); } });
-    await p.waitForFunction(() => { const j = G.DayPlay.current(); return j.phase === 'done' && j.doneT > 0.46; });
+    await p.evaluate(() => { const j = G.DayPlayUI.current(); for (let i = 0; i < 9000 && !j.g.done; i++) { G.DayPlay.auto(j.g, 1 / 60); G.DayPlay.tick(j.g, 1 / 60); } });
+    await p.waitForFunction(() => { const j = G.DayPlayUI.current(); return j.phase === 'done' && j.doneT > 0.46; });
     await p.tap('.dp .wok-foot .go');
     await talking(p);
     await p.waitForTimeout(200);

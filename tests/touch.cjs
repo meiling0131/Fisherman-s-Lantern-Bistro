@@ -573,9 +573,9 @@ async function missing({ p }) {
   assert.deepEqual(Object.entries(v.site.asked).filter(([, n]) => n !== 1), [], '好好的时候，每个文件只要一回');
   await v.close();
 
-  v = await visit((f, n) => (f === 'js/fishing.js' && n < 4 ? [503, 'cut', 'junk'][n - 1] : f === 'css/ui.css' && n < 3 ? [503, 'junk'][n - 1] : f === 'js/main.js' && n < 2 ? 503 : 0));
+  v = await visit((f, n) => (f === 'js/village/fishing.js' && n < 4 ? [503, 'cut', 'junk'][n - 1] : f === 'css/ui.css' && n < 3 ? [503, 'junk'][n - 1] : f === 'js/main.js' && n < 2 ? 503 : 0));
   await v.opened('中间、最后一个脚本和样式都断过');
-  assert.equal(v.site.asked['js/fishing.js'], 4);
+  assert.equal(v.site.asked['js/village/fishing.js'], 4);
   await v.close();
 
   v = await visit((f, n) => (f === 'js/core.js' && n < 2 ? 'junk' : 0));
@@ -584,9 +584,9 @@ async function missing({ p }) {
   await v.close();
 
   let bad = 503;
-  const broken = (f) => (f === 'js/fishing.js' ? bad : 0);
+  const broken = (f) => (f === 'js/village/fishing.js' ? bad : 0);
   v = await visit(broken);
-  await v.says(true, 'js/fishing.js', '下载不下来', '进度');
+  await v.says(true, 'js/village/fishing.js', '下载不下来', '进度');
   const fits = await v.box.evaluate((e) => { const r = e.firstElementChild.getBoundingClientRect(), b = e.querySelector('button').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && b.height >= 44; });
   assert.ok(fits, '提示要整个在屏幕里，按钮够手指按');
   assert.equal(await v.q.locator('[data-a=start]').count(), 0, '文件没齐，不该开局');
@@ -600,14 +600,14 @@ async function missing({ p }) {
 
   bad = 'junk';
   v = await visit(broken);
-  await v.says(true, 'js/fishing.js', '读不懂');
+  await v.says(true, 'js/village/fishing.js', '读不懂');
   bad = 0;
   await v.box.locator('button').tap();
   await v.opened('点一下接着补');
   await v.close();
 
-  v = await visit((f) => (/^(css\/ui\.css|js\/fishing\.js)$/.test(f) ? 'hold' : 0));
-  for (const f of ['css/ui.css', 'js/fishing.js']) {
+  v = await visit((f) => (/^(css\/ui\.css|js\/village\/fishing\.js)$/.test(f) ? 'hold' : 0));
+  for (const f of ['css/ui.css', 'js/village/fishing.js']) {
     await v.says(false, '还在下载', f);
     v.site.release(f);
   }
@@ -621,7 +621,7 @@ async function missing({ p }) {
   await v.opened('样式最后才断');
   await v.close();
 
-  v = await visit((f) => (f === 'js/works.js' ? 'boom' : 0));
+  v = await visit((f) => (f === 'js/view/works.js' ? 'boom' : 0));
   await v.says(false, '没能打开', '这里坏了');
   await v.close();
 }
@@ -649,7 +649,7 @@ async function swap({ p }) {
 
   // 换新的时候又断了一个：接着补的也得是新的，不能退回去拿存着的旧的
   let cut = 0;
-  now = (f) => (f === 'js/fishing.js' && !cut++ ? 503 : 0);
+  now = (f) => (f === 'js/village/fishing.js' && !cut++ ? 503 : 0);
   await q.reload();
   await ready();
   const o = await seen();

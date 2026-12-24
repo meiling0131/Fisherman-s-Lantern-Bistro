@@ -1,18 +1,10 @@
 'use strict';
-// 按依赖顺序加载逻辑层。尚未写出的模块先跳过，对应测试会因接口不存在而失败。
+// 照 index.html 里的先后加载规则那一层：core.js 和 base、shop、village、places、story 五个文件夹，都不碰浏览器。
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ORDER = [
-  'core', 'data', 'state', 'news', 'story', 'lore', 'sealore', 'year', 'fest', 'forage', 'terms', 'perks', 'cards', 'glow', 'crowd', 'gates', 'map', 'pathfind', 'actor',
-  'fight', 'fishing', 'wok', 'craft', 'cooking', 'trap', 'pot', 'auto', 'lab', 'evening', 'orders', 'hours', 'restaurant', 'building', 'feast', 'boat', 'residents', 'quests', 'events', 'booking', 'tale', 'side',
-  'decor', 'home', 'inn', 'cats', 'townmap', 'town', 'flavor', 'play', 'bazaar', 'wear', 'seamap', 'sea', 'daylore', 'dayplay', 'days', 'sim', 'cloudsync',
-];
-
-for (const name of ORDER) {
-  const file = path.join(__dirname, '..', 'js', name + '.js');
-  if (fs.existsSync(file)) require(file);
-}
+const root = path.join(__dirname, '..');
+for (const [, file] of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script src="(js\/(?:core\.js|(?:base|shop|village|places|story)\/[^"]+))"/g)) require(path.join(root, file));
 
 const G = globalThis.G || {};
 

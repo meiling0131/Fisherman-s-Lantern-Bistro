@@ -2,8 +2,8 @@
 // 版本公告：版本号对得上、从新到旧、每条都有话说。
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { resolve } = require('node:path');
+const { readFileSync, readdirSync } = require('node:fs');
+const { join, resolve } = require('node:path');
 const { G } = require('./helpers');
 
 const lines = G.VERSIONS.flatMap((v) => v.groups.flatMap(([, list]) => list));
@@ -32,7 +32,7 @@ test('每一版有名字、有日期、有几类；每条有图标、有名字�
 });
 
 test('点得开的那几条，指着的面板真有；指着的建筑也真有', () => {
-  const src = ['panels', 'crowdui', 'termui', 'wearui', 'catui', 'homeui', 'dayui', 'seaui', 'bazaarui', 'newsui'].map((f) => readFileSync(resolve(__dirname, `../js/${f}.js`), 'utf8')).join('\n');
+  const ui = resolve(__dirname, '../js/ui'), src = readdirSync(ui).map((f) => readFileSync(join(ui, f), 'utf8')).join('\n');
   for (const [, name, , panel, arg] of lines) {
     if (!panel) continue;
     assert.ok(new RegExp(`P(anels)?\\.define\\('${panel}'`).test(src), `${name} 指着没有的面板 ${panel}`);

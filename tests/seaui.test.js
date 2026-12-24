@@ -8,7 +8,7 @@ const { G, fresh } = require('./helpers.js');
 const panels = {};
 G.Panels = { define: (name, def) => { panels[name] = def; }, itemName: (id) => (G.ITEMS[id] || G.RECIPES[id]).name, cell: () => '' };
 G.UI = { strips: {}, asks: { soon: [], later: [], last: [] }, esc: String, ico: (n) => `<img ${n}>` };
-require('../js/seaui.js');
+require('../js/ui/sea.js');
 const V = G.SeaUI, Z = G.Sea;
 
 /** 听过 n 盏灯的故事、船坞 lv 级的一局，时间是晚上六点。 */

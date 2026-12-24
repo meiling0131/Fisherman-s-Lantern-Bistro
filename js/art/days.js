@@ -1,5 +1,5 @@
 // 新鲜事里的人和摆在地上的东西：柿子、雪堆、布匹、羊、孩子、虫子、灯笼、萤火虫、端着碗等的街坊，对门的面摊，第 30 天的长桌。
-// 只管画：东西在 G.Days.props、G.Days.folk、G.Days.feast 里，怎么动在 days.js。
+// 只管画：东西在 G.Days.props、G.Days.folk、G.Days.feast 里，怎么动在 story/days.js。
 (function (G) {
   'use strict';
 

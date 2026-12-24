@@ -1,5 +1,5 @@
 // 邻镇的美术：月牙镇的沙丘、土楼、骆驼、泉边的楼阁；云顶镇的雪山、木屋、冰砖、雪橇；两镇的镇民，还有村里的驿站。
-// 尺寸跟着 townmap.js 里占的格子走，底边对齐，高出来的往上长。
+// 尺寸跟着 places/townmap.js 里占的格子走，底边对齐，高出来的往上长。
 (function (G) {
   'use strict';
 
@@ -613,7 +613,7 @@
     return { c, x: o.x * TILE + Math.round((o.w * TILE - c.width) / 2), y: bottom - c.height + 1, sort: bottom - 1, flat: false, foot: FOOT[o.kind] || 0 };
   };
 
-  /** 画路上那几秒、驿站面板上的小画（ride.js）、支线的画（lore.js）时接着用。 */
+  /** 画路上那几秒、驿站面板上的小画（ride.js）、支线的画（story/lore.js）时接着用。 */
   A.kit = { sky, dune, peak, puff, smallPine, wagon, adobe, pavilion, camel, palm, cabin, pine, snowman, tent, awning, jar, sled, oven };
 
   /** 图鉴用。 */

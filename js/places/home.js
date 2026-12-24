@@ -1,0 +1,322 @@
+// 小屋里面：早上在床上醒来，晚上回来睡觉。不依赖 DOM。
+// 屋里是一张小地图（9×9 到 17×13 格，跟着小屋的级数），和外面的地图同一种结构，寻路和角色照用；人在屋里时，钟不走，外面停着。
+(function (G) {
+  'use strict';
+
+  const TILE = G.TILE;
+  const T = G.T;
+  const H = (G.Home = { inside: false, map: null, waking: 0, asleep: false, seat: null, guest: null });
+  const WAKE = 1.7;                   // 睁眼以后还要迷糊多久（秒）
+  const EVENING = 18;                 // 几点以后、店也不开着了，进屋直接走到床边
+  H.REST_BY = 23.5;                   // 这个钟点以前上床，第二天算睡得足（晚市 22 点收，留出走回来的工夫）
+  H.REST = { boost: 1.2, until: 12 }; // 睡得足：走路快几成，管到几点
+  /** 屋里几格宽、几格高，连墙算。每一级往右、往下长，左上角不动。 */
+  H.size = (s) => G.BUILDINGS.cottage.size[s.buildings.cottage] || G.BUILDINGS.cottage.size[1];
+  const door = (s) => ({ x: 4, y: H.size(s)[1] - 1 });      // 门跟着最底下那排
+
+  // lv：小馆几级才有；cot：小屋几级才有；when：什么时候才有；solid 为 false 的不挡路；挂在墙上的都算在 y 0–1 两行里
+  const THINGS = [
+    { kind: 'bed', act: 'bed', x: 1, y: 2, w: 2, h: 2, tall: 10, stands: [{ x: 3, y: 3 }, { x: 3, y: 2 }] },
+    { kind: 'trophy', act: 'trophy', x: 1, y: 0, w: 2, tall: 12, stands: [{ x: 3, y: 2 }] },
+    { kind: 'calendar', act: 'calendar', x: 3, y: 1, tall: 22, stands: [{ x: 3, y: 2 }] },
+    { kind: 'window', act: 'window', x: 4, y: 1, w: 2, tall: 22, stands: [{ x: 4, y: 2 }, { x: 5, y: 2 }] },
+    { kind: 'medals', act: 'medals', x: 6, y: 0, w: 2, tall: 12, stands: [{ x: 5, y: 2 }] },
+    { kind: 'lots', act: 'lots', x: 6, y: 2, tall: 8, stands: [{ x: 6, y: 3 }, { x: 5, y: 2 }] },
+    { kind: 'table', act: 'table', x: 6, y: 5, w: 2, tall: 8, stands: [{ x: 6, y: 4 }, { x: 7, y: 4 }, { x: 6, y: 6 }, { x: 7, y: 6 }] },
+    { kind: 'basket', act: 'basket', x: 7, y: 3, stands: [{ x: 7, y: 4 }, { x: 6, y: 3 }] },
+    { kind: 'rug', x: 3, y: 4, w: 3, h: 3, lv: 2, solid: false },
+    { kind: 'plant', act: 'plant', x: 7, y: 7, tall: 10, lv: 3, stands: [{ x: 6, y: 7 }] },
+    { kind: 'shelf', act: 'shelf', x: 1, y: 5, tall: 16, lv: 4, stands: [{ x: 1, y: 6 }, { x: 2, y: 5 }] },
+    { kind: 'heater', act: 'heater', x: 7, y: 2, tall: 12, lv: 5, stands: [{ x: 6, y: 3 }] },
+    { kind: 'lamps', act: 'hopes', x: 1, y: 0, w: 7, tall: 26, stands: [{ x: 4, y: 2 }, { x: 5, y: 2 }] },
+    { kind: 'palace', act: 'palace', x: 1, y: 7, tall: 18, lv: 6, stands: [{ x: 2, y: 7 }, { x: 1, y: 6 }] },
+    { kind: 'wardrobe', act: 'wardrobe', x: 2, y: 7, tall: 22, when: (s) => !G.Wear.why(s), stands: [{ x: 3, y: 7 }, { x: 2, y: 6 }] },
+    { kind: 'seaview', act: 'seaview', x: 14, y: 1, w: 2, tall: 38, cot: 5, stands: [{ x: 14, y: 2 }, { x: 15, y: 2 }, { x: 13, y: 2 }] },
+  ];
+  /** 原来就有的那些东西，按小馆、小屋的级数。家具占了地方的要先让一让，见 places/decor.js 的 plan。 */
+  H.layout = (s) => {
+    const at = door(s);
+    return THINGS.filter((t) => (t.lv || 1) <= s.buildings.restaurant && (t.cot || 1) <= s.buildings.cottage && (!t.when || t.when(s))).map((t) => Object.assign({ w: 1, h: 1 }, t))
+      .concat({ kind: 'door', act: 'door', solid: false, stands: [at], x: at.x, y: at.y, w: 1, h: 1 });
+  };
+
+  function build(s) {
+    const p = G.Decor.plan(s), { w, h } = p, layer = () => new Uint8Array(w * h);
+    const map = { w, h, terrain: layer().fill(T.FLOOR), zone: layer(), deck: layer(), blocked: p.grid, slow: layer(), objects: p.things.concat(p.items.map((q) => furn(s, q))), lights: [] };
+    light(map, s);
+    return map;
+  }
+  /** 屋里的灯：桌上的油灯、炉火、宫灯、亮着的心愿灯，和点着的家具。 */
+  function light(map, s) {
+    const add = (x, y, r) => map.lights.push({ x, y, r });
+    map.lights = [];
+    for (const o of map.objects) {
+      if (o.kind === 'table' || o.kind === 'heater') add((o.x + o.w / 2) * TILE, o.y * TILE, 62);
+      if (o.kind === 'palace') add((o.x + 0.5) * TILE, (o.y - 0.5) * TILE, 58);
+      if (o.kind === 'lamps') G.Tale.hopes(s).forEach((h, i) => { if (h.day) add(20 + i * 9.35, -15, 22); });      // 点亮的那几盏
+      if (o.lamp && G.Decor.lit(o.put)) add((o.x + o.w / 2) * TILE, (o.y + o.h) * TILE - 10 - o.tall / 2, o.lamp);
+    }
+  }
+  /** 一件摆出来的家具，写成地图上的东西。 */
+  function furn(s, q) {
+    const f = G.FURNITURE[q.id], o = { kind: 'furn', id: q.id, i: q.i, on: q.on, put: s.home.put[q.i], x: q.x, y: q.y, w: q.w, h: q.h, tall: f.tall, solid: q.on === 'floor', lamp: f.lamp || 0, n: 0, t: 99 };
+    if (!f.use) return o;
+    o.act = 'furn'; o.stands = [];
+    for (let x = q.x; x < q.x + q.w; x++) o.stands.push({ x, y: q.y + q.h });
+    if (q.on === 'floor') { for (let y = q.y + q.h - 1; y >= q.y; y--) o.stands.push({ x: q.x - 1, y }, { x: q.x + q.w, y }); for (let x = q.x; x < q.x + q.w; x++) o.stands.push({ x, y: q.y - 1 }); }
+    return o;
+  }
+  /** 屋里变了（摆了家具、盖大了）：照着重搭一遍，人站的地方不动。 */
+  H.refresh = () => {
+    if (!H.inside) return;
+    H.map = build(G.state);
+    H.seat = null;
+    seat(H.guest);
+    const p = G.player, t = G.Actor.tileOf(p), at = G.Map.nearestWalkable(H.map, t.x, t.y, H.map.w);
+    if (at && (at.x !== t.x || at.y !== t.y)) G.Actor.place(p, at.x, at.y);
+  };
+  const thing = (act) => H.map.objects.find((o) => o.act === act);
+
+  /** 进到屋里，站在 at 这一格。 */
+  function step(at, dir) {
+    const p = G.player;
+    H.inside = true; H.asleep = false; H.waking = 0; H.seat = null;
+    H.map = build(G.state);
+    G.Actor.place(p, at.x, at.y);
+    p.dir = dir;
+    p.boost = 1;
+    p.intent = p.queued = p.afterServe = p.act = null;
+  }
+
+  H.reset = () => {
+    H.inside = false; H.asleep = false; H.waking = 0; H.map = null; H.seat = null; H.guest = null;
+    G.bus.off('rest:end', rested); G.bus.on('rest:end', rested);
+  };
+  /** 歇到点了，从躺椅上起来。 */
+  function rested() { if (H.seat && G.FURNITURE[H.seat.id].use === 'rest') H.seat = null; }
+  /** 刚到早上，还没出过门。 */
+  H.morning = (s) => s.clock === G.DAY_START;
+
+  /** 早上在床上醒来。头一回先放开场，放完再醒。 */
+  H.wake = () => {
+    step({ x: 3, y: 3 }, 'down');
+    if (G.state.tale.from) rise(); else G.Tale.begin(G.state, rise);
+  };
+  function rise() {
+    H.waking = WAKE;
+    G.bus.emit('home:wake', { day: G.state.day, rested: G.state.daily.rested });
+    G.Decor.wake(G.state);
+    welcome(G.Decor.caller(G.state));
+  }
+  /** 天黑了，店也不开着：该睡了。 */
+  const bedtime = (s) => s.clock >= EVENING && !s.open;
+  /** 从门口进屋。该睡了就自己走到床边。 */
+  H.enter = () => {
+    const at = door(G.state);
+    step({ x: at.x, y: at.y - 1 }, 'up');
+    G.bus.emit('home:enter', {});
+    if (bedtime(G.state)) H.visit(thing('bed'));
+  };
+  H.leave = () => {
+    const p = G.player, at = G.map.spots.home;
+    H.reset();
+    G.Actor.place(p, at.x, at.y);
+    p.dir = 'down';
+    p.intent = p.queued = null;
+    G.bus.emit('home:leave', {});
+  };
+
+  // ---------- 在屋里走动 ----------
+
+  /** 还赖在床上、还坐着，就马上起来。 */
+  const up = (H.up = () => { H.waking = 0; H.seat = null; });
+
+  function go(x, y, mark) {
+    const p = G.player, { w, h } = H.map, t = G.Map.nearestWalkable(H.map, G.clamp(Math.floor(x / TILE), 0, w - 1), G.clamp(Math.floor(y / TILE), 0, h - 1), w);
+    if (!t || !G.Actor.goTo(p, H.map, t.x, t.y)) return 'blocked';
+    p.intent = { type: 'move' };
+    if (mark) G.bus.emit('tap:move', { x: t.x * TILE + 8, y: t.y * TILE + 8 });
+    return 'move';
+  }
+  H.pick = (x, y, pad) => G.Map.pickObject(H.map, x, y, pad);
+  /** 站到哪儿去碰它：站位里走得到、离得最近的；家具被围住了，就走到最靠近它的地方。 */
+  function reach(o) {
+    const p = G.player, me = G.Actor.tileOf(p), can = (t) => G.Path.find(H.map, me.x, me.y, t.x, t.y);
+    const first = G.Map.standTile(H.map, o, p.x, p.y);
+    if ((first && can(first)) || o.act !== 'furn') return first;
+    let best = null, bestD = Infinity;
+    for (let y = 2; y < H.map.h - 1; y++) for (let x = 1; x < H.map.w - 1; x++) {
+      const d = G.dist(x + 0.5, y + 0.5, o.x + o.w / 2, o.y + o.h / 2);
+      if (d < bestD && G.Map.walkable(H.map, x, y) && can({ x, y })) { bestD = d; best = { x, y }; }
+    }
+    return best;
+  }
+  H.visit = (o) => {
+    if (!o) return 'none';
+    up();
+    if (o.act === 'decorate') { G.bus.emit('decor:open', {}); return 'open'; }      // 大按钮上那句「布置小屋」
+    const p = G.player, stand = reach(o);
+    if (!stand || !G.Actor.goTo(p, H.map, stand.x, stand.y)) return 'blocked';
+    p.intent = { type: 'use', obj: o, stand };
+    return 'use';
+  };
+  H.tap = (x, y) => {
+    up();
+    const o = H.pick(x, y);
+    return o ? H.visit(o) : go(x, y, true);
+  };
+  H.hold = (x, y) => { up(); return go(x, y, false); };
+
+  H.update = (dt) => {
+    const p = G.player;
+    for (const o of H.map.objects) if (o.t != null) o.t += dt;
+    if (H.waking > 0) { H.waking = Math.max(0, H.waking - dt); return; }
+    if (p.steer) { p.intent = null; H.seat = null; }
+    if (H.seat) return;
+    const r = p.steer ? G.Actor.steer(p, H.map, p.steer.x, p.steer.y, dt) : G.Actor.update(p, H.map, dt);
+    const at = G.Actor.tileOf(p), it = p.intent;
+    if (at.x === 4 && at.y === H.map.h - 1) return H.leave();
+    if (!it || r === 'moving' || p.moving) return;
+    p.intent = null;
+    if (it.type === 'use' && at.x === it.stand.x && at.y === it.stand.y) interact(it.obj);
+  };
+
+  const BEDTIME = 17;                                 // 几点以后，站在床边动作键才是「睡觉」；早了也能直接点床
+  const LABELS = {
+    bed: '睡觉', calendar: '看年历', window: '看窗外', medals: '看牌匾', lots: '竹签', table: '小桌', basket: '猫窝', trophy: '看大鱼',
+    plant: '看看花', shelf: '鱼册', heater: '暖炉', hopes: '心愿灯', palace: '宫灯', wardrobe: '换衣裳', door: '出门', seaview: '看海', guest: '打招呼',
+  };
+  /** 动作键：身边最近的那样东西。没有返回 null。 */
+  H.near = () => {
+    const p = G.player;
+    if (H.seat) return { kind: 'thing', label: '起来', target: { act: 'up', x: H.seat.x, y: H.seat.y, w: H.seat.w, h: H.seat.h, tall: H.seat.tall } };
+    let best = null, bestD = 26;                       // 站在它的站位上，或者差半步
+    for (const o of H.map.objects) {
+      if (!o.act || !o.stands || (o.act === 'bed' && G.state.clock < BEDTIME) || (o.act === 'trophy' && !H.biggest(G.state))) continue;      // 早上刚起来，不催人再躺下；还没挂上鱼的空板也不提
+      for (const t of o.stands) {
+        const d = G.dist(p.x, p.y, t.x * TILE + 8, t.y * TILE + 8) + (o.act === 'door' ? 0 : 1) + (o.tall > 20 || o.on === 'wall' ? 3 : 0);
+        if (d < bestD) { bestD = d; best = o; }
+      }
+    }
+    return best && { kind: 'thing', label: best.act === 'furn' ? G.FURNITURE[best.id].label : LABELS[best.act], target: best };
+  };
+  /** 不管站得正不正，当场就用。 */
+  H.use = (o) => {
+    if (o.act === 'door') return H.leave();
+    up();
+    if (o.act === 'up') return;
+    G.Actor.stop(G.player);
+    G.player.intent = null;
+    interact(o);
+  };
+
+  // ---------- 屋里的东西 ----------
+
+  const SKY = { 和风: '和风轻轻吹，是个开张的好日子', 晴天: '晴天，今天客人多两成', 小雨: '小雨，河里鱼虾更多', 飘雪: '下着雪，河里鱼虾更多' };
+
+  function interact(o) {
+    const s = G.state, p = G.player;
+    const say = (text) => G.bus.emit('toast', { text, kind: 'info' });
+    const open = (panel, more) => G.bus.emit('ui:open', Object.assign({ panel }, more));
+    G.Actor.face(p, (o.x + o.w / 2) * TILE, (o.y + o.h / 2) * TILE);
+    switch (o.act) {
+      case 'bed': open('sleep'); break;
+      case 'calendar': open('plan'); break;
+      case 'medals': open('plan'); break;
+      case 'hopes': open('hopes'); break;
+      case 'lots': open('cards'); break;
+      case 'table': {
+        const note = G.Booking.today(s);
+        if (G.Tale.mail(s)) open('letter');
+        else if (G.Booking.offer(s).length) open('book');
+        else if (note && !note.state) say(`${note.at} 点，${note.who}来 ${note.n} 位，都吃${G.RECIPES[note.dish].name}`);
+        else if (s.tale.read) open('letter', { i: s.tale.read - 1 });
+        else say('桌上空着，明天早上再来看看');
+        break;
+      }
+      case 'window': say(`窗外${SKY[G.Year.sky(s)]}`); break;
+      case 'basket':
+        if (!G.Cats.nest(s, (o.x + 0.5) * TILE, (o.y + 0.5) * TILE)) say(s.cat.home ? '窝里一个圆圆的坑，还热着。猫都在客栈里玩呢' : '空着的窝，要是有只猫就好了');
+        break;
+      case 'trophy': {
+        const b = H.biggest(s);
+        say(b ? `最大的一条：${G.FISH[b.sp].name}，${b.cm} 厘米` : '这儿空着，抓到大鱼就挂上来');
+        break;
+      }
+      case 'shelf': open('bag', { tab: 'fish' }); break;
+      case 'wardrobe': open('wear'); break;
+      case 'plant': say('叶子又长了一片'); break;
+      case 'palace': say('宫灯一点，满屋子都亮堂'); break;
+      case 'heater': say('炉子烧得正旺，屋里暖烘烘的'); break;
+      case 'seaview': say(SEA[Math.min(3, Math.floor((s.clock - 6) / 4.5))]); break;
+      case 'furn': play(o); break;
+      case 'guest': chat(); break;
+      default: break;
+    }
+  }
+  const SEA = ['海面刚亮，头一条船已经出去了', '海蓝得发亮，看得见灯塔', '日头往海里落，帆都成了金的', '黑漆漆的海上，漂着几点灯'];      // 落地窗外，一个时辰一样
+
+  // ---------- 家具，和来串门的 ----------
+
+  /** 碰一下家具：坐上去、点着、动一阵、开面板、说一句。画面和声音听 decor:use。 */
+  function play(o) {
+    const s = G.state, p = G.player, f = G.FURNITURE[o.id];
+    const taken = H.guest && H.guest.on === o;
+    if (f.use === 'open') { G.bus.emit('ui:open', Object.assign({}, f.open)); return; }
+    if (taken && (f.use === 'sit' || f.use === 'rest')) { G.bus.emit('toast', { text: `${H.guest.name}正坐着呢，让客人先坐`, kind: 'info' }); return; }
+    const lit = f.use === 'flip' ? G.Decor.flip(s, o.i) : null, n = lit === null ? o.n : lit ? 0 : 1;      // 点着说头一句，熄了说第二句
+    o.n++; o.t = 0;
+    if (lit !== null) light(H.map, s);
+    G.bus.emit('decor:use', { id: o.id, use: f.use, how: f.how || '', n: o.n, lit, x: (o.x + o.w / 2) * TILE, y: (o.y + o.h) * TILE - 8 - o.tall });
+    const nap = f.use === 'rest' && !!G.Sim.rest;
+    if (nap) G.Sim.rest();                                                            // 歇到开门。歇不了（没到时候、店里有客人）它自己说为什么，人就只是躺一躺
+    if (f.use === 'sit' || f.use === 'rest') { H.seat = o; p.dir = 'down'; }
+    const text = !nap && G.Decor.line(s, o.id, n);
+    if (text) G.bus.emit('toast', { text, kind: 'info' });
+  }
+
+  /** 来串门的：站在说起的那件家具跟前（能坐的就坐上去），等着人来打招呼。c 见 D.caller。 */
+  function welcome(c) {
+    if (!c) return;
+    const g = H.guest = { name: c.name, lines: c.lines, near: c.near, n: 0, on: null, actor: G.Actor.create('resident', 0, 0) };
+    Object.assign(g.actor, { seed: c.seed, job: c.job || '' });
+    seat(g);
+  }
+  function seat(g) {
+    if (!g) return;
+    const map = H.map, o = g.near && map.objects.find((q) => q.id === g.near), keep = (t) => (t.x === 3 && t.y === 3) || (t.x === 4 && t.y >= map.h - 2);
+    const ok = (t) => G.Map.walkable(map, t.x, t.y) && !keep(t) && !!G.Path.find(map, 3, 3, t.x, t.y);
+    const at = (o && o.stands.find(ok)) || [{ x: 5, y: 4 }, { x: 5, y: 3 }, { x: 5, y: 6 }, { x: 3, y: 5 }, { x: 2, y: 4 }, { x: 3, y: 6 }].find(ok) || { x: 4, y: 3 };
+    G.Actor.place(g.actor, at.x, at.y);
+    g.actor.dir = 'down';
+    g.on = o && G.FURNITURE[o.id].use === 'sit' ? o : null;
+    if (o && !g.on) G.Actor.face(g.actor, (o.x + o.w / 2) * TILE, (o.y + o.h / 2) * TILE);
+    const b = g.on || { x: at.x, y: at.y, w: 1, h: 1 };
+    const around = [];
+    for (let y = b.y - 1; y <= b.y + b.h; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) if (x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h) around.push({ x, y });
+    map.objects = [{ kind: 'guest', act: 'guest', solid: false, x: b.x, y: b.y, w: b.w, h: b.h, tall: 14, stands: around }].concat(map.objects.filter((q) => q.kind !== 'guest'));
+  }
+  function chat() {
+    const g = H.guest;
+    if (!g) return;
+    if (!g.on) G.Actor.face(g.actor, G.player.x, G.player.y);
+    G.bus.emit('home:say', { name: g.name, text: g.lines[g.n++ % g.lines.length], actor: g.actor });
+  }
+
+  /** 抓过的最大一条鱼：{ sp, cm }；还没有返回 null。 */
+  H.biggest = (s) => Object.keys(s.records).reduce((best, sp) => (!best || s.records[sp] > best.cm ? { sp, cm: s.records[sp] } : best), null);
+
+  /** 屋里现在该做的事，格式和 Sim.guide() 一样；label 直接写在大按钮上。 */
+  H.guide = () => {
+    const s = G.state;
+    const [act, label] = bedtime(s) ? ['bed', G.Tale.due(s) ? '他今晚就到' : '上床睡觉']
+      : G.Tale.mail(s) ? ['table', '看看桌上的信']
+      : !s.flags.hopes && G.Year.nth(s) >= 2 ? ['hopes', '看看墙上的灯']
+      : G.Booking.offer(s).length ? ['table', '看看桌上的条子']
+      : s.lots > 0 && !G.Cards.live(s).length ? ['lots', '抽一支签']
+      : s.day >= 4 && !s.wear.seen && thing('wardrobe') ? ['wardrobe', '看看新来的衣橱']
+      : !s.flags.decor && !G.Decor.wait(s) ? ['decorate', '布置小屋'] : ['door', '出门'];
+    const o = thing(act) || { act, x: 5, y: 4, w: 1, h: 1 };
+    return { x: (o.x + o.w / 2) * TILE, y: o.y * TILE + 8, label, obj: o };
+  };
+})(globalThis.G = globalThis.G || {});

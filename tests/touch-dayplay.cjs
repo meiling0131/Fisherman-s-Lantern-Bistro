@@ -1,20 +1,20 @@
 'use strict';
 // 新鲜事里的七个小游戏：真用手指点、拖、按，看应不应手；玩完、半路不玩都回得了话。
 module.exports = ({ assert }) => {
-  const job = (p) => p.evaluate(() => { const j = G.DayPlay.current(); return j && { phase: j.phase, g: JSON.parse(JSON.stringify(Object.assign({}, j.g, { then: null }))) }; });
+  const job = (p) => p.evaluate(() => { const j = G.DayPlayUI.current(); return j && { phase: j.phase, g: JSON.parse(JSON.stringify(Object.assign({}, j.g, { then: null }))) }; });
   const enter = async (p, id, opts) => {
-    await p.evaluate(([game, o]) => { window.R = null; G.DayPlay.open(game, o, (r) => { window.R = r; }); }, [id, opts || {}]);
+    await p.evaluate(([game, o]) => { window.R = null; G.DayPlayUI.open(game, o, (r) => { window.R = r; }); }, [id, opts || {}]);
     assert.equal((await job(p)).phase, 'intro', id);
     await p.waitForTimeout(250);
     await p.tap('.dp [data-a=go]');
     assert.equal((await job(p)).phase, 'play', id);
   };
   /** 画面上的一点在屏幕上哪里。 */
-  const at = (p, x, y) => p.evaluate(([a, b]) => { const r = G.DayPlay.current().cv.getBoundingClientRect(); return { x: r.left + (r.width * a) / 150, y: r.top + (r.height * b) / 104 }; }, [x, y]);
+  const at = (p, x, y) => p.evaluate(([a, b]) => { const r = G.DayPlayUI.current().cv.getBoundingClientRect(); return { x: r.left + (r.width * a) / 150, y: r.top + (r.height * b) / 104 }; }, [x, y]);
   /** 剩下的交给会玩的人，一口气玩完，看完成绩点「好了」。 */
   const rest = async (p, id) => {
-    await p.evaluate(() => { const j = G.DayPlay.current(); for (let i = 0; i < 9000 && !j.g.done; i++) { G.DayPlay.auto(j.g, 1 / 60); G.DayPlay.tick(j.g, 1 / 60); } });
-    await p.waitForFunction(() => { const j = G.DayPlay.current(); return j.phase === 'done' && j.doneT > 0.46; });
+    await p.evaluate(() => { const j = G.DayPlayUI.current(); for (let i = 0; i < 9000 && !j.g.done; i++) { G.DayPlay.auto(j.g, 1 / 60); G.DayPlay.tick(j.g, 1 / 60); } });
+    await p.waitForFunction(() => { const j = G.DayPlayUI.current(); return j.phase === 'done' && j.doneT > 0.46; });
     assert.ok((await p.textContent('.dp .wok-tip')).length > 6, id);
     await p.tap('.dp .wok-foot .go');
     assert.equal(await p.evaluate(() => G.Panels.isOpen() || G.Sim.paused), false, id + '：关掉以后世界接着走');
@@ -24,12 +24,12 @@ module.exports = ({ assert }) => {
   async function brain({ p }) {
     await enter(p, 'couplet');
     for (let n = 0; n < 4; n++) {
-      const i = await p.evaluate(() => { const g = G.DayPlay.current().g; return g.cards.findIndex((k) => !k.used && k.text === g.down[g.i]); });
+      const i = await p.evaluate(() => { const g = G.DayPlayUI.current().g; return g.cards.findIndex((k) => !k.used && k.text === g.down[g.i]); });
       await p.tap(`.dp-card[data-i="${i}"]`);
-      await p.waitForFunction((k) => { const g = G.DayPlay.current().g; return g.i === k && !(g.rest > 0); }, n + 1);
+      await p.waitForFunction((k) => { const g = G.DayPlayUI.current().g; return g.i === k && !(g.rest > 0); }, n + 1);
     }
     await p.tap('.dp-cards.wide .dp-card');
-    await p.waitForFunction(() => { const j = G.DayPlay.current(); return j.phase === 'done' && j.doneT > 0.46; });
+    await p.waitForFunction(() => { const j = G.DayPlayUI.current(); return j.phase === 'done' && j.doneT > 0.46; });
     await p.tap('.dp .wok-foot .go');
     assert.deepEqual(await p.evaluate(() => [window.R.grade, typeof G.state.days.pick.couplet]), [2, 'number']);
 
@@ -41,7 +41,7 @@ module.exports = ({ assert }) => {
     assert.equal(await p.locator('.dp-clues li.off').count(), 1, '指出是哪一条对不上');
     await p.waitForTimeout(700);
     await seat(g.who);
-    await p.waitForFunction(() => { const j = G.DayPlay.current(); return j.phase === 'done' && j.doneT > 0.46; });
+    await p.waitForFunction(() => { const j = G.DayPlayUI.current(); return j.phase === 'done' && j.doneT > 0.46; });
     await p.tap('.dp .wok-foot .go');
     assert.equal((await p.evaluate(() => window.R)).grade, 1);
 
@@ -54,11 +54,11 @@ module.exports = ({ assert }) => {
 
   async function hands({ p, touch }) {
     await enter(p, 'egg');
-    await p.evaluate(() => { const g = G.DayPlay.current().g; g.a = g.v = 0; g.gust = 99; });
+    await p.evaluate(() => { const g = G.DayPlayUI.current().g; g.a = g.v = 0; g.gust = 99; });
     await p.tap('.dp [data-n="1"]');
     assert.ok((await job(p)).g.v < 0, '托右边，往左去');
     await p.waitForTimeout(200);
-    await p.evaluate(() => { const g = G.DayPlay.current().g; g.a = g.v = 0; });
+    await p.evaluate(() => { const g = G.DayPlayUI.current().g; g.a = g.v = 0; });
     const left = await at(p, 30, 60);
     await p.touchscreen.tap(left.x, left.y);
     assert.ok((await job(p)).g.v > 0, '点画面左半边，也是托左边');
@@ -82,11 +82,11 @@ module.exports = ({ assert }) => {
 
     await enter(p, 'brew');
     for (let n = 0; n < 3; n++) {
-      const i = await p.evaluate(() => { const g = G.DayPlay.current().g; return g.baskets.indexOf(g.clues[g.i].id); });
+      const i = await p.evaluate(() => { const g = G.DayPlayUI.current().g; return g.baskets.indexOf(g.clues[g.i].id); });
       await p.tap(`.dp-good[data-i="${i}"]`);
-      await p.waitForFunction((k) => { const g = G.DayPlay.current().g; return g.i === k || g.stage === 'fire'; }, n + 1);
+      await p.waitForFunction((k) => { const g = G.DayPlayUI.current().g; return g.i === k || g.stage === 'fire'; }, n + 1);
     }
-    await p.waitForFunction(() => G.DayPlay.current().g.stage === 'fire');
+    await p.waitForFunction(() => G.DayPlayUI.current().g.stage === 'fire');
     const f = await at(p, 75, 80);
     await touch('touchStart', f.x, f.y);
     assert.equal((await job(p)).g.hold, true);
@@ -101,14 +101,14 @@ module.exports = ({ assert }) => {
     await p.tap('.dp-sheet .x');
     assert.deepEqual(await p.evaluate(() => [window.R, G.Panels.isOpen(), G.Sim.paused]), [{ grade: 0, score: 0 }, false, false]);
     await enter(p, 'egg');
-    await p.evaluate(() => { const g = G.DayPlay.current().g; for (let i = 0; i < 4000 && !g.done; i++) G.DayPlay.tick(g, 1 / 60); });
-    await p.waitForFunction(() => G.DayPlay.current().phase === 'done');
+    await p.evaluate(() => { const g = G.DayPlayUI.current().g; for (let i = 0; i < 4000 && !g.done; i++) G.DayPlay.tick(g, 1 / 60); });
+    await p.waitForFunction(() => G.DayPlayUI.current().phase === 'done');
     assert.equal(await p.textContent('.dp .wok-grade'), '没成');
-    await p.waitForFunction(() => G.DayPlay.current().doneT > 0.46);          // 防误触看的是游戏里的钟，机器忙的时候它走得慢
+    await p.waitForFunction(() => G.DayPlayUI.current().doneT > 0.46);          // 防误触看的是游戏里的钟，机器忙的时候它走得慢
     await p.tap('.dp .wok-foot .go');
-    assert.deepEqual(await p.evaluate(() => { const j = G.DayPlay.current(); return [j.phase, j.g.ease]; }), ['play', 1], '再来一局，松快一档');
+    assert.deepEqual(await p.evaluate(() => { const j = G.DayPlayUI.current(); return [j.phase, j.g.ease]; }), ['play', 1], '再来一局，松快一档');
     // 每一样的字都没跑出窗口，按钮都点得到
-    await p.evaluate(() => G.Panels.current() && (G.DayPlay.current().quit = true, G.Panels.close()));
+    await p.evaluate(() => G.Panels.current() && (G.DayPlayUI.current().quit = true, G.Panels.close()));
     for (const id of await p.evaluate(() => G.DayPlay.IDS)) {
       await enter(p, id);
       const bad = await p.evaluate(() => {
