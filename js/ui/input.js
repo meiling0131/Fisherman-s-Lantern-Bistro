@@ -243,7 +243,7 @@
     const now = performance.now();
     let v = null;
     for (const f of fingers.values()) {
-      if (f.role === 'tap' && f.onBase && now - f.t0 > STICK_WAIT) { const b = base(); grab(f, b.x, b.y); }
+      if (f.role === 'tap' && f.onBase && now - f.t0 > STICK_WAIT) { const b = base(); grab(f, b.x, b.y); G.Sim.furl(); }      // 按住了不推：船自己走着的话，停下
       if (f.role === 'tap' && (f.mouse || !stickOn()) && !f.cat && !f.obj && !f.customer && !f.fish && !G.player.serve && now - f.t0 > 400) f.role = 'walk';
       if (f.role === 'stick') { v = push(f); show(f); }
       if (f.role === 'walk') {

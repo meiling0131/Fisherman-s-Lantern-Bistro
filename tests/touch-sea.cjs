@@ -76,7 +76,7 @@ module.exports = ({ assert, skip, forward, settle, onScreen }) => {
     assert.equal(await p.evaluate(() => G.Sea.coasting() || document.querySelector('.stick').classList.contains('sail')), false);
     // 手指被系统抢走也一样；按住方向盘久一点再松开，也算要停
     await south('touchCancel');
-    await touch('touchStart', k.x + 4, k.y); await p.waitForTimeout(220); await touch('touchEnd');
+    await touch('touchStart', k.x + 4, k.y); await p.waitForFunction(() => document.querySelector('.stick').classList.contains('on')); await touch('touchEnd');
     await p.waitForFunction(() => !G.Sea.coasting() && Math.hypot(G.player.vx, G.player.vy) < 4);
     assert.ok(Math.abs((await at(p)).x - a.x) < 3, '一直往南');
 
