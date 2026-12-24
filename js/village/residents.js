@@ -244,7 +244,7 @@
     const def = r.job && G.JOBS[r.job];
     const n0 = R.bag(r);
     if (r.job === 'builder' && !s.sites.length) return '等着开工，没工地不要工钱';
-    if (n && n.haul) return n0 && r.job === 'fisher' && G.Auto.room(s) <= 0 ? `鱼够多了，背着 ${n0} 条等着放` : `背着 ${n0} 件往回送`;
+    if (n && n.haul && n0) return r.job === 'fisher' && G.Auto.room(s) <= 0 ? `鱼够多了，背着 ${n0} 条等着放` : `背着 ${n0} 件往回送`;
     if (def) {
       if (clock < def.from) return `${Math.floor(def.from)} 点${def.from % 1 ? '半' : ''}上工`;
       if (clock >= def.to) return '收工了';
