@@ -11,7 +11,7 @@
   const visit = (find) => { const o = G.map.objects.find(find); if (o) G.Sim.visit(o); };
   const first = (list, s) => { for (const fn of list) { const a = fn(s); if (a) return a; } return null; };
 
-  const THING = { station: '驿站', branch: '铺子', stove: '灶台', counter: '出餐台', sign: '招牌', trap: '鱼笼', boat: '货船', skiff: '渡口', home: '小屋', shop: '货郎', feast: '告示牌', fair: '节庆台', tree: '砍树', rock: '采石', stairs: '楼上', down: '楼下', desk: '客栈柜台', room: '客房', farm: '自家的地' };
+  const THING = { station: '驿站', branch: '铺子', stove: '灶台', counter: '出餐台', sign: '招牌', trap: '鱼笼', boat: '货船', skiff: '渡口', home: '小屋', shop: '货郎', feast: '告示牌', fair: '节庆台', tree: '砍树', rock: '采石', stairs: '楼上', down: '楼下', desk: '客栈柜台', room: '客房', farm: '自家的地', bath: '汤池', vegfair: '菜王赛' };
   const thingName = (o) => (o.act === 'bazaar' ? G.STALLS[o.id].name : o.act === 'chat' ? G.Side.name(o) : o.act === 'race' ? G.GAMES[o.id].name : THING[o.act] || G.buildingName(o.id));
   /** 大按钮上怎么说下一张单。 */
   function cookLabel(s, step) {

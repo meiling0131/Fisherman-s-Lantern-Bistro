@@ -922,12 +922,19 @@ async function side({ p }) {
   await begin(9, 13, 'Object.assign(s.buildings, { restaurant: 5, bazaar: 5, road: 3, inn: 2, garden: 1, pier: 1 }); for (const a of G.Side.ARCS) for (const q of a.steps) s.side.seen[q.id] = 100; delete s.side.seen.camel6; delete s.side.seen.camel7; delete s.side.seen.table; s.side.came = 9 * 24 + 1; s.side.seen.bench1 = 9 * 24 + 1;');
   const names = await p.evaluate(() => {
     const me = G.player, was = [me.serve, me.afterServe], out = {};
-    G.Farm.start(G.state); G.Map.refresh(G.map, G.state);                 // 地里的木牌也算
-    for (const o of G.map.objects.filter((q) => q.act)) {
-      const key = `${o.act} ${o.id || o.kind}`;
-      me.serve = { customer: { table: 0 } }; me.afterServe = { o };
-      try { G.UI.refresh(); out[key] = document.querySelector('.service').textContent.trim(); } catch (e) { out[key] = '报错 ' + e.message; }
-    }
+    const all = () => {
+      G.Map.refresh(G.map, G.state);
+      for (const o of G.map.objects.filter((q) => q.act)) {
+        const key = `${o.act} ${o.id || o.kind}`;
+        me.serve = { customer: { table: 0 } }; me.afterServe = { o };
+        try { G.UI.refresh(); out[key] = document.querySelector('.service').textContent.trim(); } catch (e) { out[key] = '报错 ' + e.message; }
+      }
+    };
+    const s = G.state, { day, buildings } = s;
+    G.Farm.start(s); all();                                               // 地里的木牌也算
+    s.buildings = Object.assign({}, buildings); for (const id of G.BUILDING_IDS) s.buildings[id] = G.buildingDef(id).max;
+    s.day = day + G.VegFair.next(s); all();                               // 楼全盖满，又赶上菜王赛那天
+    Object.assign(s, { day, buildings }); G.Map.refresh(G.map, s);
     [me.serve, me.afterServe] = was;
     G.UI.refresh();
     return out;
