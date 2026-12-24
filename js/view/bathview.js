@@ -28,8 +28,15 @@
       if (q && q.herb && q.tint > 0.02) add(-1.5, A.water(p.id, f, q.herb).c, X + w.x, Y + w.y, q.tint);
     });
     if (lv >= 2) { const c = A.fence(2, look); add(Y + 77, c, X + 64, Y + 78 - c.height); }      // 竹篱池背后的那道篱笆
+    lit = lv >= 5 ? G.clamp((G.Light.dark(s.clock) - 0.15) * 3, 0, 1) : 0;
+    if (lit) LAMPS.forEach((p, i) => { const [x, y] = drift(p, i, env.time), c = G.Extras.float(Math.floor(env.time * 1.6 + i * 0.7) % 2); add(Y + y, c, X + Math.round(x) - (c.width >> 1), Y + Math.round(y) + 2 - c.height, lit); });
     gate(add, env);
   }
+  // 观雪楼盖起来以后，天一黑，大池上漂着三盏河灯，绕开坐人的地方
+  const LAMPS = [[61, 35], [63, 56], [79, 51]];
+  const drift = ([x, y], i, t) => [x + Math.sin(t * 0.23 + i * 2.1) * 2.6, y + Math.sin(t * 0.4 + i) * 1.4];
+  const halo = () => memo('halo', () => { const b = Px.brush(34, 24), q = b.g.createRadialGradient(17, 17, 1, 17, 17, 17); q.addColorStop(0, 'rgba(255,176,84,0.4)'); q.addColorStop(0.45, 'rgba(255,140,60,0.16)'); q.addColorStop(1, 'rgba(255,120,50,0)'); b.g.scale(1, 0.7); b.g.fillStyle = q; b.g.fillRect(0, 0, 34, 34); return b.c; });
+  let lit = 0;                                   // 这一帧灯亮了几成
   let shade = 1, last = 0;                       // 门头现在多透明；上一帧的时刻
   /** 门头。人进了院子就变淡，露出底下那两口池子。 */
   function gate(add, env) {
@@ -101,14 +108,17 @@
     const dark = G.Light.dark(G.state.clock);
     if (!dark) return;
     wg.globalCompositeOperation = 'lighter';
+    const sat = B.guests.filter((g) => g.st === 'soak').map((g) => g.actor).concat(B.bathing ? [G.player] : []);
     B.pools(G.state).forEach((p, i) => {
       const q = A.SHAPE[p.id];
       for (let k = 0; k < (p.id === 'big' ? 4 : 2); k++) {                // 灯影在水面上一截一截地晃
-        const x = q.x + ((k + 0.5) / (p.id === 'big' ? 4 : 2) - 0.5) * q.rx * 1.5, a = dark * (0.42 + 0.14 * Math.sin(time * 2.3 + k * 2 + i));
+        const x = q.x + ((k + 0.5) / (p.id === 'big' ? 4 : 2) - 0.5) * q.rx * 1.5; if (sat.some((o) => Math.abs(o.x - X - x) < 9 && Math.abs(o.y - Y - q.y) < 20)) continue;      // 别晃在人脸上
+        const a = dark * (0.42 + 0.14 * Math.sin(time * 2.3 + k * 2 + i));
         for (let j = 0; j < 5; j++) { const [px, py] = at(x + Math.sin(time * 1.8 + j * 1.3 + k) * 1.4 - 2, q.y - q.ry * 0.55 + j * 3.4); wg.fillStyle = `rgba(255,190,96,${a * (1 - j * 0.16)})`; wg.fillRect(px, py, 5 - (j % 2), 1); }
       }
     });
-    wg.globalCompositeOperation = 'source-over';
+    if (lit) LAMPS.forEach((p, i) => { const [x, y] = drift(p, i, time), [px, py] = at(x - 17, y - 15); wg.globalAlpha = lit * (0.86 + 0.14 * Math.sin(time * 3.1 + i * 2)); wg.drawImage(halo(), px, py); });
+    wg.globalAlpha = 1; wg.globalCompositeOperation = 'source-over';
   }
 
   // ---------- 门匾上的字 ----------

@@ -223,7 +223,7 @@
   A.gallery = () => {
     const list = [], looks = ['', 'spring', 'summer', 'autumn', 'snow'];
     for (let lv = 1; lv <= 5; lv++) for (const q of lv === 5 ? looks : ['']) list.push([`${lv} 级 ${q}`, A.preview(lv, q)]);
-    for (const id of Object.keys(HEADS)) list.push([G.Bath.BEASTS[id].name, A.beast(id)], [G.Bath.BEASTS[id].name + ' 醒', A.beast(id, true)], [G.Bath.BEASTS[id].name + ' 溜', A.dash(id, 0)]);
+    for (const id of Object.keys(HEADS)) list.push([id, A.beast(id)], [id + ' 醒', A.beast(id, true)], [id + ' 溜', A.dash(id, 0)]);
     for (const mood of Object.keys(FACE)) for (const who of [S.HERS[0], S.ZHOU, S.OLD_ZHOU, S.look(5), S.look(9)]) list.push([mood, A.bather(who, mood)]);
     return list;
   };

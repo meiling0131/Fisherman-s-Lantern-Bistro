@@ -73,7 +73,6 @@
 <script src="js/places/bath.js"></script>
 <script src="js/places/bathwater.js"></script>
 <script src="js/places/bathguest.js"></script>
-<script src="js/places/bathnight.js"></script>
 <script src="js/places/wear.js"></script>
 <script src="js/places/seamap.js"></script>
 <script src="js/places/sea.js"></script>
@@ -137,6 +136,10 @@
 <!-- 京城 -->
 <script src="js/art/capitalicons.js"></script>
 <!-- 外镇的画：标题出来以后再到也行，别的文件装载时都不找它们。一处一段，写在自己那行底下 -->
+<!-- 自己的温泉馆 -->
+<script src="js/art/bathyard.js"></script>
+<script src="js/art/bathfolk.js"></script>
+<script src="js/art/bathlore.js"></script>
 <!-- 月牙镇 -->
 <script src="js/art/sand.js"></script>
 <script src="js/art/sandland.js"></script>
@@ -226,6 +229,12 @@
   }
   if ((row = section('farmlore', '支线：她的地')) && G.FarmLoreArt) {
     for (const [cap, c] of G.FarmLoreArt.gallery()) show(row, c, 2, 'dark', cap);
+  }
+  if ((row = section('bath', '自己的温泉馆')) && G.BathArt) {
+    for (const [cap, c] of G.BathArt.gallery()) show(row, c, 3, '', cap);
+  }
+  if ((row = section('bathlore', '支线：底下是活的')) && G.BathLoreArt) {
+    for (const [cap, c] of G.BathLoreArt.gallery()) show(row, c, 2, 'dark', cap);
   }
   if ((row = section('objects', '物体')) && G.Objects && G.Objects.gallery) {
     for (const [cap, c, cls] of G.Objects.gallery()) show(row, c, 3, cls || '', cap);
