@@ -4,7 +4,7 @@
 
   const Px = G.Px, C = G.Color, A = G.TownArt, K = A.kit, H = G.RideArt.kit, me = A.of('capital'), { hash2 } = G, { lit, dim } = C;
   const { flying, gable, post, beam, lamp, bricks, teeth, tower, brush, GILT, GREY, JADE, SNOW, RED, BRICK } = me.parts;
-  const memo = Px.memo(), WOOD = '#a9713f', WOODL = '#d7a468', GOLD = '#ffd65a', INK = '#3a2c34', WHITE = '#ffffff', SHADE = 'rgba(40,30,50,.3)', WIDE = 1280;
+  const memo = Px.memo(), WOOD = '#a9713f', WOODL = '#d7a468', WHITE = '#ffffff', SHADE = 'rgba(40,30,50,.3)', WIDE = 1280;
   const each = (list, fn) => list.forEach((q) => fn(...q)), times = (n, fn) => { for (let i = 0; i < n; i++) fn(i); }, pick = (list, a, b) => list[Math.floor(hash2(a, b) * list.length)];
   const plant = (kind, v, look) => me.sprites[kind]({ v }, 0, { look });
 

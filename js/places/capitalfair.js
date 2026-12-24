@@ -1,5 +1,5 @@
-// 京城的擂台「厨艺大会」：隔六天一回，不依赖 DOM。三位各打十分：菜硬不硬（价钱）、火候（成色和手艺）、对不对题。
-// 存在 towns.capital.bag：fair 最近哪天，turns 几回，topic 第几个题目，top 最好的名次，wins 赢过闷师傅几回，plaque 有没有匾
+// 京城的擂台「厨艺大会」，不依赖 DOM。三位各打十分：菜硬不硬（价钱）、火候（成色和手艺）、对不对题。
+// 存在 towns.capital.bag：fair 哪天比的，turns 几回，topic 第几题，top 最好名次，wins 赢过闷师傅几回，plaque 有匾
 (function (G) {
   'use strict';
 
@@ -35,17 +35,20 @@
   const fire = (s, id, grade) => Math.min(FULL, [4, 7, 9][grade] + (G.Craft.level(s, id) >= 2 ? 1 : 0));
   /** [硬不硬, 火候, 对题]。 */
   A.marks = (s, id, grade) => [dear(id), fire(s, id, grade), fit(A.theme(s), id)];
+  const lack = (s, id) => { const { needs } = G.RECIPES[id]; return Object.keys(needs).find((it) => G.Town.have(s, it) < needs[it]) || ''; };
+  /** 有一道料齐的，才催。 */
+  A.ready = (s) => mine(s).some((id) => !lack(s, id));
   /** 会做的菜，lack 是缺哪样料；料齐的、分高的在前。 */
   A.dishes = (s) => {
-    const t = A.theme(s), needs = (id) => G.RECIPES[id].needs;
-    return mine(s).map((id) => ({ id, dear: dear(id), fit: fit(t, id), lack: Object.keys(needs(id)).find((it) => G.Town.have(s, it) < needs(id)[it]) || '' }))
+    const t = A.theme(s);
+    return mine(s).map((id) => ({ id, dear: dear(id), fit: fit(t, id), lack: lack(s, id) }))
       .sort((a, b) => !!a.lack - !!b.lack || b.dear + b.fit - a.dear - a.fit);
   };
   /** 下料。 */
   A.cook = (s, id) => {
-    const { needs } = G.RECIPES[id], all = Object.keys(needs);
-    if (A.wait(s) || !mine(s).includes(id) || all.some((it) => G.Town.have(s, it) < needs[it])) return false;
-    for (const it of all) G.Town.hand(s, it, needs[it]);
+    const { needs } = G.RECIPES[id];
+    if (A.wait(s) || !mine(s).includes(id) || lack(s, id)) return false;
+    for (const it of Object.keys(needs)) G.Town.hand(s, it, needs[it]);
     return true;
   };
 

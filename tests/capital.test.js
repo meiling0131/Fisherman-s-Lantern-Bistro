@@ -29,6 +29,7 @@ const name = (it) => BOOK.called[it] || (G.ITEMS[it] || G.RECIPES[it] || G.FURNI
 
 test('他回来以前，哪儿都不提京城这一处；回来三天以后，一早来了封信，驿站才列出来', () => {
   const s = grown(20);
+  for (const a of G.Side.ARCS) if (a.apart && a.id !== 'capital') for (const q of a.steps) s.side.seen[q.id] = 1;      // 别的新地方也在等着开头，先当早讲过了
   for (const home of [0, 18]) { s.tale.home = home; G.Side.check(s); assert.deepEqual([G.Town.known(s, 'capital'), G.Town.list(s).includes('capital'), G.Side.list(s).some((q) => q.id === 'capital')], [false, false, false], `回来在第 ${home} 天`); }
   for (const id of ['capitalhead']) assert.ok(G.Town.unheard(s, G.FISH[id]), '鱼册里先别列');
   for (const id of G.RECIPE_ORDER.filter((k) => G.RECIPES[k].town === 'capital')) assert.ok(G.Town.unheard(s, G.RECIPES[id]) && !G.Cooking.learnt(s, id), id);
@@ -223,15 +224,15 @@ test('糊得正好：松早了是生的、金黄，松晚了是炭；正好那�
 });
 
 test('看了墙上的方子就会做糊了的鱼；掌柜求过她以后才接着糊，一天头一回有彩头，另包一份给老秦', () => {
-  const s = wide(), acts = TOWN.out.acts;
+  const s = wide(), call = (act) => O.called(s, things(act)[0]);
   delete s.side.seen.capital4; delete me(s).open.wall; delete me(s).said.wall;
-  assert.equal(acts.capitalnote.call(s), '看墙上的方子');
+  assert.equal(call('capitalnote'), '看墙上的方子');
   press(things('capitalnote')[0]);
   assert.ok(s.known.capitalburnt && G.Cooking.unlocked(s, 'capitalburnt'));
-  assert.equal(acts.capitalnote.call(s), '');
-  assert.equal(acts.capitalstove.call(s), '');
+  assert.equal(call('capitalnote'), '');
+  assert.equal(call('capitalstove'), '');
   s.side.seen.capital4 = 24;
-  assert.match(acts.capitalstove.call(s), /金榜鱼/);
+  assert.match(call('capitalstove'), /金榜鱼/);
   assert.deepEqual([K.serve(s, AT).map((q) => q.it), K.serve(s, AT)], [['coins', 'capitalparcel'], []]);
   O.tell(s, O.wants(s, 'capitalqin'));
   assert.deepEqual([me(s).bag.capitalparcel, !!me(s).open.wall], [0, true]);
@@ -330,6 +331,49 @@ test('「糊了的鱼」讲完，京城来的客人多半成；看全了景的�
   assert.deepEqual(['sand', 'snow'].map((id) => O.fame(s, id)), [0, 0], '别处的不变');
 });
 
+// ---------- 大按钮催什么 ----------
+
+test('大按钮只催眼下做得成的：钱不够不催小吃；一道料也凑不齐不催擂台，走过去照旧点得开，看得见差什么', () => {
+  const s = stock(wide()), call = (act) => O.called(s, things(act)[0]), log = record('ui:open');
+  s.coins = K.price(0) - 1;
+  assert.equal(call('capitalsnack'), '', '钱不够');
+  s.coins = K.price(0);
+  assert.match(call('capitalsnack'), /尝小吃/);
+  me(s).bag.snack = 0b11;
+  assert.equal(call('capitalsnack'), '', '买得起的都尝过了');
+  assert.match(call('capitalfair'), /上擂台/);
+  s.inv = {};
+  assert.equal(call('capitalfair'), '', '一道也做不成');
+  assert.equal(TOWN.out.acts.capitalfair.handy(s).label, '上擂台');
+  press(things('capitalfair')[0]);
+  assert.deepEqual(log.map((e) => e.p.panel), ['capitalfair']);
+  assert.ok(A.dishes(s)[0].lack);
+  const id = G.RECIPE_ORDER.find((k) => G.Cooking.unlocked(s, k));
+  s.inv = Object.assign({}, G.RECIPES[id].needs); s.day++; s.daily.out = {};
+  assert.match(call('capitalfair'), /上擂台/, '有一道齐了就催');
+});
+
+test('小吃、墙上的字、替老丁喊、糊一条、灯谜、擂台：今天领去过一趟，玩没玩成都不再催；隔天接着催', () => {
+  const s = stock(wide()), at = { capitalriddle: 19 }, ask = (act) => { s.clock = at[act] || 12; return O.called(s, things(act)[0]); };
+  for (const day of [0, 1]) {
+    for (const act of ['capitalsnack', 'capitalcell', 'capitalfork', 'capitalstove', 'capitalriddle', 'capitalfair']) {
+      assert.ok(ask(act), `${act} 第 ${day} 天该催`);
+      press(things(act)[0]);
+      assert.equal(ask(act), '', `${act} 去过了还在催`);
+    }
+    assert.ok(ask('capitalsnack') === '' && O.called(s, things('capitalsnack')[1]), '换一个摊子照样催');
+    next(s);
+  }
+});
+
+test('家里什么也没有，兜里也没钱：大按钮照样一样一样领，不会在哪一处来回转', () => {
+  const s = grown(40, 5), quiet = Object.fromEntries(['snack', 'riddle', 'wall', 'fork', 'char', 'fair'].map((k) => ['capital' + k, () => {}]));      // 小窗打开就关上，什么也不做
+  s.tale.home = 28; s.side.seen.capital1 = 39 * 24; s.inv = {}; s.coins = 0; s.wood = 0;
+  const { trips, stuck } = roam('capital', s, 6, quiet);
+  assert.equal(stuck, '', JSON.stringify(trips.at(-1)));
+  for (const t of trips) for (const label of new Set(t)) { const n = t.filter((x) => x === label).length; assert.ok(n <= (/小吃/.test(label) ? 4 : 2), `${label} 催了 ${n} 回：${t}`); }      // 小吃有四个摊子
+});
+
 // ---------- 从头走到尾 ----------
 
 test('大按钮从头领到尾：信、招牌、灶房、夜市、贡院、桥头、城墙、那盏小灯；没卡住，话说完，片全开，景看全，家具到手', () => {
@@ -340,8 +384,8 @@ test('大按钮从头领到尾：信、招牌、灶房、夜市、贡院、桥�
   s.inv.capitalhead = 0; s.flavor.capital = { a: { star: 9 } };
   const due = {
     capitalsnack: (q, id) => { const i = [0, 1, 2].map((k) => id * 3 + k).find((k) => !K.has(q, 'snack', k) && !O.did(q, 'snack', k)); if (i != null) K.eat(q, i); },
-    capitalriddle: (q) => { const [i] = K.left(q); if (i != null) K.guess(q, i, BOOK.riddles[i].a[0], AT); },
-    capitalwall: (q) => { const i = BOOK.wall.findIndex((_, k) => !K.has(q, 'wall', k)); if (i >= 0) K.see(q, i, AT); else K.carve(q, 1); },
+    capitalriddle: (q) => { for (const i of K.left(q)) K.guess(q, i, BOOK.riddles[i].a[0], AT); },
+    capitalwall: (q) => { BOOK.wall.forEach((_, i) => K.see(q, i, AT)); K.carve(q, 1); },
     capitalfork: (q) => K.landed(q, 1, AT),
     capitalchar: (q) => K.serve(q, AT),
     capitalfair: (q) => { const d = A.dishes(q).find((x) => !x.lack); if (d && A.cook(q, d.id)) A.judge(q, d.id, 2, AT); },

@@ -3,7 +3,7 @@
   'use strict';
 
   const K = G.Capital, HER = '阿渔', HIM = '阿舟';
-  const name = Object.fromEntries(G.TOWNS.capital.folk.concat(G.TOWNS.capital.master).map((f) => [f.id.slice(7), f.name]));
+  const { folk, master } = G.TOWNS['capital'], name = Object.fromEntries(folk.concat(master).map((f) => [f.id.slice(7), f.name]));
   const { hu: HU, qin: QIN, liu: LIU, cui: CUI, zhuang: ZHUANG, ji: JI, sun: SUN, ding: DING, fang: FANG, mo: MO, jin: JIN } = name;
 
   // 写法见 story/daylore.js
@@ -132,17 +132,17 @@
     { at: [50, 44], pic: 'fish', what: '一条鱼，从头到尾涂得墨黑，旁边写着「保佑」。', say: [[HER, '你的鱼上墙了。'], [HIM, '比我先上的榜。']] },
     { at: [90, 92], pic: 'white', what: '「中了就回来，把这面墙刷白。」隔了几年，底下添了一行：「中了。舍不得刷。」', say: [[HIM, '……我也没舍得。']] },
   ];
-  const lamp = { at: [76, 50], what: '他刻的灯。底下写着：「借个光」「也借一借」「天亮了，还你」。', say: [[HIM, '底下这些，都不是我刻的。'], [HER, '灯是。']] };
+  const lamp = { at: [76, 50], what: '他刻的灯。底下几行字，都是来借光的。', say: [[HIM, '底下这些，都不是我刻的。'], [HER, '灯是。']] };
   const mine = [
     { name: '一条没糊的鱼', pic: 'mine0', say: [[HIM, '一看就好吃。'], [HER, '保佑他们吃顿好的。']] },
     { name: '一把瓢', pic: 'mine1', say: [[HER, '锅里多添一瓢水。'], [HIM, '就能多坐一个人。']] },
     { name: '两个小人', pic: 'mine2', say: [[HIM, '坐着吃的那个是我？'], [HER, '站着的也是你。端着碗，等我坐下。']] },
   ];
 
-  const ding = { huh: '啊？', hit: ['叉着了？……叉着了！！', '又叉着了！这叉子通人性！'], near: ['就差那么一点！', '擦着边了！看见没有！'], miss: ['就差一点！', '它看见我了！'], pass: ['过去了过去了！', '哎——刚才那条大！'], begin: '你喊「叉」，我就下手！', none: '鱼也累了。明天再来！', gift: '这条你拿着。……买的。别说出去。', him: '（阿舟喊得斯斯文文：「老丈，请叉。」）' };
+  const ding = { huh: '啊？', hit: ['叉着了？……叉着了！！', '又叉着了！这叉子通人性！'], near: ['就差那么一点！', '擦着边了！看见没有！'], miss: ['就差一点！', '它看见我了！'], pass: ['过去了过去了！', '哎——刚才那条大！'], begin: '你喊「叉」，我就下手！', none: '鱼也累了。明天再来！', gift: '这条你拿着。……买的。别说出去。', him: [HIM, '老丈，请叉。'] };
   const char = {
     raw: ['掌柜的……它刚才动了一下。', '生的！生的叫「生员」，也算有了，可咱要的是金榜！'], gold: ['……坏了。好吃。', '太香了！不吉利！端下去我自己吃。'], just: ['就是这个味儿！', '金榜题名！一人一筷子，别抢！'], coal: ['这是……鱼？', '是炭。炭也好，红红火火。再来一条！'],
-    him: '（阿舟凑过来看火：「差不多了吧？」那就是差不多了。）',
+    him: [[HIM, '差不多了吧？'], [HER, '你说差不多，那就正好。']],
   };
 
   // 擂台：{t} 是题目

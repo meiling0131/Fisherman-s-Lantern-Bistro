@@ -1165,7 +1165,7 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
 .cap .wok-tip p { margin: 3px 0; font-size: 16px; line-height: 1.4; }
 .cap .wok-tip em { margin-right: 8px; font-style: normal; color: #a8580e; }
 .cap .wok-foot { flex-wrap: wrap; }
-.cap .wok-foot .act { flex: 1 1 40%; min-height: 48px; padding: 5px 6px; font-size: 18px; }
+.cap .wok-foot .act { flex: 1 1 40%; min-width: max-content; min-height: 48px; padding: 5px 6px; font-size: 18px; }
 .cap .wok-foot .act img.ico { display: inline-block; margin: -4px 6px -2px 0; vertical-align: middle; }
 .cap .cap-hint { background: #ffe07a; animation: bump 0.6s ease-out 3; }
 .cap .hot { touch-action: none; }
@@ -1184,6 +1184,11 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
 .cap .cap-rank .me { background: #ffe7b8; color: #8a2a24; }
 .cap .cap-rank b { font-size: 17px; }
 @media (min-width: 700px) and (min-height: 521px) { .cap .wok-foot .act { flex-basis: 21%; } }
+@media (orientation: landscape) and (max-height: 520px) {      /* 手机横着：字排在右边，窗放宽一点 */
+  .sheet.dialog.cap-sheet { width: min(calc(100% - 32px), 690px); }
+  .cap-menu { max-height: 142px; } .cap-menu button:not(:disabled) i { display: none; }
+  .cap .cap-rank p { grid-template-columns: 2.2em 1fr auto 1.5em; gap: 4px; padding: 2px 4px; }
+}
 @keyframes cap-pop { 0% { opacity: 0; scale: 0.6; } 12%, 80% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
 
 /* ---------- 改良菜 ---------- */

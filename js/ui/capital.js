@@ -14,7 +14,7 @@
   const still = (key, rows, fn) => put(memo(key, () => { const b = G.Px.brush(150, 104); rows.forEach(([y, h, col]) => b.r(0, y, 150, h, col)); if (fn) fn(b); return b.c; }), 0, 0);
 
   /** 一句旁白、[谁, 一句]，或者几句。 */
-  const talk = (q) => (typeof q === 'string' ? [['', q]] : Array.isArray(q[0]) ? q : [q]).map(([who, text]) => `<p>${who ? `<em>${who}</em>` : ''}${phrases(text)}</p>`).join('');
+  const talk = (q) => (typeof q === 'string' ? [['', q]] : Array.isArray(q[0]) ? q : [q]).map(([who, text]) => `<p>${who ? `<em>${who}</em>` : ''}${phrases(text)}</p>`).join(''), by = (who, q) => talk(Array.isArray(q) ? q : [who, q]);
   const btn = (a, text, cls = 'alt', i = '', off) => `<button class="act ${cls}" data-a="${a}" data-i="${i}"${off ? ' disabled' : ''}>${text}</button>`, done = (text = '好了') => btn('done', text, 'go');
   const got = (list) => (list && list.length ? `<div class="pl-got">${list.map((q) => `${ico(O.icon(q.it), 's')}${q.name} ×${q.n}`).join('　')}</div>` : '');
   const pop = (text, x, y) => { const n = U.node(`<div class="cap-pop" style="left:${x / 1.5}%;top:${y / 1.04}%">${text}</div>`); j.cv.after(n); n.onanimationend = () => n.remove(); };
@@ -28,7 +28,7 @@
   };
   /** 登记一块：start 这一局记什么，tip、foot 底下写什么，draw 每帧，on 按钮，down、move、up 手指在画面或 .hot 按钮上，over 叠在画面上的。 */
   const pane = (id, title, d) => P.define('capital' + id, {
-    title, sub: d.sub, dialog: true, cls: 'wok-sheet play-sheet', render: () => G.Arcade.html('playing cap', d.over),
+    title, sub: d.sub, dialog: true, cls: 'wok-sheet play-sheet cap-sheet', render: () => G.Arcade.html('playing cap', d.over),
     onOpen: (body, arg) => {
       j = { d, t: 0, last: performance.now(), fx: G.Arcade.sparks(rect) }; Object.assign(j, d.start(arg || {}));
       const hand = (fn) => fn && ((e) => { if (j && (e.target === j.cv || e.target.closest('.hot'))) fn(G.Arcade.spot(j.cv, e)); });
@@ -68,7 +68,7 @@
   pane('riddle', '猜灯谜', {
     sub: () => `猜中 ${K.count(G.state, 'riddle')} 条，一共 ${K.RIDDLES} 条`,
     start: () => { j.list = K.tonight(G.state); return hang(); },
-    tip: () => (j.k < 0 ? '' : `<b>${phrases(j.q.q)}</b>`) + talk(Array.isArray(j.say) ? j.say : ['方婆婆', j.say]) + got(j.prize),
+    tip: () => (j.k < 0 ? '' : `<b>${phrases(j.q.q)}</b>`) + by('方婆婆', j.say) + got(j.prize),
     foot: () => (j.k < 0 || (j.prize && !K.left(G.state).length) ? done() : j.prize ? btn('ok', '下一条', 'go')
       : j.opts.map((it, i) => { const [icon, name] = called(it); return btn('pick', ico(icon) + name, j.no > 1 && it === j.q.a[0] ? 'alt cap-hint' : 'alt', i, j.off.includes(it)); }).join('') + btn('auto', '让他猜')),
     on: { pick: (i) => solve(j.opts[i]), auto: () => solve(j.q.a[0], B.fang.him), ok: () => show(hang()) },
@@ -115,9 +115,9 @@
   // 桥头
   const yell = () => { if (K.shout(j.g)) { play('grab'); pop('叉！', 34, 24); setTimeout(() => j && j.g && pop(B.ding.huh, 118, 12), 180); } }, cast = () => ({ g: K.cast(), say: B.ding.begin, prize: null, auto: false });
   pane('fork', '替老丁喊', {
-    sub: () => '他慢半拍，还总偏左', start: cast, tip: () => talk(['老丁', j.say]) + got(j.prize),
-    foot: () => (j.g.done ? btn('start', '再来一回') + done() : btn('turn', '叉！', 'go hot') + (j.auto ? '' : btn('auto', '让阿舟喊'))),
-    on: { auto: () => show({ auto: true, say: B.ding.him }), start: () => show(cast()) },
+    sub: () => '他慢半拍，还总偏左', start: cast, tip: () => by('老丁', j.say) + got(j.prize),
+    foot: () => (j.g.done ? btn('more', '再来一回') + done() : btn('turn', '叉！', 'go hot') + (j.auto ? '' : btn('auto', '让阿舟喊'))),
+    on: { auto: () => show({ auto: true, say: B.ding.him }), more: () => show(cast()) },
     down: yell,
     draw: (dt) => {
       const { g } = j, was = g.done, how = K.flow(g, dt), f = g.fish, kind = how === 'stab' ? g.log[g.log.length - 1] : how, hit = kind === 'hit', dip = g.stab > 0 ? Math.min(1, (0.7 - g.stab) * 9, g.stab * 5) : 0, head = I.get('capitalhead');
@@ -139,8 +139,8 @@
 
   // 灶房
   const lay = (say) => ({ g: K.fry(), auto: false, prize: null, say });
-  pane('char', '糊一条「金榜鱼」', {
-    sub: () => '松早了是好鱼，松晚了是炭', start: () => lay('按住添火。糊得正好，就松手。'), tip: () => talk(j.say) + got(j.prize),
+  pane('char', '糊一条金榜鱼', {
+    sub: () => '早了好吃，晚了是炭', start: () => lay('按住添火。糊得正好，就松手。'), tip: () => talk(j.say) + got(j.prize),
     foot: () => (j.g.done === 'just' ? done('端上桌') : j.g.done ? btn('start', '再糊一条', 'go') + done('不糊了') : j.auto ? btn('hold', '他看着火呢', 'alt', '', 1) : btn('hold', '按住添火', 'go hot') + btn('auto', '让他看火')),
     on: { auto: () => { j.g.hold = true; show({ auto: true, say: B.char.him }); }, start: () => show(lay('再来。')) },
     down: () => { j.g.hold = true; }, up: () => { if (!j.auto) j.g.hold = false; },

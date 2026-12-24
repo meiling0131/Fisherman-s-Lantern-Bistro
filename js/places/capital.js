@@ -1,9 +1,9 @@
-// 京城：阿舟写信回来的地方，这回两个人一起去。每一项什么意思，见 town.js、townmap.js、outing.js 开头。
+// 京城：阿舟写信回来的地方，这回两个人一起去。每一项见 town.js、townmap.js、outing.js。
 // 几样玩在 capitalplay.js，擂台在 capitalfair.js，故事在 story/capitallore.js。
 (function (G) {
   'use strict';
 
-  const at = G.TownMap.at, K = G.Capital, A = G.Arena;
+  const at = G.TownMap.at, K = G.Capital, A = G.Arena, O = G.Outing;
   const HU = '胡掌柜', QIN = '守城门的老秦', LIU = '卖糖葫芦的小六', CUI = '喂鸽子的崔大爷', ZHUANG = '拉车的大壮', JI = '写招牌的纪先生', SUN = '贡院的老孙', DING = '叉鱼的老丁', FANG = '摆灯谜的方婆婆', MO = '烤鸭的闷师傅', JIN = '敲锣的金嗓子';
   const later = (area) => (s, m) => m.open[area] && s.day > m.open[area];      // 那一片打开的第二天起
   const heard = (m) => Object.keys(m.heard).length;
@@ -35,7 +35,9 @@
 
   const say = (text) => (s, o) => G.bus.emit('town:hello', { x: (o.x + o.w / 2) * G.TILE, y: (o.y + 0.5) * G.TILE, text: typeof text === 'function' ? text(s) : text });
   const spot = (o) => ({ x: (o.x + o.w / 2) * G.TILE, y: o.y * G.TILE });
-  const panel = (name) => (s, o) => G.bus.emit('ui:open', { panel: name, id: o.id });
+  const key = (o) => o.act + (o.id || 0);
+  /** 开小窗；今天去过一趟，大按钮就不再催。 */
+  const panel = (name) => (s, o) => { O.mark(s, 'went', key(o)); G.bus.emit('ui:open', { panel: name, id: o.id }); }, once = (fn) => (s, o) => (O.did(s, 'went', key(o)) ? '' : fn(s, o));
   const snow = () => !!G.state && G.Year.look(G.state) === 'snow';
   const OUT = {
     areas: { inn: '客栈灶房', night: '夜市', exam: '贡院', bridge: '桥头', wall: '城墙上' },
@@ -56,27 +58,27 @@
     ],
     gift: 'capitalturn',
     acts: {
-      capitalfair: { handy: (s) => (A.wait(s) ? { label: '看榜', late: 4 } : { label: '上擂台' }), call: (s) => (!s.towns.capital.said.gong || A.wait(s) ? '' : '上擂台 · 厨艺大会'), use: panel('capitalfair') },
+      capitalfair: { handy: (s) => (A.wait(s) ? { label: '看榜', late: 4 } : { label: '上擂台' }), call: once((s) => (s.towns.capital.said.gong && !A.wait(s) && A.ready(s) ? '上擂台 · 厨艺大会' : '')), use: panel('capitalfair') },
       capitalsnack: {
         handy: () => ({ label: '尝小吃', late: 1 }), use: panel('capitalsnack'),
-        call: (s, o) => (K.ate(s) < K.MEALS && [0, 1, 2].some((i) => !K.has(s, 'snack', o.id * 3 + i)) ? `尝小吃 ${K.ate(s)}/${K.MEALS}` : ''),
+        call: once((s, o) => (K.ate(s) < K.MEALS && [0, 1, 2].some((k) => { const i = o.id * 3 + k; return !K.has(s, 'snack', i) && s.coins >= K.price(i); }) ? `尝小吃 ${K.ate(s)}/${K.MEALS}` : '')),
       },
       capitalnote: {
         handy: () => ({ label: '看方子', late: 3 }), call: (s) => (s.known.capitalburnt ? '' : '看墙上的方子'), mark: (s) => (s.known.capitalburnt ? '' : 'scroll'),
         use: (s, o) => K.note(s, spot(o)),
       },
       capitalstove: {
-        handy: (s) => (K.lit(s) ? { label: '糊一条', late: 2 } : { label: '看看', late: 4 }), call: (s) => (K.lit(s) && !O.did(s, 'char', 0) && !(s.towns.capital.bag.char > 2) ? '糊一条「金榜鱼」' : ''),
+        handy: (s) => (K.lit(s) ? { label: '糊一条', late: 2 } : { label: '看看', late: 4 }), call: once((s) => (K.lit(s) && !(s.towns.capital.bag.char > 2) ? '糊一条「金榜鱼」' : '')),
         use: (s, o) => (K.lit(s) ? panel('capitalchar')(s, o) : say('锅底一圈黑的，没人舍得刷')(s, o)),
       },
       capitalcell: {
         handy: (s) => ({ label: G.Side.due(s, 'capitalcell') ? '进去看看' : '看墙', late: K.read(s) ? 4 : 0 }),
-        call: (s) => (G.Side.due(s, 'capitalcell') ? '去那间号舍' : !G.Side.past(s, 'capital3') ? '' : !K.read(s) ? `看墙上的字 ${K.count(s, 'wall')}/${K.MARKS}` : s.towns.capital.bag.mark ? '' : '也刻一样'),
+        call: (s, o) => (G.Side.due(s, 'capitalcell') ? '去那间号舍' : !G.Side.past(s, 'capital3') ? '' : once(() => (!K.read(s) ? `看墙上的字 ${K.count(s, 'wall')}/${K.MARKS}` : s.towns.capital.bag.mark ? '' : '也刻一样'))(s, o)),
         use: (s, o) => { const id = G.Side.due(s, 'capitalcell'); if (id) G.Side.play(id); else panel('capitalwall')(s, o); },
       },
-      capitalfork: { handy: () => ({ label: '替他喊', late: 2 }), call: (s) => (s.towns.capital.said.fork && !s.towns.capital.bag.fork ? '替老丁喊「叉」' : ''), use: panel('capitalfork') },
+      capitalfork: { handy: () => ({ label: '替他喊', late: 2 }), call: once((s) => (s.towns.capital.said.fork && !s.towns.capital.bag.fork ? '替老丁喊「叉」' : '')), use: panel('capitalfork') },
       capitalriddle: {
-        handy: (s) => (K.dark(s) ? { label: '猜灯谜' } : { label: '看看', late: 4 }), call: (s) => (K.dark(s) && K.left(s).length && K.count(s, 'riddle') < K.RIDDLES ? `猜灯谜 ${K.NIGHTLY - K.left(s).length}/${K.NIGHTLY}` : ''),
+        handy: (s) => (K.dark(s) ? { label: '猜灯谜' } : { label: '看看', late: 4 }), call: once((s) => (K.dark(s) && K.left(s).length && K.count(s, 'riddle') < K.RIDDLES ? `猜灯谜 ${K.NIGHTLY - K.left(s).length}/${K.NIGHTLY}` : '')),
         use: (s, o) => (K.dark(s) ? panel('capitalriddle')(s, o) : say('灯还没点。婆婆说，天黑了……')(s, o)),
       },
       capitaltea: {
@@ -94,7 +96,7 @@
     eye: () => { const { x, y } = G.player; return x < 576 && y > 572 && y < 612 ? { x: 0, y: -76 } : null; },
   };
 
-  const O = G.Outing, ANY = ['跟学里告了三天假。学生们说，先生不用急着回来。', '你看灯，我看路。', '（把你手里的包袱接了过去）'];
+  const ANY = ['跟学里告了三天假。学生们说，先生不用急着回来。', '你看灯，我看路。', '（把你手里的包袱接了过去）'];
 
   G.Town.add('capital', {
     name: '京城', land: '官道尽头', road: 3, hours: 1.5, desc: '红墙黄瓦，一街的灯，走到哪儿都有人', open: (s) => G.Side.past(s, 'capital1'),
@@ -190,7 +192,7 @@
       ],
       tree: 'capitaltree', start: { x: 40, y: 43 },
       things: [
-        // 城门：楼搭在头顶上，走进门洞就淡下去
+        // 城门
         { kind: 'capitalgate', x: 35, y: 35, w: 11, h: 7, tall: 78, flat: true },
         { kind: 'cart', act: 'cart', x: 46, y: 42, w: 2, h: 2, tall: 12, stands: at([45, 43], [45, 42], [48, 43]) },
         { kind: 'capitallion', x: 37, y: 42, tall: 12, v: 0 }, { kind: 'capitallion', x: 43, y: 42, tall: 12, v: 1 },
