@@ -2179,7 +2179,7 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
 .atbath .bottom, .atbath .lamp, .atbath .act-key { display: none; }      /* 动作键管的那几样（蛋篮、起来）都在这一条上 */
 #hud.atbath { --stick-y: 206px; }
 .atbath .service { bottom: calc(206px + var(--safe-b)); }
-.atbath .toasts { top: calc(134px + var(--safe-t)); bottom: auto; }
+.atbath .toasts { top: calc(144px + var(--safe-t)); bottom: auto; }
 .bt {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(6px + var(--safe-b));
   width: calc(100% - 12px - var(--safe-l) - var(--safe-r)); max-width: 430px;
@@ -2287,7 +2287,6 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
   .bt-own canvas { width: 72px; height: 84px; }
   .bt-own .bar { width: 120px; height: 14px; }
   .atbath .service { bottom: calc(204px + var(--safe-b)); }
-  .atbath .toasts { top: calc(60px + var(--safe-t)); }
 }
 @media (orientation: landscape) and (max-height: 520px) {      /* 右边四个按钮留着；两行一共不过一百零几像素高 */
   #hud.atbath { --stick-y: 14px; }
@@ -2314,7 +2313,23 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
   .bt-own { height: 60px; }
   .bt-own canvas { width: 45px; height: 52px; }
   .atbath .service { bottom: calc(112px + var(--safe-b)); }
-  .atbath .toasts { top: calc(50px + var(--safe-t)); }
+}
+/* 人在院子里：几条横幅和任务收成一排小图标，不盖着池子（字还在，读屏念得到）。宽屏靠右，院子在左边；窄屏院子在底下，靠左 */
+.tuck .mission, .tuck .evs { float: left; min-height: 0; max-width: none; margin: 7px 0 0 calc(8px + var(--safe-l)); }
+.tuck .mission:not([hidden]) + .evs { margin-left: 5px; }
+.tuck .evs { flex-direction: row; gap: 5px; }
+.tuck .ev, .tuck .mission .quest { flex: none; justify-content: center; gap: 0; min-width: 44px; min-height: 44px; padding: 2px 2px 6px; }
+.tuck .ev, .tuck .q-text { font-size: 0; }
+.tuck .ev img.ico, .tuck .quest > img.ico { width: 26px; height: 26px; }
+.tuck .route { display: none; }
+@media (max-width: 619px) { .tuck .quest.done .q-prog { display: none; } }
+@media (min-width: 620px) {
+  .tuck .mission, .tuck .mission:not([hidden]) + .evs { float: right; margin: 7px 0 0 5px; }
+  .tuck .mission, .tuck .mission[hidden] + .evs { margin-right: calc(8px + var(--safe-r)); }
+  .tuck .tickets { margin: 7px calc(8px + var(--safe-r)) 0 auto; }
+  #hud.with-lots.tuck .tickets, #hud.with-lots.tuck .mission, #hud.with-lots.tuck .mission[hidden] + .evs { margin-right: calc(68px + var(--safe-r)); }      /* 签筒在右上角 */
+  .tuck .mission .quest { padding: 2px 8px 2px 6px; gap: 5px; }
+  .atbath .toasts { left: var(--yard, 0); top: calc(104px + var(--safe-t)); }      /* 冒出来的话也让开院子 */
 }
 /* 门头里头：今天两场、名声、汤倌；夜客簿；往日的条子。还有起名字、头一回见面、飘过来的条子 */
 .sheet.bt-sheet { height: min(84%, 640px); }

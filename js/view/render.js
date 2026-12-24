@@ -23,6 +23,7 @@
   R.overlays = [];                            // 盖在上头、天黑了跟着变暗的：fn(wg, cam, time, dt)
   R.signs = [];                               // 画在夜色上头的小牌子：fn(wg, cam, time)
   R.rooms = [];                               // 小屋里头的：fn(wg, cam, time, 是不是盖在家具上头)
+  R.gazes = [];                               // 在村里哪一块待着，镜头不跟人，对着那儿看：fn() → { x, y }（世界里），不归它管就是 null。进出都慢慢挪过去
   R.lead = R.perch = null;                    // 镇上，镜头离主角多远（滑坡的时候往前带）；老板娘坐在什么上头，见 view/outing.js
 
   // ---------- 尺寸 ----------
@@ -106,6 +107,7 @@
   let off = 0;                                // 镜头现在离主角平时的样子差多远
   let eye = { x: 0, y: 0 };                   // 上一帧镜头对着哪儿
   let tilt = 0;                               // 正往上抬着多少
+  let lean = 0, spot = null;                  // 正对着哪一块看（R.gazes），挪过去几成了
 
   /** 拖着画面看别处：手指挪了 (dx, dy)（CSS 像素）。 */
   R.look = (dx, dy) => {
@@ -141,6 +143,10 @@
       const { w, h } = G.Home.map;
       eye = { x: x0 + R.w / 2 + (x1 - x0 - R.w) * (me.x / TILE - 1) / (w - 2), y: y0 + mid + (y1 - y0 - R.h) * (me.y / TILE - 2) / (h - 3) };
     }
+    const at = !G.Home.inside && !G.Town.at && R.gazes.reduce((q, fn) => q || fn(), null);
+    if (at) spot = at;
+    lean = G.clamp(lean + (at ? dt : -dt) * 2.5, 0, 1);
+    if (lean) { const k = lean * lean * (3 - 2 * lean); eye.x += (spot.x - eye.x) * k; eye.y += (spot.y - eye.y) * k; }
     const keep = (v, lo, hi) => (hi < lo ? Math.round((lo + hi) / 2) : G.clamp(v, lo, hi));
     const atX = (x) => keep(Math.round(x) - (R.w >> 1), x0, x1 - R.w), atY = (y) => keep(Math.round(y) - mid, y0, y1 - R.h);
     if (glide.x || glide.y) { const k = Math.exp(-dt * 10); glide.x = Math.abs(glide.x) < 0.5 ? 0 : glide.x * k; glide.y = Math.abs(glide.y) < 0.5 ? 0 : glide.y * k; }
@@ -156,7 +162,7 @@
   /** 画面正中、从上往下 k 成的地方（世界里）：到了一个地方，冒大字用。 */
   R.middle = (k) => { R.follow(0); return { x: cam.x + R.w / 2, y: cam.y + inset.top + (R.h - inset.top - inset.bottom) * k }; };
   /** 镜头不看别处了，直接落在人身上。 */
-  const settle = () => { pan.x = pan.y = glide.x = glide.y = tilt = 0; held = homing = false; };
+  const settle = () => { pan.x = pan.y = glide.x = glide.y = tilt = lean = 0; held = homing = false; };
   /** 换了一局、换了一张地图：没飘完的字、还在路上的船都不要了。dark：从一片黑里慢慢亮起来。 */
   R.reset = (dark) => {
     G.Water.sail = null; G.Fx.sweep(dark);

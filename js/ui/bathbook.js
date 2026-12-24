@@ -3,8 +3,7 @@
 (function (G) {
   'use strict';
 
-  const M = (G.BathBook = {});
-  const U = G.UI, P = G.Panels, B = G.Bath, A = G.BathArt, V = G.BathView, W = G.BathTalk, S = G.Sim, R = G.Render, TILE = G.TILE, { ico, esc, phrases: words } = U;
+  const U = G.UI, P = G.Panels, B = G.Bath, A = G.BathArt, W = G.BathTalk, S = G.Sim, R = G.Render, TILE = G.TILE, { ico, esc, phrases: words } = U;
   const hud = document.getElementById('hud'), hear = G.Town.hear;
   const coins = (n) => `<span class="price">${ico('coin', 's')}+${n}</span>`;
 

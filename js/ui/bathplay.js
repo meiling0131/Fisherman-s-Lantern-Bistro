@@ -143,21 +143,40 @@
 
   // ---------- 每帧对一遍 ----------
 
-  let open = false;
-  /** 人在院子里（出去要多走两步才算离开），眼下有客人的事：正开着汤，或者还有人没走。 */
-  function busy(s) {
-    const p = G.player, there = B.here(s) || (open && !G.Town.at && !G.Home.inside && p.floor !== 2 && B.inside(p.x, p.y, 10));
-    return there && !!s.bath.day && (!!B.bathing || B.session(s) >= 0 || B.guests.some((g) => g.tub));
+  let open = false, there = false;               // 那一条开着；人在院子里
+  /** 人在院子里。出去要多走两步才算离开。 */
+  const inYard = (s) => { const p = G.player; return B.here(s) || (there && !G.Town.at && !G.Home.inside && p.floor !== 2 && B.inside(p.x, p.y, 10)); };
+  /** 眼下有客人的事：正开着汤，或者还有人没走，或者她自己泡着。 */
+  const busy = (s) => there && !!s.bath.day && (!!B.bathing || B.session(s) >= 0 || B.guests.some((g) => g.tub));
+
+  // 院子贴着地图西边，镜头到头了挪不动：几条横幅收成一排小图标（css 的 .tuck）；镜头也不跟着人跑，对着院子，摆在顶栏和底下那条当中露出来的那块正中
+  const TOP = 10 * TILE, FOOT = 16 * TILE;       // 四口池子从上到下占着哪几行
+  const free = { tall: 0, up: 0, h: 0, k: 0 };   // 露出来的那块多高、正中比平常高多少（世界里），是照多大的画面量的
+  function measure() {
+    const box = hud.getBoundingClientRect(), y0 = hud.querySelector('.top').getBoundingClientRect().bottom - box.top, y1 = open ? bar.getBoundingClientRect().top - box.top : box.height - R.inset.bottom * R.scale;
+    Object.assign(free, { tall: (y1 - y0) / R.scale, up: (R.h + R.inset.top - R.inset.bottom) / 2 - (y0 + y1) / 2 / R.scale, h: R.h, k: R.scale });
+    hud.style.setProperty('--yard', Math.round((B.YARD.x + B.YARD.w) * TILE * R.scale) + 'px');
   }
+  R.gazes.push(() => {
+    if (!there) return null;
+    if (free.h !== R.h || free.k !== R.scale) measure();
+    const half = free.tall / 2, y = half * 2 >= FOOT - TOP ? (TOP + FOOT) / 2 : G.clamp(G.player.y - 8, TOP + half, FOOT - half);      // 画面凑得近、装不下四口的，跟着她上下挪
+    return { x: (B.YARD.x + B.YARD.w / 2) * TILE, y: y + free.up };
+  });
+  function shut() { there = open = false; bar.hidden = true; hud.classList.remove('atbath', 'tuck'); letGo(); }
   const EGGS = { '': ['放蛋', ''], raw: ['煮着', '再等等'], soft: ['捞！', '正溏心'], hard: ['老了', '捞上来'] };
   let lastEgg = '';
   function sync(dt) {
-    const s = G.state, on = busy(s);
+    const s = G.state, was = there;
+    there = inYard(s);
+    if (was !== there) hud.classList.toggle('tuck', there);
+    const on = busy(s), turned = was !== there || on !== open;
     if (on !== open) { open = on; bar.hidden = !on; hud.classList.toggle('atbath', on); if (!on) letGo(); }
+    if (turned && there) measure();
     const state = B.doneness();
     if (state !== lastEgg) { if (state === 'soft' && V.seen()) { G.Audio.play('chime'); if (open) G.Audio.buzz(14); } lastEgg = state; }
     if (!on) return;
-    put('own', !!B.bathing, (v) => { el.own.hidden = !v; el.who.hidden = el.hand.hidden = v; if (v) letGo(); });
+    put('own', !!B.bathing, (v) => { el.own.hidden = !v; el.who.hidden = el.hand.hidden = v; if (v) letGo(); measure(); });
     if (B.bathing) return mine(s, dt);
     const o = B.tubs[B.sel];
     if (!o) return;
@@ -242,7 +261,7 @@
   R.signs.push(tick);
   /** 招呼着客人，底下那一条开着。 */
   M.on = () => open;
-  for (const evt of ['home:enter', 'town:ride', 'day:end']) G.bus.on(evt, () => { if (open) { open = false; bar.hidden = true; hud.classList.remove('atbath'); letGo(); } });
+  for (const evt of ['home:enter', 'town:ride', 'day:end']) G.bus.on(evt, () => { if (there) shut(); });
 
   // ---------- 听见什么，谁说什么、响什么 ----------
 
