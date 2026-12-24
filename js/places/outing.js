@@ -139,10 +139,10 @@
     if (w.back) mount();
     G.bus.emit('out:dug', { it: q.it, n, name: O.name(q.it), have: c ? O.have(s, q.it) : 0, all: c ? c.all : 0, x, y });
   }
-  /** 挖到什么：集齐了的不再出；稀罕的连着几回没有，这回一定有。 */
+  /** 挖到什么：集齐了的不再出，答应了人、交出去的也算；稀罕的连着几回没有，这回一定有。 */
   function draw(s) {
-    const m = me(s), { curios, dig: d } = def();
-    const list = d.loot.filter((q) => (!curios[q.it] || (m.bag[q.it] || 0) < curios[q.it].all) && (!q.when || q.when(s, m)));
+    const m = me(s), { curios, dig: d, talks } = def(), had = (it) => (m.bag[it] || 0) + G.sum(talks.map((t) => (m.said[t.id] && t.ask && t.ask[it]) || 0));
+    const list = d.loot.filter((q) => (!curios[q.it] || had(q.it) < curios[q.it].all) && (!q.when || q.when(s, m)));
     let got = list.find((q) => q.pity && (m.miss[q.it] || 0) >= q.pity), r = G.random() * G.sum(list.map((q) => q.w));
     if (!got) got = list.find((q) => (r -= q.w) < 0) || list[0];
     for (const q of list) if (q.pity) m.miss[q.it] = q === got ? 0 : (m.miss[q.it] || 0) + 1;
