@@ -155,7 +155,8 @@
       if (o.act === 'folk' && O.wants(s, o.id)) R.remind(x, top - 34, 'chat', true);
       else if (o.act === 'master' && O.wants(s, G.TOWNS[G.Town.at].master.id)) R.remind(x, top - 40, 'chat', true);
       else if (o.act === 'slope' && !O.did(s, 'slope', o.id)) R.remind(x, top - o.tall - 20, 'slide');
-      else if (o.act === 'swap' && !O.due(s) && O.offers(s).some((q) => !q.done && !q.short)) R.remind(x, top - o.tall - 14, 'gift', true);
+      else if (o.act === 'swap' && !O.due(s) && O.offers(s).some((q) => !q.done && !q.short)) R.remind(x, top - (o.tall || 20) - 14, 'gift', true);
+      else if (O.called(s, o)) R.remind(x, top - o.tall - 14, 'chat', true);
     }
   }
 

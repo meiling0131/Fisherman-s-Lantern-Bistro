@@ -46,8 +46,32 @@ test('地图多大由它自己说；树、石头、灯、站位都照它写的�
   assert.equal(map.objects.filter((o) => o.kind === 'palm').length, 1);
   assert.equal(map.objects.filter((o) => o.kind === 'boulder').length, 2);
   assert.equal(map.lights.length, 2, '自己写的一盏，灯柱一盏');
-  assert.ok(map.zoneTiles.oasis.length >= 10);
+  assert.deepEqual([map.zoneTiles.pool.length, map.zoneTiles.pool_deep.length], [14, 4]);
   assert.deepEqual(map.strung.map((l) => l.foot), [8 * T - 0.5, 8 * T - 0.5]);
+});
+
+test('走不上去的坡挡路，可不是远景；水渠蹚得过去、没有鱼；搭了板的踩着不湿脚', () => {
+  const map = G.TownMap.build('test', fresh()), at = (x) => 24 * map.w + x, M = G.Map;
+  assert.deepEqual([M.walkable(map, 34, 24), map.far[at(34)]], [false, 0]);
+  for (const x of [35, 36, 38]) assert.deepEqual([M.walkable(map, x, 24), M.isShallow(map, x, 24), map.zone[at(x)]], [true, true, 0]);
+  assert.deepEqual([M.walkable(map, 37, 24), M.isShallow(map, 37, 24), map.deck[at(37)]], [true, false, 1]);
+});
+
+test('灯也能等那一片开了才点', () => {
+  G.Town.add('dim', sampleTown({ name: '暗处', games: {}, out: { areas: { lit: '亮处' } }, map: { lights: [[5, 5, 30, 0], [9, 9, 30, 0, 'lit']] } }));
+  const s = fresh();
+  assert.equal(G.TownMap.build('dim', s).lights.length, 2);
+  s.towns.dim.open.lit = 1;
+  assert.equal(G.TownMap.build('dim', s).lights.length, 3);
+  G.Town.IDS.pop(); delete G.TOWNS.dim;
+});
+
+test('水分浅的、深的，各有各的鱼；别处的鱼、村里的鱼都不来', () => {
+  const s = begin(), saved = G.FISH.crucian.zones;
+  assert.deepEqual(G.ZONE_NAMES.slice(-2), ['pool', 'pool_deep']);
+  G.Town.go('snow');
+  assert.ok(G.fish.length && G.fish.every((f) => f.sp === 'char'), [...new Set(G.fish.map((f) => f.sp))].join());
+  assert.equal(G.FISH.crucian.zones, saved);
 });
 
 test('驿站有车去，路上走它自己写的那么久；回来也是', () => {

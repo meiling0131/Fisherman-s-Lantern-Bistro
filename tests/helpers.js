@@ -63,6 +63,7 @@ function sampleTown(more) {
   const rows = ['^'.repeat(44), ...Array(26).fill('^' + '.'.repeat(42) + '^'), '^'.repeat(44)];
   rows[10] = '^' + '.'.repeat(20) + '~~~~~~' + '.'.repeat(16) + '^';
   rows[11] = '^p' + '.'.repeat(19) + '~wwww~' + '.'.repeat(14) + 'rr^';
+  rows[24] = '^' + '.'.repeat(33) + '#' + 'cc=c' + '.'.repeat(4) + '^';
   rows[12] = rows[10];
   const map = Object.assign({
     rows, tree: 'palm', start: { x: 3, y: 11 }, wander: [[6, 8], [14, 8]], posts: [[10, 6]], lights: [[5, 5, 30, 0]], strung: { foot: 8, at: [[20, 50], [90, 50]] }, fest: { x: 6, y: 14, w: 3, h: 1 }, visits: [],
@@ -76,7 +77,7 @@ function sampleTown(more) {
   ].concat((q.map && q.map.things) || []);
   return Object.assign({
     name: '试一镇', land: '纸上', road: 2, hours: 1, desc: '写在测试里的一处地方',
-    fish: 'loach', dish: 'cumin_loach', give: 1, goods: { cumin: 9 }, taste: { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 },
+    water: '池子里', fish: 'loach', dish: 'cumin_loach', give: 1, goods: { cumin: 9 }, taste: { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 },
     master: { id: 'ma', name: '阿测', ask: '来。', done: '成了。', known: '会了。' }, second: SAY,
     folk: [['a', 'salt'], ['b', 'sweet'], ['c', 'sour'], ['d', 'hot'], ['e', 'aroma']].map(([id, axis]) => ({ id, axis, name: '街坊' + id, say: '一点点。', more: ['嗯。', '好。'] })),
     hello: ['你好。'], fest: { moon: '月亮圆了。' }, notes: ['纸上来的，睡得好。'], way: { go: ['去。'], back: ['回。'] },

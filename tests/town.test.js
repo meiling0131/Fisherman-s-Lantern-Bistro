@@ -71,14 +71,14 @@ for (const id of IDS) {
     assert.ok(map.lights.length >= 4);
   });
   test(`${id}：水里有地方养鱼，站在岸边叉得到`, () => {
-    const map = G.TownMap.build(id, fresh()), zone = G.FISH[G.TOWNS[id].fish].zones[0];
-    assert.ok(map.zoneTiles[zone].length >= 12);
-    const near = map.zoneTiles[zone].filter((i) => {
+    const map = G.TownMap.build(id, fresh()), wet = G.FISH[G.TOWNS[id].fish].zones.flatMap((z) => map.zoneTiles[z]);
+    assert.ok(wet.length >= 12);
+    const near = wet.filter((i) => {
       const x = i % map.w, y = Math.floor(i / map.w);
       for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (Math.hypot(dx, dy) <= 3 && G.Map.walkable(map, x + dx, y + dy) && reachable(map, x + dx, y + dy)) return true;
       return false;
     });
-    assert.ok(near.length >= map.zoneTiles[zone].length * 0.8);
+    assert.ok(near.length >= wet.length * 0.8);
   });
 }
 

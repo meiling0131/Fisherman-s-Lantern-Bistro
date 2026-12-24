@@ -8,12 +8,13 @@ const O = G.Outing, T = 16, HOUR = G.SEC_PER_HOUR;
 /** 东头一道墙隔出「后山」，只留第 20 行一个口子，拦着一块石头。 */
 const rows = sampleTown().map.rows.map((r, y) => (y > 0 && y < 27 && y !== 20 ? r.slice(0, 31) + '^' + r.slice(32) : r));
 const OUT = {
-  areas: { hill: '后山', camp: '营地' },
+  areas: { hill: '后山', camp: '营地', ride: '灰灰' },
   curios: { chip: { name: '碎片', all: 3 }, bell: { name: '铃铛', all: 1 } },
   talks: [
     { id: 'go', who: 'a', when: (s, me) => Object.keys(me.heard).length >= 3, lines: [['街坊a', '你上去看看。']], open: 'hill' },
     { id: 'want', who: 'b', when: (s, me) => !!me.open.hill, ask: { veg: 2 }, lines: [['街坊b', '够了。']], give: { cumin: 3 }, open: 'camp' },
     { id: 'last', who: 'b', when: (s, me) => !!me.said.want && me.been > 1, lines: [['街坊b', '又来了。']] },
+    { id: 'teach', who: 'c', when: (s, me) => !!me.said.want, ask: { loach: 2 }, lines: [['街坊c', '我教你。']], give: { chili_loach: 1 }, news: '灰灰认你了', open: 'ride' },
   ],
   slopes: [{ id: 'run', name: '后山的坡', area: 'hill', path: [[600, 60], [520, 110], [640, 170], [520, 230], [640, 290], [600, 350]], w: 26, gem: '石子', mix: ['line', 'hop', 'fly'], prize: { cumin: 1 } }],
   dig: {
@@ -21,13 +22,14 @@ const OUT = {
     loot: [{ it: 'cumin', n: 2, w: 9 }, { it: 'chip', w: 1, pity: 2 }, { it: 'bell', w: 1, pity: 4, when: (s, me) => me.bag.chip >= 3 }],
   },
   wild: [{ item: 'veg', each: 2, n: 2, at: { hill: [[33, 23], [35, 25], [40, 23]] } }],
-  swap: { every: 3, offers: [{ want: { veg: 2 }, give: { cumin: 3 } }, { want: { grilled_fish: 1 }, give: { chili: 2 } }, { want: { chip: 1 }, give: { stool: 1 } }, { want: { wood: 5 }, give: { spice: 4 } }] },
+  swap: { every: 3, area: 'camp', offers: [{ want: { veg: 2 }, give: { cumin: 3 } }, { want: { grilled_fish: 1 }, give: { chili: 2 } }, { want: { chip: 1 }, give: { stool: 1 } }, { want: { wood: 5 }, give: { spice: 4 } }] },
   mount: { kind: 'camel', name: '灰灰', at: [6, 22], speed: 1.6 },
   sights: [
     { id: 'top', name: '后山顶', at: [35, 3], area: 'hill', say: '看得见海。' }, { id: 'pond', name: '水边', at: [20, 13], say: '水是绿的。' },
     { id: 'moon', name: '月亮', at: [10, 24], night: true, say: '月亮很大。' },
   ],
   gift: 'stool',
+  acts: { wall: { handy: (s, o) => ({ label: '看墙' + o.id }), use: (s, o) => { me(s).bag.wall = o.id; }, call: (s, o) => (me(s).bag.chip > 1 ? '补墙' : '') } },
 };
 G.Town.add('test', sampleTown({
   goods: { cumin: 9, chili: 8 }, out: OUT,
@@ -37,6 +39,7 @@ G.Town.add('test', sampleTown({
       { kind: 'gate', act: 'gate', shut: 'hill', x: 31, y: 20, say: '石头堵着路。' },
       { kind: 'flag', act: 'slope', id: 'run', open: 'hill', x: 38, y: 2, stands: G.TownMap.at([37, 3]) },
       { kind: 'tent', act: 'swap', open: 'camp', x: 14, y: 23, w: 3, h: 2, tall: 20 },
+      { kind: 'rugs', act: 'wall', id: 7, open: 'hill', x: 36, y: 16, tall: 9 },
     ],
   },
 }));
@@ -115,6 +118,39 @@ test('要东西的话：不够就还没有话说，照指路去弄；够了先�
   assert.equal(O.wants(s, 'b'), null, '下回来了再说');
   me(s).been = 2;
   assert.equal(O.wants(s, 'b').id, 'last');
+});
+
+test('给的可以是手艺：当场学会；开的那一片不是去得了的地方，换一句说；要鱼的，指给她看哪儿有鱼', () => {
+  const s = beyond(), log = record('recipe:found');
+  me(s).said.want = 9; s.buildings.workshop = 1;
+  Object.assign(me(s).heard, { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 });
+  s.known.cumin_loach = 1; me(s).trade = true;
+  const to = G.Sim.guide();
+  assert.equal(to.label, '银鳅 0/2');
+  assert.equal(to.fish.sp, 'loach');
+  G.addItem(s, 'loach', 2);
+  let said = null;
+  G.Days.show = (lines, done, opts) => { said = opts; done(); };
+  O.tell(s, O.wants(s, 'c'));
+  G.Days.show = undefined;
+  assert.deepEqual([s.known.chili_loach, G.Town.pack.loach, said.open], [1, undefined, '灰灰认你了']);
+  assert.deepEqual(said.gifts, [{ icon: 'chili_loach', name: '红油银鳅锅', n: 1 }]);
+  assert.deepEqual(log.map((e) => e.p.id), ['chili_loach']);
+  assert.ok(O.isOpen(s, 'ride'));
+});
+
+test('镇上自己的东西：怎么说、怎么用都照它写的；有事要做的，大按钮会指过去', () => {
+  const s = beyond(), o = things('wall')[0];
+  Object.assign(me(s).heard, { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 });
+  s.known.cumin_loach = 1; me(s).trade = true; me(s).said.want = 9; me(s).said.teach = 9;
+  assert.notEqual(G.Sim.guide().label, '补墙');
+  me(s).bag.chip = 2;
+  assert.equal(G.Sim.guide().label, '补墙');
+  assert.equal(G.Sim.guide().obj, things('wall')[0]);
+  put(36, 17);
+  assert.equal(G.Sim.near().label, '看墙7');
+  G.Sim.act();
+  assert.equal(me(s).bag.wall, o.id);
 });
 
 test('开过的下回还开着；没有 out 的镇子照旧；老存档缺的补上', () => {
@@ -312,10 +348,12 @@ test('采：走过去就摘下来，今天摘过的没了，明天又长', () =>
 
 test('换：隔几天来一回，一天三样，拿东西换东西；一样一天换一回，菜也能拿来换', () => {
   const s = beyond();
+  s.day = 10;
   O.open(s, 'camp');
   const days = [];
-  for (let d = 9; d < 18; d++) { s.day = d; if (!O.due(s)) days.push(d); }
-  assert.deepEqual(days, [days[0], days[0] + 3, days[0] + 6]);
+  for (let d = 10; d < 19; d++) { s.day = d; if (!O.due(s)) days.push(d); }
+  assert.deepEqual(days, [10, 13, 16], '营地哪天开的，那天就有一队来');
+  assert.equal(O.due(s, 'test'), O.due(s));
   s.day = days[0] + 1;
   assert.equal(O.due(s), 2);
   const seen = new Set();
@@ -438,7 +476,7 @@ test('大按钮：正经事办完了，带着去新开的一片，再是今天�
   O.tell(s, O.wants(s, 'a'));
   assert.match(label(), /口味 4\/5/);
   me(s).heard.salt = 1;
-  me(s).said.want = 1;
+  me(s).said.want = me(s).said.teach = 1;
   assert.match(label(), /后山的坡/);
   s.daily.out['test:slope:run'] = 0; me(s).best.run = { n: 0, t: 9 };
   assert.match(label(), /挖宝 0\/3/);

@@ -6,7 +6,7 @@
   const at = G.TownMap.at;
 
   G.Town.add('snow', {
-    name: '云顶镇', land: '雪岭', road: 3, hours: 0.5, fish: 'char', dish: 'butter_char', give: 3, goods: { butter: 14, berry: 10 },
+    name: '云顶镇', land: '雪岭', road: 3, hours: 0.5, water: '冰湖里', fish: 'char', dish: 'butter_char', give: 3, goods: { butter: 14, berry: 10 },
     desc: '雪山底下的木头镇子，湖面冻得能滑冰',
     taste: { salt: 2, sweet: 2, sour: 1, hot: 0, aroma: 2 },
     master: { id: 'song', name: '松伯', ask: '冰窟里的雪鳟，肉最紧。叉三条上来，我教你煎。', done: '酥油先化开，鱼皮朝下，别急着翻。', known: '煎得金黄再翻面，记住了就行。' },

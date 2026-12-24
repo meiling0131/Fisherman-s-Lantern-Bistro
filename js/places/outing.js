@@ -2,15 +2,15 @@
 // 画在 view/outing.js，换东西、游记的面板在 ui/outing.js。out 里的每一项都可以不写：
 //   areas   { 代号: 名字 }。地图上写了 open: 代号 的东西、灯、闲逛的点，这一片开了才有；写了 shut: 代号 的开了就没有（拦路的，say 是点它时说的）
 //   curios  { 代号: { name, all 一共几件 } }。小玩意，记在 towns[镇].bag，不进鱼篓；代号就是图标的名字
-//   talks   [{ id, who 跟谁说, when(s, me), ask { 东西: 几件 }, lines 写法见 story/daylore.js, give { 东西: 几件 }, open 开哪一片, then(s, me) }]。一条只说一回，排在前头的先说
+//   talks   [{ id, who 跟谁说, when(s, me), ask { 东西: 几件 }, lines 写法见 story/daylore.js, give { 东西: 几件 }, open 开哪一片, news 开了以后怎么说（不写就是「某某去得了了」）, then(s, me) }]。一条只说一回，排在前头的先说
 //   slopes  [{ id, name, area, path 从坡顶到坡底的拐点（像素），头尾要站得住人, w 路的半宽, gem 亮片叫什么, mix 路上依次摆什么（见 BITS）, prize { 东西: 几件 } 一份给多少 }]
 //   dig     { name, n 一天几处, at { 片: [[x, y], …] }（不分片的写空串）, loot [{ it, n, w 多常见, pity 连着几回没有就一定有, when(s, me) }] }
 //   wild    [{ item, each 一处几份, n 一天几处, at { 片: [[x, y], …] } }]
-//   swap    { name 摊子叫什么, every 隔几天来一回, say 摆摊时的一句话, away 没来时的一句话, offers [{ want { 东西: 几件 }, give { 东西: 几件 } }] }。地图上要有一样 act: 'swap' 的东西
+//   swap    { name 摊子叫什么, area 在哪一片（开的那天就来头一回）, every 隔几天来一回, say 摆摊时的一句话, away 没来时的一句话, offers [{ want { 东西: 几件 }, give { 东西: 几件 } }] }。地图上要有一样 act: 'swap' 的东西
 //   mount   { kind 画成什么, icon 动作键上的图标, name, at [x, y] 早上在哪儿, area, speed 快几成, boat 是船：只在水上走 }
 //   sights  [{ id, name, at [x, y], area, r 离多近算看见（像素）, night 夜里才有, when(s, me), say }]；gift 看全了送哪件家具
-//   acts    { 名字: { handy(s, o) -> { label, late }, use(s, o) } }。镇上自己的：地图上 act 写这个名字的东西怎么说、怎么用
-// 「东西」可以是料、鱼、菜、小玩意、家具，也可以是 wood、stone、coins。
+//   acts    { 名字: { handy(s, o) -> { label, late }, use(s, o), call(s, o) 有事要做时大按钮上写什么，没有是空串 } }。镇上自己的：地图上 act 写这个名字的东西怎么说、怎么用
+// 「东西」可以是料、鱼、菜、小玩意、家具，也可以是 wood、stone、coins；给的里头写菜谱的代号，就是教会她做那道菜。
 // 存档：towns[镇] 里 open { 片: 哪天开的 } said { 话: 哪天说的 } seen { 景: 哪天看的 } bag { 小玩意: 几件 } miss { 稀罕的: 连着几回没挖到 } best { 坡: { n, t } }
 //   今天做过的在 daily.out，键是「镇:哪一样:第几处」：slope 记得过几份，别的记 1
 (function (G) {
@@ -43,12 +43,13 @@
   O.icon = (it) => (it === 'coins' ? 'coin' : def().curios[it] || MATTER[it] || G.ITEMS[it] || G.RECIPES[it] ? it : 'fu_' + it);
   /** 有几件：小玩意看匣子，菜看出餐台，别的是背着的加家里的。 */
   O.have = (s, it) => (def().curios[it] ? me(s).bag[it] || 0 : MATTER[it] ? s[it] : G.RECIPES[it] ? s.dishes[it] || 0 : G.Town.have(s, it));
-  /** 到手几件，返回真到手的：小玩意不过数，家具送到小屋，料和鱼背在身上。 */
+  /** 到手几件，返回真到手的：小玩意不过数，家具送到小屋，料和鱼背在身上，菜是学会了怎么做。 */
   function gain(s, it, n) {
     const c = def().curios[it], bag = me(s).bag;
     if (c) { n = Math.min(n, c.all - (bag[it] || 0)); bag[it] = (bag[it] || 0) + n; return n; }
     if (MATTER[it]) { s[it] += n; return n; }
     if (G.ITEMS[it]) return G.addItem(s, it, n);
+    if (G.RECIPES[it]) { s.known[it] = 1; G.bus.emit('recipe:found', { id: it }); return 1; }
     G.Decor.give(s, it, n);
     return n;
   }
@@ -87,7 +88,7 @@
     me(s).said[t.id] = s.day;
     if (t.then) t.then(s, me(s));
     const gifts = gains(s, t.give), done = () => { if (t.open) O.open(s, t.open); };
-    if (G.Days.show) G.Days.show(t.lines, done, { gifts, open: t.open && !O.isOpen(s, t.open) ? `${def().areas[t.open]}去得了了` : '' }); else done();
+    if (G.Days.show) G.Days.show(t.lines, done, { gifts, open: t.open && !O.isOpen(s, t.open) ? t.news || `${def().areas[t.open]}去得了了` : '' }); else done();
   };
 
   // ---------- 每天长出来的 ----------
@@ -158,11 +159,13 @@
   // ---------- 换 ----------
 
   const SHOWN = 3;                     // 一天摆出来几样
-  /** 还有几天来；今天在是 0。 */
-  O.due = (s) => { const n = def().swap.every; return (n - (s.day % n)) % n; };
+  /** 摆摊的来过几天了：从那一片开的那天数起。 */
+  const since = (s, id) => s.day - (s.towns[id].open[G.TOWNS[id].out.swap.area] || 0);
+  /** 还有几天来；今天在是 0。地图上写 when 的也来问，那时候人还没到，得说是哪一处。 */
+  O.due = (s, id = G.Town.at) => { const n = G.TOWNS[id].out.swap.every; return (n - (since(s, id) % n)) % n; };
   /** 今天换什么：[{ i, want, give, short 缺哪一样, done 今天换过了 }]，一回一回轮着摆。 */
   O.offers = (s) => {
-    const { every, offers } = def().swap, turn = Math.floor(s.day / every) * SHOWN;
+    const { every, offers } = def().swap, turn = Math.floor(since(s, G.Town.at) / every) * SHOWN;
     return offers.map((q, i) => ({ i, want: q.want, give: q.give, short: short(s, q.want), done: O.did(s, 'swap', i), k: (((i - turn) % offers.length) + offers.length) % offers.length }))
       .filter((q) => q.k < SHOWN).sort((a, b) => a.k - b.k);
   };
@@ -419,6 +422,8 @@
   };
 
   const to = (o, label) => ({ x: (o.x + o.w / 2) * TILE, y: o.y * TILE + 8, label, obj: o });
+  /** 镇上自己的那几样，眼下有事要做的写什么；没有是空串。 */
+  const called = (O.called = (s, o) => { const own = def().acts[o.act]; return (own && own.call && own.call(s, o)) || ''; });
   /** 离得最近的一样。 */
   function closest(ok) {
     const p = G.player, far = (o) => G.dist(p.x, p.y, center(o.x), center(o.y));
@@ -437,9 +442,13 @@
     if (O.run) { const e = O.run.L.at(O.run.L.len); return { x: e.x, y: e.y, label: '一路滑到底' }; }
     const d = def(), can = (act) => (o) => o.act === act;
     for (const t of d.talks) {
-      const it = ripe(s, t) && short(s, t.ask), o = it && (closest((q) => q.item === it) || (d.dig && d.dig.loot.some((q) => q.it === it) && closest(can('dig'))));
-      if (o) return to(o, `${O.name(it)} ${O.have(s, it)}/${t.ask[it]}`);
+      const it = ripe(s, t) && short(s, t.ask), o = it && (closest((q) => q.item === it) || (d.dig && d.dig.loot.some((q) => q.it === it) && closest(can('dig')))), label = it && `${O.name(it)} ${O.have(s, it)}/${t.ask[it]}`;
+      if (o) return to(o, label);
+      const f = it && G.FISH[it] && G.FISH[it].tier <= G.tool(s).tier && G.Fishing.nearest(G.player.x, G.player.y, Infinity, (q) => q.sp === it && !G.Fishing.hidden(q));
+      if (f) return { x: f.x, y: f.y, fish: f, label };
     }
+    const own = closest((o) => !!called(s, o));
+    if (own) return to(own, called(s, own));
     const slope = G.map.objects.find((o) => o.act === 'slope' && !O.did(s, 'slope', o.id));
     if (slope) return to(slope, `${SLOPES[slope.id].name} · 滑一趟`);
     const pit = closest(can('dig')), wild = closest(can('wild')), count = (o, kind, name) => { const n = times(s, kind); return to(o, `${name} ${n}/${n + G.map.objects.filter(can(kind)).length}`); };

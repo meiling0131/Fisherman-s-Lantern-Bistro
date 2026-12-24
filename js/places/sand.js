@@ -6,7 +6,7 @@
   const at = G.TownMap.at;
 
   G.Town.add('sand', {
-    name: '月牙镇', land: '大漠', road: 2, hours: 0.5, fish: 'loach', dish: 'cumin_loach', give: 3, goods: { cumin: 12, chili: 10 },
+    name: '月牙镇', land: '大漠', road: 2, hours: 0.5, water: '泉里', fish: 'loach', dish: 'cumin_loach', give: 3, goods: { cumin: 12, chili: 10 },
     desc: '沙丘围着一弯泉水，市集上全是香料',
     taste: { salt: 2, sweet: 0, sour: 0, hot: 2, aroma: 3 },
     master: { id: 'ma', name: '麻婶', ask: '泉里的银鳅最嫩。你叉三条来，我教你怎么烤。', done: '火要旺，孜然最后撒，香气就锁住了。', known: '回去多烤几回，手就熟了。' },

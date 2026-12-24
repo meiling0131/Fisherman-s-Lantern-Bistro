@@ -100,10 +100,11 @@
     G.spears.length = 0;
     G.Fight.reset();                       // 换了一局，没拉完的大鱼就算了
     allowed = {}; pools = {}; timers = {};
+    const here = map.town || '', own = here && G.TOWNS[here].fish;      // 外镇的水都叫 pool，别处的鱼不来
     for (const sp of SWIM) {
-      const mask = new Uint8Array(G.ZONE_NAMES.length);
+      const mask = new Uint8Array(G.ZONE_NAMES.length), mine = sp === own || (G.FISH[sp].town || '') === here;
       let pool = [];
-      for (const z of G.FISH[sp].zones) { mask[G.ZONE_NAMES.indexOf(z)] = 1; pool = pool.concat(map.zoneTiles[z]); }
+      for (const z of mine ? G.FISH[sp].zones : []) { mask[G.ZONE_NAMES.indexOf(z)] = 1; pool = pool.concat(map.zoneTiles[z]); }
       allowed[sp] = mask;
       pools[sp] = pool;
       timers[sp] = G.randRange(6, 10);

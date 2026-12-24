@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { G } = require('./helpers');
 
-const ZONES = ['river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_far', 'beach', 'oasis', 'ice'];
+const ZONES = ['river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_far', 'beach', 'pool', 'pool_deep'];
 
 test('菜谱共 75 道（16 道天生会做，12 道要试出来，8 道时令菜，6 道节日菜，22 道节气菜，4 道邻镇菜，7 道海上学来的），档位在 1–5，材料都是已知物品', () => {
   assert.equal(G.RECIPE_ORDER.length, 75);

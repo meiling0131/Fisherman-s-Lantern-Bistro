@@ -5,8 +5,8 @@
 
   const TILE = G.TILE;
   const T = (G.T = { GRASS: 0, DIRT: 1, SAND: 2, SHALLOW: 3, DEEP: 4, FLOOR: 5 });
-  const Z = (G.Z = { NONE: 0, RIVER_SHALLOW: 1, RIVER_DEEP: 2, SEA_SHALLOW: 3, SEA_DEEP: 4, SEA_FAR: 5, BEACH: 6, OASIS: 7, ICE: 8 });
-  G.ZONE_NAMES = ['none', 'river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_far', 'beach', 'oasis', 'ice'];      // 后两样只在邻镇有
+  const Z = (G.Z = { NONE: 0, RIVER_SHALLOW: 1, RIVER_DEEP: 2, SEA_SHALLOW: 3, SEA_DEEP: 4, SEA_FAR: 5, BEACH: 6, POOL: 7, POOL_DEEP: 8 });
+  G.ZONE_NAMES = ['none', 'river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_far', 'beach', 'pool', 'pool_deep'];      // 后两样是外镇的水，浅的、深的；养着什么看 G.FISH 里的 town
 
   // ---- 固定布局 ----
   const REST = { ox: 18, oy: 12, w: 12, h: 8 };                 // 小馆室内

@@ -6,8 +6,10 @@
 
   // ---------- 背包 ----------
   const line = (icon, name, desc, right) => `<div class="row">${ico(icon, 'l')}<div><div class="name">${esc(name)}</div><div class="desc">${esc(desc)}</div></div><span class="acts">${right || ''}</span></div>`;
-  const WHERE = { oasis: '月牙镇的泉里', ice: '云顶镇的冰湖', river_shallow: '浅河', river_deep: '深河', beach: '沙滩', sea_shallow: '近海', sea_deep: '深海', sea_far: '远海' };
+  const WHERE = { river_shallow: '浅河', river_deep: '深河', beach: '沙滩', sea_shallow: '近海', sea_deep: '深海', sea_far: '远海' };
 
+  /** 这种鱼在哪儿。 */
+  const home = (id) => { const d = G.FISH[id], t = G.TOWNS[d.town]; return t ? `${t.name}的${t.water}${d.zones.includes('pool') ? '' : '深处'}` : d.zones.map((z) => WHERE[z]).join('、') || G.SeaLore.WHERE[id]; };
   const STAPLE = { veg: 1, rice: 1, spice: 1 };              // 常年要用的配菜，手上没有也列着
   // 今天的东西从哪来（state.daily.log 的来源）
   const FROM = { hand: ['basket', '自己抓'], fisher: ['spear', '渔夫'], trap: ['trap', '鱼笼'], wheel: ['wheel', '水车'], net: ['net', '起网机'], laborer: ['axe', '杂工'], lumber: ['lumber', '伐木风车'], quarry: ['quarry', '采石吊架'], garden: ['veg', '菜园'], wild: ['leaf', '路边捡'], bazaar: ['market', '大集买的'], sea: ['sloop', '出海'] };
@@ -60,7 +62,7 @@
       let h = `<div class="note">抓到过 ${met.length}/${ids.length} 种。闪着光的是大个头，抓住了要拉一会儿，一条顶三条。</div><div class="fishbook">`;
       for (const id of ids) {
         const d = G.FISH[id], n = s.stats.caught[id] || 0;
-        const lines = [d.zones.map((z) => WHERE[z]).join('、') || G.SeaLore.WHERE[id], d.to < 24 || d.from > 6 ? `${d.from}–${d.to} 点` : '全天'];
+        const lines = [home(id), d.to < 24 || d.from > 6 ? `${d.from}–${d.to} 点` : '全天'];
         if (n) lines.push(`最大 ${s.records[id] || d.cm} 厘米`, `抓过 ${n} 条`);
         else lines.push(d.town === 'sea' ? '开船去捞' : d.tier ? `渔具 ${d.tier} 级` : '徒手能抓');
         h += `<div class="fishcard${n ? '' : ' unmet'}">${ico(id, 'xl')}<b>${n ? esc(d.name) : '？？？'}</b>${lines.map((t) => `<span>${t}</span>`).join('')}</div>`;
