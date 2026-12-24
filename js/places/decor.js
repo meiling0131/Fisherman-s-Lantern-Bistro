@@ -1,5 +1,6 @@
 // 小屋的家具：有几件、摆在哪儿、屋里有多温馨。不依赖 DOM。
-// state.home = { own: { 家具 -> 手里几件（摆出去的也算）}, put: [{ id, x, y, r 朝哪边, off 熄了 }], fix: { 原来的摆设 -> [x, y, r] 挪到哪儿 | 0 收起来了 }, wall 墙纸, floor 地板, top 温馨度到过第几档 }
+// state.home = { own: { 家具 -> 手里几件（摆出去的也算）}, put: [{ id, x, y, r 朝哪边, off 熄了 }], fix: { 原来的摆设 -> [x, y, r] 挪到哪儿 | 0 收起来了 },
+//   gate: [一道道月洞门开在第几行], wall 墙纸, floor 地板, top 温馨度到过第几档 }
 // r：0 正（朝着人）、1 朝左、2 背过去、3 朝右；4 是正面左右对翻。正着的不记。
 // state.daily.decor = { bought 今天买的 -> 几件（当天能退）, call 今早来串门的, gave 他放下的是什么, lot 今早给过签没有 }
 (function (G) {
@@ -215,15 +216,35 @@
     return out;
   };
 
+  const MID = 7;                       // 月洞门两格高，空着的屋子开在第 7、8 行，正当中
+  /** 第 x 格在哪一间；墙里、屋外是 undefined。 */
+  const room = (p, x) => p.rooms.find((q) => x >= q.x && x < q.x + q.w);
+  /** 走得进第 i 间吗。seen 见 flood。 */
+  const enters = (p, seen, i) => { const g = p.gates[i - 1], k = g && g.y * p.w + g.x + 1; return !i || !!(seen[k] || seen[k + p.w]); };
+  /** 第 i 道月洞门开在哪一行最好：两边都没叫家具挡着、离当中最近。{ y, n 门口走得到的有几格 }。 */
+  function pick(p, i) {
+    const x = p.rooms[i].x - 1, seen = flood(p), { w, h, grid } = p;
+    let best = { y: MID, n: 0 };
+    for (let y = 3; y < h - 3; y++) {
+      const n = [y * w + x, (y + 1) * w + x].reduce((k, c) => k + (seen[c - 1] && !grid[c + 1] ? 1 : 0), 0);
+      if (n > best.n || (n && n === best.n && Math.abs(y - MID) < Math.abs(best.y - MID))) best = { y, n };
+    }
+    return best;
+  }
+  /** 屋子接大了，头一回进来：把月洞门开在哪儿定下来，往后不变。一处都过不去的先不定，等挪开了再说。 */
+  D.pierce = (s) => { for (const g of plan(s).gates) { if (g.n) s.home.gate.push(g.y); else if (g.n === 0) return; } };
+
   /**
    * 屋里的格子图。grid 里 1 是走不了的：墙、落地的东西。skip 是正拿在手里的那件（put 里第几个，或者原来的摆设叫什么）。
    * things 是摆着的原来那些，items 是摆着的家具，spare 是收起来的、没地方摆的。
+   * rooms 是一间一间（见 G.Home.rooms），gates 是隔着它们的月洞门 { x, y }（两格高，还没定下来的多一个 n）。
+   * open 是这会儿走得到的那几间；kept 是里头门洞已经定下来的，不许再堵上。
    * 后来才添的那几样（小馆升级的、别人送的，挡路的）没挪过就让着家具：地方被占了，或者一摆就堵了路，就先不摆。
    */
   function plan(s, skip) {
-    const [w, h] = G.Home.size(s), grid = new Uint8Array(w * h), p = { w, h, rows: G.Home.rows(s), grid, things: [], items: [], spare: [], have: [] }, later = [];
-    for (let x = 0; x < w; x++) { grid[x] = grid[w + x] = 1; if (x !== 4) grid[(h - 1) * w + x] = 1; }
-    for (let y = 0; y < h; y++) grid[y * w] = grid[y * w + w - 1] = 1;
+    const [w, h] = G.Home.size(s), grid = new Uint8Array(w * h).fill(1), rooms = G.Home.rooms(s), p = { w, h, rows: G.Home.rows(s), rooms, gates: [], open: rooms.slice(0, 1), kept: rooms.slice(0, 1), grid, things: [], items: [], spare: [], have: [] }, later = [];
+    for (const q of rooms) for (let y = 2; y < h - 1; y++) grid.fill(0, y * w + q.x, y * w + q.x + q.w);      // 整张都是墙，一间一间掏出来
+    for (const d of G.Home.doors(s)) grid[d.y * w + d.x] = 0;
     const cover = (o, v) => { if (o.on === 'floor') for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) grid[y * w + x] = v; };
     const show = (list, o) => { list.push(o); cover(o, 1); };
     for (const t of G.Home.layout(s)) {
@@ -232,6 +253,12 @@
       if (t.off) p.spare.push(t.kind); else if (!t.moved && t.on === 'floor' && (t.lv || t.when)) later.push(t); else show(p.things, t);
     }
     s.home.put.forEach((q, i) => { const f = F[q.id]; if (i === skip || !f) return; const [w, h] = dims(q.id, q.r); show(p.items, { i, id: q.id, on: f.on, x: q.x, y: q.y, w, h, r: q.r || 0 }); });
+    for (let i = 1; i < rooms.length; i++) {
+      const y = s.home.gate[i - 1], x = rooms[i].x - 1, g = y ? { x, y } : Object.assign({ x }, pick(p, i));
+      p.gates.push(g);
+      grid[g.y * w + x] = grid[(g.y + 1) * w + x] = 0;
+    }
+    if (rooms.length > 1) { const seen = flood(p); p.open = rooms.filter((_, i) => enters(p, seen, i)); p.kept = p.open.filter((q) => q === rooms[0] || s.home.gate[rooms.indexOf(q) - 1]); }
     for (const t of later) {
       const fits = clear(p, t);
       if (fits) show(p.things, t);
@@ -255,11 +282,12 @@
     return seen;
   }
   D.flood = flood;
-  /** 原来的摆设里有哪样走不到了，返回它的名字；都走得到是空串。墙上的不用走到跟前，地上的斜着够得着也行，只有床得从边上下来。 */
+  /** 原来的摆设里有哪样走不到了、哪一间进不去了，返回它的名字；都走得到是空串。墙上的不用走到跟前，地上的斜着够得着也行，只有床得从边上下来。 */
   function stuck(p) {
     const seen = flood(p), ok = (t) => seen[t.y * p.w + t.x];
     const corner = (t) => t.kind !== 'bed' && [t.x - 1, t.x + t.w].some((x) => ok({ x, y: t.y - 1 }) || ok({ x, y: t.y + t.h }));
-    const bad = p.things.find((t) => t.on === 'floor' && !D.around(t).some(ok) && !corner(t));
+    const bad = p.things.find((t) => t.on === 'floor' && p.kept.includes(room(p, t.x)) && !D.around(t).some(ok) && !corner(t))      // 本来就走不到的那间，不拿它拦着别的
+      || p.kept.find((q) => !enters(p, seen, p.rooms.indexOf(q)));
     return bad ? bad.name : '';
   }
 
@@ -271,13 +299,19 @@
     if (!Number.isInteger(x) || !Number.isInteger(y)) return '没对准格子';
     const [w, h] = dims(id, r), o = { x, y, w, h, on: f.on, name: f.name, kind: f.kind }, hits = (on) => p.things.concat(p.items).some((t) => t.on === on && meet(t, o));
     if (x < 1 || x + w > p.w - 1 || y + h > p.h - 1) return '出了屋子';
+    const q = room(p, x), up = f.on === 'wall' || f.on === 'beam';
+    if (!q || x + w > q.x + q.w) return '中间隔着一道墙';
+    if (up && q.out) return '院子里没有墙挂';
+    if (f.dry && q.out) return f.dry;
+    if (f.yard && !q.out) return f.yard;
     if (f.on === 'beam') return y ? '这串灯挂在梁上' : '';
     if (f.on === 'wall') return y < 2 - p.rows || y + h > 2 ? '这件要挂在后墙上' : hits('wall') ? '墙上这儿挂着东西了' : '';
     if (y < 2) return '这件要摆在地上';
     if (f.on === 'rug') return !f.kind && p.items.some((t) => t.on === 'rug' && meet(t, o)) ? '这儿铺着毯子了' : '';      // 原来那块圆毯垫在别的底下也行
-    if (f.back && y !== 2) return f.back;
+    if (f.back && (y !== 2 || q.out)) return f.back;
     if (!clear(p, o)) return '这儿有东西了';
-    if (meet(o, { x: 4, y: p.h - 2, w: 1, h: 1 })) return '门口得留着';
+    if (p.rooms.some((k) => (k === p.rooms[0] || k.out) && meet(o, { x: k.out ? 43 : 4, y: p.h - 2, w: 1, h: 1 }))) return '门口得留着';
+    if (f.kind && !p.open.includes(q)) return `还走不到${q.name}`;
     const cells = [];
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { cells.push(j * p.w + i); p.grid[j * p.w + i] = 1; }
     if (f.kind) p.things.push(o);                                  // 原来的摆设，自己也得走得到
@@ -390,6 +424,7 @@
     for (const [id, n] of Object.entries(m.own && typeof m.own === 'object' ? m.own : {})) if (Math.floor(+n) > 0) own[id] = Math.floor(+n);
     const list = Array.isArray(m.put) ? m.put : [];
     m.own = own; m.put = []; m.fix = fix;
+    m.gate = Array.isArray(m.gate) && m.gate.every((y) => Number.isInteger(y) && y > 2 && y < 13) ? m.gate.slice(0, G.Home.rooms(s).length - 1) : [];
     for (const k of Object.keys(fix).reverse()) if (fix[k] && D.why(s, k, fix[k][0], fix[k][1], k, fix[k][2])) delete fix[k];      // 都照记下的摆好了，再一样样看
     for (const q of list) {
       const r = q && F[q.id] ? facing(q.id, q.r) : 0;

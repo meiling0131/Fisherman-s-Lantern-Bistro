@@ -26,7 +26,9 @@
   I.url = (name) => urls[name] || (urls[name] = I.get(name).toDataURL());
   I.names = () => Object.keys(defs);
   /** 别的文件添图标：fn(b) 在 14 × 14 的画布上画，外头自动描一圈边。名字和已有的重了当场报错。 */
-  I.define = (name, fn) => { G.join(defs, { [name]: () => draw(fn) }); };
+  I.define = (name, fn) => { G.join(defs, { [name]: () => draw(fn) }); I.forget(name); };
+  /** 画晚到了一步：照旧画存下的那张不要了，下回重画。 */
+  I.forget = (name) => { delete cache[name]; delete urls[name]; };
   /** 同上，照字符画（14 × 14 以内）添。 */
   I.defineMap = (name, rows, pal) => { defs[name] = () => fromMap(rows, pal); };
   I.has = (name) => !!defs[name];

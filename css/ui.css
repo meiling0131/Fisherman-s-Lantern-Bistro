@@ -1566,6 +1566,13 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
 .deco-sum .more { flex: none; border: 5px solid transparent; border-top: 6px solid var(--ink-soft); border-bottom: 0; }
 .deco.more .deco-sum .more { transform: rotate(180deg); }
 
+/* 屋子不止一间：多一排按钮，点哪间看哪间。窄屏在第二行 */
+.deco-rooms { display: none; gap: 6px; }
+.deco.many .deco-top { flex-wrap: wrap; }
+.deco.many .deco-rooms { display: flex; flex: 1 1 100%; }
+.deco-rooms button { flex: 1; min-width: 0; min-height: 44px; padding: 0 6px; background: var(--paper); border: 2px solid var(--wood-dark); border-radius: 6px; box-shadow: 0 2px 0 rgba(58, 36, 52, 0.4), inset 0 1px 0 #fff6dc; font: normal 16px/1.1 var(--font-display); white-space: nowrap; }
+.deco-rooms .selected { background: var(--wood-dark); color: var(--paper); box-shadow: none; }
+
 /* 温馨度、凑成套：宽屏在屋子两边，窄屏点开左上那条才看 */
 .deco-side { display: none; position: absolute; left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r)); top: calc(56px + var(--safe-t)); bottom: calc(180px + var(--safe-b)); z-index: 2; overflow-y: auto; touch-action: pan-y; }
 .deco.more .deco-side { display: grid; gap: 8px; align-content: start; }
@@ -1647,6 +1654,16 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
   .deco-sum { display: none; }
   .deco-side, .deco.more .deco-side { display: grid; gap: 8px; align-content: start; right: auto; top: calc(8px + var(--safe-t)); width: 282px; scrollbar-width: none; }
   #hud.deco-on .toasts { top: calc(10px + var(--safe-t)); }
+  /* 屋子接大了，两边让给屋子：一条顶栏横过来，两张卡点开才看 */
+  .deco.many .deco-top { left: calc(8px + var(--safe-l)); width: auto; flex-wrap: nowrap; }
+  .deco.many .deco-sum { display: flex; flex: 0 0 212px; }
+  .deco.many .deco-rooms { flex: 1; order: -1; justify-content: center; }
+  .deco.many .deco-rooms button { flex: 0 1 108px; }
+  .deco.many .deco-sum { order: -2; }
+  .deco.many .deco-top .chip { flex: 0 0 auto; }
+  .deco.many .deco-side { display: none; top: calc(58px + var(--safe-t)); }
+  .deco.many.more .deco-side { display: grid; }
+  #hud.deco-on:has(.many) .toasts { top: calc(64px + var(--safe-t)); }
 }
 @media (min-width: 1100px) and (min-height: 521px) {                 /* 再宽一点：两边各一张 */
   .deco-side, .deco.more .deco-side { display: contents; }
@@ -1654,11 +1671,15 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
   .deco-card.sets { left: auto; right: calc(8px + var(--safe-r)); top: calc(58px + var(--safe-t)); width: 282px; max-height: calc(100% - 246px - var(--safe-t) - var(--safe-b)); }
   .deco-top { width: 282px; }
   .deco-top .chip { flex: 1; }
+  .deco.many.more .deco-side { display: contents; }
+  .deco.many .deco-card { top: calc(58px + var(--safe-t)); max-height: calc(100% - 246px - var(--safe-t) - var(--safe-b)); }
 }
 @media (orientation: landscape) and (max-height: 520px) {            /* 手机横着拿：家具册竖在右边 */
   .deco-in { right: calc(40px + var(--key) + 14px + var(--safe-r)); bottom: calc(82px + var(--safe-b)); }
   .flip .deco-in { right: auto; left: calc(20px + var(--key) + 14px + var(--safe-l)); bottom: calc(22px + var(--safe-b)); }
   .deco-top { right: auto; width: 150px; flex-direction: column; align-items: stretch; }
+  .deco.many .deco-top { flex-wrap: nowrap; }
+  .deco.many .deco-rooms { position: absolute; left: 158px; top: 0; width: calc(100vw - 402px - var(--safe-l) - var(--safe-r)); }
   .deco-sum { flex: none; }
   .deco-side { left: calc(166px + var(--safe-l)); right: calc(236px + var(--safe-r)); top: 8px; bottom: 8px; }
   .deco-bar, .deco-bar.hint { left: calc(8px + var(--safe-l)); bottom: calc(8px + var(--safe-b)); transform: none; width: 150px; max-width: none; flex-wrap: wrap; gap: 6px; }

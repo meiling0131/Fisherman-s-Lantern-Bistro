@@ -252,7 +252,7 @@
   const KEY = {
     stove: 'pan', home: 'bed', sign: 'open', shop: 'bag', trap: 'basket', boat: 'boat', skiff: 'boat', feast: 'plaque3', build: 'hammer',
     bed: 'bed', calendar: 'plan', window: 'sun', medals: 'plaque3', lots: 'lots', table: 'tea', basket: 'cat', trophy: 'basket', plant: 'veg', shelf: 'book', heater: 'flame', hopes: 'lantern', palace: 'lantern', door: 'boots', wardrobe: 'dress',
-    guest: 'chat', seaview: 'wave', up: 'up',
+    guest: 'chat', seaview: 'wave', up: 'up', well: 'pail', persimmon: 'persimmon',
     slope: 'slide', swap: 'bag', gate: 'chat',
     stairs: 'up', down: 'down', desk: 'key', station: 'cart', cart: 'cart', market: 'basket', folk: 'chat', chat: 'chat', camel: 'heart', branch: 'lantern', farm: 'farm',
   };

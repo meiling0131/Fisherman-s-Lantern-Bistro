@@ -8,7 +8,7 @@
   const DAYS = {
     traps: [2, 4, 8, 12], waiter: [4, 9, 15], laborer: [5, 11, 17], fisher: [6, 12, 18], chef: [10], sailor: [15, 18, 22],
     wheel: [7], line: [8, 11, 14, 18, 22], net: [12], lumber: [13], quarry: [13],
-    cottage: [5, 5, 5, 5, 5],      // 小屋从 1 级起，扩到哪一级都是同一天放开
+    cottage: [5, 5, 5, 5, 5, 15, 22],      // 小屋从 1 级起，扩到五级都是同一天放开；厢房、小院晚一些
     wardrobe: [4],
   };
   // 到了那天村里有什么事（见 story/days.js），说出来有个盼头
@@ -40,6 +40,6 @@
   /** 今天刚放开的：[{ key, nth, text 能做什么了 }]。 */
   A.today = (s) => (s.gate.free ? [] : Object.keys(DAYS).flatMap((key) => {
     const i = DAYS[key].indexOf(now(s));
-    return i < 0 ? [] : [{ key, nth: i + 1, text: gain(key, i + 1) }];
+    return i < 0 || (key === 'cottage' && i > 4 && s.buildings.cottage !== i) ? [] : [{ key, nth: i + 1, text: gain(key, i + 1) }];      // 厢房、小院放开那天，只跟盖到前一级的人说
   }));
 })(globalThis.G = globalThis.G || {});

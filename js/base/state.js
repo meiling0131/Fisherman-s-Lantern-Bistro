@@ -36,7 +36,7 @@
     event: { id: '', st: '', n: 0, step: 0, foe: 0, grade: 0, alt: 0, base: 0, offer: [], hold: {} },      // 今天的新鲜事：哪一件，'' 还没开始 | on 做着 | done | late，做了几个、第几步、对头做了几个、成色、用没用备用那套、动手前屋里几件家具、摆着的两张委托、手上端着的菜，见 story/days.js
     cats: {},                // 今天和猫做过什么：哪只 -> { pet, fed, play }，还有 lot、oops、came，见 places/cats.js
     sold: {},                // 今天每道菜卖了几份：卖多了会吃腻，见 shop/restaurant.js
-    decor: { bought: {}, call: '', gave: '', lot: false },      // 今天买的家具 -> 几件（当天能退）；今早谁来串门、东西放下没有、多给的那支签给了没有，见 places/decor.js
+    decor: { bought: {}, call: '', gave: '', lot: false, tree: 0 },      // 今天买的家具 -> 几件（当天能退）；院子里的柿子摘过没有；今早谁来串门、东西放下没有、多给的那支签给了没有，见 places/decor.js
     out: {},                 // 今天在外头滑过、挖过、摘过、换过的，见 places/outing.js
     bath: { got: [0, 1].map(() => ({ n: 0, ok: 0, coins: 0, best: 0, say: null })), warm: 0 },      // 温泉馆：下午、夜里两场的条子；warm 昨晚泡透了，见 places/bath.js
     crew: { on: 0, who: [], job: '', sea: '', at: 0, load: {}, due: 0, goods: {}, all: 0, coins: 0, find: '', read: 0 },      // 渔船今天这一趟，每一项是什么见 village/crew.js 开头
@@ -71,7 +71,7 @@
     terms: {},            // 二十四节气食单：菜 -> 第几天头一回做出来，见 shop/terms.js
     taught: {},           // 教会了厨师的菜，见 shop/craft.js
     gate: { free: 0 },    // 自动的东西按日子放开；free 是早先的存档，一律不拦，见 village/gates.js
-    home: { own: {}, put: [], fix: {}, wall: '', floor: '', top: 0, way: 4 },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y, r }、原来的摆设挪到哪儿、墙纸、地板、温馨度到过第几档，way 家具认几个朝向，见 places/decor.js
+    home: { own: {}, put: [], fix: {}, gate: [], wall: '', floor: '', top: 0, way: 4 },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y, r }、原来的摆设挪到哪儿、月洞门开在第几行、墙纸、地板、温馨度到过第几档，way 家具认几个朝向，见 places/decor.js
     wear: { own: {}, hat: '', seen: 0 },      // 头饰：有哪几样、戴着哪一样（衣裳在 bazaar 里）；seen 开过衣橱没有，见 places/wear.js
     days: { seen: {}, pick: {}, bag: [] },      // 新鲜事：哪件 -> 1 做成了 | 2 没赶上，选过的话，委托的洗牌袋，见 story/days.js
     lastCard: '',         // 旧版的，不用了；留着，没玩过的老存档才认得出来

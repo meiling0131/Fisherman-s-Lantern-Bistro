@@ -35,10 +35,34 @@
     for (let i = 0; i < Math.round(W * 60 / 112) * rows; i++) { const x = x0 + 2 + Math.floor(G.hash2(i, 5) * (W - 6)), y = y0 + 5 + Math.floor(G.hash2(5, i) * (y1 - y0 - 6)); r(x, y, 2, 1, i % 2 ? '#e8d3a4' : '#fbf0d4'); }
   };
   Object.assign(Rm, { PINE, LIME });
-  /** 屋子同上；paper、board 是换上的墙纸、地板（空串是原来那样）。 */
-  Rm.shell = ({ w, h, rows }, paper, board) => memo(`shell:${w}:${h}:${rows}:${paper || ''}:${board || ''}`, () => {
+  const BRICK = ['#c9ced6', '#98a1ae', '#6d7684', '#4a5160'], TILES = ['#8fa0b8', '#66788f', '#48566b'];      // 门洞一圈的青砖，墙头的瓦
+  /** 月洞门：一小片白墙，顶上压着瓦，两角挂灯笼，当中圆圆一个门洞。lower 只要门槛那一截，挡在人前头。 */
+  const moon = (lower) => memo(`moon:${lower ? 1 : 0}`, () => {
+    const b = Px.brush(34, 70), r = b.r, inside = (x, y, rx, ry) => Math.hypot((x - 16.5) / rx, (y - 41) / ry) <= 1;
+    r(1, 7, 32, 61, '#f6ead0'); r(1, 7, 1, 61, '#fffaf0'); r(31, 7, 2, 61, '#d9c9a4'); r(1, 62, 32, 6, BRICK[1]); r(1, 62, 32, 1, BRICK[0]); r(1, 67, 32, 1, BRICK[2]);
+    for (let x = 4; x < 33; x += 7) r(x, 63, 1, 4, BRICK[2]);
+    for (let y = 14; y < 68; y++) for (let x = 2; x < 32; x++) {
+      if (!inside(x, y, 13.4, 25.6)) continue;
+      const turn = Math.atan2((y - 41) / 25, (x - 16.5) / 13) * 4.2, seam = ((turn % 1) + 1) % 1 < 0.14;
+      if (!inside(x, y, 10.9, 22.6)) b.p(x, y, seam ? BRICK[2] : y < 30 || x < 7 ? BRICK[0] : BRICK[1]);      // 一圈砖
+      else if (!inside(x - 2.4, y, 10.9, 22.6)) b.p(x, y, y % 5 ? BRICK[3] : BRICK[2]);                             // 门洞里头，墙的厚
+      else b.g.clearRect(x, y, 1, 1);
+    }
+    for (const x of [3, 27]) r(x + 1, 12, 2, 1, '#f2c84a').r(x, 13, 4, 5, '#e2483a').r(x, 13, 1, 5, '#ff8a6a').r(x + 3, 13, 1, 5, '#b0342c').r(x + 1, 18, 2, 1, '#f2c84a').r(x + 1, 19, 1, 2, '#f2c84a');
+    r(0, 3, 34, 5, TILES[1]).r(0, 3, 34, 1, TILES[0]).r(1, 8, 32, 1, '#b9a882').r(3, 1, 28, 2, TILES[2]).r(3, 1, 28, 1, TILES[1]);                                                     // 墙头的瓦
+    for (let x = 1; x < 34; x += 4) r(x, 4, 1, 4, TILES[2]).r(x + 1, 6, 2, 2, TILES[0]);
+    r(0, 1, 2, 3, TILES[1]).r(32, 1, 2, 3, TILES[1]);
+    const c = Px.outline(b.c, PAL.line, true);
+    if (lower) c.getContext('2d').clearRect(0, 0, 40, 64);
+    return c;
+  });
+  /** 门槛那一截，排在人前头。(x, y) 是门洞上头那一格。 */
+  Rm.sill = ({ x, y }) => ({ sort: (y + 2) * TILE + 1, c: moon(true), x: x * TILE - 10, y: (y + 2) * TILE - 67 });
+  /** 屋子同上；paper、board 是换上的墙纸、地板（空串是原来那样）。院子不归这儿画，见 art/furnyard.js。 */
+  Rm.shell = ({ h, rows, rooms, gates }, paper, board) => memo(`shell:${rooms.map((q) => q.w)}:${gates.map((g) => g.y)}:${h}:${rows}:${paper || ''}:${board || ''}`, () => {
+    const last = rooms.filter((q) => !q.out).pop(), w = last.x + last.w + 1;
     const TOP = top(rows), R = (w - 1) * TILE, F = (h - 1) * TILE, W = R - 16;      // 右墙、前墙在哪；屋里多宽
-    const b = Px.brush(R, F + 9 + TOP);                                       // 左上角是 (8, -TOP)
+    const b = Px.brush(R + (rooms[rooms.length - 1].out ? 16 : 0), F + 9 + TOP);      // 左上角是 (8, -TOP)；挨着院子的那道墙厚一点
     const r = (x, y, w, h, col) => b.r(x - 8, y + TOP, w, h, col);
     const veil = (x, y, w, h, a) => r(x, y, w, h, `rgba(58,36,52,${a})`);
     const A = G.DecorArt;
@@ -56,8 +80,24 @@
     cap(8, -TOP, 8, F + 9 + TOP); cap(R, -TOP, 8, F + 9 + TOP); cap(8, -TOP, R, 4); cap(8, F, 54, 9); cap(82, F, R - 74, 9);
     r(15, 4 - TOP, 1, F - 4 + TOP, '#5a3520'); r(R, 4 - TOP, 1, F - 4 + TOP, '#5a3520'); r(16, F, 46, 1, '#5a3520'); r(82, F, R - 82, 1, '#5a3520');
     r(62, F - 2, 2, 11, WOODD); r(80, F - 2, 2, 11, WOODD); r(64, F + 6, 16, 3, '#cfc6ba'); r(64, F + 6, 16, 1, '#ece4d6');
+    // 隔着一间一间的墙：一道墙头直通到底，当中开个月洞门；门洞上头看得见墙的厚
+    for (const { x: gx, y: gy } of gates) {
+      const x = gx * TILE, y0 = gy * TILE, y1 = y0 + 2 * TILE;
+      cap(x, -TOP, 16, F + 9 + TOP); r(x + 15, 4 - TOP, 1, F + 5 + TOP, '#5a3520'); r(x, 4 - TOP, 1, F - 4 + TOP, '#5a3520'); r(x + 7, 4 - TOP, 1, F + TOP, '#8f6242');
+      veil(x + 16, 32, 3, F - 32, 0.14); veil(x - 3, 32, 3, F - 32, 0.08);
+      r(x - 4, y0 - 18, 24, 50, '#b9b2ac');                                                            // 门洞里铺的石板
+      for (let y = y0 - 14; y < y1; y += 9) { r(x - 4, y, 24, 1, '#8f8890'); r(x - 4, y + 1, 24, 1, '#d8d2cb'); }
+      veil(x - 4, y0 - 18, 24, 8, 0.3); veil(x - 4, y0 - 10, 24, 4, 0.14);
+      b.put(moon(false), x - 10 - 8, y1 - 67 + TOP);
+    }
     return Px.outline(b.c, PAL.line, true);
   });
+
+  // 院子和里头的井、柿子树画在晚到的 art/furnyard.js：没下到以前先铺一片草色，井和树先不见
+  Rm.extra = {};                                         // 摆设 → 画法 (s)
+  Rm.yard = ({ x }, s) => { const { wg, cam } = G.Render, look = G.Year.look(s); wg.fillStyle = look === 'snow' ? '#edf3f8' : look === 'autumn' ? '#c5bb55' : '#7fc04f'; wg.fillRect(x * TILE - 8 - cam.x, 32 - cam.y, 290, 270); };
+  Rm.posts = () => [];
+  Rm.air = () => {};
 
   // ---------- 窗 ----------
   const SKIES = {
@@ -121,10 +161,10 @@
   /** 从窗子照到地板上的光：窗开在哪儿就从哪儿照下来，门口也漏进一点。 */
   const BEAM = { day: ['255,246,190', 0.3], rain: ['214,232,246', 0.12], dusk: ['255,170,90', 0.24], night: ['150,180,255', 0.13] };
   Rm.beam = (g, ox, oy, s, map) => {
-    const [rgb, a] = BEAM[Rm.sky(s)], F = (map.h - 1) * TILE, R = (map.w - 1) * TILE;
+    const [rgb, a] = BEAM[Rm.sky(s)], F = (map.h - 1) * TILE;
     /** 两扇窗的光：从 x 起，每扇宽 w，隔 2 像素；往下 n 行，一行斜 lean 像素。照到墙上了就换一边斜。 */
     const cast = (x, w, y0, n, fade, k, lean, skip) => {
-      const far = x + lean * n, dir = far < 16 || far + 2 * w + 2 > R ? -lean : lean;
+      const far = x + lean * n, q = map.rooms.find((t) => x < (t.x + t.w) * TILE), dir = far < q.x * TILE || far + 2 * w + 2 > (q.x + q.w) * TILE ? -lean : lean;
       for (let y = 0; y < n; y++) {
         if (skip && (y === 19 || y === 20)) continue;                                       // 窗棂的影子
         const at = x + Math.round(y * dir) - ox;
@@ -311,15 +351,15 @@
     if (o.kind === 'furn') return G.DecorArt.sprite(o, env);
     const s = env.state, slow = Math.floor(env.time * 1.6) % 2, quick = Math.floor(env.time * 6) % 2;
     const sky = o.kind === 'window' ? Rm.sky(s) : '', wet = s.daily.weather === '小雨', fest = G.Year.fest(s);
-    const c = (o.r && G.DecorArt.turned(o.kind, o.r, o.kind === 'bed' ? (env.who || '') + S.her(s).shirtColor : o.kind === 'table' ? Rm.note(s) : s.wear.seen ? 1 : 0, { who: env.who || '', look: S.her(s), note: Rm.note(s), fresh: !s.wear.seen })) || {      // 转过去的，画在 art/furnside.js
+    const c = (o.r && G.DecorArt.turned(o.kind, o.r, o.kind === 'bed' ? (env.who || '') + S.her(s).shirtColor : o.kind === 'table' ? Rm.note(s) : s.wear.seen ? 1 : 0, { who: env.who || '', look: S.her(s), note: Rm.note(s), fresh: !s.wear.seen })) || ({      // 转过去的，画在 art/furnside.js
       trophy: () => { const f = G.Home.biggest(s); return trophy(f ? f.sp : ''); },
       calendar: () => calendar(s.day),
       window: () => windowArt(sky, wet, sky === 'day' && !wet ? Math.floor(env.time * 0.5) % 5 : wet ? Math.floor(env.time * (G.Year.look(s) === 'snow' ? 3 : 8)) % 3 : slow, G.Year.look(s), !!fest && fest.clear),
       medals: () => medals(Object.keys(G.THEMES).map((id) => s.plaques[id] || 0)),
       lamps: () => lamps(G.Tale.hopes(s).map((h) => h.day > 0)), palace, bed: () => bed(env.who || '', S.her(s)), lots: () => lots(s.lots > 0, Math.floor(env.time * 3) % 2), table: () => desk(Rm.note(s)),
-      basket: () => basket(G.Cats.guest(s)), rug, plant, shelf, heater: () => heater(quick), door: mat, wardrobe: () => G.WearArt.closet(!s.wear.seen),
+      basket: () => basket(G.Cats.guest(s)), rug, plant, shelf, heater: () => heater(quick), door: () => (o.x > 4 ? Px.make(1, 1) : mat()), wardrobe: () => G.WearArt.closet(!s.wear.seen),
       seaview: () => seaview(Rm.sky(s), wet, Math.floor(env.time * (wet ? 4 : 0.7)) % 3, G.Year.look(s)),
-    }[o.kind]();
+    }[o.kind] || (() => (Rm.extra[o.kind] ? Rm.extra[o.kind](s) : Px.make(1, 1))))();
     const hung = HUNG[o.kind], flat = o.kind === 'rug' || o.kind === 'door';
     if (hung) return { c, x: o.x * TILE + hung[0], y: hung[1] - (o.on === 'beam' || o.h > 1 ? top(G.Home.rows(s)) : o.y ? 0 : G.Home.ROW), sort: o.on === 'beam' ? -48 : -50 };
     const x = o.x * TILE + Math.round((o.w * TILE - c.width) / 2), bottom = (o.y + o.h) * TILE;
@@ -333,7 +373,7 @@
 
   /** 图鉴用。 */
   Rm.gallery = () => [
-    ['屋子', Rm.shell({ w: 9, h: 9, rows: 1 })], ['扩到最大', Rm.shell({ w: 24, h: 16, rows: 2 })], ['看海', seaview('day', false, 1)], ['看海', seaview('dusk', false, 0)], ['看海', seaview('night', false, 1)], ['晴', windowArt('day', false, 1)], ['雨', windowArt('rain', true, 1)], ['傍晚', windowArt('dusk', false, 0)], ['夜', windowArt('night', false, 0)], ['雪', windowArt('rain', true, 1, 'snow')], ['满月', windowArt('night', false, 0, 'autumn', true)],
+    ['屋子', Rm.shell({ h: 9, rows: 1, rooms: [{ x: 1, w: 7 }], gates: [] })], ['扩到最大', Rm.shell({ h: 16, rows: 2, rooms: [{ x: 1, w: 22 }], gates: [] })], ['接上厢房', Rm.shell({ h: 16, rows: 2, rooms: [{ x: 1, w: 22 }, { x: 24, w: 12 }], gates: [{ x: 23, y: 7 }] })], ['看海', seaview('day', false, 1)], ['看海', seaview('dusk', false, 0)], ['看海', seaview('night', false, 1)], ['晴', windowArt('day', false, 1)], ['雨', windowArt('rain', true, 1)], ['傍晚', windowArt('dusk', false, 0)], ['夜', windowArt('night', false, 0)], ['雪', windowArt('rain', true, 1, 'snow')], ['满月', windowArt('night', false, 0, 'autumn', true)],
     ['床', bed('', S.her(G.newState()))], ['睡着', bed('asleep', S.her(G.newState()))], ['醒了', bed('awake', S.her(G.newState()))], ['日历', calendar(1)], ['日历', calendar(28)], ['空牌', trophy('')], ['大鱼', trophy('carp')],
     ['匾', medals([0, 0, 0, 0, 0, 0, 0])], ['匾', medals([1, 2, 3, 3, 0, 1, 2])], ['灯串', lamps([1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1])], ['宫灯', palace()], ['签筒', lots(false, 0)], ['还没抽', lots(true, 0)], ['还没抽', lots(true, 1)],
     ['桌子', desk('')], ['信', desk('letter')], ['条子', desk('notes')], ['空窝', basket(false)], ['有猫', basket(true)], ['地毯', rug()], ['盆栽', plant()], ['书架', shelf()], ['炉子', heater(0)], ['炉子', heater(1)], ['脚垫', mat()],

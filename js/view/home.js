@@ -4,7 +4,7 @@
 
   const V = (G.HomeView = {});
   const R = G.Render, { wg, cam, list } = R, S = G.Sprites, Rm = G.Room, TILE = G.TILE;
-  const ZED = ['111', '001', '010', '100', '111'];
+  const ZED = ['111', '001', '010', '100', '111'], VOID = '#241b2c';      // 睡着了冒的字；墙外头的黑
 
   /** 站着的照常；坐着的跟着椅子走，躺着的横过来。 */
   function seated(a, look, on) {
@@ -32,24 +32,28 @@
     const box = Rm.box(H.map), { paper = s.home.wall, board = s.home.floor } = (fit && R.trying) || {};      // 正试着哪张墙纸、哪种地板
     R.follow(dt);
     const left = box.x - cam.x, roof = box.y - cam.y, right = left + box.w, foot = roof + box.h;
+    const yard = H.map.rooms.find((q) => q.out);
+    if (yard) { wg.fillStyle = VOID; wg.fillRect(0, 0, R.w, R.h); Rm.yard(yard, s); }
     wg.drawImage(Rm.shell(H.map, paper, board), left, roof);
     for (const o of H.map.objects) if (o.kind === 'furn') o.busy = !fit && (H.seat === o || !!guest && guest.on === o);      // 有人坐着的摇椅、秋千一直晃
     const env = { state: s, time: R.time, who }, things = H.map.objects.filter((o) => o.kind !== 'guest' && !o.held).map((o) => { const q = Rm.sprite(o, env); if (o.hop) q.y -= V.hop(o.hop); return q; });
     R.paint(things.filter((q) => q.sort < 0));                // 挂墙上的、铺地上的
     Rm.beam(wg, cam.x, cam.y, s, H.map);
     for (const fn of R.rooms) fn(wg, cam, R.time, false);
-    list.push(...things.filter((q) => q.sort >= 0));
+    list.push(...things.filter((q) => q.sort >= 0), ...H.map.gates.map(Rm.sill), ...(yard ? Rm.posts(yard, s) : []));
     if (!abed && !fit) seated(G.player, S.her(s), H.seat);
     if (guest) seated(guest.actor, S.jobLook(S.look(guest.actor.seed), guest.actor.job), guest.on);
     R.paint(list);
+    if (yard) Rm.air(yard, s);
     for (const fn of R.rooms) fn(wg, cam, R.time, true);
     G.Fx.draw(dt);
     // 天刚亮的时候一点点亮起来；天黑以后靠油灯和炉火
     const dawn = H.waking > 0 ? 0.5 * Math.min(1, H.waking / 1.2) : 0, dark = fit ? 0 : H.asleep ? 0.6 : Math.max(dawn, s.clock >= 18 ? G.Light.dark(s.clock) * 0.8 : 0);
     if (dark > 0.01) G.Light.night(dark, abed ? [] : H.map.lights, !abed);
-    wg.fillStyle = '#241b2c';                                 // 墙外面一片黑，灯光也漏不出去
-    wg.fillRect(0, 0, R.w, roof); wg.fillRect(0, foot, R.w, R.h);
-    wg.fillRect(0, 0, left, R.h); wg.fillRect(right, 0, R.w, R.h);
+    const edge = yard ? yard.x * TILE - cam.x : R.w;
+    wg.fillStyle = VOID;                                      // 墙外面一片黑，灯光也漏不出去；院子外头天和草接着往外画了一截，不盖
+    wg.fillRect(0, 0, edge, roof); wg.fillRect(0, foot, edge, R.h);
+    wg.fillRect(0, 0, left, R.h); if (!yard) wg.fillRect(right, 0, R.w, R.h);
     if (who === 'asleep') snore();
   };
 })(globalThis.G = globalThis.G || {});

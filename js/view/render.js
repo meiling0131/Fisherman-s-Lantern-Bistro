@@ -14,7 +14,7 @@
   R.time = 0;                                 // 画了几秒
   R.w = R.h = 0;                              // 画面多大（逻辑像素）
   R.scale = R.unit = 1;                       // 一个逻辑像素占几个 CSS 像素、几个设备像素
-  R.pad = null;                               // 布置小屋的时候：四边让出来多少 t r b l（CSS 像素），凑近 k 倍，正中对着屋里的 (x, y)；平常是 null
+  R.pad = null;                               // 布置小屋的时候：四边让出来多少 t r b l（CSS 像素），凑近 k 倍，正中对着屋里的 (x, y)，on 是正看着哪一间（占的范围）；平常是 null
 
   // ---------- 别的模块往一帧里加东西 ----------
   R.under = [];                               // 铺在地上、踩在脚下的：fn(wg, cam, time, dt)
@@ -39,10 +39,14 @@
     // 屏幕特别大、或者缩得太小时，别让画面比地图还宽
     R.unit = Math.max(1, Math.round(baseK * R.zoom() * reach()), Math.ceil((W * dpr) / mapW), Math.ceil((H * dpr) / mapH));
     if (R.pad && G.Home.inside) {
-      const p = R.pad, b = G.Room.box(G.Home.map), whole = Math.max(1, Math.floor(Math.min((W - p.l - p.r) / b.w, (H - p.t - p.b) / b.h) * dpr));
-      p.k = G.clamp(p.k, 1, Math.max(1, baseK / whole));      // 1 是整间屋都看得见，最近凑到平常那么大
-      R.unit = Math.round(whole * p.k);
+      // 1 倍是整个地方都看得见：放整数倍；屋子接大了，一个逻辑像素占不到一个 CSS 像素，就不讲究整数了。最近凑到平常那么大，一格不小于 44（CSS 像素），手指点得准
+      const p = R.pad, fits = (q) => Math.min((W - p.l - p.r) / q.w, (H - p.t - p.b) / q.h) * dpr, u = fits(G.Room.box(G.Home.map));
+      const whole = G.Home.map.rooms.length > 1 && u < dpr ? u : Math.max(1, Math.floor(u)), most = Math.max(whole, baseK, Math.ceil(44 * dpr / TILE));
+      if (p.on) p.k = Math.max(Math.round(fits(p.on) - 0.2), Math.floor(whole) + 1) / whole;      // 看一间：总要比整个地方大一号，边上切掉一点墙不要紧
+      p.k = G.clamp(p.k, 1, most / whole);
+      R.unit = p.k > 1 ? Math.max(Math.ceil(whole), Math.round(whole * p.k)) : whole;
     }
+    world.style.imageRendering = R.unit % 1 ? 'auto' : '';
     R.scale = R.unit / dpr;
     R.w = Math.ceil(W / R.scale); R.h = Math.ceil(H / R.scale);
     if (!R.pad) { R.w = Math.min(mapW, R.w); R.h = Math.min(mapH, R.h); }
@@ -74,10 +78,12 @@
   };
   /** 布置小屋的时候整间屋一起看，pad 是四边让出来多少（凑近了的照旧凑着）；不给就回到跟着人走。 */
   R.frame = (pad) => { R.pad = pad ? Object.assign(R.pad || { k: 1, x: 0, y: 0 }, pad) : null; R.resize(); };
+  /** 布置的时候看一间：on 是它占的范围（世界里），不给就是整个地方。 */
+  R.show = (on) => { const p = R.pad; p.on = on || null; p.k = 1; if (on) { p.x = on.x + on.w / 2; p.y = on.y + on.h / 2; } R.resize(); aim(); };
   /** 布置的时候凑近看：放大到 k 倍，屏幕上 (cx, cy) 底下的那一点不动。 */
   R.near = (k, cx, cy) => {
     const p = R.pad, at = R.toWorld(cx, cy);
-    p.k = k; R.resize(); aim();
+    p.on = null; p.k = k; R.resize(); aim();
     const now = R.toWorld(cx, cy);
     p.x += at.x - now.x; p.y += at.y - now.y;
     aim();
@@ -105,7 +111,7 @@
   R.look = (dx, dy) => {
     const at = R.pad || pan;
     at.x -= dx / R.scale; at.y -= dy / R.scale;
-    if (at === pan) { held = true; homing = false; }
+    if (at === pan) { held = true; homing = false; } else at.on = null;
   };
   /** 手指松开了：站着不动就停在那儿看，一走动镜头就回来。 */
   R.letGo = () => { held = false; };
