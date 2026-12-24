@@ -35,12 +35,12 @@ const FLOOR = () => Object.keys(G.FURNITURE).filter((id) => G.FURNITURE[id].on =
 
 // ---------- 扩建 ----------
 
-test('小屋：1 级起、最高 5 级，花费照总设计；一级比一级宽敞，满级的地面是头一级的六倍多', () => {
+test('小屋：1 级起，扩到 5 级是一整间，花费照总设计；一级比一级宽敞，五级的地面是头一级的六倍多。厢房、小院在 tests/homeyard.test.js', () => {
   const def = G.BUILDINGS.cottage;
-  assert.deepEqual([def.name, def.start, def.max], ['小屋', 1, 5]);
-  assert.deepEqual(def.levels.slice(2).map((c) => c.coins), [600, 5000, 22000, 70000]);
-  assert.deepEqual(def.size.slice(1), [[9, 9], [13, 10], [16, 12], [20, 14], [24, 16]]);
-  const floor = def.size.slice(1).map(([w, h]) => (w - 2) * (h - 3));
+  assert.deepEqual([def.name, def.start], ['小屋', 1]);
+  assert.deepEqual(def.levels.slice(2, 6).map((c) => c.coins), [600, 5000, 22000, 70000]);
+  assert.deepEqual(def.size.slice(1, 6), [[9, 9], [13, 10], [16, 12], [20, 14], [24, 16]]);
+  const floor = def.size.slice(1, 6).map(([w, h]) => (w - 2) * (h - 3));
   for (let i = 1; i < 5; i++) assert.ok(floor[i] >= floor[i - 1] * 1.4, `${i + 1} 级只比前一级大了一点：${floor}`);
   assert.ok(floor[4] >= floor[0] * 6);
   assert.equal(G.newState().buildings.cottage, 1);
@@ -348,7 +348,7 @@ test('没地方摆的那一样在「手里的」那页等着，挑个别的地�
 
 // ---------- 原来的摆设 ----------
 
-const FIX = () => Object.keys(G.FIXTURES);
+const FIX = () => Object.keys(G.FIXTURES).filter((k) => !G.FIXTURES[k].yard);      // 井和柿子树要有院子，见 tests/homeyard.test.js
 const kept = () => FIX().filter((k) => G.FIXTURES[k].keep);
 const kind = (k) => H().map.objects.find((o) => o.kind === k);
 const inside = (o, t) => t.x >= o.x && t.x < o.x + o.w && t.y >= o.y && t.y < o.y + o.h;

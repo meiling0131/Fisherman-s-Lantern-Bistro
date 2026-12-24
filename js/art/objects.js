@@ -438,6 +438,8 @@
     const all = Px.brush(w + 2, c.height + 1);
     return all.put(c, 2, 1).put(out(b), 0, 0).c;
   }
+  /** 小屋在 lv 级的样子。六级起接出来的厢房、院子画在晚到的 art/furnyard.js（O.annex），没下到先画五级的。 */
+  const abode = (lv, busy, look) => (lv > 5 && O.annex ? O.annex(cottage(5, busy), lv, look) : cottage(Math.min(5, lv), busy));
   function homeFor(id, lv) {
     const roof = HOUSE_ROOF[id] || '#d8604a';
     if (lv === 1) {
@@ -697,7 +699,7 @@
       case 'lantern': c = memo('lanternPost:' + st.lantern, () => lanternPost(st.lantern)); break;
       case 'wall': case 'fence': c = O.wall(o.stage, o.side, o.x); break;
       case 'stairs': c = G.House.stairs(o.stage); break;
-      case 'cottage': { const lv = st.buildings.cottage || 1, busy = G.Building.sites(st).some((q) => q.id === 'cottage'); c = memo(`cottage:${lv}:${busy ? 1 : 0}`, () => cottage(lv, busy)); break; }
+      case 'cottage': { const lv = st.buildings.cottage || 1, busy = G.Building.sites(st).some((q) => q.id === 'cottage'); c = memo(`cottage:${lv}:${busy ? 1 : 0}:${lv > 5 && O.annex ? look : '-'}`, () => abode(lv, busy, look)); break; }
       case 'stall': c = memo('stall', stall); break;
       case 'fair': c = G.FestArt.stall(o.id, o.ready); break;
       case 'slide': c = G.East.slide(); break;
@@ -755,7 +757,7 @@
     else if (id === 'inn') c = G.House.sign(Math.min(5, n));
     else if (id === 'bazaar') c = G.BazaarArt.arch(Math.min(5, n), 0);
     else if (id === 'dock') c = G.SeaArt.boat({ lv: Math.min(5, n), ang: 0.4, step: -1, food: 1 }).c;
-    else if (id === 'cottage') c = cottage(Math.min(5, n));
+    else if (id === 'cottage') { c = abode(n, false, ''); if (n > 5 && !O.annex) return c.toDataURL(); }
     else c = homeFor(id, Math.min(3, n));
     return (urls[key] = c.toDataURL());
   };
@@ -780,7 +782,7 @@
     list.push(['渡口', dockSign()], ['跳板', planks()], ['告示', O.board('')], ['鱼宴告示', O.board('shrimp')], ['鱼宴告示', O.board('squid')]);
     list.push(['招牌开', O.sign(true)], ['招牌关', O.sign(false)], ['路灯', lanternPost()]);
     for (const s of ['B', 'C']) for (const side of ['back', 'front', 'left']) list.push([`${s}${side}`, O.wall(s, side, 1)]);
-    for (const lv of [1, 2, 3, 4, 5]) list.push(['小屋' + lv, cottage(lv)]);
+    for (const lv of [1, 2, 3, 4, 5, 6, 7]) list.push(['小屋' + lv, abode(lv, false, '')]);
     list.push(['小屋扩建', cottage(3, true)], ['货郎', stall()]);
     for (const lv of [1, 2, 3]) list.push(['民居' + lv, homeFor('house' + lv, lv)]);
     list.push(['民居四', homeFor('house4', 2)]);
