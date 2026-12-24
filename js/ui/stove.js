@@ -162,13 +162,20 @@
 
   /** 灶台的几页：页 -> 画这一页的函数；上头挂个 on(按钮, 数据)，返回真就算接下了。「改良」在 ui/flavor.js。 */
   const KITCHEN_TABS = (P.tabs = { known: recipes, menu, lab, book });
+  /** 横着滑的那一排重画了，还停在原处；挑中的换了一个（data-on）、又在外头的，滑过去。 */
+  function slide(strip, was) {
+    if (!strip) return;
+    if (was) strip.scrollLeft = was.scrollLeft;
+    const on = was && was.dataset.on === strip.dataset.on ? null : strip.querySelector('.on');
+    if (strip.dataset.on && on && (on.offsetLeft < strip.scrollLeft || on.offsetLeft + on.offsetWidth > strip.scrollLeft + strip.clientWidth)) strip.scrollLeft = on.offsetLeft - 60;
+  }
   function refreshKitchen() {
-    const s = G.state, strip = P.cur.body.querySelector('.recipes .strip'), sx = strip ? strip.scrollLeft : 0;
+    const s = G.state, strip = () => P.cur.body.querySelector('.recipes .strip'), was = strip(), at = was ? { scrollLeft: was.scrollLeft, dataset: was.dataset } : null;
     P.cur.body.querySelector('.kitchen').hidden = P.cur.tab === 'flavor';
     P.cur.body.querySelector('.kitchen').innerHTML = kitchen(s);
     P.cur.body.querySelector('.potbox').innerHTML = P.cur.tab === 'known' ? potLine(s) : '';
     P.cur.body.querySelector('.recipes').innerHTML = KITCHEN_TABS[P.cur.tab](s);
-    if (sx) { const now = P.cur.body.querySelector('.recipes .strip'); if (now) now.scrollLeft = sx; }
+    slide(strip(), at);
     P.cur.body.querySelector('.feedback').hidden = P.cur.tab !== 'known';
     for (const b of P.cur.body.querySelectorAll('.filters button')) b.classList.toggle('selected', b.dataset.a === P.cur.tab);
     P.cur.pending = G.Cooking.pending(s);
@@ -190,7 +197,7 @@
 
   /** 灶台打开时先说的那句话。 */
   const kitchenTip = (s) => (G.Feast.today(s) ? `今天是${G.THEMES[s.feast.theme].name}，主题菜卖双倍价`
-    : G.FlavorUI.fresh(s) ? '去过外镇了。翻到「改良」，照那边的口味加点料，外地客人吃得惯就多付钱'
+    : G.FlavorUI.fresh(s) ? '去过外镇了。翻到「改良」，照那边的口味调一调，外地客人吃得惯就多付钱'
     : s.stats.cookedTotal < 20 ? '每天推荐一道菜，售价 +20%，点的人也多' : '同一道菜亲手做得多，越做越拿手，每锅多得几份');
 
   P.define('cook', {

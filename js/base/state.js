@@ -106,8 +106,9 @@
     plaques: {},          // 鱼宴得的匾：主题 -> 1 铜 2 银 3 金
     shop: { wood: 0, stone: 0 },       // 今天已买的限量材料
     towns: each(() => ({ been: 0, last: 0, trade: false, heard: {}, open: {}, said: {}, seen: {}, bag: {}, miss: {}, best: {} })),      // 邻镇：去过几回、货郎捎不捎那边的料、问到了哪几样口味，见 places/town.js；后头几样见 places/outing.js
-    flavor: each(() => ({})),          // 改良过的菜：镇 -> 菜 -> { star, add }，见 shop/flavor.js
+    flavor: each(() => ({})),          // 改良过的菜：镇 -> 菜 -> { star, add, cut }，见 shop/flavor.js
     branch: each(() => 0),             // 分店哪天开的，0 没开
+    full: each(() => 60),              // 分店头几颗星算整价，见 shop/flavor.js
     bazaar: { sold: 0, tokens: 0, tray: [], decor: {}, fish: {}, clothes: {}, wear: '', best: {}, shows: {} },      // 大集：自家摊位一共卖了多少、彩头、摊上摆什么、换来的摆设、养的金鱼、衣裳、游艺最好成绩、看过的戏，见 places/bazaar.js
     sea: { got: {}, fed: {}, route: {}, notes: {}, trips: 0, best: { coins: 0, fish: 0 } },      // 出海：灯 -> 这一单每样收了几份、灯 -> 送到过几回、开了哪几条航线、漂流瓶里的条子 -> 哪天捞到、出过几趟、最好的一趟，见 places/sea.js
     stats: {
@@ -242,6 +243,7 @@
     const self = data.taught == null;                          // 厨师还不用教的时候存的：做过的都算教过
     const early = data.gate == null && data.day > 1;           // 2.0 以前存的：自动的东西不用等日子，签从今天攒起，先送两支
     const small = isObj(data.home) && data.home.fix == null;   // 小屋还没这么宽的时候存的
+    const whole = !isObj(data.full);                           // 分店一颗星都是整价的时候存的
     oldSite(data);
     fill(data, G.newState());
     if (before && data.buildings.restaurant > 1) data.side.free = 1;
@@ -256,7 +258,7 @@
     }
     data.perk = '';
     rename(data);
-    G.Flavor.clean(data);
+    G.Flavor.clean(data, whole);
     G.Terms.clean(data);
     G.Farm.clean(data);
     G.Decor.clean(data);

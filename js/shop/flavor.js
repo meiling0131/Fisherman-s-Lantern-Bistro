@@ -1,6 +1,8 @@
 // 改良菜：照邻镇人的口味往菜里加料，请人尝，外地客人吃得惯就多付钱；星攒得多，那边来的人多，还能开分店。不依赖 DOM。
-// 味道是五样（G.TASTES），一样 0–5。底味看手法和用料，加的料一样只放一份、最多三样；和那个镇的口味差得越少，星越多。
-// state.flavor = { 镇: { 菜: { star 1–3, add 当时加的料 } } }，只升不降；state.branch = { 镇: 哪天开的分店，0 没开 }
+// 味道是五样（G.TASTES），一样 0–5。底味看手法和用料；一味一味地加、减：加是放一份料，减是少放。和那个镇的口味差得越少，星越多，一点不差就是「正好」。
+// 每道菜在每个镇都拼得到正好（tests/flavor.test.js 一道道数过）：五味各有一样单料，底味重了能少放。
+// state.flavor = { 镇: { 菜: { star 1–3, add 加的料（同一样能放几份）, cut { 味: 少放几格 } } } }，只升不降
+// state.branch = { 镇: 哪天开的分店，0 没开 }；state.full = { 镇: 头几颗星算整价 }
 (function (G) {
   'use strict';
 
@@ -8,16 +10,19 @@
   const AXES = Object.keys(G.TASTES);
   const PIPS = 5;                      // 一样味道最重到几
   const SHARE = 0.05, MORE = 0.005, FULL = 15, MOST = 0.45;      // 一个镇的人占来客几成：起头、每颗星多多少、算到几颗星；几处合起来最多几成
-  F.MAX = 3;                           // 最多加几样料
+  F.SURE = 3;                          // 拼准几道，算摸透了那儿的口味
   F.TIP = 0.2;                         // 吃得惯：一颗星多付几成
 
   // ---------- 味道 ----------
 
-  /** 加的料各长什么味道。 */
+  /** 加的料各长什么味道：头五样是单料，一份只管一味一格；往后是重料，一份顶两份。 */
   F.ADDS = {
-    soy: { salt: 1 }, sugar: { sweet: 1 }, vinegar: { sour: 1 }, spice: { hot: 1, aroma: 1 },
-    cumin: { aroma: 2 }, chili: { hot: 2 }, butter: { sweet: 1, aroma: 1 }, berry: { sweet: 1, sour: 1 },
+    soy: { salt: 1 }, sugar: { sweet: 1 }, vinegar: { sour: 1 }, ginger: { hot: 1 }, scallion: { aroma: 1 },
+    cumin: { aroma: 2 }, chili: { hot: 2 }, butter: { sweet: 1, aroma: 1 }, berry: { sweet: 1, sour: 1 }, spice: { hot: 1, aroma: 1 },
   };
+  /** 哪一味放哪样单料。 */
+  F.ONE = { salt: 'soy', sweet: 'sugar', sour: 'vinegar', hot: 'ginger', aroma: 'scallion' };
+  F.RICH = Object.keys(F.ADDS).filter((it) => G.sum(F.ADDS[it]) > 1);
   // 底味：手法定个大概，有味道的料再往上添；说不准的单独写
   const STYLE = { heat: { salt: 1, aroma: 1 }, toss: { salt: 1, aroma: 1 }, stew: { salt: 1, sweet: 1 } };
   const RAW = {
@@ -45,25 +50,44 @@
     for (const it of Object.keys(r.needs)) put(o, RAW[it] || G.ITEMS[it].taste || {}, 3);
     return o;
   };
-  /** 加了这几样以后的味道。 */
-  F.mix = (id, add) => { const o = F.base(id); for (const it of add) put(o, F.ADDS[it], PIPS); return o; };
+  /** 加了这几份、少放了这几格以后的味道。 */
+  F.mix = (id, add, cut) => { const o = F.base(id); for (const k of AXES) o[k] = Math.max(0, o[k] - ((cut || {})[k] || 0)); for (const it of add) put(o, F.ADDS[it], PIPS); return o; };
   /** 和那个镇的口味差多少。 */
   F.gap = (town, taste) => AXES.reduce((n, k) => n + Math.abs(taste[k] - G.TOWNS[town].taste[k]), 0);
   F.score = (gap) => (gap <= 1 ? 3 : gap <= 3 ? 2 : gap <= 5 ? 1 : 0);
 
-  const tops = {};
-  /** 这道菜在那儿最多能到几星、怎么配。 */
-  F.best = (town, id) => {
-    const key = town + ':' + id;
-    if (tops[key]) return tops[key];
-    const its = Object.keys(F.ADDS);
-    let best = null;
-    const go = (from, add) => {
-      if (add.length) { const gap = F.gap(town, F.mix(id, add)); if (!best || gap < best.gap || (gap === best.gap && add.length < best.add.length)) best = { star: F.score(gap), gap, add }; }
-      if (add.length < F.MAX) for (let i = from; i < its.length; i++) go(i + 1, add.concat(its[i]));
-    };
-    go(0, []);
-    return (tops[key] = best);
+  // ---------- 一味一味地调 ----------
+  // 一份方子是 { add 加的料, cut { 味: 少放几格 } }，下面几样都不改原来那份，返回新的
+
+  const less = (cut, k, n) => { const o = Object.assign({}, cut, { [k]: n }); if (!n) delete o[k]; return o; };
+  /** 这一味一共放到几格，过了五格也照数。 */
+  const heavy = (id, { add, cut }, k) => F.base(id)[k] - (cut[k] || 0) + add.reduce((n, it) => n + (F.ADDS[it][k] || 0), 0);
+  /** 这一味加一格：先把少放的补回来，再放一份单料。到顶了是 null。 */
+  F.more = (id, way, k) => {
+    const { add, cut } = way;
+    if (cut[k]) return { add, cut: less(cut, k, cut[k] - 1) };
+    return heavy(id, way, k) >= PIPS ? null : { add: add.concat(F.ONE[k]), cut };
+  };
+  /** 这一味减一格：先把加的拿出来，单料先拿；没得拿了就少放。一点都没有了是 null。 */
+  F.less = (id, { add, cut }, k) => {
+    let i = add.lastIndexOf(F.ONE[k]);
+    if (i < 0) i = add.reduce((at, it, j) => (F.ADDS[it][k] ? j : at), -1);
+    if (i >= 0) return { add: add.filter((it, j) => j !== i), cut };
+    const n = cut[k] || 0;
+    return F.base(id)[k] > n ? { add, cut: less(cut, k, n + 1) } : null;
+  };
+  /** 再放一份重料。哪一味要是过了五格，就放不得，是 null。 */
+  F.pour = (id, { add, cut }, it) => { const way = { add: add.concat(it), cut }; return AXES.some((k) => heavy(id, way, k) > PIPS) ? null : way; };
+  /** 一点不差的方子。给了 s，手上有的重料正合适就先用它。 */
+  F.match = (town, id, s) => {
+    const want = G.TOWNS[town].taste, base = F.base(id), cut = {}, lack = {}, add = [];
+    for (const k of AXES) { const d = want[k] - base[k]; if (d < 0) cut[k] = -d; lack[k] = Math.max(0, d); }
+    if (s) for (const it of F.RICH) {
+      const t = F.ADDS[it], fits = () => Object.keys(t).every((k) => lack[k] >= t[k]);
+      for (let n = (s.inv[it] || 0) - (G.RECIPES[id].needs[it] || 0); n > 0 && fits(); n--) { add.push(it); for (const k of Object.keys(t)) lack[k] -= t[k]; }
+    }
+    for (const k of AXES) for (; lack[k] > 0; lack[k]--) add.push(F.ONE[k]);
+    return { add, cut };
   };
 
   // 差在哪、差多少，就说哪一句
@@ -92,34 +116,56 @@
   F.stars = (s, town, id) => (G.RECIPES[id].town === town ? 3 : s.flavor[town][id] ? s.flavor[town][id].star : 0);
   /** 在那个镇一共攒了几颗星。 */
   F.total = (s, town) => Object.values(s.flavor[town]).reduce((n, q) => n + q.star, 0);
+  /** 这道菜在那儿拼到「正好」了没有。 */
+  F.exact = (s, town, id) => { const q = s.flavor[town][id]; return !!q && F.gap(town, F.mix(id, q.add, q.cut)) === 0; };
+  /** 在那个镇拼准了几道。 */
+  F.exacts = (s, town) => Object.keys(s.flavor[town]).filter((id) => F.exact(s, town, id)).length;
+  /** 摸透那儿的口味没有：五样都打听到，又拼准过几道。摸透了就能照口味一把放好。 */
+  F.hand = (s, town) => { const heard = G.Town.heard(s, town), exact = F.exacts(s, town); return { ok: heard >= AXES.length && exact >= F.SURE, heard, exact, need: F.SURE }; };
   /** 现在能改良哪些菜：会做的，不算人家自己的当地菜。 */
   F.dishes = (s, town) => G.RECIPE_ORDER.filter((id) => G.RECIPES[id].town !== town && G.Cooking.unlocked(s, id));
   /** 尝一次要用掉的料：一份菜的，加上加的。 */
   F.needs = (id, add) => { const o = Object.assign({}, G.RECIPES[id].needs); for (const it of add) o[it] = (o[it] || 0) + 1; return o; };
-  /** 为什么还不能请人尝；能的话是空串。 */
-  F.why = (s, town, id, add) => {
+  /** 这份方子还缺几份加料，找货郎补齐一共多少钱：{ buy: { 料: 几份 }, cost }；有一样货郎不卖，cost 是 Infinity。 */
+  F.short = (s, id, add) => {
+    const needs = F.needs(id, add), buy = {};
+    let cost = 0;
+    for (const it of new Set(add)) { const n = needs[it] - (s.inv[it] || 0); if (n > 0) { buy[it] = n; cost += G.Building.shopCost(s, it, n); } }
+    return { buy, cost };
+  };
+  /** 为什么还不能请人尝；能的话是空串。什么都不加也行：照底味端上去。缺的加料货郎补得上，就不算缺。 */
+  F.why = (s, town, id, add, cut) => {
     if (!s.towns[town].been) return `先${G.Town.by(town).go}去一趟${G.TOWNS[town].name}`;
     if (G.RECIPES[id].town === town) return '人家自己的菜，不用改';
     if (!G.Cooking.unlocked(s, id)) return '这道菜现在做不了';
-    if (!add.length) return '挑一样料加进去';
-    if (add.length > F.MAX) return `最多加 ${F.MAX} 样`;
-    if (new Set(add).size !== add.length || add.some((it) => !F.ADDS[it])) return '这样料加不进去';
-    const needs = F.needs(id, add), lack = Object.keys(needs).find((it) => (s.inv[it] || 0) < needs[it]);
-    return lack ? `${G.ITEMS[lack].name}不够` : '';
+    const base = F.base(id), way = { add, cut: cut || {} };
+    if (add.some((it) => !F.ADDS[it])) return '这样料加不进去';
+    if (Object.keys(way.cut).some((k) => !(way.cut[k] <= base[k]))) return '已经没得减了';
+    if (AXES.some((k) => heavy(id, way, k) > PIPS)) return '放过头了，拿掉一份';
+    const needs = G.RECIPES[id].needs, lack = Object.keys(needs).find((it) => (s.inv[it] || 0) < needs[it] && !add.includes(it));
+    if (lack) return `${(G.ITEMS[lack] || G.FISH[lack]).name}不够`;
+    const { buy, cost } = F.short(s, id, add), far = Object.keys(buy).find((it) => !G.Building.shopLeft(s, it));
+    if (far) { const from = G.Town.from(s, far); return `${G.ITEMS[far].name}不够${from ? `，${G.TOWNS[from.id].name}有` : ''}`; }
+    return cost > s.coins ? '金币不够' : '';
   };
   /**
-   * 请人尝尝。不能尝返回 null，什么也不动；能尝就返回
-   * { star 这回几星, was 原来几星, gap, taste, line 说的话, top 这道菜在这儿最多就这样, goal 刚好跨过的那道槛 }。
+   * 请人尝尝，缺的加料先让货郎补上。不能尝返回 null，什么也不动；能尝就返回
+   * { star 这回几星, was 原来几星, gap, taste, line 说的话, exact 一点不差, stamp 头一回拼到正好, goal 刚好跨过的那道槛 }。
+   * 星多了、或者头一回拼到正好，才换成新方子。
    */
-  F.trial = (s, town, id, add) => {
-    if (F.why(s, town, id, add)) return null;
+  F.trial = (s, town, id, add, cut) => {
+    if (F.why(s, town, id, add, cut)) return null;
+    const { buy } = F.short(s, id, add);
+    for (const it of Object.keys(buy)) G.Building.shopBuy(s, it, buy[it]);
     G.takeItems(s, F.needs(id, add));
-    const taste = F.mix(id, add), gap = F.gap(town, taste), star = F.score(gap), was = F.stars(s, town, id), had = F.total(s, town);
-    if (star > was) s.flavor[town][id] = { star, add: add.slice() };
+    const taste = F.mix(id, add, cut), gap = F.gap(town, taste), star = F.score(gap), was = F.stars(s, town, id), had = F.total(s, town), stamp = !gap && !F.exact(s, town, id);
+    if (star > was || stamp) s.flavor[town][id] = note(star, add, cut);
     const now = F.total(s, town), goal = F.GOALS.find((g) => had < g.at && now >= g.at) || null;
-    G.bus.emit('flavor:trial', { town, id, star, was, fresh: star > was, goal });
-    return { star, was, gap, taste, line: F.remark(town, taste), top: Math.max(star, was) >= F.best(town, id).star, goal };
+    G.bus.emit('flavor:trial', { town, id, star, was, fresh: star > was, stamp, goal });
+    return { star, was, gap, taste, line: F.remark(town, taste), exact: !gap, stamp, goal };
   };
+  /** 记进本子的一份方子；没有少放的就不写 cut。 */
+  const note = (star, add, cut) => { const o = {}; for (const k of AXES) if (cut && cut[k] > 0) o[k] = cut[k]; return Object.assign({ star, add: add.slice() }, Object.keys(o).length ? { cut: o } : {}); };
 
   // ---------- 攒星 ----------
 
@@ -156,8 +202,8 @@
 
   // ---------- 分店 ----------
 
-  // per 一颗星一天多少钱，头两间照这个数，后开的几间一半；fish、goods 每天捎回来几条当地的鱼、每样料几份
-  F.BRANCH = { star: 15, cost: { coins: 30000, wood: 150, stone: 150 }, per: 200, fish: 6, goods: 5 };
+  // per 一颗星一天多少钱，头两间照这个数，后开的几间一半；头 full 颗星算整价，往后一颗只值 late 成；fish、goods 每天捎回来几条当地的鱼、每样料几份
+  F.BRANCH = { star: 15, cost: { coins: 30000, wood: 150, stone: 150 }, per: 200, full: 60, late: 0.2, fish: 6, goods: 5 };
   F.branchWhy = (s, town) => {
     const B = F.BRANCH;
     if (s.branch[town]) return '已经开着分店了';
@@ -174,10 +220,14 @@
     G.bus.emit('branch:open', { town });
     return true;
   };
-  /** 这间分店一颗星一天多少钱，看它是第几间开的；没开的，按现在开算。 */
-  F.per = (s, town) => { const at = s.branch[town] || Infinity, older = G.Town.IDS.filter((id) => s.branch[id] && (s.branch[id] < at || (s.branch[id] === at && G.Town.IDS.indexOf(id) < G.Town.IDS.indexOf(town)))); return F.BRANCH.per / (older.length < 2 ? 1 : 2); };
+  /** 这间分店一颗星整价多少，看它是第几间开的；没开的，按现在开算。 */
+  const rate = (s, town) => { const at = s.branch[town] || Infinity, older = G.Town.IDS.filter((id) => s.branch[id] && (s.branch[id] < at || (s.branch[id] === at && G.Town.IDS.indexOf(id) < G.Town.IDS.indexOf(town)))); return F.BRANCH.per / (older.length < 2 ? 1 : 2); };
+  /** 攒了 n 颗星的分店，一天挣多少。 */
+  F.earns = (s, town, n) => rate(s, town) * (Math.min(n, s.full[town]) + Math.max(0, n - s.full[town]) * F.BRANCH.late);
+  /** 再添一颗星，一天多挣多少。 */
+  F.per = (s, town) => { const n = F.total(s, town); return F.earns(s, town, n + 1) - F.earns(s, town, n); };
   /** 分店一天挣多少：菜越合口味，生意越好。 */
-  F.income = (s, town) => (s.branch[town] ? F.total(s, town) * F.per(s, town) : 0);
+  F.income = (s, town) => (s.branch[town] ? F.earns(s, town, F.total(s, town)) : 0);
   /** 每天早上：分店送来昨天的账，还捎些当地的鱼和料。换日子的时候调一次。 */
   F.morning = (s) => {
     for (const town of G.Town.IDS) {
@@ -190,15 +240,20 @@
     }
   };
 
-  /** 读档时收拾：没有的菜、坏掉的条目去掉。 */
-  F.clean = (s) => {
+  /** 读档时收拾：没有的菜、坏掉的条目去掉。old 是 2.3 以前存的：那时候一颗星都是整价，已经攒下的照旧。 */
+  F.clean = (s, old) => {
     for (const town of Object.keys(s.flavor)) {
       const book = s.flavor[town];
       for (const id of Object.keys(book)) {
         const q = book[id], star = q && Math.min(3, Math.floor(q.star));
         if (!G.RECIPES[id] || !(star >= 1)) delete book[id];
-        else book[id] = { star, add: Array.isArray(q.add) ? q.add.filter((it) => F.ADDS[it]).slice(0, F.MAX) : [] };
+        else {
+          const base = F.base(id), cut = {};
+          for (const k of AXES) cut[k] = Math.min(base[k], Math.floor(+(q.cut || {})[k]) || 0);
+          book[id] = note(star, Array.isArray(q.add) ? q.add.filter((it) => F.ADDS[it]).slice(0, PIPS * AXES.length) : [], cut);
+        }
       }
     }
+    for (const town of G.Town.IDS) s.full[town] = Math.max(F.BRANCH.full, s.full[town], old ? F.total(s, town) : 0);
   };
 })(globalThis.G = globalThis.G || {});

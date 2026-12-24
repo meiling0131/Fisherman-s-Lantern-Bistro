@@ -1318,30 +1318,49 @@ async function flavor({ p }) {
   }), []);
   await p.tap('.filters [data-a=known]');
 
-  // 页签上有红点，翻过去：没去过的镇点不了，没加料不能尝
+  // 页签上有红点，翻过去：没去过的镇点不了
   await p.tap('.filters [data-a=flavor]');
   assert.ok(await p.isDisabled('.fl-towns [data-id=snow]'));
-  assert.ok(await p.isDisabled('[data-a=fl-try]'));
   await p.tap('.fl-dishes [data-id=grilled_fish]');
   assert.match(await p.textContent('.fl-title'), /烤小鱼/);
+  const hits = () => p.locator('.fl-bar.hit').count(), more = (k) => p.tap(`[data-a=fl-more][data-id=${k}]`), less = (k) => p.tap(`[data-a=fl-less][data-id=${k}]`);
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.fl-bars button, .fl-adds .cell')].filter((b) => { const q = b.getBoundingClientRect(); return q.width < 43.5 || q.height < 43.5; }).map((b) => b.dataset.a + b.dataset.id)), [], '手指点得准');
 
-  // 加料：手上有的直接放，没有的当场找货郎买一份；最多三样；再点一下拿出来
-  await p.tap('.fl-adds [data-id=cumin]');
-  assert.equal(await p.locator('.fl-bar.aroma .add').count(), 2, '香味该长两格');
-  await p.tap('.fl-adds [data-id=soy]');
-  assert.deepEqual(await p.evaluate(() => [G.state.inv.soy, G.state.coins]), [1, 59992]);
-  await p.tap('.fl-adds [data-id=vinegar]');
+  // 一味一味地加，减一下拿出来：怎么试都不花钱
+  await more('salt');
+  await more('aroma'); await more('aroma'); await more('aroma');
+  assert.equal(await p.locator('.fl-bar.aroma .add').count(), 3, '香味长三格');
+  await less('aroma');
+  assert.equal(await p.locator('.fl-bar.aroma .add').count(), 2);
+  // 重料一份顶两份；多点一下，放得下就再放
   await p.tap('.fl-adds [data-id=chili]');
-  assert.equal(await p.locator('.fl-adds .on').count(), 3, '第四样放不进去');
-  await p.tap('.fl-adds [data-id=vinegar]');
-  await p.tap('.fl-adds [data-id=chili]');
-  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.fl-bar.hit')].length), 5, '五样都该正好');
-  const before = await p.evaluate(() => ({ ...G.state.inv }));
+  assert.equal(await p.locator('.fl-bar.hot .add').count(), 2);
+  assert.equal(await hits(), 5, '五样都该正好');
+  assert.deepEqual(await p.evaluate(() => [G.state.inv.soy, G.state.coins]), [0, 60000]);
+  // 请人尝：手上没有的，货郎一并补上，按钮上写着多少钱
+  assert.match(await p.textContent('[data-a=fl-try]'), /22/);
   await p.tap('[data-a=fl-try]');
   assert.match(await body(), /就是这个味/);
+  assert.ok(await p.isVisible('.fl-said .fl-seal'), '盖上「正好」的印');
   assert.equal(await stars(), 3);
-  assert.deepEqual(await p.evaluate((b) => ['cumin', 'chili', 'soy'].map((it) => b[it] - G.state.inv[it]), before), [1, 1, 1]);
+  assert.deepEqual(await p.evaluate(() => [G.state.coins, ...['crucian', 'chili', 'soy', 'cumin'].map((it) => G.state.inv[it])]), [59978, 5, 0, 0, 3]);
   assert.match(await body(), /攒够 3 星/);
+
+  // 底味带甜的，减得掉；拼准三道以后，一把就放好，尝完接着下一道
+  await p.tap('.fl-dishes [data-id=carp_soup]');
+  await less('sweet');
+  assert.ok(await p.isVisible('.fl-bar.sweet.hit .cut'), '甜味去掉了');
+  assert.ok(await p.isDisabled('[data-a=fl-less][data-id=sweet]'), '没得再减');
+  assert.equal(await p.isVisible('[data-a=fl-match]'), false);
+  await p.evaluate(() => { for (const id of ['salt_shrimp', 'big_soup']) { const m = G.Flavor.match('sand', id); G.state.flavor.sand[id] = { star: 3, add: m.add, cut: m.cut }; } });
+  await p.tap('.filters [data-a=flavor]');
+  await p.tap('[data-a=fl-match]');
+  assert.equal(await hits(), 5);
+  await p.tap('[data-a=fl-try]');
+  assert.equal(await p.evaluate(() => G.Flavor.exacts(G.state, 'sand')), 4);
+  await p.tap('[data-a=fl-next]');
+  assert.doesNotMatch(await p.textContent('.fl-title'), /鲤鱼汤/, '换到下一道');
+  await p.evaluate(() => { const f = G.state.flavor.sand; for (const id of Object.keys(f)) if (id !== 'grilled_fish') delete f[id]; G.state.coins = 60000; });
 
   // 离开再回来，做得怎么样还记着
   await p.tap('.filters [data-a=known]');
@@ -1369,7 +1388,7 @@ async function flavor({ p }) {
   await forward(p, () => G.Panels.isOpen(), 40);
   assert.match(await body(), /15\/15/);
   await p.tap('.sheet [data-a=open]');
-  assert.deepEqual(await p.evaluate(() => [G.state.branch.sand, G.state.coins, G.map.objects.find((o) => o.act === 'branch').open]), [10, 29984, true]);      // 刚才在灶台边买了一份酱油、一瓶醋
+  assert.deepEqual(await p.evaluate(() => [G.state.branch.sand, G.state.coins, G.map.objects.find((o) => o.act === 'branch').open]), [10, 30000, true]);
   assert.match(await p.textContent('.sheet .head'), /分店/);
   await p.tap('.sheet [data-a=ok]');
   await says(p, '回村');
