@@ -653,6 +653,7 @@
   const CARRY = 4;                     // 食盒一趟装几份
   const HOT = 40;                      // 装上以后几秒之内送到算热乎（没写 secs 的时候）
   const THANKS = ['真香！', '趁热吃', '多谢掌柜', '暖到脚底了', '还冒着气呢', '我拿碗去'];
+  const HUNGRY = ['碗还空着呢', '闻着味儿了，没见着人', '我不急，肚子急', '就等你这一口了'];
   const thing = (act, label) => { const o = G.map.objects.find((q) => q.act === act); return o && { x: center(o.x + (o.w - 1) / 2), y: center(o.y + o.h - 1), obj: o, label }; };
   /** 比到几点：[几点起, 几点止]。写了哪一市照那一市今天真正的钟点（签能让它早开晚收），没写就到 until。 */
   function span(t, e) {
@@ -688,6 +689,33 @@
   const ready = (s, t) => menu(s, t).filter((id) => s.dishes[id] > 0).sort((a, b) => s.dishes[b] - s.dishes[a])[0] || '';
   const dishName = (s, t) => { const l = menu(s, t); return l.length === 1 ? G.RECIPES[l[0]].name : '一份菜'; };
   const counter = () => G.map.restaurant.pickup.map((c) => ({ x: center(c.x), y: center(c.y) }));
+  /** 够得着台上那些菜的地方：出餐台跟前，还有灶边，做好了一伸手就是。 */
+  const reach = () => { const r = G.map.restaurant; return counter().concat([r.stoveStand, r.chefStand].map((c) => ({ x: center(c.x), y: center(c.y) }))); };
+  /** 食盒还装得下几份：有几位等着装几份，一趟顶多四份。 */
+  const room = (s) => Math.min(all('wait').length, CARRY) - holding(s);
+  /** 把台上的菜装进食盒，这样不够再添那样。返回装了几份。 */
+  function load(s, t) {
+    const h = ev(s).hold;
+    let got = 0;
+    for (let id; room(s) > 0 && (id = ready(s, t));) {
+      const n = Math.min(s.dishes[id], room(s)), left = (s.dishes[id] -= n);
+      for (const pile of [s.fine, s.daily.premium]) if (pile[id] > left) { if (left) pile[id] = left; else delete pile[id]; }
+      h[id] = (h[id] || 0) + n;
+      got += n;
+    }
+    if (!got) return 0;
+    run.hot = run.full = (t.secs || HOT) + (holding(s) - 1) * 8;
+    G.bus.emit('day:load', { n: holding(s) });
+    return got;
+  }
+  /** 送一趟，和店里端菜一样不用自己一步步按：空着手先去台前装上，再一位一位送过去，送到食盒空了为止；台上没菜就去灶上做。to 是点了名先送的那位。 */
+  function trip(s, t, to) {
+    if (!run || run.t !== t) return 'none';
+    const it = to && to.st === 'wait' ? to : nearest(all('wait')), c = nearest(counter());
+    if (!it) return 'none';
+    if (holding(s)) return G.Sim.walk(it.x, it.y, () => { if (it.st === 'wait') hand(s, it); if (holding(s)) trip(s, t); }, NEAR + 4);
+    return ready(s, t) ? G.Sim.walk(c.x, c.y, () => { if (load(s, t) || holding(s)) trip(s, t, it); }) : G.Sim.navigate(stove(s, t, ''));
+  }
   /** 去灶台做：点了名的直接翻到那一页。 */
   const stove = (s, t, label) => { const l = menu(s, t); return Object.assign(thing('stove', label), { kind: 'cook', id: l.length === 1 ? l[0] : '', hint: l.length > 1 && t.hint ? t.hint : '' }); };
 
@@ -744,7 +772,8 @@
         run.hot = 0; run.cold = false;
       },
       update(dt, s, t, e, me) {
-        if (!me || !holding(s)) return;
+        if (!me) return;
+        if (!holding(s)) { if (!s.open && !run.rest && !G.player.moving && G.player.floor === 1 && far(nearest(counter())) <= NEAR) load(s, t); return; }      // 走到台前站住就装上；开着店，台上是客人的，要按一下才拿
         if (run.hot > 0 && (run.hot -= dt) <= 0) { run.hot = 0; run.cold = true; G.bus.emit('day:cold', {}); }
         const it = nearest(all('wait'));
         if (it && far(it) <= NEAR + 6) hand(s, it);
@@ -752,23 +781,20 @@
       near(s, t) {
         const it = holding(s) && nearest(all('wait'));
         if (it && far(it) <= REACH + 6) return { label: '递过去', target: it };
-        const id = ready(s, t), left = Math.min(all('wait').length, CARRY) - holding(s), c = nearest(counter());
-        return id && left > 0 && far(c) <= REACH ? { label: `装上${G.RECIPES[id].name}`, target: { load: id }, sp: id } : null;
+        const id = room(s) > 0 && G.player.floor === 1 && ready(s, t);
+        return id && far(nearest(s.open ? counter() : reach())) <= REACH ? { label: `装上${G.RECIPES[id].name}`, target: {}, sp: id } : null;
       },
-      act(s, it, t) {
-        if (it.st === 'wait') { hand(s, it); return; }
-        const h = ev(s).hold, id = it.load, n = Math.min(s.dishes[id] || 0, Math.min(all('wait').length, CARRY) - holding(s));
-        if (n <= 0) return;
-        const left = (s.dishes[id] -= n);
-        for (const pile of [s.fine, s.daily.premium]) if (pile[id] > left) { if (left) pile[id] = left; else delete pile[id]; }
-        h[id] = (h[id] || 0) + n;
-        run.hot = run.full = (t.secs || HOT) + (holding(s) - 1) * 8;
-        G.bus.emit('day:load', { id, n: holding(s) });
+      act(s, it, t) { if (it.st === 'wait') hand(s, it); else load(s, t); },
+      use: (s, t) => load(s, t) > 0,
+      /** 点了等着的人：食盒里有就送过去；空着手，他应一声，回去装，台上也空着就先做。 */
+      tap(s, t, it) {
+        if (!holding(s)) G.bus.emit('day:call', { x: it.x, y: it.y, say: HUNGRY[(it.seed + it.i) % HUNGRY.length], dish: ready(s, t) });
+        G.Sim.navigate({ x: it.x, y: it.y, go: () => trip(s, t, it) });
       },
       guide(s, t) {
-        const it = nearest(all('wait')), c = nearest(counter());
-        if (holding(s) && it) return { x: it.x, y: it.y, label: it.who ? `送给${it.who.name}` : '送过去' };
-        return ready(s, t) ? { x: c.x, y: c.y, label: '装食盒' } : stove(s, t, `做${dishName(s, t)}`);
+        const it = nearest(all('wait')), c = nearest(counter()), say = `还有 ${all('wait').length} 位等着吃`, go = () => trip(s, t);
+        if (holding(s) && it) return { x: it.x, y: it.y, label: it.who ? `送给${it.who.name}` : '送饭', say, btn: '趁热送过去', go };
+        return ready(s, t) ? { x: c.x, y: c.y, label: '装食盒', say, btn: '装上送过去', go } : Object.assign(stove(s, t, `做${dishName(s, t)}`), { say, btn: '先去灶上做' });
       },
       tip: (t, s) => `把${s ? dishName(s, t) : '菜'}送到 ${t.goal} 位街坊手里：灶上做好，到出餐台装进食盒，一趟四份。菜钱照给，趁热到的多给三成。`,
     },
@@ -800,9 +826,10 @@
       away: true,
       setup(s, t, fresh) { run.wait = fresh ? 0.35 : 0; },
       update(dt, s, t, e, me) { if (me && !run.rest && run.wait > 0 && free() && (run.wait -= dt) <= 0) game(s, t); },
-      near: (s, t) => (D.folk && !(run.wait > 0) && far(D.folk.a) <= HAIL + 6 ? { label: t.verb || (run.tried ? '再来一局' : '来一局'), target: { play: true } } : null),
+      near: (s, t) => (D.folk && !(run.wait > 0) && far(D.folk.a) <= HAIL + 6 ? { label: again(t), target: { play: true } } : null),
       act: (s, it, t) => game(s, t),
-      guide: () => D.folk && { x: D.folk.a.x, y: D.folk.a.y, label: '找' + D.folk.name },
+      guide: (s, t) => D.folk && { x: D.folk.a.x, y: D.folk.a.y, label: '找' + D.folk.name, btn: again(t),
+        go: () => G.Sim.walk(D.folk.a.x, D.folk.a.y + 12, () => { if (run && run.t === t && !talking) game(s, t); }, HAIL) },
       tip: () => (D.folk ? `找${D.folk.name}玩一局。没玩好也不要紧，能再来。` : '玩一局。没玩好也不要紧，能再来。'),
     },
 
@@ -831,6 +858,7 @@
     G.bus.emit('day:hand', { x: it.x, y: it.y, id, hot, pay, say: THANKS[(it.seed + it.i) % THANKS.length], left: holding(s) });
     count(s, 1, it, hot ? 'hot' : 'cold', run.cold ? 1 : 2);
   }
+  const again = (t) => t.verb || (run.tried ? '再来一局' : '来一局');
   /** 开一局小游戏。没有界面（测试里）就当玩好了。 */
   function game(s, t) {
     const my = ++turn;
@@ -978,12 +1006,13 @@
   // ---------- 动作键、点击、指路、横幅 ----------
 
   const shut = (v) => v.st === 'done' || v.st === 'late';
+  /** 正做着，也腾得出手。 */
+  const doing = (s) => ev(s).st === 'on' && !!run && !run.say && !talking && !folded(s, run.t);
   D.near = () => {
     const s = G.state, e = D.today(s), v = ev(s), f = D.folk;
     if (!e || talking || shut(v)) return null;
     if (f && !v.st && !folded(s, task(s, e)) && far(f.a) <= HAIL + 6) return { kind: 'day', label: '说话', target: { sp: 'chat', talk: true } };
-    if (v.st !== 'on' || !run || run.say || !run.k.near || folded(s, run.t)) return null;
-    const n = run.k.near(s, run.t);
+    const n = doing(s) && run.k.near && run.k.near(s, run.t);
     if (!n) return null;
     n.target.sp = n.sp || D.icon(e, run.t);
     return { kind: 'day', label: n.label, target: n.target };
@@ -996,23 +1025,31 @@
     if (target.talk) { if (!ev(s).st) tell(s, e, 'talk'); return; }
     if (run && !run.say && run.k.act) run.k.act(s, target, run.t);
   };
+  /** 走到地图上这样东西跟前了，归这件事管就办了，返回真：出餐台是装食盒。 */
+  D.use = (o) => { const s = G.state; return o.act === 'counter' && doing(s) && !!run.k.use && run.k.use(s, run.t); };
   /** 点了画面上 (x, y) 这一点：点人就走过去说话，点东西就走过去拿。用上了返回 true。 */
   D.pick = (x, y) => {
     const s = G.state, e = D.today(s), v = ev(s), f = D.folk;
     if (!e || talking || shut(v) || folded(s, task(s, e))) return false;
-    if (f && (!v.st || (run && run.k === KINDS.play)) && Math.abs(x - f.a.x) < 12 && y > f.a.y - 32 && y < f.a.y + 8) {
-      if (far(f.a) <= HAIL + 6) D.act(v.st ? { play: true } : { talk: true }); else G.Sim.navigate({ x: f.a.x, y: f.a.y + 12 });
+    const on = (q) => Math.abs(x - q.a.x) < 12 && y > q.a.y - 32 && y < q.a.y + 8;
+    if (f && (!v.st || (run && run.k === KINDS.play)) && on(f)) {
+      if (far(f.a) <= HAIL + 6) D.act(v.st ? { play: true } : { talk: true }); else G.Sim.navigate(v.st ? run.k.guide(s, run.t) : { x: f.a.x, y: f.a.y + 12 });
       return true;
     }
-    if (v.st !== 'on' || !run || run.say) return false;
+    if (!doing(s)) return false;
     const it = all().filter((p) => p.st !== 'hid').reduce((b, p) => { const d = G.dist(p.x, p.y - 5 - p.z, x, y); return d <= (p.art === 'guest' ? 18 : 15) && (!b || d < b.d) ? { p, d } : b; }, null);
-    if (!it) return false;
-    if (run.m && run.m.tap) run.m.tap(s, run.t, it.p); else G.Sim.navigate({ x: it.p.x, y: it.p.y });
+    if (!it) {                                                                  // 点了来叫她的人：把怎么做再说一遍。这一下该走到哪儿还走到哪儿
+      const who = f && [f].concat(f.mates).find(on);
+      if (who) G.bus.emit('day:tip', { who: who.name, text: D.card(s).tip });
+      return false;
+    }
+    const tap = (run.m || run.k).tap;
+    if (tap) tap(s, run.t, it.p); else G.Sim.navigate({ x: it.p.x, y: it.p.y });
     return true;
   };
   /** 过了钟点，也没什么可等的了。做成了的还欠着一段话；店里还有客人，招呼完了才算。 */
   const past = (s, e) => s.clock >= end(e) && !(ev(s).st === 'on' && (over(s, e) || (task(s, e).meal && G.Sim.hosting())));
-  /** 箭头指哪儿：{ x, y, label }；{ hush } 是正忙着、没有哪一点好指；没有返回 null。 */
+  /** 箭头指哪儿：{ x, y, label }，btn 是「带我去」换成更准的说法，赶时间的再带一句 say，大按钮上也写着；{ hush } 是正忙着、没有哪一点好指；没有返回 null。 */
   D.guide = (s) => {
     const e = D.today(s), v = ev(s), f = D.folk;
     if (!e || talking || shut(v) || past(s, e) || folded(s, task(s, e))) return null;
