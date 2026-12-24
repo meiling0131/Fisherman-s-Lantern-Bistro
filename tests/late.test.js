@@ -11,7 +11,7 @@ const { resolve } = require('node:path');
 
 const read = (f) => readFileSync(resolve(__dirname, '..', f), 'utf8');
 const files = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((f) => f !== 'js/main.js');
-for (const [after, f] of [['js/places/snow.js', 'js/places/demo.js'], ['js/art/snowicons.js', 'js/art/demoicons.js'], [files[files.length - 1], 'js/art/demo.js']]) files.splice(files.indexOf(after) + 1, 0, 'tests/sample/' + f);
+for (const [after, f] of [['js/places/snow.js', 'js/places/demo.js'], [files.filter((f) => f.startsWith('js/story/')).pop(), 'js/story/demolore.js'], ['js/art/snowicons.js', 'js/art/demoicons.js'], [files[files.length - 1], 'js/art/demo.js']]) files.splice(files.indexOf(after) + 1, 0, 'tests/sample/' + f);
 
 /** 假的浏览器：画布什么都答应，读像素给一片透明；元素什么都有。 */
 function browser() {
@@ -81,6 +81,7 @@ for (const id of ids) {
     const G = run(browser(), early.concat(own(id))), s = begin(G);
     assert.equal(G.TownArt.ready(id), true);
     s.towns[id].open = Object.fromEntries(Object.keys(G.TOWNS[id].out.areas).map((a) => [a, 1]));
+    s.towns[id].been = 1;                                                            // 要故事放行的，当去过一回
     assert.equal(G.Town.go(id), true, G.Town.why(s, id));
     assert.deepEqual(lacking(G, s), []);
     assert.ok(G.TownArt.of(id).gallery().length > 3);
@@ -92,3 +93,18 @@ for (const id of ids) {
     assert.ok(size <= 6144, `${f} 压好了还有 ${size} 字节`);
   });
 }
+
+test('外镇自己的声写在它的画里：规则喊一声 town:sound 就响，到了那儿也响它；回了村、没写过的名字都不出声', () => {
+  const box = browser(), param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} }), node = () => ({ gain: param(), frequency: param(), Q: param(), connect() {} });
+  let rung = 0, now = 0;
+  box.AudioContext = class { constructor() { this.state = 'running'; this.sampleRate = 10; } get currentTime() { return (now += 1); } createGain() { return node(); } createOscillator() { return Object.assign(node(), { start: () => { rung++; }, stop() {} }); }
+    createBuffer() { return { getChannelData: () => [] }; } createBufferSource() { return Object.assign(node(), { start() {}, stop() {} }); } createBiquadFilter() { return node(); } };
+  const G = run(box, files), s = begin(G), ring = (name) => { const was = rung; G.bus.emit('town:sound', { name }); return rung - was; };
+  G.Audio.init(); G.Audio.unlock();
+  assert.equal(ring('quack'), 0, '人在村里');
+  s.towns.demo.been = 1; G.Town.go('demo');
+  assert.deepEqual([ring('quack'), ring('nothing')], [1, 0]);
+  assert.ok(ring('gong') > 0, '公用的也叫得响');
+  assert.equal(ring(G.TownArt.of('demo').song), 5);
+  for (const who of ['撑船的阿苏', G.Story.HER]) { const was = rung; G.bus.emit('scene:line', { who }); assert.ok(rung > was, `${who} 说话没声`); }
+});

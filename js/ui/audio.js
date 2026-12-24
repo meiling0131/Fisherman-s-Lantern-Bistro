@@ -364,15 +364,17 @@
     clearing: 'sea:clear', purr: 'cat:fed cat:home cat:pet cat:eat cat:round', door: 'home:enter home:leave',
   };
 
-  /** 播一个音效。vol 是这一次的音量倍率（默认 1），arg 交给会变调的那几个。 */
+  const KIT = { tone, noise, run };
+  /** 播一个音效。vol 是这一次的音量倍率（默认 1），arg 交给会变调的那几个。外镇自己的声写在它的画里：sounds { 名字: (arg, k) => … }，k 就是 KIT。 */
   A.play = (name, vol, arg) => {
-    if (!ctx || ctx.state !== 'running' || !SFX[name] || !soundOn()) return;
+    const make = (G.Town.at && G.TownArt.of(G.Town.at)?.sounds?.[name]) || SFX[name];
+    if (!ctx || ctx.state !== 'running' || !make || !soundOn()) return;
     try {
       const now = ctx.currentTime;
       if (last[name] != null && now - last[name] < GAP) return;
       last[name] = now;
       k = vol == null ? 1 : vol;
-      SFX[name](arg);
+      make(arg, KIT);
     } catch (e) { /* 出不了声就算了 */ }
   };
 
@@ -479,6 +481,7 @@
     // 邻镇
     bus.on('town:arrive', (e) => setTimeout(() => play(G.TownArt.of(e.id).song), 3000));      // 等路上那几秒放完
     bus.on('town:hello', () => play('hello', 0.7));
+    bus.on('town:sound', (e) => play(e.name, at(e)));                                       // 镇上自家的玩法，规则里喊一声
     bus.on('town:heard', (e) => play(e.n === G.Town.tasters(e.id).length ? 'found' : 'wish'));
     bus.on('out:go', () => { play('dash', 0.8); if (!slip) slide(); });
     bus.on('out:gem', (e) => { play('combo', 0.8, e.n + 1); buzz(6); });
@@ -504,7 +507,9 @@
     bus.on('scene:start', (e) => { scene = /^(sea|light)\d/.test(e.id) ? e.id : ''; });
     bus.on('scene:start', (e) => { if (e.id !== 'ride') A.tune(e.id === 'prologue' ? 'away' : 'home'); });
     bus.on('scene:end', () => setTimeout(() => { if (!G.Scenes.on() && !G.Tale.night) A.tune(G.Sea.trip ? 'sea' : ''); }, 150));      // 接着还有一幕、或者他正等着汤，曲子就不停
-    bus.on('scene:line', (e) => { if (PITCH[e.who]) play('say', 1, PITCH[e.who]); });
+    /** 说话多高。上头没写的，按名字各给一个，回回一样。 */
+    const pitch = (who) => PITCH[who] || 220 + Math.floor(G.hash2(who.charCodeAt(0), who.charCodeAt(who.length - 1)) * 280);
+    bus.on('scene:line', (e) => { if (e.who) play('say', 1, pitch(e.who)); });
     bus.on('scene:cue', (e) => play((scene && (SEA[scene + ' ' + e.name] || SEA[e.name])) || CUE[e.name] || e.name, 0.8));
     G.bus.on('side:met', () => play('wish'));
     G.bus.on('side:step', (e) => { if (e.gift || e.site || e.done) play(e.done ? 'fanfare' : 'reward', 0.8); });

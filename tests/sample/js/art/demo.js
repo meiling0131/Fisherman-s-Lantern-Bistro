@@ -69,7 +69,20 @@
   });
   const gong = () => memo('gong', () => out(Px.brush(18, 26).r(1, 1, 2, 24, WOOD).r(15, 1, 2, 24, WOOD).r(0, 2, 18, 2, WOODL).ell(9, 11, 5.4, 5.4, '#c8963a').ell(9, 11, 3, 3, '#f2d06a').r(8, 4, 2, 3, WOODD)));
 
+  // ---------- 故事里的画 ----------
+  /** 一条船停在芦苇边上，阿苏站在船头。画布多宽多高是 W、H，底下让给对话框，人站的地方从 lay(W, H).gy 往上；v.t 是几秒，since(v, 'point') 是说到那句以后几秒（还没说到是负的）。 */
+  const { still, stand, since, lay } = G.Scenery.kit;
+  function reedboat(g, W, H, v) {
+    const { gy } = lay(W, H), y = gy - 14, x = Math.round(W / 2);
+    g.drawImage(still('demo:reeds', W, H, (b) => { sky(b, W, y, ['#8fc8e0', '#b8dfe8', '#f6f2d8']); river(b, y - 6, ['#a0dcd0', '#5fb0ac', '#46908e']); for (let i = 0; i < W / 16; i++) reeds(b, i * 16, y + 2, 7, i); return b.c; }), 0, 0);
+    stand(g, G.OutingArt.skiff('side'), x, y + 14 + Math.round(Math.sin(v.t * 1.6)));
+    stand(g, G.Sprites.char(G.Sprites.CAST[905])[since(v, 'point') >= 0 ? 'left' : 'down'][0], x, y + 8);
+  }
+  G.Scenery.add({ reedboat });
+
   A.add('demo', {
+    sounds: { quack: (_, k) => k.tone('square', 520, 380, 0.09, 0.06), reeds: (_, k) => k.run([659, 587, 523, 587, 784], 'sine', 0.18, 0.7, 0.08) },      // 自己的声；公用的那些名字见 ui/audio.js 的 SFX
+    song: 'reeds',                                         // 到了那儿响哪一声
     ground: {
       grass: ['#a4cc6c', '#93bd5c', '#7fa84c', '#668a3e'], tuft: '#6f9444', flowers: ['#fff6e0', '#f2d06a', '#fff6e0', '#e8a0b0'], more: 0.5,
       dirt: ['#dcc498', '#c8ac7c', '#ac8e60', '#8a7048'], pebble: '#9a8058',

@@ -18,6 +18,8 @@
     stranger: (k, n) => ({ hat: 'straw', shirtColor: ['#7fa8c0', '#c0a87f', '#8ab08a', '#c08a8a', '#a890b8'][n] }),
   });
 
+  G.join(G.Sprites.CAST, { 905: { skin: 2, hair: 1, style: 'short', shirtColor: '#4f7fb0', pants: 1, hat: 'straw' } });      // 坐到自家店里来的，按 story 里写的 seed 认
+
   I.fish('reedfish', { W: 1.8, back: '#7f9a92', side: '#eef4ee', tail: '#a8bcb4' });
   I.define('lotus', (b) => b.ell(7, 8, 5.6, 4.6, '#6f9a45').ell(7, 7, 4.8, 3.4, '#9cc45e').ell(5, 6, 1.3, 1.1, '#fff3dc').ell(9, 6, 1.3, 1.1, '#fff3dc').ell(7, 8.4, 1.3, 1.1, '#fff3dc'));
   I.define('caltrop', (b) => b.ell(7, 8, 4, 3.4, '#8a3a4a').line(1, 4, 4, 8, '#8a3a4a').line(12, 4, 9, 8, '#8a3a4a').ell(6, 6.6, 2.4, 1.2, '#c0687a'));

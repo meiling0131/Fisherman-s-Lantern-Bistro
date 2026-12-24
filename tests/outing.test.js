@@ -515,6 +515,27 @@ test('水中间下不了船：动作键不写上岸，挖、采也不会把人�
   assert.equal(G.Sim.near().label, '上岸');
 });
 
+test('一天几处可以看天；长在深水里的坐着船去摘：大按钮先领去上船，再一处一处撑过去', () => {
+  const rows = sampleTown().map.rows.map((r, y) => (y < 9 || y > 14 ? r : r.slice(0, 20) + (y === 9 || y === 14 ? '~~~~~~~~' : '~wwwwww~') + r.slice(28)));
+  G.Town.add('pond', sampleTown({ name: '有菱角的地方', games: {}, map: { rows }, out: {
+    wild: [{ item: 'veg', each: 1, n: (s) => (s.daily.weather === '小雨' ? 2 : 1), at: { '': [[23, 11], [25, 12]] } }],
+    mount: { kind: 'skiff', icon: 'boat', name: '小船', at: [20, 11], speed: 1.5, boat: true },
+  } }));
+  const s = begin('pond');
+  Object.assign(s.towns.pond, { heard: { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 }, trade: true }); s.known.cumin_loach = 1;
+  s.daily.weather = '晴';
+  assert.equal(G.TownMap.build('pond', s).objects.filter((o) => o.act === 'wild').length, 1);
+  s.daily.weather = '小雨'; O.relay(s);
+  assert.equal(things('wild').length, 2);
+  assert.equal(G.Sim.guide().label, '坐小船 · 摘蔬菜');
+  G.Sim.navigate(G.Sim.guide());
+  run(12);
+  assert.ok(O.ride && O.ride.boat, '没上船');
+  for (const n of [0, 1]) { assert.equal(G.Sim.guide().label, `摘蔬菜 ${n}/2`); G.Sim.navigate(G.Sim.guide()); run(5); }
+  assert.deepEqual([things('wild').length, G.Town.pack.veg], [0, 2]);
+  assert.doesNotMatch(G.Sim.guide().label, /蔬菜/);
+});
+
 // ---------- 会走的小家伙、自家的玩法 ----------
 
 const YARD = { duck: null, goal: null, fed: 0, entered: 0, ticks: 0 };

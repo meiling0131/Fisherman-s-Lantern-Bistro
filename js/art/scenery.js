@@ -651,8 +651,10 @@
   V.add = (pics, stops) => { G.join(PICS, pics); G.join(STOPS, stops); V.STOPS = Object.keys(STOPS); };
   V.names = () => Object.keys(PICS);
 
+  /** 外镇的画晚到，故事先讲到了：画还没来，先放一片夜色。 */
+  const blank = (g, W, H) => g.drawImage(still('blank', W, H, (b) => { fade(b, 0, H, NIGHT); return b.c; }), 0, 0);
   V.draw = (g, W, H, v) => {
     g.imageSmoothingEnabled = false;
-    PICS[v.pic](g, W, H, v);
+    (PICS[v.pic] || blank)(g, W, H, v);
   };
 })(globalThis.G = globalThis.G || {});

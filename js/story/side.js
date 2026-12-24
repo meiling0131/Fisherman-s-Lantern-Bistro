@@ -57,7 +57,10 @@
     },
   ];
   const AT = {};                   // 步子的名字 -> { arc, i, q }
-  for (const arc of D.ARCS) arc.steps.forEach((q, i) => { AT[q.id] = { arc, i, q }; });
+  const enrol = (arc) => G.join(AT, Object.fromEntries(arc.steps.map((q, i) => [q.id, { arc, i, q }])));
+  D.ARCS.forEach(enrol);
+  /** 外镇自己的线（story/<代号>lore.js）接在后头，写法同上，另外 gifts { 步子: (s, 光景) => 给了什么 } 讲完那一步就给，见 GIFTS。 */
+  D.add = (arc) => { enrol(arc); D.ARCS.push(arc); G.join(GIFTS, arc.gifts); };
   const GATES = { bazaar1: 'tags2', road1: 'camel1', road2: 'camel3', inn1: 'bench2', road3: 'jar2', dock1: 'sea1' };      // 盖到这一级，要先讲过哪一段
 
   let retry = 0;                   // 有话说的客人几点以后再来

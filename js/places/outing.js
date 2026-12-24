@@ -4,7 +4,7 @@
 //   curios  { 代号: { name, all 一共几件 } }。小玩意，记在 towns[镇].bag，不进鱼篓；代号就是图标的名字
 //   talks   [{ id, who 跟谁说, when(s, me), ask { 东西: 几件 }, lines 一句一句 [谁, 话]，也认得 story/daylore.js 里的二选一，选了哪句记在 said 里, give { 东西: 几件 }, open 开哪一片, news 开了以后怎么说（不写就是「某某去得了了」）, then(s, me) }]。一条只说一回，排在前头的先说
 //   slopes  [{ id, name, area, path 从坡顶到坡底的拐点（像素），头尾要站得住人, w 路的半宽, gem 亮片叫什么, mix 路上依次摆什么（见 BITS）, prize { 东西: 几件 } 一份给多少 }]
-//   dig     { name, n 一天几处, at { 片: [[x, y], …] }（不分片的写空串）, loot [{ it, n, w 多常见, pity 连着几回没有就一定有, when(s, me) }] }
+//   dig     { name, n 一天几处（也可以写 (s) => 几处，比如下过雨多几处）, at { 片: [[x, y], …] }（不分片的写空串）, loot [{ it, n, w 多常见, pity 连着几回没有就一定有, when(s, me) }] }
 //   wild    [{ item, each 一处几份, n 一天几处, at { 片: [[x, y], …] } }]
 //   swap    { name 摊子叫什么, area 在哪一片（开的那天就来头一回）, every 隔几天来一回, say 摆摊时的一句话, away 没来时的一句话, offers [{ want { 东西: 几件 }, give { 东西: 几件 } }] }。地图上要有一样 act: 'swap' 的东西
 //   mount   { kind 画成什么, icon 动作键上的图标, name, at [x, y] 早上在哪儿, area, speed 快几成, boat 是船：只在水上走 }
@@ -97,10 +97,10 @@
   // ---------- 每天长出来的 ----------
 
   const APART = 5;                     // 两处至少隔几格；排不下才挨近些
-  /** 从开了的片里按日子挑 n 处：[{ i 第几个候选, x, y }]。 */
+  /** 从开了的片里按日子挑 n 处：[{ i 第几个候选, x, y }]。n 也可以是 (s) => 几处。 */
   function sown(s, id, at, n, salt) {
     const all = Object.keys(at).flatMap((area) => at[area].map(([x, y]) => ({ x, y, area })));
-    return G.Forage.spread(all.map((p, i) => ({ i, x: p.x, y: p.y, on: !p.area || s.towns[id].open[p.area], k: G.hash2(p.x * 31 + s.day * 7 + salt, p.y * 17 + s.day * 101) })).filter((p) => p.on), n, APART);
+    return G.Forage.spread(all.map((p, i) => ({ i, x: p.x, y: p.y, on: !p.area || s.towns[id].open[p.area], k: G.hash2(p.x * 31 + s.day * 7 + salt, p.y * 17 + s.day * 101) })).filter((p) => p.on), typeof n === 'function' ? n(s) : n, APART);
   }
   /** 地图铺好以后，把今天还没动过的宝、野生的摆上去。贴着地，不挡路。 */
   O.dress = (map, id, s) => {
@@ -491,7 +491,7 @@
   /** 镇上的正事都办完了，外头还有什么：答应人的、今天没滑没挖没摘的、没去看过的、换得起的。没有是 null。 */
   O.guide = (s = G.state) => {
     if (O.run) { const e = O.run.L.at(O.run.L.len); return { x: e.x, y: e.y, label: '一路滑到底' }; }
-    const d = def(), can = (act) => (o) => o.act === act;
+    const d = def(), p = G.player, can = (act) => (o) => o.act === act, dry = (o) => O.ride || !o.stands || !!G.Map.standTile(G.map, o, p.x, p.y);
     for (const t of d.talks) {
       const it = ripe(s, t) && short(s, t.ask), o = it && (closest((q) => q.item === it) || (d.dig && d.dig.loot.some((q) => q.it === it) && closest(can('dig')))), label = it && `${O.name(it)} ${O.have(s, it)}/${t.ask[it]}`;
       if (o) return to(o, label);
@@ -502,8 +502,9 @@
     if (own) return to(own, called(s, own));
     const slope = G.map.objects.find((o) => o.act === 'slope' && !O.did(s, 'slope', o.id));
     if (slope) return to(slope, `${SLOPES[slope.id].name} · 滑一趟`);
-    const pit = closest(can('dig')), wild = closest(can('wild')), count = (o, kind, name) => { const n = times(s, kind); return to(o, `${name} ${n}/${n + G.map.objects.filter(can(kind)).length}`); };
+    const pit = closest(can('dig')), wild = closest((o) => can('wild')(o) && dry(o)) || closest(can('wild')), count = (o, kind, name) => { const n = times(s, kind); return to(o, `${name} ${n}/${n + G.map.objects.filter(can(kind)).length}`); };
     if (pit) return count(pit, 'dig', d.dig.name);
+    if (wild && !dry(wild) && steed) return to(steed, `坐${d.mount.name} · 摘${O.name(wild.item)}`);
     if (wild) return count(wild, 'wild', '摘' + O.name(wild.item));
     const view = d.sights.find((q) => q.area && visible(s, q));
     if (view) return { x: center(view.at[0]), y: center(view.at[1]), label: `去${d.areas[view.area]}看看` };

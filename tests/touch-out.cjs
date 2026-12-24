@@ -197,7 +197,7 @@ module.exports = ({ assert, WIDE, TALL, skip, forward, settle, onScreen, says, l
 
   /** 新的一处（tests/sample）：画没到先等着，到了按钮自己亮；从渡口坐船去，阿舟跟着；话里选一句，后头的话接着她选的说。 */
   async function ferry({ p, touch }) {
-    await sample(p, 'places/demo', 'art/demoicons');
+    await sample(p, 'places/demo', 'story/demolore', 'art/demoicons');
     await p.evaluate(() => G.Main.begin(G.newState()));
     await skip(p);
     await quiet(p, { home: 9 });
@@ -244,7 +244,7 @@ module.exports = ({ assert, WIDE, TALL, skip, forward, settle, onScreen, says, l
 
   /** 镇上的小船：上得去，点水面就撑过去；点岸上的摊子自己靠岸走过去；阿舟一道上下；回村停在渡口。 */
   async function skiff({ p }) {
-    await sample(p, 'places/demo', 'art/demoicons', 'art/demo');
+    await sample(p, 'places/demo', 'story/demolore', 'art/demoicons', 'art/demo');
     await p.evaluate(() => G.Main.begin(G.newState()));
     await skip(p);
     await quiet(p, { home: 9 });

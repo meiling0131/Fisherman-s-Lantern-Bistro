@@ -104,6 +104,7 @@ function roam(id, s, days, panels) {
   const trips = [], due = { folk: (q, who) => G.Town.talk(q, who), master: (q) => G.Town.learn(q), market: (q) => G.Town.buy(q, Object.keys(G.TOWNS[id].goods)[0], 1), swap: (q) => { const o = G.Outing.offers(q).find((x) => !x.done && !x.short); if (o) G.Outing.trade(q, o.i); }, ...panels };
   const open = G.bus.on('ui:open', (e) => { if (due[e.panel]) due[e.panel](s, e.id); }), end = G.bus.on('out:end', (e) => { s.towns[id].best[e.id] = { n: e.all, t: e.t }; });
   let stuck = '';
+  if (!G.Town.known(s, id)) s.towns[id].been = 1;      // 故事还没讲到的，当去过一回，放行
   for (let day = 0; day < days && !stuck; day++, s.day++) {
     s.daily.out = {}; s.clock = 12; G.customers.length = 0;
     if (!G.Town.go(id)) { stuck = G.Town.why(s, id); break; }
@@ -116,9 +117,11 @@ function roam(id, s, days, panels) {
       if (same > 9) { stuck = g.label; break; }
       said.push(g.label);
       if (g.fish) { G.addItem(s, g.fish.sp, 1); continue; }
-      const at = g.obj ? G.Map.standTile(G.map, g.obj, p.x, p.y) : { x: Math.floor(g.x / G.TILE), y: Math.floor(g.y / G.TILE) };
-      if (!at) { stuck = g.label; break; }
-      G.Actor.place(p, at.x, at.y);
+      if (!G.Outing.ride || !G.Outing.ride.boat) {      // 坐着船，就真的撑过去
+        const at = g.obj ? G.Map.standTile(G.map, g.obj, p.x, p.y) : { x: Math.floor(g.x / G.TILE), y: Math.floor(g.y / G.TILE) };
+        if (!at) { stuck = g.label; break; }
+        G.Actor.place(p, at.x, at.y);
+      }
       G.Sim.navigate(g);
       for (let t = 0; t < 30 && (!t || p.intent || G.Outing.run || G.Outing.work); t += 1 / 30) G.Sim.update(1 / 30);
     }
