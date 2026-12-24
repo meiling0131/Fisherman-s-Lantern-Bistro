@@ -1492,11 +1492,13 @@ test('客人吃完主题菜付了钱，才算卖出一份', () => {
   s.stats.served = 100; s.flags.wished = true;
   G.Sim.init(s);
   s.clock = 12;
-  s.dishes = { salt_shrimp: 1 };
-  const c = G.Restaurant.spawn('traveler');
+  s.dishes = { salt_shrimp: 4 };                                         // 跟着进来的别的客人也有份，抢不走他那份
+  const c = G.Restaurant.spawn('traveler'), { choose } = G.Orders;
   G.Restaurant.setOpen(s, true);
   c.easy = true;
+  G.Orders.choose = () => ({ want: 'salt_shrimp', hint: '' });           // 点的就是主题菜，不看运气
   run(30, () => c.order);
+  G.Orders.choose = choose;
   assert.equal(G.Feast.today(s).sold, 0);
   G.Sim.order(c);
   const coins = s.coins;

@@ -1190,7 +1190,6 @@
     G.Cats.morning(s);
     G.Days.morning(s);
     G.Cards.morning(s);
-    s.flags.trout = G.chance(G.FISH.trout.daily);
     return G.Events.catGift(s);
   }
 

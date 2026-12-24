@@ -85,9 +85,8 @@
     for (const sp of swimmers()) {
       const d = G.FISH[sp];
       let n = clock >= d.from && clock < d.to ? d.count : 0;
-      if (n && state.daily.weather === '小雨' && d.zones.includes('river_shallow')) n += 2;
+      if (n && state.daily.weather === '小雨' && (d.zones.includes('river_shallow') || d.wily)) n += 2;
       if (G.Cards.has(state, 'tide') && d.zones.includes('beach')) n *= 2;
-      if (d.daily && !state.flags[sp]) n = 0;
       if (G.Year.fish(state) === sp) n = Math.round(n * G.Year.MORE);
       out[sp] = G.Feast.wants(state, sp) ? n * G.Feast.TIMES : n;
     }
@@ -137,8 +136,7 @@
   /** 这会儿抓不抓得到这种鱼（快收工的不算）。 */
   F.catchable = (s, sp) => {
     const d = G.FISH[sp];
-    if (s.clock < d.from || s.clock >= d.to - 1 || (d.daily && !s.flags[sp])) return false;
-    return F.reachable(s, sp);
+    return s.clock >= d.from && s.clock < d.to - 1 && F.reachable(s, sp);
   };
 
   F.inRange = (player, x, y, tool) => G.dist(player.x, player.y, x, y) <= tool.range * TILE + 1e-6;
@@ -389,7 +387,7 @@
         else { f.fade -= dt / 1.2; if (f.fade <= 0) { G.fish.splice(i, 1); continue; } }
       } else if (f.run) {
         /* 鱼汛里的鱼：不看钟点，也不算进平常的数目 */
-      } else if (clock < def.from || clock >= def.to || (def.daily && !state.flags[f.sp])) {
+      } else if (clock < def.from || clock >= def.to) {
         f.out = true;
         f.outT = G.randRange(0, 4);
       } else {

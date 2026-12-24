@@ -243,7 +243,7 @@
     return h ? `<div class="did"><i>今天</i>${h}</div>` : r.job ? '<div class="did none"><i>今天</i><span>还没忙出成果</span></div>' : '';
   }
   /** 手艺好了有什么用，按岗位说。 */
-  const SKILL = { fisher: '抓鱼快两成半', laborer: '干活快两成半', farmer: '干活快两成半', chef: '灶上熟得快一成', waiter: '走路快一成，老师傅一趟端两盘', page: '走路快一成', builder: '几处工地的工期都短半成' };
+  const SKILL = { fisher: '抓鱼快两成半，老师傅抓得住金鳟', laborer: '干活快两成半', farmer: '干活快两成半', chef: '灶上熟得快一成', waiter: '走路快一成，老师傅一趟端两盘', page: '走路快一成', builder: '几处工地的工期都短半成' };
 
   function personRow(r, focus) {
     const s = G.state, Rs = G.Residents, cost = Rs.trainCost(r, s);

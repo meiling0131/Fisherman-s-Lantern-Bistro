@@ -89,7 +89,7 @@
       name: '捞鱼水车', max: 5, start: 0, reqRestaurant: 2,
       levels: [null, cost(1900, 40, 20, 2), cost(6400, 60, 40, 3), cost(19000, 100, 80, 4), cost(48000, 160, 140, 5), cost(112000, 240, 220, 6)],
       rate: [0, 3, 4.5, 6, 8, 10], cap: [0, 12, 20, 30, 45, 60],
-      gets: [[], ['crucian', 'shrimp'], ['carp'], ['bass'], ['catfish'], []],
+      gets: [[], ['crucian', 'shrimp'], ['carp'], ['bass'], ['catfish'], ['trout']],
     },
     net: {
       name: '起网机', max: 5, start: 0, reqRestaurant: 3, needs: { pier: 1 },

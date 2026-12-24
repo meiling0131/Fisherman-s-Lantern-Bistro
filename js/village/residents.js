@@ -311,14 +311,14 @@
 
   // ---------- 渔夫 ----------
 
-  /** 这个时候在这片水里，手上的渔具对付得了哪些鱼（金鳟留给玩家）。 */
-  R.fisherPool = (s, water, clock) => {
+  /** 这个时候在这片水里，手上的渔具对付得了哪些鱼。lv 是渔夫的手艺：机灵的鱼，手艺到了才抓得住。 */
+  R.fisherPool = (s, water, clock, lv) => {
     const tool = G.tool(s);
     const zones = water === 'river' ? ['river_shallow', 'river_deep']
       : s.buildings.pier >= 2 ? ['sea_shallow', 'sea_deep', 'sea_far'] : ['sea_shallow', 'sea_deep'];
     return Object.keys(G.FISH).filter((id) => {
       const f = G.FISH[id];
-      if (f.daily || f.still) return false;
+      if (f.still || f.wily > (lv || 1)) return false;
       if (!f.zones.some((z) => zones.includes(z))) return false;
       if (clock < f.from || clock >= f.to) return false;
       return tool.hand ? f.hand > 0 : f.tier <= tool.tier;
@@ -364,15 +364,15 @@
   }
 
   /** 哪样缺去哪抓：码头修到头以后，海里河里一起比。 */
-  function water(s, clock) {
-    const river = R.fisherPool(s, 'river', clock), sea = map.spots.fisherPier && s.buildings.pier >= 2 ? R.fisherPool(s, 'sea', clock) : [];
+  function water(s, clock, lv) {
+    const river = R.fisherPool(s, 'river', clock, lv), sea = map.spots.fisherPier && s.buildings.pier >= 2 ? R.fisherPool(s, 'sea', clock, lv) : [];
     if (!sea.length || !river.length) return sea.length ? 'sea' : 'river';
     return sea.includes(G.Auto.pick(s, river.concat(sea), inBags(s))) ? 'sea' : 'river';
   }
 
   function fisher(n, dt, s, clock) {
     if (haul(n, dt, s, FISHER_BAG)) return;
-    if (!n.water) n.water = water(s, clock);
+    if (!n.water) n.water = water(s, clock, skill(n.res));
     const idx = Math.max(0, s.residents.filter((r) => r.job === 'fisher').indexOf(n.res));
     const pier = map.spots.fisherPier, sea = n.water === 'sea' && !!pier;
     const river = map.spots.fisherRiver;
@@ -383,7 +383,7 @@
     n.acc += (R.fishRate(s, n.res) * dt) / G.SEC_PER_HOUR;
     if (n.acc < 1) return;
     n.acc -= 1;
-    const sp = G.Auto.pick(s, R.fisherPool(s, sea ? 'sea' : 'river', clock), inBags(s));
+    const sp = G.Auto.pick(s, R.fisherPool(s, sea ? 'sea' : 'river', clock, skill(n.res)), inBags(s));
     if (!sp) { n.water = ''; return; }                 // 这会儿这片水里没鱼，换一片
     load1(n.res, sp, 1);
     n.actor.act = { type: 'grab', t: 0, dur: 0.3 };

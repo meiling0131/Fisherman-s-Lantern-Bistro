@@ -172,9 +172,21 @@ test('渔夫一天带回 14–26 条鱼，都是手上的渔具对付得了的�
     const def = G.FISH[id];
     assert.ok(def.tier <= 1, id + ' 竹叉叉不到');
     assert.ok(def.zones.some((z) => z.startsWith('river')), id + ' 不是河里的');
-    assert.notEqual(id, 'trout', '金鳟留给玩家自己抓');
+    assert.notEqual(id, 'trout', '金鳟机灵，学徒抓不住');
   }
   assert.ok(s.stats.caughtToday >= n);
+});
+
+test('金鳟机灵：渔具够了，也得老师傅才抓得住', () => {
+  const s = start({ house1: 1, storage: 3, workshop: 3 }), r = s.residents[0], has = (lv, at) => R().fisherPool(s, 'river', at || 9, lv).includes('trout');
+  assert.deepEqual([1, 2, 3, 4, 5].map((lv) => has(lv)), [false, false, false, true, true]);
+  assert.equal(has(5, 15), false, '下午两点以后没有');
+  s.buildings.workshop = 2;
+  assert.equal(has(5), false, '渔具对付不了');
+  s.buildings.workshop = 4; r.lv = 4;
+  R().assign(s, r.id, 'fisher');
+  runUntil(14);
+  assert.ok((s.inv.trout || 0) + ((r.load || {}).trout || 0) >= 2, '一上午带得回几条');
 });
 
 test('渔夫只在 8–20 点干活', () => {

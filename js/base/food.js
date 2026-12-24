@@ -81,6 +81,7 @@
   G.MUCH = ['不要', '一点点', '要', '越多越好'];      // 口味本上，0–3 怎么写
 
   // ---- 鱼：速度单位 格/秒，警觉半径单位 格，len 是精灵长度（像素），cm 是常见个头（厘米） ----
+  // wily 的机灵：雇来的渔夫，手艺到这一级才抓得住
   // town 的鱼只在那个镇子的水里有；town 是 sea 的在外海，成群地游，开船去捞，不归 village/fishing.js 管，见 places/sea.js
   G.FISH = {
     crucian: { name: '小鲫鱼', zones: ['river_shallow'], tier: 0, hand: 0.85, cruise: 0.8, flee: 2.6, alert: 1.4, from: 6, to: 24, count: 6, len: 9, cm: 14 },
@@ -88,7 +89,7 @@
     carp: { name: '鲤鱼', zones: ['river_shallow', 'river_deep'], tier: 1, hand: 0, cruise: 1.0, flee: 3.0, alert: 2.2, from: 6, to: 24, count: 3, len: 12, cm: 38 },
     bass: { name: '鲈鱼', zones: ['river_deep'], tier: 2, hand: 0, cruise: 1.4, flee: 3.6, alert: 2.6, from: 6, to: 18, count: 2, len: 12, cm: 45 },
     catfish: { name: '鲶鱼', zones: ['river_deep'], tier: 2, hand: 0, cruise: 0.7, flee: 2.4, alert: 2.0, from: 16, to: 24, count: 2, len: 14, cm: 60 },
-    trout: { name: '金鳟', zones: ['river_deep'], tier: 3, hand: 0, cruise: 1.8, flee: 4.2, alert: 3.0, from: 6, to: 11, count: 1, len: 12, cm: 42, daily: 0.5 },
+    trout: { name: '金鳟', zones: ['river_deep'], tier: 3, hand: 0, cruise: 1.8, flee: 4.2, alert: 3.0, from: 6, to: 14, count: 3, len: 12, cm: 42, wily: 4 },
     clam: { name: '蛤蜊', zones: ['beach'], tier: 0, hand: 1, cruise: 0, flee: 0, alert: 0, from: 6, to: 24, count: 6, len: 7, cm: 5, still: true },
     crab: { name: '螃蟹', zones: ['beach', 'sea_shallow'], tier: 0, hand: 0.7, cruise: 0.6, flee: 2.2, alert: 1.6, from: 6, to: 24, count: 3, len: 9, cm: 13 },
     sardine: { name: '沙丁鱼', zones: ['sea_shallow'], tier: 1, hand: 0, cruise: 1.5, flee: 3.4, alert: 2.2, from: 6, to: 24, count: 8, len: 8, cm: 15 },

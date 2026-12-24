@@ -13,7 +13,7 @@
 
   const FULL = 0.85;                             // 机器最多把鱼篓装到几成，剩下的留给手抓的
   const POT_KEEP = 6;                            // 接上水槽以后，笼里留几条给老汤锅
-  const RARE = { tuna: 0.3 };                    // 稀罕的鱼，只备别的几成
+  const RARE = { tuna: 0.3, trout: 0.3 };        // 稀罕的鱼，只备别的几成
   const LOOK = 0.3;                              // 没东西可送的时候，隔多久再看一眼（秒）
   const READY = 1.2;                             // 菜好了先等这么久：老板娘想自己端，来得及
   const LINKS = { trap: 1, wheel: 1, net: 2, garden: 2, lumber: 3, quarry: 3, shop: 4, table: 5 };      // 运输线几级接到哪

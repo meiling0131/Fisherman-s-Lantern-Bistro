@@ -85,35 +85,36 @@ test('一次只中最近的一条；精钢鱼叉可贯穿两条', () => {
   assert.deepEqual(G.Fishing.resolveHit(G.state, G.TOOLS[4], G.fish, 100, 100, false).caught, [a, b]);
 });
 
-test('开局按各鱼种的目标数量放鱼，金鳟当天没出现时不放', () => {
+test('开局按各鱼种的目标数量放鱼', () => {
   const s = fresh();
-  s.flags.trout = false;
   G.Sim.init(s);
   const count = (sp) => G.fish.filter((f) => f.sp === sp).length;
   assert.equal(count('crucian'), 6);
   assert.equal(count('shrimp'), 5);
   assert.equal(count('clam'), 6);
   assert.equal(count('sardine'), 8);
-  assert.equal(count('trout'), 0);
+  assert.equal(count('trout'), 3, '金鳟天天早上有');
   assert.equal(count('catfish'), 0, '鲶鱼傍晚才出现');
   assert.equal(count('squid'), 0, '鱿鱼晚上才出现');
 });
 
 test('目标数量随时间变化', () => {
   const s = setup();
-  s.flags.trout = true;
+  s.daily.weather = '晴朗';
   const morning = G.Fishing.targetCounts(7, s);
   const night = G.Fishing.targetCounts(19, s);
   assert.equal(morning.catfish, 0);
   assert.equal(morning.squid, 0);
   assert.equal(morning.bass, 2);
-  assert.equal(morning.trout, 1);
+  assert.equal(morning.trout, 3);
   assert.equal(night.catfish, 2);
   assert.equal(night.squid, 3);
   assert.equal(night.bass, 0);
   assert.equal(night.trout, 0);
-  s.flags.trout = false;
-  assert.equal(G.Fishing.targetCounts(7, s).trout, 0);
+  assert.equal(G.Fishing.targetCounts(13.5, s).trout, 3, '午市的时候也还在');
+  assert.equal(G.Fishing.targetCounts(14, s).trout, 0);
+  s.daily.weather = '小雨';
+  assert.equal(G.Fishing.targetCounts(7, s).trout, 5, '下雨多两条');
 });
 
 test('徒手出手：0.12 秒后抓到，鱼入库并记数、发事件', () => {

@@ -35,12 +35,13 @@ test('水车一小时捞 3 条，1 级只有小鲫鱼和溪虾，箱子满 12 �
   assert.deepEqual(s.inv, {}, '没有运输线，不会自己进鱼篓');
 });
 
-test('机器升一级多一种鱼：水车到鲶鱼，起网机到金枪鱼', () => {
+test('机器升一级多一种鱼：水车到金鳟，起网机到金枪鱼', () => {
   const pool = (id, lv) => G.Auto.pool(works({ [id]: lv }), id);
-  assert.deepEqual([1, 2, 3, 4, 5].map((lv) => pool('wheel', lv).length), [2, 3, 4, 5, 5]);
+  assert.deepEqual([1, 2, 3, 4, 5].map((lv) => pool('wheel', lv).length), [2, 3, 4, 5, 6]);
   assert.ok(pool('wheel', 4).includes('catfish'));
   assert.deepEqual([1, 2, 3, 4, 5].map((lv) => pool('net', lv).length), [2, 3, 4, 5, 6]);
   assert.ok(pool('net', 5).includes('tuna'));
+  assert.ok(pool('wheel', 5).includes('trout') && !pool('wheel', 4).includes('trout'), '水车修到顶，捞得到金鳟');
   for (const lv of [1, 2, 3, 4]) {
     assert.ok(G.BUILDINGS.wheel.rate[lv + 1] > G.BUILDINGS.wheel.rate[lv]);
     assert.ok(G.BUILDINGS.net.cap[lv + 1] > G.BUILDINGS.net.cap[lv]);
