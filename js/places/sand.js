@@ -40,13 +40,16 @@
     G.bus.emit('grotto:set', { wall: w, i, left: mine(w).filter((k) => !Q.placed(s, k)).length });
     return true;
   };
+  /** 墙角的字看过了没有。 */
+  Q.told = (s, w) => !!me(s).said['wall' + w];
   /** 齐了头一回：墙角的字看得清了。说了返回 true。 */
   Q.finish = (s, w) => {
-    const id = 'wall' + w;
-    if (!Q.whole(s, w) || me(s).said[id]) return false;
-    G.Outing.tell(s, Object.assign({ id }, Q.WALLS[w]));
+    if (!Q.whole(s, w) || Q.told(s, w)) return false;
+    G.Outing.tell(s, Object.assign({ id: 'wall' + w }, Q.WALLS[w]));
     return true;
   };
+  /** 这面墙前头有什么要做的，没有是空串。 */
+  const chore = (s, w) => (Q.loose(s, w).length ? '补墙上的画' : Q.whole(s, w) && !Q.told(s, w) ? '看墙角的字' : '');
   const healed = (s) => Q.WALLS.filter((q, w) => Q.whole(s, w)).length;
 
   // ---------- 送的几样 ----------
@@ -127,8 +130,8 @@
     gift: 'springview',
     acts: {
       cave: {
-        handy: (s, o) => (Q.loose(s, o.id).length ? { label: '补画' } : { label: '看画', late: 3 }),
-        call: (s, o) => (Q.loose(s, o.id).length ? '补墙上的画' : ''),
+        handy: (s, o) => (chore(s, o.id) ? { label: Q.whole(s, o.id) ? '看字' : '补画' } : { label: '看画', late: 3 }),
+        call: (s, o) => chore(s, o.id),
         use: (s, o) => G.bus.emit('ui:open', { panel: 'grotto', id: o.id }),
       },
     },

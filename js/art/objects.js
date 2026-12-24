@@ -670,7 +670,7 @@
   // 露天的东西，下雪天头上都顶着雪；店里的、水里的、会动的不顶
   const OUTSIDE = new Set(['tree', 'rock', 'cottage', 'stall', 'fair', 'plot', 'dock', 'board', 'lantern', 'slide', 'cliff', 'mart', 'post', 'farm_rock', 'farm_stump', 'farm_sign', 'farm_coop', 'farm_mill']);      // 长凳上的雪见 art/lore.js：有人坐着就没有
   O.sprite = (o, env) => {
-    const town = G.map.town && G.TownArt.sprite(o, env);        // 在外镇，先看那儿自己登记的画法，名字跟村里的重了也不要紧
+    const town = G.map?.town && G.TownArt.sprite(o, env);        // 在外镇，先看那儿自己登记的画法，名字跟村里的重了也不要紧
     if (town) return town;
     const st = env.state, look = env.look || '', white = look === 'snow' && (OUTSIDE.has(o.kind) || (o.kind === 'wall' && o.side === 'back'));
     let c = null, sortTop = false, flat = false, bob = 0;

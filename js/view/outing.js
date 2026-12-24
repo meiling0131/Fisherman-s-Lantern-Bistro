@@ -168,6 +168,8 @@
     G.map = map;                                                // 房子、灯柱照当前地图认是哪一处的
     try {
       for (const q of list) {
+        const own = art.cards && art.cards[q.id];
+        if (own) { res[q.id] = own(G.Px.brush(SHOT.w, SHOT.h), s).toDataURL(); continue; }      // 自己画的明信片，不从地图上裁
         const b = G.Px.brush(SHOT.w, SHOT.h, true), x = q.at[0] * TILE + 8, y = q.at[1] * TILE + 8, cam = { x: G.clamp(Math.round(x - SHOT.w / 2), 0, map.w * TILE - SHOT.w), y: G.clamp(Math.round(y - SHOT.h * (q.high || 0.62)), 0, map.h * TILE - SHOT.h) };
         const put = (c, px, py) => b.g.drawImage(c, px - cam.x, py - cam.y), near = map.objects.filter((o) => Math.abs((o.x + o.w / 2) * TILE - x) < 130 && Math.abs(o.y * TILE - y) < 130);
         const tx = cam.x >> 4, ty = cam.y >> 4, g = lay(tx, ty, Math.ceil((cam.x + SHOT.w) / TILE) - tx, Math.ceil((cam.y + SHOT.h) / TILE) - ty);
