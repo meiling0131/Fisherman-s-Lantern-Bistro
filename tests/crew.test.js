@@ -256,6 +256,24 @@ test('海上碰见自家的渔船：喊一声，扔两条鱼过来，一天一�
   assert.ok(C.read(s.crew.log[0]).length);
 });
 
+test('渔船进出海湾的时候，她的船停在哪儿都行：让开一点，不会给挤到岸上去', () => {
+  const M = G.SeaMap;
+  for (let vx = 36; vx <= 46; vx += 1) for (const vy of [33.5, 35, 36.5, 38]) {
+    const s = bay(4, 3), x = vx + M.HOME.x, y = vy + M.HOME.y;
+    if (M.dry(G.map, x - 0.6, y - 0.6) || M.dry(G.map, x + 0.6, y - 0.6) || M.dry(G.map, x - 0.6, y + 0.6) || M.dry(G.map, x + 0.6, y + 0.6)) continue;
+    s.clock = C.CAST; C.cast(s); s.daily.crew.met = 1; s.clock = C.landAt(s) - 0.46;
+    assert.ok(G.Sea.go(s, {})); G.Sea.trip.wait = 1e9;
+    Object.assign(G.player, { x: x * 16, y: y * 16, vx: 0, vy: 0 });
+    run(90, () => s.clock > C.landAt(s) + 0.05);
+    assert.equal(M.dry(G.map.village, G.player.x / 16, G.player.y / 16), false, `停在 ${vx},${vy}`);
+    const x0 = G.player.x, y0 = G.player.y;
+    let far = 0;
+    for (const [dx, dy] of [[-1, 0], [0, 1], [1, 0]]) { Object.assign(G.player, { x: x0, y: y0, vx: 0, vy: 0 }); G.Sim.steer(dx, dy); run(2); G.Sim.steer(0, 0); far = Math.max(far, Math.hypot(G.player.x - x0, G.player.y - y0)); }
+    assert.ok(far > 24, `停在 ${vx},${vy}，动不了了`);
+    G.Sea.back('');
+  }
+});
+
 test('半路存档再读：船还在外头，人不在村里，下午照样回来', () => {
   const s = bay(2, 2);
   until(10);

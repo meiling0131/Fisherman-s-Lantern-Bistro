@@ -316,8 +316,9 @@
     for (const l of M.LIGHTS.concat(G.Crew.hull(s))) {
       const dx = (p.x / TILE - l.x) / l.wide, dy = p.y / TILE - l.y, d = Math.hypot(dx, dy), min = l.r + HULL;
       if (d >= min) continue;
-      const q = min / (d || 1);
-      p.x = px(l.x + (d ? dx * q * l.wide : 0)); p.y = px(l.y + (d ? dy * q : -min));
+      const q = min / (d || 1), bx = px(l.x + (d ? dx * q * l.wide : 0)), by = px(l.y + (d ? dy * q : -min));
+      if (dry(bx, by)) continue;                                      // 自家的渔船进港，别把她挤到岸上去
+      p.x = bx; p.y = by;
       p.vx *= 0.4; p.vy *= 0.4;
     }
 
