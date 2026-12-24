@@ -8,7 +8,7 @@
   // ---------- 开在水上 ----------
   const WAKE = 2.8;                            // 尾浪几秒散掉
   const trail = [];                            // 尾浪：{ x, y, ang, k 多浓, t }
-  let at = null;                               // 船这会儿在哪儿（像素）；停着、在外头是 null
+  let at = null;                               // 船这会儿在哪儿（像素）；停着、在外头是 null。她出了海，说的就是海图上
 
   /** 舱里看得见几篓：打鱼的回来满着，卖货的出去满着。 */
   const cargo = (d, out) => ((d.job === 'sell') === out && d.job !== 'scout' ? 3 : d.job === 'scout' && !out ? 1 : 0);
@@ -42,6 +42,28 @@
     }
   }
 
+  // 她也在海上：渔船在那片海里绕着圈下网，船尾一串浮子。开到跟前，喊她一声
+  const CRY = ['掌柜的——！', '哎——！这边！', '掌柜的来啦！', '嘿——哟！'];
+  let near = false;
+  function meet(add, dt) {
+    const s = G.state, d = s.daily.crew, q = d.on === 1 && C.spot(s), time = R.time;
+    at = null;
+    if (q) {
+      const x = q.x * TILE, y = q.y * TILE, far = G.dist(x, y, G.player.x, G.player.y) / TILE, slow = q.go < 1;
+      at = { x, y, ang: q.bow, go: q.go, seen: 1 };
+      if (slow && d.job === 'fish') for (let i = 3; i < 14; i++) {
+        const f = C.spot(s, i * 0.045), bob = Math.round(Math.sin(time * 2 + i));
+        R.wg.fillStyle = '#e8f7fb'; R.wg.fillRect(R.sx(f.x * TILE) - 2, R.sy(f.y * TILE) + 2 + bob, 5, 1);
+        R.wg.fillStyle = i % 2 ? '#e8663c' : '#fff1d4'; R.wg.fillRect(R.sx(f.x * TILE) - 1, R.sy(f.y * TILE) - 1 + bob, 3, 3);
+      }
+      R.wg.drawImage(G.SeaArt.shade(34, 14), R.sx(x) - 34, R.sy(y) - 8);
+      add(y, A.ship({ lv: C.level(s), ang: q.bow, hoist: slow ? 0.5 : 1, k: Math.floor(time * 2.6) % 2, crew: A.aboard(), load: cargo(d, C.landAt(s) - s.clock > 4) }), x, y, Math.round(Math.sin(time * 1.6)));
+      if (!near && far < C.MEET) { R.float(x, y - 46, G.pick(CRY), { color: '#fff3d6', dur: 2.6, big: true }); G.Audio.play('shanty', 0.7); }
+      near = far < C.MEET + (near ? 4 : 0);
+    } else near = false;
+    wake(R.wg, R.cam, time, dt);
+  }
+
   // 头一回画到要现画：趁人上了船、趁快回来，一张一张先备好
   let todo = [], ready = '';
   function brew() {
@@ -60,6 +82,7 @@
 
   R.things.push(things);
   R.under.push(wake);
+  G.SeaView.things.push(meet);
   G.Px.onLost(() => { ready = ''; });
 
   /** 每帧：该备的画备一备。 */
@@ -85,6 +108,8 @@
   hear('crew:cast', (e) => { call('嘿——哟！'); if (e.first) toast('渔船出海了，下午四点多回来'); });
   hear('crew:back', () => call('回来喽——！'));
   on('crew:back', (e) => toast(brought(e.entry, e.all), 'good'));
+  hear('crew:hail', (e) => R.gather(e.x, e.y - 8, e.got));
+  for (const evt of ['sea:go', 'sea:home']) on(evt, () => { trail.length = 0; near = false; });      // 换了一张地图，浪不能跟过去
   hear('crew:lift', (e) => { const n = G.npcs.find((q) => q.res === e.resident); if (n && R.sees(n.actor.x, n.actor.y)) play('crate', n.actor.x, n.actor.y, 0.3); });
   on('crew:grow', (e) => toast(`${e.resident.name}「${C.GIFTS[C.gift(G.state, e.resident)].name}」，又长一颗星`, 'good'));
   on('decor:use', (e) => { if (e.id === 'seabell') G.Audio.play('toll', 0.7); });

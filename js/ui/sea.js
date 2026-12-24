@@ -67,16 +67,16 @@
     const spot = (x, y) => { const q = c.at(x, y); return `left:${(q.x / W * 100).toFixed(1)}%;top:${(q.y / H * 100).toFixed(1)}%`; };
     const asks = Z.orders(s).map((o) => o.id), next = Z.next(s), w = V.wind(s);
     const marks = Z.shown(s).map((id) => { const l = M.light(id); return `<button class="mark${asks.includes(id) ? ' ask' : ''}${id === next ? ' next' : ''}${id === pick ? ' sel' : ''}" data-a="light" data-id="${id}" style="${spot(l.x, l.y)}">${ico('lantern')}<b>${id === next ? '？' : L.PEOPLE[id].name}</b></button>`; });
-    const me = Z.trip ? `<i class="me" style="${spot(G.player.x / G.TILE, G.player.y / G.TILE)}">${ico('sloop')}</i>` : '';
+    const me = Z.trip ? `<i class="me" style="${spot(G.player.x / G.TILE, G.player.y / G.TILE)}">${ico('sloop')}</i>` : '', crew = s.daily.crew.on === 1 && G.Crew.spot(s), ours = crew ? `<i class="me" style="${spot(crew.x, crew.y)}">${ico('trawler')}</i>` : '';      // 自家的渔船，见 village/crew.js
     return `<div class="sea-map"><div class="sea-chart"><img src="${url(['chart', n, star, smear].join(), () => c)}" alt="" draggable="false">
-      <span class="gust">${ico('wind')}${w.name}<b>${w.arrow}</b></span>${marks.join('')}${me}</div>${tip(s)}</div>`;
+      <span class="gust">${ico('wind')}${w.name}<b>${w.arrow}</b></span>${marks.join('')}${ours}${me}</div>${tip(s)}</div>`;
   }
   /** 海图底下那几句：点了灯说灯，没点说风和钟点。 */
   function tip(s) {
     if (!pick) {
       const lit = Z.lit(s);
       return `<div class="sea-tip"><p>${ico('lantern', 's')}${lit ? '灯都亮着，有人等着吃饭' : `${G.fmtTime(Z.LIT)} 亮灯。白天去，捞鱼捡箱子`}</p>
-        <p>${ico('warm', 's')}菜越热越值钱：刚出锅翻倍，凉了照原价</p><p class="soft">点一盏灯，看看有多远${Z.chart(s) ? '，去过的能自己开过去' : ''}</p></div>`;
+        <p>${ico('warm', 's')}菜越热越值钱：刚出锅翻倍，凉了照原价</p>${s.daily.crew.on === 1 && G.Crew.spot(s) ? `<p>${ico('trawler', 's')}小渔船是自家的，碰得上就打个招呼</p>` : ''}<p class="soft">点一盏灯，看看有多远${Z.chart(s) ? '，去过的能自己开过去' : ''}</p></div>`;
     }
     const known = Z.known(s).includes(pick), who = L.PEOPLE[pick], i = M.LIGHTS.findIndex((l) => l.id === pick), o = Z.orders(s).some((q) => q.id === pick);
     return `<div class="sea-tip"><p><b>${known ? who.name : '那盏灯'}</b> ${known ? `${who.place}，${who.boat}` : `单子上的第 ${i + 1} 行`}</p><p>${way(s, pick)}</p>

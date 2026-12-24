@@ -201,7 +201,7 @@ test('她在外镇、在海上：渔船照样回来，东西进的是家里', ()
     s.towns.sand.been = 1; s.side.seen.sea2 = 24;
     until(8);
     const home = G.fishCount(s);
-    if (at === 'sea') { assert.equal(G.Sea.why(s), ''); G.Sea.go(s, {}); G.Sea.trip.wait = 1e9; } else assert.ok(G.Town.go('sand'));
+    if (at === 'sea') { assert.equal(G.Sea.why(s), ''); G.Sea.go(s, {}); G.Sea.trip.wait = 1e9; Object.assign(G.player, { x: 84 * 16, y: 64 * 16 }); } else assert.ok(G.Town.go('sand'));
     assert.equal(G.Town.at, at);
     run(4000, () => s.clock >= 17.2 || !G.Town.at);
     assert.equal(G.Town.at, at, '人还在外头');
@@ -210,6 +210,50 @@ test('她在外镇、在海上：渔船照样回来，东西进的是家里', ()
     assert.deepEqual(Object.keys(G.Town.pack || {}), []);
     if (at === 'sea') G.Sea.back(''); else G.Town.back();
   }
+});
+
+test('她自己也出了海：渔船就在那片海上，不压礁石、不压别人的船，来去不跳；探路去了图外头，看不见', () => {
+  const M = G.SeaMap;
+  for (const id of Object.keys(C.SEAS)) {
+    const q = C.SEAS[id], s = bay(4, 3, { lights: q.chart ? 6 : q.lamps, crew: { sea: id, found: C.CHART } }), sea = { n: G.Sea.known(s).length, village: G.map };
+    assert.equal(C.seaOf(s), id);
+    assert.deepEqual([C.spot(s).x - M.HOME.x, C.spot(s).y - M.HOME.y], [C.where(s).x, C.where(s).y], '停着的时候在泊位上');
+    s.clock = C.CAST; C.cast(s);
+    let last = null;
+    for (s.clock = 6.61; s.clock < C.landAt(s); s.clock += 0.01) {
+      const at = C.spot(s), why = `${id} ${s.clock.toFixed(2)} 点 ${at.x.toFixed(1)},${at.y.toFixed(1)}`;
+      if (C.phase(s).st === 'gone') assert.ok(M.open(sea, at.x, at.y, 1.4), why);
+      if (last) assert.ok(Math.hypot(at.x - last.x, at.y - last.y) < 4, `${why} 一下子跳开了`);
+      last = at;
+    }
+  }
+  const s = bay(4, 3, { job: 'scout' });
+  s.clock = C.CAST; C.cast(s); s.clock = 11;
+  assert.equal(C.spot(s), null);
+});
+
+test('海上碰见自家的渔船：喊一声，扔两条鱼过来，一天一回；两条船不叠在一起；日记里记着', () => {
+  const s = bay(2, 2, { crew: { sea: 'pearl', trips: 5 } }), log = record('crew:hail'), put = (x, y) => Object.assign(G.player, { x: x * 16, y: y * 16, vx: 0, vy: 0 });
+  until(8);
+  assert.ok(G.Sea.go(s, {})); G.Sea.trip.wait = 1e9;
+  until(10);
+  assert.equal(log.length, 0, '离得远，看不见');
+  const fish = G.fishCount(s);
+  put(C.spot(s).x, C.spot(s).y - 4);
+  run(0.2);
+  assert.equal(log.length, 1);
+  assert.equal(G.sum(G.Sea.trip.got), 2, '算在她这一趟的账上');
+  put(C.spot(s).x, C.spot(s).y);
+  run(1);
+  const at = C.spot(s), off = Math.hypot(G.player.x / 16 - at.x, G.player.y / 16 - at.y);
+  assert.ok(off > 1.4, `挨住了，不钻到船底下去：${off.toFixed(1)}`);
+  run(30);
+  assert.equal(log.length, 1, '一天一回');
+  G.Sea.back('');
+  assert.equal(G.fishCount(s), fish + 2);
+  until(17);
+  assert.match(s.crew.log[0].id, /^met/);
+  assert.ok(C.read(s.crew.log[0]).length);
 });
 
 test('半路存档再读：船还在外头，人不在村里，下午照样回来', () => {
@@ -712,7 +756,7 @@ test('存档：老的补得齐，坏的收拾得干净，空白档还是空白�
   assert.equal(G.isBlank(G.deserialize(G.serialize(fresh()))), true);
   const bad = JSON.parse(G.serialize(s));
   bad.crew = { job: '发呆', sea: '天上', want: { 猪: 1, lobster: 1 }, off: { sardine: 1, 牛: 1 }, keep: -3, trips: 2.5, found: 99, log: [3, null, { d: 4, job: 'fish', id: 'x', who: ['甲'], got: {}, coins: 2 }], ask: { id: '没有这回事' }, seen: [], tale: 7, name: 5 };
-  bad.daily.crew = { on: 7, who: [999, s.residents[0].id], job: 1, goods: { 猪: 2, lobster: 3 }, ship: 99, coins: 'x', at: null };
+  bad.daily.crew = { on: 7, who: [999, s.residents[0].id], job: 1, goods: { 猪: 2, lobster: 3 }, ship: 99, coins: 'x', at: null, met: 'x' };
   bad.residents[0].sea = { k: '会飞', n: 'x' };
   const q = G.deserialize(JSON.stringify(bad));
   assert.equal(q.crew.job, 'fish'); assert.equal(q.crew.sea, 'near');

@@ -339,7 +339,7 @@
       G.bus.emit('sea:bump', { x: p.x - ux * px(HULL), y: p.y - uy * px(HULL), spill: Z.loaded() > 0 });
     }
     // 别人的船：轻轻挨住，不算撞
-    for (const l of M.LIGHTS) {
+    for (const l of M.LIGHTS.concat(G.Crew.hull(s))) {
       const dx = (p.x / TILE - l.x) / l.wide, dy = p.y / TILE - l.y, d = Math.hypot(dx, dy), min = l.r + HULL;
       if (d >= min) continue;
       const q = min / (d || 1);
@@ -696,7 +696,8 @@
     school(dt, s, t);
     t.wait -= went;
     if (t.wait <= 0) meet(s, t);
-    const q = at();
+    const q = at(), tossed = G.Crew.hail(s, q.x, q.y);
+    if (tossed) gain(s, tossed);                       // 碰上自家的渔船，见 village/crew.js
     for (const l of M.LIGHTS) if (!t.seen[l.id] && Z.shown(s).includes(l.id) && M.off(l, q.x, q.y) < 13) { t.seen[l.id] = 1; G.bus.emit('sea:sight', { id: l.id, first: l.id === Z.next(s) }); }
     p.act = null;
     if (G.Tale.due(s) && s.clock >= DUSK) Z.back('due');
