@@ -20,6 +20,7 @@
     book: { list: [], pick: -1, left: 0, got: 0, state: '', told: false },      // 早上桌上的条子，见 shop/booking.js
     rested: false,           // 昨晚睡得足，见 places/home.js
     log: {},                 // 今天的东西从哪来：来源 -> 件数
+    clear: { times: 0, n: 0, coins: 0 },      // 今天鱼篓满了腾过几回地方、卖了几条、多少金币，见 village/auto.js
     work: {},                // 今天谁干了什么：居民 id -> { got, cook, serve, room }，见 village/residents.js
     inn: 0,                  // 今天客栈进账多少
     picked: {},              // 地上的时令料捡过哪几处，见 village/forage.js
@@ -95,7 +96,7 @@
     garden: { ripe: false },
     farm: { at: 0, land: [], bed: [], pick: 'same', last: '', known: {}, total: 0, got: {}, found: {}, lv: {}, due: '', off: {}, big: null, bigs: {}, swap: null, swaps: 0 },      // 自己种的地，每一项是什么见 village/farm.js 开头
     trap: { hauls: 0, t: 0, fish: {} },       // 鱼笼，见 village/trap.js
-    auto: { box: { wheel: {}, net: {}, lumber: {}, quarry: {} }, off: {}, buy: true },      // 渔机的箱子、划掉不捞的鱼、要不要货郎专线，见 village/auto.js
+    auto: { box: { wheel: {}, net: {}, lumber: {}, quarry: {} }, off: {}, buy: true, sell: true },      // 渔机的箱子、划掉不捞的鱼、要不要货郎专线、满了卖不卖多的，见 village/auto.js
     pot: { got: false, line: 2, n: 0, t: 0 }, // 老汤锅，见 shop/pot.js
     inn: { rooms: [], stays: 0, notes: [] },  // 二楼的客房、留言簿，见 places/inn.js
     menu: { off: {} },    // 从菜单上撤下的菜，见 shop/orders.js

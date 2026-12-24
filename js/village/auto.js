@@ -11,7 +11,9 @@
 
   A.KEEP = [0, 20, 40, 80, 140, 220];            // 机器一天的保养费（金币），按级数
 
-  const FULL = 0.85;                             // 机器最多把鱼篓装到几成，剩下的留给手抓的
+  const FULL = 0.85;                             // 机器、渔夫最多把鱼篓装到几成，剩下的留给手抓的
+  const ENOUGH = 60;                             // 一种鱼备到这么多条就够了：仓库再大也不多捞，空出来的地方是人的
+  const BATCH = 0.1;                             // 满了腾地方，一回腾出几成：省得抓一条卖一条
   const POT_KEEP = 6;                            // 接上水槽以后，笼里留几条给老汤锅
   const RARE = { tuna: 0.3, trout: 0.3 };        // 稀罕的鱼，只备别的几成
   const LOOK = 0.3;                              // 没东西可送的时候，隔多久再看一眼（秒）
@@ -78,13 +80,15 @@
     for (const id of A.IDS) if (s.buildings[id]) for (const it of A.pool(s, id)) if (isFish(it) && !s.auto.off[it]) all.add(it);
     return [...all];
   }
-  /** 这种鱼备多少条：鱼篓的八成五，几种鱼分着装；鱼宴要用的加倍，船要的、订桌要的另加。 */
+  /** 这种鱼备多少条：鱼篓的八成五，几种鱼分着装，够用就行；鱼宴要用的加倍，船要的、订桌要的另加。 */
   A.target = (s, sp) => {
     const share = kinds(s).reduce((n, it) => n + (RARE[it] || 1), 0) || 1;
-    const n = Math.floor((G.fishCap(s) * FULL) / share * (RARE[sp] || 1));
+    const n = Math.floor(Math.min((G.fishCap(s) * FULL) / share, ENOUGH) * (RARE[sp] || 1));
     return n * (G.Feast.wants(s, sp) ? 2 : 1) + (G.Boat.reserve(s)[sp] || 0) + (G.Booking.reserve(s)[sp] || 0);
   };
   const onRoad = (it) => A.cargo.reduce((n, c) => n + (c.load[it] || 0), 0);
+  /** 自己来的鱼还收得下几条：只装到八成五，路上的也算。 */
+  A.room = (s) => Math.floor(G.fishCap(s) * FULL) - G.fishCount(s) - A.cargo.reduce((n, c) => n + G.fishIn(c.load), 0);
   /** 已经有的，加上路上的。 */
   const have = (s, it) => (s.inv[it] || 0) + onRoad(it);
   /** 还差多少条（多了是负的）。 */
@@ -134,6 +138,7 @@
    */
   A.collect = (s, id) => {
     const box = A.box(s, id), got = {}, rest = {};
+    A.fit(s, G.fishIn(box));
     for (const it of Object.keys(box)) {
       const n = store(s, it, box[it]);
       if (n) got[it] = n;
@@ -152,6 +157,41 @@
     return G.addItem(s, it, n);
   }
 
+  // ---------- 腾地方 ----------
+
+  /** 鱼篓满了，让大集把堆得最多的收走：大集开了张才有，背包里关得掉。 */
+  A.clears = (s) => G.Bazaar.level(s) > 0 && s.auto.sell;
+  /** 卖得掉的各有几条：鱼宴、货船、订桌要的留着；外头带回来的、金贵的一条不卖。 */
+  function spare(s) {
+    const keep = [G.Boat, G.Booking, G.Feast].map((m) => m.reserve(s)), out = {};
+    for (const sp of Object.keys(s.inv)) {
+      const d = G.FISH[sp], n = d && !d.town && d.tier < 3 ? keep.reduce((k, q) => k - (q[sp] || 0), s.inv[sp]) : 0;
+      if (n > 0) out[sp] = n;
+    }
+    return out;
+  }
+  /**
+   * 手上还有 n 条要放进去：放不下就腾地方，哪种堆得最多先卖哪种。机器和渔夫用不着，它们装到八成五就停。
+   * 返回 { got: { 鱼: 条数 }, n, coins }；放得下、没得卖返回 null。
+   */
+  A.fit = (s, n) => {
+    const cap = G.fishCap(s), over = G.fishCount(s) + n - cap;
+    if (over <= 0 || !A.clears(s)) return null;
+    const pile = spare(s), got = {}, day = s.daily.clear;
+    for (let k = Math.max(over, Math.ceil(cap * BATCH)); k > 0; k--) {
+      const sp = Object.keys(pile).sort((a, b) => pile[b] - pile[a])[0];
+      if (!sp) break;
+      put(got, sp, 1);
+      if (!--pile[sp]) delete pile[sp];
+    }
+    const sum = G.sum(got);
+    if (!sum) return null;
+    const coins = Object.keys(got).reduce((c, sp) => c + G.Bazaar.sell(s, sp, got[sp], true).coins, 0), r = { got, n: sum, coins };
+    day.times++; day.n += sum; day.coins += coins;
+    G.bus.emit('store:clear', r);
+    return r;
+  };
+
   // ---------- 运输线 ----------
 
   const source = (s, from) => (from === 'trap' ? G.Trap.fish(s) : A.box(s, from));
@@ -160,10 +200,12 @@
     const load = {}, lack = lacking(s);
     let spare = G.sum(source(s, from));
     if (from === 'trap' && s.pot.got && s.pot.line) spare -= POT_KEEP;
-    let room = Math.floor(G.fishCap(s) * FULL) - G.fishCount(s) - A.cargo.reduce((k, c) => k + Object.keys(c.load).reduce((m, it) => m + (isFish(it) ? c.load[it] : 0), 0), 0);
+    let room = A.room(s);
+    const kept = Math.ceil(G.fishCap(s) * (1 - FULL));          // 留给手抓的那一成半：客人正等着的，也能放进去
+    const fits = (q) => !isFish(q) || (lack[q] > (load[q] || 0) ? room + kept > 0 : room > 0 && A.need(s, q) > (load[q] || 0));
     while (n-- > 0 && spare-- > 0) {
       const box = source(s, from);
-      const it = Object.keys(box).filter((q) => box[q] > 0 && (!isFish(q) || (room > 0 && (A.need(s, q) > (load[q] || 0) || lack[q] > (load[q] || 0)))))
+      const it = Object.keys(box).filter((q) => box[q] > 0 && fits(q))
         .sort((a, b) => urgency(s, b, lack, load[b]) - urgency(s, a, lack, load[a]))[0];
       if (!it) break;
       if (from === 'trap') G.Trap.take(s, it); else if (--box[it] <= 0) delete box[it];

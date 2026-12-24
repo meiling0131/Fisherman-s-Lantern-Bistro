@@ -211,12 +211,12 @@ test('没有渔具台时，渔夫只抓得到徒手能抓的', () => {
   for (const id of Object.keys(s.inv)) assert.ok(G.FISH[id].hand > 0, id);
 });
 
-test('鱼篓满了，渔夫的鱼放不进来', () => {
+test('鱼篓快满了，渔夫的鱼放不进来', () => {
   const s = start({ house1: 1 });
   s.inv.crucian = G.fishCap(s) - 1;
   R().assign(s, s.residents[0].id, 'fisher');
   runUntil(20.5);
-  assert.equal(fishTotal(s), G.fishCap(s));
+  assert.equal(fishTotal(s), G.fishCap(s) - 1, '最后一成半是留给手抓的');
 });
 
 test('码头 2 级以后，渔夫哪边缺去哪边抓', () => noTravelers(() => {
@@ -328,8 +328,8 @@ test('鱼篓满着：背回来的先不放，腾出地方就放下', () => noTra
   r.load = { shrimp: 6 };
   run(20);
   assert.equal(bag(r), 6, '还背着');
-  assert.match(R().status(s, r), /鱼篓满了/);
-  s.inv.crucian -= 4;
+  assert.match(R().status(s, r), /鱼够多了，背着 6 条等着放/);
+  s.inv.crucian = Math.floor(G.fishCap(s) * 0.85) - 4;
   run(3);
   assert.equal(s.inv.shrimp, 4);
   assert.equal(r.load.shrimp, 2);

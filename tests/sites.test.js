@@ -179,17 +179,18 @@ test('三座仓库：同一份定义，装的加在一起', () => {
   for (const id of G.STORE_IDS) {
     assert.ok(G.BUILDING_IDS.includes(id));
     assert.equal(G.newState().buildings[id], 0);
-    assert.equal(G.buildingDef(id).max, 5);
+    assert.equal(G.buildingDef(id).max, 7);
     assert.equal(G.buildingDef(id).levels, G.buildingDef('storage').levels, '造价一样');
   }
   const s = fresh();
   const cap = (a, b, c) => { Object.assign(s.buildings, { storage: a, storage2: b, storage3: c }); return G.fishCap(s); };
   assert.equal(cap(0, 0, 0), 30);
   assert.equal(cap(5, 0, 0), 400);
-  assert.deepEqual([1, 2, 3, 4, 5].map((n) => cap(2, n, 0) - 90), [30, 60, 120, 200, 320]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((n) => cap(2, n, 0) - 90), [30, 60, 120, 200, 320, 440, 600]);
   assert.equal(cap(5, 5, 5), 1040);
+  assert.equal(cap(7, 7, 7), 1960);
   s.perks.basket = 1;
-  assert.equal(cap(5, 5, 5), 1050);
+  assert.equal(cap(7, 7, 7), 1970);
 });
 
 test('二号要一号 2 级、小馆 3 级；三号要二号 2 级、小馆 4 级', () => {

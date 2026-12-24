@@ -348,7 +348,7 @@
     const { state, player } = ctx;
     const tool = G.tool(state);
     if (player.cooldown > 0) return 'cooldown';
-    if (!roomy() && room(state) <= 0) { full(); return 'full'; }
+    if (!roomy() && room(state) <= 0 && (G.Town.away() || !G.Auto.fit(state, 1))) { full(); return 'full'; }
     const max = tool.range * TILE;
     const dx = x - player.x, dy = y - player.y;
     let d = Math.hypot(dx, dy);

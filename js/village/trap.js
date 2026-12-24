@@ -37,6 +37,7 @@
   T.haul = (s) => {
     const inside = T.fish(s), got = {}, rest = {};
     let left = 0;
+    G.Auto.fit(s, G.sum(inside));
     for (const sp of Object.keys(inside)) {
       const n = G.addItem(s, sp, inside[sp]);
       if (n) got[sp] = n;

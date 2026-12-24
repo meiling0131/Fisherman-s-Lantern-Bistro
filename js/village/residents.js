@@ -132,12 +132,12 @@
     if (isFish(it)) s.stats.caughtToday += n;
   }
 
-  /** 把背着的东西放下，记到他账上。鱼篓装不下的还背着；over 时硬塞进去。返回放下了什么。 */
+  /** 把背着的东西放下，记到他账上。鱼篓装到八成五就先背着（客人正等着的照收）；over 时硬塞进去。返回放下了什么。 */
   R.unload = (s, r, over) => {
-    const load = r.load || {}, got = {};
+    const load = r.load || {}, got = {}, lack = over ? {} : G.Auto.lacking(s);
     for (const it of Object.keys(load)) {
-      const raw = it === 'wood' || it === 'stone';
-      const n = raw ? load[it] : G.addItem(s, it, load[it], over);
+      const raw = it === 'wood' || it === 'stone', most = over || !isFish(it) ? load[it] : Math.min(load[it], Math.max(G.Auto.room(s), lack[it] || 0));
+      const n = raw ? load[it] : G.addItem(s, it, most, over);
       if (raw) s[it] += n;
       if (!n) continue;
       got[it] = n;
@@ -222,6 +222,8 @@
     return best;
   };
 
+  /** 渔夫用不着再抓了：鱼篓装到了八成五，或者样样都备够了。 */
+  const plenty = (s, r) => G.Auto.room(s) <= 0 || !['river', 'sea'].some((w) => (w === 'river' || s.buildings.pier >= 2) && R.fisherPool(s, w, s.clock, skill(r)).some((sp) => G.Auto.need(s, sp) > 0));
   /** 给界面看的：这个人现在在做什么。 */
   R.status = (s, r) => {
     const n = G.npcs.find((q) => q.res === r);
@@ -235,14 +237,14 @@
     const def = r.job && G.JOBS[r.job];
     const n0 = R.bag(r);
     if (r.job === 'builder' && !s.sites.length) return '等着开工，没工地不要工钱';
-    if (n && n.haul) return n0 && [...Object.keys(r.load)].some(isFish) && G.fishCount(s) >= G.fishCap(s) ? `鱼篓满了，背着 ${n0} 条等着放` : `背着 ${n0} 件往回送`;
+    if (n && n.haul) return n0 && r.job === 'fisher' && G.Auto.room(s) <= 0 ? `鱼够多了，背着 ${n0} 条等着放` : `背着 ${n0} 件往回送`;
     if (def) {
       if (clock < def.from) return `${Math.floor(def.from)} 点${def.from % 1 ? '半' : ''}上工`;
       if (clock >= def.to) return '收工了';
       if (r.job === 'builder') return `在给${G.buildingName((n && n.works) || s.sites[0].id)}敲敲打打`;
       if (r.job === 'page') return G.Inn.todo(s).length ? '在楼上忙着' : '在二楼楼梯口候着';
       if (r.job === 'farmer') return n && n.cell >= 0 ? '在地里忙着' : '在田头看着，这会儿没活';
-      return (r.job === 'fisher' ? '在水边抓鱼' : '在砍柴采石') + (n0 ? `，手上有 ${n0} 件` : '');
+      return (r.job !== 'fisher' ? '在砍柴采石' : plenty(s, r) ? '鱼够多了，在水边歇着' : '在水边抓鱼') + (n0 ? `，手上有 ${n0} 件` : '');
     }
     return clock >= HOME_HOUR ? '回家路上' : '在村里闲逛';
   };
@@ -383,8 +385,10 @@
     n.acc += (R.fishRate(s, n.res) * dt) / G.SEC_PER_HOUR;
     if (n.acc < 1) return;
     n.acc -= 1;
-    const sp = G.Auto.pick(s, R.fisherPool(s, sea ? 'sea' : 'river', clock, skill(n.res)), inBags(s));
-    if (!sp) { n.water = ''; return; }                 // 这会儿这片水里没鱼，换一片
+    const bags = inBags(s), sp = G.Auto.pick(s, R.fisherPool(s, sea ? 'sea' : 'river', clock, skill(n.res)), bags);
+    // 这会儿这片水里没鱼、样样都备够了：看看另一片。没地方放了也歇着，只替等着的客人抓
+    const held = bags[sp] || 0, want = sp && ((G.Auto.need(s, sp) > held && G.Auto.room(s) > G.sum(bags)) || G.Auto.lacking(s)[sp] > held);
+    if (!want) { n.water = ''; return; }
     load1(n.res, sp, 1);
     n.actor.act = { type: 'grab', t: 0, dur: 0.3 };
     G.bus.emit('resident:fish', { resident: n.res, sp, x: n.actor.x, y: n.actor.y });

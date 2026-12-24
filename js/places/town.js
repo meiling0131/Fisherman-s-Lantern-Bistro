@@ -142,6 +142,7 @@
     T.at = ''; T.crowd = []; T.mate = null; home = null;
     T.unload(s);
     T.pack = {};
+    G.Auto.fit(s, 0);                              // 带回来的都放得进去，家里多的腾出去
     put(p, o.stands[0], dir);
     G.Fishing.init(G.map, s);
     return got;

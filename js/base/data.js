@@ -61,9 +61,9 @@
       yield: [0, 4, 8, 14],
     },
     storage: {
-      name: '仓库', max: 5, start: 0,
-      levels: [null, cost(400, 20, 10, 1), cost(2400, 40, 35, 2), cost(8000, 70, 80, 3), cost(24000, 160, 80, 4), cost(60000, 260, 160, 6)],
-      cap: [30, 50, 90, 160, 250, 400],
+      name: '仓库', max: 7, start: 0,
+      levels: [null, cost(400, 20, 10, 1), cost(2400, 40, 35, 2), cost(8000, 70, 80, 3), cost(24000, 160, 80, 4), cost(60000, 260, 160, 6), cost(96000, 360, 220, 7), cost(160000, 480, 300, 8)],
+      cap: [30, 50, 90, 160, 250, 400, 560, 760],
     },
     // 工棚：有了它才请得到工匠，一位工匠能多盖一处。crew 能请几位，hurry 工期打几折
     yard: {
@@ -153,7 +153,7 @@
   };
   // 仓库能盖三座：造价一样，名字、先要有什么、多放多少不一样，装的加在一起
   G.STORE_IDS = ['storage', 'storage2', 'storage3'];
-  const store = (name, reqRestaurant, needs) => Object.assign({}, G.BUILDINGS.storage, { name, reqRestaurant, needs, cap: [0, 30, 60, 120, 200, 320] });
+  const store = (name, reqRestaurant, needs) => Object.assign({}, G.BUILDINGS.storage, { name, reqRestaurant, needs, cap: [0, 30, 60, 120, 200, 320, 440, 600] });
   G.BUILDINGS.storage2 = store('二号仓库', 3, { storage: 2 });
   G.BUILDINGS.storage3 = store('三号仓库', 4, { storage2: 2 });
   G.HOUSE_IDS = ['house1', 'house2', 'house3', 'house4'];

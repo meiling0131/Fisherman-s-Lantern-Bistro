@@ -99,6 +99,10 @@
       if (e.first) U.toast('正好煮一大锅鱼汤！笼子会自己进鱼，记得常来收', 'good');
       if (e.left) U.toast(`鱼篓满了，笼里还剩 ${e.left} 条`, 'warn');
     });
+    on('store:clear', (e) => {
+      const sold = Object.keys(e.got).sort((a, b) => e.got[b] - e.got[a]), more = sold.length > 2 ? '等' : '';
+      U.toast(`腾地方：大集收走${sold.slice(0, 2).map((sp) => `${G.ITEMS[sp].name} ${e.got[sp]} ${G.Bazaar.unitOf(sp)}`).join('、')}${more}，+${e.coins} 金币`, 'good');
+    });
     on('auto:collect', (e) => { if (e.left) U.toast(`鱼篓满了，箱子里还剩 ${e.left} 条`, 'warn'); });
     on('resident:train', (e) => U.toast(`${e.resident.name}出师了，现在是${G.SKILLS[e.lv].name}`, 'good'));
     // 客栈

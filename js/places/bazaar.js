@@ -90,15 +90,15 @@
   };
   /** 大集上卖货的钱：算营业收入，也记一笔当天的账。 */
   function earn(s, coins) { G.addCoins(s, coins, true); s.daily.bazaar.coins += coins; }
-  /** 卖 n 件，手上不够就有多少卖多少。返回 { n, coins }。 */
-  Z.sell = (s, id, n) => {
+  /** 卖 n 件，手上不够就有多少卖多少。quiet 是一批里的一样：由那一批自己去说。返回 { n, coins }。 */
+  Z.sell = (s, id, n, quiet) => {
     const k = Math.min(Math.floor(n), Z.stock(s, id));
     if (k <= 0) return { n: 0, coins: 0 };
     const coins = Z.quote(s, id, k), sold = s.daily.bazaar.sold;
     take(s, id, k);
     sold[id] = (sold[id] || 0) + k;
     earn(s, coins);
-    G.bus.emit('bazaar:sell', { id, n: k, coins });
+    if (!quiet) G.bus.emit('bazaar:sell', { id, n: k, coins });
     return { n: k, coins };
   };
 

@@ -24,6 +24,12 @@
     const id = G.STORE_IDS.find((q) => s.buildings[q] < G.BUILDINGS[q].max), name = id && G.buildingName(id);
     return id ? `，${s.buildings[id] ? `${name}升级` : `盖${name}`}能装更多` : '';
   }
+  /** 满了让大集收走多的：开着没有，今天腾了几回。大集开了张才有。 */
+  function clearing(s) {
+    const d = s.daily.clear;
+    if (!G.Bazaar.level(s)) return '';
+    return line('coin', '满了让大集收走多的', d.times ? `今天腾了 ${d.times} 回，收走 ${d.n} 条，+${d.coins} 金币` : '哪种堆得最多先收哪种。鱼宴、货船、订桌要的，外头带回来的，都不动', P.seg('sell', [[1, '收'], [0, '不收']], s.auto.sell ? 1 : 0));
+  }
   const BAG_TABS = {
     bag: ['背包', (s) => {
       const fish = Object.keys(G.ITEMS).filter((id) => G.ITEMS[id].kind === 'fish' && (s.inv[id] || 0) > 0);
@@ -31,7 +37,7 @@
       let h = !G.Town.at ? '' : `<div class="sec">${sea ? '船上的 <small>返航' : '背在身上的 <small>回村'}就放进鱼篓</small></div>${mine.length ? `<div class="grid">${mine.map((id) => cell(id, pack[id])).join('')}</div>` : `<div class="note">${sea ? '还空着。追上鱼群、捞起漂箱，都收在这儿。' : '还空着手。水里能叉鱼，市集上能买料。'}</div>`}`;
       h += `<div class="sec">${G.Town.at ? '家里的' : ''}鱼篓 <small>${G.fishCount(s)}/${G.fishCap(s)}${roomier(s)}</small></div>`;
       h += fish.length ? `<div class="grid">${fish.map((id) => cell(id, s.inv[id])).join('')}</div>` : '<div class="note">空空的。走到水边，点圈里的鱼就能抓。</div>';
-      h += sources(s);
+      h += clearing(s) + sources(s);
       h += '<div class="sec">配菜 <small>货郎那里买，菜园长蔬菜，时令料在村里捡</small></div><div class="grid">';
       for (const id of Object.keys(G.ITEMS)) if (G.ITEMS[id].kind === 'side' && (STAPLE[id] || s.inv[id] > 0)) h += cell(id, s.inv[id] || 0, (s.inv[id] || 0) > 0 ? '' : 'dim');
       h += '</div>';
@@ -96,6 +102,7 @@
     on: (a, d) => {
       if (a === 'open') { P.open(d.id); return; }
       if (a === 'lantern') G.state.lantern = d.id;
+      if (a === 'sell') G.state.auto.sell = d.v === '1';
       if (a === 'tab') { P.cur.tab = d.id; P.cur.body.scrollTop = 0; }
       P.redraw();
     },
