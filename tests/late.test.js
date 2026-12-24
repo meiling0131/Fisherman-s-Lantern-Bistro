@@ -87,6 +87,8 @@ for (const id of ids) {
     const art = G.TownArt.of(id);
     assert.ok(art.gallery().length >= Object.keys(art.sprites).length, '图鉴里把画了的样子都摆上');
     assert.ok(G.RideArt.card(id) && G.TownArt.backdrop(G.map, 0, 0, 160, 160));
+    const steed = G.map.objects.find((o) => o.act === 'mount');
+    if (steed) assert.equal(G.Objects.sprite(steed, { state: s, time: 1, frame: 0, look: '', who: { x: steed.x * 16 + 8, y: steed.y * 16 + 16 } }).alpha, undefined, '人走到跟前，脚力不变淡：那是给搭在头顶上的葡萄架的');
   });
   test(`${TOWNS[id].name}：白天、傍晚、夜里都画得出一帧；炊烟、极光、明信片这些可有可无的，不写也一样`, () => {
     const G = run(Object.assign(browser(), { setTimeout: () => 0 }), files), s = begin(G), art = G.TownArt.of(id);

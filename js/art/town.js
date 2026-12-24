@@ -214,7 +214,7 @@
     return {
       c, x: Math.round(o.x * TILE + (o.w * TILE - c.width) / 2), y: bottom - c.height + 1 - up, foot: (me && me.foot[o.kind]) || FOOT[o.kind] || 0,
       sort: afloat && G.Outing.below((o.x + o.w / 2) * TILE, bottom - TILE / 2) ? G.Render.low(bottom) : o.sort != null ? o.sort * TILE - 1 : o.flat && !o.tall ? 0 : bottom - 1,      // 走得上去、又没有高度的，是铺在地上的
-      alpha: o.flat && o.tall > 16 ? roof(o, env.who || G.player) : undefined,        // 走得进去、又高过人的，是搭在头顶上的
+      alpha: o.flat && o.tall > 16 && o.act !== 'mount' ? roof(o, env.who || G.player) : undefined,        // 走得进去、又高过人的，是搭在头顶上的；脚力不算
     };
   };
   /** 搭在头顶上的（葡萄架），人走到底下就淡下去，看得见人。 */
