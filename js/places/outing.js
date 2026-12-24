@@ -12,6 +12,7 @@
 //   mount   { kind 画成什么, icon 动作键上的图标, cry 骑上去响哪一声（公用的，或者那处的画里自己写的；不写是骆驼）, name, at [x, y] 早上在哪儿, area, speed 快几成, boat 是船：只在水上走 }
 //   sights  [{ id, name, at [x, y], area, r 离多近算看见（像素）, night 夜里才有, when(s, me), say, high 明信片上人站在多高的地方：0 顶上、1 底下，不写是 0.62 }]；gift 看全了送哪件家具
 //   acts    { 名字: { handy(s, o) -> { label, late }, use(s, o), call(s, o) 有事要做时大按钮上写什么，没有是空串, lead(s, o) 要领去的不是它跟前，写去哪儿 { x, y, label, obj }，没有是 null, mark(s, o) 头顶冒什么图标，没有是空串，不写就是有事要做时冒一句话 } }。镇上自己的：地图上 act 写这个名字的东西怎么说、怎么用
+//   fame(s, me)  那边来的客人再多几成（0.05 是半成），比如故事讲完了以后；看全了景的另算
 //   enter(s)、tick(dt, s)  镇上自己的玩法：一到那儿叫一次；人在那儿每帧叫一次（说话、开着面板的时候世界停着，不叫）。会走的小家伙用 O.release、O.step、O.follow，O.recall 收回去
 //   eye(s)  站在这儿眼睛往哪儿偏 { x, y } 几个像素，不偏是 null
 // 「东西」可以是料、鱼、菜、小玩意、家具，也可以是 wood、stone、coins；给的里头写菜谱的代号，就是教会她做那道菜。
@@ -24,7 +25,7 @@
   /** run 正滑着的那一趟；work 正挖着的那一处；ride 骑着的脚力。都是运行时的，不进存档。 */
   const O = (G.Outing = { run: null, work: null, ride: null });
 
-  const NONE = { areas: {}, curios: {}, talks: [], slopes: [], dig: null, wild: [], makes: {}, swap: null, mount: null, sights: [], gift: '', acts: {}, enter: null, tick: null, eye: null };
+  const NONE = { areas: {}, curios: {}, talks: [], slopes: [], dig: null, wild: [], makes: {}, swap: null, mount: null, sights: [], gift: '', acts: {}, fame: () => 0, enter: null, tick: null, eye: null };
   const SLOPES = {};                   // 各处的坡，按 id 收着
   /** 登记一处的时候，补上没写的。 */
   O.fit = (out) => { const d = Object.assign({}, NONE, out); for (const q of d.slopes) { q.feel = Object.assign({}, FEEL, q.feel); SLOPES[q.id] = q; } return d; };
@@ -436,7 +437,7 @@
   const SEEN = 40, NIGHT = 19;         // 离多近算看见（像素）；几点以后算夜里
   const FAME = 0.03;                   // 看全了，那边来的客人多几成
   O.full = (s, id) => { const { sights } = G.TOWNS[id].out; return sights.length > 0 && sights.every((q) => s.towns[id].seen[q.id]); };
-  O.fame = (s, id) => (O.full(s, id) ? FAME : 0);
+  O.fame = (s, id) => (O.full(s, id) ? FAME : 0) + G.TOWNS[id].out.fame(s, s.towns[id]);
   const visible = (s, q) => O.isOpen(s, q.area) && !me(s).seen[q.id] && (!q.night || s.clock >= NIGHT) && (!q.when || !!q.when(s, me(s)));
   function gaze(s, p) {
     const d = def(), id = G.Town.at, q = d.sights.find((o) => G.dist(p.x, p.y, center(o.at[0]), center(o.at[1])) < (o.r || SEEN) && visible(s, o));

@@ -773,3 +773,15 @@ test('镇上自己的玩法给东西：料背在身上，小玩意进匣子，�
   assert.deepEqual([G.Town.have(s, 'cumin') - had, got.map((q) => q.it + q.n)], [2, ['cumin2', 'coins15']]);
   assert.deepEqual([log.length, log[0].p.x, log[0].p.y, log[0].p.got.length], [1, 40, 50, 2]);
 });
+
+test('那边来的客人多几成：景看全了多一点，那处自己写了 fame 的再加上它', () => {
+  const s = begin('test'), { out } = G.TOWNS.test, was = out.fame;
+  assert.deepEqual([O.fame(s, 'test'), O.fame(s, 'lake')], [0, 0], '没写的、没看全的都是 0');
+  out.fame = (q, m) => (q === s && m.said.go ? 0.05 : 0);
+  assert.equal(O.fame(s, 'test'), 0);
+  s.towns.test.said.go = 9;
+  assert.equal(O.fame(s, 'test'), 0.05);
+  for (const q of OUT.sights) s.towns.test.seen[q.id] = 9;
+  assert.ok(Math.abs(O.fame(s, 'test') - 0.08) < 1e-9, '两样加在一起');
+  out.fame = was;
+});

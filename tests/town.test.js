@@ -15,6 +15,7 @@ function begin(levels, seed) {
   s.tale.from = 1;
   s.stats.served = 200;
   s.coins = 5000;
+  for (const id of IDS) if (!G.Town.known(s, id)) s.towns[id].been = 1;      // 故事还没讲到的，当去过一回，放行
   G.Sim.init(s);
   s.clock = 12;
   G.Actor.place(G.player, 62, 21);
