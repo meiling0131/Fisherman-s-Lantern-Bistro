@@ -347,7 +347,7 @@
     }
     hands = s.daily.event.st === 'on' ? Math.max(0, hands - dt) : 0;
     const held = hands > 0 || G.Panels.isOpen() || G.Scenes.on() || G.Talk.on() || G.HomeUI.on() || U.titleShown() || G.Tale.night || (G.Home.inside && !s.tale.news) || G.Sim.next() || (slips.size && !G.Sim.staffed(s)) || G.Sim.dayOver || G.Town.at || G.Fight.cur || G.Glow.active() || G.Events.run
-      || p.serve || p.intent || p.queued || G.spears.length || G.Input.busy();
+      || p.serve || p.intent || p.queued || G.spears.length || G.Input.busy() || (G.Bath.guests.length && G.Bath.here(s));
     quiet = held ? 0 : quiet + dt;
     if (quiet < QUIET) return;
     if (G.Sim.resting) { if (G.Side.due(s)) G.Sim.wake('side', '外头好像有人来了'); return; }      // 歇着就不弹；有的段落关着门才讲，叫起来听

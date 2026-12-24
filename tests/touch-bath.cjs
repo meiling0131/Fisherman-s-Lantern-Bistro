@@ -153,6 +153,11 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     assert.equal((await guest(p, c)).cure, 1, '同一口里两位都对症，一包就够');
     await forward(p, () => G.dist(G.player.x, G.player.y, 4 * 16 + 8, 13 * 16 + 8) < 16, 8);
 
+    // 攒了锦囊：池边招呼着客人，先不弹出来挡着
+    assert.ok(await p.evaluate(() => { G.state.draws = 0; G.state.bonusDraws = 1; return G.Perks.pending(G.state) > 0; }));
+    await p.waitForTimeout(1500);
+    assert.equal(await p.evaluate(() => G.Panels.current()), null);
+
     // 蛋煮老了也能捞，就是不香
     await p.evaluate(() => { for (const g of G.Bath.guests) { g.warm = 0; g.hi = 48; g.lo = 47; } });      // 水先不对，免得等蛋的工夫泡透了走人
     await p.tap('.bt-egg');
@@ -167,6 +172,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await stand(p, 12, 19);
     await p.waitForFunction(() => document.querySelector('.bt').hidden);
     assert.equal(await p.isVisible('.btn.bag'), true);
+    await p.waitForFunction(() => G.Panels.current() === 'perk');                        // 手空了，锦囊才弹
   }
 
   async function crew({ p }) {
