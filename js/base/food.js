@@ -46,6 +46,8 @@
     // 改良菜用的，见 shop/flavor.js
     soy: { name: '酱油', kind: 'side' },
     vinegar: { name: '陈醋', kind: 'side' },
+    ginger: { name: '姜', kind: 'side' },
+    scallion: { name: '葱', kind: 'side' },
     pepper: { name: '胡椒', kind: 'side' },          // 只有海上的大商船才有
     // 节气的料：货郎只在那三天卖，见 shop/terms.js
     persimmon: { name: '柿子', kind: 'side', term: true },
@@ -226,7 +228,7 @@
   G.serves = (id) => G.RECIPES[id].serves || 1;
 
   // ---- 货郎 ----
-  G.SHOP = { veg: 5, rice: 6, spice: 8, osmanthus: 10, bamboo: 10, mugwort: 10, leaf: 10, flour: 7, sugar: 7, cumin: 18, chili: 15, butter: 21, berry: 15, soy: 8, vinegar: 8, pepper: 24,
+  G.SHOP = { veg: 5, rice: 6, spice: 8, osmanthus: 10, bamboo: 10, mugwort: 10, leaf: 10, flour: 7, sugar: 7, cumin: 18, chili: 15, butter: 21, berry: 15, soy: 8, vinegar: 8, ginger: 8, scallion: 7, pepper: 24,
     persimmon: 8, radish: 6, tofu: 7, mushroom: 9, lamb: 16, bean: 6, pear: 8, cress: 7, toon: 10, egg: 6, plum: 8, melon: 10, duck: 16, wine: 10, taro: 8, wood: 4, stone: 6 };      // 邻镇的料比当地贵一半；胡椒货郎没有，写个价是给大集估货用的
   /** 一份食材值几个金币：货郎卖什么价就是什么价；他不卖、自己种的，写在 worth 里。 */
   G.worth = (id) => G.SHOP[id] || G.ITEMS[id].worth || 0;

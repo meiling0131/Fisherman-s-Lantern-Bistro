@@ -175,7 +175,7 @@
   B.cart = (s, item) => (LIMITED[item] ? Math.min(CARTS.length - 1, Math.floor((s.shop[item] || 0) / B.shopLimit(s))) : 0);
   const ALWAYS = { veg: 1, rice: 1, spice: 1, wood: 1, stone: 1 };
   const TREAT = { flour: 1, sugar: 1 };                  // 只在做节日菜的那几天有
-  const SAUCE = { soy: 1, vinegar: 1, sugar: 1 };        // 去过邻镇以后，改良菜要用
+  const SAUCE = { soy: 1, sugar: 1, vinegar: 1, ginger: 1, scallion: 1 };        // 去过邻镇以后，改良菜要用
   /** 货郎今天摆出来的：最前头是节气菜的料，再是平日那几样，当季的时令料，节日菜要用的面粉和糖，改良菜用的调料，和邻镇搭上了线的料。 */
   B.shopList = (s) => {
     const treats = {};

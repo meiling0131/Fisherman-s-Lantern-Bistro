@@ -95,13 +95,14 @@ test('没去过邻镇：一切照旧，不来外地客人，货郎不多摆东�
   assert.equal(F.crowd(s), 1);
   G.setSeed(7); const a = G.random();
   G.setSeed(7); assert.equal(F.visitor(s), ''); assert.equal(G.random(), a);
-  for (const it of ['soy', 'vinegar', 'sugar']) assert.ok(!G.Building.shopList(s).includes(it), it);
+  for (const it of ['soy', 'vinegar', 'sugar', 'ginger', 'scallion']) assert.ok(!G.Building.shopList(s).includes(it), it);
   assert.equal(F.why(s, 'sand', 'grilled_fish', ['soy']), '先坐车去一趟月牙镇');
 });
 
-test('去过一回，货郎就备着酱油、醋和糖', () => {
+test('去过一回，货郎就备着五味的单料：酱油、糖、醋、姜、葱', () => {
   const s = begin();
-  for (const it of ['soy', 'vinegar', 'sugar']) assert.ok(G.Building.shopList(s).includes(it), it);
+  for (const it of ['soy', 'sugar', 'vinegar', 'ginger', 'scallion']) assert.ok(G.Building.shopList(s).includes(it), it);
+  assert.deepEqual(['ginger', 'scallion'].map((it) => [G.ITEMS[it].name, G.ITEMS[it].kind, G.SHOP[it] > 0]), [['姜', 'side', true], ['葱', 'side', true]]);
   assert.ok(!G.Building.shopList(s).includes('cumin'), '当地的料还得在当地买过才有');
 });
 
