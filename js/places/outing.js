@@ -210,6 +210,8 @@
     for (let r = Math.floor((y - long) / TILE); r <= Math.floor(y / TILE); r++) if ([-HULL, 0, HULL].some((d) => arch(Math.floor((x + d) / TILE), r))) return true;
     return false;
   };
+  /** 坐着船，它却在拱桥的桥面上：从桥洞底下够不着，得上岸走过去。 */
+  const overhead = (o) => !!O.ride && !!O.ride.boat && !!o.act && !o.goes && arch(o.x, o.y);
   /** 脚下的地抬高多少（像素）：人照自己站的那一点，地图上的东西照它占的那几格正中。坐着船的在水面上，不抬。 */
   O.rise = (a) => {
     const { rise } = G.map;
@@ -264,18 +266,25 @@
     return pond.map;
   };
   O.pace = () => (O.ride ? O.ride.speed : (G.player.intent && G.player.intent.pace) || 1);
-  /** 坐着船，要去的那样东西却在岸上：先撑到走得过去的那段岸边，下了船再做 then。用不着（没坐船、水上就够得着、岸上也过不去）返回 false。 */
+  /** 从这一格走开去，走得到的各要多久，一步算 each：Map 格子 → 多久，近的在前。 */
+  function spread(map, x0, y0, each) {
+    const { w } = map, far = new Map([[y0 * w + x0, 0]]);
+    for (const [i, n] of far) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = (i % w) + a, y = ((i / w) | 0) + b, j = y * w + x; if (!far.has(j) && G.Map.walkable(map, x, y)) far.set(j, n + each); }
+    return far;
+  }
+  /** 坐着船，要去的那样东西却在岸上：先撑到撑加走最省的那段岸边，下了船再做 then。用不着（没坐船、水上就够得着、岸上也过不去）返回 false。 */
   O.moor = (o, then) => {
     if (!O.ride || !O.ride.boat) return false;
-    const map = G.map, sea = O.ground(), p = G.player, me = G.Actor.tileOf(p), by = o.act !== 'dig' && G.Map.standTile(sea, o, p.x, p.y);      // 挖东西得站在地上
+    const map = G.map, sea = O.ground(), p = G.player, me = G.Actor.tileOf(p), by = o.act !== 'dig' && !overhead(o) && G.Map.standTile(sea, o, p.x, p.y);      // 挖东西得站在地上
     const to = !(by && G.Path.find(sea, me.x, me.y, by.x, by.y)) && G.Map.standTile(map, o, p.x, p.y);                          // 它边上也有水，可船不一定撑得进去：藕田就是单独一块
     if (!to) return false;
-    const far = (q) => Math.hypot(q.x - to.x, q.y - to.y), banks = [];
-    sea.blocked.forEach((v, i) => {
-      const x = i % map.w, y = (i / map.w) | 0, land = !v && around(x, y).find((q) => Math.abs(q.x - x) + Math.abs(q.y - y) === 1);
-      if (land) banks.push({ x, y, land });
-    });
-    const at = banks.sort((a, b) => far(a) - far(b)).find((b) => G.Path.find(map, b.land.x, b.land.y, to.x, to.y) && G.Path.find(sea, me.x, me.y, b.x, b.y));
+    const row = spread(sea, me.x, me.y, 1 / O.ride.speed), walk = spread(map, to.x, to.y, 1);
+    let at = null, least = Infinity;
+    for (const [i, n] of row) {
+      if (n >= least) break;                                                                     // 光撑船就比那一段费时了
+      const x = i % map.w, y = (i / map.w) | 0;
+      for (const q of around(x, y)) { const m = Math.abs(q.x - x) + Math.abs(q.y - y) === 1 ? walk.get(q.y * map.w + q.x) : undefined; if (n + m < least) { least = n + m; at = { x, y }; } }
+    }
     return !!at && G.Sim.walk(center(at.x), center(at.y), () => { if (alight()) then(); }) === 'move';
   };
 
@@ -494,6 +503,7 @@
   /** 跟前这样东西怎么说，见 G.Town.handy；不认得是 null。 */
   O.handy = (o) => {
     const s = G.state, own = def().acts[o.act];
+    if (overhead(o)) return null;
     if (seat(s, o)) return { label: SIT };
     if (own) return own.handy(s, o);
     switch (o.act) {

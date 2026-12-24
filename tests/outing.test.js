@@ -600,6 +600,20 @@ test('船从桥底下撑过去：底下靠不了岸，也上不了桥；桥拱�
   assert.equal(G.Sim.near().label, '上岸', '出了桥洞，挨着岸就上得去');
 });
 
+test('桥面上的东西，坐着船从桥洞底下够不着：动作键不提，点了它就先靠岸，再走上桥去', () => {
+  begin('arch');
+  press(things('mount')[0]);
+  G.Actor.place(G.player, 22, 11); G.Sim.update(1 / 60);
+  const n = G.Sim.near(), lamp = things('lamp')[0];
+  assert.ok(!n || n.label !== '看灯', '在桥洞底下');
+  YARD.lamp = 0;
+  G.Sim.visit(lamp);
+  assert.equal(YARD.lamp, 0, '人还在船上');
+  run(12);
+  assert.deepEqual([YARD.lamp, O.ride], [1, null]);
+  assert.ok(O.rise(G.player) > 10, '人在桥上');
+});
+
 test('横着走的船，船头刚伸到桥底下就算在底下了；竖着走的长船，尾巴还没出来也算', () => {
   begin('arch');
   assert.equal(O.below(19.5 * T, 11 * T + 8), true, '半条船在里头');

@@ -451,6 +451,52 @@ test('他回来了：第四段等他一块儿来的那一趟；五点以后出�
   assert.equal(G.Side.due(s, 'lamps'), 'maple4');
 });
 
+/** 故事讲到第 seen 段，下一段只差天黑；镇上别的事都忙完了。 */
+function early(seen, clock, home = 0) {
+  const s = settled(wide({ seen, clock }));
+  for (const id of STEPS.slice(seen)) delete s.side.seen[id];
+  for (const q of MAPLE.out.sights) me(s).seen[q.id] = 2;
+  s.tale.home = home;
+  G.map.objects = G.map.objects.filter((o) => !['dig', 'wild', 'sweep', 'duck'].includes(o.act));
+  return s;
+}
+
+test('天还亮着就到了：别的都忙完，大按钮领她去寺钟、去桥心坐下等，敲钟等到六点，数渔火等到七点；他在家却没跟来，就回村', () => {
+  for (const [seen, act, at] of [[2, 'bell', 18], [3, 'lamps', 19]]) {
+    const s = early(seen, 14.5), o = things(act)[0], g = G.Sim.guide();
+    assert.deepEqual([g.label, g.obj], ['坐下等天黑', o]);
+    press(o);
+    assert.ok(G.Side.past(s, STEPS[seen]) && s.clock >= at && s.clock < at + 0.2, `${act} 等到 ${s.clock}`);
+  }
+  early(3, 14.5, 1);
+  assert.equal(G.Sim.guide().label, '回村');
+});
+
+test('坐着船钻桥洞，动作键不提桥心的事：白天不劝她坐下等（一按就是大半天），夜里不数渔火。大按钮照样领她靠岸，上桥去等', () => {
+  const s = early(3, 14.5), key = () => { const q = G.Sim.near(); return q ? q.label : ''; };
+  put(21, 13);
+  assert.equal(key(), '坐下等天黑', '站在桥上');
+  put(19, 19); O.use(things('mount')[0]); put(21, 13);
+  assert.ok(O.ride && O.below(G.player.x, G.player.y), '船在桥洞底下');
+  const day = key(); s.clock = 19.5;
+  assert.ok(![day, key()].some((k) => /等天黑|渔火/.test(k)), `${day} ${key()}`);
+  s.clock = 14.5;
+  G.Sim.navigate(G.Sim.guide());
+  until(() => G.Side.past(s, 'maple4'), 40);
+  assert.equal(!!O.ride, false);
+});
+
+test('坐着船去岸上办事：靠岸挑撑加走最省的那一段，不绕到房子后头', () => {
+  for (const [from, act, sec] of [[[20, 20], 'lamps', 4], [[40, 23], 'umb', 5], [[21, 7], 'umb', 4], [[58, 30], 'bell', 9]]) {
+    const s = wide({ seen: 4, clock: 13 }), o = things(act)[0], log = record('town:hello');
+    put(19, 19); O.use(things('mount')[0]); put(...from);
+    G.Sim.visit(o);
+    const t = until(() => log.length > 0 && !O.ride && !G.player.moving, 30);
+    assert.ok(t < sec, `从 (${from}) 去 ${act}，走了 ${t.toFixed(1)} 秒`);
+    assert.ok(s);
+  }
+});
+
 test('戏都短：一段不过十四句，一句不过三十四个字，选的那几句不过八个字；每一种光景谁说的都有名有姓', () => {
   const NAMES = ['', '阿渔', '阿舟', '摇船的大嫂', '小橹', '卖伞的老伯', '小沙弥无数', '耳背的老和尚', '赶路的书生'];
   for (const id of STEPS) for (const home of [0, 1]) for (const met of [0, 1]) for (const day of [8, 13, 26, 34]) {

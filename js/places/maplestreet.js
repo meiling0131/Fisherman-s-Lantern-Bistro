@@ -120,7 +120,7 @@
       call: (s) => (G.Side.due(s, 'bell') ? '去寺里敲钟' : me(s).open.temple && s.clock >= DARK && past(s, 3) && !did(s, 'bell', 0) ? '敲今晚这一下钟' : ''),
     },
     lamps: {
-      handy: (s) => (G.Outing.ride || s.clock < NIGHT || M.today(s) ? null : { label: '数渔火', late: 1 }), use: lamps, mark: () => '',
+      handy: (s) => (s.clock < NIGHT || M.today(s) ? null : { label: '数渔火', late: 1 }), use: lamps, mark: () => '',
       call: (s) => (G.Side.due(s, 'lamps') || (past(s, 4) && s.clock >= NIGHT && !M.today(s)) ? '去桥心数渔火' : ''),
     },
     sweep: { handy: (s, o) => (did(s, 'sweep', o.id) ? null : { label: '扫叶子' }), use: sweep, call: (s, o) => (did(s, 'sweep', o.id) ? '' : `帮小沙弥扫院子 ${swept(s)}/3`), mark: () => '' },
