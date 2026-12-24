@@ -800,15 +800,14 @@
     },
   };
 
-  // 镇子天上那一道淡的
-  const town = A.of(ID).night;
+  const { night, smoke, ground } = A.of(ID);      // 镇子本身的
   A.add(ID, {
     under, over, heaven: 544, air: (p) => (inside(p) || (p.y < 210 && p.x > 600) ? '' : '飘雪'),      // 洞里、云上头，落不着雪
-    night: (wg, cam, time, k) => { town(wg, cam, time, k); aurora(wg, cam, time, k); },
-    smoke: A.of(ID).smoke.concat([[1094, 128, 26]]),
+    night: (...q) => { night(...q); aurora(...q); },
+    smoke: smoke.concat([[1094, 128, 26]]),
     sounds: { bark: (_, { tone, noise }) => { for (const d of [0, 0.2]) { tone('sawtooth', 460, 210, 0.09, 0.06, d); noise(0.07, 0.16, 900, 1.2, d); } } },
     land: (b, W, H, map) => { vista(b); mountain(b); woods(b); grotto(b); shades(b, map); },
-    ground: Object.assign({}, A.of(ID).ground, { parts: [
+    ground: Object.assign({}, ground, { parts: [
       { at: [0, 21, 33, 22], grass: ['#bfe2f5', '#a6d2ed', '#8cc0e4', '#6a9fd0'], tuft: '#78aede', flowers: ['#ffffff', '#dcf4fc', '#ffffff', '#c4e8f8'], ice: ['#f8feff', '#cdf0fa', '#a2dcf0', '#74bcde'] },
     ] }),
     wild, cards,

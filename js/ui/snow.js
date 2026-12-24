@@ -7,6 +7,13 @@
   const now = () => performance.now() / 1000, play = (name, vol) => G.Audio.play(name, vol);
   const spot = (cv, e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
   let cv = null;
+  /** 手指在画上按下、划着走：每动一下叫 move(这会儿在哪儿, 上一下在哪儿)。 */
+  function drag(body, move) {
+    let last = null;
+    body.addEventListener('pointerdown', (e) => { if (e.target !== cv) return; cv.setPointerCapture(e.pointerId); last = spot(cv, e); move(last, last); });
+    body.addEventListener('pointermove', (e) => { if (!last) return; const at = spot(cv, e); move(at, last); last = at; });
+    for (const evt of ['pointerup', 'pointercancel']) body.addEventListener(evt, () => { last = null; });
+  }
 
   // ---------- 描鱼 ----------
   // 手指顺着浅痕往前划，走多远亮多远；离远了、停下了都不要紧，接着划就是。嫌费事就点「慢慢描」，自己走完
@@ -31,16 +38,12 @@
     onOpen: (body) => {
       const s = G.state;
       run = F.whole(s) || F.today(s) ? null : { i: F.done(s), p: 0, to: 0, at: now(), bits: [] };
-      let down = false;
-      const pull = (e) => {
+      drag(body, ([x, y]) => {
         if (!run || run.done) return;
-        const [x, y] = spot(cv, e), pts = A.track(run.i);
+        const pts = A.track(run.i);
         let least = REACH * REACH;
         for (let i = Math.floor(run.p); i < Math.min(pts.length, run.p + AHEAD); i++) { const d = (pts[i][0] - x) ** 2 + (pts[i][1] - y) ** 2; if (d < least) { least = d; run.to = Math.max(run.to, i); } }
-      };
-      body.addEventListener('pointerdown', (e) => { if (e.target !== cv) return; down = true; cv.setPointerCapture(e.pointerId); pull(e); });
-      body.addEventListener('pointermove', (e) => { if (down) pull(e); });
-      for (const evt of ['pointerup', 'pointercancel']) body.addEventListener(evt, () => { down = false; });
+      });
     },
     /** 描齐了，一关上面板，背后就有人进来了。 */
     onClose: () => { cv = run = null; if (F.whole(G.state)) setTimeout(() => F.finish(G.state), 80); },
@@ -106,15 +109,11 @@
     onOpen: (body) => {
       const s = G.state, when = WHEN(s.clock);
       view = { x: 250, y: 56, when, pic: A.yard(s, when), line: '' };
-      let from = null;
-      body.addEventListener('pointerdown', (e) => { if (e.target === cv) { from = spot(cv, e); cv.setPointerCapture(e.pointerId); } });
-      body.addEventListener('pointermove', (e) => {
-        if (!from || !view) return;
-        const [x, y] = spot(cv, e), { w, h } = A.YARD, m = A.VIEW.r - 12;
-        view.x = G.clamp(view.x + from[0] - x, m, w - m); view.y = G.clamp(view.y + from[1] - y, m, h - m);
-        from = [x, y];
+      drag(body, ([x, y], [ax, ay]) => {
+        if (!view) return;
+        const { w, h } = A.YARD, m = A.VIEW.r - 12;
+        view.x = G.clamp(view.x + ax - x, m, w - m); view.y = G.clamp(view.y + ay - y, m, h - m);
       });
-      for (const evt of ['pointerup', 'pointercancel']) body.addEventListener(evt, () => { from = null; });
     },
     onClose: () => { cv = view = null; },
     tick: () => {
