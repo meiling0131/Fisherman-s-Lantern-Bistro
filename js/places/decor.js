@@ -1,5 +1,6 @@
 // 小屋的家具：有几件、摆在哪儿、屋里有多温馨。不依赖 DOM。
-// state.home = { own: { 家具 -> 手里几件（摆出去的也算）}, put: [{ id, x, y, r 朝左, off 熄了 }], fix: { 原来的摆设 -> [x, y] 挪到哪儿 | 0 收起来了 }, wall 墙纸, floor 地板, top 温馨度到过第几档 }
+// state.home = { own: { 家具 -> 手里几件（摆出去的也算）}, put: [{ id, x, y, r 朝哪边, off 熄了 }], fix: { 原来的摆设 -> [x, y, r] 挪到哪儿 | 0 收起来了 }, wall 墙纸, floor 地板, top 温馨度到过第几档 }
+// r：0 正（朝着人）、1 朝左、2 背过去、3 朝右；4 是正面左右对翻。正着的不记。
 // state.daily.decor = { bought 今天买的 -> 几件（当天能退）, call 今早来串门的, gave 他放下的是什么, lot 今早给过签没有 }
 (function (G) {
   'use strict';
@@ -8,7 +9,8 @@
 
   // ---------- 家具表 ----------
   // on：floor 落地 | rug 铺在地上，能踩 | wall 挂墙 | paper 墙纸 | board 地板。w、h 占几格，tall 比占的格子高出多少像素。
-  // price 0 是只送不卖。cosy 温馨度。turn 能转向。lamp 灯照多远（像素），点着才亮。
+  // price 0 是只送不卖。cosy 温馨度。lamp 灯照多远（像素），点着才亮。
+  // turn 转得出几个样子：4 正、左、背、右；2 横着、竖着（两头一个样）；5 比四个多一个左右对翻的正面。不写就转不了：圆的、四面一样的。aside 正着放的时候是从侧边画的，头朝右。
   // use 碰一下怎样：sit 坐（how：rock 摇、swing 荡、lie 靠）| flip 点着、熄掉 | move 动一阵 | tune 出声 | open 开面板 | rest 躺下歇着 | look 看看
   // say 轮着说的话，可以是函数 (s, o) => 一句话。
   const F = (G.FURNITURE = {});
@@ -26,26 +28,26 @@
   floor('home', 'stool', '竹凳', 1, 1, 2, 60, 1, '矮矮一只，坐上去吱一声', { use: 'sit', label: '坐坐', say: ['坐下才觉出，今天走了多少路', '竹凳吱了一声，没散架'] });
   floor('home', 'ricejar', '米缸', 1, 1, 8, 90, 1, '掀开盖子先闻到米香', { use: 'move', label: '看看米', say: [(s) => (have(s, 'rice') ? `缸里还有 ${have(s, 'rice')} 份米` : '米缸见底了，该找货郎了')] });
   floor('home', 'vat', '酱缸', 1, 1, 8, 100, 1, '戴着竹斗笠，慢慢晒', { use: 'move', label: '搅搅酱', say: ['搅了三圈，酱香冒上来了', '再晒两天就成了。昨天也是这么说的'] });
-  floor('home', 'teatable', '矮几', 2, 1, 4, 120, 2, '一壶茶，两只杯子', { use: 'move', label: '倒杯茶', say: [(s) => (s.tale.home ? '两只杯子都倒满了' : '给对面那只杯子也倒了一点'), '茶还烫，先捧着暖手'] });
-  floor('home', 'bench', '长条凳', 2, 1, 2, 160, 2, '坐得下两个人，得一起起身', { use: 'sit', label: '坐坐', say: ['坐在这一头，另一头翘了翘', '长凳上还空着一半位子'] });
-  floor('home', 'mill', '石磨', 2, 1, 8, 300, 3, '推起来轰隆隆的', { use: 'move', label: '推磨', say: ['推了一圈，胳膊比磨盘先停', '磨出小半碗豆面'] });
-  floor('home', 'vanity', '妆台', 2, 1, 22, 650, 4, '镜子前头挑一样戴上', { use: 'open', label: '照镜子', open: { panel: 'wear', tab: 'hat' } });
-  floor('home', 'stovelet', '小灶台', 2, 1, 16, 700, 4, '自己屋里也能炖口热的', { use: 'flip', label: '生火', lamp: 46, say: ['咕嘟咕嘟，炖上了', '火压下去了，锅还热着'] });
-  floor('home', 'bookcase', '书架', 2, 1, 30, 800, 4, '看过的故事都收在这儿', { use: 'open', label: '翻旧事', open: { panel: 'stories' } });
-  floor('home', 'screen', '屏风', 3, 1, 24, 1000, 5, '四扇，画着一江春水', { use: 'look', label: '看看', say: ['屏风后头藏得下一个人，也藏得下没叠的衣裳', '画上的船，今天好像往前走了一点'] });
-  floor('home', 'daybed', '竹躺椅', 2, 1, 8, 1500, 5, '躺下歇到开门，谁也不催', { use: 'rest', label: '躺一躺', turn: true, say: ['竹子凉丝丝的，差点睡着', '翻个身，竹椅也跟着翻了个身'] });
-  floor('home', 'couch', '贵妃榻', 3, 1, 12, 4200, 8, '软垫绣着缠枝花', { use: 'sit', how: 'lie', label: '靠一靠', turn: true, say: ['靠上去就不想起来了', '贵妃有没有这么累，不知道'] });
-  floor('home', 'curio', '博古架', 2, 1, 32, 5200, 9, '高高低低，全是小玩意儿', { use: 'look', label: '看看', say: ['挪了挪那只小瓶，还是原来那样好看', '有一格空着，留给下回看中的'] });
+  floor('home', 'teatable', '矮几', 2, 1, 4, 120, 2, '一壶茶，两只杯子', { turn: 4, use: 'move', label: '倒杯茶', say: [(s) => (s.tale.home ? '两只杯子都倒满了' : '给对面那只杯子也倒了一点'), '茶还烫，先捧着暖手'] });
+  floor('home', 'bench', '长条凳', 2, 1, 2, 160, 2, '坐得下两个人，得一起起身', { turn: 2, use: 'sit', label: '坐坐', say: ['坐在这一头，另一头翘了翘', '长凳上还空着一半位子'] });
+  floor('home', 'mill', '石磨', 2, 1, 8, 300, 3, '推起来轰隆隆的', { turn: 4, use: 'move', label: '推磨', say: ['推了一圈，胳膊比磨盘先停', '磨出小半碗豆面'] });
+  floor('home', 'vanity', '妆台', 2, 1, 22, 650, 4, '镜子前头挑一样戴上', { turn: 4, use: 'open', label: '照镜子', open: { panel: 'wear', tab: 'hat' } });
+  floor('home', 'stovelet', '小灶台', 2, 1, 16, 700, 4, '自己屋里也能炖口热的', { turn: 4, use: 'flip', label: '生火', lamp: 46, say: ['咕嘟咕嘟，炖上了', '火压下去了，锅还热着'] });
+  floor('home', 'bookcase', '书架', 2, 1, 30, 800, 4, '看过的故事都收在这儿', { turn: 4, use: 'open', label: '翻旧事', open: { panel: 'stories' } });
+  floor('home', 'screen', '屏风', 3, 1, 24, 1000, 5, '四扇，画着一江春水', { turn: 4, use: 'look', label: '看看', say: ['屏风后头藏得下一个人，也藏得下没叠的衣裳', '画上的船，今天好像往前走了一点'] });
+  floor('home', 'daybed', '竹躺椅', 2, 1, 8, 1500, 5, '躺下歇到开门，谁也不催', { turn: 4, aside: 1, use: 'rest', label: '躺一躺', say: ['竹子凉丝丝的，差点睡着', '翻个身，竹椅也跟着翻了个身'] });
+  floor('home', 'couch', '贵妃榻', 3, 1, 12, 4200, 8, '软垫绣着缠枝花', { turn: 5, use: 'sit', how: 'lie', label: '靠一靠', say: ['靠上去就不想起来了', '贵妃有没有这么累，不知道'] });
+  floor('home', 'curio', '博古架', 2, 1, 32, 5200, 9, '高高低低，全是小玩意儿', { turn: 4, use: 'look', label: '看看', say: ['挪了挪那只小瓶，还是原来那样好看', '有一格空着，留给下回看中的'] });
   // 好玩的
-  floor('play', 'rocker', '摇椅', 1, 1, 14, 600, 3, '晃一晃，一天就过去了', { use: 'sit', how: 'rock', label: '摇一摇', turn: true, say: ['摇一下，听见河水响一下', '再摇三下就起来。真的'] });
-  floor('play', 'swing', '秋千', 2, 1, 34, 3600, 7, '屋里荡秋千，脚别踢着灯', { use: 'sit', how: 'swing', label: '荡一荡', say: ['荡到最高，看见了柜子顶上的灰', '脚尖差一点就够着房梁'] });
-  floor('play', 'guqin', '琴桌', 2, 1, 6, 2200, 6, '一张老琴，七根弦', { use: 'tune', label: '弹一段', say: ['弹错一个音，好在没人听见', '弦还颤着，隔壁叫了声好'] });
+  floor('play', 'rocker', '摇椅', 1, 1, 14, 600, 3, '晃一晃，一天就过去了', { turn: 4, use: 'sit', how: 'rock', label: '摇一摇', say: ['摇一下，听见河水响一下', '再摇三下就起来。真的'] });
+  floor('play', 'swing', '秋千', 2, 1, 34, 3600, 7, '屋里荡秋千，脚别踢着灯', { turn: 4, use: 'sit', how: 'swing', label: '荡一荡', say: ['荡到最高，看见了柜子顶上的灰', '脚尖差一点就够着房梁'] });
+  floor('play', 'guqin', '琴桌', 2, 1, 6, 2200, 6, '一张老琴，七根弦', { turn: 4, use: 'tune', label: '弹一段', say: ['弹错一个音，好在没人听见', '弦还颤着，隔壁叫了声好'] });
   floor('play', 'chess', '棋桌', 1, 1, 6, 1800, 5, '黑子先走，自己跟自己下', { use: 'move', label: '下一子', say: ['黑子落在角上', '白子不肯让', '黑子围了半边', '白子钻了出去', '数了数，和棋。跟自己下总是和棋'] });
-  floor('play', 'loom', '织机', 2, 1, 24, 2600, 6, '咔嗒咔嗒，布就长了', { use: 'move', label: '织几梭', say: ['咔嗒咔嗒，布长了一寸', '线断了一根，接上，看不出来', '又长了一寸，该换蓝线了'] });
-  floor('play', 'cattree', '猫爬架', 1, 1, 30, 900, 4, '三层，最高那层归猫', { use: 'look', label: '看看', say: [(s) => (s.cat.home ? '最高那层一圈猫毛，它常来' : '先占个位子，猫总会来的')] });
+  floor('play', 'loom', '织机', 2, 1, 24, 2600, 6, '咔嗒咔嗒，布就长了', { turn: 4, use: 'move', label: '织几梭', say: ['咔嗒咔嗒，布长了一寸', '线断了一根，接上，看不出来', '又长了一寸，该换蓝线了'] });
+  floor('play', 'cattree', '猫爬架', 1, 1, 30, 900, 4, '三层，最高那层归猫', { turn: 4, use: 'look', label: '看看', say: [(s) => (s.cat.home ? '最高那层一圈猫毛，它常来' : '先占个位子，猫总会来的')] });
   floor('play', 'cage', '鸟笼', 1, 1, 26, 420, 2, '里头一只黄雀，爱学人说话', { use: 'tune', label: '逗逗鸟', say: ['它叫了两声，像在说客官里面请', '吹声口哨，它歪着头想了想'] });
-  floor('play', 'tank', '鱼缸', 2, 1, 14, 1200, 5, '大集上捞的金鱼住这儿', { use: 'move', label: '喂喂鱼', say: [(s) => (Object.keys(s.bazaar.fish).length ? '撒一把食，全挤过来了' : '缸里是两条小河鱼。大集上能捞金鱼'), '有一条只看，不吃'] });
-  floor('play', 'globe', '浑天仪', 2, 1, 20, 7500, 10, '拨一下，满天星跟着转', { use: 'move', label: '拨一拨', say: [(s) => { const n = nextFest(s); return n ? `拨到了：再过 ${n.left} 天是${n.name}` : '铜环转了一圈，停在今天'; }] });
+  floor('play', 'tank', '鱼缸', 2, 1, 14, 1200, 5, '大集上捞的金鱼住这儿', { turn: 2, use: 'move', label: '喂喂鱼', say: [(s) => (Object.keys(s.bazaar.fish).length ? '撒一把食，全挤过来了' : '缸里是两条小河鱼。大集上能捞金鱼'), '有一条只看，不吃'] });
+  floor('play', 'globe', '浑天仪', 2, 1, 20, 7500, 10, '拨一下，满天星跟着转', { turn: 2, use: 'move', label: '拨一拨', say: [(s) => { const n = nextFest(s); return n ? `拨到了：再过 ${n.left} 天是${n.name}` : '铜环转了一圈，停在今天'; }] });
   // 灯火花草
   floor('glow', 'orchid', '兰花', 1, 1, 12, 150, 2, '不声不响开了三朵', { use: 'look', label: '浇点水', say: ['浇了一点水，不敢多', '凑近了才闻得到'] });
   floor('glow', 'brazier', '火盆', 1, 1, 4, 240, 2, '红红一盆炭，围着就暖', { use: 'flip', label: '拨拨炭', lamp: 54, say: ['炭红起来了，埋个红薯正好', '拿灰盖上，明天接着用'] });
@@ -55,11 +57,11 @@
   floor('glow', 'lantern', '宫灯', 1, 1, 24, 1600, 5, '六面都画着花，暖黄的光', { use: 'flip', label: '点灯', lamp: 64, say: ['灯一亮，墙上开了六朵花', '熄了灯，先不睡'] });
   floor('glow', 'vase', '大瓷瓶', 1, 1, 26, 2800, 6, '插什么花，跟着季节换', { use: 'look', label: '看看花', say: [(s) => `插的是${D.flower(s)}，开得正好`, '青花瓶，半人高，走过去都轻着脚'] });
   floor('glow', 'runlamp', '走马灯', 1, 1, 26, 3000, 7, '点着了，马自己会跑', { use: 'flip', label: '点灯', lamp: 70, say: ['马跑起来了，一圈又一圈', '灯熄了，马停在半路'] });
-  floor('glow', 'pond', '假山鱼池', 2, 2, 16, 9000, 12, '水从石头缝里流下来', { use: 'move', label: '喂喂鱼', say: ['鲤鱼一翻身，溅了一袖子水', '水声不大，正好打瞌睡'] });
+  floor('glow', 'pond', '假山鱼池', 2, 2, 16, 9000, 12, '水从石头缝里流下来', { turn: 4, use: 'move', label: '喂喂鱼', say: ['鲤鱼一翻身，溅了一袖子水', '水声不大，正好打瞌睡'] });
   // 铺的
-  add('rug', 'rug', 'mat', '草席', 2, 2, 0, 80, 1, '自家稻草编的，还有点扎');
-  add('rug', 'rug', 'bluerug', '蓝印花毯', 3, 2, 0, 900, 4, '蓝底白花，踩上去软');
-  add('rug', 'rug', 'peonyrug', '牡丹大毯', 4, 3, 0, 4800, 9, '一大朵牡丹，铺开半间屋');
+  add('rug', 'rug', 'mat', '草席', 2, 2, 0, 80, 1, '自家稻草编的，还有点扎', { turn: 2 });
+  add('rug', 'rug', 'bluerug', '蓝印花毯', 3, 2, 0, 900, 4, '蓝底白花，踩上去软', { turn: 2 });
+  add('rug', 'rug', 'peonyrug', '牡丹大毯', 4, 3, 0, 4800, 9, '一大朵牡丹，铺开半间屋', { turn: 2 });
   // 墙上
   /** 除夕那天自己写的是哪一副，见 story/daylore.js；没写成是空串。 */
   const verse = (s) => { const q = G.DayLore.COUPLETS[s.days.pick.couplet]; return q ? `${q.up}，${q.down.join('')}` : ''; };
@@ -84,17 +86,17 @@
   board('f_tile', '花砖', 3200, 6, '四块拼一朵花');
   board('f_lacquer', '红漆木', 6000, 8, '亮得照得见灯');
   // 只送不卖
-  floor('home', 'term_screen', '节气屏风', 3, 1, 24, 0, 10, '二十四格，一格一个节气', { use: 'look', label: '看看', say: [(s) => (G.Year.term(s) ? `画到${G.Year.term(s)}这一格，正是今天` : '二十四格，一格是半个月'), '一年的日子，折起来就这么宽'] });
+  floor('home', 'term_screen', '节气屏风', 3, 1, 24, 0, 10, '二十四格，一格一个节气', { turn: 4, use: 'look', label: '看看', say: [(s) => (G.Year.term(s) ? `画到${G.Year.term(s)}这一格，正是今天` : '二十四格，一格是半个月'), '一年的日子，折起来就这么宽'] });
   floor('glow', 'firefly_jar', '萤火瓶', 1, 1, 8, 0, 6, '一闪一闪，夏天在里头', { use: 'move', label: '看看', lamp: 40, say: ['晃一晃，亮了一下，又亮了一下', '瓶口没封，它们自己不走'] });
-  floor('play', 'snowman', '小雪人', 1, 1, 10, 0, 5, '进了屋也不化，问它也不说', { use: 'look', label: '碰碰它', say: ['胡萝卜鼻子凉凉的', '它好像比昨天胖了一点'] });
-  floor('play', 'ship_model', '小灯号船模', 1, 1, 14, 0, 8, '船头那盏灯真的会亮', { use: 'flip', label: '点船灯', lamp: 34, say: ['船头亮了一豆大的光', '靠岸了，熄灯'] });
+  floor('play', 'snowman', '小雪人', 1, 1, 10, 0, 5, '进了屋也不化，问它也不说', { turn: 4, use: 'look', label: '碰碰它', say: ['胡萝卜鼻子凉凉的', '它好像比昨天胖了一点'] });
+  floor('play', 'ship_model', '小灯号船模', 1, 1, 14, 0, 8, '船头那盏灯真的会亮', { turn: 4, aside: 1, use: 'flip', label: '点船灯', lamp: 34, say: ['船头亮了一豆大的光', '靠岸了，熄灯'] });
   floor('home', 'wine_jar', '一坛酒', 1, 1, 8, 0, 5, '泥封还没开，等人齐', { use: 'look', label: '闻闻', say: ['隔着泥封也闻得到一点', '红纸上写着日子，还早'] });
-  floor('home', 'radish_pillow', '萝卜抱枕', 1, 1, 10, 0, 5, '抱着睡，梦里在拔它', { use: 'sit', how: 'lie', label: '抱一抱', say: ['软的。那天可没这么好说话', '叶子戳着下巴，有点痒'] });
+  floor('home', 'radish_pillow', '萝卜抱枕', 1, 1, 10, 0, 5, '抱着睡，梦里在拔它', { turn: 4, use: 'sit', how: 'lie', label: '抱一抱', say: ['软的。那天可没这么好说话', '叶子戳着下巴，有点痒'] });
   floor('home', 'napa_cushion', '白菜坐垫', 1, 1, 4, 0, 4, '一层一层，坐下去全是叶子', { use: 'sit', label: '坐坐', say: ['坐下去，叶子慢慢合上来', '不能吃，猫试过了'] });
   floor('play', 'melon_stool', '西瓜凳', 1, 1, 6, 0, 5, '切开半个，红瓤朝上', { use: 'sit', label: '坐坐', say: ['坐着凉快，夏天坐到秋天', '数了数籽，每回数都不一样'] });
   floor('home', 'taro_stool', '芋头墩子', 1, 1, 6, 0, 4, '圆墩墩一个，坐不倒', { use: 'sit', label: '坐坐', say: ['晃了三晃，没倒', '毛茸茸的，扎裤子'] });
-  floor('glow', 'pumpkin_lamp', '南瓜灯', 1, 1, 12, 0, 7, '掏空了点上灯，一屋子黄', { use: 'flip', label: '点灯', lamp: 58, say: ['灯一亮，它就笑了', '灯灭了，它还在笑'] });
-  floor('play', 'wood_horse', '小木马', 1, 1, 14, 0, 8, '三条腿，瘸的那条垫了块木片', { use: 'sit', how: 'rock', label: '摇一摇', turn: true, say: [(s) => (s.tale.home ? '阿舟说：它原来跑得可快了' : '太小了，坐不下。摸了摸它的耳朵'), '垫着的那块木片，磨得很光'] });
+  floor('glow', 'pumpkin_lamp', '南瓜灯', 1, 1, 12, 0, 7, '掏空了点上灯，一屋子黄', { turn: 4, use: 'flip', label: '点灯', lamp: 58, say: ['灯一亮，它就笑了', '灯灭了，它还在笑'] });
+  floor('play', 'wood_horse', '小木马', 1, 1, 14, 0, 8, '三条腿，瘸的那条垫了块木片', { turn: 4, aside: 1, use: 'sit', how: 'rock', label: '摇一摇', say: [(s) => (s.tale.home ? '阿舟说：它原来跑得可快了' : '太小了，坐不下。摸了摸它的耳朵'), '垫着的那块木片，磨得很光'] });
   wall('kid_drawing', '豆包的画', 1, 1, 22, 0, 6, '有姐姐，有鱼，猫最大', { use: 'look', label: '看看', say: ['画上写着：姐姐，鱼，猫。猫最大', '太阳画了两个，说是一个不够暖'] });
   wall('couplet', '春联', 2, 1, 26, 0, 6, '墨是自己磨的', { use: 'look', label: '看看', say: [(s) => verse(s) || '墨早干了，看着还像刚写的', '福字贴倒了，是故意的'] });
   wall('village_photo', '全村合影', 2, 1, 22, 0, 12, '一个不少，都在上头', { use: 'look', label: '看看', say: ['全村都在，有一个在眨眼', '第二排那个，踮着脚'] });
@@ -183,6 +185,23 @@
     return true;
   };
 
+  // ---------- 朝哪边 ----------
+
+  /** 转得出几个样子，1 是转不了。 */
+  D.turns = (id) => (def(id) && def(id).turn) || 1;
+  /** 认得的朝向才算数，写坏了的、转不出来的都是正着放。4 谁都认：从前只会左右对翻，那时候翻过的。 */
+  const facing = (id, r) => (Number.isInteger(r) && r > 0 && (r < D.turns(id) || (r === 4 && D.turns(id) === 4)) ? r : 0);
+  /** 朝着 r 占几格宽、几格高：侧着的宽高对换。凡是要知道占多大的，都从这儿拿。 */
+  const dims = (D.dims = (id, r) => { const f = def(id); return r % 2 ? [f.h, f.w] : [f.w, f.h]; });
+  /** 摆着的这件现在朝哪边。i 是 put 里第几个，或者原来的摆设叫什么。 */
+  const turned = (D.turned = (s, i) => (G.FIXTURES[i] ? (s.home.fix[i] || [])[2] : (s.home.put[i] || {}).r) || 0);
+  /** 它的正面冲着哪边，人坐上去脸就朝哪边。o 是屋里的一件。 */
+  D.face = (o) => (def(o.id || o.kind).aside ? ['right', 'down', 'left', 'up'] : ['down', 'left', 'up', 'right', 'down'])[o.r || 0];
+  // 从前能左右对翻的四件，那时候都记成 1。竹躺椅、小木马是从侧边画的，背过去正好就是对翻；另两样记成 4
+  const FLIPPED = { daybed: 2, wood_horse: 2, rocker: 4, couch: 4 };
+  /** 只会对翻的时候存的：换成现在的记法，看着和从前一样。 */
+  D.recast = (put) => { for (const q of Array.isArray(put) ? put : []) if (q && q.r) { if (FLIPPED[q.id]) q.r = FLIPPED[q.id]; else delete q.r; } };
+
   // ---------- 摆得下摆不下 ----------
 
   const meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -212,7 +231,7 @@
       if (t.kind === skip) continue;
       if (t.off) p.spare.push(t.kind); else if (!t.moved && t.on === 'floor' && (t.lv || t.when)) later.push(t); else show(p.things, t);
     }
-    s.home.put.forEach((q, i) => { const f = F[q.id]; if (i !== skip && f) show(p.items, { i, id: q.id, on: f.on, x: q.x, y: q.y, w: f.w, h: f.h }); });
+    s.home.put.forEach((q, i) => { const f = F[q.id]; if (i === skip || !f) return; const [w, h] = dims(q.id, q.r); show(p.items, { i, id: q.id, on: f.on, x: q.x, y: q.y, w, h, r: q.r || 0 }); });
     for (const t of later) {
       const fits = clear(p, t);
       if (fits) show(p.things, t);
@@ -244,23 +263,23 @@
     return bad ? bad.name : '';
   }
 
-  /** 照着格子图说：这儿摆不下的原因，摆得下是空串。 */
-  function judge(p, id, x, y) {
+  /** 照着格子图说：朝着 r 摆在这儿不行的原因，摆得下是空串。 */
+  function judge(p, id, x, y, r) {
     const f = def(id);
     if (!f || !f.w) return '这件不是摆的';
     if (f.kind && !p.have.includes(f.kind)) return '还没有这件';
     if (!Number.isInteger(x) || !Number.isInteger(y)) return '没对准格子';
-    const o = { x, y, w: f.w, h: f.h, on: f.on, name: f.name, kind: f.kind }, hits = (on) => p.things.concat(p.items).some((t) => t.on === on && meet(t, o));
-    if (x < 1 || x + f.w > p.w - 1 || y + f.h > p.h - 1) return '出了屋子';
+    const [w, h] = dims(id, r), o = { x, y, w, h, on: f.on, name: f.name, kind: f.kind }, hits = (on) => p.things.concat(p.items).some((t) => t.on === on && meet(t, o));
+    if (x < 1 || x + w > p.w - 1 || y + h > p.h - 1) return '出了屋子';
     if (f.on === 'beam') return y ? '这串灯挂在梁上' : '';
-    if (f.on === 'wall') return y < 2 - p.rows || y + f.h > 2 ? '这件要挂在后墙上' : hits('wall') ? '墙上这儿挂着东西了' : '';
+    if (f.on === 'wall') return y < 2 - p.rows || y + h > 2 ? '这件要挂在后墙上' : hits('wall') ? '墙上这儿挂着东西了' : '';
     if (y < 2) return '这件要摆在地上';
     if (f.on === 'rug') return !f.kind && p.items.some((t) => t.on === 'rug' && meet(t, o)) ? '这儿铺着毯子了' : '';      // 原来那块圆毯垫在别的底下也行
     if (f.back && y !== 2) return f.back;
     if (!clear(p, o)) return '这儿有东西了';
     if (meet(o, { x: 4, y: p.h - 2, w: 1, h: 1 })) return '门口得留着';
     const cells = [];
-    for (let j = y; j < y + f.h; j++) for (let i = x; i < x + f.w; i++) { cells.push(j * p.w + i); p.grid[j * p.w + i] = 1; }
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { cells.push(j * p.w + i); p.grid[j * p.w + i] = 1; }
     if (f.kind) p.things.push(o);                                  // 原来的摆设，自己也得走得到
     const lost = stuck(p);
     if (f.kind) p.things.pop();
@@ -269,22 +288,36 @@
   }
   /** 正拿着的是哪件：没说的话，原来的摆设就是它自己（只有一样）。 */
   const self = (id, skip) => (skip == null && G.FIXTURES[id] ? id : skip);
-  /** 这件摆在 (x, y) 行不行：不行返回一句话，行是空串。skip：正拿着的那件，见 plan。 */
-  D.why = (s, id, x, y, skip) => judge(plan(s, self(id, skip)), id, x, y);
+  /** 没说朝哪边，就照它现在的。 */
+  const way = (s, id, skip, r) => (def(id) ? facing(id, r == null ? turned(s, self(id, skip)) : r) : 0);
+  /** 这件朝着 r 摆在 (x, y) 行不行：不行返回一句话，行是空串。skip：正拿着的那件，见 plan。 */
+  D.why = (s, id, x, y, skip, r) => judge(plan(s, self(id, skip)), id, x, y, way(s, id, skip, r));
   /** 每一格行不行，给布置界面画格子：[{ x, y }]，都是摆得下的左上角。 */
-  D.spots = (s, id, skip) => {
-    const p = plan(s, self(id, skip)), out = [], f = def(id);
+  D.spots = (s, id, skip, r) => {
+    const p = plan(s, self(id, skip)), out = [], f = def(id), k = way(s, id, skip, r);
     if (!f || !f.w) return out;
     const hung = f.on === 'wall' || f.on === 'beam', y0 = hung ? 0 : 2, y1 = hung ? 1 : p.h - 2;
-    for (let y = y0; y <= y1; y++) for (let x = 1; x < p.w - 1; x++) if (!judge(p, id, x, y)) out.push({ x, y });
+    for (let y = y0; y <= y1; y++) for (let x = 1; x < p.w - 1; x++) if (!judge(p, id, x, y, k)) out.push({ x, y });
     return out;
   };
   /** 离 near（默认屋子正中）最近的空地方；没有返回 null。 */
-  D.spot = (s, id, near) => {
-    const [w, h] = G.Home.size(s), f = def(id), at = near || { x: w / 2, y: h / 2 };
+  D.spot = (s, id, near, skip, r) => {
+    const [w, h] = G.Home.size(s), [fw, fh] = def(id) ? dims(id, way(s, id, skip, r)) : [1, 1], at = near || { x: w / 2, y: h / 2 };
     let best = null, bestD = Infinity;
-    for (const q of D.spots(s, id)) { const d = G.dist(q.x + f.w / 2, q.y + f.h / 2, at.x, at.y); if (d < bestD) { bestD = d; best = q; } }
+    for (const q of D.spots(s, id, skip, r)) { const d = G.dist(q.x + fw / 2, q.y + fh / 2, at.x, at.y); if (d < bestD - 1e-9) { bestD = d; best = q; } }
     return best;
+  };
+  /** 再转一下朝哪边：转完一圈回到正着的。 */
+  const next = (D.twist = (id, r) => (r >= D.turns(id) ? 1 : (r + 1) % D.turns(id)));
+  /**
+   * 摆在 at { x, y, r } 的这件再转一下，落在哪儿：{ x, y, r }。绕着自己的正中转；转过来放不下，就挪到最近放得下的那格。
+   * 屋里没有一处放得下，返回 null。skip 同上。
+   */
+  D.spin = (s, id, at, skip) => {
+    const [w, h] = dims(id, at.r), r = next(id, at.r || 0), [w2, h2] = dims(id, r);
+    const x = at.x + Math.trunc((w - w2) / 2), y = at.y + Math.trunc((h - h2) / 2);
+    const to = D.why(s, id, x, y, skip, r) ? D.spot(s, id, { x: at.x + w / 2, y: at.y + h / 2 }, skip, r) : { x, y };
+    return to && { x: to.x, y: to.y, r };
   };
 
   // ---------- 摆、挪、转、收 ----------
@@ -299,28 +332,36 @@
 
   /** 从手里摆出去。摆不下、手里没有，返回 false。 */
   D.put = (s, id, x, y, r) => {
-    if (D.left(s, id) < 1 || D.why(s, id, x, y)) return false;
-    const before = full(s), q = { id, x, y };
-    if (r && def(id).turn) q.r = 1;
-    if (G.FIXTURES[id]) s.home.fix[id] = [x, y]; else s.home.put.push(q);
+    if (D.left(s, id) < 1 || D.why(s, id, x, y, null, r || 0)) return false;
+    const before = full(s);
+    if (!G.FIXTURES[id]) s.home.put.push({ id });
+    lay(s, G.FIXTURES[id] ? id : s.home.put.length - 1, x, y, facing(id, r));
     G.bus.emit('decor:put', { id, x, y, n: D.count(s) });
     changed(s, before);
     return true;
   };
-  /** 挪个地方。i 是 put 里第几个，或者原来的摆设叫什么。 */
-  D.move = (s, i, x, y) => {
-    const fix = G.FIXTURES[i], q = fix ? { id: i } : s.home.put[i];
-    if (!q || D.why(s, q.id, x, y, i)) return false;
-    if (fix) s.home.fix[i] = [x, y]; else { q.x = x; q.y = y; }
-    G.bus.emit('decor:move', { id: q.id, x, y });
+  /** 记下这件在哪儿、朝哪边。 */
+  function lay(s, i, x, y, r) {
+    if (G.FIXTURES[i]) { s.home.fix[i] = r ? [x, y, r] : [x, y]; return; }
+    const q = Object.assign(s.home.put[i], { x, y });
+    if (r) q.r = r; else delete q.r;
+  }
+  /** 第几个、叫什么的那件，是什么；没摆着的是空串。 */
+  const which = (s, i) => (G.FIXTURES[i] ? i : (s.home.put[i] || {}).id || '');
+  /** 挪个地方，没说朝哪边就照旧。i 是 put 里第几个，或者原来的摆设叫什么。 */
+  D.move = (s, i, x, y, r) => {
+    const id = which(s, i);
+    if (!id || D.why(s, id, x, y, i, r)) return false;
+    lay(s, i, x, y, way(s, id, i, r));
+    G.bus.emit('decor:move', { id, x, y });
     return true;
   };
-  /** 转个向：左右对调。 */
+  /** 转个向：正、左、背、右一下一下来。转过来放不下就近挪一挪；没有地方就不动，返回 false。 */
   D.turn = (s, i) => {
-    const q = s.home.put[i];
-    if (!q || !def(q.id).turn) return false;
-    if (q.r) delete q.r; else q.r = 1;
-    G.bus.emit('decor:move', { id: q.id, x: q.x, y: q.y });
+    const id = which(s, i), at = id && D.turns(id) > 1 && (G.FIXTURES[id] ? plan(s).things.find((t) => t.kind === id) : s.home.put[i]), to = at && D.spin(s, id, at, i);
+    if (!to) return false;
+    lay(s, i, to.x, to.y, to.r);
+    G.bus.emit('decor:turn', { id, x: to.x, y: to.y, r: to.r });
     return true;
   };
   /** 收回手里。i 同上；原来的摆设里只能挪的那几样收不了。 */
@@ -345,15 +386,16 @@
   /** 读档时理一遍：不认识的、摆在墙里的、叠在一起的、堵了路的，收回手里；原来的摆设回老地方。 */
   D.clean = (s) => {
     const m = s.home, own = {}, fix = {};
-    for (const [k, v] of Object.entries(m.fix)) if (G.FIXTURES[k] && (v === 0 ? !G.FIXTURES[k].keep : Array.isArray(v) && v.length === 2)) fix[k] = v;
+    for (const [k, v] of Object.entries(m.fix)) if (G.FIXTURES[k] && (v === 0 ? !G.FIXTURES[k].keep : Array.isArray(v) && (v.length === 2 || v.length === 3))) fix[k] = v && facing(k, v[2]) ? v : v && v.slice(0, 2);
     for (const [id, n] of Object.entries(m.own && typeof m.own === 'object' ? m.own : {})) if (Math.floor(+n) > 0) own[id] = Math.floor(+n);
     const list = Array.isArray(m.put) ? m.put : [];
     m.own = own; m.put = []; m.fix = fix;
-    for (const k of Object.keys(fix).reverse()) if (fix[k] && D.why(s, k, fix[k][0], fix[k][1])) delete fix[k];      // 都照记下的摆好了，再一样样看
+    for (const k of Object.keys(fix).reverse()) if (fix[k] && D.why(s, k, fix[k][0], fix[k][1], k, fix[k][2])) delete fix[k];      // 都照记下的摆好了，再一样样看
     for (const q of list) {
-      if (!q || typeof q !== 'object' || !F[q.id] || D.why(s, q.id, q.x, q.y)) continue;
+      const r = q && F[q.id] ? facing(q.id, q.r) : 0;
+      if (!q || typeof q !== 'object' || !F[q.id] || D.why(s, q.id, q.x, q.y, null, r)) continue;
       const k = { id: q.id, x: q.x, y: q.y };
-      if (q.r && F[q.id].turn) k.r = 1;
+      if (r) k.r = r;
       if (q.off && F[q.id].use === 'flip') k.off = 1;
       m.put.push(k);
       own[k.id] = Math.max(own[k.id] || 0, D.placed(s, k.id));

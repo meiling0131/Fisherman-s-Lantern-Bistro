@@ -1,4 +1,4 @@
-// 布置小屋：整间屋一起看，底下一排家具册。点一件、点个地方就放下；屋里的（买来的、原来就有的）都能按住拖着挪，点一下能转、能收；两指捏开凑近看。
+// 布置小屋：整间屋一起看，底下一排家具册。点一件、点个地方就放下；屋里的（买来的、原来就有的）都能按住拖着挪，点一下能转、能收；拿着的时候边上有个圆钮，按一下转一面；两指捏开凑近看。
 // 屋里的几样小事也在这儿：来串门的人头顶那句话、碰家具冒的火星水花、书架上翻旧事。规则在 places/decor.js，屋子在 places/home.js，画在 art/decor.js。
 (function (G) {
   'use strict';
@@ -13,12 +13,13 @@
   const HOLD = 380;                    // 按住这么久再动，往哪边拖都算拿起来（毫秒）；到了时候那一格会跳一下
   const RAISE = 36;                    // 从册子里拖出来的画得比手指高这么多，别叫手指挡住（CSS 像素）
   const EDGE = 46, GLIDE = 320;        // 凑近了看的时候，拿着东西离边上这么近，镜头就自己往那边走；一秒走多远（CSS 像素）
+  const DIAL = 48, GAP = 10;           // 影子边上那个转向的圆钮多大、离影子多远（CSS 像素）
   const SLOT = { paper: 'wall', board: 'floor' };      // 墙纸、地板记在 state.home 的哪一格
 
   let hud = null, enter = null;
   let root = null, el = {};            // 正在布置：那一层界面，和里头的几块
   let tab = 'home';                    // 家具册翻到哪一页
-  let held = null;                     // 手里拿着的：{ id, i 挪着的是哪一件（null 是新拿的）, x, y, r, why 这儿为什么放不下, obj 屋里那件 }
+  let held = null;                     // 手里拿着的：{ id, i 挪着的是哪一件（null 是新拿的）, x, y, r 朝哪边, why 这儿为什么放不下, obj 屋里那件, hop 哪一刻转的 }
   let pick = null;                     // 点中的是哪一件：put 里第几个，或者原来的摆设叫什么；null 没有
   let trial = null;                    // 正试着的墙纸、地板：{ on, id, worn 就是眼下用着的 }
   let free = null;                     // 手里这件摆得下的格子：盖得到的是 1
@@ -42,10 +43,10 @@
     root = G.UI.node(`<div class="deco">
       <div class="deco-top deco-ui"><button class="deco-sum" data-a="more"></button><span class="chip coin">${ico('coin')}<b></b></span><button class="act go deco-done" data-a="done">做好了</button></div>
       <div class="deco-side"><div class="deco-card cosy deco-ui"></div><div class="deco-card sets deco-ui"></div></div>
-      <div class="deco-bar"></div>
+      <div class="deco-bar"></div><button class="deco-dial deco-ui" data-a="spin" aria-label="转个向" hidden>${ico('turn', 'l')}</button>
       <div class="deco-book deco-ui"><div class="deco-tabs"></div><div class="deco-list"></div></div></div>`);
     const q = (sel) => root.querySelector(sel);
-    el = { top: q('.deco-top'), sum: q('.deco-sum'), coins: q('.chip b'), cosy: q('.cosy'), sets: q('.sets'), bar: q('.deco-bar'), book: q('.deco-book'), tabs: q('.deco-tabs'), list: q('.deco-list') };
+    el = { top: q('.deco-top'), sum: q('.deco-sum'), coins: q('.chip b'), cosy: q('.cosy'), sets: q('.sets'), bar: q('.deco-bar'), book: q('.deco-book'), tabs: q('.deco-tabs'), list: q('.deco-list'), dial: q('.deco-dial') };
     root.addEventListener('pointerdown', down);
     root.addEventListener('pointermove', move);
     root.addEventListener('pointerup', up);
@@ -59,6 +60,7 @@
     paint();
     fit();
     sound('sheet');
+    if (!s.flags.spun) { s.flags.spun = true; G.UI.toast('家具四面都能摆：拿着的时候，按边上的圆钮转', 'good'); }
   };
   /** 做好了。lost：屋子已经不在了（换了存档），只把界面收掉。 */
   function close(lost) {
@@ -174,28 +176,30 @@
       const old = held.i != null, pay = !old && !D.left(s, id) ? f.price : 0, lack = Math.max(0, pay - s.coins);
       bad = !!held.why || !!(held.drop && f.keep);
       note = held.drop ? (old ? f.keep || '松手就收起来' : '往屋里拖') : held.why || (old ? '松手就放在这儿' : lack ? `还差 ${lack} 金币，先比一比` : more());
-      if (!old) acts = b('put', `放这儿${pay ? coin(pay) : ''}`, 'go', bad || lack) + (f.turn ? b('turn', '转个向', 'alt') : '') + (D.canRefund(s, id) ? b('refund', `退掉${coin(f.price)}`, 'alt') : '') + b('drop', '算了', 'alt');
+      if (!old) acts = b('put', `放这儿${pay ? coin(pay) : ''}`, 'go', bad || lack) + (D.turns(id) > 1 ? b('turn', '转个向', 'alt') : '') + (D.canRefund(s, id) ? b('refund', `退掉${coin(f.price)}`, 'alt') : '') + b('drop', '算了', 'alt');
     } else if (trial) {
       const lack = Math.max(0, f.price - s.coins);
       note = trial.worn ? '正用着' : D.wait(s) || (lack ? `还差 ${lack} 金币，先看看样子` : `${f.text}。温馨度 +${f.cosy}`);
       acts = (trial.worn ? b('refund', `退掉${coin(f.price)}`, 'alt') : b('paint', `换上${coin(f.price)}`, 'go', lack || D.wait(s))) + b('drop', '算了', 'alt');
     } else if (id) {
       note = f.keep ? `${f.text}。按住拖着能挪` : f.text;
-      acts = (f.turn ? b('turn', '转个向', 'alt') : '') + (f.keep ? '' : b('take', '收起来', 'alt')) + (s.daily.decor.bought[id] ? b('refund', `退掉${coin(f.price)}`, 'alt') : '');
+      acts = (D.turns(id) > 1 ? b('turn', '转个向', 'alt') : '') + (f.keep ? '' : b('take', '收起来', 'alt')) + (s.daily.decor.bought[id] ? b('refund', `退掉${coin(f.price)}`, 'alt') : '');
     }
     el.bar.className = 'deco-bar deco-ui' + (id ? '' : ' hint') + (bad ? ' bad' : '');
     el.bar.innerHTML = id ? `${ico('fu_' + id, 'l')}<span class="say"><b>${f.name}</b><small>${G.UI.phrases(note)}</small></span>${acts}`
-      : `<span>${G.UI.phrases(s.home.put.length ? '屋里的都能按住拖着挪，点一下能收起来' : '点一件家具，再点屋里放下；原来有的也能拖着挪')}${s.buildings.cottage > 1 ? G.UI.phrases('；两指捏开凑近看') : ''}</span>`;
+      : `<span>${G.UI.phrases(s.home.put.length ? '屋里的都能按住拖着挪，点一下能转、能收' : '点一件家具，再点屋里放下；原来有的也能拖着挪')}${s.buildings.cottage > 1 ? G.UI.phrases('；两指捏开凑近看') : ''}</span>`;
   }
 
   // ---------- 拿起来、放下、收起来 ----------
 
-  const check = () => { held.why = D.why(G.state, held.id, held.x, held.y, held.i); };
+  const check = () => { held.why = D.why(G.state, held.id, held.x, held.y, held.i, held.r); };
+  /** 手里这件，当它就在屋里摆着：占几格跟着朝向。 */
+  const ghost = () => { const f = def(held.id), [w, h] = D.dims(held.id, held.r); return { kind: f.kind || 'furn', id: held.id, on: f.on, put: {}, x: held.x, y: held.y, w, h, r: held.r, tall: f.tall, n: 0, t: 99 }; };
   /** 手里这件，哪些格子盖得到。 */
   function survey() {
-    const s = G.state, f = def(held.id), w = G.Home.map.w;
+    const s = G.state, [fw, fh] = D.dims(held.id, held.r), w = G.Home.map.w;
     free = new Uint8Array(w * G.Home.map.h);
-    for (const q of D.spots(s, held.id, held.i)) for (let y = q.y; y < q.y + f.h; y++) for (let x = q.x; x < q.x + f.w; x++) free[y * w + x] = 1;
+    for (const q of D.spots(s, held.id, held.i, held.r)) for (let y = q.y; y < q.y + fh; y++) for (let x = q.x; x < q.x + fw; x++) free[y * w + x] = 1;
   }
   /** 从册子里拿一件，先找个空地方比着。 */
   function grab(id) {
@@ -204,18 +208,20 @@
       if (!f.price) { choose(s.home.put.findIndex((q) => q.id === id)); return false; }      // 送的只有这一件，已经摆着：指给看
       if (D.wait(s)) { G.UI.toast(D.wait(s)); return false; }
     }
-    const at = D.spot(s, id, v.k > 1 ? { x: v.x / TILE, y: v.y / TILE } : undefined);      // 凑近看着哪儿，就先比在哪儿
+    const near = v.k > 1 ? { x: v.x / TILE, y: v.y / TILE } : undefined, stand = (r) => D.spot(s, id, near, null, r);      // 凑近看着哪儿，就先比在哪儿
+    let r = 0, at = stand(0);
+    while (!at && ++r < Math.min(4, D.turns(id))) at = stand(r);                                                           // 正着放不下，转过来试试
     if (!at) { G.UI.toast(f.on === 'wall' ? `后墙挂满了。把墙上的挪一挪、收几样${s.buildings.cottage < G.BUILDINGS.cottage.max ? '，或者扩建小屋' : ''}` : `${f.name}放不下了，先收起来几件`, 'warn'); return false; }
     tryOn(null);
     pick = null;
-    held = { id, i: null, x: at.x, y: at.y, r: 0, why: '', obj: null };
+    held = { id, i: null, x: at.x, y: at.y, r, why: '', obj: null };
     survey(); bar(); mark(); reveal();
     return true;
   }
   /** 把摆着的拿起来。 */
   function lift(o) {
     tryOn(null);
-    held = o.kind === 'furn' ? { id: o.id, i: o.i, x: o.x, y: o.y, r: o.put.r, why: '', obj: o } : { id: o.kind, i: o.kind, x: o.x, y: o.y, r: 0, why: '', obj: o };
+    held = { id: o.id || o.kind, i: o.kind === 'furn' ? o.i : o.kind, x: o.x, y: o.y, r: o.r || 0, why: '', obj: o };
     o.held = true;
     pick = null;
     survey(); bar(); mark();
@@ -227,6 +233,24 @@
     held = free = null;
   }
   const say = (text) => G.UI.toast(text, 'warn');
+  /** 转个向：拿在手里的绕着自己转，摆着的转完放不下就近挪。真没地方，说一句。 */
+  function turn() {
+    const s = G.state, id = held ? held.id : idOf(pick);
+    if (!id || D.turns(id) < 2) return;
+    if (!held) {
+      if (!D.turn(s, pick)) { say(`转过来${F[id] ? '' : '就'}没地方放了，先把边上的挪开点`); return; }
+      G.Home.refresh();
+      find(pick).hop = G.Render.time;
+      bar();
+      return;
+    }
+    const tow = finger && finger.moved, to = tow ? { x: held.x, y: held.y, r: D.twist(id, held.r) } : D.spin(s, id, held, held.i);      // 正拖着的跟着手指，放不放得下松手再说
+    if (!to) { say('转过来没地方放，先收起来几件'); return; }
+    Object.assign(held, to, { hop: G.Render.time });
+    if (tow) track();
+    check(); survey(); bar();
+    sound('turn');
+  }
   /** 屋里变了：重搭一遍，界面跟着变。i 是刚动过的那件，冒一圈灰。 */
   function done(i) {
     letGo();
@@ -240,7 +264,7 @@
   function put() {
     const s = G.state, h = held, i = h.i;
     if (h.why) { say(h.why); if (i != null) { letGo(); pick = i; bar(); mark(); } return; }
-    if (i != null) { D.move(s, i, h.x, h.y); done(i); return; }
+    if (i != null) { D.move(s, i, h.x, h.y, h.r); done(i); return; }
     if (!D.left(s, h.id) && !D.buy(s, h.id)) { say(D.wait(s) || `还差 ${F[h.id].price - s.coins} 金币`); return; }
     D.put(s, h.id, h.x, h.y, h.r);
     done(G.FIXTURES[h.id] ? h.id : s.home.put.length - 1);
@@ -283,8 +307,8 @@
       return;
     }
     if (!b || b.disabled) return;
-    sound('tap');
     const a = b.dataset.a, s = G.state;
+    if (a !== 'spin' && a !== 'turn') sound('tap');
     if (a === 'done') close();
     else if (a === 'grow') { close(); G.Panels.open('build', { id: 'cottage' }); }
     else if (a === 'more') { root.classList.toggle('more'); }
@@ -293,7 +317,7 @@
     else if (a === 'put') put();
     else if (a === 'paint') { if (D.buy(s, trial.id)) { D.paint(s, trial.on, trial.id); tryOn(null); G.Home.refresh(); paint(); } }
     else if (a === 'drop') { letGo(); tryOn(null); bar(); mark(); }
-    else if (a === 'turn') { if (held) held.r = held.r ? 0 : 1; else { D.turn(s, pick); G.Home.refresh(); } }
+    else if (a === 'turn' || (a === 'spin' && !e.detail)) turn();      // 圆钮一按下去就转了，见 down；这儿管键盘按的
     else if (a === 'take') take(pick);
     else if (a === 'refund') refund();
   }
@@ -313,8 +337,8 @@
   const middle = (o) => (hung(o) ? G.DecorArt.HANG - (o.y ? 0 : G.Home.ROW) : (o.y + o.h / 2) * TILE);
   /** 手里这件的正中挪到 (x, y)（世界里的像素），对准格子。 */
   function aim(x, y) {
-    const f = def(held.id), m = G.Home.map, up = f.on === 'beam' || f.h > 1 || (m.rows > 1 && y < G.DecorArt.HANG - G.Home.ROW / 2);      // 挂在上排，还是下排
-    const tx = G.clamp(Math.round(x / TILE - f.w / 2), 1, m.w - 1 - f.w), ty = hung(f) ? (up ? 0 : 1) : G.clamp(Math.round(y / TILE - f.h / 2), 2, m.h - 1 - f.h);
+    const f = def(held.id), [w, h] = D.dims(held.id, held.r), m = G.Home.map, up = f.on === 'beam' || f.h > 1 || (m.rows > 1 && y < G.DecorArt.HANG - G.Home.ROW / 2);      // 挂在上排，还是下排
+    const tx = G.clamp(Math.round(x / TILE - w / 2), 1, m.w - 1 - w), ty = hung(f) ? (up ? 0 : 1) : G.clamp(Math.round(y / TILE - h / 2), 2, m.h - 1 - h);
     if (tx === held.x && ty === held.y) return;
     held.x = tx; held.y = ty;
     check(); bar();
@@ -323,10 +347,19 @@
   const field = () => { const r = root.getBoundingClientRect(); return [r.left + pad.l, r.top + pad.t, r.right - pad.r, r.bottom - pad.b]; };
   /** 凑近了看的时候，手里这件比在画面外头：挪过去看。 */
   function reveal() {
-    const f = def(held.id), v = G.Render.pad, at = G.Render.toWorld(0, 0), k = G.Render.scale, [l, t, r, b] = field();
+    const o = ghost(), v = G.Render.pad, at = G.Render.toWorld(0, 0), k = G.Render.scale, [l, t, r, b] = field();
     if (v.k <= 1) return;
-    const x = ((held.x + f.w / 2) * TILE - at.x) * k, y = (middle(Object.assign({}, f, held)) - at.y) * k;
+    const x = ((o.x + o.w / 2) * TILE - at.x) * k, y = (middle(o) - at.y) * k;
     if (x < l || x > r || y < t || y > b) G.Render.look((l + r) / 2 - x, (t + b) / 2 - y);
+  }
+  /** 转向的圆钮跟着影子：在它左上方，右手拖着的时候挡不着；左边没地方就换到右边。 */
+  function dial() {
+    const on = !!held && !held.drop && D.turns(held.id) > 1, q = el.dial;
+    if (q.hidden === on) q.hidden = !on;
+    if (!on) return;
+    const o = ghost(), { cam, scale } = G.Render, box = root.getBoundingClientRect(), [l, t, r, b] = field(), x0 = (o.x * TILE - cam.x) * scale, left = x0 - DIAL - GAP;
+    const x = left >= l - box.left ? left : Math.min(x0 + o.w * TILE * scale + GAP, r - box.left - DIAL), y = G.clamp((middle(o) - cam.y) * scale - DIAL, t - box.top, b - box.top - DIAL);
+    q.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
   /** 手指点着的是哪一件：画着东西的地方优先，挨着前头的优先；毯子最后才算，叠着的先拿上头那块。没有返回 null。 */
   function hit(x, y) {
@@ -359,6 +392,7 @@
   }
   function down(e) {
     if (e.pointerType === 'mouse' && e.button) return;
+    if (e.target.closest('.deco-dial')) { turn(); return; }      // 一只手拖着，另一只手也按得着：第二根手指没有 click
     const c = e.target.closest('.deco-cell');
     if (!c && e.target.closest('.deco-ui')) return;
     if (finger) {                                                // 又来一根手指：手里没拖着东西就是捏合
@@ -459,14 +493,14 @@
       return;
     }
     if (held) {
-      const f = def(held.id), o = { kind: f.kind || 'furn', id: held.id, on: f.on, put: { r: held.r }, x: held.x, y: held.y, w: f.w, h: f.h, tall: f.tall, n: 0, t: 99 }, q = G.Room.sprite(o, { state: G.state, time, who: '' });
-      const wall = hung(f), ty = wall ? q.y - cam.y - 1 : Y(o.y), th = wall ? q.c.height + 2 : f.h * TILE;
+      const o = ghost(), q = G.Room.sprite(o, { state: G.state, time, who: '' });
+      const wall = hung(o), ty = wall ? q.y - cam.y - 1 : Y(o.y), th = wall ? q.c.height + 2 : o.h * TILE;
       g.fillStyle = held.why ? 'rgba(222,70,48,0.62)' : 'rgba(132,204,96,0.6)';
-      g.fillRect(X(o.x), ty, f.w * TILE, th);
+      g.fillRect(X(o.x), ty, o.w * TILE, th);
       g.globalAlpha = held.why ? 0.6 : 0.92;
-      g.drawImage(q.c, q.x - cam.x, q.y - cam.y - (wall || f.on === 'rug' ? 0 : 1));
+      g.drawImage(q.c, q.x - cam.x, q.y - cam.y - (wall || o.on === 'rug' ? 0 : 1 + G.HomeView.hop(held.hop)));
       g.globalAlpha = 1;
-      corners(g, X(o.x) - 1, ty - 1, f.w * TILE + 2, th + 2, held.why ? '#ffb0a0' : '#eaffd0');
+      corners(g, X(o.x) - 1, ty - 1, o.w * TILE + 2, th + 2, held.why ? '#ffb0a0' : '#eaffd0');
     } else if (pick != null) {
       const o = find(pick);
       if (!o) return;
@@ -537,7 +571,7 @@
     window.addEventListener('keydown', (e) => {
       if (!root || G.Panels.isOpen()) return;
       if (e.key === 'Escape') { if (held || trial) { letGo(); tryOn(null); bar(); mark(); } else close(); }
-      if ((e.key === 'r' || e.key === 'R') && held && def(held.id).turn) held.r = held.r ? 0 : 1;
+      if ((e.key === 'r' || e.key === 'R') && !e.repeat && !e.metaKey && !e.ctrlKey) turn();
     });
     const on = (evt, fn) => G.bus.on(evt, fn), named = (id) => (F[id] ? F[id].name : '新家具');
     on('decor:open', U.open);
@@ -554,6 +588,7 @@
     const settle = (e) => sound({ wall: 'hang', beam: 'hang', rug: 'sheet' }[def(e.id).on] || 'place');
     on('decor:put', settle);
     on('decor:move', settle);
+    on('decor:turn', () => sound('turn'));
     on('decor:take', () => sound('stow'));
     on('decor:paint', () => sound('sheet'));
     on('home:say', (e) => { hello = null; speak(e.name, e.text); sound('hello'); });
@@ -570,6 +605,7 @@
         if (!finger && s.coins !== coins) paint();
         if (finger && finger.cell && !finger.ripe && performance.now() - finger.at > HOLD) ripen();
         if (finger && finger.moved && held && !held.drop) glide(dt);
+        dial();
       }
     }
     for (let i = notes.length - 1; i >= 0; i--) if ((notes[i].wait -= dt) <= 0) { const n = notes.splice(i, 1)[0]; if (inside) G.Render.float(n.x, n.y, n.text, { size: 9, color: '#ffe9a0', dur: 1.3 }); }

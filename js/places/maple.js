@@ -10,7 +10,7 @@
 
   G.Decor.add('home', 'floor', 'mpumbrella', '补了七回的伞', 1, 1, 16, 0, 7, '七个补丁，七种颜色', { use: 'flip', label: '撑一撑', say: ['撑开来，屋里像多了一朵花', '收好了。里头还有一点河水味'] });
   G.Decor.add('wall', 'wall', 'mpwindow', '临河的格子窗', 2, 1, 26, 0, 8, '推开来，外头是一条河', { use: 'look', label: '看看窗外', say: ['一条船从窗底下过去了', '对岸亮着一盏灯，也没睡'] });
-  G.Decor.add('play', 'floor', 'mpwoodduck', '木头小鸭', 1, 1, 4, 0, 4, '底下四个轮子，拉着走会点头', { use: 'move', label: '拉一拉', say: ['嘎嗒，嘎嗒，跟着你走了两步', '它点点头，像是答应了什么'] });
+  G.Decor.add('play', 'floor', 'mpwoodduck', '木头小鸭', 1, 1, 4, 0, 4, '底下四个轮子，拉着走会点头', { turn: 4, aside: 1, use: 'move', label: '拉一拉', say: ['嘎嗒，嘎嗒，跟着你走了两步', '它点点头，像是答应了什么'] });
 
   const OUT = {
     areas: { duck: '鸭棚', pond: '荷塘', temple: '寺' },
