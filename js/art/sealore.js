@@ -517,7 +517,7 @@
     },
 
     /** 灯排着队往岸上来了。boats 六条船靠岸，cai qian mo feng luo 各人的话，zhou 老周端汤过去，pot 一大锅，paper 单子，sleeve、soup 谁来做，write 第七行写上了，seven 从海上看。 */
-    shore(g, W, H, v) {
+    ashore(g, W, H, v) {
       const { gy } = lay(W, H), t = v.t, m = v.mem, cx = W >> 1, k = G.clamp((W - 98) / 138, 0, 1), s = v.s, hz = gy - 46, home = s.tale.home > 0, lv = s.buildings.restaurant, L = [];
       const at = (a, b) => Math.round(cx + G.lerp(a, b, k)), last = ease(since(v, 'seven') / 2);
       g.drawImage(still('shore9', W, H, (b) => {
@@ -601,7 +601,7 @@
     ['ship', '敲盆'], ['ship', '没声了', 'food', 2], ['ship', '白送的', 'food book', 1.6], ['ship', '抓阄', 'food lots', 1.6], ['ship', '欠着二两', 'food book far gift', 1.6], ['chart', '先看见伞', '', 0.1], ['chart', '再看见船', 'man', 4], ['chart', '那颗星', 'man star', 4], ['chart', '糊了', 'man star smudge', 2], ['chart', '图给她', 'man star gift', 2],
     ['flag', '站住'], ['flag', '一齐看他', 'dish look', 1.4], ['flag', '有礁', 'dish look pay reef far', 1.6], ['flag', '又一齐看他', 'dish look pay reef far again', 1.4], ['flag', '行头', 'dish look pay reef far again gift', 1.4],
     ['tower', '门没锁', 'in', 1], ['tower', '一碗热汤', 'in soup', 2], ['tower', '钟', 'in soup empty bell', 0.8], ['tower', '擦灯罩', 'in soup empty bell turn', 2], ['tower', '上来看', 'in soup empty bell turn up', 1.6], ['seven', '六盏', 'six', 3], ['seven', '最北边', 'six north', 3], ['seven', '托的话', 'six north words', 1.6], ['seven', '半块饼', 'six north words cake', 2],
-    ['shore', '排着队', 'boats', 1.5], ['shore', '都上岸了', 'boats cai qian mo feng', 2.6], ['shore', '一大锅', 'boats cai qian mo feng zhou pot', 2.6], ['shore', '六行都划掉了', 'boats cai qian mo feng zhou pot paper', 3], ['shore', '你点什么', 'boats cai qian mo feng zhou pot paper luo', 2.6], ['shore', '写满了', 'boats cai qian mo feng zhou pot paper luo sleeve write', 2.6], ['shore', '你才是', 'boats cai qian mo feng zhou pot paper luo sleeve write seven', 3],
+    ['ashore', '排着队', 'boats', 1.5], ['ashore', '都上岸了', 'boats cai qian mo feng', 2.6], ['ashore', '一大锅', 'boats cai qian mo feng zhou pot', 2.6], ['ashore', '六行都划掉了', 'boats cai qian mo feng zhou pot paper', 3], ['ashore', '你点什么', 'boats cai qian mo feng zhou pot paper luo', 2.6], ['ashore', '写满了', 'boats cai qian mo feng zhou pot paper luo sleeve write', 2.6], ['ashore', '你才是', 'boats cai qian mo feng zhou pot paper luo sleeve write seven', 3],
   ];
   const gallery = (sizes) => {
     const list = [], s = G.state = G.state || G.newState();

@@ -647,8 +647,11 @@
   V.STOPS = Object.keys(STOPS);
   /** 别的文件接着添画、添路上的停处时用的零件（story/lore.js）。 */
   V.kit = { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, hop, held, bank, treeAt, shop, pole, stand, beam, lay, ease, wrap, out, cast, go, since, indoors };
-  /** 添几幅画、回家路上的几处停处。 */
-  V.add = (pics, stops) => { Object.assign(PICS, pics); Object.assign(STOPS, stops); V.STOPS = Object.keys(STOPS); };
+  /** 添几幅画、回家路上的几处停处。名字不许跟别的文件撞上：后来的会把先来的盖掉，那一幕就放错了画。 */
+  V.add = (pics, stops) => {
+    for (const name of Object.keys(pics)) if (PICS[name]) throw new Error(`画的名字撞上了：${name}`);
+    Object.assign(PICS, pics); Object.assign(STOPS, stops); V.STOPS = Object.keys(STOPS);
+  };
   V.names = () => Object.keys(PICS);
 
   V.draw = (g, W, H, v) => {
