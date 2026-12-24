@@ -300,6 +300,26 @@
 
   A.add(ID, {
     seasons: true, ground: GROUND,
+    folk: {
+      tongshen: { skin: 2, hair: 1, style: 'bun', shirtColor: '#5f9a58', pantsColor: '#3f5f44', apron: true, apronColor: '#f0e2b8' },
+      qinggu: { skin: 1, hair: 1, style: 'long', shirtColor: '#3f68a8', pantsColor: '#2c4674', hat: 'band', hatColor: RED, apron: true, apronColor: '#8fb6d8' },
+      shuibo: { skin: 2, hair: 4, style: 'short', shirtColor: '#7f93a0', pantsColor: '#4a5a68', hat: 'straw', beard: true },
+      amao: { skin: 1, hair: 0, style: 'short', shirtColor: '#e09a3f', pantsColor: '#6a5a3a', hat: 'band', hatColor: '#5f9a58' },
+      qiye: { skin: 1, hair: 4, style: 'bun', shirtColor: '#b8a070', pantsColor: '#7a6a48', beard: true, apron: true, apronColor: '#6a7a5a' },
+      laoxian: { skin: 1, hair: 0, style: 'bun', shirtColor: '#8a6a9a', pantsColor: '#5a4668', cut: 'robe' },
+      yangfeng: { skin: 2, hair: 1, style: 'short', shirtColor: '#e6d6a4', pantsColor: '#a08a58', hat: 'veil', hatColor: '#f4efe0' },
+      baihua: { skin: 0, hair: 4, style: 'bun', shirtColor: '#e8ecee', pantsColor: '#a8b4bc', cut: 'robe', beard: true },
+    },
+    props: {
+      tongshen: (b) => b.r(4, 16, 8, 3, FRESH[0]).r(4, 16, 8, 1, FRESH[1]).r(7, 16, 1, 3, '#2f6a3a').r(11, 16, 1, 3, AGED[2]),
+      qinggu: (b) => b.r(10, 14, 5, 5, AGED[1]).r(10, 14, 5, 1, AGED[2]).r(10, 16, 5, 1, AGED[0]).r(11, 13, 3, 1, FRESH[1]).p(12, 12, FRESH[2]),
+      shuibo: (b) => b.line(14, 1, 14, 21, AGED[1]).p(14, 7, AGED[0]).p(14, 14, AGED[0]),
+      amao: (b) => b.line(14, 12, 14, 21, WOOD).line(10, 14, 15, 12, PAL.iron).line(10, 15, 12, 14, PAL.iron),
+      qiye: (b) => b.ell(8, 17.4, 4, 2.6, AGED[1]).r(5, 16, 7, 1, AGED[3]).p(6, 18, AGED[0]).p(8, 18, AGED[0]).p(10, 18, AGED[0]).line(11, 15, 14, 11, AGED[2]),
+      laoxian: (b) => b.r(9, 15, 4, 3, '#fffaf0').r(9, 15, 4, 1, '#a8c05a').p(13, 16, '#fffaf0').p(10, 13, '#ffffff'),
+      yangfeng: (b) => b.line(12, 17, 12, 20, WOOD).r(10, 15, 5, 2, '#e8b84a').r(10, 14, 5, 1, '#fff0b8'),
+      baihua: (b) => b.r(3, 15, 8, 6, '#fffaf0').r(3, 20, 8, 1, '#d8dcd8').line(13, 12, 11, 17, WOODD),
+    },
     snow: { bamhouse: 2, teahouse: 2, tubestove: 1, bazaar: 1, teahut: 2, hive: 1, hives: 1, cabinet: 1, teagate: 1, culmbar: 1, beegate: 1, splints: 1, baskets: 1, fence: 1 },
     sprites: {
       bamhouse: (o) => house(o.v), teahouse: (o, t) => teahouse(slow(t * 2, 0)), teahut, tubestove: (o, t) => tubes(fire(t)), bazaar: market, wok: (o, t) => wok(fire(t)), cabinet, teaset: (o, t) => teaset(slow(t * 2, 1)), easel, baskets: packs, splints,

@@ -1,5 +1,5 @@
 // 竹溪自己的三块面板：炒茶、割蜜、替她挑一样还礼；还有熊猫、蜂、压着雪的竹子那几下冒什么字、出什么声。
-// 规则在 places/grove*.js，炒茶的手感在 ui/grovefry.js，镇上的画在 art/grove*.js。
+// 规则在 places/grove*.js，手感在 ui/grovehand.js，镇上的画在 art/grove*.js。
 (function (G) {
   'use strict';
 
@@ -25,7 +25,7 @@
     start: '「先旺火。手要快，抖开，别让它趴着。」', lazy: '「慢了！叶子要粘锅了。」', toss: '「对，就这么抖。」', turn: '「软了。……撤柴，小火。」', press: '「这会儿慢下来。手掌压着，推过去，再拖回来。」',
     hasty: '「急什么。碎了。」', roll: '「嗯。……手别停。」', rest: '「手停了，我把柴抽出来。慌什么。」', auto: '「手给我。跟着走。」', fine: '「……这锅，我没话说。」', ok: '「喝得。」', burnt: '「糊了。……泡上，有人爱喝。」',
   };
-  /** 这一锅：r 手感（ui/grovefry.js），leaf 一片片叶子，x y 手在哪儿，vx vy 手往哪边走，d 这一帧划了多远，fire 火多旺，puffs 汽和烟，got 起锅得了什么。 */
+  /** 这一锅：r 手感（ui/grovehand.js），leaf 一片片叶子，x y 手在哪儿，vx vy 手往哪边走，d 这一帧划了多远，fire 火多旺，puffs 汽和烟，got 起锅得了什么。 */
   let pot = null;
   const begin = () => {
     const t = now(), leaf = Array.from({ length: N }, (_, i) => { const a = hash2(i, 1) * 6.283, d = Math.sqrt(hash2(i, 2)); return { hx: Math.cos(a) * d, hy: Math.sin(a) * d, x: CX + Math.cos(a) * d * 60, y: CY + 3 + Math.sin(a) * d * 23, z: 0, vx: 0, vy: 0, vz: 0, b: 0, k: i % 4 }; });
@@ -180,7 +180,7 @@
       if (a === 'done') P.close();
       if (a === 'auto' && !(box.knife && now() - box.knife.at < 0.4)) { const [i] = mine(); if (i != null) slice(i); }
     },
-    onOpen: (body) => pen(body, (x, y, how) => { if (how !== 'down') return; const i = [...Array(B.CELLS).keys()].find((k) => inHex(x - at(k)[0], y - at(k)[1], SIDE + 1)); if (i != null) slice(i); }),
+    onOpen: (body) => pen(body, (x, y, how) => { if (how !== 'down') return; const i = B.CELLS.find((k) => inHex(x - at(k)[0], y - at(k)[1], SIDE + 1)); if (i != null) slice(i); }),
     onClose: () => { box = null; },
     tick: () => {
       const g = mural().getContext('2d'), s = G.state, t = now(), q = box, cells = B.frame(s);
@@ -201,14 +201,15 @@
   });
 
   // ---------- 还什么礼 ----------
+  const WHY = [['她说过山路黑。可我就是卖灯的，送灯，像卖剩下的。', '自己扎一盏'], ['她口重。可我那坛，老周吃一口，喝了三碗水。', '自家的豆子，自己酿'], ['她什么都种得活。可她山上，什么都有。', '地里再收几格，挑好的留种']];
   P.define('grovegift', {
     title: '还什么礼', cls: 'grove-sheet',
     sub: () => (K.of(G.state) ? '没送出去以前，随时能改主意' : '农事本上想了三样，都划掉了'),
     render: () => {
       const s = G.state, mine = K.of(s);
       return `<div class="note">「她挑不出来的，你替她挑。」</div>${K.LIST.map((q, i) => `<div class="row grove-gift${q === mine ? ' focus' : ''}"><span>${ico(q.icon, 'l')}</span>
-        <div><div class="name">${esc(q.name)}${q === mine ? '<span class="lv">就它了</span>' : ''}</div><div class="desc grove-note">${G.UI.phrases(q.note)}</div>
-          <div class="needs">${q.need}${K.list(s, q).map((n) => `<span class="need ${n.have >= n.need ? 'ok' : 'lack'}">${ico(n.icon, 's')}${esc(n.name)} ${n.have}/${n.need}</span>`).join('')}</div></div>
+        <div><div class="name">${esc(q.name)}${q === mine ? '<span class="lv">就它了</span>' : ''}</div><div class="desc grove-note">${G.UI.phrases(WHY[i][0])}</div>
+          <div class="needs">${WHY[i][1]}${K.list(s, q).map((n) => `<span class="need ${n.have >= n.need ? 'ok' : 'lack'}">${ico(n.icon, 's')}${esc(n.name)} ${n.have}/${n.need}</span>`).join('')}</div></div>
         <div class="acts">${q === mine ? '' : `<button class="act go" data-a="ok" data-i="${i}">${mine ? '换这样' : '就这样'}</button>`}</div></div>`).join('')}`;
     },
     on: (a, d) => { if (a === 'ok' && K.choose(G.state, +d.i)) { play('paper'); P.close(); } },
@@ -230,6 +231,5 @@
   on('panda:pat', (e) => { play('warm', 0.6); bits(e, HEART, 6); });
   on('grove:shrug', (e) => { play('flump', 0.8); bits(e, SNOW, 26, 50); });
   on('bees:stir', (e) => { play('buzz'); float(e, '嗡——', { size: 14, dur: 1.1 }); });
-  on('bees:calm', () => play('leaves', 0.5));
   on('out:bump', () => { if (G.Town.at === 'grove') play('knock'); });
 })(globalThis.G = globalThis.G || {});

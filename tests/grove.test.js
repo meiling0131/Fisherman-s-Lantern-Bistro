@@ -40,7 +40,7 @@ function again(s, days = 1) { G.Town.back(); s.day += days; s.daily = G.newDaily
 // ---------- 炒茶 ----------
 
 const F = G.TeaFry;
-require('../js/ui/grovefry.js');      // 手感那一份跟着画晚到，也不碰浏览器
+require('../js/ui/grovehand.js');      // 手感那一份跟着画晚到，也不碰浏览器
 /** 照这样的快慢划 sec 秒：v 是一秒划过几个像素。 */
 const rub = (r, v, sec, dt = 1 / 60) => { for (let t = 0; t < sec && !r.done; t += dt) F.rub(r, v * dt, dt); return r; };
 
@@ -125,7 +125,7 @@ test('割蜜：慢慢走过去，蜂不惊；跑过去的，站着别动，一�
 
 test('割蜜：封了盖的才割，没封的还稀，他摆摆手的那一格不许动；割够三格就盖上，剩下的留给蜂', () => {
   const s = wide(), have = () => G.Town.have(s, 'grovehoney'), frame = B.frame(s), was = have();
-  assert.equal(frame.length, B.CELLS);
+  assert.equal(frame.length, B.CELLS.length);
   assert.equal(frame.filter((c) => c.keep).length, 1);
   assert.ok(frame.filter((c) => c.cap && !c.keep).length > B.MOST, '一回割不完');
   assert.ok(frame.some((c) => !c.cap));
@@ -452,7 +452,7 @@ test('「还礼」后三段：跟青姑说上话就讲；炒过茶才有九个�
   assert.match(G.Lore.hint('grove4', s), /木材 0\/12/);
   assert.ok(!K.ready(s));
   s.wood = 12;
-  assert.ok(K.full(s) && !K.ready(s) && (O.wants(s, 'qinggu') || {}).id !== 'lamp', '灯要回家扎，隔天才带得来');
+  assert.ok(K.list(s).every((q) => q.have >= q.need) && !K.ready(s) && (O.wants(s, 'qinggu') || {}).id !== 'lamp', '灯要回家扎，隔天才带得来');
   again(s);
   assert.equal(O.wants(s, 'qinggu').id, 'lamp');
   O.tell(s, O.wants(s, 'qinggu')); run(0.2);
@@ -474,12 +474,12 @@ test('「还礼」三样：各要自己备一点东西，难易差不多，青�
   assert.equal(K.of(s).id, 'seeds');
   assert.ok(!K.ready(s), '种子要从挑好的这天起再收几格');
   s.farm.total += 12;
-  assert.ok(K.full(s) && !K.ready(s), '隔一夜');
+  assert.ok(K.list(s).every((q) => q.have >= q.need) && !K.ready(s), '隔一夜');
   s.day += 1;
   assert.ok(K.ready(s));
   assert.ok(K.choose(s, 1) && K.ready(s), '改主意，不用从头再等一夜');
   assert.ok(K.choose(s, 2) && K.ready(s), '收过的那几格也还算');
-  for (const q of K.LIST) assert.ok(q.note.length <= 34 && q.name && q.need, q.id);
+  for (const q of K.LIST) assert.ok(q.name && Object.values(q.ask).every((n) => n > 0), q.id);
 });
 
 test('茶籽讲完才有：自家地里种得下，割了再长，收上来的茶叶做得了菜', () => {
@@ -496,7 +496,7 @@ test('茶籽讲完才有：自家地里种得下，割了再长，收上来的�
 
 const PANELS = {
   teafry: (s) => F.finish(s, 0.1),
-  grovehive: (s) => { for (let i = 0; i < B.CELLS; i++) B.cut(s, i); },
+  grovehive: (s) => { for (const i of B.CELLS) B.cut(s, i); },
   grovegift: (s) => K.choose(s, 0),
 };
 test('大按钮从头点到尾：话说完，四片都开，独有的都碰过，菜学全，故事讲完，没卡住', () => {

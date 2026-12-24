@@ -1,20 +1,16 @@
-// 「还礼」：农事本里掉出一包没拆的茶籽，竹溪就是这么走到的。四段：一包茶籽、茶山、九个罐子、还上了。
-// 头一段在她的地边上讲，后三段到了竹溪、跟采茶的青姑说完那几句话就讲（places/grove.js 的 tell）；挑哪样还、差什么也在那里。画在 art/grovelore.js。
-// 写法见 story/side.js 的 ARCS、story/lore.js 的 SCENES。老存档也从头看，不跟别的线排队。
+// 「还礼」：农事本里掉出一包没拆的茶籽，竹溪就是这么走到的。头一段在她的地边上讲，后三段跟青姑说完话就讲。
+// 画在 art/grovelore.js。
 (function (G) {
   'use strict';
 
   const L = G.Lore, { on, ask, if0, if1, show } = L.kit, QING = '采茶的青姑';
   const towns = (s) => s.towns.grove;
 
-  // ---------- 茶树：讲完了，种得进自家的地 ----------
   G.Farm.add('grovetree', { name: '茶树', item: 'grovetea', grow: 18, again: 8, n: 1, when: ['spring', 'summer', 'autumn'], from: 'gift', where: '茶山的青姑那儿', note: '茶山的姐姐给的。还没还礼。……还上了。' });
 
-  // ---------- 什么时候讲 ----------
-  const HOE = ['plaque', 'spool', 'horse'];       // 头三样旧东西都挖出来了，农事本才翻到最后头
-  const BY = 64;                                  // 离地边这么近（像素）
-  /** 不营业的白天，在地边上；地离小馆远，站在地里不算在家：过了一天还没轮上，在小馆附近也说。 */
-  const spare = (s) => !s.open && s.clock < 18 && (G.Farm.gap(G.player.x, G.player.y) < BY || (s.side.open.grove > 0 && s.day > Math.floor(s.side.open.grove / 24)));
+  const HOE = ['plaque', 'spool', 'horse'];       // 头三样都挖出来了，才翻得到
+  /** 不营业的白天，在地边上；过了一天，在小馆附近也说。 */
+  const spare = (s) => !s.open && s.clock < 18 && (G.Farm.gap(G.player.x, G.player.y) < 64 || (s.side.open.grove > 0 && s.day > Math.floor(s.side.open.grove / 24)));
   G.Side.add({
     id: 'grove', rest: 1, free: true, apart: 3, when: (s) => s.buildings.road >= 2 && HOE.every((k) => s.farm.found[k]),
     steps: [{ id: 'grove1', quick: true, when: spare }, { id: 'grove2', place: 'grove', when: (s) => !!towns(s).said.seed },
@@ -27,9 +23,7 @@
     },
   });
 
-  // ---------- 说的话 ----------
   const SCENES = {
-    // 一包茶籽
     grove1: () => on('groveseed',
       ['', '阿渔把农事本上的土抖了抖，抖出来一个纸包。'],
       ['', '油纸包得方方正正，没拆过。上头写着字。', show('words')],
@@ -45,7 +39,6 @@
       ['', '他去柴房找出一把砍刀，磨了一下午。', show('knife')],
       ['老周', '岔口我砍开。你见了人，先听着。她说话，插不进嘴。']),
 
-    // 茶山
     grove2: () => on('grovepick',
       ['', '青姑接过纸包，翻了个面，看见了那两行字。'],
       [QING, '她人呢？九年不捎个信。'],
@@ -63,7 +56,6 @@
       ['阿渔', '她记着呢。说还没还礼。'],
       [QING, '谁要她还！']),
 
-    // 九个罐子
     grove3: () => on('grovejars',
       ['', '茶寮后头一只矮柜，打开，里头九个罐子。'],
       [QING, '每年清明前，头一锅，给她留一罐。'],
@@ -80,7 +72,6 @@
       [QING, '别念！念了，我就得挑。'],
       [QING, '她挑不出来的，你替她挑。']),
 
-    // 还上了
     grove4: (f) => on('grovecups',
       ['', '阿渔把东西放在桌上，往她那边推了推。', show(f.grovegift || 'lamp')],
       ...{
@@ -110,6 +101,6 @@
     },
     facts: { grovegift: (s) => { const q = G.GroveGift.of(s); return q ? q.id : ''; } }, uses: { grove4: ['grovegift'] },
   });
-  /** 还上了礼，中秋走回家的路上就说起那罐茶。 */
+  /** 中秋走回家的路上。 */
   G.join(L.WALK, { grove: () => [['阿舟', '柜子上那罐茶，底下写着我的名字。'], ['阿渔', '茶山的姐姐留的，第十罐。'], ['阿舟', '前头九罐呢？'], ['阿渔', '开了一罐。剩下的等你去，她要当面数落你。']] });
 })(globalThis.G = globalThis.G || {});
