@@ -27,11 +27,11 @@
 
   // ---------- 早上的条子 ----------
 
-  /** 今天能拿来订桌的菜：会做，要的鱼白天抓得到。 */
+  /** 今天能拿来订桌的菜：会做，要的鱼白天抓得到，别的料不用出门找。 */
   function dishes(s) {
     const pool = G.Boat.pool(s);
     return G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id) && G.serves(id) === 1
-      && Object.keys(G.RECIPES[id].needs).every((it) => !G.FISH[it] || pool.includes(it)));
+      && Object.keys(G.RECIPES[id].needs).every((it) => (G.FISH[it] ? pool.includes(it) : !G.Town.from(s, it))));
   }
   /** 到点以前最多凑得出几份：水里同时有几条，中午那张就算几条；傍晚的多半天，算两倍。 */
   const most = (id, at) => Math.min(...Object.entries(G.RECIPES[id].needs)

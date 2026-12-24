@@ -396,7 +396,7 @@
   // =====================================================================
   // 鱼：俯视，按朝向逐像素生成（16 个方向 × 2 帧摆尾）。
   // =====================================================================
-  const FISH_ART = {
+  const FISH_ART = {                      // stripe 背上一条，bars 横着一道一道
     crucian: { W: 2.3, back: '#66784f', side: '#a9b888', tail: '#7f8c62' },
     shrimp: { W: 1.5, back: '#ee9a86', side: '#f9cdbd', tail: '#f3b3a0', feelers: '#f3b3a0' },
     carp: { W: 3.0, back: '#e2772b', side: '#f4aa55', tail: '#f08a3a', patch: '#fff2dc' },
@@ -410,6 +410,7 @@
     lobster: { W: 2.3, back: '#c63f38', side: '#e2655a', tail: '#d45048', claws: true, feelers: '#e2655a' },
     loach: { W: 1.4, back: '#8f8a86', side: '#e6e2da', tail: '#b4aca4', stripe: '#a59a8c', feelers: '#6f665e' },
     char: { W: 2.6, back: '#5b7f9c', side: '#f3d3cf', tail: '#e2836f', stripe: '#6f93ad' },
+    perch: { W: 3.2, back: '#8a9a3c', side: '#dcd884', tail: '#e8643a', bars: '#39452c' },
     // 海货，见 places/sea.js：whip 尾巴拖得细长，wings 张着翅膀，spots 一身斑点，bill 长嘴，sail 背上竖着帆，spiny 圆滚滚一身刺
     hairtail: { W: 1.5, back: '#a9bfd8', side: '#f2f8ff', tail: '#c4d4e6', whip: true },
     croaker: { W: 2.8, back: '#d8962a', side: '#ffe07a', tail: '#f0b23c' },
@@ -435,7 +436,7 @@
     const edge = rgb(C.dim(art.side, 0.38)), eye = rgb(PAL.line);
     const patch = art.patch ? rgb(art.patch) : null, stripe = art.stripe ? rgb(art.stripe) : null;
     const feel = art.feelers ? rgb(art.feelers) : null;
-    const more = { wings: art.wings && rgb(art.wings), spots: art.spots && rgb(art.spots), bill: art.bill && rgb(art.bill), sail: art.sail && rgb(art.sail) };
+    const more = { wings: art.wings && rgb(art.wings), spots: art.spots && rgb(art.spots), bill: art.bill && rgb(art.bill), sail: art.sail && rgb(art.sail), bars: art.bars && rgb(art.bars) };
     if (art.spiny) return Px.gen(size, size, (x, y) => {
       const dx = x + 0.5 - cx, dy = y + 0.5 - cy, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) + ang;
       if (r <= W) return r < W * 0.45 && dx + dy < 0 ? tail : dx + dy < W * 0.5 ? side : back;
@@ -482,6 +483,7 @@
           if (t > 0.8 && t < 0.92 && av > w * 0.4 && w > 1.1 * k) return eye;
           if (patch && t > 0.36 && t < 0.56 && av < w * 0.75) return patch;
           if (more.spots && t < 0.8 && av < w - 0.8 * k && G.hash2(Math.floor(u / (1.6 * k)) + 50, Math.floor(v / (1.4 * k)) + 50) < 0.3) return more.spots;
+          if (more.bars && t > 0.24 && t < 0.79 && (t - 0.24) % 0.115 < 0.06) return more.bars;
           if (av < w * 0.42) return stripe && t < 0.8 ? stripe : back;
           if (av > w - 0.85 * k && w > 1.6 * k) return edge;
           return stripe ? side : (av < w * 0.7 ? C_mid(back, side) : side);

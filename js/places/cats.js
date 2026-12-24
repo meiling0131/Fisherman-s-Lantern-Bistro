@@ -233,13 +233,15 @@
   /** 放到一格上。 */
   function land(c, t, floor) { c.actor.floor = floor; c.up = 0; c.hop = null; c.ball = null; G.Actor.place(c.actor, t.x, t.y); }
 
+  /** 挡着门口的那几格。 */
+  const byDoor = (r, x, y) => y >= r.oy + r.h - 2 && r.door.some((d) => Math.abs(d.x - x) < 2);
   /** 大堂里能待的格子：不占椅子、上菜的位置、灶台和出餐台跟前，也不蹲在门口。 */
   function hall() {
     const r = G.map.restaurant, list = [], no = new Set([r.stoveStand, r.chefStand, ...r.pickup, ...r.tables.map((t) => t.serve), G.Inn.steps(2)].map((t) => t.x + ',' + t.y));
     for (let y = r.oy + 1; y < r.oy + r.h; y++) {
       for (let x = r.ox; x < r.ox + r.w; x++) {
         if (!G.Map.walkable(G.map, x, y) || G.map.slow[y * G.map.w + x] || no.has(x + ',' + y)) continue;
-        if (y >= r.oy + r.h - 2 && r.door.some((d) => Math.abs(d.x - x) < 2)) continue;
+        if (byDoor(r, x, y)) continue;
         list.push({ x, y });
       }
     }
@@ -383,7 +385,7 @@
       for (let n = 1; n <= 4; n++) {
         const x = t.x + d * n;
         if (!G.Map.walkable(map, x, t.y) || map.slow[t.y * map.w + x] || (floor === 1 && (x < r.ox || x >= r.ox + r.w))) break;
-        if (n >= 2) list.push({ x, y: t.y });
+        if (n >= 2 && (floor === 2 || !byDoor(r, x, t.y))) list.push({ x, y: t.y });
       }
     }
     return list;

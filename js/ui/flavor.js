@@ -85,7 +85,7 @@
       else if (me.add.length >= F.MAX) G.UI.toast(`最多加 ${F.MAX} 样`);
       else if (have > 0) me.add.push(d.id);
       else if (G.Building.shopBuy(s, d.id, 1)) me.add.push(d.id);                    // 货郎就在村里，当场要一份
-      else { const t = G.Town.IDS.find((id) => G.TOWNS[id].goods[d.id]); G.UI.toast(t && !G.Town.traded(s, d.id) ? `${name(d.id)}要去${G.TOWNS[t].name}的市集买` : '金币不够', 'warn'); }
+      else { const from = G.Town.from(s, d.id); G.UI.toast(from ? `${name(d.id)}要去${G.TOWNS[from.id].name}的市集买` : '金币不够', 'warn'); }
       me.res = null;
     } else if (a === 'fl-source') { const needs = G.RECIPES[me.dish].needs; P.seek(Object.keys(needs).find((it) => (s.inv[it] || 0) < needs[it])); return true; }
     else if (a === 'fl-try') { me.res = F.trial(s, me.town, me.dish, me.add); G.UI.refresh(); }

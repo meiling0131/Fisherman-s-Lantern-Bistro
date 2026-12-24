@@ -32,23 +32,25 @@ function staff(s) {
 }
 const thing = (act, id) => G.map.objects.find((o) => o.act === act && (id == null || o.id === id));
 function reachable(map, x, y) { const a = map.spots.start; return !!G.Path.find(map, a.x, a.y, x, y); }
+/** 外头每一片都开了、驼队今天也在的一份存档。 */
+function wide(id) { const s = fresh(); s.day = 9; for (const a of Object.keys(G.TOWNS[id].out.areas || {})) s.towns[id].open[a] = 9; return s; }
 
 // ---------- 数据 ----------
 
-test('两个镇子各有一种鱼、两样料、一道当地菜，五位镇民把五种味道说全', () => {
+test('每个镇子有自己的鱼、料、当地菜，五位镇民把五种味道说全', () => {
   assert.deepEqual(Object.keys(G.TOWNS), IDS);
   const daily = ['veg', 'rice', 'spice', 'wood', 'stone'];
   for (const id of IDS) {
     const t = G.TOWNS[id];
     assert.equal(G.FISH[t.fish].town, id);
     assert.equal(G.ITEMS[t.fish].kind, 'fish');
-    assert.equal(Object.keys(t.goods).length, 2);
+    assert.ok(Object.keys(t.goods).length >= 2);
     for (const it of Object.keys(t.goods)) { assert.equal(G.ITEMS[it].kind, 'side'); assert.ok(!daily.includes(it)); }
     assert.equal(G.RECIPES[t.dish].town, id);
     assert.ok(G.RECIPES[t.dish].needs[t.fish], '当地菜用当地鱼');
-    assert.deepEqual(t.folk.map((f) => f.axis).sort(), Object.keys(G.TASTES).sort());
+    assert.deepEqual(G.Town.tasters(id).map((f) => f.axis).sort(), Object.keys(G.TASTES).sort());
     for (const k of Object.keys(G.TASTES)) assert.ok(t.taste[k] >= 0 && t.taste[k] <= 3, `${id} ${k}`);
-    for (const f of t.folk) assert.ok(f.name && f.say && f.more.length >= 2);
+    for (const f of t.folk) assert.ok(f.name && (f.say || !f.axis) && f.more.length >= 2);
   }
   assert.notDeepEqual(G.TOWNS.sand.taste, G.TOWNS.snow.taste);
 });
@@ -57,7 +59,7 @@ test('两个镇子各有一种鱼、两样料、一道当地菜，五位镇民�
 
 for (const id of IDS) {
   test(`${id}：从车站走得到每样东西、每位镇民跟前`, () => {
-    const map = G.TownMap.build(id, fresh());
+    const map = G.TownMap.build(id, wide(id));
     const { start } = map.spots;
     assert.ok(G.Map.walkable(map, start.x, start.y));
     for (const o of map.objects) {
@@ -174,10 +176,10 @@ test('镇上的水里只有当地的鱼，叉得到，背在身上', () => {
     const s = begin(), sp = G.TOWNS[id].fish;
     G.Town.go(id);
     assert.ok(G.fish.length >= 3);
-    assert.ok(G.fish.every((f) => f.sp === sp));
-    const f = G.fish[0];
+    assert.ok(G.fish.every((f) => G.FISH[f.sp].town === id));
+    const f = G.fish.find((q) => q.sp === sp);
     f.big = false; f.def = Object.assign({}, f.def, { cruise: 0, flee: 0 });
-    G.fish.splice(1);
+    G.fish.splice(0, G.fish.length, f);
     for (let i = 0; i < 40 && !G.Town.pack[sp]; i++) { G.Sim.tap(f.x, f.y); run(1); }
     assert.ok(G.Town.pack[sp] >= 1, `${id} 叉到 ${G.Town.pack[sp]}`);
     assert.ok(s.stats.caught[sp] >= 1);
@@ -489,7 +491,7 @@ test('问口味：每位说一样，记进口味本；问过的再聊就是闲�
   const s = begin(), t = G.TOWNS.sand;
   G.Town.go('sand');
   assert.equal(G.Town.heard(s, 'sand'), 0);
-  t.folk.forEach((f, i) => {
+  G.Town.tasters('sand').forEach((f, i) => {
     const r = G.Town.talk(s, f.id);
     assert.deepEqual([r.fresh, r.axis, r.level, r.name], [true, f.axis, t.taste[f.axis], f.name]);
     assert.equal(G.Town.heard(s, 'sand'), i + 1);
@@ -670,12 +672,14 @@ test('冲着一条鱼去就是叉鱼：鱼游到赛道的旗子后头，也不�
   assert.equal(log[0] && log[0].p.panel, 'play');
 });
 
-test('大按钮一步步带路：问口味 → 叉鱼 → 学菜 → 买料 → 回村；天晚了催着回', () => {
+test('大按钮一步步带路：问口味 → 有话说的人 → 叉鱼 → 学菜 → 买料 → 外头；天晚了催着回', () => {
   const s = begin(), t = G.TOWNS.sand;
   G.Town.go('sand');
   assert.match(G.Sim.guide().label, /口味 0\/5/);
   assert.equal(G.Sim.guide().obj.act, 'folk');
-  for (const f of t.folk) G.Town.talk(s, f.id);
+  for (const f of G.Town.tasters('sand')) G.Town.talk(s, f.id);
+  assert.match(G.Sim.guide().label, /老沙/, '谁有话要说，先带到他跟前');
+  G.Outing.tell(s, G.Outing.wants(s, 'sha'));
   assert.match(G.Sim.guide().label, /银鳅 0\/3/);
   assert.ok(G.Sim.guide().fish);
   s.inv.loach = 3;
@@ -683,7 +687,7 @@ test('大按钮一步步带路：问口味 → 叉鱼 → 学菜 → 买料 → 
   G.Town.learn(s);
   assert.equal(G.Sim.guide().obj.act, 'market');
   G.Town.buy(s, 'cumin', 1);
-  assert.equal(G.Sim.guide().obj.act, 'cart');
+  assert.equal(G.Sim.guide().obj.act, 'slope', '正事办完了，外头还有得玩');
   s.towns.sand.heard = {};
   s.clock = 22.2;
   assert.equal(G.Sim.guide().obj.act, 'cart');

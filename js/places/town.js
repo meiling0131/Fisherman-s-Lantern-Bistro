@@ -253,6 +253,15 @@
   };
   /** 货郎肯不肯捎这样料：在当地买过一回，就搭上线了。 */
   T.traded = (s, item) => T.IDS.some((id) => s.towns[id].trade && G.TOWNS[id].goods[item]);
+  /** 这样东西要去哪个镇弄：{ id, how 叉、买、摘 }；镇上没有的是 null，人在村里、货郎今天就有的也是 null。 */
+  T.from = (s, item) => {
+    if (!T.at && G.Building.shopList(s).includes(item)) return null;
+    for (const id of T.IDS) {
+      const t = G.TOWNS[id], how = G.FISH[item] ? (G.FISH[item].town === id ? '叉' : '') : t.goods[item] ? '买' : t.out.wild.some((q) => q.item === item) ? '摘' : '';
+      if (how) return { id, how };
+    }
+    return null;
+  };
 
   /** 支线里带给掌勺的那只食盒，是不是该递上去了。 */
   const gift = () => G.Side.due(G.state, G.TOWNS[T.at].master.id);
@@ -312,7 +321,7 @@
     if (!s.known[t.dish]) {
       const have = T.have(s, t.fish), def = G.FISH[t.fish];
       if (have >= t.give) return to(find('master'), `找${t.master.name}学菜`);
-      const f = def.tier <= G.tool(s).tier && G.Fishing.nearest(p.x, p.y, Infinity, (q) => !G.Fishing.hidden(q));
+      const f = def.tier <= G.tool(s).tier && G.Fishing.nearest(p.x, p.y, Infinity, (q) => q.sp === t.fish && !G.Fishing.hidden(q));
       if (f) return { x: f.x, y: f.y, fish: f, label: `叉${def.name} ${have}/${t.give}` };
     }
     if (!s.towns[T.at].trade) return to(find('market'), '逛逛市集');

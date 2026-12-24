@@ -22,7 +22,7 @@
   const STYLE = { heat: { salt: 1, aroma: 1 }, toss: { salt: 1, aroma: 1 }, stew: { salt: 1, sweet: 1 } };
   const RAW = {
     spice: { hot: 1, aroma: 1 }, osmanthus: { sweet: 1, aroma: 1 }, mugwort: { aroma: 1 }, leaf: { aroma: 1 }, sugar: { sweet: 1 },
-    cumin: { aroma: 1 }, butter: { aroma: 1 }, chili: { hot: 1 }, berry: { sour: 1 },
+    cumin: { aroma: 1 }, butter: { aroma: 1 }, chili: { hot: 1 }, berry: { sour: 1 }, grape: { sweet: 1 },
   };
   const OWN = {
     big_soup: { salt: 1 }, salt_shrimp: { salt: 2 }, fried_sardine: { salt: 2, aroma: 1 }, squid_plate: { salt: 2, hot: 1, aroma: 2 },

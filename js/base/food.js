@@ -189,6 +189,20 @@
     // 试菜失败的产物：能端出去卖，但不在菜谱里
     hodgepodge: { name: '神秘大杂烩', tier: 1, needs: {}, time: 0, price: 12, odd: true },
   };
+  // ---- 月牙镇 ----  泉眼深处的五道黑、葡萄沟的葡萄，还有镇上人教的三道菜，见 places/sand.js
+  Object.assign(G.ITEMS, {
+    perch: { name: '五道黑', kind: 'fish' },
+    grape: { name: '葡萄', kind: 'side', worth: 10 },      // 货郎不卖，自己去沟里摘
+  });
+  Object.assign(G.FISH, {
+    perch: { name: '五道黑', zones: ['pool_deep'], tier: 2, hand: 0, cruise: 1.2, flee: 3.2, alert: 2.2, from: 6, to: 24, count: 3, len: 14, cm: 30, town: 'sand' },
+  });
+  Object.assign(G.RECIPES, {
+    raisin_rice: { name: '葡萄干抓饭', tier: 3, needs: { rice: 1, lamb: 1, grape: 1 }, time: 12, price: 130, style: 'toss', town: 'sand' },
+    willow_perch: { name: '红柳烤鱼', tier: 4, needs: { perch: 1, cumin: 1, chili: 1 }, time: 12, price: 195, style: 'heat', town: 'sand' },
+    gulouzi: { name: '古楼子', tier: 4, needs: { lamb: 2, flour: 1, spice: 1 }, time: 14, price: 230, style: 'heat', town: 'sand' },
+  });
+
   G.DISH_ORDER = Object.keys(G.RECIPES);                               // 出餐台上可能有的菜
   G.RECIPE_ORDER = G.DISH_ORDER.filter((id) => !G.RECIPES[id].odd);    // 做得出来的菜
   G.SEASONAL = [1, 1, 1, 1.5, 1.9, 2.4];      // 时令菜、节日菜、节气菜卖几倍价，下标是灶台等级

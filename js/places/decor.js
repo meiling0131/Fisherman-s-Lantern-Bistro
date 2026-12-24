@@ -16,6 +16,7 @@
   const def = (D.def = (id) => F[id] || G.FIXTURES[id]);
   G.FURN_TABS = [['home', '家常'], ['play', '好玩的'], ['glow', '灯火花草'], ['rug', '铺的'], ['wall', '墙上'], ['paper', '墙纸'], ['board', '地板']];
   const add = (tab, on, id, name, w, h, tall, price, cosy, text, more) => { F[id] = Object.assign({ name, tab, on, w, h, tall, price, cosy, text }, more); };
+  D.add = add;                                 // 各镇送的几样，写在各镇自己的文件里
   const floor = (tab, ...a) => add(tab, 'floor', ...a);
   const have = (s, it) => s.inv[it] || 0;
   const FLOWER = { winter: '腊梅', spring: '桃花', summer: '荷花', autumn: '桂花' };      // 大瓷瓶里插什么，跟着季节

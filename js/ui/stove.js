@@ -246,7 +246,7 @@
   /** 关掉面板，去弄这样东西：笼里有就去收，抓得到就去抓，配菜找货郎。 */
   P.seek = (it) => {
     if (!it) return;
-    const s = G.state, town = G.Town.IDS.find((id) => G.TOWNS[id].fish === it || G.TOWNS[id].goods[it]), go = (act) => G.Sim.visit(G.map.objects.find((o) => o.act === act));
+    const s = G.state, from = G.Town.from(s, it), go = (act) => G.Sim.visit(G.map.objects.find((o) => o.act === act));
     const far = G.FISH[it] ? G.FISH[it].town === 'sea' : it === 'pepper';                    // 外海才有的
     if (far || G.Town.at === 'sea') {
       P.close();
@@ -257,11 +257,12 @@
     }
     if (G.Town.at) {
       P.close();
-      if (town !== G.Town.at) return G.UI.toast(town ? `${itemName(it)}要去${G.TOWNS[town].name}找` : '先坐车回村再去找');
-      if (!G.FISH[it]) return go('market');
-    } else if (town && (G.FISH[it] || !G.Town.traded(s, it))) {      // 邻镇才有的：去驿站坐车
+      if (!from || from.id !== G.Town.at) return G.UI.toast(from ? `${itemName(it)}要去${G.TOWNS[from.id].name}找` : '先坐车回村再去找');
+      if (from.how === '买') return go('market');
+      if (from.how === '摘') { const o = G.map.objects.find((q) => q.item === it); return o ? G.Sim.visit(o) : G.UI.toast(`${itemName(it)}今天摘完了，明天再来`); }
+    } else if (from) {                                 // 邻镇才有的：去驿站坐车
       P.close();
-      G.UI.toast(`${itemName(it)}要去${G.TOWNS[town].name}${G.FISH[it] ? '叉' : '买'}，先到驿站坐车`);
+      G.UI.toast(`${itemName(it)}要去${G.TOWNS[from.id].name}${from.how}，先到驿站坐车`);
       return go('station');
     }
     const box = G.Auto.IDS.find((id) => s.buildings[id] && G.Auto.box(s, id)[it]);

@@ -100,11 +100,12 @@
     G.spears.length = 0;
     G.Fight.reset();                       // 换了一局，没拉完的大鱼就算了
     allowed = {}; pools = {}; timers = {};
-    const here = map.town || '', own = here && G.TOWNS[here].fish;      // 外镇的水都叫 pool，别处的鱼不来
+    const here = map.town || '', own = here && G.TOWNS[here].fish;
     for (const sp of SWIM) {
-      const mask = new Uint8Array(G.ZONE_NAMES.length), mine = sp === own || (G.FISH[sp].town || '') === here;
+      if (sp !== own && (G.FISH[sp].town || '') !== here) continue;      // 外镇的水都叫 pool，别处的鱼不来，也不占这儿的随机数
+      const mask = new Uint8Array(G.ZONE_NAMES.length);
       let pool = [];
-      for (const z of mine ? G.FISH[sp].zones : []) { mask[G.ZONE_NAMES.indexOf(z)] = 1; pool = pool.concat(map.zoneTiles[z]); }
+      for (const z of G.FISH[sp].zones) { mask[G.ZONE_NAMES.indexOf(z)] = 1; pool = pool.concat(map.zoneTiles[z]); }
       allowed[sp] = mask;
       pools[sp] = pool;
       timers[sp] = G.randRange(6, 10);
@@ -427,7 +428,7 @@
     // 少了就补：每个鱼种各自每 6–10 秒补一条
     const want = F.targetCounts(clock, state);
     for (const sp of Object.keys(want)) {
-      if ((have[sp] || 0) >= want[sp]) continue;
+      if (!pools[sp] || (have[sp] || 0) >= want[sp]) continue;
       timers[sp] -= dt;
       if (timers[sp] > 0) continue;
       timers[sp] = spawn(sp, player) ? G.randRange(6, 10) : 2;

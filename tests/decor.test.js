@@ -6,6 +6,8 @@ const { G, fresh, record } = require('./helpers');
 const DT = 0.05;
 const H = () => G.Home;
 const D = () => G.Decor;
+/** 各镇送的几样：游记记满了送的、镇上人给的、换来的，在各镇自己的测试里管。 */
+const AFAR = new Set(G.Town.IDS.flatMap((id) => { const o = G.TOWNS[id].out; return [o.gift, ...[...o.talks, ...(o.swap ? o.swap.offers : [])].flatMap((q) => Object.keys(q.give || {}))]; }));
 
 /** 开一局。day 第几天、clock 几点、lv 小馆几级、cot 小屋几级、coins 金币；故事从第 1 天讲起。 */
 function start(o) {
@@ -127,7 +129,7 @@ test('扩大以后照样能醒来、走到床边、走出门', () => {
 
 test('家具四十来件，墙纸地板各四五种，送的十件；价钱 60 到 9000', () => {
   const all = Object.entries(G.FURNITURE);
-  const sold = all.filter(([, f]) => f.price), gifts = all.filter(([, f]) => !f.price).map(([id]) => id);
+  const sold = all.filter(([, f]) => f.price), gifts = all.filter(([id, f]) => !f.price && !AFAR.has(id)).map(([id]) => id);
   const kind = (on) => sold.filter(([, f]) => f.on === on);
   assert.ok(kind('floor').length + kind('rug').length + kind('wall').length >= 38);
   for (const on of ['paper', 'board']) assert.ok(kind(on).length >= 4 && kind(on).length <= 5, on);
@@ -420,7 +422,7 @@ test('床挪到哪儿，就在哪儿醒，也走到哪儿睡', () => {
 });
 
 test('后墙：头一级一排，往后上下两排；3 级起，墙饰一样一件全挂得上', () => {
-  const walls = Object.keys(G.FURNITURE).filter((id) => G.FURNITURE[id].on === 'wall');
+  const walls = Object.keys(G.FURNITURE).filter((id) => G.FURNITURE[id].on === 'wall' && !AFAR.has(id));
   const hang = (cot) => {
     const s = start({ cot, lv: 6 });
     return walls.filter((id) => { D().give(s, id); const at = D().spot(s, id); return at && D().put(s, id, at.x, at.y); });
