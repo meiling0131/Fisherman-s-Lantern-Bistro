@@ -265,7 +265,7 @@
   P.seek = (it) => {
     if (!it) return;
     const s = G.state, from = G.Town.from(s, it), go = (act) => G.Sim.visit(G.map.objects.find((o) => o.act === act));
-    const far = G.FISH[it] ? G.FISH[it].town === 'sea' : it === 'pepper';                    // 外海才有的
+    const far = G.FISH[it] ? G.FISH[it].town === 'sea' : it === 'pepper' && !from;           // 外海才有的；哪个镇上买得到，就去镇上
     if (far || G.Town.at === 'sea') {
       P.close();
       G.UI.toast(!far ? '先返航，回村再去找' : `${itemName(it)}在外海${G.FISH[it] ? '，追上鱼群就有' : '，送菜、捞箱子会得着'}`);
