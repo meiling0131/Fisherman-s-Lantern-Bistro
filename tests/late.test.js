@@ -214,7 +214,7 @@ test('晚到的一份一份来：每到一份，全盖满的村子都照常过�
   s.clock = 14.2;
   G.Sim.init(s);
   if (G.Home.inside) G.Home.leave();
-  G.Trip.init(); G.OutingView.init(); G.Render.init();
+  G.Trip.init(); G.OutingView.init(); G.Render.init(); G.UI.basket = () => ({ x: 0, y: 0 });      // 抓着的鱼往哪儿飞
   const SPOTS = [[4, 17], [41, 29], [33, 5], [24, 22]];      // 温泉馆门口、码头、地里、小馆门口
   const live = (f) => {
     try {
