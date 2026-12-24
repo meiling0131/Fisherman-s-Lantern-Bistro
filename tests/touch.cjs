@@ -521,7 +521,7 @@ async function flaky(fate) {
   const asked = {}, held = {};
   const TYPE = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png' };
   const server = createServer((q, r) => {
-    const file = new URL(q.url, 'http://x').pathname.slice(1) || 'index.html', kind = file.split('.').pop();
+    const { pathname, search } = new URL(q.url, 'http://x'), file = pathname.slice(1) || 'index.html', kind = file.split('.').pop();
     asked[file] = (asked[file] || 0) + 1;
     const type = { 'content-type': TYPE[kind], 'cache-control': 'max-age=600' };      // 和 GitHub Pages 一样，存十分钟
     const give = (body) => { r.writeHead(200, type); r.end(body); };
@@ -535,7 +535,7 @@ async function flaky(fate) {
       else if (how > 0 || !TYPE[kind]) { r.writeHead(how > 0 ? how : 404); r.end(); }
       else real();
     };
-    answer(fate(file, asked[file]));
+    answer(fate(file, asked[file], search));
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   server.unref();                                 // 中途查出错来，别让它拖着不退
@@ -711,6 +711,12 @@ async function later({ p }) {
   assert.deepEqual(errors, []);
   await q.close();
   site.close();
+  // 有的地方不认网址后头带的版次：换原来的网址再要，一样到得齐
+  const plain = await flaky((f, n, tail) => (LATE.includes(f) && tail ? 404 : 0)), w = await p.context().browser().newPage(PHONE);
+  await w.goto(plain.url, { waitUntil: 'commit' });
+  await w.waitForFunction((n) => window.G && G.LATE && G.LATE.length < n, LATE.length - 2, { timeout: 9000 });
+  await w.close();
+  plain.close();
 }
 
 /** 只打开看一眼、没点开始就切走：不存档。不然没玩过的人下次来也会看到「继续游戏」。 */

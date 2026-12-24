@@ -24,7 +24,7 @@
   // 有文件没下载下来就自己补：从断的那个起，隔一会儿重新下载；补不回来，就写明是哪个、为什么。
   // 它自己不能是单独的文件，要赶在头一个文件前面，写法也要老浏览器读得懂。一个都没断的时候，它什么也不做。
   (function () {
-    var BUILD = '2.2';                           // 版次，和 js/core.js 里的 G.BUILD 一样。每上线一回就一起换一个
+    var BUILD = '2.3';                           // 版次，和 js/core.js 里的 G.BUILD 一样。每上线一回就一起换一个
     var doc = document, win = window, CSS = 'css/ui.css';
     var WAIT = [500, 1500, 3000, 5000];       // 每次重试之前等多久（毫秒）
     var SLOW = 3000;                           // 等了这么久还没开局，就说一声
@@ -126,7 +126,7 @@
     /** 整套换新以后，原来的网址存着的是旧的，都带上记号。 */
     function at(url) { return tail ? url.split('?')[0] + tail : url; }
     /** 第一、三次重试换个全新的网址，免得老拿到浏览器存坏了的那一份；第二、四次用原来的。 */
-    function fresh(url) { return tries % 2 || tries && tail ? url + (url.indexOf('?') < 0 ? '?' : '&') + 'r=' + Date.now() : at(url); }
+    function fresh(url) { return tries % 2 || tries && tail ? url + '?r=' + Date.now() : at(url); }
     function giveUp(file) {
       over = true;
       if (navigator.onLine === false) say('没连上网', '还差几个文件，连上网就接着下载。\n玩过的进度不会丢。', '还差 ' + file, true);
@@ -160,13 +160,13 @@
       if (box) box.parentNode.removeChild(box);
       later();
     }
-    /** 开了局，再下外镇的画，一个跟一个；断了、读不懂，隔一会儿再要，要到为止。G.LATE 是排着队还没到的。网址带上版次，免得浏览器给旧的。 */
+    /** 开了局，再下外镇的画，一个跟一个；断了、读不懂，隔一会儿再要，要到为止。G.LATE 是排着队还没到的。网址带上版次，免得浏览器给旧的；带着要不到，就换原来的网址，两样轮着来。 */
     function later() {
       var list = win.G.LATE = [].map.call(doc.querySelectorAll('script[type="late"]'), function (q) { return q.getAttribute('src'); }), junk = false, el;
       function next() {
         if (!list.length) return;
         el = doc.createElement('script');
-        el.src = fresh(list[0] + '?v=' + BUILD);
+        el.src = tries % 2 ? list[0] : list[0] + '?v=' + BUILD + (tries ? '&r=' + Date.now() : '');
         el.onload = function () { if (junk) return miss(); list.shift(); tries = 0; next(); };
         el.onerror = miss;
         doc.body.appendChild(el);

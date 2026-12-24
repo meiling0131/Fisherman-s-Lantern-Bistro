@@ -4,7 +4,7 @@
 
   G.SAVE_VERSION = 1;
   /** 更新说到第几回。老存档里比它小，就把村里新添的东西说一遍，见 ui/news.js 的 fresh。 */
-  G.NEWS = 6;
+  G.NEWS = 7;
 
   /** 只管一天的经营数据：每天早上换新的。 */
   G.newDaily = (day) => ({

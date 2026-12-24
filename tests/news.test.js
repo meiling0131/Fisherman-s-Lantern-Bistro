@@ -15,7 +15,7 @@ test('最上头那版就是现在这版，往下一版比一版旧，日期跟�
     assert.ok(num(G.VERSIONS[i].v) < num(G.VERSIONS[i - 1].v), G.VERSIONS[i].v);
     assert.ok(G.VERSIONS[i].date <= G.VERSIONS[i - 1].date, G.VERSIONS[i].v);
   }
-  assert.deepEqual(G.VERSIONS.map((v) => v.v), ['2.2', '2.1', '2.0', '1.5', '1.4', '1.3', '1.2', '1.1', '1.0']);
+  assert.deepEqual(G.VERSIONS.map((v) => v.v), ['2.3', '2.2', '2.1', '2.0', '1.5', '1.4', '1.3', '1.2', '1.1', '1.0']);
 });
 
 test('每一版有名字、有日期、有几类；每条有图标、有名字、有一句话，不重名', () => {
@@ -41,7 +41,7 @@ test('点得开的那几条，指着的面板真有；指着的建筑也真有',
 });
 
 test('老存档要说的是最新这一版：说过的回数和版本一起涨', () => {
-  assert.equal(G.NEWS, 6);
-  assert.equal(G.VERSIONS.filter((v) => v.news).length, 5, '1.4、1.5、2.0、2.1、2.2 五版会弹公告');
+  assert.equal(G.NEWS, 7);
+  assert.equal(G.VERSIONS.filter((v) => v.news).length, 6, '1.4、1.5、2.0、2.1、2.2、2.3 六版会弹公告');
   assert.equal(Math.max(...G.VERSIONS.map((v) => v.news || 0)), G.NEWS);
 });
