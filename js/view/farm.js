@@ -109,6 +109,18 @@
     }
   }
 
+  // ---------- 麻雀，见 village/birds.js ----------
+  const PERCH = 6;                             // 落在菜尖上，离地多高
+  /** 落着的一下一下啄；换地方划一道弧；飞走的越飞越高。 */
+  function sparrows(add, env) {
+    for (const b of G.Birds.list) {
+      const u = Math.min(1, b.t / b.dur), sit = b.st === 'sit', far = b.st === 'off', left = sit ? b.i % 2 > 0 : far ? b.side < 0 : b.x < b.fx;
+      const x = sit ? b.x : far ? b.fx + b.side * u * 150 : G.lerp(b.fx, b.x, u), y = sit || far ? b.y : G.lerp(b.fy, b.y, u), z = PERCH + (sit ? 0 : far ? u * 140 : Math.sin(Math.PI * u) * 20);
+      const c = A.sparrow(sit ? (Math.sin(env.time * 7 + b.i * 2.1) > 0.4 ? 1 : 0) : 2 + (Math.floor(env.time * 15 + b.i) & 1), left);
+      add(y + 2, c, Math.round(x - c.width / 2), Math.round(y - c.height - z));
+    }
+  }
+
   // ---------- 排进画面 ----------
   let last = 0;
   /** 下雪天头上顶一层雪。 */
@@ -139,12 +151,24 @@
     if (F.beds(s) > 2) { const c = capped(A.scare(), env); add(Y + 2 * TILE, c, X + W + 2, Y + 2 * TILE - c.height); }
     coop(add, s, dt);
     haulers(add, env);
+    sparrows(add, env);
     const b = F.beast;
     if (b) { const c = A.critter(b.kind, b.dir, b.st === 'eat' ? 3 : Math.floor(env.time * 9) % 3); add(b.y, c, Math.round(b.x - c.width / 2), Math.round(b.y - c.height + 2)); }
+  }
+  // ---------- 来田头换东西的街坊，见 village/swap.js ----------
+  const trader = (queue) => { const g = G.Swap.guest; if (g && !G.Town.at) queue(g.a, G.DaysArt.dress(g), g.fade < 1 ? { alpha: g.fade } : null); };
+  /** 他头顶两个气泡：左边要什么、几份，右边拿什么换。够了左边打个勾。 */
+  function bargain(s) {
+    const g = G.Swap.guest, o = s.farm.swap;
+    if (!g || g.st !== 'wait' || !o || !R.onScreen(g.a.x - 26, g.a.y - 54, 52, 30)) return;
+    const x = R.sx(g.a.x), y = R.sy(g.a.y) - 48 + Math.round(Math.sin(R.time * 3) * 1.2), ok = !G.Swap.lack(s);
+    R.bubble(x - 12, y, false, o.want); R.badge(x - 2, y + 10, o.n);
+    R.bubble(x + 12, y, ok, o.give); R.badge(x + 22, y + 10, o.m);
   }
   /** 田上头的气泡：熟了一片；蛋下好了；夜里有动静。 */
   function bubbles() {
     const s = G.state, p = G.player;
+    if (!G.Town.at) bargain(s);
     if (G.Town.at || !F.open(s) || !near()) return;
     if (F.beast && F.beast.st !== 'flee') R.remind(F.beast.x, F.beast.y - 42, 'alarm', true);
     if (F.covers(p.x, p.y)) return;
@@ -176,6 +200,7 @@
     const seen = (e) => !e.by || R.sees(e.x, e.y);
     R.things.push(things);
     R.overlays.push(bubbles);
+    R.actors.push(trader);
     Px.onLost(() => { soil = null; });
     for (const evt of ['farm:open', 'farm:cut', 'farm:clear', 'farm:reap', 'farm:sow', 'farm:water', 'farm:strip', 'farm:big', 'farm:bed', 'map:changed']) on(evt, now);
     on('farm:cut', (e) => R.burst(e.x, e.y, 6, LEAFY, 34, 120, 0.45));
@@ -206,6 +231,13 @@
     on('farm:strip', (e) => { if (R.sees(e.x, e.y)) { R.float(e.x, e.y - 12, '咔嚓', { color: '#ffd9a0', dur: 0.9 }); R.burst(e.x, e.y, 5, LEAFY, 28, 120, 0.4); } });
     on('farm:shoo', (e) => R.float(e.x, e.y - 22, e.n ? `${SAY[e.kind]} +${e.n}` : SAY[e.kind], { icon: e.item, color: '#fff3d6', dur: 1.8 }));
     on('farm:egg', (e) => R.gather(e.x, e.y, { [e.item]: e.n }, true));
+    const FLUFF = ['#c08a56', '#ead9b8', '#fff6e6'];
+    on('birds:hop', (e) => R.burst(e.x, e.y - 8, 3, FLUFF, 30, 60, 0.5));
+    on('birds:off', (e) => { R.burst(e.x, e.y - 8, 5, FLUFF, 36, 60, 0.6); R.gather(e.x, e.y, { [e.item]: e.n }, true); });
+    on('birds:clear', (e) => { R.float(G.player.x, G.player.y - 34, `一只不剩！+${e.n}`, { icon: e.item, big: true, color: G.PAL.gold, dur: 2.2 }); R.burst(G.player.x, G.player.y - 20, 16, JOY, 56, 70, 0.9); });
+    const said = (e) => R.float(e.x, e.y - (e.lack ? 58 : 34), `${e.name}：${e.text}`, { color: '#fff3d6', dur: 2.4 });      // 没换成，气泡还在：话冒在气泡上头
+    on('swap:ask', said);
+    on('swap:done', (e) => { said(e); R.gather(e.x, e.y - 8, { [e.give]: e.m }, true); });
     on('farm:done', (e) => R.float(e.x, e.y - 30, '都干完了', { color: '#d8f5b0', big: true, dur: 1.6 }));
   };
 })(globalThis.G = globalThis.G || {});

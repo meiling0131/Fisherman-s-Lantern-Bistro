@@ -3,7 +3,7 @@
 // state.farm = { at 第几天开的地（0 还没开）, land 每格还要几下才清得干净, bed 每格种着什么, pick 手上的种子, last 上一回下的种, known 种子 -> 哪天得的,
 //   total 一共收过几格, got 作物 -> 收过几格, found 旧东西 -> 哪天挖出来的, lv 添置 -> 几级, due 明早装好的, off 石磨停掉的, big 大个头 { id, i 左上角, pulls 拔了几下 }, bigs 长过大个头的 }
 // bed 里一格：null 空着 | { was 上一回种的 } | { id, age 长了几个钟头, wet 还湿几个钟头, dry 干过没有, n 收过几回, fast 宜种那天下的种 }
-// state.daily.farm = { eggs 还没捡的蛋, fruit 摘过的果树, prowl 今晚来过没有, seed 船上那包买了没有, built 今早装好了什么, big 今天拔出来的大个头 }
+// state.daily.farm = { eggs 还没捡的蛋, fruit 摘过的果树, prowl 今晚来过没有, seed 船上那包买了没有, built 今早装好了什么, big 今天拔出来的大个头, swap 见 swap.js, birds 见 birds.js }
 // 人在地里干到哪了是运行时的，不进存档。话在 story/farmlore.js，画在 art/farm.js 和 view/farm.js，面板在 ui/farm.js。
 (function (G) {
   'use strict';
@@ -18,7 +18,7 @@
   F.N = F.AT.w * F.AT.h;
   const COLS = 2;                                  // 一垄两列
   F.BEDS = F.AT.w / COLS;
-  F.OPEN = [0, 12, 45, 110, 200];                  // 每一垄，要收过几格才开
+  F.OPEN = [0, 15, 70, 200, 400];                  // 每一垄，要收过几格才开
   F.HARD = { grass: 1, rock: 3, stump: 4 };        // 各要几下
   // 开荒前的样子：, 草  o 石头  T 树桩。树桩就是原来长在这儿的树，见 base/map.js
   const WILD = [',,T,,o,,o,', ',o,,,,o,,,', ',,,oT,,o,o', ',,o,,oT,,T', ',,,,,,,,,,'].join('');
@@ -59,21 +59,21 @@
 
   const ALL = ['autumn', 'winter', 'spring', 'summer'];
   F.CROPS = {
-    greens: { name: '青菜', item: 'veg', grow: 8, n: 3, when: ALL, from: 'jar' },
-    radish: { name: '萝卜', item: 'radish', grow: 20, n: 3, when: ['autumn', 'winter', 'spring'], from: 'jar', big: 'radish_pillow' },
-    bean: { name: '豆子', item: 'bean', grow: 20, n: 3, when: ['spring', 'summer', 'autumn'], from: 'jar', dish: 'salt_bean' },
-    cress: { name: '荠菜', item: 'cress', grow: 8, n: 2, when: ['winter', 'spring'], from: 2 },
-    napa: { name: '白菜', item: 'napa', grow: 20, n: 2, when: ['autumn', 'winter'], from: 2, dish: 'napa_shrimp', big: 'napa_cushion' },
-    chive: { name: '韭菜', item: 'chive', grow: 14, again: 8, n: 2, when: ['spring', 'summer', 'autumn'], from: 3, dish: 'chive_shrimp' },
-    cuke: { name: '黄瓜', item: 'cuke', grow: 20, again: 10, n: 2, when: ['spring', 'summer'], from: 3, dish: 'smashed_cuke' },
-    eggplant: { name: '茄子', item: 'eggplant', grow: 24, again: 12, n: 2, when: ['summer', 'autumn'], from: 4, dish: 'braised_eggplant' },
-    melon: { name: '西瓜', item: 'melon', grow: 40, n: 3, when: ['summer'], from: 4, big: 'melon_stool' },
-    taro: { name: '芋头', item: 'taro', grow: 40, n: 4, when: ['summer', 'autumn'], from: 5, big: 'taro_stool' },
-    tomato: { name: '番茄', item: 'tomato', grow: 24, again: 12, n: 2, when: ['spring', 'summer'], from: 'boat', dish: 'tomato_egg' },
-    potato: { name: '土豆', item: 'potato', grow: 30, n: 4, when: ['spring', 'autumn'], from: 'boat', dish: 'sour_potato' },
-    corn: { name: '玉米', item: 'corn', grow: 30, n: 3, when: ['summer', 'autumn'], from: 'boat', dish: 'roast_corn' },
-    chili: { name: '辣椒', item: 'chili', grow: 24, again: 12, n: 2, when: ['summer', 'autumn'], from: 'boat', dish: 'tiger_chili' },
-    pumpkin: { name: '南瓜', item: 'pumpkin', grow: 44, n: 4, when: ['summer', 'autumn'], from: 'boat', dish: 'pumpkin_congee', big: 'pumpkin_lamp' },
+    greens: { name: '青菜', item: 'veg', grow: 5, n: 2, when: ALL, from: 'jar' },
+    radish: { name: '萝卜', item: 'radish', grow: 12, n: 2, when: ['autumn', 'winter', 'spring'], from: 'jar', big: 'radish_pillow' },
+    bean: { name: '豆子', item: 'bean', grow: 12, n: 2, when: ['spring', 'summer', 'autumn'], from: 'jar', dish: 'salt_bean' },
+    cress: { name: '荠菜', item: 'cress', grow: 6, n: 2, when: ['winter', 'spring'], from: 2 },
+    napa: { name: '白菜', item: 'napa', grow: 14, n: 2, when: ['autumn', 'winter'], from: 2, dish: 'napa_shrimp', big: 'napa_cushion' },
+    chive: { name: '韭菜', item: 'chive', grow: 10, again: 5, n: 2, when: ['spring', 'summer', 'autumn'], from: 3, dish: 'chive_shrimp' },
+    cuke: { name: '黄瓜', item: 'cuke', grow: 12, again: 6, n: 2, when: ['spring', 'summer'], from: 3, dish: 'smashed_cuke' },
+    eggplant: { name: '茄子', item: 'eggplant', grow: 16, again: 8, n: 2, when: ['summer', 'autumn'], from: 4, dish: 'braised_eggplant' },
+    melon: { name: '西瓜', item: 'melon', grow: 28, n: 3, when: ['summer'], from: 4, big: 'melon_stool' },
+    taro: { name: '芋头', item: 'taro', grow: 28, n: 4, when: ['summer', 'autumn'], from: 5, big: 'taro_stool' },
+    tomato: { name: '番茄', item: 'tomato', grow: 16, again: 8, n: 2, when: ['spring', 'summer'], from: 'boat', dish: 'tomato_egg' },
+    potato: { name: '土豆', item: 'potato', grow: 20, n: 3, when: ['spring', 'autumn'], from: 'boat', dish: 'sour_potato' },
+    corn: { name: '玉米', item: 'corn', grow: 20, n: 3, when: ['summer', 'autumn'], from: 'boat', dish: 'roast_corn' },
+    chili: { name: '辣椒', item: 'chili', grow: 16, again: 8, n: 2, when: ['summer', 'autumn'], from: 'boat', dish: 'tiger_chili' },
+    pumpkin: { name: '南瓜', item: 'pumpkin', grow: 32, n: 4, when: ['summer', 'autumn'], from: 'boat', dish: 'pumpkin_congee', big: 'pumpkin_lamp' },
   };
   F.ORDER = Object.keys(F.CROPS);
   F.TIMES = 3;                                     // 割了又长的，一共收几回
@@ -81,8 +81,8 @@
   const RAIN = 24, SLOW = 0.5;                     // 下一天雨管一天；干着长得慢几成
   const TOP_UP = 8;                                // 剩不到这么久才用再浇
   const LUCK = 1.5;                                // 宜种的那样，长得快几成
-  F.FEAST = 'big_harvest'; F.FEAST_AT = 100;       // 收过一百格，学会大丰收
-  F.HAND_AT = 150;                                 // 收过这么多格，请得到农人
+  F.FEAST = 'big_harvest'; F.FEAST_AT = 150;       // 收过这么多格，学会大丰收
+  F.HAND_AT = 300;                                 // 收过这么多格，请得到农人
 
   const need = (b) => (b.n ? F.CROPS[b.id].again : F.CROPS[b.id].grow);
   const done = (b) => b.age >= need(b) - 1e-9;
@@ -125,7 +125,9 @@
   };
   /** 还有几格有活。 */
   F.left = (s) => cells.filter((i) => F.todo(s, i)).length;
-  F.ripe = (s) => cells.filter((i) => F.todo(s, i) === 'reap').length;
+  const ready = (s, i, item) => F.todo(s, i) === 'reap' && (!item || F.CROPS[s.farm.bed[i].id].item === item);
+  /** 熟了几格；给了 item 就只数这一样。 */
+  F.ripe = (s, item) => cells.filter((i) => ready(s, i, item)).length;
   /** 长到哪一步：0 刚下种 | 1 冒芽 | 2 半大 | 3 快熟 | 4 熟了；空着是 -1。 */
   F.stage = (s, i) => {
     const b = s.farm.bed[i];
@@ -228,12 +230,12 @@
 
   const step = (coins, wood, stone, after, text) => ({ coins, wood, stone, after, text });
   F.WORKS = {
-    tool: { name: '农具', start: 1, levels: [step(600, 10, 6, 12, '一下带两行'), step(5000, 30, 30, 110, '一下带三行')] },
-    coop: { name: '鸡舍', eggs: [0, 3, 6, 10], levels: [step(1200, 30, 10, 20, '每天早上 3 个蛋'), step(5000, 40, 20, 110, '每天早上 6 个蛋'), step(18000, 60, 40, 300, '每天早上 10 个蛋')] },
-    canal: { name: '水渠', levels: [step(2000, 20, 20, 45, '每天早上自己浇一遍'), step(12000, 40, 60, 260, '地里一直不干')] },
-    graft: { name: '嫁接', levels: [step(800, 0, 0, 45, '东边的树上结柿子'), step(1500, 0, 0, 90, '再接一棵梨'), step(2500, 0, 0, 150, '再接一棵青梅'), step(4000, 0, 0, 220, '再接一棵香椿')] },
-    mill: { name: '石磨酒坛', most: [0, 6, 14], levels: [step(3000, 10, 50, 60, '每天早上磨 6 份豆腐、酿 6 份米酒'), step(12000, 30, 90, 200, '每天早上各 14 份')] },
-    shed: { name: '暖棚', levels: [step(4000, 40, 0, 110, '头一垄过了季也能种'), step(15000, 60, 0, 220, '头两垄都罩上'), step(60000, 100, 0, 400, '整块地都罩上')] },
+    tool: { name: '农具', start: 1, levels: [step(600, 10, 6, 15, '一下带两行'), step(5000, 30, 30, 200, '一下带三行')] },
+    coop: { name: '鸡舍', eggs: [0, 3, 6, 10], levels: [step(1200, 30, 10, 30, '每天早上 3 个蛋'), step(5000, 40, 20, 250, '每天早上 6 个蛋'), step(18000, 60, 40, 800, '每天早上 10 个蛋')] },
+    canal: { name: '水渠', levels: [step(2000, 20, 20, 120, '每天早上自己浇一遍'), step(12000, 40, 60, 700, '地里一直不干')] },
+    graft: { name: '嫁接', levels: [step(800, 0, 0, 90, '东边的树上结柿子'), step(1500, 0, 0, 300, '再接一棵梨'), step(2500, 0, 0, 500, '再接一棵青梅'), step(4000, 0, 0, 900, '再接一棵香椿')] },
+    mill: { name: '石磨酒坛', most: [0, 6, 14], levels: [step(3000, 10, 50, 160, '每天早上磨 6 份豆腐、酿 6 份米酒'), step(12000, 30, 90, 600, '每天早上各 14 份')] },
+    shed: { name: '暖棚', levels: [step(4000, 40, 0, 350, '头一垄过了季也能种'), step(15000, 60, 0, 1000, '头两垄都罩上'), step(60000, 100, 0, 1500, '整块地都罩上')] },
   };
   const COVER = [0, 1, 2, F.BEDS];                 // 暖棚几级罩住头几垄
   /** 暖棚罩着几垄。 */
@@ -400,7 +402,7 @@
   const BEAT = 0.12, HIT = 0.24, TUG = 0.7;        // 收、种、浇一拍；敲石头一下；拔大个头一下（秒）
   const DRAG = [1, 0.55, 0.4, 0.28];               // 队里有几格，走路剩几成快
   const BIG = -2;
-  let queue = [], beat = 0, at = -1, aim = -1, running = false;
+  let queue = [], beat = 0, at = -1, aim = -1, running = false, only = null;       // only 只收一样的那一趟：{ item, enough 收够了没有, then 收完了接着干什么 }
   const reset = () => { queue = []; beat = 0; at = aim = -1; running = false; F.beast = null; };
   F.drag = () => DRAG[Math.min(queue.length, DRAG.length - 1)];
   F.running = () => running;
@@ -441,7 +443,7 @@
       beat = did === 'hit' ? HIT : BEAT;
       p.act = { type: 'grab', t: 0, dur: 0.12 };
     }
-    if (running && !queue.length && aim === -1 && !p.intent) onward(s);
+    if (running && !queue.length && aim === -1 && !p.intent && !G.Birds.chasing()) onward(s);
   }
   /** 走到第 i 格旁边敲它，敲到开。 */
   function chip(s, i, o) {
@@ -453,11 +455,12 @@
   }
   /** 歇手：站住，剩下的回头再干。 */
   F.stop = () => { const p = G.player; running = false; if (p.intent && p.intent.farm) { G.Actor.stop(p); p.intent = null; } };
-  /** 一趟干完：哪儿近去哪儿，走顺的那边先，直到没活。推一下摇杆就停。 */
-  F.run = () => { const s = G.state; if (!F.open(s) || !F.left(s)) return false; running = true; onward(s); return true; };
+  /** 一趟干完：哪儿近去哪儿，走顺的那边先，直到没活。给了 o（见 only）就只去收那一样，收够了接着办他的。推一下摇杆就停。 */
+  F.run = (o) => { const s = G.state; if (!F.open(s) || !F.left(s)) return false; only = o || null; running = true; onward(s); return true; };
   function onward(s) {
-    const p = G.player, busy = new Set(queue.flat()), best = F.nearest(s, G.Actor.tileOf(p), null, (i) => busy.has(i), p.dir);
-    if (best < 0) { if (!queue.length) { running = false; emit('farm:done', { x: p.x, y: p.y }); } return; }
+    const p = G.player, busy = new Set(queue.flat()), skip = (i) => busy.has(i) || (only && !ready(s, i, only.item));
+    const best = only && only.enough() ? -1 : F.nearest(s, G.Actor.tileOf(p), null, skip, p.dir);
+    if (best < 0) { if (!queue.length) { running = false; if (only) only.then(); else emit('farm:done', { x: p.x, y: p.y }); } return; }
     if (F.todo(s, best) === 'hit') { if (chip(s, best) !== 'move') running = false; return; }
     const c = spot(best);
     if (G.Sim.walk(c.x, c.y, () => { if (running) onward(s); }, 3, true) === 'move') p.intent.farm = 1; else running = false;
@@ -473,6 +476,8 @@
     tend(dt, s);
     F.pickUp(s);
     prowl(dt, s);
+    G.Swap.update(dt, s);
+    G.Birds.update(dt, s);
   };
   /** 过一夜：夜里照长；雨、水渠浇一遍；昨天添的装好了；下蛋、磨豆腐；说不定长出个大个头。存档的副本上也要跑，所以不掷骰子、不出声。 */
   F.overnight = (s, hours) => {
@@ -507,6 +512,7 @@
     keep(f.found, (k) => !!F.RELICS[k]);
     if (f.pick !== 'same' && f.pick !== '' && !crop(f.pick)) f.pick = 'same';
     if (f.due && !F.WORKS[f.due]) f.due = '';
+    G.Swap.clean(s);
     if (!F.open(s)) return;
     const num = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
     f.land = cells.map((i) => Math.min(num(f.land[i]), F.HARD[F.wild(i)]));
@@ -568,5 +574,5 @@
     use: (o) => { if (o.act !== 'farm') return false; emit('ui:open', { panel: 'farm' }); return true; },
   };
   /** 开局、换了一天：手上的活、夜里的客人都不带过来。 */
-  F.init = () => { reset(); if (!G.Sim.extras.includes(mod)) G.Sim.extras.push(mod); };
+  F.init = () => { reset(); G.Swap.init(); G.Birds.init(); if (!G.Sim.extras.includes(mod)) G.Sim.extras.push(mod); };
 })(globalThis.G = globalThis.G || {});

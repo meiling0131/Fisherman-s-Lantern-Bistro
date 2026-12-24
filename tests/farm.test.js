@@ -125,20 +125,20 @@ test('空地下种，接着要浇水，浇透了就没事了，熟了能收', ()
 
 test('干着长得慢一半，也不多收那一份；浇到一半再浇也行，剩得多的不用浇', () => {
   const s = field();
-  plant(s, 0, 'radish', { wet: 0 });
-  plant(s, 1, 'radish');
+  plant(s, 0, 'potato', { wet: 0 });
+  plant(s, 1, 'potato');
   F.grow(s, 10);
   assert.ok(Math.abs(s.farm.bed[0].age - 5) < 1e-6);
   assert.ok(Math.abs(s.farm.bed[1].age - 10) < 1e-6);
   assert.equal(F.todo(s, 1), 'water', '剩下的湿气撑不到熟');
   F.grow(s, 100);
-  const had = s.inv.radish || 0;
+  const had = s.inv.potato || 0;
   F.work(s, 0);
-  assert.equal(s.inv.radish - had, F.CROPS.radish.n);
-  plant(s, 2, 'greens', { age: 1, wet: 7.5 });
+  assert.equal(s.inv.potato - had, F.CROPS.potato.n);
+  plant(s, 2, 'greens', { age: 1, wet: F.CROPS.greens.grow - 0.5 });
   s.farm.total = 999;
   assert.equal(F.todo(s, 2), '', '撑得到熟，不用再浇');
-  plant(s, 2, 'greens', { age: 0, wet: 7.5 });
+  plant(s, 2, 'greens', { age: 0, wet: F.CROPS.greens.grow - 0.5 });
   assert.equal(F.todo(s, 2), 'water');
 });
 
@@ -459,8 +459,8 @@ test('水渠：每天早上自己浇好；接到头了一直不干', () => {
   assert.ok(s.farm.bed[0].wet >= F.SOAK - 0.01);
   s.farm.lv.canal = 2;
   plant(s, 1, 'corn', { wet: 0 });
-  F.grow(s, 20);
-  assert.equal(s.farm.bed[1].age, 20);
+  F.grow(s, 18);
+  assert.equal(s.farm.bed[1].age, 18);
   assert.equal(s.farm.bed[1].dry, 0);
   assert.equal(F.todo(s, 1), '');
 });
@@ -891,4 +891,17 @@ test('抽到及时雨：地里浇透，也长一截', () => {
   const b = plant(s, 0, 'radish', { wet: 0 });
   G.CARDS.rain.now(s);
   assert.ok(b.age > 4 && b.wet > 4, JSON.stringify(b));
+});
+
+test('见识里写给人看的数，跟规则对得上', () => {
+  const goal = (id) => G.ERRANDS.find((q) => q.id === id), crop = goal('crop');
+  assert.equal(crop.goal, F.OPEN[2]);
+  assert.match(crop.text, new RegExp(`收 ${F.OPEN[2]} 格`));
+  assert.match(crop.hint, new RegExp(`收满 ${F.OPEN[1]} 格开第二垄，${F.OPEN[2]} 格开第三垄`));
+  assert.equal(goal('sorts').goal, F.ORDER.length);
+  const s = field();
+  s.farm.total = F.OPEN[3] - 1;
+  assert.equal(goal('sorts').when(s), false);
+  s.farm.total = F.OPEN[3];
+  assert.equal(goal('sorts').when(s), true, '第四垄开了，种子也快齐了');
 });

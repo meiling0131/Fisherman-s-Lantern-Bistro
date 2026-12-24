@@ -180,6 +180,7 @@
     const look = c.look != null ? c.look : c.name === G.Story.HIM ? S.ZHOU : OLD[c.name] || (reg && reg.seed) || hash(c.name);
     return typeof look === 'number' ? S.look(look) : look;
   }
+  A.dress = plain;
   /** 这个人的样子：{ sprite 四个方向的小人, bust 半身像用的, small 是不是孩子 }。 */
   A.look = (c) => { const make = () => { const bust = S.char(plain(c)); return { sprite: c.small ? kid(bust) : bust, bust, small: !!c.small }; }; return c.name === G.Story.HER ? make() : memo('look:' + c.name, make); };
   const busts = {};
@@ -221,7 +222,7 @@
   const HOURS = [7, 22.5];
   let cook = null;
   const busy = (s) => s.clock >= HOURS[0] && s.clock < HOURS[1] && s.daily.event.id !== 'sick';
-  const keeper = (s) => busy(s) && !folks().some((q) => q.key === 'sanniang') && !G.Days.props.some((p) => p.who && p.who.key === 'sanniang');
+  const keeper = (s) => busy(s) && !(G.Swap.guest && G.Swap.guest.who === 'sanniang') && !folks().some((q) => q.key === 'sanniang') && !G.Days.props.some((p) => p.who && p.who.key === 'sanniang');
   const MIAN = ['1111111', '...1...', '1111111', '1.1.1.1', '1.111.1', '1.1.1.1', '1.111.1', '1111111'];
   const stand = () => memo('stall', () => {
     const b = Px.brush(48, 34);

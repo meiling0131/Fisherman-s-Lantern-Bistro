@@ -187,19 +187,19 @@
     salt_bean: { name: '盐水毛豆', tier: 1, needs: { bean: 1 }, time: 7, price: 18, style: 'stew', farm: true },
     roast_corn: { name: '烤玉米', tier: 1, needs: { corn: 1 }, time: 7, price: 26, style: 'heat', farm: true },
     pumpkin_congee: { name: '南瓜粥', tier: 1, needs: { pumpkin: 1, rice: 1 }, time: 10, price: 14, style: 'stew', farm: true, serves: 3 },
-    tomato_egg: { name: '番茄炒蛋', tier: 2, needs: { tomato: 1, egg: 1 }, time: 7, price: 44, style: 'toss', farm: true },
-    chive_shrimp: { name: '韭菜炒河虾', tier: 2, needs: { chive: 1, shrimp: 2 }, time: 7, price: 48, style: 'toss', farm: true },
+    tomato_egg: { name: '番茄炒蛋', tier: 2, needs: { tomato: 1, egg: 1 }, time: 7, price: 40, style: 'toss', farm: true },
+    chive_shrimp: { name: '韭菜炒河虾', tier: 2, needs: { chive: 1, shrimp: 2 }, time: 7, price: 44, style: 'toss', farm: true },
     napa_shrimp: { name: '虾仁白菜', tier: 2, needs: { napa: 1, shrimp: 1 }, time: 9, price: 42, style: 'stew', farm: true },
-    braised_eggplant: { name: '红烧茄子', tier: 2, needs: { eggplant: 1, spice: 1 }, time: 9, price: 46, style: 'heat', farm: true },
+    braised_eggplant: { name: '红烧茄子', tier: 2, needs: { eggplant: 1, spice: 1 }, time: 9, price: 42, style: 'heat', farm: true },
     tiger_chili: { name: '虎皮辣椒', tier: 2, needs: { chili: 2 }, time: 7, price: 40, style: 'heat', farm: true },
     sour_potato: { name: '醋溜土豆丝', tier: 2, needs: { potato: 1, vinegar: 1 }, time: 6, price: 42, style: 'toss', farm: true },
     big_harvest: { name: '大丰收', tier: 4, needs: { corn: 1, potato: 1, pumpkin: 1, bean: 1 }, time: 12, price: 36, style: 'stew', farm: true, serves: 4 },
-    chive_box: { name: '韭菜盒子', tier: 1, needs: { chive: 1, egg: 1, flour: 1 }, time: 8, price: 46, style: 'heat', farm: true, hidden: true },
-    tomato_fish: { name: '番茄鱼片', tier: 3, needs: { carp: 1, tomato: 1 }, time: 10, price: 74, style: 'stew', farm: true, hidden: true },
-    catfish_eggplant: { name: '鲶鱼烧茄子', tier: 3, needs: { catfish: 1, eggplant: 1 }, time: 13, price: 96, style: 'stew', farm: true, hidden: true },
-    three_treasures: { name: '地三鲜', tier: 3, needs: { potato: 1, eggplant: 1, chili: 1 }, time: 9, price: 84, style: 'toss', farm: true, hidden: true },
-    chop_head: { name: '剁椒鱼头', tier: 4, needs: { carp: 1, chili: 2 }, time: 13, price: 110, style: 'stew', farm: true, hidden: true },
-    pumpkin_cup: { name: '南瓜海鲜盅', tier: 5, needs: { pumpkin: 1, lobster: 1, clam: 2 }, time: 16, price: 190, style: 'stew', farm: true, hidden: true },
+    chive_box: { name: '韭菜盒子', tier: 1, needs: { chive: 1, egg: 1, flour: 1 }, time: 8, price: 40, style: 'heat', farm: true, hidden: true },
+    tomato_fish: { name: '番茄鱼片', tier: 3, needs: { carp: 1, tomato: 1 }, time: 10, price: 60, style: 'stew', farm: true, hidden: true },
+    catfish_eggplant: { name: '鲶鱼烧茄子', tier: 3, needs: { catfish: 1, eggplant: 1 }, time: 13, price: 74, style: 'stew', farm: true, hidden: true },
+    three_treasures: { name: '地三鲜', tier: 3, needs: { potato: 1, eggplant: 1, chili: 1 }, time: 9, price: 70, style: 'toss', farm: true, hidden: true },
+    chop_head: { name: '剁椒鱼头', tier: 4, needs: { carp: 1, chili: 2 }, time: 13, price: 90, style: 'stew', farm: true, hidden: true },
+    pumpkin_cup: { name: '南瓜海鲜盅', tier: 5, needs: { pumpkin: 1, lobster: 1, clam: 2 }, time: 16, price: 160, style: 'stew', farm: true, hidden: true },
 
     cumin_loach: { name: '孜然烤鳅', tier: 3, needs: { loach: 1, cumin: 1 }, time: 10, price: 120, style: 'heat', town: 'sand' },
     butter_char: { name: '酥油煎雪鳟', tier: 4, needs: { char: 1, butter: 1 }, time: 12, price: 180, style: 'heat', town: 'snow' },
@@ -219,7 +219,8 @@
   };
   G.DISH_ORDER = Object.keys(G.RECIPES);                               // 出餐台上可能有的菜
   G.RECIPE_ORDER = G.DISH_ORDER.filter((id) => !G.RECIPES[id].odd);    // 做得出来的菜
-  G.SEASONAL = [1, 1, 1, 1.5, 1.9, 2.4];      // 时令菜、节日菜、节气菜、地里来的新菜卖几倍价，下标是灶台等级
+  G.SEASONAL = [1, 1, 1, 1.5, 1.9, 2.4];      // 时令菜、节日菜、节气菜卖几倍价，下标是灶台等级
+  G.HOMELY = [1, 1, 1, 1.4, 1.7, 2];          // 地里来的新菜：天天做得上，涨得慢一点
   /** 一份料出几份菜。 */
   G.serves = (id) => G.RECIPES[id].serves || 1;
 

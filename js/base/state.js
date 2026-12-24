@@ -23,7 +23,7 @@
     work: {},                // 今天谁干了什么：居民 id -> { got, cook, serve, room }，见 village/residents.js
     inn: 0,                  // 今天客栈进账多少
     picked: {},              // 地上的时令料捡过哪几处，见 village/forage.js
-    farm: { eggs: 0, fruit: {}, prowl: 0, seed: 0, built: '', big: '' },      // 地里：没捡的蛋、摘过的果树、夜里来过没有、船上那包种子买了没有，见 village/farm.js
+    farm: { eggs: 0, fruit: {}, prowl: 0, seed: 0, built: '', big: '', swap: 0, birds: 0 },      // 地里：没捡的蛋、摘过的果树、夜里来过没有、船上那包种子买了没有，见 village/farm.js
     fest: { id: '', grade: 0, show: [], shot: 0 },      // 今天的节庆玩过没有、成绩；除夕备了哪几支烟花、放了几支，见 village/fest.js
     wish: '',                // 昨晚河灯上许的愿，今天应验
     pet: 0,                  // 摸过月牙镇的骆驼没有
@@ -91,7 +91,7 @@
     stove: { queue: [], slots: [] },
     nodes: { trees: {}, rocks: {} },   // 今天各棵树、各块石头被敲了几下
     garden: { ripe: false },
-    farm: { at: 0, land: [], bed: [], pick: 'same', last: '', known: {}, total: 0, got: {}, found: {}, lv: {}, due: '', off: {}, big: null, bigs: {} },      // 自己种的地，每一项是什么见 village/farm.js 开头
+    farm: { at: 0, land: [], bed: [], pick: 'same', last: '', known: {}, total: 0, got: {}, found: {}, lv: {}, due: '', off: {}, big: null, bigs: {}, swap: null, swaps: 0 },      // 自己种的地，每一项是什么见 village/farm.js 开头
     trap: { hauls: 0, t: 0, fish: {} },       // 鱼笼，见 village/trap.js
     auto: { box: { wheel: {}, net: {}, lumber: {}, quarry: {} }, off: {}, buy: true },      // 渔机的箱子、划掉不捞的鱼、要不要货郎专线，见 village/auto.js
     pot: { got: false, line: 2, n: 0, t: 0 }, // 老汤锅，见 shop/pot.js
@@ -138,7 +138,7 @@
   G.tableCount = (s) => G.BUILDINGS.restaurant.tables[s.buildings.restaurant];
   G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant] + (G.has(s, 'menu') ? 0.08 : 0);
   /** 菜谱上的价钱；时令菜、节日菜、节气菜、地里来的新菜跟着灶台长。 */
-  G.basePrice = (s, id) => { const r = G.RECIPES[id]; return r.price * (r.season || r.fest || r.term || r.farm ? G.SEASONAL[s.buildings.stove] : 1); };
+  G.basePrice = (s, id) => { const r = G.RECIPES[id], up = r.season || r.fest || r.term ? G.SEASONAL : r.farm ? G.HOMELY : null; return r.price * (up ? up[s.buildings.stove] : 1); };
   /** 菜单上写的价，也是收的价。fresh 为真时不算吃腻，也不算今天爱点：别处的客人、明天的鱼宴用。 */
   G.menuPrice = (s, id, fresh) => {
     const more = G.priceBonus(s) + G.Cards.markup(s, id) + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id)

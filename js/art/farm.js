@@ -589,6 +589,16 @@
   /** 夜里的小动物：rabbit 兔子 hedgehog 刺猬 badger 獾。dir 是 right、left；f 0、1、2 是跑的三步，3 是停下来（兔子竖着耳朵听，刺猬缩成一团，獾低头刨）。 */
   F.critter = (kind, dir, f) => memo(`critter:${kind}:${dir}:${f}`, () => (dir === 'left' ? Px.flipX(F.critter(kind, 'right', f)) : out(Px.map(BEAST[kind].rows[f], BEAST[kind].ink))));
 
+  // 麻雀，朝右：站着、低头啄、翅膀抬起来、翅膀压下去
+  const SPARROW = [
+    ['.....BBB..', '....BBBBB.', '....BWEWkk', '..bbBWKW..', '.bdbbLLL..', 'bdbdbLLL..', 'dd.bbLL...', '.....o.o..'],
+    ['..........', '..bbb.....', '.bdbbBB...', 'bdbdbBBB..', 'd.bbLBWEB.', '...LLWKWk.', '....LLW.k.', '....o.o...'],
+    ['..bd......', '..bbd.BB..', '..dbbBBBB.', 'bdbbbBWEkk', '.dbbbWKW..', '...LLLL...', '..........', '..........'],
+    ['..........', '......BB..', '.....BBBB.', 'bdbbbBWEkk', '.dbbbWKW..', '..dbbLLL..', '..bdbL....', '...bd.....'],
+  ];
+  F.sparrow = (f, left) => memo(`sparrow:${f}:${left ? 1 : 0}`, () => (left ? Px.flipX(F.sparrow(f, false))
+    : out(Px.map(SPARROW[f], { B: '#a05c34', b: '#c08a56', d: '#6a4530', W: '#fff6e6', K: '#4a3034', L: '#ead9b8', E: LINE, k: '#5a4a48', o: '#d08a58' }))));
+
   // ---------- 种子包 ----------
   // 每样七乘七的一个小样，字母跟作物的字符画一个意思
   const MINI = {

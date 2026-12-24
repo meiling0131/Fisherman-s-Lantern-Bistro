@@ -151,10 +151,21 @@
   const say = (act, label, go) => ({ act, label, go });
   U.asks.here.push((s) => {
     if (F.beast && F.beast.st !== 'flee') return say('prowl', '地里有动静 · 去看看', F.chase);
+    if (G.Birds.chasing()) return say('birds', '正赶着麻雀 · 歇手', G.Birds.stop);
+    if (G.Birds.list.some((b) => b.st !== 'off')) return say('birds', '麻雀在啄菜 · 去赶', G.Birds.chase);
     if (F.running()) return say('farm', here ? '正干着 · 歇手' : '往地里去 · 不去了', F.stop);
+    const deal = here && barter(s);
+    if (deal) return deal;
     const n = here && F.left(s);
     return n ? say('farm', `还有 ${n} 格活 · 一趟干完`, F.run) : null;
   });
+  /** 田头有人等着换东西：够就带过去；不够、地里熟着的补得上，先收够再过去。 */
+  function barter(s) {
+    const g = G.Swap.guest, o = s.farm.swap;
+    if (!g || g.st !== 'wait' || !o || !G.Swap.able(s)) return null;
+    return say('swap', G.Swap.lack(s) ? `${g.name}要 ${o.n} 份${P.itemName(o.want)} · 去地里收` : `${g.name}在田头 · 拿${P.itemName(o.want)}换${P.itemName(o.give)}`, () => G.Swap.fetch(s));
+  }
+  U.asks.soon.push(barter);
   U.asks.later.push((s) => { const n = F.open(s) ? F.ripe(s) : 0; return n >= MANY ? say('farm', `地里熟了 ${n} 格 · 去收`, F.run) : null; });
   U.asks.last.push((s) => { const n = F.open(s) ? F.left(s) : 0; return n ? say('farm', `地里还有 ${n} 格活 · 去干`, F.run) : null; });
 
@@ -169,6 +180,10 @@
     tell('farm:shoo', (e) => (e.seed ? `${RAN[e.kind]}，落下一包种子：${F.CROPS[e.seed].name}` : `${RAN[e.kind]}，落下几样菜`));
     tell('farm:big', (e) => `大${F.CROPS[e.id].name}拔出来了，今天来看热闹的客人多一成半${e.gift ? `。${G.FURNITURE[e.gift].name}放进小屋的柜子里了` : ''}`);
     tell('home:wake', () => { const s = G.state, id = s.daily.farm.built, w = F.WORKS[id]; return id && `${w.name}装好了：${w.levels[F.lv(s, id) - (w.start || 0) - 1].text}`; });
+    const goods = (id, n) => ` ${n} 份${P.itemName(id)}`;
+    on('swap:come', (e) => U.toast(`${e.name}到田头来了，想用${goods(e.give, e.m)}换${goods(e.want, e.n)}`, 'good'));
+    on('swap:ask', (e) => U.toast(`${e.name}要${goods(e.want, e.n)}，还差 ${e.lack} 份`));
+    on('birds:come', () => U.toast('一群麻雀落到地里了', 'warn'));
     on('farm:prowl', () => U.toast('地里有动静，去看看', 'warn'));
     on('farm:relic', (e) => P.open('relic', e));
     for (const evt of ['farm:seed', 'farm:bed']) on(evt, () => M.sync());

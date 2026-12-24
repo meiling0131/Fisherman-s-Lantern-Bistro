@@ -303,6 +303,7 @@
     sow: () => { noise(0.07, 0.2, 380, 0.9); tone('sine', 300, 220, 0.05, 0.06); },
     water: () => { noise(0.13, 0.1, 1700, 0.8); tone('sine', 760, 1180, 0.06, 0.05, 0.02); },
     reap: (n) => { const f = C5 * Math.pow(2, SCALE[Math.min(SCALE.length - 1, n || 0)] / 12); noise(0.05, 0.16, 1500, 1.1); tone('triangle', f, f * 1.04, 0.1, 0.12); },
+    flutter: () => { for (let i = 0; i < 5; i++) noise(0.022, 0.2 - i * 0.03, 1300 + i * 280, 1.3, i * 0.042); tone('sine', 3100, 3700, 0.05, 0.035, 0.06); },
     // 客人点菜：笔划两下，单子往杆上一夹
     order: () => { noise(0.05, 0.12, 3400, 1.6); noise(0.05, 0.12, 3900, 1.6, 0.07); tone('square', A5, A5, 0.04, 0.05, 0.16); tone('square', D6, D6, 0.07, 0.05, 0.2); },
     // 小屋的家具：弹一段琴、黄雀叫、落子、织几梭、推磨、摇椅吱呀、浇水、拨星星、吹灯；搬东西：放稳了、挂上墙、收起来
@@ -324,7 +325,7 @@
   const ON = {
     miss: 'fish:toobig', pop: 'node:done garden:harvest resident:job farm:egg', buy: 'shop:buy bazaar:buy town:buy farm:order', hammer: 'build:start',
     reward: 'quest:claimed resident:train craft:chosen run:bonus perk:chosen card:chosen branch:open book:done bazaar:redeem wear:got sea:route farm:bed',
-    chime: 'resident:new cat:grown shift:end bazaar:ride farm:done', hello: 'resident:tap bazaar:guest', glowFull: 'glow:full', glowOn: 'glow:on', glowOff: 'glow:off',
+    chime: 'resident:new cat:grown shift:end bazaar:ride farm:done swap:done birds:clear', bird: 'birds:come', flutter: 'birds:hop birds:off', hello: 'resident:tap bazaar:guest swap:come swap:ask', glowFull: 'glow:full', glowOn: 'glow:on', glowOff: 'glow:off',
     haul: 'trap:haul auto:collect tale:fish', steps: 'floor', sheet: 'inn:tidy', potIn: 'pot:new', oar: 'boat:come', crate: 'boat:deliver side:box sea:crate farm:clear',
     fanfare: 'boat:full tale:home', gong: 'feast:medal', rush: 'rush:soon', horn: 'run:start', splash: 'fight:start', meow: 'cat:wait cat:play cat:kitten',
     hiss: 'cat:steal cat:shoo', wish: 'cat:heart wish:new tale:hello sea:sight', order: 'book:chosen scene:pick', morning: 'home:wake', drum: 'fair:drum',

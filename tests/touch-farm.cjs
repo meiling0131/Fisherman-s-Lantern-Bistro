@@ -263,6 +263,57 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await up();
     await p.waitForFunction(() => G.state.farm.land.filter((n, i) => G.Farm.bed(i) === 0 && !(n > 0)).length >= 4, null, { timeout: 12000 });
   }
+  /** 歇着的早上，街坊站在田头等：不够数，按钮带去收；够了走过去就换，头顶写着拿什么换什么。 */
+  async function barter({ p }) {
+    await field(p, { beds: 2, clear: 1, clock: 6.5 });
+    await p.evaluate(() => {
+      const s = G.state;
+      Object.assign(s.farm, { got: { greens: 9 }, swaps: 0, swap: { who: 'laohe', want: 'veg', n: 5, give: 'crab', m: 2, day: s.day } });
+      s.inv.veg = 1; s.inv.crab = 0; s.daily.farm.birds = 2;                               // 麻雀今天不来，免得抢按钮
+      for (let i = 0; i < 50; i++) if (i % 10 < 2) s.farm.bed[i] = { id: 'greens', age: 5, wet: 20, dry: 0, n: 0 };
+      G.Actor.place(G.player, 35, 9);
+    });
+    await forward(p, () => G.Swap.guest && G.Swap.guest.st === 'wait', 20);
+    await p.waitForFunction(() => /老何.*田头/.test(document.querySelector('.toasts').textContent));
+    // 差几份，地里有熟的：按一下，收够了走回来换好
+    await says(p, '去地里收');
+    await forward(p, () => G.state.farm.swaps === 1, 40);
+    assert.deepEqual(await p.evaluate(() => [G.state.inv.crab, G.state.farm.swap]), [2, null]);
+    // 够数的，人就在地里也是先提这一桩；走到跟前，动作键也认得；点人也行
+    await p.evaluate(() => { const s = G.state; s.farm.swap = { who: 'laohe', want: 'veg', n: 2, give: 'clam', m: 3, day: s.day }; s.inv.veg = 9; s.clock = 9.3; G.Actor.place(G.player, 30, 4); });
+    await forward(p, () => G.Swap.guest && G.Swap.guest.st === 'wait', 30);
+    await p.waitForFunction(() => /拿蔬菜换蛤蜊/.test(document.querySelector('.service').textContent));
+    await p.evaluate(() => { const a = G.Swap.guest.a; G.Actor.stop(G.player); G.player.intent = null; G.player.x = a.x + 14; G.player.y = a.y + 8; });
+    await settle(p);
+    await p.waitForFunction(() => document.querySelector('.act-key span').textContent === '换蛤蜊');
+    const at = await p.evaluate(() => ({ x: G.Swap.guest.a.x, y: G.Swap.guest.a.y - 10 })), q = await onScreen(p, at.x, at.y);
+    await p.touchscreen.tap(q.x, q.y);
+    await forward(p, () => G.state.farm.swaps === 2, 8);
+  }
+
+  /** 一群麻雀落到地里：大按钮一路赶到一只不剩；推一下摇杆就歇手。 */
+  async function birds({ p, touch }) {
+    await field(p, { beds: 3, clear: 1, clock: 8.4 });
+    await p.evaluate(() => {
+      const s = G.state;
+      s.daily.farm.swap = 9;
+      for (let i = 0; i < 50; i++) if (i % 10 < 6) s.farm.bed[i] = { id: 'radish', age: 6, wet: 20, dry: 0, n: 0 };
+      G.Actor.place(G.player, 34, 13);
+    });
+    await forward(p, () => G.Birds.list.length > 0 && G.Birds.list.every((b) => b.st === 'sit'), 20);
+    await p.waitForFunction(() => /麻雀/.test(document.querySelector('.toasts').textContent));
+    const rice = await p.evaluate(() => G.state.inv.rice || 0), n = await p.evaluate(() => G.Birds.list.length);
+    await says(p, '去赶');
+    await p.waitForFunction(() => /歇手/.test(document.querySelector('.service').textContent));
+    await touch('touchStart', 60, TALL * 0.55);
+    await touch('touchMove', 60, TALL * 0.55 - 50);
+    await p.waitForFunction(() => !G.Birds.chasing());
+    await touch('touchEnd');
+    await says(p, '去赶');
+    await forward(p, () => !G.Birds.list.some((b) => b.st !== 'off'), 60);
+    assert.equal(await p.evaluate(() => G.state.inv.rice || 0) - rice, n * 2, '一只一份，全赶走再翻一番');
+    assert.equal(await p.evaluate(() => G.state.farm.bed.filter((b) => b && b.id).length), 30, '菜一棵不少');
+  }
   told.field = true;
-  return { '她的地：老周说的': told, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade };
+  return { '她的地：老周说的': told, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade, '田头换东西': barter, '地里来麻雀': birds };
 };
