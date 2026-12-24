@@ -1,11 +1,10 @@
-// 枫桥的支线「一把伞」：阿舟在枫桥买了老伯最后一把伞，转手给了船上抱孩子的大嫂。伞还回来，路就通了；还到伞铺，敲过一回钟，再到桥心上数一数渔火。
-// 想改这条线，改这里就行。只有文字和先后，枫桥的规矩在 places/maple.js，三幅画在 art/maplelore.js。不依赖 DOM。
+// 枫桥的支线「一把伞」。画在 art/maplelore.js
 (function (G) {
   'use strict';
 
   const L = G.Lore, { on, ask, if0, if1, show } = L.kit, HER = '阿渔', HIM = '阿舟';
   const SAO = '摇船的大嫂', LU = '小橹', SAN = '卖伞的老伯', SHU = '小沙弥无数', SENG = '耳背的老和尚', MAN = '赶路的书生';
-  const home = (s) => s.tale.home > 0, aboard = (s) => home(s) && !!G.Town.at && !!G.Town.mate;      // 他回来了；这一趟他跟着来了
+  const home = (s) => s.tale.home > 0, aboard = (s) => home(s) && !!G.Town.at && !!G.Town.mate;
 
   G.Side.add({
     id: 'maple', rest: 1, free: true, apart: 3, when: (s) => s.towns.sand.been > 0 || s.day >= 12,
@@ -13,7 +12,7 @@
       { id: 'maple1', when: (s) => !s.open && s.clock < 17 },
       { id: 'maple2', place: 'maple', who: 'umb' },
       { id: 'maple3', place: 'maple', who: 'bell', dark: true },
-      { id: 'maple4', place: 'maple', who: 'lamps', dark: true, when: (s) => s.clock >= 19 && (!home(s) || aboard(s)) },      // 他在家，就等他一块儿来的那一趟
+      { id: 'maple4', place: 'maple', who: 'lamps', dark: true, when: (s) => s.clock >= 19 && (!home(s) || aboard(s)) },
     ],
     gifts: {
       maple1: () => ({ icon: 'boat', text: '渡口的船，往后也去枫桥' }),
@@ -23,7 +22,7 @@
   });
 
   L.add({
-    guests: { mplu: { name: LU, seed: 918, hello: '鱼呢？说好的鱼。' }, mpman: { name: MAN, seed: 919, hello: '有热的吗？' } },      // 不来吃饭，只在画里：长相跟着 seed 走
+    guests: { mplu: { name: LU, seed: 918, hello: '鱼呢？说好的鱼。' }, mpman: { name: MAN, seed: 919, hello: '有热的吗？' } },
     arcs: { maple: { name: '一把伞', icon: 'fu_mpumbrella', after: '枫桥来的客人，下雨天也撑着伞来。' } },
     hints: {
       maple1: '白天歇业的时候在小馆附近转转，渡口会来一条乌篷船。',
@@ -33,8 +32,8 @@
     },
     facts: {
       mpwait: (s) => { const n = G.Year.nth(s); return n < 9 ? '好几个月' : n < 20 ? '大半年' : '一整年'; },
-      mpsan: (s) => !!s.tale.met.umbrella,                           // 卖伞的老伯来小馆吃过饭
-      mphim: (s) => (aboard(s) ? 'here' : home(s) ? 'home' : 0),     // 阿舟：跟着来了 | 在家 | 还没回来
+      mpsan: (s) => !!s.tale.met.umbrella,
+      mphim: (s) => (aboard(s) ? 'here' : home(s) ? 'home' : 0),      // 阿舟：跟着来了、在家、还没回来
     },
     uses: { maple1: ['home', 'mpwait', 'mpsan'], maple2: ['mpsan', 'mphim'], maple3: ['mphim'], maple4: ['mphim'] },
     scenes: {

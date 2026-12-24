@@ -3,8 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { G, fresh, grown, record, roam } = require('./helpers');
+require('../js/art/maplebook.js');            // 街上的话跟着画晚到，这儿先装上
 
-const T = 16, O = G.Outing, D = G.Ducks, L = G.Lamps, MAPLE = G.TOWNS.maple, AREAS = ['duck', 'pond', 'temple'], STEPS = ['maple1', 'maple2', 'maple3', 'maple4'];
+const T = 16, O = G.Outing, D = G.Ducks, L = G.Maple, MAPLE = G.TOWNS.maple, AREAS = ['duck', 'pond', 'temple'], STEPS = ['maple1', 'maple2', 'maple3', 'maple4'];
 
 /** 到枫桥。seen：支线讲到第几段了。 */
 function begin({ day = 9, clock = 13, seen = 1, seed, open = [] } = {}) {
@@ -466,8 +467,21 @@ test('镇上的话：每人说得完；说话的跟答应的对得上；选的�
   assert.deepEqual(said.sort(), MAPLE.out.talks.map((t) => t.id).sort());
   for (const id of ['waternut_duck', 'lotus_custard', 'osmanthus_root', 'sizzling_eel']) assert.ok(s.known[id], id);
   assert.equal(s.home.own.mpwoodduck, 1);
-  const keys = MAPLE.out.talks.flatMap((t) => (typeof t.lines === 'function' ? t.lines(s) : t.lines)).filter((l) => l.ask).map((l) => l.ask);
-  for (const k of keys) assert.ok(!MAPLE.out.talks.some((t) => t.id === k), k);
+});
+
+test('街上的话跟着画晚到：登记了的每一段都有话，一句不超过三十个字，谁说的都有脸，二选一恰好两样', () => {
+  const ids = MAPLE.out.talks.map((t) => t.id), faces = new Set(MAPLE.folk.concat(MAPLE.master).map((f) => f.name).concat('', G.Story.HER, G.Story.HIM));
+  assert.deepEqual(Object.keys(L.talks).sort(), [...ids].sort());
+  const flat = (s, list) => list.flatMap((q) => (typeof q === 'function' ? flat(s, q(s)) : q.lines ? flat(s, q.lines) : [q]));
+  for (const t of MAPLE.out.talks) for (const day of [2, 5, 13, 19]) for (const home of [0, 9]) for (const pick of [0, 1]) {
+    const s = wide({ day, seen: 4 }); s.tale.home = home;
+    const lines = flat(s, L.talks[t.id]);
+    assert.ok(lines.length >= 2, `${t.id} 没话说`);
+    for (const l of lines) {
+      if (l.ask) { assert.ok(l.opts.length === 2 && l.opts.every((o) => o.length <= 8) && !ids.includes(l.ask), `${t.id}：${l.ask}`); me(s).said[l.ask] = pick; continue; }
+      assert.ok(Array.isArray(l) && faces.has(l[0]) && l[1].length > 0 && l[1].length <= 30, `${t.id}：${l}`);
+    }
+  }
 });
 
 // ---------- 鱼、菜、景 ----------

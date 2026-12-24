@@ -1,19 +1,17 @@
-// 枫桥自己的一块面板：夜里站在桥心数渔火。还有鸭子、青蛙、桥洞、落叶、寺钟那几下冒什么字、出什么声。
-// 规则在 places/maple.js、places/mapleduck.js，那条夜河画在 art/maplelore.js。
+// 桥心数渔火的面板；还有鸭子、青蛙、落叶、寺钟那几下冒什么字、出什么声。
 (function (G) {
   'use strict';
 
-  const P = G.Panels, L = G.Lamps, M = G.MapleArt, R = G.Render, { clamp } = G, { ease } = G.Scenery.kit, V = M.VIEW;
+  const P = G.Panels, L = G.Maple, M = G.MapleArt, R = G.Render, { clamp } = G, { ease } = G.Scenery.kit, V = M.VIEW;
   const now = () => performance.now() / 1000, play = (name, vol, n) => G.Audio.play(name, vol, n);
 
   // ---------- 数渔火 ----------
-  // 七盏一盏一盏亮起来。点哪儿就数离得最近的那一盏，不赶时间，也数不错；倒影一道一道拖到桥底下。
-  // 数齐了静一会儿，寺里远远一声钟，第八盏在自己船头亮起来。不想动手就点「静静看着」。
-  const EACH = 1.5, HUSH = 2.4;                        // 自己数，隔几秒一盏；数齐了静几秒
+  // 点哪儿就数离得最近的那一盏；数齐了静一会儿，第八盏在自己船头亮起来。
+  const EACH = 1.5, HUSH = 2.4;      // 自己数，隔几秒一盏；数齐了静几秒
   const SAY = ['船头有人在补网。', '锅开了，飘过来一点米香。', '小娃娃还不肯睡，在数脚趾头。', '有人吹笛子，吹错一个音，又从头来。', '灯底下蹲着一只鱼鹰，睡着了。', '两条船挨着，在说悄悄话。', '有人把脚伸进水里，一晃一晃。', '那只灯笼，补过两回。', '船篷上晾着一件小褂子。', '有人在念信，念得很慢。', '猫坐在船头，比船家还像船家。', '灯花爆了一下，有人笑了。', '一个人一条船，摆了两副碗筷。', '「你吃。」「你吃。」一条鱼让了半天。', '老两口在下棋，都在悔棋。', '刚刷过桐油，风里有一点香。', '有人冲桥上招手。不认识，也招。'];
   const LAST = ['最远的一盏，像颗掉下来的星。', '那么远，看不清，可是亮着。', '在天边上。也在等谁吧。'];
   const NTH = '一两三四五六七';
-  let run = null;                                      // 这一回：{ open 几秒打开的, got 数过的第几盏（按先后）, at 各是几秒数的, auto 自己数的话下一盏几秒数, end 第八盏几秒亮的 }
+  let run = null;      // 这一回：{ open 几秒打开的, got 数过哪几盏, at 各是几秒数的, auto 自己数的下一盏几秒数, end 第八盏几秒亮的 }
   const begin = (s) => run || (run = L.today(s) ? { open: -99, got: [0, 1, 2, 3, 4, 5, 6], at: Array(L.N).fill(-99), auto: 0, end: -99 } : { open: now(), got: [], at: [], auto: 0, end: 0 });
   const lit = (i, t) => clamp((t - run.open - 0.5 - i * 0.35) / 0.5, 0, 1);
   function line(s) {
@@ -21,7 +19,6 @@
     if (run.end) return `${G.Town.mate ? '第八盏，是咱家的船。那年他数漏的，就是它。' : L.times(s) > 1 ? '第八盏。低头看，还是自己的船。' : '第八盏在桥底下，是自己的船。'}明天，会有人顺着灯找来。`;
     return !n ? '点一盏，数一盏。不着急。' : `${NTH[n - 1]}盏。${i === L.N - 1 ? LAST[s.day % LAST.length] : SAY[(s.day * 5 + n) % SAY.length]}`;
   }
-  /** 数上第 i 盏。 */
   function count(i) {
     run.got.push(i); run.at.push(now());
     play('mpcount', 1, run.got.length);

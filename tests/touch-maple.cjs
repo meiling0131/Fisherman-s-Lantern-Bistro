@@ -115,14 +115,14 @@ module.exports = (kit) => {
     assert.match(await p.textContent('.sheet .note'), /第八盏在桥底下，是自己的船/);
     await p.tap('.sheet [data-a=done]');
     await p.waitForFunction(() => !G.Panels.isOpen() && !G.Sim.paused);
-    assert.deepEqual(await p.evaluate(() => [G.Lamps.times(G.state), G.Lamps.today(G.state)]), [1, true]);
+    assert.deepEqual(await p.evaluate(() => [G.Maple.times(G.state), G.Maple.today(G.state)]), [1, true]);
     await p.waitForFunction(() => /第八盏/.test((document.querySelector('.postcard:not(.out)') || document.body).textContent));
     await kit.tidy(p, '数完渔火');
     // 今晚数过了再点桥心：灯都还亮着，不重新数
     await p.evaluate(() => { G.Outing.use(G.map.objects.find((o) => o.act === 'lamps')); });
     await p.waitForSelector('.sheet [data-a=done]');
     await p.tap('.sheet .x');
-    assert.equal(await p.evaluate(() => G.Lamps.times(G.state)), 1);
+    assert.equal(await p.evaluate(() => G.Maple.times(G.state)), 1);
   }
 
   /** 下雨天去还伞：大按钮领到伞铺，一幕一幕看完、选一句；出来伞撑在她自己头上；点小橹、点牌子都有回应。 */
