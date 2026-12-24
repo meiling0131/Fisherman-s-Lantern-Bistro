@@ -92,8 +92,13 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await forward(p, () => G.Farm.drag() === 1, 6);
     const f = await farm(p);
     assert.ok([26, 27].every((i) => f.bed[i]), '划过的地都该种上：' + f.bed.slice(20, 30));
-    // 地外头起手，还是拖着看别处
-    const c = await spot(p, 8, WIDE > 500 ? -1 : 6);                      // 平板和横屏上，地底下那一块压着大按钮
+    // 地外头起手，还是拖着看别处。落点在右半边现找：左半边是摇杆，也不能压着按钮；人停在哪儿，每回差几步
+    const c = await p.evaluate(() => {
+      for (let y = innerHeight * 0.25; y < innerHeight * 0.75; y += 8) for (let x = innerWidth * 0.92; x > innerWidth * 0.62; x -= 8) {
+        const at = G.Render.toWorld(x, y);
+        if (/CANVAS/.test(document.elementFromPoint(x, y).tagName) && !G.Sim.sweeps(at.x, at.y)) return { x, y };
+      }
+    });
     await touch('touchStart', c.x, c.y);
     for (let i = 1; i <= 6; i++) { await touch('touchMove', c.x - 12 * i, c.y); await p.waitForTimeout(16); }
     await p.waitForFunction(() => G.Render.away() > 1);                   // 拖着看别处还灵
