@@ -51,7 +51,7 @@ async function open(browser, { indoors, opening, field }) {
     assert.equal(await p.evaluate(() => G.Home.inside), true, '该在小屋里醒来');
   }
   if (!opening && !indoors) await p.evaluate(() => G.Home.leave());
-  if (!field) await p.evaluate(() => { G.Side.ARCS.find((a) => a.id === 'field').when = () => false; });      // 种地那条支线第 4 天自己冒出来，别的段落里先收着
+  if (!field) await p.evaluate(() => { for (const a of G.Side.ARCS) if (a.free && a.id !== 'sea') a.when = () => false; });      // 种地、各处外镇那几条支线到了日子自己冒出来，别的段落里先收着
   const cdp = await p.context().newCDPSession(p);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
     type, touchPoints: type === 'touchEnd' ? [] : [{x,y}],
@@ -124,6 +124,7 @@ async function presses({ p, touch }) {
 /** 摇杆走路、边走边点按钮、拖着看别处、双指缩放、动作键。 */
 async function stick({ p, touch, fingers }) {
   const X = (x) => Math.round((x * WIDE) / 390);                                // 右半边的坐标跟着屏幕宽度走
+  const low = Math.min(420, TALL - 60), top = Math.min(300, TALL - 300);        // 推摇杆、拖画面从多高的地方下手：横屏手机只有 390 高
   const me = () => p.evaluate(() => ({ x: G.player.x, y: G.player.y, steer: G.player.steer, moving: G.player.moving }));
   const mid = (sel) => p.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
   const start = async () => { await p.evaluate(() => { G.Actor.place(G.player, 24, 22); }); await settle(p); };
@@ -132,14 +133,14 @@ async function stick({ p, touch, fingers }) {
 
   // 左半边随便哪儿按下去一推，就是摇杆
   let a = await me();
-  await touch('touchStart', 100, 420);
-  await touch('touchMove', 150, 420);
+  await touch('touchStart', 100, low);
+  await touch('touchMove', 150, low);
   await p.waitForFunction((x) => G.player.x > x + 24, a.x);
   assert.ok((await me()).steer.x > 0.9, '推到底是全速');
   assert.equal(await p.evaluate(() => document.querySelector('.stick').classList.contains('on')), true);
   // 推着的时候，右手点背包
   const bag = await mid('.btn.bag');
-  await fingers('touchStart', [[0, 150, 420], [1, bag.x, bag.y]]);
+  await fingers('touchStart', [[0, 150, low], [1, bag.x, bag.y]]);
   await touch('touchEnd');
   assert.equal(await p.evaluate(() => G.Panels.current()), 'bag', '左手推着摇杆，右手点按钮没反应');
   await p.waitForTimeout(700);
@@ -157,33 +158,33 @@ async function stick({ p, touch, fingers }) {
 
   // 右半边拖：看别处；看远了动作键变成「回到身边」
   await start();
-  await touch('touchStart', X(330), 300);
-  for (let y = 300; y <= 480; y += 30) await touch('touchMove', X(330), y);
+  await touch('touchStart', X(330), top);
+  for (let y = top; y <= top + 180; y += 30) await touch('touchMove', X(330), y);
   await touch('touchEnd');
   const tiles = (px) => p.evaluate((n) => (G.Render.toWorld(0, n).y - G.Render.toWorld(0, 0).y) / 16, px);      // 屏幕上这么长是几格
   assert.ok(await p.evaluate(() => G.Render.away()) > 0.8 * await tiles(180), '拖了画面没动');
   assert.equal((await me()).steer, null);
-  await touch('touchStart', X(330), 300);
-  for (let y = 300; y <= 480; y += 30) await touch('touchMove', X(330), y);
+  await touch('touchStart', X(330), top);
+  for (let y = top; y <= top + 180; y += 30) await touch('touchMove', X(330), y);
   await touch('touchEnd');
   await p.waitForFunction(() => document.querySelector('.act-key span').textContent === '回到身边');
   await p.tap('.act-key');
   await p.waitForFunction(() => G.Render.away() < 0.1);
   // 边走边看：右手拖着，左手推着走，镜头不抢；松开右手才跟回来
-  await fingers('touchStart', [[0, 100, 420]]);
-  await fingers('touchMove', [[0, 100, 465]]);
+  await fingers('touchStart', [[0, 100, low]]);
+  await fingers('touchMove', [[0, 100, low + 45]]);
   await p.waitForFunction(() => !!G.player.steer);
-  await fingers('touchStart', [[0, 100, 465], [1, X(330), 300]]);
-  for (let x = 330; x >= 210; x -= 30) await fingers('touchMove', [[0, 100, 465], [1, X(330) - 330 + x, 300]]);
+  await fingers('touchStart', [[0, 100, low + 45], [1, X(330), top]]);
+  for (let x = 330; x >= 210; x -= 30) await fingers('touchMove', [[0, 100, low + 45], [1, X(330) - 330 + x, top]]);
   assert.ok(await p.evaluate(() => G.Render.away()) > 0.6 * await tiles(120), '边走边看，画面没动');
   await touch('touchEnd');
 
   // 两根手指张开：放大
   await p.waitForFunction(() => !G.player.steer);
-  await fingers('touchStart', [[0, X(250), 300]]);
-  await fingers('touchStart', [[0, X(250), 300], [1, X(250) + 50, 300]]);
-  await fingers('touchMove', [[0, X(250) - 15, 300], [1, X(250) + 65, 300]]);
-  await fingers('touchMove', [[0, X(250) - 30, 300], [1, X(250) + 80, 300]]);
+  await fingers('touchStart', [[0, X(250), top]]);
+  await fingers('touchStart', [[0, X(250), top], [1, X(250) + 50, top]]);
+  await fingers('touchMove', [[0, X(250) - 15, top], [1, X(250) + 65, top]]);
+  await fingers('touchMove', [[0, X(250) - 30, top], [1, X(250) + 80, top]]);
   assert.equal(await p.evaluate(() => G.state.settings.zoom), 1.6);
   await touch('touchEnd');
   assert.equal(await p.evaluate(() => G.Panels.isOpen()), false, '捏完了不算点一下');
@@ -205,8 +206,8 @@ async function stick({ p, touch, fingers }) {
   await start();
   assert.ok((await mid('.stick')).x > WIDE / 2 && (await mid('.act-key')).x < WIDE / 2, '没有左右对调');
   a = await me();
-  await touch('touchStart', X(300), 420);
-  await touch('touchMove', X(300) - 50, 420);
+  await touch('touchStart', X(300), low);
+  await touch('touchMove', X(300) - 50, low);
   await p.waitForFunction((x) => G.player.x < x - 20, a.x);
   await touch('touchEnd');
 }
@@ -963,8 +964,9 @@ async function lodge({ p, touch }) {
 
   // 推着摇杆往楼梯上顶，就上了二楼
   await p.evaluate(() => { G.Actor.place(G.player, 24, 15); });
-  await touch('touchStart', 100, 420);
-  await touch('touchMove', 100, 370);
+  const base = await p.evaluate(() => { const r = document.querySelector('.stick').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await touch('touchStart', base.x, base.y);
+  await touch('touchMove', base.x, base.y - 50);
   await p.waitForFunction(() => G.Sim.where() === 'two');
   await touch('touchEnd');
   await showing(0, 1);
@@ -1137,7 +1139,9 @@ async function trip({ p, touch }) {
   assert.equal(await p.evaluate(() => G.Town.heard(G.state, 'sand')), 5);
 
   // 叉鱼：大按钮领到水边，再用动作键叉。大鱼要拉锯，在「拉大鱼」那段测，这里不碰
-  await p.evaluate(() => { G.Fishing.bigChance = () => 0; Object.assign(G.FISH.loach, { cruise: 0, flee: 0, alert: 0 }); for (const f of G.fish) f.big = false; });      // 鱼不乱游，回回叉得着
+  await p.evaluate(() => { G.Fishing.bigChance = () => 0; Object.assign(G.FISH.loach, { cruise: 0, flee: 0, alert: 0 }); for (const f of G.fish) f.big = false;
+    for (const sp of Object.keys(G.FISH)) if (sp !== 'loach' && G.FISH[sp].town === 'sand') G.FISH[sp].count = 0;
+    G.fish = G.fish.filter((f) => f.sp === 'loach'); });      // 鱼不乱游，回回叉得着；泉眼里另外那种先捞走，后头数的都是银鳅
   await says(p, '叉银鳅 0/3');
   await forward(p, () => !G.player.moving && !G.player.intent, 20);
   for (let i = 0; i < 60 && (await p.evaluate(() => G.Town.fishes())) < 3; i++) {

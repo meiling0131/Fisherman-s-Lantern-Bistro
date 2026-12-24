@@ -43,7 +43,7 @@
   function overlay(wg, cam, time) {
     const me = A.of(G.Town.at);
     if (!me) return;                             // 在村里、在海上，都不归这儿画
-    me.smoke.forEach(([x, y, rise], i) => plume(wg, cam, time, x, y, 5, rise, '250,246,240', i * 0.37));
+    me.smoke?.forEach(([x, y, rise], i) => plume(wg, cam, time, x, y, 5, rise, '250,246,240', i * 0.37));
     steam(wg, cam, time);
     if (me.over) me.over(wg, cam, time);
     dusk(wg, cam, G.state.clock);

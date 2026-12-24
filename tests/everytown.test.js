@@ -33,7 +33,10 @@ for (const id of G.Town.IDS) {
     assert.deepEqual([G.FISH[t.fish].town, G.ITEMS[t.fish].kind, G.RECIPES[t.dish].town, G.RECIPES[t.second.dish].town], [id, 'fish', id, id]);
     assert.ok(G.RECIPES[t.dish].needs[t.fish], '当地菜用当地鱼');
     assert.ok(Object.keys(t.goods).length >= 2);
-    for (const it of Object.keys(t.goods)) assert.ok(G.ITEMS[it].kind === 'side' && !DAILY.includes(it) && G.SHOP[it] > t.goods[it], `${it}：市集上比货郎便宜`);
+    for (const it of Object.keys(t.goods)) {
+      assert.ok(G.ITEMS[it].kind === 'side' && !DAILY.includes(it), `${it}：米、菜这些货郎天天有的，不用上那儿买`);
+      assert.ok(G.SHOP[it] > t.goods[it], `${it}：市集上比货郎便宜`);
+    }
   });
 
   test(`${t.name}：每道当地菜的料都弄得到，写得出味道`, () => {

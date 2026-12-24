@@ -71,7 +71,7 @@
   const plant = (b, c, x, y) => { for (const q of [x, x - b.w]) b.put(c, Math.round(q - c.width / 2), Math.round(y - c.height + 1)); };
 
   // 一处景三张布景：sky(b, hz) 天，整屏一张；far(b, hz) 远山，慢慢退；near(b, hz, gy) 路和近处，快快退。b 是画笔，hz 是天边那条线，gy 是路面。
-  // 外镇那头的写在各镇自己的美术文件里，还有 dust 车轮扬起来的颜色（坐船的不用写）、weather(g, W, H, t, k) 一路上飘的（k 从 0 到 1，没有就写个空的）
+  // 外镇那头的写在各镇自己的美术文件里，还有 dust 车轮扬起来的颜色（坐船的不用写）、weather(g, W, H, t, k) 一路上飘的（k 从 0 到 1，没有就不写）
   const HOME = (look, sail) => ({
     sky: (b, hz) => { K.sky(b, b.w, hz + 2, look === 'snow' ? ['#9fc4da', '#c4dbe6', '#e6eff2'] : ['#7cc4de', '#a9dde4', '#d9f0dc', '#f6efc8']); for (const [x, y, r] of [[0.2, 0.3, 13], [0.27, 0.36, 9], [0.7, 0.2, 14], [0.77, 0.26, 9]]) K.puff(b, x * b.w, y * hz, r, '#ffffff', '#dfeef2'); },
     far: (b, hz) => { hills(b, hz, 24, look === 'snow' ? '#b7cadb' : '#9cc3b4', 1, hz + 8); hills(b, hz + 4, 15, SEASON[look][2], 3.4, hz + 10); },
@@ -158,7 +158,7 @@
       g.fillStyle = `rgba(${dusty},${(0.6 * (1 - p)).toFixed(2)})`;
       g.fillRect(Math.round(x + 6 - p * 26 - G.hash2(i, 4) * 6), Math.round(y - 2 - p * 9 * G.hash2(i, 6)), r + 1, r);
     }
-    if (near > 0) there.weather(g, W, H, t, near);
+    if (near > 0) there.weather?.(g, W, H, t, near);
     const dark = G.clamp((s.clock - 18.4) / 1.6, 0, 1);
     if (dark) {
       G.Scenery.night(g, W, H, 0.62 * dark, [{ x: lamp.x, y: lamp.y, r: 46, a: 0.24 }]);
