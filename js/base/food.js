@@ -64,14 +64,14 @@
     wine: { name: '米酒', kind: 'side', term: true },
     taro: { name: '芋头', kind: 'side', term: true },
     // 自己地里种的，货郎不卖，见 village/farm.js
-    napa: { name: '白菜', kind: 'side', farm: true },
-    chive: { name: '韭菜', kind: 'side', farm: true },
-    cuke: { name: '黄瓜', kind: 'side', farm: true },
-    eggplant: { name: '茄子', kind: 'side', farm: true },
-    tomato: { name: '番茄', kind: 'side', farm: true },
-    potato: { name: '土豆', kind: 'side', farm: true },
-    corn: { name: '玉米', kind: 'side', farm: true },
-    pumpkin: { name: '南瓜', kind: 'side', farm: true },
+    napa: { name: '白菜', kind: 'side', farm: true, worth: 7 },
+    chive: { name: '韭菜', kind: 'side', farm: true, worth: 7 },
+    cuke: { name: '黄瓜', kind: 'side', farm: true, worth: 6 },
+    eggplant: { name: '茄子', kind: 'side', farm: true, worth: 8 },
+    tomato: { name: '番茄', kind: 'side', farm: true, worth: 8 },
+    potato: { name: '土豆', kind: 'side', farm: true, worth: 6 },
+    corn: { name: '玉米', kind: 'side', farm: true, worth: 8 },
+    pumpkin: { name: '南瓜', kind: 'side', farm: true, worth: 9 },
   };
 
   // ---- 五种味道：各地人的口味、改良菜都按这五样算，一样 0–3 ----
@@ -226,5 +226,7 @@
   // ---- 货郎 ----
   G.SHOP = { veg: 5, rice: 6, spice: 8, osmanthus: 10, bamboo: 10, mugwort: 10, leaf: 10, flour: 7, sugar: 7, cumin: 18, chili: 15, butter: 21, berry: 15, soy: 8, vinegar: 8, pepper: 24,
     persimmon: 8, radish: 6, tofu: 7, mushroom: 9, lamb: 16, bean: 6, pear: 8, cress: 7, toon: 10, egg: 6, plum: 8, melon: 10, duck: 16, wine: 10, taro: 8, wood: 4, stone: 6 };      // 邻镇的料比当地贵一半；胡椒货郎没有，写个价是给大集估货用的
+  /** 一份食材值几个金币：货郎卖什么价就是什么价；他不卖、自己种的，写在 worth 里。 */
+  G.worth = (id) => G.SHOP[id] || G.ITEMS[id].worth || 0;
   G.SHOP_ORDER = Object.keys(G.SHOP);          // 今天摆出来的是其中几样，见 G.Building.shopList
 })(globalThis.G = globalThis.G || {});

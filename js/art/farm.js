@@ -369,6 +369,29 @@
     return out(b);
   });
 
+  /** 立在地当中的竹竿，顶上横着一截挂灯的。灯另外画，见 view/farm.js、art/farmlore.js。 */
+  F.pole = () => memo('pole', () => {
+    const b = Px.brush(14, 40), [L, M, D] = CANE;
+    b.r(3, 1, 2, 38, M).r(3, 1, 1, 38, L).r(4, 1, 1, 38, D);
+    for (const k of [8, 17, 26, 34]) b.r(3, k, 2, 1, D);
+    b.r(1, 3, 11, 1, M).r(1, 4, 11, 1, D).r(11, 4, 1, 2, WOODD).r(3, 2, 2, 3, '#a8443a');
+    return out(b);
+  });
+  /** 那坛酒开了以后，田头留下的：tree 刚种下的小树，系着红布条 | wine 新埋的一坛，露着封口。 */
+  F.kept = (kind, look) => memo(`kept:${kind}:${look || ''}`, () => {
+    const b = Px.brush(18, 23), leaf = { spring: '#9ccf62', autumn: '#e0903a' }[look] || '#5aa040';
+    b.ell(9, 20.4, 7, 2.2, '#7a4f38').ell(9, 19.8, 5.4, 1.4, '#a4855f').p(5, 20, '#dcc79f').p(12, 19, '#dcc79f');
+    if (kind === 'wine') {
+      b.r(5, 13, 8, 6, '#8a5a40').r(5, 13, 2, 6, '#b87850').r(12, 14, 1, 5, '#5f3a2a').r(5, 11, 8, 3, '#c8353f').r(5, 11, 8, 1, '#f08a6a').r(4, 13, 10, 1, '#e6cf9a').r(7, 15, 4, 4, '#fff3d6').r(8, 16, 2, 1, '#8a5a40');
+      return out(b);
+    }
+    b.r(8, 8, 2, 12, WOOD).r(8, 8, 1, 12, WOODL).line(8, 12, 5, 9, WOOD).line(9, 11, 13, 8, WOOD);
+    if (look === 'snow') b.r(4, 8, 2, 1, '#ffffff').r(12, 7, 3, 1, '#ffffff').r(7, 7, 4, 1, '#ffffff');
+    else for (const [x, y, r] of [[4.4, 8, 3.2], [13.4, 7, 3.2], [9, 4, 3.8]]) b.ell(x, y, r, r * 0.86, leaf).ell(x - 0.8, y - 0.9, r * 0.5, r * 0.4, lit(leaf, 0.35)).r(Math.round(x), Math.round(y + r * 0.5), 2, 1, dim(leaf, 0.24));
+    b.r(7, 13, 4, 2, '#c8353f').r(7, 13, 4, 1, '#f08a6a').r(11, 14, 2, 3, '#c8353f');
+    return out(b);
+  });
+
   // ---------- 水渠、暖棚 ----------
   /** 竹筒水渠：劈开的竹子一根接一根，横在五垄地的北边，160 宽；每垄当中开个口子往下淌。四帧。 */
   F.canal = (f) => memo('canal:' + f, () => {
@@ -777,7 +800,8 @@
       ['farm', '田：土、田埂、荒着的时候', () => [
         ...FOUR.map((i) => ['干土', F.soil(i, false)]), ...FOUR.map((i) => ['湿土', F.soil(i, true)]), ...[9, 1, 3, 8, 2, 12, 4, 6].map((m) => ['田埂 ' + m, F.edge(m)]),
         ...LOOKS.map(([q, name]) => ['草 ' + name, row(FOUR.map((v) => F.weed(v, q)))]), ...FOUR.slice(0, 3).map((h) => ['石头 敲了' + h + '下', row(FOUR.slice(0, 3).map((v) => F.rock(v, h)))]), ...FOUR.slice(0, 3).map((h) => ['树桩 敲了' + h + '下', row(TWO.map((v) => F.stump(v, h)))]),
-        ['矮竹篱', row([F.fence('h', 0), F.fence('h', 1), F.fence('v', 0)])], ['田头木牌', F.sign()], ['稻草人', F.scare()],
+        ['矮竹篱', row([F.fence('h', 0), F.fence('h', 1), F.fence('v', 0)])], ['田头木牌', F.sign()], ['稻草人', F.scare()], ['挂灯的竹竿', F.pole()],
+        ...LOOKS.map(([q, name]) => ['小树、酒坛 ' + name, row([F.kept('tree', q), F.kept('wine', q)])]),
       ]],
       ['crops', '十五样作物：刚下种、冒芽、半大、快熟、熟了', () => [...F.IDS.map((id) => [NAME[id], row([0, 1, 2, 3, 4].map((q) => F.crop(id, q, 0)))]), ...F.IDS.map((id) => ['一片 ' + NAME[id], patch(id, 4)])]],
       ['giants', '大个头', () => Object.keys(GIANT).map((id) => [NAME[id], F.giant(id)])],

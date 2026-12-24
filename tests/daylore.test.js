@@ -33,6 +33,7 @@ function world(day, o) {
   if (p.seen) for (const e of E) if (e.day < day) s.days.seen[e.id] = p.seen;
   if (p.seen) for (const k of KEYS) s.days.pick[k] = p.pick || 0;
   if (p.max) for (const id of Object.keys(s.buildings)) s.buildings[id] = G.buildingDef(id).max;
+  if (p.max || p.farm) { G.Farm.start(s); for (const id of G.Farm.ORDER) s.farm.got[id] = 1; }      // 地也开了，样样都收过
   if (p.camel) for (const id of ['camel1', 'camel2', 'camel3', 'camel4', 'camel5', 'camel6', 'camel7']) s.side.seen[id] = 1;
   G.state = s;
   return s;
@@ -69,13 +70,15 @@ const steps = (e) => (!e.task ? [] : e.task.kind === 'steps' ? e.task.list : [e.
 const parts = (e) => [['talk', e.talk], ['done', e.done], ['late', e.late]].concat(e.lose ? [['lose', e.lose]] : [], steps(e).filter((t) => t.say).map((t, i) => ['say' + i, t.say]));
 /** 每件、每种光景、每种选法，都叫 fn(哪一件, 哪一段, 一句句, 说明)。 */
 function every(list, fn) {
-  for (const e of list) for (const [name, o] of LIVES) for (const i of [0, 1]) {
-    const s = life(Object.assign({ day: 31 }, e.day ? { day: e.day } : {}), o), v = cast(e, s);
+  for (const e of list) for (const [day, [name, o]] of LIVES.map((l) => [dayOf(e), l])) for (const i of [0, 1]) {
+    const s = life({ day }, o), v = cast(e, s);
     if (e.when && !e.when(s) && !e.alt) continue;                 // 这时候轮不到它
     for (const [part, lines] of parts(v)) fn(v, part, run(s, lines, i), `${e.id}.${part}（${name}，选 ${i}）`);
   }
 }
 const said = (list) => list.filter((l) => !l.ask);
+/** 这一件放在哪天看：新鲜事是它自己那天，委托是第 31 天往后头一个合适的日子。 */
+const dayOf = (e) => { if (e.day || !e.when) return e.day || 31; for (let d = 31; d < 55; d++) if (e.when(world(d, { max: true, home: true }))) return d; return 31; };
 
 // ---------- 排得对不对 ----------
 
@@ -193,7 +196,7 @@ test('一句话不说两遍：除了几个人的口头禅', () => {
   const TIC = ['老夫只是路过。', '我先准备准备。', '叮。'], from = {};
   for (const e of E.concat(J)) {
     const own = new Set();
-    for (const [, o] of LIVES) for (const i of [0, 1]) { const s = life(Object.assign({ day: 31 }, e.day ? { day: e.day } : {}), o); for (const [, lines] of parts(cast(e, s))) for (const l of said(run(s, lines, i))) if (l.text.length > 5) own.add(l.text); }
+    for (const [, o] of LIVES) for (const i of [0, 1]) { const s = life({ day: dayOf(e) }, o); for (const [, lines] of parts(cast(e, s))) for (const l of said(run(s, lines, i))) if (l.text.length > 5) own.add(l.text); }
     for (const t of own) { if (from[t] && !TIC.includes(t)) assert.fail(`${from[t]} 和 ${e.id} 都说了「${t}」`); from[t] = e.id; }
   }
 });
@@ -225,6 +228,7 @@ function check(t, at, e) {
   else if (t.kind === 'catch') { has('goal', 'sp', 'by', 'rival', 'until'); int(t.goal, 'goal'); assert.ok(['n', 'cm'].includes(t.by), at); if (t.sp) assert.ok(G.FISH[t.sp], at); }
   else if (t.kind === 'cook') { has('goal', 'dish', 'hint', 'perfect'); int(t.goal, 'goal'); assert.ok(t.goal <= 3, at); hint(); }
   else if (t.kind === 'play') { has('game', 'opts'); assert.ok(GAMES.includes(t.game), `${at}：${t.game}`); }
+  else if (t.kind === 'give') { has('goal', 'item'); int(t.goal, 'goal'); assert.ok(t.goal <= 24, at); assert.ok(isItem(t.item), `${at}：没有 ${t.item}`); }
   else if (t.kind === 'wear') { has('tag'); assert.ok(['spring', 'summer', 'autumn', 'winter'].includes(t.tag), `${at}：${t.tag}`); }
   else if (t.kind === 'place') { has('n'); int(t.n, 'n'); }
   else assert.fail(`${at}：不认得的任务 ${t.kind}`);
@@ -448,12 +452,13 @@ function chore(s, t, clock) {
   if (t.kind === 'serve') { s.clock = Math.max(s.clock, t.meal === 'lunch' ? 11.5 : 17.5); if (tick % 60 === 0) G.bus.emit('customer:served', { customer: { kind: 'traveler', x: 0, y: 0 }, id: G.DISH_ORDER[0], bonus: {} }); }
   if (t.kind === 'catch' && every3) G.bus.emit('fish:caught', { sp: 'crucian', n: 1, cm: 30 });
   if (t.kind === 'place') s.home.put.push({ id: 'stool', x: 1, y: 1 });
+  if (t.kind === 'give') { s.inv[t.item] = t.goal; if (gap(D.folk.a) < 24) G.Sim.act(); return { x: D.folk.a.x, y: D.folk.a.y + 14 }; }
   if (t.kind === 'wear') { const id = Object.keys(G.CLOTHES)[0]; s.bazaar.clothes[id] = 1; s.bazaar.wear = id; }
   return null;
 }
 /** 从开口到收尾走一遍，返回每一步用了几秒。 */
 function play(e, o) {
-  const old = (day) => { const q = world(day, Object.assign({ seen: 1, home: !e.day || e.day > 24 }, o)); if (!e.day) q.buildings.garden = Math.max(1, q.buildings.garden); return q; };
+  const old = (day) => { const q = world(day, Object.assign({ seen: 1, home: !e.day || e.day > 24, farm: !e.day }, o)); if (!e.day) q.buildings.garden = Math.max(1, q.buildings.garden); return q; };
   let day = e.day || 31;
   if (!e.day && e.when) while (!e.when(old(day))) assert.ok(++day < 56, e.id + ' 哪天都轮不到');                          // 委托：头一个合适的日子
   const s = old(day), legs = [];
@@ -486,4 +491,20 @@ test('每件都做得成，跑腿不费工夫：新村子、盖满的村子，�
 test('开渔那天比抓鱼：老周一分多钟凑够三米，手生的人（六十来秒）赢得了，磨蹭就输', () => {
   const t = E.find((e) => e.id === 'openseason').task, sec = t.goal / t.rival.pace * G.SEC_PER_HOUR;
   assert.ok(sec > 75 && sec < 90, `老周要 ${sec.toFixed(0)} 秒`);
+});
+
+test('街坊要菜：自己种过、又正当季的才来要；没开地的人碰不上', () => {
+  world(31, {});
+  const list = J.filter((e) => e.task.kind === 'give');
+  assert.ok(list.length >= 4, `只有 ${list.length} 张`);
+  const seen = {};
+  for (const e of list) {
+    const s = world(31, {});
+    assert.equal(e.when(s), false, e.id + '：还没开地');
+    G.Farm.start(s);
+    assert.equal(e.when(s), false, e.id + '：没种过');
+    for (const id of G.Farm.ORDER) s.farm.got[id] = 1;
+    for (let d = 31; d < 55; d++) { s.day = d; if (e.when(s)) (seen[G.Year.season(s)] || (seen[G.Year.season(s)] = new Set())).add(e.id); }
+  }
+  for (const q of ['spring', 'summer', 'autumn', 'winter']) assert.ok(seen[q] && seen[q].size >= 1, q + ' 没人来要菜');
 });

@@ -1245,6 +1245,8 @@
   const pay = (s, k) => Math.round((400 + 430 * lv(s)) * k / 10) * 10;
   const season = (...list) => (s) => list.includes(G.Year.season(s));
   const white = (s) => G.Year.look(s) === 'snow';
+  /** 自家地里收过这样菜，眼下又正当季。 */
+  const grown = (id) => (s) => !!s.farm.got[id] && G.Farm.inSeason(s, id);
   const job = (o) => {
     for (const k of ['task', 'gift']) {
       const make = o[k], memo = { key: '', v: null };
@@ -1364,6 +1366,52 @@
       done: [['二妞', '虫子走了。菜，还少两棵。'], ['', '豆包把嘴闭得紧紧的。']],
       late: [['二妞', '菜叶上有两种牙印。大的那种，我认得。']],
       gift: (s) => ({ coins: pay(s, 0.9), item: { veg: few(s, 4, 10) } }),
+    },
+    // 自家地里的菜，有人惦记：种过、正当季的才来要
+    {
+      id: 'pickle', title: '三娘要腌菜', icon: 'napa', who: 'sanniang', at: 6, until: 24, post: 'shop',
+      when: grown('napa'),
+      talk: [['柳三娘', '白菜，我要腌一缸。'], ['阿渔', '集上没有？'], ['柳三娘', '有。没你家的甜。……这话我就说一遍。']],
+      task: (s) => ({ kind: 'give', item: 'napa', goal: few(s, 8, 20) }),
+      done: [['', '她一棵一棵码进缸里，搬了块大石头压上。'], ['柳三娘', '开缸那天，分你一碗。'], ['阿渔', '就一碗？'], ['柳三娘', '两碗。别跟人说。']],
+      late: [['柳三娘', '不用了，腌上了。'], ['', '缸里一块石头，压着一缸水。']],
+      gift: (s) => ({ coins: pay(s, 1), item: { vinegar: few(s, 3, 8) } }),
+    },
+    {
+      id: 'grazing', title: '羊点了菜', icon: 'radish', who: 'qin', at: 6, until: 24, post: 'home',
+      when: grown('radish'),
+      talk: [['秦羊倌', '咩——羊想吃萝卜。'], ['阿渔', '它们说的？'], ['秦羊倌', '说了一早上了。']],
+      task: (s) => ({ kind: 'give', item: 'radish', goal: few(s, 9, 24) }),
+      done: [['', '羊排成一排，一只一根，谁也没抢。'], ['秦羊倌', '它们说，甜。'], ['阿渔', '你没尝？'], ['秦羊倌', '我也吃了一根。']],
+      late: [['秦羊倌', '羊吃草去了。'], ['', '走出去老远，还有一只回头看。']],
+      gift: (s) => ({ coins: pay(s, 1), rep: 2 }),
+    },
+    {
+      id: 'halves', title: '西瓜怎么分', icon: 'melon', who: 'doubao', with: ['erniu', 'tiedan'], at: 6, until: 24, post: 'home',
+      when: grown('melon'),
+      talk: [['豆包', '阿渔姐姐，西瓜怎么分？'], ['阿渔', '你们有西瓜？'], ['二妞', '没有。先把分法想好。']],
+      task: (s) => ({ kind: 'give', item: 'melon', goal: few(s, 6, 12) }),
+      done: [['二妞', '一人两块，多出来的归切瓜的。'], ['', '豆包切完把刀一放，嘴里已经塞满了。'], ['铁蛋', '我这块，怎么是皮？']],
+      late: [['二妞', '没等着，分了一张饼。'], ['铁蛋', '我那半没有馅。']],
+      gift: (s) => ({ coins: pay(s, 0.9) }),
+    },
+    {
+      id: 'dumpling', title: '缺把韭菜', icon: 'chive', who: 'yunjie', at: 6, until: 24, post: 'shop',
+      when: grown('chive'),
+      talk: [['云姐', '我包饺子，缺把韭菜。'], ['阿渔', '你会包？'], ['云姐', '不会。所以要多缺几把。']],
+      task: (s) => ({ kind: 'give', item: 'chive', goal: few(s, 6, 16) }),
+      done: [['', '包了一百个，站得住的有三个。'], ['云姐', '躺着的好吃。']],
+      late: [['云姐', '我包了一锅没馅的。'], ['', '她顿了顿。'], ['云姐', '叫面疙瘩。']],
+      gift: (s) => ({ coins: pay(s, 0.9), rep: 3 }),
+    },
+    {
+      id: 'heavy', title: '今天讲南瓜', icon: 'pumpkin', who: 'tao', at: 6, until: 24, post: 'home',
+      when: grown('pumpkin'),
+      talk: [['陶先生', '老夫想借几个南瓜。'], ['阿渔', '学里的孩子要吃？'], ['陶先生', '要讲。讲它怎么长的。'], ['', '他绕着地走了两圈，自己先看了半天。']],
+      task: (s) => ({ kind: 'give', item: 'pumpkin', goal: few(s, 6, 16) }),
+      done: [['', '他抱起一个就走，走两步，歇一步。'], ['陶先生', '今天就讲到这儿，太沉。'], ['', '下午，学里飘出一股甜味。课讲完了。']],
+      late: [['陶先生', '没等着，我在地上画了一个。'], ['', '画得太圆，孩子们说是月亮。']],
+      gift: (s) => ({ coins: pay(s, 1) }),
     },
     {
       id: 'lunchbox', title: '学里多了两张嘴', icon: 'book', who: 'azhou', at: 6, until: 11, post: 'home',

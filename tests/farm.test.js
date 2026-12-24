@@ -735,3 +735,160 @@ test('老存档没有地：补上空的，不算进度；坏了的收拾干净',
   assert.equal(fixed.farm.pick, 'same');
   assert.equal(fixed.farm.land.length, F.N);
 });
+
+// ---------- 她的地：支线四段 ----------
+
+const Side = () => G.Side;
+/** 能放支线的一局：第几天、几点，人在小馆门口。 */
+function story(day, clock, edit) {
+  const s = fresh(3);
+  s.day = day; s.clock = clock;
+  s.daily = G.newDaily(day);
+  s.daily.weather = '晴天';
+  s.tale.from = 1;
+  if (edit) edit(s);
+  G.Tale.show = null;
+  G.Sim.init(s);
+  s.daily.event.st = 'done';                       // 今天的新鲜事不来抢
+  Side().check(s);
+  return s;
+}
+const later = (s, day, clock) => { s.day = day; s.clock = clock; s.daily = G.newDaily(day); Side().check(s); };
+const found = (s, n) => { for (const k of Object.keys(F.RELICS).slice(0, n)) s.farm.found[k] = 1; };
+/** 讲到 id 为止。 */
+function heard(s, id) { for (const q of ['field1', 'field2', 'field3', 'field4']) { s.side.seen[q] = (s.day - 2) * 24 + 12; if (q === id) break; } if (!F.open(s)) F.start(s); }
+
+test('第 4 天起，不营业的时候，老周说起小屋后头那块地；听完就能开地', () => {
+  const s = story(3, 8);
+  assert.equal(Side().due(s), '');
+  later(s, 4, 8);
+  assert.equal(Side().due(s), 'field1');
+  s.open = true;
+  assert.equal(Side().due(s), '', '开着门，先顾客人');
+  s.open = false;
+  const log = record('farm:open');
+  Side().play('field1');
+  assert.equal(F.open(s), true);
+  assert.equal(log.length, 1);
+  later(s, 4, 20);
+  assert.equal(Side().due(s), '', '一棵菜还没收');
+});
+
+test('收过头一茬，天黑了他来尝一口；五样旧东西都挖出来，说那坛酒；阿舟回来以后三个人开封', () => {
+  const s = story(5, 15);
+  heard(s, 'field1');
+  s.farm.total = 3;
+  assert.equal(Side().due(s), '', '天还没黑');
+  s.clock = 19;
+  assert.equal(Side().due(s), 'field2');
+  Side().play('field2');
+  found(s, 5);
+  later(s, 5, 22);
+  assert.equal(Side().due(s), '', '一晚最多一段');
+  s.farm.found = {}; found(s, 4);
+  later(s, 6, 20);
+  assert.equal(Side().due(s), '', '还差一样');
+  found(s, 5);
+  assert.equal(Side().due(s), 'field3');
+  assert.equal(F.lit(s), false);
+  Side().play('field3');
+  assert.equal(F.lit(s), true, '竹竿上的灯亮了');
+  later(s, 8, 20);
+  assert.equal(Side().due(s), '', '阿舟还没回来');
+  later(s, 25, 20);
+  s.tale.home = 24;
+  assert.equal(Side().due(s), 'field4');
+  const wine = s.inv.wine || 0;
+  Side().play('field4');
+  assert.ok(s.inv.wine > wine);
+  assert.equal(Side().done(s, 'field'), true);
+});
+
+test('老存档一样从头看；不排队，也不挡别的线', () => {
+  const s = story(23, 9, (q) => { for (const id of Object.keys(q.buildings)) q.buildings[id] = G.buildingDef(id).max; q.side.free = 1; });
+  const seen = [];
+  for (let i = 0; i < 12; i++) { const id = Side().due(s); if (!id) break; seen.push(id); Side().play(id); s.clock += 1.6; }
+  assert.ok(seen.includes('field1'), seen.join());
+  assert.ok(seen.some((id) => !id.startsWith('field')), seen.join());
+});
+
+test('灯挂上以后，大个头长得勤些；宜种那天下的种，机会还是大得多', () => {
+  const s = story(9, 9);
+  heard(s, 'field2');
+  const a = F.odds(s, 0), b = F.odds(s, 1);
+  s.side.seen.field3 = 8 * 24 + 20;
+  assert.ok(F.odds(s, 0) > a && F.odds(s, 1) > b);
+  assert.ok(F.odds(s, 1) > F.odds(s, 0) && F.odds(s, 1) < 0.7);
+});
+
+test('讲那坛酒的时候阿舟在不在家，话不一样；酒开了以后，选种树就长着树，选埋酒就埋着酒', () => {
+  const s = story(9, 20);
+  heard(s, 'field2');
+  const text = () => G.Lore.scene('field3', s).map((l) => [].concat(l.text).join('｜')).join('\n');
+  assert.match(text(), /等他回来/);
+  s.tale.home = 24;
+  assert.match(text(), /叫上他/);
+  assert.doesNotMatch(text(), /等他回来/);
+  assert.equal(F.kept(s), '');
+  heard(s, 'field4');
+  s.side.pick.plant = 0;
+  assert.equal(F.kept(s), 'tree');
+  s.side.pick.plant = 1;
+  assert.equal(F.kept(s), 'wine');
+});
+
+test('中秋走回家：小木马挖出来了，两个人就说起它；没挖着不提', () => {
+  const s = story(24, 20);
+  heard(s, 'field2');
+  const hopes = () => G.Story.scene('walk', s).map((b) => b.hope);
+  assert.ok(!hopes().includes('field'));
+  s.farm.found.horse = 1;
+  assert.ok(hopes().includes('field'));
+});
+
+test('家书里提一句那块地', () => {
+  const s = story(8, 20);
+  s.side.seen.field1 = 4 * 24 + 8; s.side.seen.field2 = 5 * 24 + 20;
+  const note = Side().note(s, 'eve', 8);
+  assert.equal(note.key, 'field');
+  assert.ok(note.text.length > 10 && note.text.length < 90, note.text);
+});
+
+test('种地的几件见识：讲过才冒出来，箭头指到地里，做到了就算', () => {
+  const s = story(6, 9, (q) => { q.quest.index = G.QUESTS.length; });
+  const has = (id) => G.Quests.errands(s).find((e) => e.def.id === id);
+  assert.equal(has('till'), undefined);
+  heard(s, 'field1');
+  assert.deepEqual([has('till').cur, has('till').goal], [0, 10]);
+  s.quest.pin = 'till';
+  const t = G.Sim.guide();
+  assert.ok(F.gap(t.x, t.y) < 20, '指着地里');
+  for (const i of s.farm.land.keys()) if (F.bed(i) === 0) s.farm.land[i] = 0;
+  assert.equal(has('till').done, true);
+  assert.equal(has('dig'), undefined, '他还没尝过，不提旧东西');
+  heard(s, 'field2');
+  assert.equal(has('dig').cur, 0);
+  found(s, 5);
+  assert.equal(has('dig').done, true);
+});
+
+test('自己种的菜，大集上也收，也能摆到自家摊位上；没种过的不会急着收', () => {
+  const s = story(6, 9, (q) => { q.buildings.bazaar = 1; q.buildings.restaurant = 2; });
+  heard(s, 'field1');
+  const B = G.Bazaar;
+  for (const id of F.ORDER) { const it = F.CROPS[id].item; s.inv[it] = 5; assert.ok(B.sellable(s).some((q) => q.id === it), it); assert.ok(B.plain(it) >= 1 && B.hot(it) > B.plain(it), it); assert.ok(B.unit(s, it) >= 3, it); }
+  const wants = () => { const all = new Set(); for (s.day = 6; s.day < 90; s.day++) all.add(B.wants(s)[1]); return all; };
+  assert.ok(!wants().has('napa'));
+  s.farm.got.napa = 4;
+  assert.ok(wants().has('napa'));
+});
+
+test('抽到及时雨：地里浇透，也长一截', () => {
+  const s = story(9, 9);
+  heard(s, 'field1');
+  assert.equal(G.CARDS.rain.when(s), true, '没有菜园，有地也算');
+  s.farm.land = s.farm.land.map(() => 0);
+  const b = plant(s, 0, 'radish', { wet: 0 });
+  G.CARDS.rain.now(s);
+  assert.ok(b.age > 4 && b.wet > 4, JSON.stringify(b));
+});

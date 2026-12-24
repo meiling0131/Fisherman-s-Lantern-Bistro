@@ -813,6 +813,22 @@
       tip: (t, s) => `到灶上${t.perfect ? '火候正好地' : ''}做成 ${t.goal} 锅${s ? dishName(s, t).replace('一份', '') : '菜'}。`,
     },
 
+    /** 要几份料：手上有就走到他跟前递过去，不够的先给这些；没有就先去自家地里。 */
+    give: {
+      away: true,
+      near: (s, t) => (D.folk && s.inv[t.item] > 0 && far(D.folk.a) <= HAIL + 6 ? { label: '给' + G.ITEMS[t.item].name, target: { play: true }, sp: t.item } : null),
+      act(s, it, t) {
+        const n = Math.min(s.inv[t.item] || 0, t.goal - ev(s).n);
+        if (n > 0) { G.takeItems(s, { [t.item]: n }); count(s, n, null, 'give'); }
+      },
+      guide(s, t) {
+        if (!(s.inv[t.item] > 0) || !D.folk) return G.Farm.spot(s, '收' + G.ITEMS[t.item].name);
+        const a = D.folk.a;
+        return { x: a.x, y: a.y, label: '找' + D.folk.name, btn: `送${G.ITEMS[t.item].name}过去`, go: () => G.Sim.walk(a.x, a.y + 12, () => { if (run && run.t === t && !talking) run.k.act(s, null, t); }, HAIL) };
+      },
+      tip: (t) => `攒够 ${t.goal} 份${G.ITEMS[t.item].name}，走到跟前递过去。一回给不完，分几回也行。`,
+    },
+
     /** 七包的小游戏：说完话就开；没玩好再来一局。 */
     play: {
       away: true,
@@ -850,6 +866,8 @@
     G.bus.emit('day:hand', { x: it.x, y: it.y, id, hot, pay, say: THANKS[(it.seed + it.i) % THANKS.length], left: holding(s) });
     count(s, 1, it, hot ? 'hot' : 'cold', run.cold ? 1 : 2);
   }
+  /** 这一步要走到来叫她的人跟前做：玩小游戏；手上有他要的料。 */
+  const meets = (s) => !!run && (run.k === KINDS.play || (run.k === KINDS.give && s.inv[run.t.item] > 0));
   const again = (t) => t.verb || (run.tried ? '再来一局' : '来一局');
   /** 开一局小游戏。没有界面（测试里）就当玩好了。 */
   function game(s, t) {
@@ -1024,7 +1042,7 @@
     const s = G.state, e = D.today(s), v = ev(s), f = D.folk;
     if (!e || talking || shut(v) || folded(s, task(s, e))) return false;
     const on = (q) => Math.abs(x - q.a.x) < 12 && y > q.a.y - 32 && y < q.a.y + 8;
-    if (f && (!v.st || (run && run.k === KINDS.play)) && on(f)) {
+    if (f && (!v.st || meets(s)) && on(f)) {
       if (far(f.a) <= HAIL + 6) D.act(v.st ? { play: true } : { talk: true }); else G.Sim.navigate(v.st ? run.k.guide(s, run.t) : { x: f.a.x, y: f.a.y + 12 });
       return true;
     }

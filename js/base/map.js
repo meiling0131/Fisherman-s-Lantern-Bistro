@@ -403,7 +403,7 @@
       const own = G.Farm.tree(state, i, t);                          // 压在地里的成了树桩，接过枝的结果子，都不归这里砍
       if (own !== 'gone') add(map, { kind: own ? 'fruit' : 'tree', act: own ? '' : seen(t, 'tree'), id: i, item: own, x: t.x, y: t.y, tall: 16, variant: t.variant, depleted: !own && (state.nodes.trees[i] || 0) >= 3 });
     });
-    G.Farm.lay(state, (o) => add(map, o));
+    G.Farm.lay(state, (o) => add(map, o), (x, y, r) => light(map, x, y, r));
     map.rocks.forEach((t, i) => fair && inRect(t.x, t.y, spare) || add(map, { kind: 'rock', act: seen(t, 'rock'), id: i, x: t.x, y: t.y, tall: 4, variant: t.variant, depleted: (state.nodes.rocks[i] || 0) >= 3 }));
 
     // 小馆：1–2 级露天小摊，3–4 级木屋，5–6 级大餐馆

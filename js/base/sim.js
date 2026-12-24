@@ -686,6 +686,7 @@
     const stall = { haggle: 'mine', fame: 'mine', toss: 'toss', goose: 'toss', goldfish: 'scoop', crab: 'crab', suit: 'cloth', decor: 'prize', opera: 'stage', sky: 'sky' }[id];
     if (stall) { const o = G.map.objects.find((q) => q.act === 'bazaar' && q.id === stall); return o ? Object.assign(thing(o, G.STALLS[stall].name), { away: true }) : null; }
     if (id === 'gong') return Object.assign(thing(plot('bazaar'), '去赶集'), { away: true });
+    if (['till', 'crop', 'dig', 'giant', 'sorts'].includes(id)) return Object.assign(G.Farm.spot(s), { away: true });
     if (['sail', 'lights', 'bottle', 'route', 'haul'].includes(id)) return plot('dock') ? Object.assign(thing(plot('dock'), '去船坞'), { away: true }) : null;
     if (id === 'shrimp' && !s.side.box) return dish('spicy_shrimp');
     if (['town', 'branch', 'shrimp', 'visit', 'jar'].includes(id)) return find('station') ? Object.assign(thing(find('station'), '驿站'), { away: true }) : null;

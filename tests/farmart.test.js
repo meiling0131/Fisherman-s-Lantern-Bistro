@@ -36,6 +36,8 @@ test('地里的东西：尺寸跟摆的时候说好的一样', () => {
   for (const hurt of [0, 1, 2]) for (const v of [0, 1]) assert.deepEqual([F.rock(v, hurt).width, F.stump(v, hurt).width], [16, 16]);
   for (const id of words('radish napa melon pumpkin taro')) { const [w, h] = size(F.giant(id)); assert.ok(w === 48 && h >= 40 && h <= 64, `大个头 ${id} 是 ${w}×${h}`); }
   for (const f of [0, 1, 2, 3]) assert.equal(F.canal(f).width, 160);
+  assert.deepEqual(size(F.pole()), [16, 42]);
+  for (const look of ['', 'spring', 'summer', 'autumn', 'snow']) for (const kind of ['tree', 'wine']) assert.ok(F.kept(kind, look).width <= 20 && F.kept(kind, look).height <= 26, kind);
   assert.deepEqual(size(F.shed('back', 0)), size(F.shed('front', 1)));
   assert.equal(F.shed('front', 0).width, 32);
   for (const lv of [1, 2, 3]) assert.equal(F.coop(lv, 0).width, 32);
@@ -58,4 +60,5 @@ test('种子包、旧东西、图标、家具：名单齐全，图标没有跟�
 test('三幅剧情画：每个时候都画得出来，横着竖着都行', () => {
   for (const name of ['field', 'bowl', 'fieldwine']) assert.ok(G.Scenery.names().includes(name), name);
   assert.ok(G.FarmLoreArt.gallery().length >= 20);
+  assert.ok(G.Scenery.STOPS.includes('field'), '中秋回家路上的那一站');
 });

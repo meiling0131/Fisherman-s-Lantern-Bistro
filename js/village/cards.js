@@ -68,8 +68,8 @@
     master: { name: '名师', days: 3, desc: '教帮手练手艺，半价', icon: 'lot_master', line: '师傅领进门，学费打对折', when: (s) => s.residents.some((r) => G.Residents.trainCost(r)) },
     dear: { name: '鱼价涨', days: 2, desc: '收货摊收鱼，全按急收的价', icon: 'lot_dear', line: '城里在办喜事，要鱼', when: (s) => s.buildings.bazaar > 0 },
     rain: {
-      name: '及时雨', desc: '菜园再熟一茬，时令料重长', icon: 'lot_rain', line: '一场小雨，地里全醒了', when: (s) => s.buildings.garden > 0,
-      now: (s) => { G.Building.harvestGarden(s); s.garden.ripe = true; s.daily.picked = {}; },
+      name: '及时雨', desc: '菜园再熟一茬，地里浇透，都长一截', icon: 'lot_rain', line: '一场小雨，地里全醒了', when: (s) => s.buildings.garden > 0 || G.Farm.open(s),
+      now: (s) => { if (s.buildings.garden) { G.Building.harvestGarden(s); s.garden.ripe = true; } s.daily.picked = {}; G.Farm.rain(s); },
     },
     more: { name: '一锅多出', days: 2, desc: '亲手做，每锅多得一份', icon: 'lot_more', line: '锅底还藏着一份' },
     cheap: { name: '薄利多销', days: 2, desc: '便宜一成半，客人多五成', icon: 'lot_cheap', line: '便宜一点点，热闹一大片' },

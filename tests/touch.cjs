@@ -37,7 +37,7 @@ const skip = (p) => p.tap('.scene:not(.out) [data-a=skip]');
  * 新开一局。indoors 是停在早上醒来的小屋里，默认出了门；opening 是停在开场画面。
  * 返回 { p 页面, touch 发一个触摸事件, close 确认没报错再关掉 }。
  */
-async function open(browser, { indoors, opening }) {
+async function open(browser, { indoors, opening, field }) {
   const p = await browser.newPage(PHONE);
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
@@ -51,6 +51,7 @@ async function open(browser, { indoors, opening }) {
     assert.equal(await p.evaluate(() => G.Home.inside), true, '该在小屋里醒来');
   }
   if (!opening && !indoors) await p.evaluate(() => G.Home.leave());
+  if (!field) await p.evaluate(() => { G.Side.ARCS.find((a) => a.id === 'field').when = () => false; });      // 种地那条支线第 4 天自己冒出来，别的段落里先收着
   const cdp = await p.context().newCDPSession(p);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
     type, touchPoints: type === 'touchEnd' ? [] : [{x,y}],

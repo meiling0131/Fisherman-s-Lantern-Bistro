@@ -5,7 +5,7 @@
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, X = G.Extras, F = G.FarmArt, T = G.TownArt.kit;
   const { NIGHT, still, part, fade, ridge, stars, moon, mist, night, hop, bank, treeAt, pole, stand, lay, ease, wrap, out, cast, since, indoors } = G.Scenery.kit;
   const { lit, dim } = C;
-  const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', LINE = PAL.line, CANE = ['#f0e09a', '#d8c06a', '#9a8236'];
+  const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', LINE = PAL.line;
 
   // ---------- 人 ----------
   const HER = G.Story.HER, HIM = G.Story.HIM, OLD = '老周', { look, put } = cast(() => S.OLD_ZHOU);
@@ -74,7 +74,7 @@
   /** 荒地当中那根竹竿，on 是挂着点亮的灯。返回灯在哪儿。 */
   function cane(g, W, H, t, on) {
     const q = acre(W, H), x = Math.round(q.cx + q.wide * 0.42), y = Math.round(q.far + (q.gy - q.far) * 0.52);
-    g.drawImage(part('farm:pole', () => { const b = Px.brush(14, 40); b.r(3, 1, 2, 38, CANE[1]).r(3, 1, 1, 38, CANE[0]).r(4, 1, 1, 38, CANE[2]); for (const k of [8, 17, 26, 34]) b.r(3, k, 2, 1, CANE[2]); b.r(1, 3, 11, 1, CANE[1]).r(1, 4, 11, 1, CANE[2]).r(11, 4, 1, 2, WOODD).r(3, 2, 2, 3, '#a8443a'); return out(b); }), x - 5, y - 40);
+    g.drawImage(F.pole(), x - 5, y - 40);
     if (on) g.drawImage(X.lamp(), x + 3 + Math.round(Math.sin(t * 1.6) * 0.8), y - 34);
     return { x: x + 7, y: y - 28 };
   }
@@ -213,7 +213,16 @@
     return b.c;
   });
 
-  G.Scenery.add(PICS);
+  G.Scenery.add(PICS, {
+    /** 中秋回家路上：自家的地，田头站着那匹小木马。 */
+    field(g, x, y, t) {
+      for (let i = 0; i < 4; i++) { g.drawImage(F.soil(i, true), x - 34 + i * 16, y - 12); const c = F.crop('radish', 4, i & 1); g.drawImage(c, x - 34 + i * 16, y - c.height); }
+      stand(g, F.furn('wood_horse', 0), x + 2, y + 2);
+      g.drawImage(F.pole(), x + 31, y - 40);
+      g.drawImage(X.lamp(), x + 39 + Math.round(Math.sin(t * 1.6) * 0.8), y - 34);
+      return [{ x: x + 43, y: y - 28, r: 52 }];
+    },
+  });
 
   // ---------- 图鉴 ----------
   /** [[说明, 画布]…]：每幅画挑几个时候，横的一张、竖的一张。 */

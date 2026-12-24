@@ -231,5 +231,38 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.waitForFunction(() => /茄子.*第四垄/.test(document.querySelector('.toasts').textContent));
   }
 
-  return { '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade };
+  /** 支线「她的地」头一段：第 4 天一推门老周就说，说完地就是她的了，任务栏指过去。 */
+  async function told({ p }) {
+    await p.evaluate(() => {
+      const s = G.state;
+      Object.assign(s, { day: 4, clock: 8, draws: 99 }); Object.assign(s.tale, { from: 1, read: 9 });
+      s.flags.wished = s.flags.boat = true; s.flags.told = 9; s.wear.seen = 1; s.quest.index = G.QUESTS.length; s.daily = G.newDaily(4); s.daily.event.st = 'off';
+      Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, boat: 1 });
+      for (const a of G.Side.ARCS) if (a.id !== 'field') a.when = () => false;
+      G.map = G.Map.build(s); G.UI.refresh();
+      G.Actor.place(G.player, 34, 14);
+    });
+    await p.waitForFunction(() => G.Side.playing === 'field1' && document.querySelector('.scene:not(.out) canvas'), null, { timeout: 8000 });
+    assert.equal(await p.evaluate(() => G.Farm.open(G.state)), false, '还没说完');
+    await p.tap('.scene:not(.out) [data-a=skip]');
+    await p.waitForSelector('.scene', { state: 'detached' });
+    assert.equal(await p.evaluate(() => G.Farm.open(G.state)), true);
+    // 任务栏里冒出「把头一垄荒地清出来」，带路带到地里；一格一格走过去，数就往上长
+    await p.evaluate(() => { G.state.quest.pin = 'till'; G.UI.refresh(); });
+    await p.waitForFunction(() => /头一垄/.test(document.querySelector('.quest').textContent) && !document.querySelector('.route').hidden);
+    await p.tap('.route');
+    await p.waitForFunction(() => G.Farm.gap(G.player.x, G.player.y) < 20, null, { timeout: 15000 });
+    await stand(p, 0, 6);
+    const up = () => p.evaluate(() => G.Sim.walk((G.Farm.AT.x + 0.5) * 16, (G.Farm.AT.y + 0.5) * 16));
+    await up();
+    // 头一脚就挖着东西：那块「别踩，有菜」的木牌
+    await p.waitForSelector('.sheet .dug');
+    assert.match(await p.textContent('.sheet .dug'), /别踩，有菜/);
+    await p.tap('.sheet [data-a=ok]');
+    await p.waitForSelector('.sheet', { state: 'detached' });
+    await up();
+    await p.waitForFunction(() => G.state.farm.land.filter((n, i) => G.Farm.bed(i) === 0 && !(n > 0)).length >= 4, null, { timeout: 12000 });
+  }
+  told.field = true;
+  return { '她的地：老周说的': told, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade };
 };

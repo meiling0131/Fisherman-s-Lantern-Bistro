@@ -32,6 +32,7 @@
   F.COOP = { x: 26, y: 4, w: 2, h: 2 };
   F.MILL = { x: 26, y: 7, w: 2, h: 1 };
   F.SIGN = { x: 28, y: 8, w: 1, h: 1 };
+  F.POLE = { x: F.AT.x + F.AT.w / 2, y: F.AT.y + 2 };      // 地当中那根挂灯的竹竿，立在两列的缝里
 
   F.at = (i) => ({ x: F.AT.x + (i % F.AT.w), y: F.AT.y + Math.floor(i / F.AT.w) });
   /** 格子 (tx, ty) 是第几格；地外头是 -1。 */
@@ -219,6 +220,9 @@
     return list[Math.floor(G.hash2(s.day * 7 + 3, 97) * list.length)] || '';
   };
 
+  /** 收过、又正当季的，收成是哪几样料。 */
+  F.grown = (s) => F.ORDER.filter((id) => s.farm.got[id] && inSeason(s, id)).map((id) => F.CROPS[id].item);
+
   // ---------- 添置 ----------
   // after 收过几格才添得了；当天付钱，第二天早上装好，一回装一样
 
@@ -302,8 +306,14 @@
 
   F.PULLS = 5;                                     // 拔几下才出来：一下来一个帮手
   F.BIG = 24;                                      // 给几份
-  const GROWN = 0.15, LUCKY = 0.4;                 // 一夜里长成的机会；宜种那天下的种
+  const GROWN = 0.15, LUCKY = 0.4, LAMP = 0.1;     // 一夜里长成的机会；宜种那天下的种；地当中那盏灯亮着，再多一点
   const CROWD = 1.15;                              // 拔出来那天，来看热闹的客人多几成
+  /** 地当中那根竹竿上，挂上灯了没有。 */
+  F.lit = (s) => F.open(s) && G.Side.past(s, 'field3');
+  /** 一夜里长成大个头的机会，fast 是宜种那天下的种。 */
+  F.odds = (s, fast) => (fast ? LUCKY : GROWN) + (F.lit(s) ? LAMP : 0);
+  /** 开了那坛酒以后，田头留下的：'tree' 种了棵树 | 'wine' 又埋了一坛 | ''。 */
+  F.kept = (s) => (!F.open(s) || !G.Side.past(s, 'field4') ? '' : s.side.pick.plant ? 'wine' : 'tree');
   /** 过了一夜，有没有三格见方长成一个。 */
   function swell(s) {
     const f = s.farm, w = F.AT.w;
@@ -312,7 +322,7 @@
       if (i % w > w - 3) continue;
       const nine = [0, 1, 2, w, w + 1, w + 2, 2 * w, 2 * w + 1, 2 * w + 2].map((k) => i + k), b = f.bed[i], id = b && b.id;
       if (!id || !F.CROPS[id].big || nine.some((k) => { const q = f.bed[k]; return !q || q.id !== id || q.dry || q.age < need(q) / 2; })) continue;
-      if (G.hash2(s.day * 31 + i, 17 + F.ORDER.indexOf(id)) >= (b.fast ? LUCKY : GROWN)) continue;
+      if (G.hash2(s.day * 31 + i, 17 + F.ORDER.indexOf(id)) >= F.odds(s, b.fast)) continue;
       for (const k of nine) f.bed[k] = { was: id };
       f.big = { id, i, pulls: 0 };
       return;
@@ -479,6 +489,9 @@
     }
   };
 
+  /** 下一场及时雨：浇透，当场长一截。 */
+  F.rain = (s) => { if (!F.open(s)) return; for (const b of s.farm.bed) if (b && b.id) b.wet = Math.max(b.wet, RAIN); F.grow(s, 10); };
+
   // ---------- 开地、收拾存档 ----------
 
   /** 开地：荒草石头照原样，罐子里的种子归她。 */
@@ -507,9 +520,12 @@
 
   // ---------- 跟村里接上 ----------
 
-  /** 挡路的石头树桩、大个头、田头的摆设，排进村子的地图，见 base/map.js。 */
-  F.lay = (s, add) => {
+  /** 箭头指到地里：没干完的活跟前；都干完了就指地当中。 */
+  F.spot = (s, label) => { const t = G.Actor.tileOf(G.player), i = F.open(s) ? F.nearest(s, t) : -1, c = i < 0 ? F.POLE : F.at(i); return { x: center(c.x), y: center(c.y), label: label || '自家的地' }; };
+  /** 挡路的石头树桩、大个头、田头的摆设、竹竿上的灯，排进村子的地图，见 base/map.js。 */
+  F.lay = (s, add, light) => {
     if (!F.open(s)) return;
+    if (F.lit(s)) light(F.POLE.x, F.POLE.y - 2, 64);
     s.farm.land.forEach((n, i) => { const kind = F.wild(i); if (n > 0 && kind !== 'grass') add(Object.assign({ kind: 'farm_' + kind, id: i, tall: 4 }, F.at(i))); });
     if (s.farm.big) add(Object.assign({ kind: 'farm_big', tall: 12 }, F.at(s.farm.big.i), { w: 3, h: 3 }));
     add(Object.assign({ kind: 'farm_sign', act: 'farm', tall: 12 }, F.SIGN));

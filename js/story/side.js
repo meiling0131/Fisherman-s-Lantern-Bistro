@@ -21,11 +21,11 @@
   const SPICE = 5, WOOD = 6, FISH = 2, BUTTER = 2;      // 每天早上驮来几份料、门口几根柴；赶集日捎来几条鱼、几份酥油
   const DISH = 'spicy_shrimp', MAN = 524;               // 食盒里装什么；小满的种子，见 story/evening.js
 
-  // 线上写了 free 的（出海那条）：不排队，也不挡别的线；老存档也从头看，见 D.why。
+  // 线上写了 free 的（出海、种地两条）：不排队，也不挡别的线；老存档也从头看，见 D.why。walk：没讲完，中秋回家路上也提得起它，见 D.recall。
   // 一步是这几种之一：
   //   guest 有位客人来吃饭，走了以后说这一段（tell：等到几点再说）| site 等哪座楼盖到 lv 级 | box 等食盒装好 | 其余是一段画面
   // 画面在哪讲：place 不写是小馆附近，bay 海湾，sand、snow 邻镇，sea 海上；who 要走到这个人跟前。dock：在船坞边上也讲得了。什么时候：
-  //   morning 早上出门时 | dark 天黑以后，一晚最多一段 | market 赶集日 | gap 离上一步几小时 | days 隔几天 | rest 小馆几级 | quick 不用歇
+  //   morning 早上出门时 | dark 天黑以后，一晚最多一段 | market 赶集日 | gap 离上一步几小时 | days 隔几天 | rest 小馆几级 | quick 不用歇 | when 别的
   D.ARCS = [
     {
       id: 'tags', rest: 2, when: (s) => s.day > 1,
@@ -50,6 +50,11 @@
       steps: [{ id: 'sea1' }, { id: 'dock', site: 'dock', lv: 1 }, { id: 'sea2', quick: true, dock: true }]
         .concat(['zheng', 'luo', 'qian', 'mo', 'cai', 'feng'].map((who, i) => ({ id: 'light' + (i + 1), place: 'sea', who })), { id: 'sea9', dark: true, days: 1, dock: true }),
     },
+    {
+      id: 'field', rest: 1, free: true, when: (s) => G.Year.nth(s) >= 4, walk: (s) => !!s.farm.found.horse,
+      steps: [{ id: 'field1', when: (s) => !s.open }, { id: 'field2', dark: true, when: (s) => s.farm.total > 0 },
+        { id: 'field3', dark: true, when: (s) => Object.keys(G.Farm.RELICS).every((k) => s.farm.found[k]) }, { id: 'field4', dark: true, days: 1, when: (s) => s.tale.home > 0 }],
+    },
   ];
   const AT = {};                   // 步子的名字 -> { arc, i, q }
   for (const arc of D.ARCS) arc.steps.forEach((q, i) => { AT[q.id] = { arc, i, q }; });
@@ -71,6 +76,8 @@
   /** 这条线讲到哪一步；讲完了是 null。 */
   D.step = (s, id) => D.ARCS.find((a) => a.id === id).steps.find((q) => !past(s, q.id)) || null;
   D.done = (s, id) => !D.step(s, id);
+  /** 中秋回家路上，提不提这条线。 */
+  D.recall = (s, id) => { const a = D.ARCS.find((q) => q.id === id); return a.walk ? a.walk(s) : D.done(s, id); };
   /** 正等着这一步。 */
   D.at = (s, id) => { const q = D.step(s, AT[id].arc.id); return !!q && q.id === id; };
 
@@ -89,7 +96,7 @@
   function can(s, { arc, i, q }) {
     if (!begun(s, arc) && (!ready(s, arc) || behind(s, arc) || opened(s, arc))) return false;
     const prev = i ? s.side.seen[arc.steps[i - 1].id] || 0 : 0, from = q.from && waited(s, arc) >= PATIENT ? NOON : q.from || (q.guest ? NOON : 0);
-    return s.buildings.restaurant >= (q.rest || 0) && (!q.after || past(s, q.after))
+    return s.buildings.restaurant >= (q.rest || 0) && (!q.after || past(s, q.after)) && (!q.when || q.when(s))
       && s.clock >= from && (!q.morning || s.clock < DAWN) && (!q.dark || (s.clock >= DARK && !darkToday(s))) && (!q.market || G.Bazaar.market(s))
       && now(s) - prev >= (q.gap || 0) && s.day - dayOf(prev) >= (q.days || 0)
       && (q.guest || q.place || q.morning || q.quick || now(s) - last(s) >= GAP);
@@ -183,6 +190,9 @@
     light5: (s) => { G.Wear.give(s, 'captain'); return teach(s, ['squirrel_grouper'], { grouper: 2 }); },
     light6: (s) => teach(s, ['pepper_sailfish'], { sailfish: 1, pepper: 2 }),
     sea9: (s) => { G.Cards.add(s, 1, '第七盏渔火'); return teach(s, ['seven_pot'], {}); },
+    field1: (s) => { G.Farm.start(s); return null; },
+    field3: () => ({ icon: 'lantern', text: '一盏灯，挂在地当中，大个头会长得勤些' }),
+    field4: (s) => { G.Cards.add(s, 1, '活都干完了'); return teach(s, [], { wine: 6 }); },
   };
   /** 放这一段，放完记下来。画面由 G.Tale.show 接着；没接上就当放完了。 */
   D.play = (id, done) => {
@@ -287,7 +297,8 @@
   // ---------- 跟主线扣上 ----------
 
   // 哪一段写进哪几封家书：讲过两天以后，头一封写得下的
-  const NOTES = [['bench', 'bench2', ['eve', 'lantern', 'palace', 'post']], ['lamps', 'tags4', ['huaian', 'eve', 'lantern', 'palace', 'post', 'road']], ['sea', 'light6', ['palace', 'post', 'road', 'near']]];
+  const NOTES = [['bench', 'bench2', ['eve', 'lantern', 'palace', 'post']], ['lamps', 'tags4', ['huaian', 'eve', 'lantern', 'palace', 'post', 'road']], ['sea', 'light6', ['palace', 'post', 'road', 'near']],
+    ['field', 'field2', ['eve', 'lantern', 'palace', 'post', 'road']]];
   const LINE = { eve: 2, lantern: 3, near: 2 };                                      // 写在第几句前头；不写的接在回信后头
   /** 这封家书里多写的一段：{ key, at 写在第几句前头, text }；没有返回 null。 */
   D.note = (s, id, day, read) => {

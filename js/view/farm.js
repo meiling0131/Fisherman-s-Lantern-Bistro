@@ -132,6 +132,10 @@
       add(-1.5, A.shed('back', 0), x, y);
       add(Y + H + 1, A.shed('front', Math.floor(env.time * 1.3 + k * 0.4) % 2), x, y);
     }
+    const foot = Y + 2 * TILE + 6, pole = capped(A.pole(), env), kept = F.kept(s);
+    add(foot, pole, X + W / 2 - 5, foot - pole.height);
+    if (F.lit(s)) add(foot + 0.1, G.Extras.lamp(), X + W / 2 + 3 + Math.round(Math.sin(env.time * 1.6) * 0.8), foot - 34);
+    if (kept) { const c = A.kept(kept, env.look); add(Y + H - 6, c, X + W + 5, Y + H - 6 - c.height); }
     if (F.beds(s) > 2) { const c = capped(A.scare(), env); add(Y + 2 * TILE, c, X + W + 2, Y + 2 * TILE - c.height); }
     coop(add, s, dt);
     haulers(add, env);
