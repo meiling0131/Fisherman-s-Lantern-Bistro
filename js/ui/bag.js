@@ -10,7 +10,7 @@
 
   const STAPLE = { veg: 1, rice: 1, spice: 1 };              // 常年要用的配菜，手上没有也列着
   // 今天的东西从哪来（state.daily.log 的来源）
-  const FROM = { hand: ['basket', '自己抓'], fisher: ['spear', '渔夫'], trap: ['trap', '鱼笼'], wheel: ['wheel', '水车'], net: ['net', '起网机'], laborer: ['axe', '杂工'], lumber: ['lumber', '伐木风车'], quarry: ['quarry', '采石吊架'], garden: ['veg', '菜园'], wild: ['leaf', '路边捡'], bazaar: ['market', '大集买的'], sea: ['sloop', '出海'] };
+  const FROM = { hand: ['basket', '自己抓'], fisher: ['spear', '渔夫'], trap: ['trap', '鱼笼'], wheel: ['wheel', '水车'], net: ['net', '起网机'], laborer: ['axe', '杂工'], lumber: ['lumber', '伐木风车'], quarry: ['quarry', '采石吊架'], garden: ['veg', '菜园'], farm: ['farm', '自家地里'], wild: ['leaf', '路边捡'], bazaar: ['market', '大集买的'], sea: ['sloop', '出海'] };
   /** 今天进账：谁带回来多少，一样一条，长短照件数。 */
   function sources(s) {
     const log = s.daily.log, ids = Object.keys(FROM).filter((k) => log[k]).sort((a, b) => log[b] - log[a]);

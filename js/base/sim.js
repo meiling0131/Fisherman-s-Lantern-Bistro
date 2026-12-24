@@ -109,7 +109,8 @@
   /**
    * 别的模块往村里添的东西（新鲜事、猫一家）登记在这儿，动作键、点击、箭头就都认得：
    * { near(p) -> { kind, label, target } | null, act(target), pick(x, y) -> 点中了为真, use(o) -> 走到这样东西跟前、归自己办了为真,
-   *   handy(o) -> { label, late } | null 这样东西跟前动作键写什么, guide(s) -> 指路的目标 | null }，用不着的可以不写。
+   *   handy(o) -> { label, late } | null 这样东西跟前动作键写什么, guide(s) -> 指路的目标 | null,
+   *   sweeps(x, y) -> 手指从这儿划起，是要人跟着手指走 }，用不着的可以不写。
    */
   S.extras = [];
   /** 头一个答得上来的。 */
@@ -893,6 +894,9 @@
     if (G.player.serve) S.cancel();
     return moveTo(x, y, false);
   };
+
+  /** 手指从 (x, y) 划起，是要人跟着手指走，不是拖着看别处。 */
+  S.sweeps = (x, y) => !G.Town.at && !G.Home.inside && !!extra('sweeps', x, y);
 
   /** 出手范围圈的半径（像素）；够得着的范围内没有水面、也没有沙滩上的猎物时为 0。 */
   S.ring = () => {

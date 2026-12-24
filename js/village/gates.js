@@ -28,6 +28,8 @@
 
   /** 第 nth 个（第 nth 级）要到第几天；不看日子的是 0。 */
   A.day = (key, nth) => (DAYS[key] || [])[(nth || 1) - 1] || 0;
+  /** 按钮上写的短话：第几天、再收几格；用得了是空串。 */
+  A.short = (s, key, nth) => (!A.why(s, key, nth) ? '' : key === 'farmer' ? `再收 ${G.Farm.HAND_AT - s.farm.total} 格` : `第 ${A.day(key, nth)} 天`);
   /** 还没到日子：返回一句话；能用了返回空串。key 是岗位、机器的名字，nth 是要到的第几个（第几级），不写是头一个。 */
   A.why = (s, key, nth) => {
     const day = A.day(key, nth), left = day - now(s);

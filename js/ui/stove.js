@@ -62,7 +62,7 @@
   const SEASON = { autumn: '秋天', winter: '冬天', spring: '春天', summer: '夏天' };
   /** 时令菜、节日菜、节气菜什么时候才有；平常的菜是空串。 */
   const inTime = (P.inTime = (id) => { const r = G.RECIPES[id]; return r.season ? SEASON[r.season] + '才有' : r.fest ? `${G.FESTS[r.fest].name}前后才有` : r.term ? `${G.Year.TERMS[r.term - 1]}前后才有` : ''; });
-  const seasonTag = (id) => { const r = G.RECIPES[id]; return G.Terms.off(G.state, id) === 0 ? `<span class="lv red">今天${G.Year.term(G.state)}</span>` : r.term && !r.season ? `<span class="lv leaf">${G.Year.TERMS[r.term - 1]}</span>` : r.season ? '<span class="lv leaf">时令</span>' : r.fest ? '<span class="lv leaf">应节</span>' : r.town ? `<span class="lv leaf">${G.Town.name(r.town)}</span>` : ''; };
+  const seasonTag = (id) => { const r = G.RECIPES[id]; return G.Terms.off(G.state, id) === 0 ? `<span class="lv red">今天${G.Year.term(G.state)}</span>` : r.term && !r.season ? `<span class="lv leaf">${G.Year.TERMS[r.term - 1]}</span>` : r.season ? '<span class="lv leaf">时令</span>' : r.fest ? '<span class="lv leaf">应节</span>' : r.town ? `<span class="lv leaf">${G.Town.name(r.town)}</span>` : r.farm ? '<span class="lv leaf">自家种的</span>' : ''; };
   const needsHtml = (s, id) => {
     const r = G.RECIPES[id];
     return Object.keys(r.needs).map((it) => {
@@ -107,17 +107,22 @@
     return h;
   }
 
+  /** 要自己种的料才做得出的菜，怎么学会；别的菜是空串。 */
+  function farmHint(s, id) {
+    const F = G.Farm, r = G.RECIPES[id], crop = F.ORDER.find((k) => F.CROPS[k].dish === id);
+    return !r.farm ? '' : crop ? `自己种出${F.CROPS[crop].name}，收到就会` : id === F.FEAST ? `自己种地，收过 ${F.FEAST_AT} 格就会` : F.open(s) ? '' : '要有自己种的料，才试得出来';
+  }
   /** 没学会的隐藏菜：只看得出主料。 */
   const clueHtml = (s, id) => G.Lab.clue(s, id).map((it) => (it ? `<span class="need">${ico(it, 's')}${esc(itemName(it))}</span>` : `<span class="need">${ico('ask', 's')}</span>`)).join('');
 
   function book(s) {
     const known = G.RECIPE_ORDER.filter((id) => G.Cooking.learnt(s, id));
-    let h = `<div class="note">学会了 ${known.length}/${G.RECIPE_ORDER.length} 道。打问号的菜要自己试出来，或者听熟客讲；过节的菜在节庆台上学，邻镇的菜去镇上学，海上的菜给那几盏灯送饭，他们会教。</div>`;
+    let h = `<div class="note">学会了 ${known.length}/${G.RECIPE_ORDER.length} 道。打问号的菜要自己试出来，或者听熟客讲；过节的菜在节庆台上学，邻镇的菜去镇上学，海上的菜给那几盏灯送饭，他们会教；自己种的菜，收到了就想得出做法。</div>`;
     for (const id of G.RECIPE_ORDER) {
       const r = G.RECIPES[id], got = known.includes(id), can = G.Cooking.unlocked(s, id), low = got && stoveLevelFor(r.tier) > s.buildings.stove;
       h += `<div class="row food${can ? '' : ' locked'}">${ico(got ? id : 'ask', 'l')}<div>
         <div class="name">${got ? esc(r.name) + ' ' + price(G.menuPrice(s, id)) : '？？？'} ${seasonTag(id)}</div>
-        <div class="needs">${got ? needsHtml(s, id) : r.fest ? `<span class="need">${G.FESTS[r.fest].name}那天，去节庆台${G.FESTS[r.fest].play}就学会</span>` : r.town === 'sea' ? '<span class="need">出海，给渔火上的人送饭，他们会教</span>' : r.town ? `<span class="need">去${G.TOWNS[r.town].name}，跟${G.TOWNS[r.town].master.name}学</span>` : clueHtml(s, id)}</div></div>
+        <div class="needs">${got ? needsHtml(s, id) : r.fest ? `<span class="need">${G.FESTS[r.fest].name}那天，去节庆台${G.FESTS[r.fest].play}就学会</span>` : r.town === 'sea' ? '<span class="need">出海，给渔火上的人送饭，他们会教</span>' : r.town ? `<span class="need">去${G.TOWNS[r.town].name}，跟${G.TOWNS[r.town].master.name}学</span>` : farmHint(s, id) ? `<span class="need">${farmHint(s, id)}</span>` : clueHtml(s, id)}</div></div>
         <div class="acts"><small>${can ? `做过 ${s.stats.cooked[id] || 0} 份` : low ? `灶台 ${stoveLevelFor(r.tier)} 级解锁` : got ? inTime(id) : '还没学会'}</small></div></div>`;
     }
     return h;
@@ -276,6 +281,7 @@
       else G.UI.toast(`${itemName(it)}出没时间 ${G.FISH[it].from}–${G.FISH[it].to} 时`);
     } else {
       const p = G.player, wild = it === G.Forage.item(s) && G.Forage.nearest(s, p.x, p.y);
+      if (!wild && !G.Building.shopList(s).includes(it)) return G.FarmUI.seek(it);      // 货郎没有：看看自家地里
       P.close();
       if (wild) G.Sim.navigate({ x: wild.x * G.TILE + 8, y: wild.y * G.TILE + 8 });      // 时令料地上还有，走过去就捡
       else G.Sim.visit(G.map.objects.find((o) => o.act === 'shop'));

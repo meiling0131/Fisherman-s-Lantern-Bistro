@@ -253,12 +253,12 @@
     stove: 'pan', home: 'bed', sign: 'open', shop: 'bag', trap: 'basket', boat: 'boat', skiff: 'boat', feast: 'plaque3', build: 'hammer',
     bed: 'bed', calendar: 'plan', window: 'sun', medals: 'plaque3', lots: 'lots', table: 'tea', basket: 'cat', trophy: 'basket', plant: 'veg', shelf: 'book', heater: 'flame', hopes: 'lantern', palace: 'lantern', door: 'boots', wardrobe: 'dress',
     guest: 'chat', seaview: 'wave', up: 'up',
-    stairs: 'up', down: 'down', desk: 'key', station: 'cart', cart: 'cart', market: 'basket', folk: 'chat', chat: 'chat', camel: 'heart', branch: 'lantern',
+    stairs: 'up', down: 'down', desk: 'key', station: 'cart', cart: 'cart', market: 'basket', folk: 'chat', chat: 'chat', camel: 'heart', branch: 'lantern', farm: 'farm',
   };
   const MART = { buy: 'coin', fresh: 'basket', mine: 'chat', toss: 'ring', scoop: 'goldfish', prize: 'token', cloth: 'dress', crab: 'crab', stage: 'mask', sky: 'skywheel' };      // 大集的摊子
   const lookingAway = () => G.Render.away() > FAR;
   const holding = (id) => G.Auto.IDS.includes(id) && G.Auto.count(G.state, id) > 0;
-  const keyIcon = (n) => (n.kind === 'cat' ? 'cat' : n.kind === 'light' ? 'lantern' : n.kind === 'dash' || n.label === '出海' ? 'sloop' : n.target.kind === 'camel' ? 'heart' : n.target.act === 'bazaar' ? MART[n.target.id] : n.target.act === 'race' ? n.target.id : n.target.act === 'master' ? G.TOWNS[G.Town.at].dish : n.target.act === 'fair' ? G.FestArt.emblem(n.target.id) : n.kind === 'serve' ? 'tray' : n.kind === 'tree' ? 'wood' : n.kind === 'rock' ? 'stone'
+  const keyIcon = (n) => (n.kind === 'cat' ? 'cat' : n.kind === 'farm' ? G.Farm.CROPS[G.state.farm.big.id].item : n.kind === 'light' ? 'lantern' : n.kind === 'dash' || n.label === '出海' ? 'sloop' : n.target.kind === 'camel' ? 'heart' : n.target.act === 'bazaar' ? MART[n.target.id] : n.target.act === 'race' ? n.target.id : n.target.act === 'master' ? G.TOWNS[G.Town.at].dish : n.target.act === 'fair' ? G.FestArt.emblem(n.target.id) : n.kind === 'serve' ? 'tray' : n.kind === 'tree' ? 'wood' : n.kind === 'rock' ? 'stone'
     : n.target.act === 'room' ? WANT[G.state.inn.rooms[n.target.id].ask] || 'bed' : n.target.sp ? n.target.sp : n.target.id === 'garden' && G.state.garden.ripe ? 'veg' : n.target.act === 'build' && holding(n.target.id) ? { lumber: 'wood', quarry: 'stone' }[n.target.id] || 'basket' : n.target.act === 'furn' ? 'fu_' + n.target.id : KEY[n.target.act] || 'hand');
   /** 动作键上画什么、写什么：跟着身边的东西变。 */
   function syncKey() {
@@ -368,7 +368,7 @@
   }
 
   // 各块界面：init(hud, layer) 挂上去，update(dt) 每帧。先挂的先听见消息，提示条得排头一个
-  const MODS = ['Toasts', 'Panels', 'Scenes', 'Arcade', 'Fair', 'TownUI', 'FlavorUI', 'BazaarUI', 'PlayUI', 'SideUI', 'Talk', 'DayUI', 'DayPlayUI', 'CrowdUI', 'TermUI', 'HomeUI', 'WearUI', 'CatUI', 'SeaUI'];
+  const MODS = ['Toasts', 'Panels', 'Scenes', 'Arcade', 'Fair', 'TownUI', 'FlavorUI', 'BazaarUI', 'PlayUI', 'SideUI', 'Talk', 'DayUI', 'DayPlayUI', 'FarmUI', 'CrowdUI', 'TermUI', 'HomeUI', 'WearUI', 'CatUI', 'SeaUI'];
   let keyAcc = 0, acc = 0;
   U.update = (dt) => {
     for (const m of MODS) if (G[m].update) G[m].update(dt);
@@ -380,7 +380,7 @@
 
   // 这些事一出，马上对一遍，不等那 0.2 秒
   const NOW = ['open:changed', 'floor', 'run:start', 'glow:full', 'glow:on', 'glow:off', 'customer:want', 'customer:ordered', 'customer:swap', 'customer:served', 'wish:new', 'teach:done', 'shift:end', 'trap:haul', 'auto:collect', 'resident:train',
-    'book:chosen', 'book:short', 'book:come', 'book:done', 'book:miss', 'inn:ask', 'inn:give', 'inn:tidy', 'inn:pay', 'boat:come', 'boat:leave', 'home:enter', 'home:leave', 'home:wake', 'fest:done', 'tale:meet', 'tale:seat', 'tale:boat', 'tale:home'];
+    'book:chosen', 'book:short', 'book:come', 'book:done', 'book:miss', 'inn:ask', 'inn:give', 'inn:tidy', 'inn:pay', 'boat:come', 'boat:leave', 'home:enter', 'home:leave', 'home:wake', 'fest:done', 'tale:meet', 'tale:seat', 'tale:boat', 'tale:home', 'farm:open', 'farm:done', 'farm:prowl', 'farm:shoo'];
   U.init = (opts) => {
     const layer = document.getElementById('layer'), on = G.bus.on, near = G.Town.hear;      // near 只听跟前的，人在外镇时家里的不算
     hud = document.getElementById('hud');

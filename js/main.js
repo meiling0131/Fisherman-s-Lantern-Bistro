@@ -48,7 +48,7 @@
     const saved = state ? null : G.Save.loadLocal();
 
     G.Sim.init(state || saved || G.newState());
-    G.Works.init();
+    G.Works.init(); G.FarmView.init();
     G.Lodge.init();
     G.Dress.init();
     G.Trip.init();

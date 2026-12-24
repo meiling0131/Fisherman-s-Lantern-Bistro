@@ -363,6 +363,31 @@ test('一趟干完：自己走遍开了的几垄，该收的收、该种的种�
   assert.equal(F.running(), false);
 });
 
+test('歇手：一趟干到一半能停，人也站住，地里的活还在', () => {
+  const s = play({ beds: 2, cleared: false });
+  G.Actor.place(G.player, F.AT.x + 1, F.AT.y + F.AT.h + 3);
+  F.run();
+  run(0.2);
+  assert.ok(G.player.intent && F.running());
+  F.stop();
+  assert.equal(F.running(), false);
+  assert.equal(G.player.intent, null);
+  run(3);
+  assert.equal(G.player.moving, false);
+  assert.ok(F.left(s) > 0);
+});
+
+test('手指从地里划起，是人跟着走；人不在地里、从地外头划起，还是看别处', () => {
+  play({ beds: 2 });
+  const at = (i) => [(F.at(i).x + 0.5) * G.TILE, (F.at(i).y + 0.5) * G.TILE];
+  stand(1);
+  assert.equal(G.Sim.sweeps(...at(12)), true);
+  assert.equal(G.Sim.sweeps(...at(8)), false, '还没开的那几垄');
+  assert.equal(G.Sim.sweeps(20 * G.TILE, 24 * G.TILE), false);
+  G.Actor.place(G.player, 24, 24);
+  assert.equal(G.Sim.sweeps(...at(12)), false);
+});
+
 test('没开的那几垄走进去什么都不干', () => {
   const s = play({ cleared: false });
   const i = 6;
@@ -372,18 +397,19 @@ test('没开的那几垄走进去什么都不干', () => {
   assert.deepEqual(s.farm.land, was);
 });
 
-test('开地以后压在地里的树让开，编号不动，别处一棵不少', () => {
+test('开地以后压在地里的、紧挨着南边遮住菜的树让开，编号不动，别处一棵不少', () => {
   const s = fresh(1);
   G.Sim.init(s);
   const list = () => G.map.objects.filter((o) => o.act === 'tree').map((o) => o.id);
   const before = list(), trees = JSON.stringify(G.map.trees);
-  const inside = G.map.trees.map((t, i) => (F.index(t.x, t.y) >= 0 ? i : -1)).filter((i) => i >= 0);
+  const inside = G.map.trees.map((t, i) => (F.index(t.x, t.y) >= 0 || F.index(t.x, t.y - 1) >= 0 ? i : -1)).filter((i) => i >= 0);
+  assert.ok(inside.some((i) => G.map.trees[i].y === F.AT.y + F.AT.h), '南边那几棵没算上');
   assert.ok(inside.length > 0);
   F.start(s);
   G.Map.refresh(G.map, s);
   assert.deepEqual(list(), before.filter((i) => !inside.includes(i)));
   assert.equal(JSON.stringify(G.map.trees), trees);
-  for (const id of inside) { const t = G.map.trees[id]; assert.equal(s.farm.land[F.index(t.x, t.y)], F.HARD.stump, '原来的树成了树桩'); }
+  for (const id of inside) { const t = G.map.trees[id], i = F.index(t.x, t.y); if (i >= 0) assert.equal(s.farm.land[i], F.HARD.stump, '原来的树成了树桩'); }
 });
 
 test('地里不长时令料，新鲜事也不往地里撒东西', () => {
@@ -585,6 +611,24 @@ test('夜里的客人：隔几天才来，啃熟了的，走近就跑，留下�
   assert.ok(shoo.p.seed || shoo.p.n > 0, '什么都没留下');
 });
 
+test('去看看：听见动静，自己走过去，追到跟前把它赶跑', () => {
+  const s = play({ beds: 5, day: 17, clock: 22.4 });
+  for (let i = 0; i < F.N; i++) plant(s, i, 'greens', { age: 7.5, wet: 30 });
+  G.Actor.place(G.player, 33, 13);
+  F.beast = { kind: 'rabbit', x: 36 * G.TILE, y: 4 * G.TILE, dir: 'left', st: 'come', t: 0, i: -1, ate: 0 };
+  s.daily.farm.prowl = 1;
+  const log = record('farm:shoo');
+  F.chase();
+  assert.ok(G.player.intent);
+  run(20, () => log.length > 0);
+  assert.equal(log.length, 1);
+  assert.equal(G.player.intent, null, '赶跑了就站住');
+  run(6);
+  assert.equal(F.beast, null);
+  F.chase();                                                // 已经跑了：什么都不做
+  assert.equal(G.player.intent, null);
+});
+
 test('番邦的种子：船在的时候卖，一天一包，买了就会种；都会了就不卖了', () => {
   const s = play({ day: 9, clock: 9 });
   s.coins = 1e5;
@@ -647,6 +691,17 @@ test('开了地，杂工不会对着让开了的那几棵树砍', () => {
   G.bus.off('resident:chop', chop);
   assert.equal(inside, 0);
   assert.ok(outside > 0, '别处的照砍');
+});
+
+test('按钮上的短话：农人写再收几格，别的写第几天，请得到了就不写', () => {
+  const s = field();
+  s.gate = { free: 0 };
+  s.farm.total = F.HAND_AT - 7;
+  assert.equal(G.Gate.short(s, 'farmer', 1), '再收 7 格');
+  s.farm.total = F.HAND_AT;
+  assert.equal(G.Gate.short(s, 'farmer', 1), '');
+  const why = G.Gate.why(s, 'chef', 1);
+  assert.equal(G.Gate.short(s, 'chef', 1), why ? `第 ${G.Gate.day('chef', 1)} 天` : '');
 });
 
 test('还没开地、收得不够，请不到农人', () => {

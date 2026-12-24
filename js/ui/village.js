@@ -200,6 +200,12 @@
       <div class="name">${esc(name)}</div>${o.done ? '' : `<div class="desc">${esc(desc)}</div>`}<div class="needs">${pay}</div></div>
       <div class="acts">${act}${o.kind === 'fish' && !o.done && s.daily.boat.swaps ? `<button class="suggest" data-a="swap" data-i="${i}">换一单</button>` : ''}</div></div>`;
   }
+  /** 船家捎来的种子，一天一包。 */
+  function seedRow(s) {
+    const o = G.Farm.offer(s), c = o && G.Farm.CROPS[o.id];
+    return !o ? '' : `<div class="row">${ico(c.item, 'l')}<div><div class="name">${c.name}种子 ${price(o.coins)} <span class="lv leaf">番邦来的</span></div><div class="desc">买一回，往后随便种</div></div>
+      <div class="acts"><button class="act go" data-a="seed" ${s.coins < o.coins ? 'disabled' : ''}>买下</button></div></div>`;
+  }
   P.define('boat', {
     title: '货船',
     sub: () => `${G.Boat.TO}:00 开走`,
@@ -207,12 +213,13 @@
     render: () => {
       const s = G.state, list = s.daily.boat.list;
       return `${wallet()}<div class="note">船家拿木头、石头和金币换鱼。三箱都装上，再给 ${G.Boat.fullPay(s)} 金币。</div>
-        ${list.map((o, i) => crateRow(s, o, i)).join('')}
+        ${list.map((o, i) => crateRow(s, o, i)).join('')}${seedRow(s)}
         <div class="note">装满过 ${s.boat.loads} 船，再装满 ${G.Boat.EVERY - (s.boat.loads % G.Boat.EVERY)} 船就送一${G.Perks.room(s) ? '次锦囊' : '支签'}。</div>`;
     },
     on: (a, d) => {
       const s = G.state;
       if (a === 'seek') return P.seek(d.id);
+      if (a === 'seed') { if (G.Farm.buySeed(s)) { P.redraw(); G.UI.refresh(); } return; }
       if (a === 'swap') { if (G.Boat.swap(s, +d.i)) P.redraw(); return; }
       if (a !== 'give' || !G.Boat.deliver(s, +d.i)) return;
       if (G.Boat.here(s)) P.redraw(); else P.close();        // 三箱都齐，船就开走了
@@ -236,7 +243,7 @@
     return h ? `<div class="did"><i>今天</i>${h}</div>` : r.job ? '<div class="did none"><i>今天</i><span>还没忙出成果</span></div>' : '';
   }
   /** 手艺好了有什么用，按岗位说。 */
-  const SKILL = { fisher: '抓鱼快两成半', laborer: '干活快两成半', chef: '灶上熟得快一成', waiter: '走路快一成，老师傅一趟端两盘', page: '走路快一成', builder: '几处工地的工期都短半成' };
+  const SKILL = { fisher: '抓鱼快两成半', laborer: '干活快两成半', farmer: '干活快两成半', chef: '灶上熟得快一成', waiter: '走路快一成，老师傅一趟端两盘', page: '走路快一成', builder: '几处工地的工期都短半成' };
 
   function personRow(r, focus) {
     const s = G.state, Rs = G.Residents, cost = Rs.trainCost(r, s);
@@ -245,7 +252,7 @@
     const list = jobList(s), n = list.length + 1;                // 加上「歇着」
     for (const id of list) {
       const def = G.JOBS[id], n = Rs.count(s, id);
-      const no = r.job === id ? '' : n >= Rs.max(s, id) ? '满了' : G.Gate.why(s, id, n + 1) && `第 ${G.Gate.day(id, n + 1)} 天`;
+      const no = r.job === id ? '' : n >= Rs.max(s, id) ? '满了' : G.Gate.short(s, id, n + 1);
       jobs += `<button class="job${r.job === id ? ' on' : ''}" data-a="job" data-id="${r.id}" data-job="${id}" ${no ? 'disabled' : ''}>${esc(def.name)}<small>${no || ico('coin', 's') + Rs.wage(s, r, id)}</small></button>`;
     }
     return `<div class="person${focus ? ' focus' : ''}">

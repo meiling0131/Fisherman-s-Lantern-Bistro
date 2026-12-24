@@ -58,9 +58,9 @@
 
   /**
    * 别的模块往大按钮上添话：fn(s) -> { act 不重名, label, go() } | null，头一个答得上来的算数。
-   * soon 排在领任务奖前头，later 排在过节、抽锦囊后头，last 是没别的事了才说（再没有，就是「歇到开门」）。
+   * here 是眼下就得管的（人在地里、地里有动静），排在夜深了前头；soon 排在领任务奖前头，later 排在过节、抽锦囊后头，last 是没别的事了才说（再没有，就是「歇到开门」）。
    */
-  U.asks = { soon: [], later: [], last: [] };
+  U.asks = { here: [], soon: [], later: [], last: [] };
 
   // 从上往下问，头一条答得上来的算数
   const RULES = [
@@ -72,6 +72,7 @@
     (s) => s.tale.home === s.day && toBed(),
     () => { const r = G.Sim.restock(); return r && say('restock', `${r.say} · ${r.label}`, () => G.Sim.navigate(G.Sim.restock())); },
     (s) => room(s, false),
+    (s) => first(U.asks.here, s),
     (s) => lateNight(s) && toBed(),
     (s) => first(U.asks.soon, s),
     (s) => { const q = G.Quests.now(s); return q && q.done && say('claim', `「${q.def.text}」做好了 · 领奖`, () => G.Quests.claimAll(G.state)); },

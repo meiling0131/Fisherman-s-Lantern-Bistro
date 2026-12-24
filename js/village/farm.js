@@ -37,6 +37,8 @@
   /** 格子 (tx, ty) 是第几格；地外头是 -1。 */
   F.index = (tx, ty) => { const x = tx - F.AT.x, y = ty - F.AT.y; return x >= 0 && y >= 0 && x < F.AT.w && y < F.AT.h ? y * F.AT.w + x : -1; };
   F.covers = (x, y) => F.index(tile(x), tile(y)) >= 0;
+  /** 离地边还有多远（像素）；在地里是负的。 */
+  F.gap = (x, y) => Math.max(F.AT.x * TILE - x, x - (F.AT.x + F.AT.w) * TILE, F.AT.y * TILE - y, y - (F.AT.y + F.AT.h) * TILE);
   F.wild = (i) => KIND[WILD[i]];
   F.under = (i) => UNDER[i] || '';
   /** 第 i 格在第几垄，从 0 数。 */
@@ -89,7 +91,7 @@
   F.inSeason = inSeason;
 
   /** 这样种子现在能不能种在第 i 格：有种子，当季，或者有暖棚罩着。 */
-  F.can = (s, id, i) => !!s.farm.known[id] && (inSeason(s, id) || F.bed(i) < COVER[F.lv(s, 'shed')]);
+  F.can = (s, id, i) => !!s.farm.known[id] && (inSeason(s, id) || F.bed(i) < F.roofed(s));
   /** 空着的第 i 格，接着会种什么；先不种、种不了是空串。by 是农人：他只管照旧。 */
   F.seed = (s, i, by) => {
     const f = s.farm, b = f.bed[i], ok = (id) => !!id && F.can(s, id, i);
@@ -230,6 +232,8 @@
     shed: { name: '暖棚', levels: [step(4000, 40, 0, 110, '头一垄过了季也能种'), step(15000, 60, 0, 220, '头两垄都罩上'), step(60000, 100, 0, 400, '整块地都罩上')] },
   };
   const COVER = [0, 1, 2, F.BEDS];                 // 暖棚几级罩住头几垄
+  /** 暖棚罩着几垄。 */
+  F.roofed = (s) => Math.min(F.beds(s), COVER[F.lv(s, 'shed')]);
   /** 石磨、酒坛：什么变什么。 */
   F.MILLS = [['bean', 'tofu'], ['rice', 'wine']];
   F.lv = (s, id) => s.farm.lv[id] || F.WORKS[id].start || 0;
@@ -369,6 +373,8 @@
       b.st = 'come'; b.i = -1;
     }
   }
+  /** 去看看：走到它跟前；半路上它挪了地方，就接着追。 */
+  F.chase = () => { const b = F.beast; if (b && b.st !== 'flee') G.Sim.walk(b.x, b.y, F.chase, PROWL.near - 6, true); };
   /** 赶跑：落下一包没见过的种子，或者几样菜。 */
   function shoo(s, b) {
     const seed = F.ORDER.filter((id) => F.CROPS[id].from === 'boat' && !s.farm.known[id])[0], c = F.CROPS[F.lucky(s)], e = { kind: b.kind, x: b.x, y: b.y, seed: '', item: '', n: 0 };
@@ -435,6 +441,8 @@
     if (r === 'move') p.intent.farm = 1;
     return r;
   }
+  /** 歇手：站住，剩下的回头再干。 */
+  F.stop = () => { const p = G.player; running = false; if (p.intent && p.intent.farm) { G.Actor.stop(p); p.intent = null; } };
   /** 一趟干完：哪儿近去哪儿，走顺的那边先，直到没活。推一下摇杆就停。 */
   F.run = () => { const s = G.state; if (!F.open(s) || !F.left(s)) return false; running = true; onward(s); return true; };
   function onward(s) {
@@ -496,7 +504,6 @@
     });
     if (f.big && !(crop(f.big.id) && f.big.i >= 0 && f.big.i < F.N)) f.big = null;
   };
-  F.init = reset;
 
   // ---------- 跟村里接上 ----------
 
@@ -509,15 +516,16 @@
     if (F.lv(s, 'coop')) add(Object.assign({ kind: 'farm_coop', tall: 10 }, F.COOP));
     if (F.lv(s, 'mill')) add(Object.assign({ kind: 'farm_mill', tall: 10 }, F.MILL));
   };
-  /** 这棵树现在是不是归地里管：压在地里的变成了树桩，接过枝的不能砍。返回 '' | 'gone' | 结的果子。 */
+  /** 这棵树现在是不是归地里管：压在地里的变成了树桩，紧挨着南边的让开（树冠会遮住菜），接过枝的不能砍。返回 '' | 'gone' | 结的果子。 */
   F.tree = (s, i, t) => {
     if (!F.open(s)) return '';
-    if (F.index(t.x, t.y) >= 0) return 'gone';
+    if (F.index(t.x, t.y) >= 0 || F.index(t.x, t.y - 1) >= 0) return 'gone';
     const k = GRAFTS.findIndex((g) => g.tree === i);
     return k >= 0 && k < F.lv(s, 'graft') ? GRAFTS[k].item : '';
   };
 
-  G.Sim.extras.push({
+  /** 动作键、点击、手指划地，都从这儿接。 */
+  const mod = {
     near(p) {
       const s = G.state;
       if (!F.open(s) || p.floor === 2) return null;
@@ -539,7 +547,10 @@
       if (!F.free(s, i)) emit('toast', { text: `再收 ${F.short(s)} 格，就能往这边开`, kind: 'info' });
       return F.todo(s, i) === 'hit' && chip(s, i) !== 'none';
     },
+    sweeps: (x, y) => { const s = G.state, p = G.player; return F.open(s) && p.floor !== 2 && F.gap(p.x, p.y) < TILE && F.free(s, F.index(tile(x), tile(y))); },
     handy: (o) => (o.act === 'farm' ? { label: '农事本', late: 6 } : null),
     use: (o) => { if (o.act !== 'farm') return false; emit('ui:open', { panel: 'farm' }); return true; },
-  });
+  };
+  /** 开局、换了一天：手上的活、夜里的客人都不带过来。 */
+  F.init = () => { reset(); if (!G.Sim.extras.includes(mod)) G.Sim.extras.push(mod); };
 })(globalThis.G = globalThis.G || {});

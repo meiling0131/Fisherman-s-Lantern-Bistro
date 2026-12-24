@@ -242,6 +242,8 @@
     osmanthus_cake: '#ffe9a0', osmanthus_crab: '#e8703a', bamboo_carp: '#f8ecc8', winter_pot: '#e8a050', qingtuan: '#6fae58', mugwort_clam: '#f0cf7a',
     leaf_carp: '#f4aa55', leaf_rice: '#8fcf8a', dumplings: '#fff6e0', new_year_carp: '#e8482a', tangyuan: '#ffffff', zongzi: '#5f9a4a', qiaoguo: '#e8a03a', mooncake: '#d8923a',
     salt_hairtail: '#e8a83c', croaker_noodle: '#f0b838', urchin_rice: '#ff9a2e', flyfish_ball: '#ff7a3a', squirrel_grouper: '#e8482a', pepper_sailfish: '#c88a5a', seven_pot: '#ffe6a4',
+    smashed_cuke: '#8fce6a', salt_bean: '#a8d860', roast_corn: '#ffd23e', pumpkin_congee: '#ffb84a', tomato_egg: '#f0643a', chive_shrimp: '#6fae48', napa_shrimp: '#eef0c0', braised_eggplant: '#8a4fae',
+    tiger_chili: '#4f8f3a', sour_potato: '#f0dc96', chive_box: '#e8c078', tomato_fish: '#ea5a3a', catfish_eggplant: '#7a4a78', three_treasures: '#9a7a4a', chop_head: '#e2402a', big_harvest: '#d89a4a', pumpkin_cup: '#f0862a',
   };
   O.counter = (ids) => memo('counter:' + ids.join(','), () => {
     const b = Px.brush(32, 23);
@@ -663,8 +665,10 @@
    */
   /** 船上装了几箱货。 */
   O.cargo = (st) => st.daily.boat.list.filter((q) => q.done).length;
+  /** 别处添的东西怎么画：种类 -> fn(o, env) 返回画布，见 view/farm.js。 */
+  O.more = {};
   // 露天的东西，下雪天头上都顶着雪；店里的、水里的、会动的不顶
-  const OUTSIDE = new Set(['tree', 'rock', 'cottage', 'stall', 'fair', 'plot', 'dock', 'board', 'lantern', 'slide', 'cliff', 'mart', 'post']);      // 长凳上的雪见 art/lore.js：有人坐着就没有
+  const OUTSIDE = new Set(['tree', 'rock', 'cottage', 'stall', 'fair', 'plot', 'dock', 'board', 'lantern', 'slide', 'cliff', 'mart', 'post', 'farm_rock', 'farm_stump', 'farm_sign', 'farm_coop', 'farm_mill']);      // 长凳上的雪见 art/lore.js：有人坐着就没有
   O.sprite = (o, env) => {
     const st = env.state, look = env.look || '', white = look === 'snow' && (OUTSIDE.has(o.kind) || (o.kind === 'wall' && o.side === 'back'));
     let c = null, sortTop = false, flat = false, bob = 0;
@@ -713,7 +717,9 @@
         else c = memo(`home:${o.id}:${o.level}`, () => homeFor(o.id, o.level));
         break;
       }
-      default: return G.TownArt.sprite(o, env);
+      default:
+        if (!O.more[o.kind]) return G.TownArt.sprite(o, env);
+        if (!(c = O.more[o.kind](o, env))) return null;
     }
     if (white) c = c.snow || (c.snow = snowed(c, o.kind === 'tree' ? 3 : 2));
     const bottom = (o.y + o.h) * TILE;

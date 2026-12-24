@@ -14,7 +14,7 @@ const PHONE = { viewport: { width: WIDE, height: TALL }, isMobile: true, hasTouc
 
 /** 屏幕上的零件有没有互相压住、有没有跑出屏幕（在页面里执行）。 */
 function layout() {
-  const names = ['.time', '.door-chip', '.stars', '.gear', '.lots', '.coin', '.wood', '.stone', '.res.fish', '.tickets', '.quest', '.route', '.ev.day', '.ev.trip', '.ev.glow', '.ev.run', '.ev.book', '.ev.feast', '.lamp-art', '.combo b', '.service', '.btn.open', '.btn.build', '.btn.people', '.btn.bag', '.stick', '.act-key'];
+  const names = ['.time', '.door-chip', '.stars', '.gear', '.lots', '.coin', '.wood', '.stone', '.res.fish', '.tickets', '.quest', '.route', '.ev.day', '.ev.trip', '.ev.glow', '.ev.run', '.ev.book', '.ev.feast', '.lamp-art', '.combo b', '.service', '.btn.open', '.btn.build', '.btn.people', '.btn.bag', '.seeds', '.stick', '.act-key'];
   const seen = [];
   for (const e of document.querySelectorAll('#hud .bump')) e.classList.remove('bump');      // 数字一变，那格会放大跳一下；量的是跳完以后
   for (const n of names) {
@@ -67,12 +67,16 @@ async function forward(p, cond, seconds = 60) {
   assert.ok(ok, `等了 ${seconds} 秒也没等到：${cond}`);
 }
 
-/** 等镜头停稳：把主角挪了地方以后，屏幕上的位置要过一两帧才算数。 */
-const settle = (p) => p.waitForFunction(() => {
-  const a = G.Render.toWorld(0, 0), b = window.lastCam;
-  window.lastCam = a;
-  return !!b && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 0.01 && Math.abs(G.Render.toWorld(innerWidth / 2, innerHeight / 2).y - G.player.y) < 80;
-}, null, { polling: 'raf' });
+/** 等镜头停稳：把主角挪了地方以后，屏幕上的位置要过一两帧才算数。连着四帧没动就算稳了。 */
+const settle = async (p) => {
+  await p.evaluate(() => { window.lastCam = null; window.still = 0; });
+  await p.waitForFunction(() => {
+    const a = G.Render.toWorld(0, 0), b = window.lastCam;
+    window.lastCam = a;
+    window.still = b && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 0.01 ? window.still + 1 : 0;
+    return window.still > 3;
+  }, null, { polling: 'raf' });
+};
 
 /** 世界里的一点现在在屏幕上哪里。 */
 const onScreen = (p, x, y) => p.evaluate(([wx, wy]) => {
@@ -1465,7 +1469,7 @@ tale.opening = true;
 const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '换版那一刻': swap, '标题页不存档': peek, '老存档换新版': whatsNew, '支线故事': side, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '收了市去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
 
 // 别的段落各自放一个文件：tests/touch-名字.cjs 导出 (kit) => ({ '段名': async ({ p, touch, fingers }) => { … } })，函数上可以挂 indoors、opening
-const KIT = { assert, WIDE, TALL, skip, open, forward, settle, onScreen, says };
+const KIT = { assert, WIDE, TALL, skip, open, forward, settle, onScreen, says, layout };
 for (const f of require('node:fs').readdirSync(__dirname).filter((n) => /^touch-.+\.cjs$/.test(n))) Object.assign(PARTS, require('./' + f)(KIT));
 
 (async () => {

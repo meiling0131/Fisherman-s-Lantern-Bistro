@@ -439,7 +439,7 @@
   const slats = (b, x, y, w, h) => { b.r(x, y, w, h, '#4a3438'); for (let i = 0; i < w; i += 3) b.r(x + i, y, 1, h, CANE[1]).p(x + i, y, CANE[0]); b.r(x, y + (h >> 1), w, 1, CANE[2]); };
   /** 鸡舍：lv 1 竹笼子盖草，2 木头屋子带跳板，3 瓦顶两层；32 宽。f 0、1 是鸡缩着、探出头来。 */
   F.coop = (lv, f) => memo(`coop:${lv}:${f ? 1 : 0}`, () => {
-    const roof = O.kit.roofAt, b = Px.brush(32 - 2, [0, 27, 34, 43][lv]), h = b.h;
+    const roof = O.kit.roofAt, b = Px.brush(30, [0, 27, 34, 43][lv]);
     if (lv === 1) {
       slats(b, 3, 11, 24, 14); b.r(2, 10, 2, 17, WOODD).r(26, 10, 2, 17, WOODD).r(2, 10, 1, 17, WOOD).r(2, 24, 26, 2, WOODD).r(2, 24, 26, 1, WOOD);
       b.ell(15, 19, 5, 6, WOODD).ell(15, 19, 4, 5, '#2f2230').r(10, 20, 10, 6, WOODD).r(11, 20, 8, 5, '#2f2230');
@@ -760,7 +760,7 @@
     /** 小木马：少了一条腿，底下垫着块木片。 */
     wood_horse: [30, 29, (b, f) => steed(b, 1, 1, f ? f * 2 - 3 : 0), (o, t) => (o.busy || o.t < 1.6 ? [0, 1, 0, 2][Math.floor(t * 4) % 4] : 0)],
   };
-  if (G.DecorArt.add) G.DecorArt.add(F.FURN);
+  G.DecorArt.add(F.FURN);
   /** 单看一件家具，图鉴用。 */
   F.furn = (id, f) => memo(`furn:${id}:${f || 0}`, () => { const [w, h, draw] = F.FURN[id], b = Px.brush(w, h); draw(b, f || 0); return out(b); });
 
