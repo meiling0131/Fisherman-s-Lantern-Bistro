@@ -392,6 +392,7 @@
 
   R.init = (worldCanvas, fxCanvas) => {
     world = worldCanvas; fx = fxCanvas;
+    Px.lighten(world);
     R.resize();
     R.rebuild();
     hook();

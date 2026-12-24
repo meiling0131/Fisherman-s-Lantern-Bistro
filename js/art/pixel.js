@@ -15,8 +15,33 @@
     c.width = Math.max(1, w | 0);
     c.height = Math.max(1, h | 0);
     c.getContext('2d', { willReadFrequently: !live }).imageSmoothingEnabled = false;
-    if (!live && WEAK) fresh.push({ ref: new WeakRef(c), at: performance.now() });
+    if (live) { Px.lighten(c); return c; }
+    bits.set(c, { n: 0, bit: null, era });
+    if (WEAK) fresh.push({ ref: new WeakRef(c), at: performance.now() });
     return c;
+  };
+
+  // ---------- 小图只送一次 ----------
+  // 内存里的小图每画一回，Safari 都要整张送去图形进程一回，一帧上百张就是好几毫秒。做成位图，送过去就留在那边，往后只说画哪张。
+  const bits = new WeakMap(), OFTEN = 3, SOME = 8;      // 小图 → { n 画过几回, bit 位图, era 哪一茬做的 }；画过几回才做；一帧最多做几张
+  let era = 0, quota = SOME;                            // 画布白过一回就换一茬，先前的位图都不算了
+  /** 要画这张，该拿哪张去画：有位图给位图，没有（或者是会变的大画布）原样给回来。 */
+  Px.quick = (c) => {
+    const q = bits.get(c);
+    if (!q) return c;
+    if (q.era !== era) { q.era = era; q.n = 0; q.bit = null; }
+    if (q.bit) return q.bit;
+    if (++q.n >= OFTEN && quota > 0 && globalThis.createImageBitmap) {
+      const now = era;
+      quota--; q.n = -Infinity;
+      createImageBitmap(c).then((b) => { if (now === era) q.bit = b; }, () => {});
+    }
+    return c;
+  };
+  /** 往这张画布上画的小图，都走位图。 */
+  Px.lighten = (c) => {
+    const put = CanvasRenderingContext2D.prototype.drawImage;
+    c.getContext('2d').drawImage = function () { arguments[0] = Px.quick(arguments[0]); put.apply(this, arguments); };
   };
 
   // ---------- 白了能自己长回来 ----------
@@ -48,6 +73,7 @@
   }
   /** 把底稿贴回去。Chrome 要等每张画布自己缓过来，没缓过来的下一帧再贴。 */
   function heal() {
+    era++;
     sick = sick.filter((c) => {
       if (gone(c)) return true;
       const g = c.getContext('2d');
@@ -61,6 +87,7 @@
   }
   /** 每一帧开画以前来一次。 */
   Px.tend = (dt) => {
+    quota = SOME;
     if (!WEAK) return;
     if (sick) { heal(); return; }
     const old = performance.now() - REST, due = fresh.length > 0 && fresh[0].at <= old;

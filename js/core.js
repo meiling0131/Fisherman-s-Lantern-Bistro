@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
 
-  G.BUILD = '2.0';      // 版次，和 index.html 里的 BUILD 一样。每上线一回就一起换一个：2.0、2.0.1……
+  G.BUILD = '2.0.1';      // 版次，和 index.html 里的 BUILD 一样。每上线一回就一起换一个：2.0、2.0.1……
 
   G.TILE = 16;          // 一格的逻辑像素
   G.MAP_W = 76;      // 47 往东是村口外头：大路、东山、东边的沙滩

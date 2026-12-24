@@ -42,7 +42,8 @@ img.ico.xl { width: 48px; height: 48px; }
 #world, #fx { position: absolute; left: 0; top: 0; display: block; }
 #world { image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges; image-rendering: pixelated; }
 #fx { pointer-events: none; }
-#hud, #layer { position: absolute; inset: 0; pointer-events: none; }
+/* 单独成一层：不然 Safari 把它和底下的画布并在一起，画布每帧一变，整个界面都要跟着重画一遍 */
+#hud, #layer { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
 #hud > *, #layer > * { pointer-events: auto; }
 #hud.hidden { display: none; }
 
