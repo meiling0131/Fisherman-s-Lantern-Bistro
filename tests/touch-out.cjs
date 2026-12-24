@@ -289,5 +289,19 @@ module.exports = (kit) => {
     await tidy(p, '回到村里');
   }
 
-  return { '外头：打开一片': area, '外头：滑坡': slope, '外头：挖和补墙': wall, '外头：换东西': trade, '外头：景和游记': sights, '外头：坐船去的地方': ferry, '外头：小船': skiff };
+  /** 故事的下一段在外镇：村里闲下来，大按钮领去坐车，单子上已经选好那一处；关了今天就不再提，隔天再说。 */
+  async function call({ p }) {
+    await quiet(p, { clock: 8 });
+    await p.evaluate(() => { const s = G.state; s.tale.from = 11; for (const q of G.Side.ARCS.find((a) => a.id === 'camel').steps) if (q.id !== 'camel7') s.side.seen[q.id] = 24 * 10; });
+    await says(p, '去月牙镇');
+    await p.waitForFunction(() => G.Panels.current() === 'station');
+    assert.equal(await p.evaluate(() => { const b = document.querySelector('.sheet [data-a=go][data-id=sand]'); return !!b && !b.disabled; }), true);
+    await p.tap('.sheet .x');
+    await p.waitForFunction(() => !G.Panels.isOpen() && !/去月牙镇/.test(document.querySelector('.service').textContent));
+    await p.evaluate(() => { const s = G.state; s.day++; });
+    await says(p, '去月牙镇');
+    await p.waitForFunction(() => G.Panels.current() === 'station');
+  }
+
+  return { '外头：故事在那边等着': call, '外头：打开一片': area, '外头：滑坡': slope, '外头：挖和补墙': wall, '外头：换东西': trade, '外头：景和游记': sights, '外头：坐船去的地方': ferry, '外头：小船': skiff };
 };

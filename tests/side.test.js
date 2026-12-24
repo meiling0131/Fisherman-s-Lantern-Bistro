@@ -393,6 +393,25 @@ test('在哪儿听得到：早上不管从哪儿出来都算，他娘的灯在�
   G.player.floor = 1;
 });
 
+test('下一段在外镇的，说得出是哪处、哪条线：日子没到、他回来那天不说；那边还有事没办完也算，家里还没备齐不算', () => {
+  const s = start({ day: 12, clock: 9, lv: 4, b: { road: 2 } });
+  assert.deepEqual(D().abroad(s), []);
+  told(s, 'camel6', 12, 8);                                       // 下一段在月牙镇，隔一天
+  assert.deepEqual(D().abroad(s), [], '还没隔天');
+  to(s, 13, 9);
+  assert.deepEqual(D().abroad(s), [{ place: 'sand', arc: 'camel' }]);
+  assert.equal(D().due(s), '', '人在村里，放不了');
+  const q = D().step(s, 'camel'), { due } = G.Tale;
+  try {
+    q.when = () => false; assert.equal(D().abroad(s).length, 1, '那边还有事没办完，也得人到了才办得了');
+    q.home = () => true; assert.deepEqual(D().abroad(s), [], '家里还没备齐');
+    delete q.home;
+    G.Tale.due = () => true; assert.deepEqual(D().abroad(s), [], '他回来那天，哪儿也不去');
+  } finally { delete q.when; delete q.home; G.Tale.due = due; }
+  told(s, 'camel7', 13);
+  assert.deepEqual(D().abroad(s), []);
+});
+
 test('收到的东西：大集还没盖的送几根木头，不会做香辣虾的送做法；已经有了的不白给', () => {
   for (const mart of [0, 1]) {
     const s = start({ day: 3, b: { bazaar: mart } }), wood = s.wood, log = record('side:step');

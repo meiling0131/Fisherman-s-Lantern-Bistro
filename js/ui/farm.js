@@ -136,6 +136,8 @@
   const FROM = { egg: 'coop', tofu: 'mill', wine: 'mill', persimmon: 'graft', pear: 'graft', plum: 'graft', toon: 'graft' };
   /** 这样料自家这会儿就有：地里熟着，树上结着，鸡舍里放着。 */
   M.has = (s, it) => F.ripe(s, it) > 0 || (F.open(s) && F.picks(s).some((q) => q.item === it));
+  /** 去地里弄得着：这会儿就有，或者种得下去；在长着的不算，催也没用。 */
+  M.can = (s, it) => M.has(s, it) || (F.open(s) && F.lead(s, it, 0).st === 'sow' && F.ORDER.some((id) => F.CROPS[id].item === it && s.farm.known[id] && (F.inSeason(s, id) || F.roofed(s))));
   /** 不用种的那几样：这会儿有就过去拿；一时没有，说清楚哪天有；还没添置的，翻到那一页。 */
   function made(s, it, name) {
     const work = FROM[it], ready = F.picks(s).find((q) => q.item === it), tree = F.fruits(s).find((q) => q.item === it);
