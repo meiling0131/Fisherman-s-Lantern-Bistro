@@ -271,7 +271,7 @@ talks: [{
 新地方是故事带出来的，所以每处一条自己的支线（样子见 `tests/sample/js/story/demolore.js`）：
 
 ```js
-G.Side.add({ id: 'reed', rest: 1, free: true, when: (s) => s.day >= 3,       // free 都写上：老存档也从头看，不跟别的线排队
+G.Side.add({ id: 'reed', rest: 1, free: true, apart: 3, when: (s) => s.day >= 3,       // free 都写上：老存档也从头看，不跟别的线排队；apart：离上一处新地方开张隔几天才开口，免得挤在一块儿
   steps: [{ id: 'reed1', guest: 'su' }, { id: 'reed2', place: 'demo' }],      // 一步是什么，见 js/story/side.js 里 ARCS 前头那几行
   gifts: { reed2: (s) => G.Evening.accept(s, { wood: 6 }) } });               // 讲完哪一步给什么：wood、coins、recipe、draw，或者哪样料
 G.Lore.add({

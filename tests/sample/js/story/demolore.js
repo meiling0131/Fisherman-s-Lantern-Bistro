@@ -6,7 +6,7 @@
   const L = G.Lore, { on, ask, if0, if1, show } = L.kit, SU = '撑船的阿苏';
 
   G.Side.add({
-    id: 'reed', rest: 1, free: true, when: (s) => s.day >= 3,
+    id: 'reed', rest: 1, free: true, apart: 3, when: (s) => s.day >= 3,
     steps: [{ id: 'reed1', guest: 'su' }, { id: 'reed2', place: 'demo' }],      // 头一步讲完，places/demo.js 的 open 就放行；第二步到了那儿自己放
     gifts: { reed2: (s) => G.Evening.accept(s, { wood: 6 }) },                  // 讲完哪一步给什么；wood、recipe、draw、coins，或者哪样料
   });
