@@ -331,6 +331,19 @@ test('仓库满着：先补缺的，多出来的在外头卖掉，一条也不�
   assert.equal(G.sum(trip(s).goods), 0);
 });
 
+test('鱼篓里给手抓的留一成半：没点名的，装到八成五就只补缺的；点了名的，装得下都带回来', () => {
+  const s = bay(4, 3), few = Object.fromEntries(C.SEAS.far.gets.map((id) => [id, 6])), most = Math.floor(G.fishCap(s) * 0.85);
+  C.sail(s, { sea: 'far' });
+  s.inv = Object.assign({ sardine: most - G.sum(few) }, few);
+  const d = trip(s);
+  assert.equal(G.sum(d.goods), 0, '机器、渔夫停手的时候，船也不往里塞');
+  assert.ok(d.coins > 5000, '都在外头卖了');
+  C.want(s, 'grouper');
+  s.daily = G.newDaily(s.day);
+  const n = trip(s).goods.grouper;
+  assert.ok(n > 20 && n <= G.fishCap(s) - most, `点了名的石斑带回来 ${n} 条`);
+});
+
 // ---------- 卖货 ----------
 
 test('卖货：堆得多的先装，每样留几条，鱼宴、订桌要用的不装；价钱比收货摊高三四成', () => {
