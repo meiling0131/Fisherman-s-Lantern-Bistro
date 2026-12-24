@@ -393,6 +393,17 @@ test('在哪儿听得到：早上不管从哪儿出来都算，他娘的灯在�
   G.player.floor = 1;
 });
 
+test('自家的地也算在家：整天种地的人，手一停下来照样听得到', () => {
+  const s = start({ day: 12, clock: 9, lv: 4, b: { road: 2 } });
+  told(s, 'camel5', 11);
+  G.Actor.place(G.player, 34, 5);
+  assert.equal(D().due(s), '', '地还不是她的，那是村外头');
+  s.farm.at = 1;
+  assert.equal(D().due(s), 'camel6');
+  G.Actor.place(G.player, 50, 5);
+  assert.equal(D().due(s), '', '走远了');
+});
+
 test('下一段在外镇的，说得出是哪处、哪条线：日子没到、他回来那天不说；那边还有事没办完也算，家里还没备齐不算', () => {
   const s = start({ day: 12, clock: 9, lv: 4, b: { road: 2 } });
   assert.deepEqual(D().abroad(s), []);

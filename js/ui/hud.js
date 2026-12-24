@@ -334,7 +334,7 @@
   // ---------- 自己弹出来的：捎来的话、支线、鱼宴告示、练成的菜、够数的锦囊、门口的小猫 ----------
   const QUIET = 0.7;                        // 手上没事这么久才弹（秒）
   const HANDS = 20;                         // 新鲜事正做着，放下手这么久才弹（秒）
-  let quiet = 0, idle = 0, hands = 0, seen = null, asked = { draws: -1, forte: '' };
+  let quiet = 0, idle = 0, hands = 0, nap = 0, seen = null, asked = { draws: -1, forte: '' };
   /** 忙着的时候先等等；弹过一次、玩家关掉了，就不再追着弹（按钮还留着）。 */
   function nudge(dt) {
     const s = G.state, p = G.player;
@@ -345,6 +345,7 @@
       if (idle > QUIET) { idle = 0; G.Panels.open('fresh'); }
       return;
     }
+    if (G.Sim.resting && (nap += dt) > QUIET) { nap = 0; if (G.Side.due(s)) G.Sim.wake('side', '外头好像有人来了'); }      // 有的段落关着门才讲：歇着的，叫起来听
     hands = s.daily.event.st === 'on' ? Math.max(0, hands - dt) : 0;
     const busy = hands > 0 || G.Panels.isOpen() || G.Scenes.on() || G.Talk.on() || G.HomeUI.on() || U.titleShown() || G.Tale.night || (G.Home.inside && !s.tale.news) || G.Sim.next() || (slips.size && !G.Sim.staffed(s)) || G.Sim.dayOver || G.Sim.resting || G.Town.at || G.Fight.cur || G.Glow.active() || G.Events.run
       || p.serve || p.intent || p.queued || G.spears.length || G.Input.busy();

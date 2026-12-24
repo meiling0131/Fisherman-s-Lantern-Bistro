@@ -14,7 +14,7 @@
   const DAWN = 8, DARK = 18;       // 早上的几点以前，天黑的几点以后
   const SET = 14;                  // 天黑的那段在外镇：午场收了动身，正好赶上
   const PATIENT = 2;               // 前头那条线等了几天还没开头，后头的就不等它了
-  const NEAR = 13;                 // 在小馆周围几格之内，才算在家
+  const NEAR = 13, EDGE = 4;       // 在小馆周围几格之内，才算在家；离自家的地几格之内也算
   const BAY = { x: 42, y: 26 };    // 海湾：这一格往东往南
   const DOCK = { x: 38.5, y: 28.5, r: 5 };      // 船坞边上：离这儿几格以内（出海回来就站在那儿）
   const GONE = 11;                 // 小满回家以后，骆驼早上来，几点回去
@@ -111,14 +111,14 @@
       && now(s) - prev >= (q.gap || 0) && s.day - dayOf(prev) >= (q.days || 0)
       && (q.guest || q.place || q.morning || q.quick || now(s) - last(s) >= GAP);
   }
-  /** 老板娘在哪：外镇的代号 | sea | in 屋里、楼上 | bay | home 小馆附近 | dock 船坞边上 | out 村里别处。 */
+  /** 老板娘在哪：外镇的代号 | sea | in 屋里、楼上 | bay | home 小馆附近、自家地里 | dock 船坞边上 | out 村里别处。 */
   function where() {
     const p = G.player, map = G.map;
     if (G.Town.at) return G.Town.at;
     if (G.Home.inside || p.floor === 2) return 'in';
     const x = p.x / TILE, y = p.y / TILE, r = map.restaurant;
     if (x >= BAY.x && y >= BAY.y) return 'bay';
-    return Math.hypot(x - r.ox - r.w / 2, y - r.oy - r.h) <= NEAR ? 'home' : Math.hypot(x - DOCK.x, y - DOCK.y) <= DOCK.r ? 'dock' : 'out';
+    return Math.hypot(x - r.ox - r.w / 2, y - r.oy - r.h) <= NEAR || (G.Farm.open(G.state) && G.Farm.gap(p.x, p.y) < EDGE * TILE) ? 'home' : Math.hypot(x - DOCK.x, y - DOCK.y) <= DOCK.r ? 'dock' : 'out';
   }
   const off = (s) => !s.tale.from || !!G.Tale.night || G.Tale.due(s);       // 他回来那天，支线让一让
 
