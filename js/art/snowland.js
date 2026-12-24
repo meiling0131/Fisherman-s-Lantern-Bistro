@@ -3,13 +3,13 @@
 (function (G) {
   'use strict';
 
-  const Px = G.Px, PAL = G.PAL, C = G.Color, A = G.TownArt, V = G.OutingArt, K = A.kit;
+  const ID = 'snow', Px = G.Px, PAL = G.PAL, C = G.Color, A = G.TownArt, V = G.OutingArt, K = A.kit;
   const { lit, dim } = C, { smallPine, puff, slow } = K, memo = Px.memo(), { out } = Px, { hash2, clamp } = G;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', GOLD = '#ffd65a', RED = '#d8453a';
   const FIR = ['#2f6560', '#3f7f78', '#4a8f82'], SHADE = 'rgba(84,116,168,.32)';
   const each = (list, fn) => list.forEach((q) => fn(...q));
   /** 地图上这一样都摆在哪几格。 */
-  const sites = (kind) => memo('at:' + kind, () => G.TOWNS.snow.map.things.filter((o) => o.kind === kind).map((o) => [o.x, o.y]));
+  const sites = (kind) => memo('at:' + kind, () => G.TOWNS[ID].map.things.filter((o) => o.kind === kind).map((o) => [o.x, o.y]));
 
   // ---------- 山 ----------
   // 整面山是一片发蓝的坡，一道道山骨左边迎光、右边背光；滑道、上山的路是压在上头的白带子
@@ -54,7 +54,8 @@
       return flat(x, y - 2) ? ink[0] : flat(x, y - 7) ? ink[flat(x, y - 5) ? 4 : 2] : flat(x, y + 2) ? ink[2] : flat(x + 2, y) ? ink[0] : flat(x - 2, y) ? ink[3] : flat(x - 6, y) ? ink[2] : null;
     });
     for (let i = 0; i < 7; i++) { const x = 574 + i * 6; b.r(x, 321, 6, 30, i % 2 ? '#e4edf7' : '#eff5fb').r(x, 321, 1, 30, '#ffffff').r(x + 5, 322, 1, 29, '#8fb0d8').r(x, 350, 6, 1, '#8fb0d8'); }      // 凿出来的踏步
-    for (let i = 0; i < 40; i++) { const y = 176 + i * 8.2, x = 625 + 5 * Math.sin(y / 31) + (i % 2 ? 3 : -3); if (y < 494) b.r(x, y, 2, 3, '#c4d7ef').p(x, y + 3, '#dfeaf6'); }                       // 上上下下的脚印
+    // 上上下下的脚印
+    for (let i = 0; i < 40; i++) { const y = 176 + i * 8.2, x = 625 + 5 * Math.sin(y / 31) + (i % 2 ? 3 : -3); if (y < 494) b.r(x, y, 2, 3, '#c4d7ef').p(x, y + 3, '#dfeaf6'); }
     V.bluff(b, 646, 211, 1136, 237, ROCK, { seed: 5, lay: 6, wide: 15, shade: [96, 128, 178] });
     V.patch(b, 640, 200, 496, 24, (x, y) => { const e = 211 + 5 * sway(x, 13, 31) + 2 * sway(x, 5, 32); return y < 205 || y >= e ? null : y > e - 2 ? ink[4] : ink[0]; });      // 平台上的雪探出来一道檐
   }
@@ -95,13 +96,15 @@
   /** 天、海、远山。HILLS 是平地两样、背影一样，再加远处发蓝的两样。 */
   const afar = (HILLS) => (x, y) => {
     const b = ridge(x);
-    if (y >= b) {                                                                                              // 中间一层山：雪顶，越往下越化在雾里
+    // 中间一层山：雪顶，越往下越化在雾里
+    if (y >= b) {
       const d = y - b, lean = x + d * 0.8, up = ridge(lean - 2) > ridge(lean + 2), side = up ? 0 : 1, line = 7 + 9 * jag(x, 9, 221) + 5 * rise(x, 40, 200), mist = clamp((d - 14) / 26, 0, 1);
       if (mist > grain(x, y)) return MID[4];
       return d < 1 ? MID[3] : d < line ? MID[side ? 2 : 3] : MID[(jag(x + d * 0.7, 6, 223) > 0.62 ? 2 : side ? 0 : 1)];
     }
     const a = coast(x);
-    if (y >= a) {                                                                                              // 海边的丘陵；当中是平地，一条河弯弯地下去
+    // 海边的丘陵；当中是平地，一条河弯弯地下去
+    if (y >= a) {
       const far = rise(x, 60, 220), river = HOME + 8 + (y - 108) * 1.9 + 7 * Math.sin((y - 106) / 4.6), up = coast(x - 3) > coast(x + 3);
       if (y > 109 && Math.abs(x - river) < 0.8 + (y - 108) * 0.045) return WATER[2 + (grain(x, y) > 0.5)];
       return far > 0.12 + grain(x, y) * 0.3 ? HILLS[up ? 4 : 3] : HILLS[jag(x + y * 2, 13, 203) > 0.55 ? 1 : jag(x - y * 3, 9, 205) > 0.68 ? 2 : 0];
@@ -140,8 +143,10 @@
     night: [ramp(['#02102e', '#051b44', '#0a2e5e', '#154a7a', '#277090', '#4a9aa4'], 16), ramp(['#050b24', '#122a54', '#2c5688', '#7ba6cc', '#f2f8ff'], 64)],
   };
   const rgb = (r, g, b) => (r << 16) | (g << 8) | b, NTH = new Map(SKY.map((c, i) => [rgb(...c), i])), PART = 148;
-  const roofline = new Int16Array(1152);                         // 每一竖行，天到哪一行为止
-  let later = [];                                                // 四块，各是 { dusk, night }；用到了才画，一帧画一块
+  // 每一竖行，天到哪一行为止
+  const roofline = new Int16Array(1152);
+  // 四块，各是 { dusk, night }；用到了才画，一帧画一块
+  let later = [];
   const patch = (i) => later[i] || (later[i] = turn(i));
   function turn(i) {
     const b = Px.window(VIEW + i * PART, 0, PART, 180), made = {};
@@ -155,7 +160,8 @@
         if (!to) seen.set(k, to = NTH.has(k) ? sky[NTH.get(k)] : land[Math.round((d[at] * 0.3 + d[at + 1] * 0.55 + d[at + 2] * 0.15) / 255 * 63)]);
         if (NTH.has(k) && y < SEA) roofline[x] = Math.max(roofline[x], y + 1);
         [d[at], d[at + 1], d[at + 2]] = to;
-        if (x < 632) d[at + 3] = 255 * clamp((x - 566) / 66, 0, 1);                                            // 西边接着镇上的天，慢慢淡过去
+        // 西边接着镇上的天，慢慢淡过去
+        if (x < 632) d[at + 3] = 255 * clamp((x - 566) / 66, 0, 1);
       }
       c.getContext('2d').putImageData(img, 0, 0);
     }
@@ -174,7 +180,8 @@
       if (eve && dark < 1) { wg.globalAlpha = eve; wg.drawImage(q.dusk, x, -cam.y); }
       if (dark) { wg.globalAlpha = dark; wg.drawImage(q.night, x, -cam.y); }
     }
-    if (eve && dark < 1) {                                                                                     // 太阳往海里落，水上拖着一道碎金
+    // 太阳往海里落，水上拖着一道碎金
+    if (eve && dark < 1) {
       const x = 806 - cam.x, y = Math.round(70 + (clock - 17.2) * 17), c = sun(), h = Math.min(c.height, SEA - y + 40);
       wg.globalAlpha = eve * (1 - dark);
       if (h > 0) wg.drawImage(c, 0, 0, c.width, h, x - 40, y - 40 - cam.y, c.width, h);
@@ -255,7 +262,8 @@
   function aurora(wg, cam, time, k) {
     const W = wg.canvas.width;
     if (cam.y > 180 || cam.x + W < 600) return;
-    for (const { i, x, y, v } of STARS) {                                                                      // 星星，山挡着的不画
+    // 星星，山挡着的不画
+    for (const { i, x, y, v } of STARS) {
       if (x < cam.x || x > cam.x + W || y < cam.y || y >= roofline[x] - 1) continue;
       wg.globalAlpha = k * (0.5 + 0.5 * Math.sin(time * v + i)); wg.fillStyle = i % 5 ? '#fffcec' : '#bedcff'; wg.fillRect(x - cam.x, y - cam.y, i % 11 ? 1 : 2, i % 11 ? 1 : 2);
     }
@@ -281,7 +289,8 @@
     V.relief(b, BANKS, FACE.map((c, i) => (i === 4 ? '#e9f1f8' : c)), { rim: '#ffffff' });
     // 树底下的影子，落在雪上一团一团的
     each(sites('fir'), (x, y) => b.ell(x * 16 + 12, y * 16 + 13, 17, 6, 'rgba(96,128,180,.22)').ell(x * 16 + 10, y * 16 + 14, 12, 3.6, 'rgba(84,116,168,.26)').r(x * 16 + 7, y * 16 + 12, 2, 1, PAL.shadow).r(x * 16 - 2, y * 16 + 13, 20, 1, PAL.shadow).r(x * 16 - 3, y * 16 + 14, 22, 1, PAL.shadow).r(x * 16 - 2, y * 16 + 15, 20, 1, PAL.shadow).r(x * 16 + 7, y * 16 + 16, 2, 1, PAL.shadow));
-    for (let i = 0; i < 90; i++) {                                                                                                     // 掉下来的松针、松塔，埋着半截的枯枝
+    // 掉下来的松针、松塔，埋着半截的枯枝
+    for (let i = 0; i < 90; i++) {
       const x = 600 + hash2(i, 61) * 524, y = 552 + hash2(i, 63) * 130, k = i % 6;
       if (k < 3) b.r(x, y, 2, 1, '#8fae9c').p(x + 1, y + 1, '#6f9488'); else if (k < 5) b.p(x, y, '#a8703f').p(x + 1, y, '#c98f5a'); else b.line(x, y, x + 7, y - 2, '#8a6248').p(x + 4, y - 3, '#8a6248');
     }
@@ -367,7 +376,6 @@
     return out(b);
   });
 
-  // ---------- 松林 ----------
   /** 林子里的大松树：一层压一层，雪压弯了枝。 */
   const fir = (v) => memo('fir:' + v, () => {
     const W = 40, H = 62 - v * 3, b = Px.brush(W, H), m = 20, leaf = FIR[1 + v % 2], dk = FIR[0], TIERS = 5;
@@ -434,8 +442,10 @@
     const { dn, up } = den(), ink = GLACIER.map(C.hex2rgb), snow = ['#ffffff', '#dfeaf6', '#b2cae8'].map(C.hex2rgb), grain = (x, y) => ((x * 2 + y * 3) % 5) / 5 - 0.4;
     V.patch(b, 0, Y, X + w, h, (x, y) => {
       const i = (y - Y) * w + Math.max(0, x - X), d = x < X ? 99 : dn[i], brim = shore(x, y), tall = 50 + 16 * sway(x, 27, 41) + 5 * sway(x, 6, 42), lip = Y + 9 + 5 * sway(x, 19, 43) + 2 * sway(x, 5, 44);
-      if (y < lip) return y < lip - 3 ? snow[0] : snow[y < lip - 1 ? 1 : 2];                                    // 镇子南边的雪檐
-      if (!d) {                                                                                                   // 地上：挨着墙的一圈暗，墙的影子倒在冰上
+      // 镇子南边的雪檐
+      if (y < lip) return y < lip - 3 ? snow[0] : snow[y < lip - 1 ? 1 : 2];
+      // 地上：挨着墙的一圈暗，墙的影子倒在冰上
+      if (!d) {
         const n = up[i];
         if (n < 3) return [26, 70, 128, 150];
         if (n < 26 && sway(x + 3 * Math.sin(y / 5), 5, 45) > 0.5) return [214, 242, 252, 92 - n * 3.4];
@@ -443,15 +453,18 @@
         const crack = Math.abs(sway(x + y * 0.6, 37, 53) - sway(y - x * 0.4, 41, 54));
         return crack < 0.012 ? [240, 252, 255, 190] : crack < 0.02 ? [84, 144, 200, 110] : null;
       }
-      if (d <= tall && brim > 0) {                                                                                            // 朝南的冰墙：冻住的瀑布，一绺一绺的
+      // 朝南的冰墙：冻住的瀑布，一绺一绺的
+      if (d <= tall && brim > 0) {
         const v = d / tall, bend = x + 5 * sway(y, 31, 46) + 2 * sway(y, 9, 47), col = Math.floor(bend / 9 + 1.6 * sway(bend, 21, 48)), a = (bend / 9 + 1.6 * sway(bend, 21, 48)) - col, bright = hash2(col, 49);
         let c = 1.6 + v * 3.1 + bright * 1.3 + (a < 0.16 ? 1.5 : a < 0.4 ? 0.6 : a > 0.82 ? -1.5 : 0);
         if (d > tall - 3) c = 7; else if (d > tall - 6) c += 1;
         if (hash2(col, Math.floor((y + bright * 30) / 13)) > 0.74 && (y + Math.round(bright * 30)) % 13 < 2) c += 1.6;      // 一圈一圈冻起来的棱
         return ink[clamp(Math.round(c + grain(x, y) * 0.9), 0, 7)];
       }
-      if (brim < 0) return snow[brim > -2 ? 2 : brim > -4 ? 1 : 0];                                               // 东头、南头，雪丘的边
-      const n = x < X ? 99 : up[i];                                                                               // 凿不动的：南边的墙只看得见顶上一道亮边
+      // 东头、南头，雪丘的边
+      if (brim < 0) return snow[brim > -2 ? 2 : brim > -4 ? 1 : 0];
+      // 凿不动的：南边的墙只看得见顶上一道亮边
+      const n = x < X ? 99 : up[i];
       if (n < 9) return ink[n < 2 ? 7 : n < 4 ? 5 : n < 7 ? 3 : 2];
       return hash2(x, y) > 0.985 ? ink[4] : ink[sway(x + y * 0.5, 23, 51) + sway(y - x * 0.3, 17, 52) + grain(x, y) * 0.3 > 1.12 ? 1 : 0];
     });
@@ -574,7 +587,8 @@
   const turned = new WeakMap(), right = (c) => { if (!turned.has(c)) turned.set(c, Px.flipX(c)); return turned.get(c); };
 
   // ---------- 狗拉的雪橇 ----------
-  function husky(b, x, y, coat, step, way) {                       // (x, y) 是脚底下左边那一点
+  // (x, y) 是脚底下左边那一点
+  function husky(b, x, y, coat, step, way) {
     const [p, q] = STEP[step], hop = step % 2;
     if (way === 'side') {
       for (const [lx, k, c] of [[6, q, dim(coat, 0.3)], [14, p, dim(coat, 0.3)], [4, p, coat], [12, q, coat]]) b.line(x + lx, y - 4, x + lx + k, y - 1, c).line(x + lx + 1, y - 4, x + lx + k + 1, y - 1, c).r(x + lx + k, y - 1, 2, 1, '#ffffff');
@@ -632,7 +646,8 @@
     each(TUFTS, (x, y, h) => smallPine(b, x, y, h, FIR[1 + (x & 1)]));
     each([[206, 440, 9, 12], [52, 560, 8, 11], [330, 478, 9, 12], [468, 540, 9, 13], [250, 560, 8, 10], [408, 650, 9, 12]], (x, y, w, h) => crag(b, x, y, w, h, x));
     const d = b.g.getImageData(0, 0, 176, 176), q = d.data;
-    for (let k = 0; k < q.length; k += 4) {                                                                                            // 东头的边、洞口
+    // 东头的边、洞口
+    for (let k = 0; k < q.length; k += 4) {
       const x = b.x + (k / 4) % 176, y = b.y + Math.floor(k / 4 / 176), e = shore(x, y);
       if (e > 0 && mouth(x, y) && !mouth(x, y - 1 - 7 * hash2(x >> 1, 75) * (x & 1 ? 0.6 : 1))) { [q[k], q[k + 1], q[k + 2]] = tint[x & 1 ? 7 : 0]; continue; }      // 洞口垂下来的冰凌
       if (e <= 0 || mouth(x, y)) { q[k + 3] = 0; continue; }
@@ -642,7 +657,8 @@
     b.g.putImageData(d, 0, 0);
     return b.c;
   });
-  let lift = 0, clock = 0;                                       // 雪丘掀开了几成；上一帧是几秒
+  // 雪丘掀开了几成；上一帧是几秒
+  let lift = 0, clock = 0;
   const inside = (p) => p.x < 524 && p.y > 340;
   /**
    * 洞里比外头暗：一层深蓝，灯照着的地方是空的。这一层跟着地图不动，先画好；每帧只再挖开她身边那一圈。
@@ -775,14 +791,15 @@
     },
   };
 
-  const town = A.of('snow').night;                               // 镇子天上那一道淡的
-  A.add('snow', {
+  // 镇子天上那一道淡的
+  const town = A.of(ID).night;
+  A.add(ID, {
     under, over, heaven: 544, air: (p) => (inside(p) || (p.y < 210 && p.x > 600) ? '' : '飘雪'),      // 洞里、云上头，落不着雪
     night: (wg, cam, time, k) => { town(wg, cam, time, k); aurora(wg, cam, time, k); },
-    smoke: A.of('snow').smoke.concat([[1094, 128, 26]]),
+    smoke: A.of(ID).smoke.concat([[1094, 128, 26]]),
     sounds: { bark: (_, { tone, noise }) => { for (const d of [0, 0.2]) { tone('sawtooth', 460, 210, 0.09, 0.06, d); noise(0.07, 0.16, 900, 1.2, d); } } },
     land: (b) => { vista(b); mountain(b); woods(b); grotto(b); },
-    ground: Object.assign({}, A.of('snow').ground, { parts: [
+    ground: Object.assign({}, A.of(ID).ground, { parts: [
       { at: [0, 21, 33, 22], grass: ['#bfe2f5', '#a6d2ed', '#8cc0e4', '#6a9fd0'], tuft: '#78aede', flowers: ['#ffffff', '#dcf4fc', '#ffffff', '#c4e8f8'], ice: ['#f8feff', '#cdf0fa', '#a2dcf0', '#74bcde'] },
     ] }),
     wild, cards,
