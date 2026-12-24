@@ -113,6 +113,8 @@
   K.note = (s, at) => { const done = () => { if (!s.known.capitalburnt) O.earn(s, { capitalburnt: 1 }, at); }; if (G.Days.show) G.Days.show(K.book.note, done); else done(); };
 
   K.waits = (s) => !K.dark(s) && ((isOpen(s, 'night') && K.count(s, 'riddle') < K.RIDDLES) || (isOpen(s, 'wall') && G.Side.at(s, 'capital5')));
+  /** 劝不劝她留到天黑：店里有人照应才劝；没人照应，得是专为看城墙上那盏灯来的，午市也过了。 */
+  K.stays = (s) => G.Sim.staffed(s) || (s.clock >= 14 && G.Side.at(s, 'capital5'));
   /** 坐下喝碗茶，歇到掌灯，家里照常过。 */
   K.rest = (s) => { G.Town.atHome(() => { while (s.clock < DARK + 0.1) G.Sim.tick(1 / 15, false); }); G.bus.emit('capital:rest', {}); };
 
