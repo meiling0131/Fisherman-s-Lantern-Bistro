@@ -153,3 +153,10 @@ test('有四季的地方：地面、远景、树跟着节气换样子，下雨�
   day('小暑'); s.daily.weather = '小雨';
   assert.equal(A.sky('demo', s), '小雨');
 });
+
+test('坡上的亮片能换个样子画：没写的，还是圆圆的一颗', () => {
+  const G = run(browser(), files), A = G.OutingArt, boat = () => null; begin(G);
+  assert.equal(A.of('sand').gem, A.gem);
+  G.TownArt.add('demo', { out: Object.assign({}, G.TownArt.of('demo').out, { gem: boat }) });
+  assert.equal(A.of('demo').gem, boat);
+});

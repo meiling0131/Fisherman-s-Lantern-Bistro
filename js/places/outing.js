@@ -5,6 +5,7 @@
 //   talks   [{ id, who 跟谁说（也可以写 acts 里的一样：不是人，到了跟前它自己拿 O.wants、O.tell 开讲）, when(s, me), ask { 东西: 几件 }, lines 一句一句 [谁, 话]，也认得 story/daylore.js 里的二选一，选了哪句记在 said 里, give { 东西: 几件 }, open 开哪一片, news 开了以后怎么说（不写就是「某某去得了了」）, then(s, me) }]。一条只说一回，排在前头的先说
 //   slopes  [{ id, name, area, path 从坡顶到坡底的拐点（像素），头尾要站得住人, w 路的半宽, gem 亮片叫什么, mix 路上依次摆什么（见 BITS）, prize { 东西: 几件 } 一份给多少 }]
 //             feel 手感，只写跟 FEEL 不一样的那几项；shout(r) 滑着的时候喊一声什么，没有是空串；after(s, r) 滑到底说句什么
+//             go 不是滑的（撑筏、坐车）怎么说：[动作键上, 大按钮上, 路上]，不写是 GO
 //   dig     { name, n 一天几处（也可以写 (s) => 几处，比如下过雨多几处）, at { 片: [[x, y], …] }（不分片的写空串）, loot [{ it, n, w 多常见, pity 连着几回没有就一定有, when(s, me) }], verb 动作键上怎么说（不写是「挖」）, icon 拿什么挖（不写是铲子）}
 //   wild    [{ item, each 一处几份, n 一天几处, at { 片: [[x, y], …] } }]
 //   makes   { 料: { how 怎么弄，一个字（赶、割）, act 地图上去点哪样东西, area 哪一片 } }。镇上自己的玩法出的料写在这儿，灶台上缺了，才说得出去哪儿弄、领得过去
@@ -27,6 +28,7 @@
 
   const NONE = { areas: {}, curios: {}, talks: [], slopes: [], dig: null, wild: [], makes: {}, swap: null, mount: null, sights: [], gift: '', acts: {}, fame: () => 0, enter: null, tick: null, eye: null };
   const SLOPES = {};                   // 各处的坡，按 id 收着
+  const GO = ['滑下去', '滑一趟', '一路滑到底'], says = (q, i) => (q.go || GO)[i];
   /** 登记一处的时候，补上没写的。 */
   O.fit = (out) => { const d = Object.assign({}, NONE, out); for (const q of d.slopes) { q.feel = Object.assign({}, FEEL, q.feel); SLOPES[q.id] = q; } return d; };
 
@@ -470,7 +472,7 @@
     if (own) return own.handy(s, o);
     switch (o.act) {
       case 'gate': return { label: '看看', late: 4 };
-      case 'slope': return { label: '滑下去' };
+      case 'slope': return { label: says(SLOPES[o.id], 0) };
       case 'dig': return { label: def().dig.verb || '挖' };
       case 'wild': return { label: '摘' };
       case 'swap': return O.due(s) ? { label: '看看', late: 4 } : { label: '换东西' };
@@ -521,7 +523,7 @@
   const BY = 120;                      // 能摘的离这么近，先摘了再走，省得回头再来（像素）
   /** 镇上的正事都办完了，外头还有什么：答应人的、今天没滑没挖没摘的、没去看过的、换得起的。没有是 null。 */
   O.guide = (s = G.state) => {
-    if (O.run) { const e = O.run.L.at(O.run.L.len); return { x: e.x, y: e.y, label: '一路滑到底' }; }
+    if (O.run) { const e = O.run.L.at(O.run.L.len); return { x: e.x, y: e.y, label: says(O.run.q, 2) }; }
     const d = def(), p = G.player, can = (act) => (o) => o.act === act, dry = (o) => O.ride || !o.stands || !!G.Map.standTile(G.map, o, p.x, p.y);
     for (const t of d.talks) {
       const it = ripe(s, t) && short(s, t.ask), o = it && (closest((q) => q.item === it) || (d.dig && d.dig.loot.some((q) => q.it === it) && closest(can('dig')))), label = it && `${O.name(it)} ${O.have(s, it)}/${t.ask[it]}`;
@@ -534,7 +536,7 @@
     if (own) return (d.acts[own.act].lead && d.acts[own.act].lead(s, own)) || to(own, called(s, own));
     if (wild && dry(wild) && G.dist(p.x, p.y, center(wild.x), center(wild.y)) < BY) return count(wild, 'wild', '摘' + O.name(wild.item));
     const slope = G.map.objects.find((o) => o.act === 'slope' && !O.did(s, 'slope', o.id));
-    if (slope) return to(slope, `${SLOPES[slope.id].name} · 滑一趟`);
+    if (slope) return to(slope, `${SLOPES[slope.id].name} · ${says(SLOPES[slope.id], 1)}`);
     if (pit) return count(pit, 'dig', d.dig.name);
     if (wild && !dry(wild) && steed) return to(steed, `坐${d.mount.name} · 摘${O.name(wild.item)}`);
     if (wild) return count(wild, 'wild', '摘' + O.name(wild.item));

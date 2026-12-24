@@ -785,3 +785,19 @@ test('那边来的客人多几成：景看全了多一点，那处自己写了 f
   assert.ok(Math.abs(O.fame(s, 'test') - 0.08) < 1e-9, '两样加在一起');
   out.fame = was;
 });
+
+test('不是滑的坡（撑筏、坐车）自己写怎么说：动作键、大按钮、路上那一句', () => {
+  const s = beyond(), q = OUT.slopes[0], was = q.go, o = G.map.objects.find((x) => x.act === 'slope');
+  Object.assign(s.towns.test.said, { want: 9, teach: 9 });
+  const said = () => {
+    O.run = null; put(37, 3);
+    const list = [O.handy(o).label, O.guide(s).label];
+    O.slide('run'); list.push(O.guide(s).label);
+    O.run = null;
+    return list;
+  };
+  assert.deepEqual(said(), ['滑下去', '后山的坡 · 滑一趟', '一路滑到底'], '不写还是滑');
+  q.go = ['上筏子', '撑一趟', '一路漂到底'];
+  assert.deepEqual(said(), ['上筏子', '后山的坡 · 撑一趟', '一路漂到底']);
+  q.go = was;
+});
