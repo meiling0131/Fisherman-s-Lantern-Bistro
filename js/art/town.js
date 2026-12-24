@@ -2,11 +2,13 @@
 // 各镇自己的房子、树、摊子写在自己的文件里（art/sand.js、art/snow.js），用 A.add 登记；画得多就分几个文件写，后一回 A.add 接着往里添。
 // 镇子的画标题出来以后才下载，所以别的文件装载的时候不许来取，用到时再问 A.of、A.ready；在自家村子里也看得见的（folk props stranger，小图标，家具）另放 art/<代号>icons.js，跟着头一批来。
 // 每一项是：
-//   ground 地面的颜色，写法跟 tiles.js 的 LOOKS 一样
+//   seasons 写了 true，就跟村里一样有四季、会下雨下雪；下头几样末尾都多收一个 look：spring、summer、autumn、snow，不写的一直是空串
+//   snow { kind: 几 } 有四季的地方，冬天哪样东西顶上积雪、积几个像素厚（房子 2，树 3）；灯柱、车、分店自己会积
+//   ground 地面的颜色，写法跟 tiles.js 的 LOOKS 一样；里头写 looks: { snow: { … } } 是那一季换掉哪几样，parts 里也能写
 //   folk 镇民和掌勺的长相，代号别跟别处的重；props 正对着人时手上拿的，画在 16×24 上；stranger(k, n, shirt) 过路人、住客的打扮，k、n 都是 0–4
 //   sprites 地图上的东西怎么画：{ kind: (o, t, env) => 画布 }，o 是那样东西，t 是几秒，env.state 是存档；底边对齐占的地、左右居中，高出来的往上长。foot 脚下的影子半宽多少
-//   horizon(b, W) 最上头四行的天和远山，b 是画笔，W 是地图多宽；rim(b, W, H, map) 左右、底下走不进去的那一圈；land(b, W, H, map) 地上大块的景（沙丘、崖壁），可以不写
-//   out 外头玩法的样子（坡、挖的、骑的），见 art/outing.js
+//   horizon(b, W, look) 最上头四行的天和远山，b 是画笔，W 是地图多宽；rim(b, W, H, map, look) 左右、底下走不进去的那一圈；land(b, W, H, map, look) 地上大块的景（沙丘、崖壁），可以不写
+//   out 外头玩法的样子（坡、挖的、骑的），见 art/outing.js；也能写 looks
 //   post 灯柱：lamp 灯的颜色，foot 柱脚的颜色，cap 柱头；cart 回村的车，画在 44×38 上
 //   shop 分店：house 是哪座房子，front 门脸 [棚子左边, 棚子顶, 棚子宽, 棚子高, 铺面左边, 铺面宽]，clerk 伙计；没盘下来时 door 门 [左边, 多高]、window 窗 [左边, 顶]、note 招租的纸在哪
 //   ride 坐车路上，见 art/ride.js；card 驿站里那张小画，见 V.card；cards { 景: (b, s) => 画布 } 游记里不从地图上裁、自己画的那几张，116×76
@@ -33,6 +35,17 @@
   A.of = (id) => ARTS[id];
   /** 镇子本身的画到齐了没有，没到先别去：外镇的画开了局才下载，一处分几份，还在排队的记在 G.LATE，见 index.html 里的 later。 */
   A.ready = (id) => !!ARTS[id].horizon && !(G.LATE || []).some((f) => f.includes('/' + id));
+
+  // ---------- 四季 ----------
+  /** 这一处眼下是哪一季的样子，跟 G.Year.look 一样；没写 seasons 的一年到头一个样，是空串。 */
+  A.look = (id, s = G.state) => (ARTS[id].seasons ? G.Year.look(s) : '');
+  /** 天上落什么，跟 G.Year.sky 一样。 */
+  A.sky = (id, s = G.state) => (ARTS[id].seasons ? G.Year.sky(s) : ARTS[id].air || '');
+  /** 是不是雪地；不是外镇的都不算。 */
+  A.white = (id) => !!ARTS[id] && (!!ARTS[id].white || A.look(id) === 'snow');
+  /** 一套颜色照那一季换：looks 里写的盖在本来的上头，parts 里的也一样。 */
+  const tint = (A.tint = ({ looks = {}, ...g }, look) => { Object.assign(g, looks[look]); if (g.parts) g.parts = g.parts.map((q) => tint(q, look)); return g; });
+  A.ground = (id, look) => tint(ARTS[id].ground, look);
 
   // ---------- 镇民 ----------
   /** 那边来的过路人、住客：衣裳照常，头上是当地的打扮。 */
@@ -65,11 +78,11 @@
   };
   /** 盖在地面上的远景和大块的景，只要从 (x, y) 起 w × h 像素的那一块。铺地面的时候才画，不留着。 */
   A.backdrop = (map, x, y, w, h) => {
-    const W = map.w * TILE, H = map.h * TILE, b = Px.window(x, y, w, h), me = ARTS[map.town];
-    if (y < SKY) me.horizon(b, W);
-    if (me.land) me.land(b, W, H, map);
+    const W = map.w * TILE, H = map.h * TILE, b = Px.window(x, y, w, h), me = ARTS[map.town], look = A.look(map.town);
+    if (y < SKY) me.horizon(b, W, look);
+    if (me.land) me.land(b, W, H, map, look);
     G.OutingArt.lanes(b, map.town);
-    me.rim(b, W, H, map);
+    me.rim(b, W, H, map, look);
     return b.c;
   };
 
@@ -184,6 +197,7 @@
     camel: (o, t) => camel(o.id, slow(t * 2, o.id * 2)),
   });
   const FOOT = { post: 4, camel: 14 };           // 脚下影子的半宽
+  const SNOW = { branch: 2, cart: 2, post: 1 };
   /** 地图上的东西对应哪张画。返回 { c, x, y, sort, flat }；不认识返回 null。 */
   A.sprite = (o, env) => {
     const t = env.time, me = ARTS[G.map.town];
@@ -193,7 +207,8 @@
     }
     const draw = (me && me.sprites[o.kind]) || COMMON[o.kind];
     if (!draw) return null;
-    const c = draw(o, t, env), bottom = Math.round((o.y + o.h) * TILE);
+    const deep = me && env.look === 'snow' && ((me.snow || {})[o.kind] || SNOW[o.kind]), bare = draw(o, t, env), bottom = Math.round((o.y + o.h) * TILE);
+    const c = deep ? bare.snow || (bare.snow = K.snowed(bare, deep)) : bare;
     return {
       c, x: Math.round(o.x * TILE + (o.w * TILE - c.width) / 2), y: bottom - c.height + 1, foot: (me && me.foot[o.kind]) || FOOT[o.kind] || 0,
       sort: o.flat && !o.tall ? 0 : bottom - 1,                                    // 走得上去、又没有高度的，是铺在地上的

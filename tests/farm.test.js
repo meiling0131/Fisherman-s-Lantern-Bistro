@@ -1035,3 +1035,19 @@ test('见识里写给人看的数，跟规则对得上', () => {
   s.farm.total = F.OPEN[3];
   assert.equal(goal('sorts').when(s), true, '第四垄开了，种子也快齐了');
 });
+
+test('别处带回来的种子也种得进这块地：没得着以前哪儿也不提，得着了种、收、教菜都跟别的一样', () => {
+  F.add('testtea', { name: '试茶', item: 'bean', grow: 6, again: 3, n: 2, when: ['spring', 'summer', 'autumn'], from: 'gift', where: '山上的人给的', note: '慢慢来。' });
+  try {
+    const s = field();
+    assert.deepEqual([F.ORDER.includes('testtea'), F.told(s, 'testtea'), F.told(s, 'cuke')], [true, false, true]);
+    assert.ok(!F.grown(s).includes('testtea') && F.lucky(s) !== 'testtea');
+    assert.equal(F.learn(s, 'testtea', 'gift'), true);
+    assert.equal(F.told(s, 'testtea'), true);
+    plant(s, 0, 'testtea', { age: 6 });
+    assert.equal(F.todo(s, 0), 'reap');
+    assert.throws(() => F.add('testtea', {}), /撞上/);
+    const back = G.deserialize(G.serialize(s));
+    assert.ok(back.farm.known.testtea && back.farm.bed[0].id === 'testtea');
+  } finally { F.ORDER.pop(); delete F.CROPS.testtea; }
+});

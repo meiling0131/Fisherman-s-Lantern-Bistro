@@ -15,7 +15,7 @@
   /** 过了季的，最近要等到哪一季：「秋天」。list 是它哪几季有。 */
   const wait = (s, list) => { const all = Object.keys(SEASONS), at = all.indexOf(G.Year.season(s)); return SEASONS[[1, 2, 3].map((k) => all[(at + k) % 4]).find((k) => list.includes(k))] + '天'; };
   /** 种子在哪儿能得着。 */
-  const where = (id) => { const { from } = F.CROPS[id]; return from === 'boat' ? '收鱼的货船上，一天卖一包' : from > 0 ? `第${nth(from)}垄，压在石头底下` : '她留下的罐子里'; };
+  const where = (id) => { const { from, where: by } = F.CROPS[id]; return by || (from === 'boat' ? '收鱼的货船上，一天卖一包' : from > 0 ? `第${nth(from)}垄，压在石头底下` : '她留下的罐子里'); };
 
   // ---------- 种子栏 ----------
   let hud = null, bar = null, reel = null, note = null;
@@ -75,8 +75,8 @@
   /** 种子那一页：一样一行，没得着的写在哪儿找。 */
   function seedPage(s) {
     const lucky = F.lucky(s), dishes = (id) => G.RECIPE_ORDER.filter((r) => G.RECIPES[r].needs[F.CROPS[id].item] && G.Cooking.learnt(s, r));
-    return F.ORDER.map((id) => {
-      const c = F.CROPS[id], n = W.NOTES[id], got = s.farm.got[id] || 0;
+    return F.ORDER.filter((id) => F.told(s, id)).map((id) => {
+      const c = F.CROPS[id], n = W.NOTES[id] || { text: c.note }, got = s.farm.got[id] || 0;
       if (!s.farm.known[id]) return `<div class="row crop none" data-id="${id}">${ico('ask', 'xl')}<div><div class="name">还没找着</div><div class="desc">${U.phrases(where(id))}</div></div><span></span></div>`;
       const ok = F.inSeason(s, id), use = dishes(id), on = s.farm.pick === id, can = ok || F.roofed(s) > 0;
       const tag = id === lucky ? '<span class="lv red">今天宜种</span>' : ok ? '' : `<span class="lv off">${when(id)}才种</span>`;
@@ -146,7 +146,7 @@
   }
   /** 货郎那儿没有的料：地里熟着就去收，种得出就带去地里；没有种子的说去哪儿找。 */
   M.seek = (it) => {
-    const s = G.state, id = F.ORDER.find((k) => F.CROPS[k].item === it), name = P.itemName(it);
+    const s = G.state, id = F.ORDER.find((k) => F.CROPS[k].item === it && F.told(s, k)), name = P.itemName(it);
     P.close();
     if (!F.open(s) || (!id && !FROM[it])) return U.toast(G.ITEMS[it].farm ? `${name}要自己种才有` : `${name}这几天没处买，过些日子货郎会带来`);
     if (!id) return made(s, it, name);

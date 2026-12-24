@@ -178,13 +178,13 @@
   }
 
   const SPAN = 8;                             // 外镇的地图大，这么多格见方一块一块铺，铺过的留着，离开就都丢掉。块越小，趁空铺一块越不会卡住那一帧
-  let field = null;                           // { town 哪一处, lay 怎么铺（见 Tiles.plan）, bits: [{ x, y, w, h 从哪一格起、几格, g 铺好的 }] }
+  let field = null;                           // { town 哪一处, look 哪一季, lay 怎么铺（见 Tiles.plan）, bits: [{ x, y, w, h 从哪一格起、几格, g 铺好的 }] }
   const block = (q) => (q.g = field.lay(q.x, q.y, q.w, q.h));
   function blocks() {
-    const map = G.map, bits = [];
-    if (field && field.town === map.town) return field.bits;
+    const map = G.map, bits = [], T = G.TownArt, look = T.look(map.town);
+    if (field && field.town === map.town && field.look === look) return field.bits;
     for (let y = 0; y < map.h; y += SPAN) for (let x = 0; x < map.w; x += SPAN) bits.push({ x, y, w: Math.min(SPAN, map.w - x), h: Math.min(SPAN, map.h - y), g: null });
-    field = { town: map.town, lay: G.Tiles.plan(map, G.TownArt.of(map.town).ground), bits };
+    field = { town: map.town, look, lay: G.Tiles.plan(map, T.ground(map.town, look)), bits };
     return bits;
   }
   /** 趁空铺一块还没铺的，离画面近的先来。坐车路上就开始铺，到了不用等。 */
@@ -323,7 +323,7 @@
 
   /** 村里、镇上。 */
   function ashore(dt) {
-    const s = G.state, away = G.TownArt.of(G.Town.at), home = !away, look = away ? '' : G.Year.look(s), env = R.env(look), W = G.Water, L = G.Light;
+    const s = G.state, id = G.Town.at, T = G.TownArt, away = !!T.of(id), home = !away, look = away ? T.look(id) : G.Year.look(s), sky = away ? T.sky(id) : G.Year.sky(s), env = R.env(look), W = G.Water, L = G.Light;
     G.Lodge.frame(dt);
     R.follow(dt, away && R.lead ? R.lead(dt) : null);
     const f = R.wave(), g = home && R.ground(G.map, look), bits = away && around(), put = (q, c) => { if (c) wg.drawImage(c, q.x * TILE - cam.x, q.y * TILE - cam.y); };
@@ -339,7 +339,8 @@
     for (const fn of R.actors) fn(R.queue);
     for (const fn of R.things) fn(R.add, env);
     R.paint(list);
-    if (home) { G.Lodge.trim(env); if (G.Year.sky(s) === '小雨') L.rain(); }
+    if (home) G.Lodge.trim(env);
+    if (sky === '小雨') L.rain();
     W.over(dt);
     if (home) G.Folk.bubbles();
     G.Fx.draw(dt);
@@ -347,7 +348,7 @@
     const dark = L.dark(s.clock), lit = L.lamps(G.map);
     if (dark) L.night(dark, home ? G.Lodge.lights(lit).concat(W.lit) : lit);
     for (const fn of R.signs) fn(wg, cam, R.time);
-    L.drift(look, home ? G.Year.sky(s) : away.air || '', s.clock);
+    L.drift(look, sky, s.clock);
     if (home) L.glow(dt);
   }
 

@@ -42,7 +42,7 @@
       for (const l of lit) L.shine(wg, art(l.r * reach), l.x - cam.x, l.y - cam.y);
     };
     // 雪地本来就白，再加亮就成了一片惨白：改成往暖里染
-    if (G.Town.at ? G.TownArt.of(G.Town.at)?.white : G.Year.look(G.state) === 'snow') { glow('multiply', 1, AMBER, 0.62); glow('lighter', 0.5, EMBER, 0.1); }
+    if (G.Town.at ? G.TownArt.white(G.Town.at) : G.Year.look(G.state) === 'snow') { glow('multiply', 1, AMBER, 0.62); glow('lighter', 0.5, EMBER, 0.1); }
     else glow('lighter', 0.8, LAMP, soft);
     wg.globalCompositeOperation = 'source-over'; wg.globalAlpha = 1;
   };

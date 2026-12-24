@@ -390,3 +390,43 @@ test('存档：读得回来；旧存档补上空的；坏掉的条目收拾干�
   assert.ok(G.isBlank(G.newState()));
   assert.equal(G.isBlank(s), false);
 });
+
+// ---------- 地方一多 ----------
+
+test('去的地方多了，外地客人合起来也不过四成半：各处匀着来；只去过老的两处，一点不变', () => {
+  const { sampleTown } = require('./helpers'), more = ['east1', 'east2', 'east3'];
+  for (const id of more) G.Town.add(id, sampleTown({ name: id, games: {} }));
+  try {
+    const s = begin(IDS), all = () => G.sum(G.Town.IDS.map((id) => F.share(s, id)));
+    for (const id of IDS) give(s, id, 60);
+    const two = IDS.map((id) => F.share(s, id));
+    assert.deepEqual(two, [0.125, 0.125]);
+    for (const id of more) { s.towns[id].been = 1; give(s, id, 60); }
+    assert.ok(Math.abs(all() - 0.45) < 1e-9, `合起来 ${all()}`);
+    assert.ok(F.share(s, 'sand') > 0.08 && Math.abs(F.share(s, 'sand') - F.share(s, 'east3')) < 1e-9);
+    G.setSeed(5); let home = 0;
+    for (let i = 0; i < 3000; i++) if (!F.visitor(s)) home++;
+    assert.ok(home / 3000 > 0.52, `自家街坊占 ${home / 3000}`);
+  } finally { for (const id of more) { G.Town.IDS.pop(); delete G.TOWNS[id]; } }
+});
+
+test('名声传开：头两处各多一成客人，往后每处半成；分店头两间一颗星 200，后开的几间一半', () => {
+  const { sampleTown } = require('./helpers'), more = ['west1', 'west2'];
+  for (const id of more) G.Town.add(id, sampleTown({ name: id, games: {} }));
+  try {
+    const s = begin([...IDS, ...more]), text = (id) => F.next(s, id).text;
+    assert.match(text('sand'), /一成/);
+    for (const id of IDS) give(s, id, 3);
+    assert.ok(Math.abs(F.crowd(s) - 1.2) < 1e-9);
+    assert.match(text('west1').replace('掌勺', ''), /半成/);
+    for (const id of more) give(s, id, 3);
+    assert.ok(Math.abs(F.crowd(s) - 1.3) < 1e-9);
+    s.branch.west1 = 5; s.branch.snow = 7; s.branch.sand = 8; s.branch.west2 = 8;
+    assert.deepEqual(['west1', 'snow', 'sand', 'west2'].map((id) => F.per(s, id)), [200, 200, 100, 100], '看哪间先开');
+    assert.equal(F.income(s, 'sand'), 300);
+    s.branch = { sand: 0, snow: 4, west1: 0, west2: 0 };
+    assert.deepEqual(['snow', 'sand'].map((id) => F.per(s, id)), [200, 200], '没开的，按现在开算');
+    s.branch.sand = 6;
+    assert.equal(F.per(s, 'west1'), 100);
+  } finally { for (const id of more) { G.Town.IDS.pop(); delete G.TOWNS[id]; } }
+});

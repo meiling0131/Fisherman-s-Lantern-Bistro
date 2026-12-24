@@ -57,7 +57,7 @@
   };
   const looks = {};
   /** 这一处的样子，没写的补上。 */
-  A.of = (id) => looks[id] || (looks[id] = Object.assign({}, PLAIN, T.of(id).out));
+  A.of = (id) => { const look = T.look(id), key = id + look; return looks[key] || (looks[key] = Object.assign({}, PLAIN, T.tint(T.of(id).out || {}, look))); };
 
   // ---------- 坡道 ----------
   /** 一条坡铺在哪些点上：{ x0, y0, w, h, near(x, y) -> { u 离路中间多远（带正负）, s 往前多少 } | null }。pad 是路外头再算几像素。 */

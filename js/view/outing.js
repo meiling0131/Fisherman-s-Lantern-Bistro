@@ -164,7 +164,7 @@
   const SHOT = (V.SHOT = { w: 116, h: 76 });
   /** 一处的几张明信片，从真地图上一次裁齐：{ 景: 图片地址 }。她就站在那儿；夜里的景盖一层夜色。 */
   V.shots = (id, list) => {
-    const s = G.state, art = T.of(id), here = G.Town.at === id, keep = G.map, map = here ? keep : G.TownMap.build(id, s), lay = G.Tiles.plan(map, art.ground), env = Object.assign(R.env(''), { who: {} }), res = {};
+    const s = G.state, art = T.of(id), here = G.Town.at === id, keep = G.map, map = here ? keep : G.TownMap.build(id, s), look = T.look(id), lay = G.Tiles.plan(map, T.ground(id, look)), env = Object.assign(R.env(look), { who: {} }), res = {};
     G.map = map;                                                // 房子、灯柱照当前地图认是哪一处的
     try {
       for (const q of list) {
@@ -215,6 +215,7 @@
       if (e.all) R.float(e.x, e.y - 18, `${e.name} ${e.have}/${e.all}`, { icon: e.it, big: true, color: GOLD, dur: 2.2 }); else fetch(e, e.it, e.n, e.name);
     });
     on('out:pick', (e) => { fetch(e, e.item, e.n, G.ITEMS[e.item].name); burst(4, 30); });
+    on('out:earn', (e) => e.got.forEach((q, i) => setTimeout(() => fetch({ x: e.x + 12 * i, y: e.y }, q.it, q.n, q.name), i * 160)));
     on('out:trade', (e) => e.got.forEach((q, i) => R.float(G.player.x, G.player.y - 30 - i * 11, `+${q.n} ${q.name}`, { icon: q.icon, big: true, color: GOLD, dur: 2 })));
     on('out:ride', (e) => { if (O.ride && O.ride.boat) G.Fx.ring(e.x, e.y, 0.5); else burst(8, 40); });
     on('out:shut', (e) => R.float(e.x, e.y - 14, e.text, { dur: 2.4 }));

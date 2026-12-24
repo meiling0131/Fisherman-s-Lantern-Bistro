@@ -62,3 +62,11 @@ test('三幅剧情画：每个时候都画得出来，横着竖着都行', () =>
   assert.ok(G.FarmLoreArt.gallery().length >= 20);
   assert.ok(G.Scenery.STOPS.includes('field'), '中秋回家路上的那一站');
 });
+
+test('别处的种子，画也登记得进来：五步都有，自己的画法写在自己那份里；名字撞上当场报错', () => {
+  F.add('testtea', { leaf: '#4c8a4a', seed: '#5a4030', more: { Y: '#ffd65a' }, rows: [['..LG..LG......', '..LGDLGD......'], ['..LG..LG..LG..', '..LGDLGDLGD...'], ['.LYG..LG..LG..', '.LGGDLGDLGD...', '..LGDLGDLGD...']] });
+  for (const step of [0, 1, 2, 3, 4]) for (const v of [0, 1]) assert.equal(F.crop('testtea', step, v).width, 16);
+  assert.deepEqual(F.tint('testtea'), ['#4c8a4a', '#ffd65a']);
+  assert.ok(F.IDS.includes('testtea'));
+  assert.throws(() => F.add('testtea', {}), /撞上/);
+});

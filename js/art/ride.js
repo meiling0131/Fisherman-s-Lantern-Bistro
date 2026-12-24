@@ -70,7 +70,7 @@
   /** 立在 (x, y) 的一样东西，越过右边界的从左边接回来。 */
   const plant = (b, c, x, y) => { for (const q of [x, x - b.w]) b.put(c, Math.round(q - c.width / 2), Math.round(y - c.height + 1)); };
 
-  // 一处景三张布景：sky(b, hz) 天，整屏一张；far(b, hz) 远山，慢慢退；near(b, hz, gy) 路和近处，快快退。b 是画笔，hz 是天边那条线，gy 是路面。
+  // 一处景三张布景：sky(b, hz, look) 天，整屏一张；far(b, hz, look) 远山，慢慢退；near(b, hz, gy, look) 路和近处，快快退。b 是画笔，hz 是天边那条线，gy 是路面。
   // 外镇那头的写在各镇自己的美术文件里，还有 dust 车轮扬起来的颜色（坐船的不用写）、weather(g, W, H, t, k) 一路上飘的（k 从 0 到 1，没有就不写）
   const HOME = (look, sail) => ({
     sky: (b, hz) => { K.sky(b, b.w, hz + 2, look === 'snow' ? ['#9fc4da', '#c4dbe6', '#e6eff2'] : ['#7cc4de', '#a9dde4', '#d9f0dc', '#f6efc8']); for (const [x, y, r] of [[0.2, 0.3, 13], [0.27, 0.36, 9], [0.7, 0.2, 14], [0.77, 0.26, 9]]) K.puff(b, x * b.w, y * hz, r, '#ffffff', '#dfeef2'); },
@@ -96,8 +96,8 @@
     if (size !== W + 'x' + H) { size = W + 'x' + H; kept = {}; }
     const key = kind + ':' + look + ':' + sail;
     if (kept[key]) return kept[key];
-    const L = kind === 'home' ? HOME(look, sail) : A.of(kind).ride, make = (w, fn) => { const b = Px.brush(w, H); fn(b, hz, gy); return b.c; };
-    return (kept[key] = { sky: make(W, L.sky), far: make(LONG, L.far), near: make(LONG, L.near) });
+    const L = kind === 'home' ? HOME(look, sail) : A.of(kind).ride, make = (w, fn, ...at) => { const b = Px.brush(w, H); fn(b, hz, ...at, look); return b.c; };
+    return (kept[key] = { sky: make(W, L.sky), far: make(LONG, L.far), near: make(LONG, L.near, gy) });
   }
   const strip = (g, c, x, W) => { for (let q = -G.wrap(x, LONG); q < W; q += LONG) g.drawImage(c, Math.round(q), 0); };
   function view(g, l, W, run) { g.drawImage(l.sky, 0, 0); strip(g, l.far, run * 0.12, W); strip(g, l.near, run, W); }
@@ -136,7 +136,7 @@
   V.draw = (g, W, H, v) => {
     const gy = Math.round(H * 0.6), hz = Math.round(H * 0.4), t = v.t, o = v.l || {}, to = o.to || G.Town.IDS[0], s = v.s, sail = G.TOWNS[to].by === 'boat';
     const run = t * SPEED * (sail ? 0.6 : 1), look = G.Year.look(s), k = G.clamp((t - TURN[0]) / (TURN[1] - TURN[0]), 0, 1), mix = k * k * (3 - 2 * k);
-    const a = land(o.back ? to : 'home', o.back ? '' : look, sail, W, H, hz, gy), z = land(o.back ? 'home' : to, o.back ? look : '', sail, W, H, hz, gy);
+    const ends = [land('home', look, sail, W, H, hz, gy), land(to, A.look(to, s), sail, W, H, hz, gy)], [a, z] = o.back ? ends.reverse() : ends;
     if (!blend || blend.width !== W || blend.height !== H) blend = Px.make(W, H, true);
     g.save();
     if (o.back) { g.translate(W, 0); g.scale(-1, 1); }                    // 往回走：整幅左右翻过来
@@ -172,12 +172,12 @@
   // ---------- 驿站面板上的小画 ----------
   /**
    * 176 × 88：远景前头立着镇上最像样的几样东西。照登记里的 card 来：
-   * from 从远景的哪儿截起，sky 顶上那条天的颜色，under 远景底下垫的，ground 眼前的地，put(at) 摆东西，at(画, 中间在哪, 脚在哪)。
+   * 有四季的写成 (look) => ({ … })。from 从远景的哪儿截起，sky 顶上那条天的颜色，under 远景底下垫的，ground 眼前的地，put(at) 摆东西，at(画, 中间在哪, 脚在哪)。
    */
-  V.card = (id) => memo('card:' + id + (A.ready(id) ? '' : ':late'), () => {
-    const W = 176, H = 88, y0 = 78, b = Px.brush(W, H), far = Px.brush(544, 80), me = A.of(id), q = me.card;
+  V.card = (id) => memo(`card:${id}:${A.ready(id) ? A.look(id) : 'late'}`, () => {
+    const W = 176, H = 88, y0 = 78, b = Px.brush(W, H), far = Px.brush(544, 80), me = A.of(id), look = A.look(id), q = typeof me.card === 'function' ? me.card(look) : me.card;
     if (!A.ready(id)) return b.r(0, 0, W, H, '#dfe3d2').r(0, 58, W, 30, '#c9cdb4').c;      // 画还没到
-    me.horizon(far, far.w);
+    me.horizon(far, far.w, look);
     b.r(0, 0, W, H, q.under).put(far.c, -q.from, 8).r(0, 0, W, 9, q.sky).r(0, y0 + 2, W, H - y0 - 2, q.ground);
     q.put((c, x, y) => b.put(c, Math.round(x - c.width / 2), y - c.height));
     return b.c;

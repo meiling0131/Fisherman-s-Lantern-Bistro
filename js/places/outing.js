@@ -6,6 +6,7 @@
 //   slopes  [{ id, name, area, path 从坡顶到坡底的拐点（像素），头尾要站得住人, w 路的半宽, gem 亮片叫什么, mix 路上依次摆什么（见 BITS）, prize { 东西: 几件 } 一份给多少 }]
 //   dig     { name, n 一天几处（也可以写 (s) => 几处，比如下过雨多几处）, at { 片: [[x, y], …] }（不分片的写空串）, loot [{ it, n, w 多常见, pity 连着几回没有就一定有, when(s, me) }] }
 //   wild    [{ item, each 一处几份, n 一天几处, at { 片: [[x, y], …] } }]
+//   makes   { 料: { how 怎么弄，一个字（赶、割）, act 地图上去点哪样东西, area 哪一片 } }。镇上自己的玩法出的料写在这儿，灶台上缺了，才说得出去哪儿弄、领得过去
 //   swap    { name 摊子叫什么, area 在哪一片（开的那天就来头一回）, every 隔几天来一回, say 摆摊时的一句话, away 没来时的一句话, offers [{ want { 东西: 几件 }, give { 东西: 几件 } }] }。地图上要有一样 act: 'swap' 的东西
 //   mount   { kind 画成什么, icon 动作键上的图标, name, at [x, y] 早上在哪儿, area, speed 快几成, boat 是船：只在水上走 }
 //   sights  [{ id, name, at [x, y], area, r 离多近算看见（像素）, night 夜里才有, when(s, me), say, high 明信片上人站在多高的地方：0 顶上、1 底下，不写是 0.62 }]；gift 看全了送哪件家具
@@ -21,7 +22,7 @@
   /** run 正滑着的那一趟；work 正挖着的那一处；ride 骑着的脚力。都是运行时的，不进存档。 */
   const O = (G.Outing = { run: null, work: null, ride: null });
 
-  const NONE = { areas: {}, curios: {}, talks: [], slopes: [], dig: null, wild: [], swap: null, mount: null, sights: [], gift: '', acts: {}, enter: null, tick: null };
+  const NONE = { areas: {}, curios: {}, talks: [], slopes: [], dig: null, wild: [], makes: {}, swap: null, mount: null, sights: [], gift: '', acts: {}, enter: null, tick: null };
   const SLOPES = {};                   // 各处的坡，按 id 收着
   /** 登记一处的时候，补上没写的。 */
   O.fit = (out) => { const d = Object.assign({}, NONE, out); for (const q of d.slopes) SLOPES[q.id] = q; return d; };
@@ -56,7 +57,9 @@
     G.Decor.give(s, it, n);
     return n;
   }
-  const gains = (s, list) => Object.keys(list || {}).map((it) => ({ icon: O.icon(it), name: O.name(it), n: gain(s, it, list[it]) })).filter((q) => q.n);
+  const gains = (s, list) => Object.keys(list || {}).map((it) => ({ it, icon: O.icon(it), name: O.name(it), n: gain(s, it, list[it]) })).filter((q) => q.n);
+  /** 镇上自己的玩法给东西：{ 东西: 几件 }，在 (x, y) 冒一行字、飞进鱼篓。返回真到手的 [{ it, name, n }]。 */
+  O.earn = (s, list, { x, y }) => { const got = gains(s, list); if (got.length) G.bus.emit('out:earn', { got, x, y }); return got; };
   function pay(s, it, n) {
     if (def().curios[it]) me(s).bag[it] -= n;
     else if (MATTER[it]) s[it] -= n;
@@ -111,6 +114,8 @@
   };
   /** 这一样今天做过没有；做过几处。 */
   O.did = (s, kind, id) => today(kind, id) in s.daily.out;
+  /** 镇上自己的玩法，今天这一样做过了，记一笔（隔天自己清掉）。 */
+  O.mark = (s, kind, id) => { s.daily.out[today(kind, id)] = 1; };
   const times = (s, kind) => Object.keys(s.daily.out).filter((k) => k.startsWith(`${G.Town.at}:${kind}:`)).length;
 
   // ---------- 挖 ----------
@@ -480,6 +485,15 @@
     const p = G.player, far = (o) => G.dist(p.x, p.y, center(o.x), center(o.y));
     return G.map.objects.filter(ok).sort((a, b) => far(a) - far(b))[0];
   }
+  /** 这处外头出不出这样料：{ how 怎么弄, ok(o) 去点地图上哪样东西 }；不出、那一片还没开是 null。 */
+  O.yields = (s, id, item) => {
+    const { wild, dig, makes } = G.TOWNS[id].out, me = s.towns[id], on = (at) => Object.keys(at).some((a) => !a || me.open[a]), own = makes[item];
+    if (own) return !own.area || me.open[own.area] ? { how: own.how, ok: (o) => o.act === own.act } : null;
+    if (wild.some((q) => q.item === item && on(q.at))) return { how: '摘', ok: (o) => o.item === item };
+    return dig && on(dig.at) && dig.loot.some((q) => q.it === item && (!q.when || q.when(s, me))) ? { how: '挖', ok: (o) => o.act === 'dig' } : null;
+  };
+  /** 人在镇上，这样料去点哪样东西，挑近的；今天没有了是 undefined。 */
+  O.find = (item) => { const q = G.TOWNS[G.Town.at].goods[item] ? { ok: (o) => o.act === 'market' } : O.yields(G.state, G.Town.at, item); return q ? closest(q.ok) : undefined; };
   /** 有要紧话的人：大按钮先带去找他。 */
   O.calls = (s) => {
     for (const t of def().talks) {

@@ -1,4 +1,4 @@
-// 邻镇会动的画面：街上的过路人、炊烟、温泉的热气、晚霞、星星，还有谁头顶上该冒个气泡。各镇自己的（飘沙、月牙、极光）在它的美术文件里。
+// 邻镇会动的画面：街上的过路人、炊烟、温泉的热气、雨点打在水上的圈、晚霞、星星，还有谁头顶上该冒个气泡。各镇自己的（飘沙、月牙、极光）在它的美术文件里。
 // 房子、树、镇民画在 art/town.js 和各镇的文件里；人在哪个镇、问过谁了，看 G.Town。
 (function (G) {
   'use strict';
@@ -49,6 +49,19 @@
     dusk(wg, cam, G.state.clock);
   }
 
+  /** 下雨的时候，水面上一圈一圈地起、散。跟着地面走，不粘在屏幕上。 */
+  function rings(wg, cam, time) {
+    if (!A.of(G.Town.at) || A.sky(G.Town.at) !== '小雨') return;
+    const { map } = G, { width: w, height: h } = wg.canvas;
+    for (let i = 0; i < 70; i++) {
+      const k = time * 0.8 + i * 0.37, n = Math.floor(k), t = k - n, r = 1 + Math.floor(t * 5), low = Math.max(1, r >> 1);
+      const x = Math.floor(G.wrap(G.hash2(i, n) * w - cam.x, w)), y = Math.floor(G.wrap(G.hash2(n, i + 90) * h - cam.y, h));
+      if (!G.Map.isWater(map, Math.floor((x + cam.x) / TILE), Math.floor((y + cam.y) / TILE))) continue;
+      wg.fillStyle = `rgba(235,248,255,${(0.6 * (1 - t)).toFixed(2)})`;
+      wg.fillRect(x - r, y, 1, 1); wg.fillRect(x + r, y, 1, 1); wg.fillRect(x - r + 1, y - low, 2 * r - 1, 1); wg.fillRect(x - r + 1, y + low, 2 * r - 1, 1);
+    }
+  }
+
   // ---------- 天上 ----------
 
   /** 傍晚天边烧起来，入夜褪掉。 */
@@ -92,6 +105,7 @@
 
   V.init = () => {
     R.actors.push(actors);
+    R.under.push(rings);
     R.overlays.push(overlay);
     R.signs.push(signs);
   };

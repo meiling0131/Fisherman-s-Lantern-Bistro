@@ -40,7 +40,7 @@ for (const id of G.Town.IDS) {
   });
 
   test(`${t.name}：每道当地菜的料都弄得到，写得出味道`, () => {
-    const found = [...DAILY, ...Object.keys(t.goods), ...out.wild.map((q) => q.item), ...(out.dig ? out.dig.loot.map((q) => q.it) : [])];
+    const found = [...DAILY, ...Object.keys(t.goods), ...out.wild.map((q) => q.item), ...(out.dig ? out.dig.loot.map((q) => q.it) : []), ...Object.keys(out.makes)];
     for (const r of G.RECIPE_ORDER.map((k) => G.RECIPES[k]).filter((q) => q.town === id)) {
       for (const it of Object.keys(r.needs)) assert.ok(found.includes(it) || G.FISH[it] || G.SHOP[it], `${r.name} 的 ${it}`);
       assert.ok(G.sum(Object.values(G.Flavor.base(G.RECIPE_ORDER.find((k) => G.RECIPES[k] === r)))) >= 2, r.name);
@@ -55,7 +55,7 @@ for (const id of G.Town.IDS) {
       else assert.ok(r[0] !== '#' && r[w - 1] !== '#', `第 ${y} 行的两头`);
     });
     const used = [...things.flatMap((q) => [q.open, q.shut]), ...wander.map((q) => q[2]), ...lights.map((q) => q[4]), ...(out.dig ? Object.keys(out.dig.at) : []), ...out.wild.flatMap((q) => Object.keys(q.at)),
-      ...[...out.slopes, ...out.sights, out.swap || {}, out.mount || {}].map((q) => q.area), ...out.talks.map((q) => q.open)].filter(Boolean);
+      ...[...out.slopes, ...out.sights, ...Object.values(out.makes), out.swap || {}, out.mount || {}].map((q) => q.area), ...out.talks.map((q) => q.open)].filter(Boolean);
     assert.deepEqual([...new Set(used)].filter((a) => !areas[a]), [], '没登记过的片');
     assert.deepEqual(Object.keys(areas).filter((a) => !out.talks.some((q) => q.open === a)), [], '没人开的片');
   });
@@ -78,6 +78,16 @@ for (const id of G.Town.IDS) {
     for (const p of map.spots.wander) assert.ok(reach(map, p.x, p.y), `闲逛的点 (${p.x},${p.y})`);
     if (wide) assert.deepEqual(map.objects.filter((o) => o.act === 'folk').map((o) => o.id).sort(), t.folk.map((f) => f.id).sort());
     assert.ok(map.lights.length >= 4);
+  });
+
+  test(`${t.name}：自己的玩法出的料，写得出怎么弄、去点哪样东西`, () => {
+    const own = [...out.wild.map((q) => q.item), ...(out.dig ? out.dig.loot.map((q) => q.it) : []), ...Object.keys(t.goods)];
+    for (const it of Object.keys(out.makes)) {
+      const q = out.makes[it];
+      assert.ok(G.ITEMS[it] && !own.includes(it), `${it}：是一样料；买得到、挖得到、摘得到的不用写`);
+      assert.match(q.how, /^.$/, `${it} 怎么弄，写一个字`);
+      assert.ok(out.acts[q.act], `${it} 要去点的 ${q.act}，acts 里没有`);
+    }
   });
 
   test(`${t.name}：过节那几天摆一件，占着地方但不挡路，灯也多几盏；平日那块空着`, () => {
