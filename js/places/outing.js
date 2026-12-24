@@ -467,9 +467,16 @@
     const m = O.ride, off = m && (!m.boat || shore());
     return off ? { kind: 'thing', label: m.boat ? '上岸' : '下来', late: m.boat ? 3 : 9, target: { act: 'mount', icon: m.icon }, mod: { act: alight } } : null;
   };
+  const NOON = 14, SIT = '坐下等天黑';      // 店里没人照应的，过了几点才劝她等
+  /** 故事的下一段就在这儿、只差天黑，店里也离得开：见 G.Side.dusk。不用等是 null。 */
+  const dusk = (s) => { const q = G.Side.dusk(s); return q && (G.Sim.staffed(s) || s.clock >= NOON) ? q : null; };
+  const seat = (s, o) => { const q = dusk(s); return !!q && q.who === o.act; };
+  /** 坐下歇到 until 点，家里照常过。 */
+  O.linger = (s, until) => { G.Town.atHome(() => { while (s.clock < until) G.Sim.tick(1 / 15, false); }); G.bus.emit('out:linger', {}); };
   /** 跟前这样东西怎么说，见 G.Town.handy；不认得是 null。 */
   O.handy = (o) => {
     const s = G.state, own = def().acts[o.act];
+    if (seat(s, o)) return { label: SIT };
     if (own) return own.handy(s, o);
     switch (o.act) {
       case 'gate': return { label: '看看', late: 4 };
@@ -484,6 +491,7 @@
   /** 用它；不认得返回 false。 */
   O.use = (o) => {
     const s = G.state, own = def().acts[o.act];
+    if (seat(s, o)) O.linger(s, dusk(s).at);
     if (own) own.use(s, o);
     else if (o.act === 'gate') G.bus.emit('out:shut', { text: o.say, x: (o.x + o.w / 2) * TILE, y: o.y * TILE });
     else if (o.act === 'slope') O.slide(o.id);
@@ -547,7 +555,8 @@
     const view = d.sights.find((q) => q.area && visible(s, q));
     if (view) return { x: center(view.at[0]), y: center(view.at[1]), label: `去${d.areas[view.area]}看看` };
     const stall = d.swap && !O.due(s) && O.offers(s).some((q) => !q.done && !q.short) && G.map.objects.find(can('swap'));
-    return stall ? to(stall, '换东西') : null;
+    const wait = !stall && closest((o) => seat(s, o));
+    return stall ? to(stall, '换东西') : wait ? to(wait, SIT) : null;
   };
 
   const DETOUR = 32;                   // 绕去骑上，少说也得省下这么远（像素）

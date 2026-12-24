@@ -226,6 +226,7 @@
     on('out:trade', (e) => e.got.forEach((q, i) => R.float(G.player.x, G.player.y - 30 - i * 11, `+${q.n} ${q.name}`, { icon: q.icon, big: true, color: GOLD, dur: 2 })));
     on('out:ride', (e) => { if (O.ride && O.ride.boat) G.Fx.ring(e.x, e.y, 0.5); else burst(8, 40); });
     on('out:shut', (e) => R.float(e.x, e.y - 14, e.text, { dur: 2.4 }));
+    on('out:linger', () => { G.Fx.sweep(true); R.float(G.player.x, G.player.y - 34, '掌灯了', { color: GOLD, dur: 2, big: true }); });
     on('out:open', ({ id, area, name }) => {
       const gate = G.TOWNS[id].map.things.find((o) => o.shut === area) || G.TOWNS[id].map.things.find((o) => o.open === area);
       if (!gate) return;
