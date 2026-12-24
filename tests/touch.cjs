@@ -762,6 +762,14 @@ async function whatsNew({ p }) {
   assert.match(await q.textContent('.row.build.focus'), /小屋/);
   await q.tap('.sheet .x');
   await q.waitForSelector('.row.news', { timeout: 5000 });
+  const passed = await q.evaluate(() => G.VERSIONS.slice(1).filter((v) => v.news > G.state.news).map((v) => v.v));      // 好久没来：跳过去的几版也列着，点开就看
+  assert.ok(passed.length > 1);
+  assert.deepEqual(await q.locator('.sheet .row.ver .num').allTextContents(), passed);
+  await q.tap('.sheet .row.ver');
+  await q.waitForSelector('.ver-body');
+  assert.equal(await q.textContent('.row.ver.on .num'), passed[0]);
+  await q.tap('.sheet .x');
+  await q.waitForSelector('.row.news', { timeout: 5000 });
   await q.tap('.sheet [data-a=older]');
   await q.tap('.row.ver:has-text("山海之间")');
   assert.match(await q.textContent('.ver-body'), /海湾大集/, '从前的更新翻不开');
@@ -779,6 +787,7 @@ async function whatsNew({ p }) {
   await q.evaluate(() => G.Panels.open('settings'));
   await q.tap('.sheet [data-a=versions]');
   await q.waitForSelector('.row.news', { timeout: 5000 });
+  assert.equal(await q.locator('.sheet .row.ver').count(), 0, '都说过了，没有漏下的');
   await q.close();
 }
 
