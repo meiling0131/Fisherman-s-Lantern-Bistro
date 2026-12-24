@@ -861,6 +861,7 @@ async function side({ p }) {
   await begin(9, 13, 'Object.assign(s.buildings, { restaurant: 5, bazaar: 5, road: 3, inn: 2, garden: 1, pier: 1 }); for (const a of G.Side.ARCS) for (const q of a.steps) s.side.seen[q.id] = 100; delete s.side.seen.camel6; delete s.side.seen.camel7; delete s.side.seen.table; s.side.came = 9 * 24 + 1; s.side.seen.bench1 = 9 * 24 + 1;');
   const names = await p.evaluate(() => {
     const me = G.player, was = [me.serve, me.afterServe], out = {};
+    G.Farm.start(G.state); G.Map.refresh(G.map, G.state);                 // 地里的木牌也算
     for (const o of G.map.objects.filter((q) => q.act)) {
       const key = `${o.act} ${o.id || o.kind}`;
       me.serve = { customer: { table: 0 } }; me.afterServe = { o };
