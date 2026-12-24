@@ -105,7 +105,7 @@
     const out = {}, hold = [G.Feast.reserve(s), G.Booking.reserve(s), G.Boat.reserve(s)];
     for (const id of Object.keys(s.inv)) {
       const f = G.FISH[id];
-      if (!f || f.daily || (f.town && f.town !== 'sea') || s.crew.off[id]) continue;
+      if (!f || f.daily || f.wily || (f.town && f.town !== 'sea') || s.crew.off[id]) continue;
       const n = Math.floor(s.inv[id]) - s.crew.keep - hold.reduce((k, o) => k + (o[id] || 0), 0);
       if (n > 0) out[id] = n;
     }
@@ -266,7 +266,6 @@
       if (f && !f.why) { d.find = f.id; s.crew.found++; extra = take(s, f); got.coins += extra.coins || 0; }
     }
     Object.assign(d, { on: 2, goods: got.goods, all: G.sum(got.goods), coins: got.coins });
-    G.addCoins(s, d.coins, true);
     s.crew.trips++;
     s.crew.n[d.job] = (s.crew.n[d.job] || 0) + 1;
     for (const r of who) {
@@ -277,6 +276,9 @@
     who.forEach((r, i) => { const n = seat(r, false); if (n) { G.Actor.place(n.actor, GANG[i % 3].x, GANG[i % 3].y); n.actor.dir = 'up'; } });
     const e = { d: s.day, job: d.job, sea: d.sea, who: who.map((r) => r.name), gift: who.map((r) => C.gift(s, r)), got: Object.assign({}, d.goods), sold: G.sum(d.load), coins: d.coins, find: d.find, seed: extra.seed || '', rough: C.rough(s) ? 1 : 0, id: '' };
     e.id = write(s, e, who);
+    const { luck } = page(e.id) || {};
+    if (luck) { e.luck = luck; e.coins = d.coins += luck; }
+    G.addCoins(s, d.coins, true);
     s.crew.log = s.crew.log.concat(e).slice(-LOG);
     if (!d.all) d.on = 3;
     say('crew:back', { who, entry: e, all: d.all });
@@ -389,21 +391,24 @@
   function suits(s, p, x) {
     const at = s.crew.tale[p.arc] || { n: 0, t: -99 };
     return (!p.job || p.job === x.job) && (!p.sea || p.sea.includes(x.sea)) && (!p.season || p.season === x.season) && (p.rain == null || p.rain === x.rain) && (p.rough == null || p.rough === x.rough)
-      && (!p.hands || x.who.length >= p.hands) && (!p.alone || x.who.length === 1) && (!p.gift || x.gifts.includes(p.gift)) && (!p.when || p.when(s, x))
+      && (!p.fest || p.fest === x.fest) && (!p.hands || x.who.length >= p.hands) && (!p.alone || x.who.length === 1) && (!p.gift || x.gifts.includes(p.gift)) && (!p.when || p.when(s, x))
       && (!p.arc || (at.n === p.step - 1 && s.crew.trips - at.t > REST));
   }
   /**
-   * 今天写哪一页：探到新东西的写那一样；昨天问过话的接着说；其余没写过的先写，连着的故事优先。都写过了，挑最久没提的。
+   * 今天写哪一页：探到新东西的写那一样；昨天问过话的接着说；头一趟、过节的写 due 的那页；其余先写没写过的，连着的故事占六成，最多两条一起讲，隔几天问一回话。
+   * 都写过了，挑最久没提的。
    * 顺手把看过没有、故事到第几段、又问了什么都记下。
    */
   function write(s, e, who) {
-    const c = s.crew, x = { job: e.job, sea: e.sea, find: e.find, season: G.Year.season(s), rain: s.daily.weather === '小雨', rough: !!e.rough, who, gifts: who.map((r) => C.gift(s, r)) };
-    const asked = c.ask && page(c.ask.id), reply = asked && asked.ask.then[c.ask.pick < 0 ? asked.ask.then.length - 1 : c.ask.pick];
-    c.ask = null;
-    let p = e.find ? C.PAGES.find((q) => q.find === e.find) : page(reply);
+    if (!C.PAGES.length) return '';
+    const c = s.crew, x = { job: e.job, sea: e.sea, season: G.Year.look(s), fest: (G.Year.fest(s) || {}).id, rain: s.daily.weather === '小雨', rough: !!e.rough, who, gifts: who.map((r) => C.gift(s, r)) };
+    const found = e.find && C.PAGES.find((q) => q.find === e.find), asked = !found && c.ask && page(c.ask.id);
+    let p = found || (asked && page(asked.ask.then[c.ask.pick < 0 ? 2 : c.ask.pick]));
+    if (!found) c.ask = null;                    // 碰上探到新东西，回话往后挪一天
     if (!p) {
-      const open = C.PAGES.filter((q) => !q.find && !q.reply && suits(s, q, x)), fresh = open.filter((q) => !c.seen[q.id]), told = fresh.filter((q) => q.arc);
-      p = told.length && G.random() < 0.7 ? G.pick(told) : fresh.length ? G.pick(fresh) : open.filter((q) => !q.arc && !q.ask).sort((a, b) => c.seen[a.id] - c.seen[b.id])[0];
+      const open = C.PAGES.filter((q) => !q.find && !q.reply && suits(s, q, x)), fresh = open.filter((q) => !c.seen[q.id]), plain = fresh.filter((q) => !q.arc);
+      const going = Object.keys(c.tale).filter((k) => C.PAGES.some((q) => q.arc === k && q.step > c.tale[k].n)).length, told = fresh.filter((q) => q.arc && (q.step > 1 || going < 2)), dice = G.random();
+      p = G.pick(plain.filter((q) => q.due)) || (dice < 0.6 && G.pick(told)) || (dice > 0.8 && G.pick(plain.filter((q) => q.ask))) || G.pick(plain) || G.pick(told) || open.filter((q) => !q.arc && !q.ask).sort((a, b) => c.seen[a.id] - c.seen[b.id])[0];
     }
     if (!p) return '';
     c.seen[p.id] = c.trips;
