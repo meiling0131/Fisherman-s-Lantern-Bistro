@@ -37,6 +37,9 @@ test('他回来以前，哪儿都不提京城这一处；回来三天以后，�
   s.day = 21; s.clock = 7; G.Side.check(s);
   G.Sim.init(s); s.clock = 7;
   const r = G.map.restaurant; G.Actor.place(G.player, r.door[0].x, r.door[0].y);
+  s.buildings.road = 2;
+  assert.notEqual(G.Side.due(s), 'capital1', '东山路还没修到能坐车去的那一级，信先不来');
+  s.buildings.road = 3;
   assert.equal(G.Side.due(s), 'capital1');
   G.Side.play('capital1');
   assert.ok(G.Town.known(s, 'capital') && G.Town.list(s).includes('capital'));

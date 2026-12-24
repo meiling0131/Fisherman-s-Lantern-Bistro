@@ -5,7 +5,7 @@
   const L = G.Lore, { on, ask, if0, if1, show } = L.kit, HER = '阿渔', HIM = '阿舟', HU = '胡掌柜', THEY = '赶考的';
 
   G.Side.add({
-    id: 'capital', rest: 1, free: true, apart: 3, when: (s) => s.tale.home > 0 && s.day >= s.tale.home + 3,
+    id: 'capital', rest: 1, free: true, apart: 3, when: (s) => s.buildings.road >= 3 && s.tale.home > 0 && s.day >= s.tale.home + 3,
     steps: [{ id: 'capital1', morning: true }, { id: 'capital2', place: 'capital', who: 'capitalhu' }, { id: 'capital3', place: 'capital', who: 'capitalcell' },
       { id: 'capital4', place: 'capital', who: 'capitalhu', days: 1 }, { id: 'capital5', place: 'capital', who: 'capitallamp', dark: true, days: 1 }],
     gifts: { capital4: (s) => G.Evening.accept(s, { coins: 188 }) },
