@@ -544,6 +544,17 @@ test('掌勺的先收背在身上的鱼，不够再算家里的；两处加起�
   assert.equal(G.Town.pack.cumin, G.Town.LESSON, '送的料也背着');
 });
 
+test('背着的刚好够交，家里从来没有过这种鱼：交完鱼篓的数不乱，回村什么鱼都照样装得进', () => {
+  const s = begin();
+  assert.equal(s.inv.loach, undefined);
+  G.Town.go('sand');
+  G.addItem(s, 'loach', 3);
+  assert.equal(G.Town.hand(s, 'loach', 3), true);
+  assert.deepEqual([G.Town.have(s, 'loach'), G.fishCount(s)], [0, 0]);
+  G.Town.back();
+  assert.deepEqual([G.addItem(s, 'crucian', 2), G.fishCount(s)], [2, 2]);
+});
+
 test('当地的鱼村里抓不到：渔夫不带、货船不要、鱼宴不点', () => {
   const s = begin();
   for (const id of IDS) {

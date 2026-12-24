@@ -186,8 +186,10 @@
     const k = times == null ? 1 : times;
     if (!G.hasItems(s, needs, k)) return false;
     for (const id of Object.keys(needs)) {
-      s.inv[id] -= needs[id] * k;
-      if (s.daily.fresh[id]) s.daily.fresh[id] = Math.max(0, s.daily.fresh[id] - needs[id] * k);
+      const n = needs[id] * k;
+      if (!n) continue;                 // 一件也不用出的不碰：家里从没有过的料，减出来不是个数
+      s.inv[id] -= n;
+      if (s.daily.fresh[id]) s.daily.fresh[id] = Math.max(0, s.daily.fresh[id] - n);
     }
     return true;
   };
