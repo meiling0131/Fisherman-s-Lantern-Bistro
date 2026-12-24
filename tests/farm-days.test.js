@@ -8,7 +8,7 @@ const { createBot } = require('./bot');
 
 const DAYS = 30, F = G.Farm;
 const OLD = {
-  half: (s) => { s.day = 24; s.farm.total = 77; },      // 开了三垄就搁下的
+  half: (s) => { s.day = 24; s.farm.total = 77; s.tale.from = 7; },      // 开了三垄就搁下的；2.2 的老玩家，故事多半从第 7 天起
   full: () => {},
 };
 function play({ farm, old, days }) {
@@ -39,7 +39,7 @@ else {
   const test = require('node:test'), assert = require('node:assert/strict');
   let run, plain, three, five;
   const go = (how) => new Promise((ok, no) => { new Worker(__filename, { workerData: how }).on('message', ok).on('error', no); });
-  test.before(async () => { [run, plain, three, five] = await Promise.all([go({ farm: true, days: DAYS }), go({ farm: false, days: DAYS }), go({ farm: true, old: 'half', days: 13 }), go({ farm: true, old: 'full', days: 8 })]); });
+  test.before(async () => { [run, plain, three, five] = await Promise.all([go({ farm: true, days: DAYS }), go({ farm: false, days: DAYS }), go({ farm: true, old: 'half', days: 18 }), go({ farm: true, old: 'full', days: 8 })]); });
 
   test('种着地过三十天：二十天上下八垄开齐，八样旧东西挖齐，种子二十样往上，添置一样样装上', () => {
     const { s, low, open } = run, f = s.farm;
