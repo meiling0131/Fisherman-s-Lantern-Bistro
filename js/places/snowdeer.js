@@ -14,7 +14,7 @@
   const START = [5, 12];                                   // 跟熟了以后，在车站边上等她
   const NOSE = [[39, 35], [41, 42], [50, 41], [55, 36], [58, 42], [61, 37], [62, 40], [65, 38], [68, 38], [44, 41]], HIDDEN = 3;      // 松茸藏在哪几棵树底下，一天藏几处
   const PACE = { graze: 22, come: 46, flee: 120, run: 108 };      // 走多快（像素/秒）
-  const SCENT = 110, NEAR = 34, LOST = 250;                // 离多近闻得见；跟到多近算跟上了；落下多远就从近处冒出来
+  const SCENT = 110, NEAR = 34, LOST = 250, STEPS = 4;     // 离多近闻得见；跟到多近算跟上了；落下多远就从近处冒出来；跟着的时候隔开几个脚印
   const NAMES = (D.NAMES = ['松果', '麻团']);
   const ATE = ['它只露出两只耳朵', '嚼两口，看你一眼', '它没跑，退了两步，又回来了', '吃完了，还舔了舔树桩'];      // 头四回各是什么样
 
@@ -33,19 +33,19 @@
 
   // ---------- 摆上地图 ----------
 
-  /** 地图每重摆一遍：它自己，还有今天指过、还没摘的松茸。刚到镇上的时候从头来。 */
-  D.dress = (map, s) => {
-    if (!me(s).open.pine) return;
-    if (!D.it || D.it.s !== s || G.Town.at !== TOWN) arrive(s);
-    map.objects.push(D.it.o);
-    for (const q of G.Outing.sown(s, TOWN, { pine: NOSE }, HIDDEN, 9)) if (did(s, 'nose', q.i) && !did(s, 'wild', 'nose' + q.i)) map.objects.push(cap(q));
+  /** 刚到镇上：它自己，还有今天指过、还没摘的松茸。松林还没去得了，就等开了那天再出来。 */
+  D.enter = (s) => {
+    D.it = null;
+    if (me(s).open.pine) arrive(s);
   };
-  const cap = (q) => ({ kind: 'wild', act: 'wild', icon: 'matsutake', item: 'matsutake', each: 1, i: 'nose' + q.i, x: q.x, y: q.y, w: 1, h: 1, tall: 6, flat: true, stands: beside(q) });
+  /** 指出来的一朵松茸，摘法跟地上长的一样。 */
+  const cap = (q) => G.Outing.release({ kind: 'wild', act: 'wild', icon: 'matsutake', item: 'matsutake', each: 1, i: 'nose' + q.i, x: q.x, y: q.y, tall: 6, flat: true, stands: beside(q) });
   const beside = (q) => G.TownMap.at([q.x, q.y], [q.x - 1, q.y], [q.x + 1, q.y], [q.x, q.y + 1]);
   function arrive(s) {
     const p = at(D.tame(s) ? START : HOME[s.day % HOME.length]);
-    D.it = { s, a: G.Actor.create('deer', p.x, p.y), o: { kind: 'deer', act: 'deer', icon: 'deer', id: 0, w: 1, h: 1, tall: 12, flat: true }, mode: D.tame(s) ? 'follow' : 'graze', pose: 'stand', t: 2, bait: null, spot: null, prints: [], steps: 4 };
+    D.it = { a: G.Actor.create('deer', p.x, p.y), o: G.Outing.release({ kind: 'deer', act: 'deer', icon: 'deer', id: 0, x: 0, y: 0, tall: 12, flat: true }), mode: D.tame(s) ? 'follow' : 'graze', pose: 'stand', t: 2, bait: null, spot: null, prints: [] };
     settle();
+    for (const q of G.Outing.sown(s, TOWN, { pine: NOSE }, HIDDEN, 9)) if (did(s, 'nose', q.i) && !did(s, 'wild', 'nose' + q.i)) cap(q);
   }
   /** 地图上那样东西挪到它脚下。 */
   function settle() {
@@ -150,8 +150,10 @@
     follow(d, s, p, dt) {
       if (scent(d, s, p)) return;
       if (far(d.a, p) > NEAR * 4) { d.mode = 'run'; d.t = 0; return; }
-      G.Town.follow({ actor: d.a, prints: d.prints, steps: d.steps }, dt);
-      d.pose = d.a.still > 5 ? 'graze' : 'stand';
+      const { a } = d;
+      a.moving = G.Town.tail(a, d.prints, p, STEPS, G.Actor.SPEED.player * p.boost, dt);
+      if (a.moving) { a.anim += dt; a.still = 0; } else a.still += dt;
+      d.pose = a.moving ? 'walk' : a.still > 5 ? 'graze' : 'stand';
     },
     /** 落下了：找着路跑回来；落得太远，就从近处的树后头冒出来。 */
     run(d, s, p, dt) {
@@ -171,7 +173,6 @@
       look(d, at([q.x, q.y]));
       mark(s, 'nose', q.i);
       d.cap = cap(q);
-      G.map.objects.push(d.cap);
       G.bus.emit('deer:point', { x: mid(q.x), y: mid(q.y) });
     },
     /** 低着头，拿鼻子指。摘了就蹦一下，跟回来；人走远了也跟回来，那一朵还在那儿。 */
@@ -205,12 +206,12 @@
   }
 
   D.tick = (dt, s) => {
+    if (!me(s).open.pine) return;
+    if (!D.it) arrive(s);                                  // 松林刚去得了
     const d = D.it, p = G.player;
-    if (!d || !me(s).open.pine) return;
     if (G.Outing.run && D.tame(s)) { d.pose = 'look'; look(d, p); d.mode = 'run'; G.Actor.stop(d.a); return settle(); }      // 她滑坡的时候，它在上头看着，滑完了自己跑下来
     (D.tame(s) ? PAL : WILD)[d.mode](d, s, p, dt);
     if (d.a.path) { G.Actor.update(d.a, G.map, dt); d.pose = 'walk'; }
-    if (d.mode === 'follow' && d.a.moving) d.pose = 'walk';
     settle();
   };
 

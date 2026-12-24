@@ -515,6 +515,97 @@ test('水中间下不了船：动作键不写上岸，挖、采也不会把人�
   assert.equal(G.Sim.near().label, '上岸');
 });
 
+test('一天几处可以看天；长在深水里的坐着船去摘：大按钮先领去上船，再一处一处撑过去', () => {
+  const rows = sampleTown().map.rows.map((r, y) => (y < 9 || y > 14 ? r : r.slice(0, 20) + (y === 9 || y === 14 ? '~~~~~~~~' : '~wwwwww~') + r.slice(28)));
+  G.Town.add('pond', sampleTown({ name: '有菱角的地方', games: {}, map: { rows }, out: {
+    wild: [{ item: 'veg', each: 1, n: (s) => (s.daily.weather === '小雨' ? 2 : 1), at: { '': [[23, 11], [25, 12]] } }],
+    mount: { kind: 'skiff', icon: 'boat', name: '小船', at: [20, 11], speed: 1.5, boat: true },
+  } }));
+  const s = begin('pond');
+  Object.assign(s.towns.pond, { heard: { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 }, trade: true }); s.known.cumin_loach = 1;
+  s.daily.weather = '晴';
+  assert.equal(G.TownMap.build('pond', s).objects.filter((o) => o.act === 'wild').length, 1);
+  s.daily.weather = '小雨'; O.relay(s);
+  assert.equal(things('wild').length, 2);
+  assert.equal(G.Sim.guide().label, '坐小船 · 摘蔬菜');
+  G.Sim.navigate(G.Sim.guide());
+  run(12);
+  assert.ok(O.ride && O.ride.boat, '没上船');
+  for (const n of [0, 1]) { assert.equal(G.Sim.guide().label, `摘蔬菜 ${n}/2`); G.Sim.navigate(G.Sim.guide()); run(5); }
+  assert.deepEqual([things('wild').length, G.Town.pack.veg], [0, 2]);
+  assert.doesNotMatch(G.Sim.guide().label, /蔬菜/);
+});
+
+// ---------- 会走的小家伙、自家的玩法 ----------
+
+const YARD = { duck: null, goal: null, fed: 0, entered: 0, ticks: 0 };
+G.Town.add('yard', sampleTown({ name: '有鸭子的地方', games: {}, map: { rows: sampleTown().map.rows.map((r, y) => (y >= 17 && y <= 20 ? r.slice(0, 12) + '#' + r.slice(13) : r)) }, out: {
+  enter: () => { YARD.entered++; YARD.duck = O.release({ kind: 'duck', act: 'duck', x: 6, y: 21 }); },
+  tick: (dt) => { YARD.ticks++; if (YARD.goal === 'her') O.follow(YARD.duck, G.player, 2, 6, dt); else if (YARD.goal) O.step(YARD.duck, ...YARD.goal, 4, dt); },
+  acts: { duck: { handy: () => ({ label: '喂一口' }), use: () => { YARD.fed++; }, call: () => (YARD.fed ? '' : '喂鸭子') } },
+} }));
+/** 到了有鸭子的地方。 */
+function yard(goal) { Object.assign(YARD, { goal: null, fed: 0, entered: 0, ticks: 0 }); const s = begin('yard'); YARD.goal = goal || null; return s; }
+
+test('自家的玩法：一到就放出来，每帧叫一次；回了村就都没了，也不再叫', () => {
+  const s = yard();
+  assert.equal(YARD.entered, 1);
+  assert.ok(G.map.objects.includes(YARD.duck));
+  run(0.5);
+  assert.equal(YARD.ticks, 30);
+  O.relay(s);
+  assert.ok(G.map.objects.includes(YARD.duck), '地图重摆一遍，还是那一只');
+  G.Town.back();
+  run(0.5);
+  assert.equal(YARD.ticks, 30);
+  assert.ok(!G.map.objects.some((o) => o.kind === 'duck'));
+});
+
+test('会走的小家伙：一格一格的坐标带着小数走，走不了的地方蹭着边过去；到了、动不了说一声', () => {
+  yard([9, 21]);
+  const d = YARD.duck;
+  run(0.5);
+  assert.ok(d.x > 7.9 && d.x < 8.1 && d.side === 1 && d.gone > 1.9, `一秒四格，走到 ${d.x}`);
+  run(1);
+  assert.ok(Math.abs(d.x - 9) < 1e-3 && Math.abs(d.y - 21) < 1e-3, `停在 ${d.x},${d.y}`);
+  assert.equal(O.step(d, 9, 21, 4, 0.1), true);
+  YARD.goal = [14, 18];                                                              // 中间隔着一道墙（第 12 列，17 到 20 行）
+  for (let i = 0; i < 300; i++) { G.Sim.update(1 / 60); assert.ok(G.Map.walkable(G.map, Math.floor(d.x + 0.5), Math.floor(d.y + 0.5)), `进了墙里 ${d.x},${d.y}`); }
+  assert.ok(d.x < 12);
+  assert.equal(O.step(d, 14, d.y, 4, 1 / 60), true, '顶着墙，动不了');
+  assert.equal(d.side, 1);
+});
+
+test('跟着她走：踩着她的脚印，她绕得过去的地方它也绕得过去，隔开几步，不挤在她脚底下', () => {
+  yard();
+  put(9, 18); run(0.1);
+  Object.assign(YARD.duck, { x: 8, y: 18 });
+  YARD.goal = 'her';
+  for (const [x, y, t] of [[0, 1, 1.2], [1, 0, 1.6], [0, -1, 1.2]]) { G.Sim.steer(x, y); run(t); }      // 往下、往右、再往上：绕过墙角
+  G.Sim.steer(0, 0); run(1);
+  const at = G.player, d = YARD.duck, far = G.dist(at.x, at.y, d.x * T + 8, d.y * T + 8);
+  assert.ok(at.x > 13 * T && d.x > 12, `她 ${at.x / T}，它 ${d.x}`);
+  assert.ok(far > 10 && far < 40, `隔着 ${far}`);
+});
+
+test('会走的也点得到、动作键够得着，大按钮领得过去', () => {
+  yard();
+  assert.equal(G.Sim.guide().label, '问问口味 0/5');
+  const s = G.state, m = s.towns.yard;
+  Object.assign(m, { heard: { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 }, trade: true }); s.known.cumin_loach = 1;
+  YARD.duck.x = 8.4; YARD.duck.y = 20.7;
+  assert.equal(G.Sim.guide().label, '喂鸭子');
+  G.Sim.navigate(G.Sim.guide());
+  run(5);
+  assert.equal(YARD.fed, 1);
+  put(9, 21); run(0.05);
+  assert.equal(G.Sim.near().label, '喂一口');
+  put(4, 21); run(0.05);
+  G.Sim.tap(8.9 * T, 21.2 * T);
+  run(4);
+  assert.equal(YARD.fed, 2);
+});
+
 test('话里能让她选一句：选了哪句记在这一处的 said 里，后头的话看得见；没有界面就当选了头一句', () => {
   const s = begin(), show = G.Days.show, said = [];
   const talk = (id, lines) => ({ id, who: 'a', lines });
@@ -600,7 +691,7 @@ G.Town.add('ice', sampleTown({
     dig: { name: '凿冰', icon: 'pick', verb: '凿', n: 2, at: { '': [[5, 20], [12, 20]] }, loot: [{ it: 'cumin', w: 1 }] },
     wild: [{ item: 'veg', each: 1, n: 1, at: { '': [[30, 20]] } }],
     acts: { owl: { handy: () => ({ label: '看看' }), use: () => {}, call: (s, o) => o.wish || '', lead: (s, o) => o.goal || null } },
-    tick: (dt) => ICE.push(dt), dress: (map, s) => map.objects.push({ kind: 'owl', act: 'owl', id: s.day, x: 6, y: 22, w: 1, h: 1, flat: true, stands: [{ x: 6, y: 23 }] }),
+    enter: (s) => O.release({ kind: 'owl', act: 'owl', id: s.day, x: 6, y: 22, flat: true, stands: [{ x: 6, y: 23 }] }), tick: (dt) => ICE.push(dt),
     eye: () => (G.player.y < 200 ? { x: 0, y: -40 } : null),
   },
 }));

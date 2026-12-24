@@ -88,9 +88,10 @@
     const c = (lit ? 4.2 - k * 1.5 : 1.9 - k * 1.3) - (out > 0.9 && !left ? 0.6 : 0);
     return DRIFT[clamp(Math.floor(c + grain(x, y) * 0.8), 0, 4)];
   }
-  const HILLS = ['#8fc0ae', '#a9d2b8', '#94b8d8', '#b2cde8', '#7fa9b8'].map(C.hex2rgb), MID = ['#7d9cc8', '#9cb9de', '#c6d9ee', '#eaf3fb', '#b9d0ea'].map(C.hex2rgb), WATER = ['#4d92c6', '#6cb0d6', '#98d2e4', '#eafaff'].map(C.hex2rgb);
-  /** 天、海、远山。 */
-  function afar(x, y) {
+  const FIELDS = { spring: ['#8fc0ae', '#a9d2b8', '#7fa9b8'], summer: ['#6fae94', '#8cc29a', '#5f98a0'], autumn: ['#c4bd94', '#dccfa0', '#a8a898'], snow: ['#c0d4e6', '#e0ebf4', '#a4bcd6'] }, season = () => G.Year.look(G.state) || 'autumn';      // 海边那一片平地，照自家那边的季节
+  const MID = ['#7d9cc8', '#9cb9de', '#c6d9ee', '#eaf3fb', '#b9d0ea'].map(C.hex2rgb), WATER = ['#4d92c6', '#6cb0d6', '#98d2e4', '#eafaff'].map(C.hex2rgb);
+  /** 天、海、远山。HILLS 是平地两样、背影一样，再加远处发蓝的两样。 */
+  const afar = (HILLS) => (x, y) => {
     const b = ridge(x);
     if (y >= b) {                                                                                              // 中间一层山：雪顶，越往下越化在雾里
       const d = y - b, lean = x + d * 0.8, up = ridge(lean - 2) > ridge(lean + 2), side = up ? 0 : 1, line = 7 + 9 * jag(x, 9, 221) + 5 * rise(x, 40, 200), mist = clamp((d - 14) / 26, 0, 1);
@@ -101,12 +102,12 @@
     if (y >= a) {                                                                                              // 海边的丘陵；当中是平地，一条河弯弯地下去
       const far = rise(x, 60, 220), river = HOME + 8 + (y - 108) * 1.9 + 7 * Math.sin((y - 106) / 4.6), up = coast(x - 3) > coast(x + 3);
       if (y > 109 && Math.abs(x - river) < 0.8 + (y - 108) * 0.045) return WATER[2 + (grain(x, y) > 0.5)];
-      return far > 0.12 + grain(x, y) * 0.3 ? HILLS[up ? 3 : 2] : HILLS[jag(x + y * 2, 13, 203) > 0.55 ? 1 : jag(x - y * 3, 9, 205) > 0.68 ? 4 : 0];
+      return far > 0.12 + grain(x, y) * 0.3 ? HILLS[up ? 4 : 3] : HILLS[jag(x + y * 2, 13, 203) > 0.55 ? 1 : jag(x - y * 3, 9, 205) > 0.68 ? 2 : 0];
     }
     if (y >= SEA) { const v = (y - SEA) / 11, n = hash2(x >> 1, y); return y === SEA ? WATER[0] : n > 0.93 - (Math.abs(x - 850) < 26 ? 0.3 : 0) ? WATER[3] : WATER[v + grain(x, y) * 0.5 > 0.75 ? 2 : v + grain(x, y) * 0.4 > 0.35 ? 1 : 0]; }
     const high = 2.4 * (1 - clamp((x - 640) / 160, 0, 1)), v = y / SEA * (15 - 2) + high;
     return SKY[clamp(Math.floor(v + grain(x, y)), 0, 15)];
-  }
+  };
   const cloud = (b, x, y, r, cols) => b.ell(x, y, r, r * 0.5, cols[0]).ell(x - r * 0.08, y - r * 0.1, r * 0.9, r * 0.42, cols[1]).ell(x - r * 0.22, y - r * 0.19, r * 0.66, r * 0.28, cols[2]);
   /** 平台后沿的雪，盖住山脚；越往西越靠下，接上西脊的路。 */
   const lip = (x) => Math.floor(163 + 5 * sway(x, 41, 81) + 2 * sway(x, 11, 82) + 11 * clamp((744 - x) / 70, 0, 1));
@@ -114,9 +115,7 @@
   function vista(b) {
     if (b.x + b.w <= VIEW || b.y >= 184) return;
     const paint = (fn) => V.patch(b, VIEW, 0, 592, 184, fn), old = 640;
-    V.patch(b, old, 0, 1152 - old, 172, afar);
-    // 家：一盏灯、一座灯塔，两三片白帆
-    b.r(HOME, 106, 5, 3, '#fff3dc').r(HOME, 105, 5, 1, '#c8553d').p(HOME + 2, 107, GOLD).r(HOME + 9, 101, 2, 8, '#ffffff').r(HOME + 9, 103, 2, 2, RED).p(HOME + 9, 100, GOLD).p(HOME + 10, 100, GOLD).r(HOME - 5, 107, 3, 2, '#f4ead2').r(HOME - 5, 106, 3, 1, '#7f9cb8');
+    V.patch(b, old, 0, 1152 - old, 172, afar(FIELDS[season()].concat('#94b8d8', '#b2cde8').map(C.hex2rgb)));
     each([[846, 101], [861, 103], [918, 100]], (x, y) => b.p(x, y - 2, '#ffffff').r(x, y - 1, 2, 1, '#ffffff').r(x - 1, y, 4, 1, '#8a5a3c'));
     for (let i = 0; i < 46; i++) { const x = 676 + i * 10.4, r = 9 + hash2(i, 91) * 9; cloud(b, x, 142 - 9 * rise(x, 40, 220) + hash2(i, 92) * 7, r, ['#b9d0ea', '#dbe8f5', '#f6fafd']); }
     // 云里露出来的近岭，长着一排小松
@@ -129,7 +128,7 @@
     const [line, white, soft] = ['#8fb0d8', '#ffffff', '#f4f9fd'].map(C.hex2rgb);
     paint((x, y) => {
       const d = y - lip(x);
-      return d < -1 || x < 578 || (x < 646 && d > 5) ? null : d < 0 ? line : d < 3 ? white : y > 178 && (y - 178) / 6 > grain(x, y) ? null : soft;
+      return d < -1 || x < 578 || (x < 646 && d > 5) ? null : d < 0 ? line : d < 3 ? white : y > 180 && (y - 180) / 4 > grain(x, y) ? null : soft;
     });
   }
 
@@ -140,13 +139,13 @@
   };
   const rgb = (r, g, b) => (r << 16) | (g << 8) | b, NTH = new Map(SKY.map((c, i) => [rgb(...c), i])), PART = 148;
   const roofline = new Int16Array(1152);                         // 每一竖行，天到哪一行为止
-  const later = [];                                              // 四块，各是 { dusk, night }；用到了才画，一帧画一块
+  let later = [];                                                // 四块，各是 { dusk, night }；用到了才画，一帧画一块
+  const patch = (i) => later[i] || (later[i] = turn(i));
   function turn(i) {
     const b = Px.window(VIEW + i * PART, 0, PART, 180), made = {};
     vista(b);
-    const day = b.g.getImageData(0, 0, PART, 180), n = PART * 180;
     for (const mode in EVE) {
-      const c = (made[mode] = Px.make(PART, 180)), img = new ImageData(new Uint8ClampedArray(day.data), PART, 180), d = img.data, [sky, land] = EVE[mode], seen = new Map();
+      const c = (made[mode] = Px.make(PART, 180)), img = b.g.getImageData(0, 0, PART, 180), n = PART * 180, d = img.data, [sky, land] = EVE[mode], seen = new Map();
       for (let q = 0; q < n; q++) {
         const at = q * 4, x = b.x + q % PART, y = Math.floor(q / PART), k = rgb(d[at], d[at + 1], d[at + 2]);
         if (!d[at + 3] || y >= lip(x)) { d[at + 3] = 0; continue; }
@@ -164,11 +163,12 @@
   function evening(wg, cam, time) {
     const { clock } = G.state, W = wg.canvas.width, eve = clock < 18.6 ? G.Trip.dusk(clock) : clock < 20.1 ? 1 : 0, dark = clamp((clock - 18.6) / 1.4, 0, 1);
     if (cam.y > 180 || cam.x + W < VIEW) return;
+    if (later.look !== season()) { later = []; later.look = season(); }
     let fresh = 0;
     if (eve || dark) for (let i = 0; i < 4; i++) {
       const x = VIEW + i * PART - cam.x;
       if (x >= W || x + PART <= 0 || (!later[i] && fresh++)) continue;
-      const q = later[i] || (later[i] = turn(i));
+      const q = patch(i);
       if (eve && dark < 1) { wg.globalAlpha = eve; wg.drawImage(q.dusk, x, -cam.y); }
       if (dark) { wg.globalAlpha = dark; wg.drawImage(q.night, x, -cam.y); }
     }
@@ -185,6 +185,18 @@
       wg.drawImage(c, Math.round(x) - cam.x - (c.width >> 1), y - cam.y);
     }
     wg.globalAlpha = 1;
+    homeland(wg, cam, time, dark);
+  }
+  /** 天边那一粒自家：红屋顶的小馆，码头修到三级才有灯塔；白天门口的灯隔一会儿也闪一下，海面几点碎光。 */
+  const lit3 = () => G.state.buildings.pier >= 3, speck = (tower) => memo('home:' + tower, () => { const b = Px.brush(18, 10).r(6, 6, 5, 3, '#fff3dc').r(6, 5, 5, 1, '#c8553d').p(8, 7, GOLD).r(1, 7, 3, 2, '#f4ead2').r(1, 6, 3, 1, '#7f9cb8'); return (tower ? b.r(15, 1, 2, 8, '#ffffff').r(15, 3, 2, 2, RED).r(15, 0, 2, 1, GOLD) : b).c; });
+  function homeland(wg, cam, time, dark) {
+    const X = HOME - cam.x, Y = -cam.y;
+    if (X < -70 || X > wg.canvas.width + 70) return;
+    wg.drawImage(speck(lit3()), X - 6, 100 + Y);
+    if (dark > 0.5) return;
+    const k = Math.pow(Math.max(0, Math.sin(time * 1.2)), 10);
+    wg.fillStyle = `rgba(255,250,214,${k.toFixed(2)})`; wg.fillRect(X - 1, 107 + Y, 7, 1); wg.fillRect(X + 2, 104 + Y, 1, 7);
+    for (let i = 0; i < 9; i++) { const x = HOME - 70 + Math.floor(hash2(i, 151) * 140), y = SEA + 1 + Math.floor(hash2(i, 153) * 9), a = Math.sin(time * (1.1 + hash2(i, 155)) + i * 1.9); if (a > 0.3 && y < coast(x) - 1) { wg.fillStyle = `rgba(255,255,255,${(a * 0.8).toFixed(2)})`; wg.fillRect(x - cam.x, y + Y, 2, 1); } }
   }
   const sun = () => memo('sun', () => { const b = Px.brush(80, 80); b.g.drawImage(HAZE(40), 0, 0); return b.ell(40, 40, 11, 11, '#ffd27a').ell(40, 40, 9.6, 9.6, '#fff0b8').ell(39, 39, 7, 7, '#fffbe0').c; });
   const HAZE = Px.halo([[0, '255,226,150', 0.85], [0.35, '255,190,120', 0.42], [1, '255,150,110', 0]], 8);
@@ -231,7 +243,8 @@
       const x = 632 + i * 8 - cam.x, w = i < 12 ? 8 : 432;
       if (x < W && x + w > 0) { wg.globalAlpha = k * (0.09 + 0.03 * Math.sin(time * 0.4)) * (i + 1) / 13; wg.drawImage(glow(), x, 112 - cam.y, w, 150); }
     }
-    for (const [x, y, r, a] of [[HOME + 2, 107, 5, 0.75], [HOME + 10, 100, 4 + 3 * Math.max(0, Math.sin(time * 1.3)), 0.3 + 0.6 * Math.max(0, Math.sin(time * 1.3))]]) { wg.globalAlpha = k * a; G.Light.shine(wg, EMBER(r), x - cam.x, y - cam.y); }
+    const turnto = Math.max(0, Math.sin(time * 1.3)), lamps = [[HOME + 2, 107, 5, 0.75]].concat(lit3() ? [[HOME + 10, 100, 4 + 3 * turnto, 0.3 + 0.6 * turnto]] : []);
+    for (const [x, y, r, a] of lamps) { wg.globalAlpha = k * a; G.Light.shine(wg, EMBER(r), x - cam.x, y - cam.y); }
     wg.globalAlpha = 1; wg.globalCompositeOperation = 'source-over';
   }
   const EMBER = Px.halo([[0, '255,236,170', 1], [0.4, '255,190,96', 0.6], [1, '255,150,60', 0]], 1);
@@ -702,16 +715,24 @@
     return Px.gen(w, h, (x, y) => { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) - r; return d < -5 ? null : d < 0 ? [16, 20, 44, d > -2 ? 170 : 80] : d < 3 ? (x + y < cx + cy ? [240, 200, 110, 255] : [168, 118, 50, 255]) : d < 4 ? [90, 60, 40, 255] : [26, 22, 38, 255]; });
   });
 
+  /** 游记里山顶那两张：她背着身，望着天边。 */
+  const wide = (b, s, x, y) => { const cam = { x, y }; return { cam, her: (px) => { for (let i = 0; i < 116; i++) b.r(i, 70 + Math.round(2 * sway(i, 23, 161)), 1, 8, i % 7 ? '#f4f9fd' : '#ffffff'); return b.put(G.Sprites.char(G.Sprites.her(s)).up[0], px, 47).c; } }; };
+  const cards = {
+    sea: (b, s) => { const { cam, her } = wide(b, s, 834, 64), q = Px.window(cam.x, cam.y, 116, 76); vista(q); b.put(q.c, 0, 0); homeland(b.g, cam, 1.3, 0); return her(14); },
+    aurora: (b, s) => { const { cam, her } = wide(b, s, 834, 44); for (const i of [1, 2]) b.put(patch(i).night, VIEW + i * PART - cam.x, -cam.y); homeland(b.g, cam, 0, 1); aurora(b.g, cam, 3, 1); return her(14); },
+  };
+
   const town = A.of('snow').night;                               // 镇子天上那一道淡的
   A.add('snow', {
     under, over, heaven: 544, air: (p) => (inside(p) || (p.y < 210 && p.x > 600) ? '' : '飘雪'),      // 洞里、云上头，落不着雪
     night: (wg, cam, time, k) => { town(wg, cam, time, k); aurora(wg, cam, time, k); },
     smoke: A.of('snow').smoke.concat([[1094, 128, 26]]),
+    sounds: { bark: (_, { tone, noise }) => { for (const d of [0, 0.2]) { tone('sawtooth', 460, 210, 0.09, 0.06, d); noise(0.07, 0.16, 900, 1.2, d); } } },
     land: (b) => { vista(b); mountain(b); woods(b); grotto(b); },
     ground: Object.assign({}, A.of('snow').ground, { parts: [
       { at: [0, 21, 33, 22], grass: ['#bfe2f5', '#a6d2ed', '#8cc0e4', '#6a9fd0'], tuft: '#78aede', flowers: ['#ffffff', '#dcf4fc', '#ffffff', '#c4e8f8'], ice: ['#f8feff', '#cdf0fa', '#a2dcf0', '#74bcde'] },
     ] }),
-    wild,
+    wild, cards,
     sprites: {
       signs, snowbar: (o) => snowbar(o.v), skis: (o, t) => skis(slow(t * 2, 0)), igloo, rope, cairn: (o, t) => cairn(slow(t * 3, 1)), snowbench, scope, hut,
       fir: (o) => fir((o.x * 3 + o.y) % 3), boughs: (o) => boughs(o.v), stump: () => stump((G.Deer.it && G.Deer.it.bait && !G.Deer.it.bait.hand && G.Deer.it.bait.it) || ''), drift,

@@ -11,15 +11,15 @@ const { resolve } = require('node:path');
 
 const read = (f) => readFileSync(resolve(__dirname, '..', f), 'utf8');
 const files = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((f) => f !== 'js/main.js');
-for (const [after, f] of [['js/places/snow.js', 'js/places/demo.js'], ['js/art/snowicons.js', 'js/art/demoicons.js'], [files[files.length - 1], 'js/art/demo.js']]) files.splice(files.indexOf(after) + 1, 0, 'tests/sample/' + f);
+for (const [after, f] of [['js/places/snow.js', 'js/places/demo.js'], [files.filter((f) => f.startsWith('js/story/')).pop(), 'js/story/demolore.js'], ['js/art/snowicons.js', 'js/art/demoicons.js'], [files[files.length - 1], 'js/art/demo.js']]) files.splice(files.indexOf(after) + 1, 0, 'tests/sample/' + f);
 
 /** 假的浏览器：画布什么都答应，读像素给一片透明；元素什么都有。 */
 function browser() {
   const pixels = (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }), shade = () => ({ addColorStop() {} });
   const g = new Proxy({ getImageData: pixels, createImageData: (w, h) => pixels(0, 0, w, h), createRadialGradient: shade, createLinearGradient: shade, measureText: () => ({ width: 9 }) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: () => true });
-  const el = () => ({ width: 1, height: 1, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, getContext: () => g, addEventListener() {}, appendChild() {}, append() {}, setAttribute() {}, remove() {}, toDataURL: () => 'data:,', querySelector: () => el(), querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) });
+  const el = () => ({ width: 1, height: 1, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, getContext: () => g, addEventListener() {}, appendChild() {}, append() {}, setAttribute() {}, remove() {}, toDataURL: () => 'data:,', querySelector: () => el(), querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 1180, height: 710 }), get parentElement() { return el(); } });
   const doc = { createElement: el, getElementById: el, querySelector: el, querySelectorAll: () => [], addEventListener() {}, body: el(), head: el(), documentElement: el() };
-  const box = { document: doc, console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, performance, navigator: { userAgent: '' }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, location: { href: '', search: '', hash: '' }, CanvasRenderingContext2D: class { drawImage() {} }, devicePixelRatio: 1, innerWidth: 1180, innerHeight: 710 };
+  const box = { document: doc, console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, performance, navigator: { userAgent: '' }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, location: { href: '', search: '', hash: '' }, CanvasRenderingContext2D: class { drawImage() {} }, ImageData: class {}, devicePixelRatio: 1, innerWidth: 1180, innerHeight: 710 };
   box.window = box;
   return vm.createContext(box);
 }
@@ -81,10 +81,22 @@ for (const id of ids) {
     const G = run(browser(), early.concat(own(id))), s = begin(G);
     assert.equal(G.TownArt.ready(id), true);
     s.towns[id].open = Object.fromEntries(Object.keys(G.TOWNS[id].out.areas).map((a) => [a, 1]));
+    s.towns[id].been = 1;                                                            // 要故事放行的，当去过一回
     assert.equal(G.Town.go(id), true, G.Town.why(s, id));
     assert.deepEqual(lacking(G, s), []);
-    assert.ok(G.TownArt.of(id).gallery().length > 3);
+    const art = G.TownArt.of(id);
+    assert.ok(art.gallery().length >= Object.keys(art.sprites).length, '图鉴里把画了的样子都摆上');
     assert.ok(G.RideArt.card(id) && G.TownArt.backdrop(G.map, 0, 0, 160, 160));
+  });
+  test(`${TOWNS[id].name}：白天、傍晚、夜里都画得出一帧；炊烟、极光、明信片这些可有可无的，不写也一样`, () => {
+    const G = run(Object.assign(browser(), { setTimeout: () => 0 }), files), s = begin(G), art = G.TownArt.of(id);
+    s.towns[id].been = 1; G.Town.go(id);
+    G.Trip.init(); G.OutingView.init(); G.Render.init();
+    const frames = () => { for (const clock of [12, 18.6, 21]) { s.clock = clock; G.Render.draw(0.05); } for (const back of [false, true]) G.RideArt.draw(G.Px.make(240, 150).getContext('2d'), 240, 150, { t: 2, s, l: { to: id, back } }); };
+    frames();
+    for (const k of ['smoke', 'over', 'night', 'air', 'white', 'song', 'sounds', 'cards', 'out']) delete art[k];
+    delete art.ride.weather;
+    frames();
   });
   test(`${TOWNS[id].name}那份跟着头一批来的，压好了不过 6KB`, () => {
     const f = files.find((q) => q.endsWith(`js/art/${id}icons.js`)), code = read(f).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trim()).join('\n');
@@ -92,3 +104,23 @@ for (const id of ids) {
     assert.ok(size <= 6144, `${f} 压好了还有 ${size} 字节`);
   });
 }
+
+test('图标的名字撞上已有的，当场报错：悄悄盖掉的话，别处那个就跟着变了样', () => {
+  const G = run(browser(), files);
+  for (const add of [() => G.Icons.define('boat', () => {}), () => G.Icons.fish('carp', {}), () => G.Scenery.add({ counter: () => {} })]) assert.throws(add, /撞上/);
+});
+
+test('外镇自己的声写在它的画里：规则喊一声 town:sound 就响，到了那儿也响它；回了村、没写过的名字都不出声', () => {
+  const box = browser(), param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} }), node = () => ({ gain: param(), frequency: param(), Q: param(), connect() {} });
+  let rung = 0, now = 0;
+  box.AudioContext = class { constructor() { this.state = 'running'; this.sampleRate = 10; } get currentTime() { return (now += 1); } createGain() { return node(); } createOscillator() { return Object.assign(node(), { start: () => { rung++; }, stop() {} }); }
+    createBuffer() { return { getChannelData: () => [] }; } createBufferSource() { return Object.assign(node(), { start() {}, stop() {} }); } createBiquadFilter() { return node(); } };
+  const G = run(box, files), s = begin(G), ring = (name) => { const was = rung; G.bus.emit('town:sound', { name }); return rung - was; };
+  G.Audio.init(); G.Audio.unlock();
+  assert.equal(ring('quack'), 0, '人在村里');
+  s.towns.demo.been = 1; G.Town.go('demo');
+  assert.deepEqual([ring('quack'), ring('nothing')], [1, 0]);
+  assert.ok(ring('gong') > 0, '公用的也叫得响');
+  assert.equal(ring(G.TownArt.of('demo').song), 5);
+  for (const who of ['撑船的阿苏', G.Story.HER]) { const was = rung; G.bus.emit('scene:line', { who }); assert.ok(rung > was, `${who} 说话没声`); }
+});

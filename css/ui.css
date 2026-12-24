@@ -1132,7 +1132,8 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
 @media (max-width: 520px) { .postcard { width: 208px; top: 24%; } .row.trade { gap: 6px; } }
 @media (max-height: 520px) { .postcard { width: 190px; top: 60px; } }
 
-/* ---------- 石窟：补墙上的画 ---------- */
+/* ---------- 外镇自己的面板：一处一段，写在自己那行底下；类名前头带上那处的名字，免得撞上别处的 ---------- */
+/* 月牙镇：石窟里补墙上的画 */
 .grotto-sheet .seg button { flex: 1; }
 .grotto-sheet .seg .dot { display: inline-block; width: 9px; height: 9px; margin-left: 5px; border-radius: 50%; background: var(--lantern); }
 .mural { display: block; width: min(100%, calc((84dvh - 172px) * 1.08)); margin: 10px auto 6px; image-rendering: pixelated; touch-action: none; cursor: grab; }
@@ -1145,14 +1146,17 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
   .grotto-sheet .seg { grid-column: 2; flex-direction: column; } .grotto-sheet .note { text-align: left; }
 }
 
-/* ---------- 冰上的鱼、望筒 ---------- */
-.ice-sheet .mural { width: min(100%, calc((84dvh - 210px) * 1.6)); border-radius: 6px; }
-.ice-sheet .note { text-align: center; font-size: 16px; min-height: 1.5em; }
-.ice-sheet .btns { justify-content: center; }
+/* 云顶镇：冰上的鱼、望筒 */
+.snow-sheet .mural { width: min(100%, calc((84dvh - 210px) * 1.6)); border-radius: 6px; }
+.snow-sheet .note { text-align: center; font-size: 16px; min-height: 1.5em; }
+.snow-sheet .btns { justify-content: center; }
 @media (orientation: landscape) and (max-height: 520px) {
-  .ice-sheet .body { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 8px 14px; }
-  .ice-sheet .mural { width: min(56vw, calc((94dvh - 90px) * 1.5)); } .ice-sheet .note { align-self: center; }
+  .snow-sheet .body { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 8px 14px; }
+  .snow-sheet .mural { width: min(56vw, calc((94dvh - 90px) * 1.5)); } .snow-sheet .note { align-self: center; }
 }
+/* 枫桥 */
+/* 竹溪 */
+/* 京城 */
 
 /* ---------- 改良菜 ---------- */
 .star-n { display: inline-flex; align-items: center; gap: 2px; font: normal 16px/1.2 var(--font-display); color: var(--wood-dark); white-space: nowrap; }

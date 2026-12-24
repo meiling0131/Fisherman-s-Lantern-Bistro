@@ -17,7 +17,7 @@
   P.define('carve', {
     title: '冰上的鱼',
     sub: () => (F.whole(G.state) ? '六笔都齐了' : `描好 ${F.done(G.state)} 笔，一共 ${all()} 笔`),
-    cls: 'ice-sheet',
+    cls: 'snow-sheet',
     render: () => {
       const s = G.state, n = F.done(s), whole = F.whole(s), rest = F.today(s) || whole;
       const line = !rest ? '顺着浅痕，慢慢划过去' : whole && told(s) ? '一拃长。墙边那几道横，一年一道。' : `${F.STROKES[n - 1].say}${whole ? '' : '剩下的，明天再来。'}`;
@@ -101,7 +101,7 @@
   P.define('scope', {
     title: '望筒',
     sub: '拖一拖，找找自家',
-    cls: 'ice-sheet',
+    cls: 'snow-sheet',
     render: () => `<canvas class="mural" width="${A.VIEW.w}" height="${A.VIEW.h}" role="img" aria-label="望筒里看见的海边"></canvas><div class="note" aria-live="polite">慢慢挪，就在海边上</div>`,
     onOpen: (body) => {
       const s = G.state, when = WHEN(s.clock);

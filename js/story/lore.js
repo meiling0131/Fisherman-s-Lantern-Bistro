@@ -428,8 +428,9 @@
     shu: ['他睡着了，怀里还抱着书。'],
     wait: ['他坐在那儿，小声背着什么。'],
   };
-  /** 别的文件接着往里写（story/sealore.js）：{ scenes 一段一段, hints 在等什么, waits 还不能动工时怎么说, facts 光景, uses 哪一段用得到哪几样光景 }。 */
-  L.add = (o) => { Object.assign(SCENES, o.scenes); Object.assign(HINTS, o.hints); Object.assign(WAITS, o.waits); Object.assign(FACTS, o.facts); Object.assign(USES, o.uses); };
+  const BOOK = { arcs: L.ARCS, guests: L.GUESTS, scenes: SCENES, hints: HINTS, waits: WAITS, facts: FACTS, uses: USES };
+  /** 别的文件接着往里写（story/sealore.js、各镇的 <代号>lore.js）：arcs 每条线叫什么，guests 来吃饭的人，scenes 一段一段，hints 在等什么，waits 还不能动工时怎么说，facts 光景，uses 哪一段用得到哪几样光景。 */
+  L.add = (o) => { for (const k of Object.keys(o)) G.join(BOOK[k], o[k]); };
   /** 写剧本的几样零件，用法见 SCENES 前头。 */
   L.kit = { on, ask, if0, if1, show };
 

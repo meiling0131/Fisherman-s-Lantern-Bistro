@@ -24,7 +24,7 @@
   // 线上写了 free 的（出海、种地两条）：不排队，也不挡别的线；老存档也从头看，见 D.why。walk：没讲完，中秋回家路上也提得起它，见 D.recall。
   // 一步是这几种之一：
   //   guest 有位客人来吃饭，走了以后说这一段（tell：等到几点再说）| site 等哪座楼盖到 lv 级 | box 等食盒装好 | 其余是一段画面
-  // 画面在哪讲：place 不写是小馆附近，bay 海湾，sand、snow 邻镇，sea 海上；who 要走到这个人跟前。dock：在船坞边上也讲得了。什么时候：
+  // 画面在哪讲：place 不写是小馆附近，bay 海湾，sea 海上，外镇写它的代号；who 要走到这个人跟前。dock：在船坞边上也讲得了。什么时候：
   //   morning 早上出门时 | dark 天黑以后，一晚最多一段 | market 赶集日 | gap 离上一步几小时 | days 隔几天 | rest 小馆几级 | quick 不用歇 | when 别的
   D.ARCS = [
     {
@@ -57,7 +57,10 @@
     },
   ];
   const AT = {};                   // 步子的名字 -> { arc, i, q }
-  for (const arc of D.ARCS) arc.steps.forEach((q, i) => { AT[q.id] = { arc, i, q }; });
+  const enrol = (arc) => G.join(AT, Object.fromEntries(arc.steps.map((q, i) => [q.id, { arc, i, q }])));
+  D.ARCS.forEach(enrol);
+  /** 外镇自己的线（story/<代号>lore.js）接在后头，写法同上，另外 gifts { 步子: (s, 光景) => 给了什么 } 讲完那一步就给，见 GIFTS。 */
+  D.add = (arc) => { enrol(arc); D.ARCS.push(arc); G.join(GIFTS, arc.gifts); };
   const GATES = { bazaar1: 'tags2', road1: 'camel1', road2: 'camel3', inn1: 'bench2', road3: 'jar2', dock1: 'sea1' };      // 盖到这一级，要先讲过哪一段
 
   let retry = 0;                   // 有话说的客人几点以后再来
@@ -101,7 +104,7 @@
       && now(s) - prev >= (q.gap || 0) && s.day - dayOf(prev) >= (q.days || 0)
       && (q.guest || q.place || q.morning || q.quick || now(s) - last(s) >= GAP);
   }
-  /** 老板娘在哪：sand | snow | sea | in 屋里、楼上 | bay | home 小馆附近 | dock 船坞边上 | out 村里别处。 */
+  /** 老板娘在哪：外镇的代号 | sea | in 屋里、楼上 | bay | home 小馆附近 | dock 船坞边上 | out 村里别处。 */
   function where() {
     const p = G.player, map = G.map;
     if (G.Town.at) return G.Town.at;

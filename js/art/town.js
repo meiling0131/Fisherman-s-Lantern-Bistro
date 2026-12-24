@@ -4,15 +4,16 @@
 // 每一项是：
 //   ground 地面的颜色，写法跟 tiles.js 的 LOOKS 一样
 //   folk 镇民和掌勺的长相，代号别跟别处的重；props 正对着人时手上拿的，画在 16×24 上；stranger(k, n, shirt) 过路人、住客的打扮，k、n 都是 0–4
-//   sprites 地图上的东西怎么画：{ kind: (o, t) => 画布 }，o 是那样东西，t 是几秒；foot 脚下的影子半宽多少
+//   sprites 地图上的东西怎么画：{ kind: (o, t, env) => 画布 }，o 是那样东西，t 是几秒，env.state 是存档；底边对齐占的地、左右居中，高出来的往上长。foot 脚下的影子半宽多少
 //   horizon(b, W) 最上头四行的天和远山，b 是画笔，W 是地图多宽；rim(b, W, H, map) 左右、底下走不进去的那一圈；land(b, W, H, map) 地上大块的景（沙丘、崖壁），可以不写
 //   out 外头玩法的样子（坡、挖的、骑的），见 art/outing.js
 //   post 灯柱：lamp 灯的颜色，foot 柱脚的颜色，cap 柱头；cart 回村的车，画在 44×38 上
 //   shop 分店：house 是哪座房子，front 门脸 [棚子左边, 棚子顶, 棚子宽, 棚子高, 铺面左边, 铺面宽]，clerk 伙计；没盘下来时 door 门 [左边, 多高]、window 窗 [左边, 顶]、note 招租的纸在哪
 //   ride 坐车路上，见 art/ride.js；card 驿站里那张小画，见 V.card；cards { 景: (b, s) => 画布 } 游记里不从地图上裁、自己画的那几张，116×76
-//   smoke 哪几处冒烟 [x, y, 飘多高]；over(wg, cam, time) 一直在飘的，under(wg, cam, time) 铺在人脚底下的，night(wg, cam, time, k) 夜里天上的
+//   smoke 哪几处冒烟 [x, y, 飘多高]；over(wg, cam, time) 一直在飘的，under(wg, cam, time) 铺在人脚底下的，night(wg, cam, time, k) 夜里天上的，k 是多黑（人在哪儿都会叫到，看不看得见天自己拿 cam.y 判断）
 //   air 从天上落什么（跟 G.Year.sky 一样的说法），有的地方落、有的地方不落就写 air(人)；heaven 顶上那片天只到多宽（像素），再往右的星星、晚霞这一处自己画，不写就是一整条
-//   white 是不是雪地（夜里的灯光往暖里染）；song 到了那儿响哪一声，见 ui/audio.js；gallery 图鉴里摆哪些
+//   sounds { 名字: (arg, k) => … } 自己的声，k 是 { tone, noise, run }，见 ui/audio.js，规则里喊一声 G.bus.emit('town:sound', { name, x, y }) 就响；song 到了那儿响哪一声，自己的、公用的都行
+//   white 是不是雪地（夜里的灯光往暖里染）；gallery 图鉴里摆哪些
 (function (G) {
   'use strict';
 
@@ -193,9 +194,9 @@
     }
     const draw = (me && me.sprites[o.kind]) || COMMON[o.kind];
     if (!draw) return null;
-    const c = draw(o, t, env), bottom = (o.y + o.h) * TILE;
+    const c = draw(o, t, env), bottom = Math.round((o.y + o.h) * TILE);
     return {
-      c, x: o.x * TILE + Math.round((o.w * TILE - c.width) / 2), y: bottom - c.height + 1, foot: (me && me.foot[o.kind]) || FOOT[o.kind] || 0,
+      c, x: Math.round(o.x * TILE + (o.w * TILE - c.width) / 2), y: bottom - c.height + 1, foot: (me && me.foot[o.kind]) || FOOT[o.kind] || 0,
       sort: o.flat && !o.tall ? 0 : bottom - 1,                                    // 走得上去、又没有高度的，是铺在地上的
       alpha: o.flat && o.tall > 16 ? roof(o, env.who || G.player) : undefined,        // 走得进去、又高过人的，是搭在头顶上的
     };

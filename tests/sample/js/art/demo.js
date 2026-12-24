@@ -61,17 +61,36 @@
   const mat = () => memo('mat', () => { const b = Px.brush(30, 14); b.r(0, 0, 30, 14, STRAW).r(1, 1, 28, 1, '#f6e4b0').r(0, 13, 30, 1, '#a8884a'); for (let x = 3; x < 30; x += 4) b.r(x, 1, 1, 12, '#cdb67e'); return b.ell(9, 7, 4, 3, '#8a3a4a').ell(21, 7, 4, 3, '#9cc45e').c; });
   const rope = () => memo('rope', () => { const b = Px.brush(14, 42); b.r(5, 0, 3, 14, WOOD).r(5, 27, 3, 14, WOOD); for (let y = 3; y < 32; y++) b.r(6 + Math.round(3 * Math.sin((y - 3) / 29 * Math.PI)), y, 2, 1, y % 3 ? '#d8c08a' : '#a8884a'); return out(b.r(7, 14, 6, 6, '#c8553d')); });
   const mats = () => memo('mats', () => out(Px.brush(28, 16).r(1, 9, 26, 6, STRAW).r(1, 9, 26, 1, '#f6e4b0').r(3, 4, 22, 5, '#c8a45a').r(3, 4, 22, 1, '#f0d89a').r(12, 2, 4, 13, '#c8553d')));
+  /** 鸭子：o.side 朝哪边，o.gone 走了几格（拿来迈步）。 */
+  const duck = (side, f) => memo(`duck:${side}:${f}`, () => {
+    if (side < 0) return Px.flipX(duck(1, f));
+    const b = Px.brush(15, 12);
+    return out(b.ell(6, 7, 5, 3, '#fff6e0').r(2, 8, 8, 1, '#e2d2b0').p(1, 5, '#fff6e0').ell(11, 3.5, 2.4, 2.4, '#4f7a5a').r(13, 4, 2, 1, '#e8a03a').p(11, 3, PAL.line).r(f ? 5 : 7, 10, 2, 1, '#e8a03a'));
+  });
   const gong = () => memo('gong', () => out(Px.brush(18, 26).r(1, 1, 2, 24, WOOD).r(15, 1, 2, 24, WOOD).r(0, 2, 18, 2, WOODL).ell(9, 11, 5.4, 5.4, '#c8963a').ell(9, 11, 3, 3, '#f2d06a').r(8, 4, 2, 3, WOODD)));
 
+  // ---------- 故事里的画 ----------
+  /** 一条船停在芦苇边上，阿苏站在船头。画布多宽多高是 W、H，底下让给对话框，人站的地方从 lay(W, H).gy 往上；v.t 是几秒，since(v, 'point') 是说到那句以后几秒（还没说到是负的）。 */
+  const { still, stand, since, lay } = G.Scenery.kit;
+  function reedboat(g, W, H, v) {
+    const { gy } = lay(W, H), y = gy - 14, x = Math.round(W / 2);
+    g.drawImage(still('demo:reeds', W, H, (b) => { sky(b, W, y, ['#8fc8e0', '#b8dfe8', '#f6f2d8']); river(b, y - 6, ['#a0dcd0', '#5fb0ac', '#46908e']); for (let i = 0; i < W / 16; i++) reeds(b, i * 16, y + 2, 7, i); return b.c; }), 0, 0);
+    stand(g, G.OutingArt.skiff('side'), x, y + 14 + Math.round(Math.sin(v.t * 1.6)));
+    stand(g, G.Sprites.char(G.Sprites.CAST[905])[since(v, 'point') >= 0 ? 'left' : 'down'][0], x, y + 8);
+  }
+  G.Scenery.add({ reedboat });
+
   A.add('demo', {
+    sounds: { quack: (_, k) => k.tone('square', 520, 380, 0.09, 0.06), reeds: (_, k) => k.run([659, 587, 523, 587, 784], 'sine', 0.18, 0.7, 0.08) },      // 自己的声；公用的那些名字见 ui/audio.js 的 SFX
+    song: 'reeds',                                         // 到了那儿响哪一声
     ground: {
       grass: ['#a4cc6c', '#93bd5c', '#7fa84c', '#668a3e'], tuft: '#6f9444', flowers: ['#fff6e0', '#f2d06a', '#fff6e0', '#e8a0b0'], more: 0.5,
       dirt: ['#dcc498', '#c8ac7c', '#ac8e60', '#8a7048'], pebble: '#9a8058',
       shallow: ['#a0dcd0', '#6fbcb4', '#4f9c9a'], deep: ['#3f8a90', '#33747e', '#285e6a'],
     },
     horizon, rim, land,
-    sprites: { hut, awning, willow: (o) => willow(o.v), mat, rope, mats, gong },
-    foot: { willow: 9, gong: 6 },                          // 脚下的影子半宽几像素，不写就没有
+    sprites: { hut, awning, willow: (o) => willow(o.v), mat, rope, mats, gong, duck: (o) => duck(o.side, Math.floor(o.gone * 4) % 2) },
+    foot: { willow: 9, gong: 6, duck: 5 },                          // 脚下的影子半宽几像素，不写就没有
     out: { gems: [['#c8a83a', '#fff0a0', '#ffffff']], lane: ['#c8e08a', '#b4d072', '#9cba5c', '#e0f0a8', '#6f9444'], dust: ['#fff6e0', '#d0e48a', '#ffffff'] },      // 外头玩法换个颜色，别的照公用的
     shop: { house: hut, front: [6, 16, 56, 5, 10, 48], door: [27, 21], window: [10, 30], note: 44, clerk: { skin: 1, hair: 1, style: 'bun', shirtColor: '#5fa88a', pants: 1, apron: true } },
     post: { lamp: '#ffd27a', foot: '#8a9a5a', cap: (b) => b.r(5, 4, 5, 2, WOODD) },
@@ -84,6 +103,6 @@
     },
     card: { from: 40, sky: '#8fc8e0', under: GRASS[1], ground: GRASS[0], put: (at) => { at(willow(1), 26, 84); at(hut(), 84, 83); at(willow(0), 148, 85); } },
     smoke: [[168, 78, 26]],
-    gallery: () => [['苇墙草屋', hut()], ['凉棚', awning()], ['柳树', willow(0)], ['席子', mat()], ['拦路的绳', rope()], ['滑草的席', mats()], ['铜锣', gong()]],
+    gallery: () => [['苇墙草屋', hut()], ['凉棚', awning()], ['柳树', willow(0)], ['席子', mat()], ['拦路的绳', rope()], ['滑草的席', mats()], ['铜锣', gong()], ['鸭子', duck(1, 0)]],
   });
 })(globalThis.G = globalThis.G || {});

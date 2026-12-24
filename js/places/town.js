@@ -216,31 +216,35 @@
   // ---------- 一起去的人 ----------
   // 阿舟踩着她的脚印走，隔开 STEPS 个，所以她去得了的地方他都去得了，也不用另外找路；她坐上船，他也在船上
 
-  const PRINT = 8, STEPS = 5;          // 隔多远留一个脚印（像素）；她身后留几个不踩（c.steps 可以另说）
+  const PRINT = 8, STEPS = 5;          // 隔多远留一个脚印（像素）；她身后留几个不踩
   function join(at) {
     const t = G.Map.nearestWalkable(G.map, at.x - 1, at.y, 3) || at;
     T.mate = { actor: G.Actor.create('resident', t.x * TILE + 8, t.y * TILE + 8), prints: [], aboard: false, n: 0 };
     G.Tale.zhou = null;                // 一个人不能在两处；回了家照样去门口点灯
   }
-  /** c 是 { actor, prints: [], steps }；镇上跟着她走的别的什么，也照这个走。 */
-  const follow = (T.follow = (c, dt) => {
-    const a = c.actor, p = G.player, list = c.prints, STAY = c.steps || STEPS, last = list[list.length - 1] || a, far = G.dist(last.x, last.y, p.x, p.y), was = c.aboard;
+  function follow(c, dt) {
+    const a = c.actor, p = G.player, was = c.aboard;
     c.aboard = !!(G.Outing.ride && G.Outing.ride.boat);
-    if (c.aboard) { list.length = 0; return; }
+    if (c.aboard) { c.prints.length = 0; return; }
     if (was) { a.x = p.x; a.y = p.y; }
-    else if (far >= PRINT) list.push({ x: p.x, y: p.y });
-    let left = list.length > STAY ? G.Actor.SPEED.player * p.boost * dt * (1 + (list.length - STAY) * 0.12) : 0;      // 落得越远，追得越快
-    a.moving = left > 0;
-    if (!a.moving) { a.still += dt; return; }
-    a.anim += dt; a.still = 0;
-    while (left > 0 && list.length > STAY) {
-      const q = list[0], d = G.dist(a.x, a.y, q.x, q.y), k = d > left ? left / d : 1;
-      if (d > 0.5) G.Actor.face(a, q.x, q.y);
+    a.moving = T.tail(a, c.prints, p, STEPS, G.Actor.SPEED.player * p.boost, dt);
+    if (a.moving) { a.anim += dt; a.still = 0; } else a.still += dt;
+  }
+  /** 踩着 lead 的脚印走，隔开 gap 个：他去得了的地方都去得了，不用另外找路。a 是走的那个（像素；有 dir 的会转身），prints 记着还没踩的；返回这一帧动了没有。 */
+  T.tail = (a, prints, lead, gap, speed, dt) => {
+    const last = prints[prints.length - 1] || a;
+    if (G.dist(last.x, last.y, lead.x, lead.y) >= PRINT) prints.push({ x: lead.x, y: lead.y });
+    let left = prints.length > gap ? speed * dt * (1 + (prints.length - gap) * 0.12) : 0;      // 落得越远，追得越快
+    const moved = left > 0;
+    while (left > 0 && prints.length > gap) {
+      const q = prints[0], d = G.dist(a.x, a.y, q.x, q.y), k = d > left ? left / d : 1;
+      if (a.dir && d > 0.5) G.Actor.face(a, q.x, q.y);
       a.x += (q.x - a.x) * k; a.y += (q.y - a.y) * k;
-      if (k === 1) list.shift();
+      if (k === 1) prints.shift();
       left -= d;
     }
-  });
+    return moved;
+  };
   /** 点到一起去的人、过路的人：说句话。没点到返回 false。 */
   T.greet = (x, y) => {
     const m = T.mate;

@@ -38,7 +38,7 @@
 | 坡 `slope` | 走到坡顶，自己往下滑，越滑越快；左右推躲石头、捡亮片；滑到底按快慢和捡到的给东西，一天头一回算数 | 沙丘、雪坡、竹筏放溪 |
 | 挖 `dig` | 地上有冒亮光（鼓包、冒泡、裂缝）的地方，每天换几处；走过去挖三下，出料、出小东西、偶尔出稀罕的 | 沙里、冰上、藕塘、笋地 |
 | 采 `wild` | 走过去就摘，每天长回来 | 葡萄、松茸、菱角、茶叶、野蜂蜜 |
-| 换 `barter` | 一天挂三样，只收东西不收钱；拿家里的菜、种出来的料去换 | 驼队营地、水乡的小船、京城的夜市 |
+| 换 `swap` | 一天挂三样，只收东西不收钱；拿家里的菜、种出来的料去换 | 驼队营地、水乡的小船、京城的夜市 |
 | 脚力 `mount` | 骆驼、雪橇、小船：上去走得快六成，下来就停在那儿 | 沙漠、雪山、水乡 |
 | 景 `sights` | 走到一处看得呆住的地方，记进「游记」一格 | 每处八格 |
 
@@ -105,14 +105,302 @@
 
 ## 五、代码怎么放
 
-- 一处地方 = `js/places/<镇>.js`（规则和话）＋ `js/art/<镇>.js`（画和声）＋ `tests/<镇>.test.js`。要自己的面板才再加 `js/ui/<镇>.js`。
-- 登记一处：规则 `G.Town.add(id, {...})`，画 `G.TownArt.add(id, {...})`。别处不许再写死镇名。
-- 通用玩法 `js/places/outing.js`（`G.Outing`），画法 `js/view/outing.js`。
-- 食材、鱼、菜还是写在一张表里（`js/base/data.js` 或从它分出来的那一份），各处一段。
+- 一处地方只写它自己的几个文件（见下一节），用 `G.Town.add`、`G.TownArt.add` 登记。别处不许再写死镇名。
+- 通用玩法的规矩只有一份：`js/places/outing.js`（`G.Outing`），画在 `js/view/outing.js`、`js/art/outing.js`，换东西和游记的面板在 `js/ui/outing.js`。
+- 食材、鱼、菜、小玩意、家具，都写在各处自己的文件里登记。
 - 老存档：`towns`、`flavor`、`branch` 里缺的补上；人不在的地方，底图丢掉，只留村子和最近去的一处。
 
-接口的细节由做底子的人写在下面这一节，后来的人照着做。
+## 六、接口：添一处新地方
 
-## 六、接口
+照这一节，没看过别的代码也能添一处。字段最准的说明在各文件的头注释里（`js/places/town.js`、`townmap.js`、`outing.js`，`js/art/town.js`、`outing.js`、`ride.js`），这儿写的是怎么用、为什么、哪儿容易错。
 
-（做底子的时候写。）
+**先看样子。** `tests/sample/` 里有一处「芦花荡」，不进游戏，但测试天天拿它验：坐船去、阿舟跟着、草坡、挖、采、水面上的菱角、换东西、小船、两处景、一只会跟人的鸭子、一面锣、一条自己的支线，样样都有一个最短的写法。`node tests/look.cjs demo 图.png` 看它长什么样。照着写，别整份抄了只改几个字：它也会被测试装进来，代号跟它重了当场报错。
+
+**一处照这个次序做，省得返工：** ① 规则和地图写好，`node --test tests/everytown.test.js` 全过（这时候还不用画）；② 图标那一份；③ 画，写一样拍一张图；④ 故事；⑤ 有自己的面板再写面板；⑥ 触屏检查；⑦ 大按钮从头走一遍。每一步过了就提交。
+
+### 1. 哪几个文件
+
+`<代号>` 是小写字母，全局不重，也不能是别处代号的开头（`sand` 有了就不能叫 `san`）。料、鱼、菜、人、图标、画、支线的代号也都是全局的：几个人同时做，前头带上自己那处的名字（`fengroot`），合到一起才不会撞。
+
+| 文件 | 写什么 | 什么时候下载 |
+|---|---|---|
+| `js/places/<代号>.js` | 规则、地图、所有的话、料鱼菜家具 | 头一批 |
+| `js/story/<代号>lore.js` | 故事怎么走到那儿（一条支线） | 头一批 |
+| `js/art/<代号>icons.js` | 在自家村子里也看得见的：图标、家具的画、人的长相。压好不过 6KB | 头一批 |
+| `js/art/<代号>.js`，画得多再分 `<代号>land.js`、`<代号>lore.js`…… | 到了那儿才看得见的 | 标题出来以后 |
+| `js/ui/<代号>.js` | 有自己的面板才要 | 标题出来以后 |
+| `tests/<代号>.test.js`、`tests/touch-<代号>.cjs` | 自己的测试 | 不下载 |
+
+**要动的公用文件只有四个**，都给每一处留了自己的一行，写在那行底下就不会互相打架：
+
+- `index.html`：搜 `<!-- 枫桥 -->` 这样的字，有四处（规则、故事、图标、画）；`gallery.html`、`cover.html` 也各有四处，跟着添同样的几行（`js/ui/<代号>.js` 只进 `index.html`，写在画后头）。头上的版次不用动，上线的人统一改。
+- `css/ui.css`：找「外镇自己的面板」。类名前头带上那处的名字（`.feng-…`），别用 `.big`、`.off` 这种光秃秃的，准撞。
+
+别的公用文件用不着改。真觉得缺个口子，先在 `js/places/outing.js` 里找找，多半有。
+
+### 2. 规则：`G.Town.add('<代号>', { … })`
+
+| 字段 | 意思 | 例子、限制 |
+|---|---|---|
+| `name` `land` `desc` | 叫什么、在什么地方、一句话 | `desc` ≤ 20 字 |
+| `road` | 东山路要修到几级。坐船的写 0 | 三级没通时，话里说的是「雪岭上头有没有人家」，新地方别靠 `road: 3` 拦，用 `open` |
+| `hours` | 单程几个钟头 | 0.5 的倍数，≤ 3 |
+| `by` | `'boat'` 坐船去：驿站、渡口都能出发，回来落在渡口。不写是坐车 | |
+| `open: (s) => 真假` | 故事讲到了没有。不写就是一直有；没讲到的，哪儿都不提它 | `(s) => G.Side.past(s, 'reed1')` |
+| `mate: (s) => 真假`、`mateSays: (s) => [话, 话]` | 阿舟这一趟跟不跟着。真的话，他踩着她的脚印走，点他轮着说这几句 | `mate` 里要写上他回来了没有：`s.tale.home > 0` |
+| `way { go: [], back: [] }` | 路上那几秒的旁白，一趟换一句 | |
+| `water` `fish` `dish` `give` | 水叫什么；掌勺的要哪种鱼、教哪道菜、要几条才教 | 那道菜要用得上那种鱼 |
+| `goods { 料: 价钱 }` | 市集常年有的 | ≥ 2 样，比村里的货郎便宜；米、菜、调料、木头、石头货郎天天有，别写 |
+| `taste { salt, sweet, sour, hot, aroma }` | 那儿的人爱吃什么，0–3 | 各处都不一样 |
+| `master { id, name, ask, done, known }` | 掌勺的 | |
+| `second { dish, ask, done }` | 在那儿攒够八颗星，教第二道 | |
+| `folk [{ id, name, axis, say, more: [] }]` | 镇民。要有五位各说一样口味（`axis`），`more` 是闲话 ≥ 2 句；别的人不写 `axis` | 话 ≤ 40 字；`id` 全局不重 |
+| `hello` `notes` | 过路人随口说的；那边来的客人在客栈留的条子 | |
+| `fest { 节: 话 }` | 八个节都要有：`solstice eve newyear lantern qingming dragon seven moon` | |
+| `food { fish, items, recipes }` | 只有那儿有的，写法见 `js/base/food.js` 的 `G.addFood`。写了 `shop` 的料，货郎以后肯捎 | 菜的底味加起来 ≥ 2，不够就在菜里写 `taste` |
+| `games` | 自己的跑道（赛骆驼那种），没有写 `{}` | |
+| `map` | 地图，见第 3 节 | |
+| `out` | 外头的玩法，见第 4 节 | |
+
+送的家具写在同一个文件里：`G.Decor.add('wall' | 'play' | 'rug' …, 'wall' | 'floor' | 'rug', 代号, 名字, 宽, 高, 高出多少像素, 0, 舒适, 说明, { use: 'look', label, say: [] })`，价钱写 0 是只送不卖。
+
+名字撞上先来的，登记的时候当场报错（`名字撞上了：…`）：料、鱼、菜、家具、小游戏、镇子、人、图标、画、支线都是。
+
+### 3. 地图：`map`
+
+一个字一格，一格 16 像素。多大都行，不过：iPad 一屏看得见 21 × 12 格，她一秒走四格半（浅水里六成），走一趟别超过十几秒；宁可紧凑些、每一屏有个认得出的东西，也别空荡荡。
+
+| 字 | 是什么 | 字 | 是什么 |
+|---|---|---|---|
+| `^` | 远景，走不进去 | `=` | 水上的板桥 |
+| `.` | 地面 | `c` | 水渠，没有鱼 |
+| `:` | 路，领路的时候先挑它走 | `s` | 温泉 |
+| `~` | 浅水，蹚得过去，养鱼（`pool`） | `i` | 冰面，走上去滑得快 |
+| `w` | 深水，走不过去，养鱼（`pool_deep`） | `r` `p` | 石头、树（`tree` 写是哪种） |
+| `#` | 走不上去的坡和崖，样子自己在 `land` 里画 | | |
+
+- 最上面四行、最下面三行一律 `^`，左右两边也留给远景：顶栏和按钮挡住的只是风景。路或水可以从左右两边伸出去。
+- 养鱼的水 ≥ 12 格，八成站在岸边叉得到。
+- `start { x, y }` 下车站的地方；`tree` 树的 `kind`；`visits` 照旧写 `[]`（两个老镇的支线客人用的，新地方的人写在 `things` 里加 `when`）。
+- `posts [[x, y]]` 灯柱；`lights [[x, y, 照多远（像素）, 往上挪几个像素, 哪一片开了才点]]`，灯柱自己会亮，不用再写；一共 ≥ 4 盏。
+- `wander [[x, y, 哪一片]]` 过路人爱去的地方；`fest { x, y, w, h }` 过节在哪块空地摆一件（别挡路，边上留得出走的地方）；`strung { foot, at: [[像素 x, y], …] }` 过节的彩串沿着房檐拉过去，`foot` 是那排房子脚下那一行。
+
+**`things`：房子、摊子、人、拦路的、玩的。** 必须各有一样 `act` 是 `cart`（回去坐的）、`market`、`master`、`branch`（空铺子，以后的分店），五位镇民各一样 `{ kind: 'folk', act: 'folk', id }`。
+
+| 字段 | 意思 |
+|---|---|
+| `kind` | 画成什么：先找自己 `sprites` 里登记的，再找公用的 |
+| `x y w h` | 占哪几格，`w h` 不写是 1。占着的地方走不过去 |
+| `tall` | 比占的地高出多少像素。点它、标记落在哪儿都靠这个 |
+| `act` | 点了做什么。凡有 `act` 的，都要走得到跟前 |
+| `stands: at([x, y], …)` | 站在哪几格够得着，近的写前头。不写就是四周；离它不超过两格 |
+| `flat: true` | 走得上去。不写 `tall` 是铺在地上的（毯子、梯子）；写了是搭在头顶上的（葡萄架），人走到底下它自己淡下去 |
+| `open: 片` / `shut: 片` | 那一片开了才有 / 开了就没有（拦路的，配 `act: 'gate'`、`say` ≤ 16 字） |
+| `when: (s, me) => 真假` | 别的条件，`me` 是 `s.towns[代号]`。到的时候问一次；半路变了，自己叫 `G.Outing.relay(s)` 重摆（比如 `tick` 里天一黑就摆夜市） |
+| `seen: true` | 没到条件也摆着，只是点不着（老远看得见的石窟） |
+| `wet: true` | 摆在水里的（停着的船）。不写就只许摆在陆上 |
+| `icon` | 动作键上画什么图标。坐船去的，`cart` 那样写 `icon: 'boat'` |
+
+### 4. 外头的玩法：`out`
+
+每一项都可以不写。「东西」是料、鱼、菜、小玩意、家具的代号，也可以是 `wood stone coins`；`give` 里写菜谱的代号，就是当场教会那道菜。
+
+**一片一片打开。** `areas { 代号: 名字 }`。地图上的东西、灯、闲逛的点、坡、挖的、采的、景，都能写属于哪一片，没开就没有。每一片都要有一条 `talks` 来开：**有人开口才去得了**，别按次数、别按日子开。
+
+```js
+talks: [{
+  id: 'slope', who: 'demosu', open: 'slope',                       // 跟谁说；说完开哪一片
+  when: (s, m) => Object.keys(m.heard).length >= 3,                // m 是 s.towns[代号]
+  ask: { reedpipe: 1 }, give: { coins: 60 },                       // 收下什么、给什么
+  lines: [['撑船的阿苏', '草坡能滑了，去不去？'],                    // 名字写空串是旁白；也可以写成 (s) => […]
+    { ask: 'fast', opts: ['去，越快越好', '慢一点行不行'] },         // 让她选一句，选了第几句记在 m.said.fast
+    { on: 0, lines: [[…]] }, { on: 1, lines: [[…]] }],
+  news: '草坡能滑了', then: (s, m) => {},                           // 开了以后底下那句提示；说出来的时候顺手做的
+}]
+```
+
+一条只说一回，排在前头的先说；大按钮自己会写「找某某」领她过去，驿站的卡上自己会挂「某某找你」。
+
+**小玩意**：`curios { 代号: { name, all 一共几件 } }`，陶片、铜铃这种，收在匣子里（`m.bag`），不进鱼篓；`all` 件齐了就不再出。`gift`：八格景看全了送哪件家具。
+
+| 玩法 | 怎么填 | 要留神的 |
+|---|---|---|
+| 坡 `slopes` | `[{ id, name, area, path: [[像素 x, y], …], w 半宽, gem 亮片叫什么, mix: ['line','hop','wave','gate','fly'], prize: { 东西: 几件 } }]` | `path` 从坡顶到坡底，头尾站得住人；坡顶摆一样 `act: 'slope', id` 的东西；滑一趟四五秒正好；`mix` 头一段天天一样，后头的每天换次序 |
+| 挖 `dig` | `{ name, n, at: { '': [[x, y]], 片: […] }, loot: [{ it, n, w 多常见, pity, when }] }` | 稀罕的写 `pity`：连着几回没挖到，下一回一定有 |
+| 采 `wild` | `[{ item, each, n, at }]` | 走到跟前自己摘。写在深水里的，大按钮先领她上船，再一处一处撑过去 |
+| 换 `swap` | `{ name, area, every, say, away, offers: [{ want, give }] }` | 地图上要有一样 `act: 'swap'`；`offers` ≥ 3 样，一回摆三样轮着来 |
+| 脚力 `mount` | `{ kind, icon, name, at, area, speed, boat }` | 船写 `boat: true`，早上停在挨着岸的水里；上船、靠岸、点岸上的东西自己撑过去，都是现成的 |
+| 景 `sights` | `[{ id, name, at, area, r, night, when, say, high }]`，八格 | `name` ≤ 8 字、`say` ≤ 16 字；`r` 离多近算看见，不写是 40 像素，要走得到那么近；`night: true` 夜里才有；`high` 明信片上人站在多高（0 顶上、1 底下，不写 0.62） |
+
+`n`（挖的、采的一天几处）也可以写 `(s) => 几处`，下过雨多几处就这么写。
+
+**自己的玩法。**
+
+- 点一下有动静的：地图上那样东西的 `act` 随便起个名，写在 `acts` 里：`{ handy: (s, o) => ({ label, late }), use: (s, o) => {}, call: (s, o) => '' }`。`label` 是动作键上的字，几样东西都够得着时，`late` 大的让着小的（不写是 0，最先）；`call` 有事要做时返回大按钮上的字，做完了返回空串——**写了 `call`，大按钮才会领人来，也就必须一路办得完**。
+- 会自己动的：`enter(s)` 一到那儿叫一次，`tick(dt, s)` 每帧叫一次（说话、开着面板的时候世界停着，不叫）。
+- 会走的小家伙：`enter` 里 `duck = G.Outing.release({ kind, act, x, y, goes: 'land' | 'water' | 'both' })`；`tick` 里 `G.Outing.step(duck, x, y, 一秒几格, dt)` 往一处走（到了、动不了返回真），或者 `G.Outing.follow(duck, G.player, 隔几步, 一秒几格, dt)` 踩着脚印跟。它就是地图上带小数坐标的一样东西：点得到、动作键够得着、大按钮领得过去；离开那儿就没了，要记的（喂过几回）写进存档。
+- 跟画面说话：`G.bus.emit('town:hello', { x, y, text })` 头上冒一句话；`G.bus.emit('town:sound', { name, x, y })` 响一声。规则文件里只许发事件，不许碰画面。
+
+**大按钮的先后**：天晚了回村 → 有要紧话的人 → 问口味 → 叉鱼学菜 → 逛市集 → 第二道菜 → 盘铺子 → 答应了人的东西 → 自己的 `call` → 坡 → 挖 → 采 → 写了 `area` 的景 → 换东西 → 回村。没写 `area` 的景、夜里的景，留给她自己逛见。
+
+**存档**：`s.towns[代号]` 里 `been` 去过几回、`heard` 问到的口味、`open` 哪天开的、`said` 哪天说的（二选一也在里头）、`seen`、`bag` 小玩意、`best`。自己要记的也写在这儿，读的时候 `|| 0`，老存档就不会坏。今天做过的写 `s.daily.out['<代号>:什么:第几处'] = 1`，隔天自己清掉。
+
+### 5. 故事：`js/story/<代号>lore.js`
+
+新地方是故事带出来的，所以每处一条自己的支线（样子见 `tests/sample/js/story/demolore.js`）：
+
+```js
+G.Side.add({ id: 'reed', rest: 1, free: true, when: (s) => s.day >= 3,       // free 都写上：老存档也从头看，不跟别的线排队
+  steps: [{ id: 'reed1', guest: 'su' }, { id: 'reed2', place: 'demo' }],      // 一步是什么，见 js/story/side.js 里 ARCS 前头那几行
+  gifts: { reed2: (s) => G.Evening.accept(s, { wood: 6 }) } });               // 讲完哪一步给什么：wood、coins、recipe、draw，或者哪样料
+G.Lore.add({
+  guests: { su: { name: '撑船的阿苏', seed: 906, hello: '有没有热汤？' } },     // 来吃饭的人，seed 是长相的号码
+  arcs: { reed: { name: '下游来的船', icon: 'boat', after: '水路走熟了。' } },  // 这条线叫什么，讲完以后怎么说
+  hints: { reed1: '…', reed2: '…' },                                          // 每一步在等什么，任务面板里看得见
+  scenes: { reed1: () => on('画的名字', [谁, 话], …) },                        // 话怎么写，见 js/story/lore.js 里 SCENES 前头那几行
+  uses: { reed2: ['home'] },                                                  // 这一段要知道哪几样光景（他回来了没有……），写了才在 scenes 的 f 里
+});
+```
+
+一段 5–24 句，一句 ≤ 38 字，选项 ≤ 8 字；每一步都要有一句 `hints`（任务面板里说在等什么）。画写在画的文件里：`G.Scenery.add({ 名字(g, W, H, v) {} })`。画布多大不一定（iPad 236 × 142，手机竖着 98 × 211、横着 282 × 130，都要好看），人站的地面取 `G.Scenery.kit.lay(W, H).gy`，再往下是对话框。`show('point')` 是说到那句时画里跟着变的，画里用 `since(v, 'point')` 问过了几秒；名字起得跟哪个声音一样，就响那一声。
+
+### 6. 画
+
+光从左上来，深色描边，颜色取自 `G.PAL`。画笔是 `Px.brush(宽, 高)`：`.p(x, y, 色)` 点、`.r(x, y, 宽, 高, 色)` 块、`.ell(圆心 x, y, 半径 x, y, 色)`、`.line(…)`、`.put(画布, x, y)`，都能接着写；画好了 `Px.out(b)` 描一圈边（四面各多一像素）。画过的用 `const memo = Px.memo()` 记着：`memo('键', () => 画布)`，别每帧重画。房子的零件在 `G.Objects.kit`（`windowAt doorAt roofAt bricks`），棚子、罐子、灯、天、云在 `G.TownArt.kit`，远山、河在 `G.RideArt.kit`。
+
+**图标那一份**（`<代号>icons.js`，跟头一批下）：
+
+- `G.TownArt.add(代号, { folk: { 人: 长相 }, props, stranger })`。长相：`skin 0–3, hair 0–4, style: short/long/bun, shirtColor, pantsColor（或 pants）, cut: robe/dress, hat: straw/turban/veil/fur/cap/band/scholar/chef, hatColor, beard, apron, apronColor`。`props` 是正对着人时手上拿的，画在 16 × 24 上；`stranger(k, n)` 是那边来的客人的打扮，`k n` 都是 0–4。
+- `G.Icons.define(名字, (b) => …)`，14 × 14，自己描边；盘子、碗、热气在 `G.Icons.kit`。每样新料、新菜、小玩意都要有；鱼用 `G.Icons.fish(代号, { W, back, side, tail, … })`，水里游的也有了。
+- `G.DecorArt.add({ 家具: [宽, 高, (b, 帧) => …, 哪一帧（可以不写）] })`，图标自己会有。
+- 会到自家店里来的人：`G.join(G.Sprites.CAST, { 905: 长相 })`，号码跟故事里写的 `seed` 一样。别重：905 是样例的，云顶镇用 906–909，枫桥 910–919，竹溪 920–929，京城 930–939。
+
+**到了那儿才看得见的**（`<代号>.js`，`G.TownArt.add(代号, { … })`，可以分几份写，后写的接着往里添）：
+
+| 字段 | 尺寸、锚点 |
+|---|---|
+| `ground` | 地面的颜色：`grass` 四样、`tuft`、`flowers` 四样、`more` 点得多密、`dirt` 四样、`pebble`、`shallow` 三样、`deep` 三样。还可以写 `wave` 风吹出来的波纹（沙地）、`bank` 三样水边的青草，`parts: [{ at: [x, y, 几格宽, 几格高], … }]` 哪一片换一套颜色（葡萄沟是绿的） |
+| `horizon(b, W)` | 最上头四行（64 像素）的天和远山，`W` 是几像素宽（地图多宽就多宽，驿站的小画里是 544），写死的宽度会断。底边盖过第五行一点，才接得上地面 |
+| `rim(b, W, H, map)` | 左右、底下那一圈。`G.TownArt.sides(map, (x, y, i) => …)` 挨个问两边的格子 |
+| `land(b, W, H, map)` | 地上大块的景，把 `#` 的格子画出来。一块一块叫，`b` 只是一小块窗（`b.x b.y b.w b.h`），画在外头的自己会剪掉。沙丘用 `G.OutingArt.relief`，崖用 `G.OutingArt.bluff` |
+| `sprites { kind: (o, t, env) => 画布 }` | 底边对齐它占的地、左右居中，高出来的往上长。会走的看 `o.side`（朝哪边）、`o.gone`（走了几格，拿来迈步） |
+| `foot { kind: 半宽 }` | 脚下的影子，不写就没有 |
+| `post { lamp, foot, cap(b) }`、`cart(b)` | 灯柱换个灯色、脚色、柱头，画在 16 × 36 上；回去坐的车船，画在 44 × 38 上 |
+| `shop { house, front, door, window, note, clerk }` | 分店：`house()` 是哪座房子；`front: [棚左, 棚顶, 棚宽, 棚高, 铺面左, 铺面宽]`；没盘下来时 `door: [门左, 门高]`、`window: [窗左, 窗顶]` 钉上板，`note` 招租的纸贴在左起几像素；`clerk` 伙计的长相 |
+| `ride { sky(b, hz), far(b, hz), near(b, hz, gy), weather(g, W, H, t, k), dust }` | 路上那几秒，布景 240 像素一条，左右两边要接得上；`far` 的山脚要画到 `near` 盖得住的地方。坐船的 `near` 里用 `river(b, gy - 2, [亮, 本, 暗])`，不用写 `dust`；坐车的写三个数 `dust: '236,206,150'`。`weather` 没有就不写 |
+| `card { from, sky, under, ground, put(at) }` | 驿站那张小画，176 × 88：`horizon` 从左起 `from` 像素截一段当背景，`sky` 是顶上那条天的颜色，`under` 垫在远景底下，`ground` 眼前的地；`at(画, 中间在哪, 脚在哪)`，脚写 82–86 |
+| `out { gems, lane, dust, board, mound, … }` | 外头玩法换个样子，不写用公用的，见 `js/art/outing.js` |
+| `cards { 景: (b, s) => 画布 }` | 不从地图上裁、自己画的明信片，116 × 76 |
+| `smoke` `over` `night` `air` `white` | 炊烟；一直飘着的；夜里天上的；从天上落什么；是不是雪地。都可以不写 |
+| `sounds` `song` | 自己的声：`{ quack: (_, k) => k.tone('square', 520, 380, 0.09, 0.06) }`；到了那儿响哪一声。公用的名字见 `js/ui/audio.js` 的 `SFX` |
+| `gallery: () => [[名字, 画布]]` | 图鉴里摆哪些，画了什么就写什么 |
+
+**画晚到的三条规矩**（`tests/late.test.js` 守着）：
+
+1. 别的文件**装载的时候**不许碰外镇的画，用到时才问 `G.TownArt.of(id)`、`ready(id)`。
+2. 外镇的画装载时只许用底子（`Px`、`TownArt`、`OutingArt`、`RideArt.kit`、`Scenery.kit`、`Icons`、`UI`、`Panels`），不许找别处镇子的画。
+3. 在自家村子里也看得见的，放 `<代号>icons.js`，压好不过 6KB。
+
+### 7. 自己的面板：`js/ui/<代号>.js`
+
+规则里 `G.bus.emit('ui:open', { panel: '<代号>…', … })`，界面里 `G.Panels.define('<代号>…', { title, sub, cls, render: (arg) => html, on: (a, data, arg) => {}, onOpen, onClose, tick })`；按钮写 `data-a="名字"`，点了进 `on`。照着 `js/ui/sand.js` 写。三种屏幕都要一屏放得下，手指点的 ≥ 44 像素高。
+
+### 8. 测试
+
+白给的，登记了就自动查，**不用改**：
+
+- `tests/everytown.test.js`：话齐不齐、字数、料菜对不对得上；地图四边；样样东西走得到、不叠、不在水里；过节不挡路；鱼叉得到；坡滑得通；小家伙不进墙；大按钮一路领着，十二趟下来话说完、片全开、景看全。
+- `tests/late.test.js`：画抽掉照样开得了局；补上去样样画得出来；图标那份不过 6KB。
+- `tests/side.test.js`：支线的话写得合不合规矩。`tests/page.test.js`：网页的清单、规则文件不碰浏览器。
+
+自己要写的：
+
+- `tests/<代号>.test.js`：自己的玩法。**有自己面板的（`acts` 里写了 `call`），一定要在里头用 `roam` 走一遍**，告诉机器人你的面板怎么办，不写会被拦下：
+
+```js
+const { G, grown, roam } = require('./helpers');
+const { stuck } = roam('sand', grown(), 12, { grotto: (s, wall) => { /* 这个面板里该做的事 */ } });
+assert.equal(stuck, '');
+```
+
+- `tests/touch-<代号>.cjs`：有自己面板的，写一两段触屏检查，写法照 `tests/touch-out.cjs`，自动载入。三种屏幕都要过：
+
+```sh
+TOUCH_SIZE=1180x710 TOUCH_WAIT=9000 node tests/touch.cjs "段名的一部分"      # 再换 844x390，不写是手机竖着
+```
+
+### 9. 拍图
+
+**一定要真的看图，难看就改到好看。** 写完一样看一样，别攒着：
+
+```sh
+node tests/look.cjs <代号> 图.png                       # 整张镇子
+node tests/look.cjs <代号> 图.png open= clock=20.5       # 一片没开、夜里
+node tests/look.cjs <代号> 图.png crop=512,96,400,300 zoom=3
+node tests/look.cjs <代号> 图.png at=30,12               # 游戏里的样子，再加 size=390x844、844x390
+node tests/look.cjs <代号> 图.png show=station           # ride back book cards gallery 也都看一遍
+```
+
+白天、夜里、一片没开、全开了、过节（`day=24` 是中秋）都要看；大按钮走一遍，看每一步写的字说不说得清。公用的样子（栅栏、告示牌、树……）在 `gallery.html` 里都看得到，能用就不用再画。
+
+### 10. 常见的坑
+
+都是做月牙镇的时候踩过的。
+
+**话和故事**
+- `talks` 的 `when(s, m)` 只许看 `s` 和 `m`，不许看 `G.Town.at`：人在村里，驿站也会来问有没有新鲜事。
+- `then`、`give` 在话放出来**以前**就做了，`lines` 写成函数的，看见的是做过以后的样子。
+- 二选一的名字别跟哪条话的 `id` 重，都记在 `said` 里。
+- 他在外头说一套、回来以后说另一套的，两种都要读一遍。
+
+**地图**
+- 拦路的只拦路不够：没开的那一片，用 `#` 或者水围严实，不然绕得过去。
+- 只有坐船才到得了的岛上，别放要大按钮领的（坡、挖的、写了 `area` 的景）；水面上采的不算。
+- 渡口、水边的东西，附近有鱼时动作键先写「叉鱼」，点那样东西本身照样打得开。
+- 树、货垛、塔别挡在人和常走的路前头：样子画得高，挡住的是上头几格。
+
+**画**
+- 一样一样看着都好，摆到一起才看得出毛病（塔压住坡尾巴、火堆像点在屋顶上），所以要拼整张看。
+- `kind` 起了公用的名字（`fence`），在自己镇上用自己的，别处不受影响；可是人、图标、画、故事的名字是全局的，撞了当场报错。
+- 每帧画的东西里别现画新画布，用 `memo`；会变的只分几档（几帧、几个样子）。
+- `land`、`relief` 是一块一块画的，别在里头用 `Math.random`，用 `G.hash2(x, y)`，不然块和块对不上。
+- 夜里的灯写在 `lights` 里，别画死在画上；灯照不到的地方是黑的，夜里要看的东西旁边放一盏。
+
+**跑起来**
+- 21 点半以后没车，22 点催着回：拍夜景先进镇再拨钟（`look.cjs` 已经这么做了）。
+- 机器人和脚本里，楼没升、路没通时 `G.Town.go` 会不成，用 `grown()`；要故事放行的，`s.towns[代号].been = 1`。
+- 节日要故事开始了才有，测试里用 `grown()`，别用 `fresh()`。
+
+### 11. 最短的一处
+
+能跑起来最少要这些（话和人省着写，全的见 `tests/sample/`）：
+
+```js
+// js/places/pond.js
+(function (G) {
+  'use strict';
+  const at = G.TownMap.at, NAMES = [['a', '甲', 'salt'], ['b', '乙', 'sweet'], ['c', '丙', 'sour'], ['d', '丁', 'hot'], ['e', '戊', 'aroma']];
+  G.Town.add('pond', {
+    name: '小池', land: '近处', desc: '一口池子，五户人家', road: 0, hours: 0.5, open: (s) => s.day >= 5,
+    water: '池里', fish: 'pondfish', dish: 'pond_soup', give: 2, goods: { sugar: 5, bean: 4 }, taste: { salt: 0, sweet: 2, sour: 0, hot: 1, aroma: 1 },
+    master: { id: 'pondma', name: '池婆', ask: '叉两条来。', done: '好了。', known: '会了。' }, second: { dish: 'pond_fry', ask: '再教一道。', done: '成。' },
+    food: { fish: { pondfish: { …写法同 js/base/food.js 的 G.FISH… } }, recipes: { pond_soup: { … }, pond_fry: { … } } },
+    folk: NAMES.map(([id, name, axis]) => ({ id: 'pond' + id, name, axis, say: '一点点。', more: ['嗯。', '好。'] })),
+    hello: ['来啦。'], fest: { …八个节… }, notes: ['睡得好。'], way: { go: ['去。'], back: ['回。'] }, games: {},
+    map: { rows: ['^^^^', …], tree: 'willow', start: { x: 4, y: 12 }, things: [ …cart、market、master、branch 和五位镇民… ],
+      visits: [], posts: [[6, 8]], lights: [[9, 6, 44, -6]], wander: [[6, 7]], fest: { x: 6, y: 14, w: 3, h: 1 }, strung: { foot: 7, at: [[112, 66], [160, 60]] } },
+    out: { sights: [{ id: 'water', name: '一池水', at: [17, 13], say: '亮得晃眼。' }] },
+  });
+})(globalThis.G = globalThis.G || {});
+```
+
+再加 `js/art/pondicons.js`（五个人、池婆、`stranger`、一条鱼、两道菜的图标）和 `js/art/pond.js`（`ground horizon rim sprites post cart shop ride card gallery`），插进三份 html，跑 `node --test tests/everytown.test.js tests/late.test.js`，哪样没写它会说。
+
+### 12. 把老镇扩大（云顶镇）
+
+- 原来那一块留在左上角，坐标一个不改，往右、往下添：支线里的客人（`visits`）、炊烟、灯、过节的彩串，写的都是坐标。
+- `horizon`、`rim` 是照地图的大小画的，地图变大自己跟着长。左右两列和底下那一行再看一眼：宽度变了，哪儿是松树、哪儿是雪堆也会跟着变（试着扩过一回，右边整列都成了雪堆）。
+- 原来的右边、底边要变成走得通的地，那儿的松树就没了：新的一片要有东西接上，别露出一刀切的边。
+- 老地方不许变样：动手前先拍 `node tests/look.cjs snow 旧.png crop=16,0,512,336`，改完照样再拍一张比，除了走动的人和雪花都该一样。
+- 老玩家早就去过：`talks` 的 `when` 别写成「头一回来」，`been` 已经是几十了。
+- `out` 整段添上就行，没写的自己会补；原来的话、菜、价钱都不动。

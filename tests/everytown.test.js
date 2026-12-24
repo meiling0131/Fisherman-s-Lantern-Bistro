@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { existsSync, readFileSync } = require('node:fs');
 const { G, fresh, grown, roam } = require('./helpers');
 require('./sample/js/places/demo.js');
+require('./sample/js/story/demolore.js');
 
 const O = G.Outing, M = G.Map, DAILY = ['veg', 'rice', 'spice', 'wood', 'stone'];
 const flat = (s, lines) => (typeof lines === 'function' ? lines(s) : lines).flatMap((l) => (typeof l === 'function' ? flat(s, l) : l.lines ? flat(s, l.lines) : [l]));
@@ -12,9 +13,13 @@ const flat = (s, lines) => (typeof lines === 'function' ? lines(s) : lines).flat
 const build = (id, wide) => { const s = fresh(); s.day = 9; if (wide) for (const a of Object.keys(G.TOWNS[id].out.areas)) s.towns[id].open[a] = 9; return G.TownMap.build(id, s); };
 const reach = (map, x, y) => !!G.Path.find(map, map.spots.start.x, map.spots.start.y, x, y);
 const dry = (map, [x, y]) => reach(map, x, y) && !M.isWater(map, x, y);
+/** 坐着船到得了的水面。 */
+const afloat = (map, { boat, at }, [x, y]) => { if (!boat || !M.isWater(map, x, y)) return false; G.map = map; O.ride = { boat }; const sea = O.ground(); O.ride = null; return !!G.Path.find(sea, ...at, x, y); };
+const many = (n) => (typeof n === 'function' ? Math.max(...['晴', '小雨'].map((weather) => { const s = fresh(); s.day = 9; s.daily.weather = weather; return n(s); })) : n);
 
 for (const id of G.Town.IDS) {
   const t = G.TOWNS[id], { out } = t, { areas } = out, folk = t.folk.concat(t.master);
+  const floats = (map, o) => o.act === 'wild' && !!out.mount && afloat(map, out.mount, [o.x, o.y]);      // 长在水面上的，坐船去摘
   const known = (it) => ['wood', 'stone', 'coins'].includes(it) || out.curios[it] || G.ITEMS[it] || G.RECIPES[it] || G.FURNITURE[it];
 
   test(`${t.name}：话说得全，五位镇民把五种味道说全，鱼、料、菜对得上`, () => {
@@ -28,7 +33,10 @@ for (const id of G.Town.IDS) {
     assert.deepEqual([G.FISH[t.fish].town, G.ITEMS[t.fish].kind, G.RECIPES[t.dish].town, G.RECIPES[t.second.dish].town], [id, 'fish', id, id]);
     assert.ok(G.RECIPES[t.dish].needs[t.fish], '当地菜用当地鱼');
     assert.ok(Object.keys(t.goods).length >= 2);
-    for (const it of Object.keys(t.goods)) assert.ok(G.ITEMS[it].kind === 'side' && !DAILY.includes(it) && G.SHOP[it] > t.goods[it], `${it}：市集上比货郎便宜`);
+    for (const it of Object.keys(t.goods)) {
+      assert.ok(G.ITEMS[it].kind === 'side' && !DAILY.includes(it), `${it}：米、菜这些货郎天天有的，不用上那儿买`);
+      assert.ok(G.SHOP[it] > t.goods[it], `${it}：市集上比货郎便宜`);
+    }
   });
 
   test(`${t.name}：每道当地菜的料都弄得到，写得出味道`, () => {
@@ -56,7 +64,7 @@ for (const id of G.Town.IDS) {
     const map = build(id, wide), taken = new Map(), { start } = map.spots;
     assert.ok(M.walkable(map, start.x, start.y));
     for (const o of map.objects) {
-      if (o.act) { const at = M.standTile(map, o, start.x * 16 + 8, start.y * 16 + 8); assert.ok(at && reach(map, at.x, at.y), `${o.act} ${o.id || ''} (${o.x},${o.y})`); }
+      if (o.act) { const at = M.standTile(map, o, start.x * 16 + 8, start.y * 16 + 8); assert.ok((at && reach(map, at.x, at.y)) || floats(map, o), `${o.act} ${o.id || ''} (${o.x},${o.y})`); }
       for (const q of o.stands || []) assert.ok(q.x >= o.x - 2 && q.x <= o.x + o.w + 1 && q.y >= o.y - 2 && q.y <= o.y + o.h + 1, `${o.act} (${o.x},${o.y}) 隔着 (${q.x},${q.y}) 够不着`);
       if (o.flat) continue;
       for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) {
@@ -76,7 +84,7 @@ for (const id of G.Town.IDS) {
     const s = grown(), on = (day) => { s.day = day; return G.TownMap.build(id, s); }, plain = on(26), dressed = on(24), f = dressed.decor.fest, { start } = dressed.spots;
     for (let x = f.x; x < f.x + f.w; x++) for (let y = f.y; y < f.y + f.h; y++) assert.ok(M.walkable(plain, x, y) && !M.walkable(dressed, x, y), `(${x},${y})`);
     assert.ok(dressed.lights.length > plain.lights.length);
-    for (const o of dressed.objects) if (o.act) { const at = M.standTile(dressed, o, start.x * 16 + 8, start.y * 16 + 8); assert.ok(at && reach(dressed, at.x, at.y), `${o.act} ${o.id || ''}`); }
+    for (const o of dressed.objects) if (o.act) { const at = M.standTile(dressed, o, start.x * 16 + 8, start.y * 16 + 8); assert.ok((at && reach(dressed, at.x, at.y)) || floats(dressed, o), `${o.act} ${o.id || ''}`); }
     for (const p of dressed.spots.wander) assert.ok(reach(dressed, p.x, p.y), `闲逛的点 (${p.x},${p.y})`);
   });
 
@@ -102,8 +110,8 @@ for (const id of G.Town.IDS) {
     }
     for (const q of [...(out.dig ? [out.dig] : []), ...out.wild]) {
       const spots = Object.values(q.at).flat();
-      assert.ok(spots.length >= q.n);
-      for (const p of spots) assert.ok(dry(map, p), `${q.name || q.item} (${p})`);
+      assert.ok(spots.length >= many(q.n));
+      for (const p of spots) assert.ok(reach(map, ...p) || (q.item && out.mount && afloat(map, out.mount, p)), `${q.name || q.item} (${p})`);
     }
     for (const q of out.sights) {
       const r = q.r || 40, near = [];
@@ -152,6 +160,23 @@ for (const id of G.Town.IDS) {
     assert.ok(t.mateSays(s).length >= 2);
   });
 
+  test(`${t.name}：到了那儿待上一分钟，自家的玩法转得动；会走的小家伙不进墙、不出图，站着的地方跟它走哪儿对得上`, () => {
+    const s = grown(9, 5);
+    if (!G.Town.known(s, id)) s.towns[id].been = 1;
+    for (const a of Object.keys(areas)) s.towns[id].open[a] = 1;
+    assert.ok(G.Town.go(id), G.Town.why(s, id));
+    const loose = G.map.objects.filter((o) => o.goes);
+    for (let i = 0; i < 1800; i++) {
+      if (i % 300 === 0) G.Sim.steer(...[[1, 0], [0, 1], [-1, 0], [0, -1]][(i / 300) % 4]);
+      G.Sim.update(1 / 30);
+      for (const o of loose) {
+        const x = Math.floor(o.x + 0.5), y = Math.floor(o.y + 0.5), wet = M.isWater(G.map, x, y);
+        assert.ok(M.inBounds(G.map, x, y) && (wet ? o.goes !== 'land' : M.walkable(G.map, x, y) && o.goes !== 'water'), `${o.kind} 走到 (${o.x.toFixed(2)},${o.y.toFixed(2)}) 去了`);
+      }
+    }
+    G.Town.back();
+  });
+
   const mine = Object.values(out.acts).some((q) => q.call);
   test(`${t.name}：大按钮一路领着走得通`, () => {
     if (mine) {      // 有自己的面板，得自己告诉机器人怎么办
@@ -164,6 +189,33 @@ for (const id of G.Town.IDS) {
     assert.ok(G.Cooking.learnt(s, t.dish));
   });
 }
+
+test('各处自己的线接在后头：轮得到、讲得完、给得了东西；头一步讲完，那儿才去得成', () => {
+  const s = fresh(), D = G.Side;
+  Object.assign(s.buildings, { restaurant: 3, stove: 3 });
+  Object.assign(s, { day: 2, clock: 12 }); s.tale.from = 1; s.side.free = 1;
+  G.Tale.show = null;
+  G.Sim.init(s);
+  for (const a of D.ARCS) if (a.id !== 'reed') for (const q of a.steps) s.side.seen[q.id] = 1;      // 别的线都讲过了
+  const list = () => D.list(s).find((q) => q.id === 'reed');
+  assert.equal(list(), undefined, '还没到日子');
+  s.day = 3; D.check(s);
+  assert.ok(list().hint.includes('河上'));
+  assert.equal(G.Town.known(s, 'demo'), false);
+  assert.deepEqual([D.visitor(s).id, D.visitor(s).seed], ['reed1', 905]);
+  D.met(s, 'reed1'); D.play(D.due(s));
+  assert.ok(D.past(s, 'reed1') && G.Town.known(s, 'demo'));
+  const { wood } = s, log = [];
+  G.bus.on('side:step', (e) => log.push(e));
+  assert.ok(G.Town.go('demo'), G.Town.why(s, 'demo'));
+  assert.equal(D.due(s), 'reed2');
+  D.play('reed2');
+  assert.deepEqual([s.wood - wood, log[0].done, list().done, list().hint], [6, true, true, '芦花荡的水路，走熟了。']);
+  for (const id of ['reed1', 'reed2']) for (const l of G.Lore.scene(id, s)) assert.ok(l.pic === 'reedboat' && [].concat(l.text).every((q) => q.length <= 38));
+  G.Town.back();
+  assert.throws(() => D.add({ id: 'again', steps: [{ id: 'tags1' }] }), /撞上/);
+  assert.throws(() => G.Lore.add({ scenes: { tags1: () => [] } }), /撞上/);
+});
 
 test('各处的代号不撞：人、坡、小玩意、小游戏，一个名字只归一处；爱吃的也各不相同', () => {
   const seen = {};

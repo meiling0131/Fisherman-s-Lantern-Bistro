@@ -25,8 +25,8 @@
   I.get = (name) => cache[name] || (cache[name] = defs[name] ? defs[name]() : Px.make(N, N));
   I.url = (name) => urls[name] || (urls[name] = I.get(name).toDataURL());
   I.names = () => Object.keys(defs);
-  /** 别的文件添图标：fn(b) 在 14 × 14 的画布上画，外头自动描一圈边。名字别和已有的重。 */
-  I.define = (name, fn) => { defs[name] = () => draw(fn); };
+  /** 别的文件添图标：fn(b) 在 14 × 14 的画布上画，外头自动描一圈边。名字和已有的重了当场报错。 */
+  I.define = (name, fn) => { G.join(defs, { [name]: () => draw(fn) }); };
   /** 同上，照字符画（14 × 14 以内）添。 */
   I.defineMap = (name, rows, pal) => { defs[name] = () => fromMap(rows, pal); };
   I.has = (name) => !!defs[name];
@@ -35,7 +35,7 @@
 
   // ---------- 鱼虾蟹贝 ----------
   /** 添一条鱼：水里游的、图标都照 art 来，写法见 art/sprites.js 的 FISH_ART。 */
-  I.fish = (sp, art) => { S.FISH_ART[sp] = art; defs[sp] = () => fit(S.fishBig(sp, Math.min(1.7, 12.5 / G.FISH[sp].len))); };
+  I.fish = (sp, art) => { S.FISH_ART[sp] = art; G.join(defs, { [sp]: () => fit(S.fishBig(sp, Math.min(1.7, 12.5 / G.FISH[sp].len))) }); };
   for (const sp of Object.keys(S.FISH_ART)) I.fish(sp, S.FISH_ART[sp]);
   defs.crab = () => fromMap([
     '.rr........rr.',

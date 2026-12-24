@@ -5,13 +5,14 @@
 //   talks   [{ id, who 跟谁说（也可以写 acts 里的一样：不是人，到了跟前它自己拿 O.wants、O.tell 开讲）, when(s, me), ask { 东西: 几件 }, lines 一句一句 [谁, 话]，也认得 story/daylore.js 里的二选一，选了哪句记在 said 里, give { 东西: 几件 }, open 开哪一片, news 开了以后怎么说（不写就是「某某去得了了」）, then(s, me) }]。一条只说一回，排在前头的先说
 //   slopes  [{ id, name, area, path 从坡顶到坡底的拐点（像素），头尾要站得住人, w 路的半宽, gem 亮片叫什么, mix 路上依次摆什么（见 BITS）, prize { 东西: 几件 } 一份给多少 }]
 //             feel 手感，只写跟 FEEL 不一样的那几项；shout(r) 滑着的时候喊一声什么，没有是空串；after(s, r) 滑到底说句什么
-//   dig     { name, n 一天几处, at { 片: [[x, y], …] }（不分片的写空串）, loot [{ it, n, w 多常见, pity 连着几回没有就一定有, when(s, me) }], verb 动作键上怎么说（不写是「挖」）, icon 拿什么挖（不写是铲子）}
+//   dig     { name, n 一天几处（也可以写 (s) => 几处，比如下过雨多几处）, at { 片: [[x, y], …] }（不分片的写空串）, loot [{ it, n, w 多常见, pity 连着几回没有就一定有, when(s, me) }], verb 动作键上怎么说（不写是「挖」）, icon 拿什么挖（不写是铲子）}
 //   wild    [{ item, each 一处几份, n 一天几处, at { 片: [[x, y], …] } }]
 //   swap    { name 摊子叫什么, area 在哪一片（开的那天就来头一回）, every 隔几天来一回, say 摆摊时的一句话, away 没来时的一句话, offers [{ want { 东西: 几件 }, give { 东西: 几件 } }] }。地图上要有一样 act: 'swap' 的东西
-//   mount   { kind 画成什么, icon 动作键上的图标, cry 骑上去叫一声用哪个音（不写是骆驼）, name, at [x, y] 早上在哪儿, area, speed 快几成, boat 是船：只在水上走 }
+//   mount   { kind 画成什么, icon 动作键上的图标, cry 骑上去响哪一声（公用的，或者那处的画里自己写的；不写是骆驼）, name, at [x, y] 早上在哪儿, area, speed 快几成, boat 是船：只在水上走 }
 //   sights  [{ id, name, at [x, y], area, r 离多近算看见（像素）, night 夜里才有, when(s, me), say, high 明信片上人站在多高的地方：0 顶上、1 底下，不写是 0.62 }]；gift 看全了送哪件家具
 //   acts    { 名字: { handy(s, o) -> { label, late }, use(s, o), call(s, o) 有事要做时大按钮上写什么，没有是空串, lead(s, o) 要领去的不是它跟前，写去哪儿 { x, y, label, obj }，没有是 null, mark(s, o) 头顶冒什么图标，没有是空串，不写就是有事要做时冒一句话 } }。镇上自己的：地图上 act 写这个名字的东西怎么说、怎么用
-//   dress(map, s) 地图每重摆一遍，把自己会动的东西摆回去；tick(dt, s) 它们每一帧怎么动；eye(s) 站在这儿眼睛往哪儿偏 { x, y } 几个像素，不偏是 null
+//   enter(s)、tick(dt, s)  镇上自己的玩法：一到那儿叫一次；人在那儿每帧叫一次（说话、开着面板的时候世界停着，不叫）。会走的小家伙用 O.release、O.step、O.follow
+//   eye(s)  站在这儿眼睛往哪儿偏 { x, y } 几个像素，不偏是 null
 // 「东西」可以是料、鱼、菜、小玩意、家具，也可以是 wood、stone、coins；给的里头写菜谱的代号，就是教会她做那道菜。
 // 存档：towns[镇] 里 open { 片: 哪天开的 } said { 话: 哪天说的 } seen { 景: 哪天看的 } bag { 小玩意: 几件 } miss { 稀罕的: 连着几回没挖到 } best { 坡: { n, t } }
 //   今天做过的在 daily.out，键是「镇:哪一样:第几处」：slope 记得过几份，别的记 1
@@ -22,7 +23,7 @@
   /** run 正滑着的那一趟；work 正挖着的那一处；ride 骑着的脚力。都是运行时的，不进存档。 */
   const O = (G.Outing = { run: null, work: null, ride: null });
 
-  const NONE = { areas: {}, curios: {}, talks: [], slopes: [], dig: null, wild: [], swap: null, mount: null, sights: [], gift: '', acts: {}, dress: null, tick: null, eye: null };
+  const NONE = { areas: {}, curios: {}, talks: [], slopes: [], dig: null, wild: [], swap: null, mount: null, sights: [], gift: '', acts: {}, enter: null, tick: null, eye: null };
   const SLOPES = {};                   // 各处的坡，按 id 收着
   /** 登记一处的时候，补上没写的。 */
   O.fit = (out) => { const d = Object.assign({}, NONE, out); for (const q of d.slopes) { q.feel = Object.assign({}, FEEL, q.feel); SLOPES[q.id] = q; } return d; };
@@ -34,11 +35,11 @@
   const today = (kind, id) => `${here()}:${kind}:${id}`;
   const center = (t) => t * TILE + 8;
   const quiet = () => { const p = G.player; G.Actor.stop(p); p.intent = p.queued = p.act = null; };
-  const drop = (o) => { G.map.objects = G.map.objects.filter((q) => q !== o); };
+  const drop = (o) => { G.map.objects = G.map.objects.filter((q) => q !== o); loose = loose.filter((q) => q !== o); };
 
-  let steed = null;                    // 停在地上的脚力，是地图上的一样东西
+  let steed = null, loose = [];        // 停在地上的脚力、放出来的小家伙，都是地图上的一样东西
   /** 换了一局、离开一处：手上的都放下。 */
-  O.reset = () => { if (G.player) G.player.z = 0; O.run = O.work = O.ride = steed = null; };
+  O.reset = () => { if (G.player) G.player.z = 0; O.run = O.work = O.ride = steed = null; loose = []; };
 
   // ---------- 东西 ----------
 
@@ -74,12 +75,12 @@
   /** 地图上这一样眼下有没有。 */
   O.shown = (s, id, t) => { const m = s ? s.towns[id] : { open: {} }; return (!t.open || !!m.open[t.open]) && !m.open[t.shut] && (!t.when || (!!s && !!t.when(s, m))); };
   /** 地图重摆一遍（还是那一张）：开了新的一片、添了撤了东西的时候。 */
-  O.relay = (s) => { Object.assign(G.map, G.TownMap.build(G.Town.at, s)); if (steed) G.map.objects.push(steed); };
+  O.relay = (s) => { Object.assign(G.map, G.TownMap.build(G.Town.at, s)); G.map.objects.push(...loose); if (steed) G.map.objects.push(steed); };
   O.open = (s, area) => {
     if (O.isOpen(s, area)) return;
     me(s).open[area] = s.day;
     O.relay(s);
-    if (def().mount && def().mount.area === area) O.arrive(s);
+    if (def().mount && def().mount.area === area) stable(s);
     G.bus.emit('out:open', { id: G.Town.at, area, name: def().areas[area] });
   };
 
@@ -98,18 +99,17 @@
   // ---------- 每天长出来的 ----------
 
   const APART = 5;                     // 两处至少隔几格；排不下才挨近些
-  /** 从开了的片里按日子挑 n 处：[{ i 第几个候选, x, y }]。 */
+  /** 从开了的片里按日子挑 n 处：[{ i 第几个候选, x, y }]。n 也可以是 (s) => 几处。 */
   const sown = (O.sown = (s, id, at, n, salt) => {
     const all = Object.keys(at).flatMap((area) => at[area].map(([x, y]) => ({ x, y, area })));
-    return G.Forage.spread(all.map((p, i) => ({ i, x: p.x, y: p.y, on: !p.area || s.towns[id].open[p.area], k: G.hash2(p.x * 31 + s.day * 7 + salt, p.y * 17 + s.day * 101) })).filter((p) => p.on), n, APART);
+    return G.Forage.spread(all.map((p, i) => ({ i, x: p.x, y: p.y, on: !p.area || s.towns[id].open[p.area], k: G.hash2(p.x * 31 + s.day * 7 + salt, p.y * 17 + s.day * 101) })).filter((p) => p.on), typeof n === 'function' ? n(s) : n, APART);
   });
   /** 地图铺好以后，把今天还没动过的宝、野生的摆上去。贴着地，不挡路。 */
   O.dress = (map, id, s) => {
-    const { dig, wild, dress } = G.TOWNS[id].out, left = (kind, i) => !(`${id}:${kind}:${i}` in s.daily.out);
+    const { dig, wild } = G.TOWNS[id].out, left = (kind, i) => !(`${id}:${kind}:${i}` in s.daily.out);
     const lay = (o) => map.objects.push(Object.assign({ w: 1, h: 1, tall: 6, flat: true, stands: G.TownMap.at([o.x, o.y], [o.x - 1, o.y], [o.x + 1, o.y], [o.x, o.y + 1]) }, o));
     if (dig) for (const p of sown(s, id, dig.at, dig.n, 0)) if (left('dig', p.i)) lay({ kind: 'dig', act: 'dig', icon: dig.icon || 'shovel', i: p.i, x: p.x, y: p.y });
     wild.forEach((q, k) => { for (const p of sown(s, id, q.at, q.n, k + 1)) if (left('wild', q.item + p.i)) lay({ kind: 'wild', act: 'wild', icon: q.item, item: q.item, each: q.each, i: q.item + p.i, x: p.x, y: p.y }); });
-    if (dress) dress(map, s);
   };
   /** 这一样今天做过没有；做过几处。 */
   O.did = (s, kind, id) => today(kind, id) in s.daily.out;
@@ -250,6 +250,27 @@
     });
     const at = banks.sort((a, b) => far(a) - far(b)).find((b) => G.Path.find(map, b.land.x, b.land.y, to.x, to.y) && G.Path.find(sea, me.x, me.y, b.x, b.y));
     return !!at && G.Sim.walk(center(at.x), center(at.y), () => { if (alight()) then(); }) === 'move';
+  };
+
+  // ---------- 会走的小家伙 ----------
+  // 鸭子、小鹿、熊猫：也是地图上的一样东西，kind、act、tall 照写，样子照登记，点得到、动作键够得着、大按钮领得过去；只是 x、y（格）带着小数，不挡路
+
+  /** 放一只出来，写在 enter 里；离开那儿就没了。goes 走哪儿：land 陆上（不写就是）、water 水里、both 都行。画的时候用得上：side 脸朝哪边（-1 左、1 右），gone 一共走了几格。 */
+  O.release = (o) => { const q = Object.assign({ w: 1, h: 1, tall: 8, goes: 'land', side: 1, gone: 0, prints: [] }, o); loose.push(q); G.map.objects.push(q); return q; };
+  function shift(o, x, y) { if (Math.abs(x - o.x) > 1e-3) o.side = x < o.x ? -1 : 1; o.gone += Math.hypot(x - o.x, y - o.y); o.x = x; o.y = y; }
+  /** 往 (x, y) 挪一步，speed 一秒几格；正面走不了就蹭着边走。到了、动不了返回 true。 */
+  O.step = (o, x, y, speed, dt) => {
+    const fits = ([a, b]) => { const tx = Math.floor(a + 0.5), ty = Math.floor(b + 0.5); return G.Map.isWater(G.map, tx, ty) ? o.goes !== 'land' : o.goes !== 'water' && G.Map.walkable(G.map, tx, ty); };
+    const dx = x - o.x, dy = y - o.y, k = Math.min(1, speed * dt / (Math.hypot(dx, dy) || 1)), nx = o.x + dx * k, ny = o.y + dy * k;
+    const to = [[nx, ny], [nx, o.y], [o.x, ny]].find((q) => Math.hypot(q[0] - o.x, q[1] - o.y) > 1e-3 && fits(q));
+    if (to) shift(o, ...to);
+    return !to || k === 1;
+  };
+  /** 踩着 lead（人，或者另一只）的脚印走，隔开 gap 步：他过得去的地方它都过得去。跟上了返回 true。 */
+  O.follow = (o, lead, gap, speed, dt) => {
+    const feet = (q) => ({ x: center(q.x), y: center(q.y) }), at = feet(o), moved = G.Town.tail(at, o.prints, lead.prints ? feet(lead) : lead, gap, speed * TILE, dt);
+    shift(o, (at.x - 8) / TILE, (at.y - 8) / TILE);
+    return !moved;
   };
 
   // ---------- 坡 ----------
@@ -425,8 +446,10 @@
 
   // ---------- 动作键、大按钮 ----------
 
-  /** 刚到：脚力在老地方等着。 */
-  O.arrive = (s) => { const m = def().mount; if (m && O.isOpen(s, m.area)) park(center(m.at[0]), center(m.at[1])); };
+  /** 脚力在老地方等着。 */
+  const stable = (s) => { const m = def().mount; if (m && O.isOpen(s, m.area)) park(center(m.at[0]), center(m.at[1])); };
+  /** 刚到，地图已经铺好了。 */
+  O.arrive = (s) => { stable(s); if (def().enter) def().enter(s); };
   /** 不冲着哪样东西，自己手上的事：滑着的时候跳；骑着的时候下来（船要靠着岸）。 */
   O.near = () => {
     if (O.run) return { kind: 'thing', label: '跳', target: { act: 'slope', icon: 'up', id: O.run.q.id } };
@@ -482,20 +505,21 @@
   /** 镇上的正事都办完了，外头还有什么：答应人的、今天没滑没挖没摘的、没去看过的、换得起的。没有是 null。 */
   O.guide = (s = G.state) => {
     if (O.run) { const e = O.run.L.at(O.run.L.len); return { x: e.x, y: e.y, label: '一路滑到底' }; }
-    const d = def(), can = (act) => (o) => o.act === act;
+    const d = def(), p = G.player, can = (act) => (o) => o.act === act, dry = (o) => O.ride || !o.stands || !!G.Map.standTile(G.map, o, p.x, p.y);
     for (const t of d.talks) {
       const it = ripe(s, t) && short(s, t.ask), o = it && (closest((q) => q.item === it) || (d.dig && d.dig.loot.some((q) => q.it === it) && closest(can('dig')))), label = it && `${O.name(it)} ${O.have(s, it)}/${t.ask[it]}`;
       if (o) return to(o, label);
       const f = it && G.FISH[it] && G.FISH[it].tier <= G.tool(s).tier && G.Fishing.nearest(G.player.x, G.player.y, Infinity, (q) => q.sp === it && !G.Fishing.hidden(q));
       if (f) return { x: f.x, y: f.y, fish: f, label };
     }
-    const pit = closest(can('dig')), wild = closest(can('wild')), count = (o, kind, name) => { const n = times(s, kind); return to(o, `${name} ${n}/${n + G.map.objects.filter(can(kind)).length}`); };
+    const pit = closest(can('dig')), wild = closest((o) => can('wild')(o) && dry(o)) || closest(can('wild')), count = (o, kind, name) => { const n = times(s, kind); return to(o, `${name} ${n}/${n + G.map.objects.filter(can(kind)).length}`); };
     const own = closest((o) => !!called(s, o));
     if (own) return (d.acts[own.act].lead && d.acts[own.act].lead(s, own)) || to(own, called(s, own));
-    if (wild && G.dist(G.player.x, G.player.y, center(wild.x), center(wild.y)) < BY) return count(wild, 'wild', '摘' + O.name(wild.item));
+    if (wild && dry(wild) && G.dist(p.x, p.y, center(wild.x), center(wild.y)) < BY) return count(wild, 'wild', '摘' + O.name(wild.item));
     const slope = G.map.objects.find((o) => o.act === 'slope' && !O.did(s, 'slope', o.id));
     if (slope) return to(slope, `${SLOPES[slope.id].name} · 滑一趟`);
     if (pit) return count(pit, 'dig', d.dig.name);
+    if (wild && !dry(wild) && steed) return to(steed, `坐${d.mount.name} · 摘${O.name(wild.item)}`);
     if (wild) return count(wild, 'wild', '摘' + O.name(wild.item));
     const view = d.sights.find((q) => q.area && visible(s, q));
     if (view) return { x: center(view.at[0]), y: center(view.at[1]), label: `去${d.areas[view.area]}看看` };

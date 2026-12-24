@@ -179,7 +179,7 @@
       },
       scope: { handy: () => ({ label: '望一望', late: 2 }), use: () => G.bus.emit('ui:open', { panel: 'scope' }) },
     }, G.Deer.acts),
-    dress: (map, s) => G.Deer.dress(map, s), tick: (dt, s) => G.Deer.tick(dt, s),
+    enter: (s) => G.Deer.enter(s), tick: (dt, s) => G.Deer.tick(dt, s),
     /** 山顶上，眼睛往天上抬，后头那一片才看得全；躲着等小鹿的时候往树桩那边偏。 */
     eye: (s) => { const { x, y } = G.player; return x > 632 && y < 208 && me(s).open.peak ? { x: 0, y: -72 } : G.Deer.eye(s); },
   };
