@@ -3,7 +3,7 @@
 (function (G) {
   'use strict';
 
-  const V = G.BathView, R = G.Render, A = G.BathArt, B = G.Bath, S = G.Sprites, Px = G.Px, TILE = G.TILE, { wg } = R;
+  const V = G.BathView, R = G.Render, A = G.BathArt, B = G.Bath, S = G.Sprites, TILE = G.TILE, { wg } = R;
   const X = B.YARD.x * TILE, Y = B.YARD.y * TILE;
   const PO = { skin: 1, hair: 4, style: 'bun', shirtColor: '#8b6fc0', pantsColor: '#5f4a8a', cut: 'dress', apron: true };      // 守温泉的温婆婆
   const GAUGE = { spring: [35, 70], fence: [97, 70], herb: [36, 19], big: [99, 19] };                                          // 水温条的左上角，院子里的点

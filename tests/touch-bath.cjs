@@ -239,5 +239,61 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.waitForFunction(() => !G.Bath.bathing && document.querySelector('.bt').hidden);
   }
 
-  return { '温泉馆：起名开张，温婆婆教一遍': naming, '温泉馆：兑水撒药捞蛋': host, '温泉馆：汤倌开着，收摊有条子': crew, '温泉馆：昨晚谁来过，自己泡': night };
+  /** 横幅开满四条、任务也挂着的时候：进了院子都收成小图标，镜头对着院子，四口池子连里头坐着的人都看得见、点得着；出了院子自己展开。 */
+  async function banners({ p }) {
+    await yard(p, { lv: 5, clock: 14.2 });
+    await nobody(p);
+    await p.evaluate(() => {
+      const U = G.UI, strip = (icon, text, n) => ({ data: () => ({ icon, text, n, frac: 0.4 }), tap: () => { window.tapped = icon; } });
+      Object.assign(U.strips, { day: strip('sun', '最长的一天', '0/40 · 剩 6.5 小时'), slide: strip('slide', '滑梯开着，排着队的小孩', '3 位'), sea: strip('sloop', '海鲜船今天靠岸，去看看', '2 样') });
+      G.Events.run = { kind: 'river', t: 0, dur: 999, total: 0, caught: 0, streak: 0, best: 0 };
+      G.Quests.now = () => ({ def: { id: 'wheel', text: '造一架捞鱼水车', reward: 150 }, cur: 1, goal: 1, done: true });
+      G.state.draws = 0;                                                                 // 签筒也摆出来
+      U.refresh();
+    });
+    await stand(p, 11, 19);
+    await p.waitForTimeout(400);
+    const strips = () => p.evaluate(() => [...document.querySelectorAll('.ev')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top) }; }));
+    const wide = await strips();
+    assert.equal(wide.length, 5, '再加温泉馆自己那一条');
+    assert.ok(wide.every((r) => r.w > 90) && new Set(wide.map((r) => r.top)).size === 5, '平时一条一行，写着字：' + JSON.stringify(wide));
+
+    for (const clock of [14.4, 12]) {                                                    // 开着汤；没开门的时候也一样，她要去泡一会儿
+      await p.evaluate((c) => { G.state.clock = c; }, clock);
+      await stand(p, 4, 15);
+      if (clock > 14) { await seat(p, 0, 0, 'cold'); await seat(p, 1, 1, 'fire'); await seat(p, 2, 0, 'head'); await seat(p, 3, 1, 'weak'); }
+      await p.waitForFunction(() => document.querySelector('#hud').classList.contains('tuck'));
+      await settle(p);
+      const slim = await strips();
+      assert.equal(slim.length, 4);
+      assert.ok(slim.every((r) => r.w >= 44 && r.w <= 56 && r.h >= 44) && new Set(slim.map((r) => r.top)).size === 1, '收成一排小图标：' + JSON.stringify(slim));
+      assert.deepEqual((await p.evaluate(layout)).bad, []);
+      // 池子正中、客人的脸和头上的花苞，底下都是画面，没有界面挡着
+      const hid = await p.evaluate(() => {
+        const a = G.Render.toWorld(0, 0), b = G.Render.toWorld(100, 100), k = 100 / (b.x - a.x), out = [];
+        const see = (name, x, y) => { const X = (x - a.x) * k, Y = (y - a.y) * k, e = document.elementFromPoint(X, Y); if (!e || e.tagName !== 'CANVAS') out.push(`${name}（${Math.round(X)}, ${Math.round(Y)}）${e ? '压着 ' + (e.className || e.tagName) : '出了屏幕'}`); };
+        for (const q of G.Bath.tubs) see(q.def.name, (q.def.x + q.def.w / 2) * 16, (q.def.y + q.def.h / 2) * 16);
+        for (const g of G.Bath.guests) { see('脸', g.actor.x, g.actor.y - 10); see('花苞', g.actor.x, g.actor.y - 24); }
+        see('她自己', G.player.x, G.player.y - 10);
+        return out;
+      });
+      assert.deepEqual(hid, []);
+    }
+    // 一口一口点过去，手上就换成哪一口
+    await p.evaluate(() => { G.state.clock = 14.4; });
+    await p.waitForFunction(() => !document.querySelector('.bt').hidden);
+    for (const i of [2, 3, 1, 0]) {
+      const at = await p.evaluate((n) => { const d = G.Bath.tubs[n].def; return { x: (d.x + d.w / 2) * 16, y: (d.y + d.h / 2) * 16 }; }, i), s = await onScreen(p, at.x, at.y);
+      await p.touchscreen.tap(s.x, s.y);
+      await p.waitForFunction((n) => G.Bath.sel === n, i);
+    }
+    // 小图标点着照旧办事；出了院子，字自己回来
+    await p.tap('.ev.day');
+    assert.equal(await p.evaluate(() => window.tapped), 'sun');
+    await stand(p, 11, 19);
+    await p.waitForFunction(() => !document.querySelector('#hud').classList.contains('tuck'));
+    assert.ok((await strips()).every((r) => r.w > 90));
+  }
+
+  return { '温泉馆：横幅开满也点得着池子': banners, '温泉馆：起名开张，温婆婆教一遍': naming, '温泉馆：兑水撒药捞蛋': host, '温泉馆：汤倌开着，收摊有条子': crew, '温泉馆：昨晚谁来过，自己泡': night };
 };
