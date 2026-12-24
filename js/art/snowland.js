@@ -715,7 +715,7 @@
     sprites: {
       signs, snowbar: (o) => snowbar(o.v), skis: (o, t) => skis(slow(t * 2, 0)), igloo, rope, cairn: (o, t) => cairn(slow(t * 3, 1)), snowbench, scope, hut,
       fir: (o) => fir((o.x * 3 + o.y) % 3), boughs: (o) => boughs(o.v), stump: () => stump((G.Deer.it && G.Deer.it.bait && !G.Deer.it.bait.hand && G.Deer.it.bait.it) || ''), drift,
-      icefish: (o, t, env) => icefish(G.Carve.done(env.state), slow(t * 2, 1)), deer, plug, spires: (o) => spires(o.v), icelamp: (o, t) => icelamp(o.v, slow(t * 2, o.v)),
+      dogsled: () => right(dogsled(0, 'side')), icefish: (o, t, env) => icefish(G.Carve.done(env.state), slow(t * 2, 1)), deer, plug, spires: (o) => spires(o.v), icelamp: (o, t) => icelamp(o.v, slow(t * 2, o.v)),
     },
     foot: { fir: 11 },
     out: {
