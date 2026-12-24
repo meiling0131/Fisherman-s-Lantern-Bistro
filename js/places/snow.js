@@ -164,8 +164,8 @@
       { it: 'saltbag', w: 14, pity: 2, when: later('cave') }, { it: 'whip', w: 8, pity: 6, when: later('cave') }, { it: 'comb', w: 8, pity: 9, when: later('cave') },
     ] },
     wild: [
-      { item: 'matsutake', each: 1, n: 2, at: { pine: [[42, 36], [48, 35], [57, 40], [63, 36], [66, 41]] } },
-      { item: 'pinenut', each: 2, n: 3, at: { pine: [[38, 36], [46, 36], [52, 36], [55, 42], [59, 35], [61, 41], [64, 34], [67, 37], [70, 38], [41, 41]] } },
+      { item: 'matsutake', each: 1, n: 2, at: { pine: [[40, 36], [48, 35], [57, 41], [63, 36], [66, 41]] } },
+      { item: 'pinenut', each: 2, n: 3, at: { pine: [[38, 36], [46, 36], [52, 36], [55, 42], [59, 35], [61, 41], [64, 34], [66, 38], [70, 38], [41, 41]] } },
     ],
     mount: { kind: 'dogsled', icon: 'dogsled', cry: 'bark', name: '狗拉雪橇', at: [4, 18], area: 'peak', speed: 1.6 },
     sights: [
@@ -175,8 +175,8 @@
       { id: 'deer', name: '它', at: [52, 39], area: 'pine', r: 60, when: (s) => G.Deer.tame(s), say: '它先看手，再看你。' },
       { id: 'ice', name: '蓝的冰', at: [13, 28], area: 'cave', high: 0.92, say: '对着它说话，它慢半拍答。' },
       { id: 'fish', name: '墙上的鱼', at: [5, 27], area: 'cave', high: 0.94, when: (s) => F.whole(s), say: '一年厚一层，它还在游。' },
-      { id: 'sea', name: '山顶一线海', at: [57, 11], area: 'peak', when: (s) => s.clock < 17.5, say: '远处一道边，比天深一点。' },
-      { id: 'aurora', name: '夜里的光', at: [57, 11], area: 'peak', night: true, say: '天上也有河，也在流。' },
+      { id: 'sea', name: '山顶一线海', at: [56, 11], area: 'peak', when: (s) => s.clock < 17.5, say: '远处一道边，比天深一点。' },
+      { id: 'aurora', name: '夜里的光', at: [56, 11], area: 'peak', night: true, say: '天上也有河，也在流。' },
     ],
     gift: 'snowglobe',
     acts: Object.assign({
@@ -312,7 +312,7 @@
         { kind: 'rope', act: 'gate', open: 'slope', shut: 'peak', x: 38, y: 14, w: 2, tall: 12, stands: at([38, 15], [39, 15]), say: '再往上，得有狗拉着走。' },
         { kind: 'cairn', x: 52, y: 10, w: 2, tall: 20 },
         { kind: 'snowbench', x: 47, y: 10, w: 2, tall: 2 },
-        { kind: 'scope', act: 'scope', open: 'peak', seen: true, x: 57, y: 10, tall: 14, stands: at([57, 11], [56, 11], [58, 11]) },
+        { kind: 'scope', act: 'scope', open: 'peak', seen: true, x: 57, y: 10, tall: 14, stands: at([56, 11], [57, 11], [58, 11]) },      // 目镜朝左，人站左边
         { kind: 'hut', x: 64, y: 9, w: 5, h: 2, tall: 14 },
         { kind: 'folk', act: 'folk', id: 'lan', open: 'peak', x: 61, y: 11 },
         // 松林

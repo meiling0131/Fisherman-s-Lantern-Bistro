@@ -97,6 +97,13 @@ test('开全了：样样东西走得到跟前，东西不叠着，过路人、�
   assert.equal(new Set(sights.map((q) => q.id)).size, 8);
 });
 
+test('能采的、能凿的、小鹿拿鼻子指的，都不躲在大松、冰柱或者谁的背后', () => {
+  const s = wide(), { dig, wild } = SNOW.out, spots = new Set([...Object.values(dig.at), ...wild.map((q) => q.at.pine)].flat().map(String));
+  for (s.day = 9; s.day < 99; s.day++) for (const q of D.left(s)) spots.add(`${q.x},${q.y}`);
+  const covers = (o, x, y) => !o.flat && o.x <= x && x < o.x + o.w && o.y > y && (o.y - y) * T <= (o.kind === 'folk' ? T : o.tall + 2);
+  assert.deepEqual([...spots].filter((k) => { const [x, y] = k.split(',').map(Number); return G.map.objects.some((o) => covers(o, x, y)); }), []);
+});
+
 test('站在哪一格能走的地上，都去得了每一样点得到的东西：整张地图是连着的一片', () => {
   wide();
   const map = G.map, n = map.w * map.h, seen = new Uint8Array(n), queue = [11 * map.w + 3];
