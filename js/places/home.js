@@ -151,6 +151,7 @@
     if (G.state.tale.from) rise(); else G.Tale.begin(G.state, rise);
   };
   function rise() {
+    if (!H.inside) return;                        // 开场还没放完就换了一局
     H.waking = WAKE;
     G.bus.emit('home:wake', { day: G.state.day, rested: G.state.daily.rested });
     G.Decor.wake(G.state);
@@ -344,10 +345,11 @@
     const [act, label] = bedtime(s) ? ['bed', G.Tale.due(s) ? '他今晚就到' : '上床睡觉']
       : G.Tale.mail(s) ? ['table', '看看桌上的信']
       : !s.flags.hopes && G.Year.nth(s) >= 2 ? ['hopes', '看看墙上的灯']
+      : fresh ? ['room', fresh.ask]                                                   // 只提这一回，天天有的往后放
       : G.Booking.offer(s).length ? ['table', '看看桌上的条子']
       : s.lots > 0 && !G.Cards.live(s).length ? ['lots', '抽一支签']
       : s.day >= 4 && !s.wear.seen && thing('wardrobe') ? ['wardrobe', '看看新来的衣橱']
-      : !s.flags.decor && !G.Decor.wait(s) ? ['decorate', '布置小屋'] : fresh ? ['room', fresh.ask] : ['door', '出门'];
+      : !s.flags.decor && !G.Decor.wait(s) ? ['decorate', '布置小屋'] : ['door', '出门'];
     const p = G.player, near = (q) => G.dist(p.x, p.y, (q.x + 0.5) * TILE, q.y * TILE);
     const o = (act === 'room' ? Object.assign({ act, w: 1, h: 1 }, middle(fresh)) : act === 'door' ? H.map.objects.filter((q) => q.act === act).sort((a, b) => near(a) - near(b))[0] : thing(act)) || { act, away: true, x: 5, y: 4, w: 1, h: 1 };      // 门有两扇，说最近的那扇
     return { x: (o.x + o.w / 2) * TILE, y: o.span ? o.span[1] + 17 : o.y * TILE + 8, label, obj: o };

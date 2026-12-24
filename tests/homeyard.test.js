@@ -256,6 +256,24 @@ test('存档里门洞记坏了：重新挑一处，不报错', () => {
   }
 });
 
+test('刚接好的那间先去看：桌上天天有的条子、签筒里的签、没翻过的家具册，都等看过了再说；信还在它前头', () => {
+  const s = start({ cot: 7, clock: 9 }), { offer } = G.Booking, { mail } = G.Tale;
+  delete s.flags.in_wing; delete s.flags.in_yard; delete s.flags.decor;
+  s.flags.hopes = true; s.lots = 3; s.daily.cards = [];
+  try {
+    G.Booking.offer = () => [{}]; G.Tale.mail = () => null;
+    H.enter();
+    assert.match(H.guide().label, /厢房/);
+    s.flags.in_wing = true;
+    assert.match(H.guide().label, /小院/);
+    G.Tale.mail = () => ({});
+    assert.equal(H.guide().label, '看看桌上的信');
+    G.Tale.mail = () => null; s.flags.in_yard = true;
+    assert.equal(H.guide().label, '看看桌上的条子');
+    H.leave();
+  } finally { G.Booking.offer = offer; G.Tale.mail = mail; }
+});
+
 test('刚接好的那间：大按钮领着去看一眼，头一回踏进去说一句，往后不再提', () => {
   const s = start({ cot: 6 }), seen = record('home:room');
   Object.assign(s.flags, { hopes: true, decor: true }); s.wear.seen = 1; s.lots = 0; s.tale.read = 99;

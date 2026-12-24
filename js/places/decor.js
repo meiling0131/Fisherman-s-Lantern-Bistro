@@ -462,7 +462,10 @@
     { need: 280, text: '睡得足，管到天黑' },
   ];
   /** 各套凑了几件：[{ id, name, ids, cosy, n, full }]。 */
-  D.sets = (s) => G.FURN_SETS.map((q) => { const n = q.ids.filter((id) => D.has(s, id)).length; return Object.assign({}, q, { n, full: n === q.ids.length }); });
+  D.sets = (s) => {
+    const tabs = D.tabs(s).map(([id]) => id);      // 家具册里还翻不到的那几套，先不列
+    return G.FURN_SETS.filter((q) => q.ids.every((id) => tabs.includes(F[id].tab))).map((q) => { const n = q.ids.filter((id) => D.has(s, id)).length; return Object.assign({}, q, { n, full: n === q.ids.length }); });
+  };
   /** 屋里有多温馨：一样摆两件，第二件算一半，再多就不算了。 */
   D.cosy = (s) => {
     const n = {};
