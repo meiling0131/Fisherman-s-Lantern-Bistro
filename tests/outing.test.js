@@ -155,6 +155,28 @@ test('镇上自己的东西：怎么说、怎么用都照它写的；有事要�
   assert.equal(me(s).bag.wall, o.id);
 });
 
+test('话说到一半关了页面：那一片照样算开了，下回来路是通的；话没完人已经回了村，也不报错', (t) => {
+  const s = begin(), old = G.Days.show, open = record('out:open');
+  let done = null;
+  t.after(() => { G.Days.show = old; });
+  G.Days.show = (lines, end) => { done = end; };
+  Object.assign(me(s).heard, { fresh: 1, hot: 1, sour: 1 });
+  O.tell(s, O.wants(s, 'a'));
+  assert.deepEqual([things('gate').length, open.length], [1, 0], '话没说完，石头还在');
+  const kept = G.deserialize(G.serialize(s));
+  assert.equal(kept.towns.test.open.hill, 9);
+  done();
+  assert.deepEqual([things('gate').length, open.length], [0, 1]);
+  const s2 = begin();
+  Object.assign(me(s2).heard, { fresh: 1, hot: 1, sour: 1 });
+  O.tell(s2, O.wants(s2, 'a'));
+  G.Town.back();
+  assert.doesNotThrow(done);
+  s2.clock = 12;
+  G.Town.go('test');
+  assert.equal(things('gate').length, 0);
+});
+
 test('开过的下回还开着；没有 out 的镇子照旧；老存档缺的补上', () => {
   const s = beyond();
   G.Town.back();

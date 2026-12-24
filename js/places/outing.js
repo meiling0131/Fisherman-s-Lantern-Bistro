@@ -82,9 +82,9 @@
   O.shown = (s, id, t) => { const m = s ? s.towns[id] : { open: {} }; return (!t.open || !!m.open[t.open]) && !m.open[t.shut] && (!t.when || (!!s && !!t.when(s, m))); };
   /** 地图重摆一遍（还是那一张）：开了新的一片、添了撤了东西的时候。 */
   O.relay = (s) => { Object.assign(G.map, G.TownMap.build(G.Town.at, s)); G.map.objects.push(...loose); if (steed) G.map.objects.push(steed); };
-  O.open = (s, area) => {
-    if (O.isOpen(s, area)) return;
-    me(s).open[area] = s.day;
+  O.open = (s, area) => { if (!O.isOpen(s, area)) { me(s).open[area] = s.day; reveal(s, area); } };
+  /** 开了的这一片摆出来，说一声。 */
+  const reveal = (s, area) => {
     O.relay(s);
     if (def().mount && def().mount.area === area) stable(s);
     G.bus.emit('out:open', { id: G.Town.at, area, name: def().areas[area] });
@@ -93,13 +93,15 @@
   /** 这个人眼下有没有要紧话；东西还没凑够的不算。 */
   O.wants = (s, who) => def().talks.find((t) => t.who === who && ripe(s, t) && !short(s, t.ask)) || null;
   const ripe = (s, t) => !me(s).said[t.id] && (!t.when || !!t.when(s, me(s)));
-  /** 说出来：东西收下，礼给了，该开的开。 */
+  /** 说出来：东西收下，礼给了，该开的开。账当场记，石头等话说完了再搬：话听到一半关了页面，下回来路也是通的。 */
   O.tell = (s, t) => {
+    const at = G.Town.at, opens = !!t.open && !O.isOpen(s, t.open);
     pays(s, t.ask);
     me(s).said[t.id] = s.day;
     if (t.then) t.then(s, me(s));
-    const gifts = gains(s, t.give), done = () => { if (t.open) O.open(s, t.open); };
-    if (G.Days.show) G.Days.show(t.lines, done, { gifts, pick: me(s).said, open: t.open && !O.isOpen(s, t.open) ? t.news || `${def().areas[t.open]}去得了了` : '' }); else done();
+    if (opens) me(s).open[t.open] = s.day;
+    const gifts = gains(s, t.give), done = () => { if (opens && G.Town.at === at) reveal(s, t.open); };
+    if (G.Days.show) G.Days.show(t.lines, done, { gifts, pick: me(s).said, open: opens ? t.news || `${def().areas[t.open]}去得了了` : '' }); else done();
   };
 
   // ---------- 每天长出来的 ----------
