@@ -100,10 +100,11 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, says }) => {
 
   /** 歇着的时候轮到讲故事：把她叫起来，接着就讲。整天一歇了事的人，也听得到只在关门的时候讲的那几段。 */
   async function knock({ p }) {
-    await at(p, 12, 14.2, "s.tale.from = 1; s.tale.read = 9; s.lots = 0; s.wear.seen = 1; s.news = G.NEWS; s.dishes[G.Terms.now(s)] = 1; G.Side.due = () => (s.clock > 15 ? 'camel6' : ''); G.Side.abroad = () => [];");
+    await at(p, 12, 14.1, "s.tale.from = 1; s.tale.read = 9; s.lots = 0; s.wear.seen = 1; s.news = G.NEWS; s.dishes[G.Terms.now(s)] = 1; G.Side.due = () => (s.clock > 14.4 ? 'camel6' : ''); G.Side.abroad = () => []; G.Input.busy = () => s.clock < 15;");
     await says(p, '歇到 17 点开门');
     await p.waitForFunction(() => !G.Sim.resting, null, { timeout: 8000 });
-    assert.ok(await p.evaluate(() => G.state.clock > 15 && G.state.clock < 16), '没等到开门就起来了');
+    const up = await p.evaluate(() => G.state.clock);
+    assert.ok(up > 15 && up < 16.8, `轮到了，可眼下还讲不成，就让她接着歇；讲得成了才叫：${up}`);
     await p.waitForSelector('.scene:not(.out)');
     await p.evaluate(() => { G.Side.due = () => ''; G.Scenes.skip(); });
     await settle(p);
