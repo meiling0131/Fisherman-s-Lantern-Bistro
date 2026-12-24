@@ -86,6 +86,7 @@
   const HOLD = [0, 40, 80, 120, 160];            // 装去卖的，最多几条
   const HOME = [0, 10, 16, 22, 30];              // 打的鱼最多带回家几条
   const PLENTY = 40, FEW = 6;                    // 家里一种有这么多就不带了；仓库满着的时候，只补到这么多
+  const FULL = 0.85;                             // 没点名的，只把鱼篓装到几成：剩下的留给手抓的，跟机器一个规矩，见 auto.js
   const SELL = 1.35;                             // 卖货比收货摊贵几成；外头的买主，一天最多掏 V 这么多
   const LEAST = 8;                               // 凑不到这么多条，就不值得去卖
   const SCOUT = 0.35;                            // 探路顺手挣的，是打鱼的几成
@@ -134,7 +135,7 @@
   /** 打上来的鱼带哪几条回家：点名的先带，没点名哪样缺先带哪样，备够了就不带；其余在外头卖掉。 */
   function catchOf(s, who, sea, value) {
     const all = C.SEAS[sea].gets, asked = all.filter((id) => s.crew.want[id]), pool = asked.length ? asked : all, goods = {};
-    let left = value, room = G.fishCap(s) - G.fishCount(s);
+    let left = value, room = Math.floor(G.fishCap(s) * (asked.length ? 1 : FULL)) - G.fishCount(s);
     for (let i = Math.round(HOME[level(s)] * (knack(s, who, 'deft') ? 1.2 : 1)); i > 0; i--) {
       const most = room > 0 ? PLENTY : FEW, open = pool.filter((id) => (s.inv[id] || 0) + (goods[id] || 0) < most && plain(id) <= left);
       if (!open.length) break;

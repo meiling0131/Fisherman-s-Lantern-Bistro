@@ -2157,7 +2157,8 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
 .crew-seas button:disabled b, .crew-seas button:disabled .fishes { opacity: 0.5; }
 .crew-seas small { flex-basis: 100%; }
 .fishes { display: flex; flex-wrap: wrap; }
-.finds .cell { width: 74px; }
+.crew-sheet .grid .cell { width: 74px; }
+.crew-sheet .grid:not(.finds) .ico { transform: translateX(-12px); }      /* 给三位数的条数让开 */
 .fishes img.ico { width: 20px; height: 20px; }
 .crew-ask { margin: 0 0 10px; padding: 10px 12px; background: #fff3c4; border: 2px solid var(--gold); border-radius: 8px; text-align: center; }
 .crew-ask b { display: block; font: normal 18px/1.4 var(--font-display); color: var(--wood-dark); }
