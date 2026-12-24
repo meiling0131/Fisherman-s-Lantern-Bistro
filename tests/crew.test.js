@@ -384,6 +384,131 @@ test('日记：没装上册子也照样记带回来什么；只留最近十二�
   } finally { C.PAGES.push(...pages); }
 });
 
+// ---------- 日记写的话 ----------
+
+require('../js/art/crewbook.js');      // 晚到的那一册
+const own = () => C.PAGES.filter((p) => !p.reply && !p.find), LETTER = { a: 1, b: 2, c: 3 };
+
+test('日记册：平常的一百多页，探到的一样一页；一句不长，没有两句一样的，话里的人都在船上', () => {
+  assert.ok(own().length >= 100, `只有 ${own().length} 页`);
+  assert.equal(new Set(C.PAGES.map((p) => p.id)).size, C.PAGES.length);
+  const said = new Set();
+  for (const p of C.PAGES) {
+    assert.ok(p.say.length >= 1 && p.say.length <= 3, p.id);
+    for (const t of p.say) {
+      assert.ok(t.length <= 34, `${p.id} ${t.length} 字：${t}`);
+      assert.ok(!said.has(t), t); said.add(t);
+      assert.doesNotMatch(t, /系统|功能|点击|阿舟|[他她]们?说老板/, t);
+      for (const [, k] of t.matchAll(/\{(\w+)\}/g)) {
+        if (LETTER[k]) assert.ok((p.hands || 1) >= LETTER[k], `${p.id} 里 ${k} 不一定在船上`); else assert.ok(C.GIFTS[k] && p.gift === k, `${p.id} 里的 ${k}`);
+        assert.ok(!p.gift || !LETTER[k], `${p.id}：${k} 说不定就是那一位`);
+      }
+    }
+    if (p.season) assert.ok(['spring', 'summer', 'autumn', 'snow'].includes(p.season), p.id);
+    if (p.job) assert.ok(C.JOBS[p.job], p.id);
+    for (const q of p.sea || []) assert.ok(C.SEAS[q], p.id);
+    if (p.reply) assert.ok(!p.job && !p.hands && !p.gift, `${p.id}：隔天说不定换了人、换了差事`);
+  }
+  assert.deepEqual(C.PAGES.filter((p) => p.find).map((p) => p.find).sort(), C.FINDS.map((f) => f.id).sort());
+});
+
+test('日记册：连着的故事一段接一段；问的话两样挑一样，挑哪样、没挑，都有下文', () => {
+  const arcs = {};
+  for (const p of C.PAGES) if (p.arc) (arcs[p.arc] = arcs[p.arc] || []).push(p.step);
+  assert.ok(Object.keys(arcs).length >= 4);
+  for (const k of Object.keys(arcs)) assert.deepEqual(arcs[k].sort((a, b) => a - b), arcs[k].map((_, i) => i + 1), k);
+  const asks = C.PAGES.filter((p) => p.ask), next = asks.flatMap((p) => p.ask.then);
+  assert.ok(asks.length >= 5);
+  for (const { id, ask } of asks) {
+    assert.equal(ask.picks.length, 2, id); assert.equal(ask.then.length, 3, id);
+    assert.ok(ask.text.length >= 8 && ask.text.length <= 26, ask.text);
+    for (const t of ask.picks) assert.ok(t.length >= 2 && t.length <= 6, t);
+    const luck = ask.then.map((q) => (C.PAGES.find((x) => x.id === q) || {}).luck || 0);
+    assert.ok(luck[0] > 0 && luck[1] > 0 && !luck[2], `${id}：挑哪样都有点好处，不挑就没有`);
+  }
+  for (const p of C.PAGES) assert.ok(!p.luck || (p.luck >= 100 && p.luck <= 400), p.id);
+  assert.deepEqual(next.slice().sort(), C.PAGES.filter((p) => p.reply).map((p) => p.id).sort(), '每一样回话都有人接，也没有谁都够不着的');
+});
+
+test('日记：天天出海，四十趟不重样；连着的故事隔几天一段，按顺序；没探着新东西的时候话也不断', () => {
+  for (const [job, lv, n] of [['fish', 1, 1], ['fish', 4, 3], ['sell', 2, 2], ['scout', 3, 2]]) {
+    const s = bay(lv, n, { job, day: 27, inv: { sardine: 400 }, crew: { found: C.FINDS.length } }), ids = [], at = {};
+    for (let i = 0; i < 40; i++) {
+      Object.assign(s.inv, { sardine: 400 });
+      trip(s);
+      const e = s.crew.log[s.crew.log.length - 1], p = C.PAGES.find((q) => q.id === e.id);
+      assert.ok(p, `${job} 第 ${i + 1} 趟没写`);
+      if (p.arc) { const was = at[p.arc] || [0, -9]; assert.equal(p.step, was[0] + 1, e.id); assert.ok(i - was[1] > 2, e.id); at[p.arc] = [p.step, i]; }
+      if (p.ask && i % 3) C.answer(s, i % 2);
+      ids.push(e.id);
+      for (const t of C.read(e)) assert.doesNotMatch(t, /[{}]/, t);
+      s.day++; s.daily = G.newDaily(s.day);
+    }
+    assert.equal(new Set(ids).size, 40, `${job} ${lv} 级 ${n} 人重样了`);
+  }
+});
+
+test('日记：连着的故事最多两条一起讲，讲开了头就讲得完，不用等上几十天；头一趟写的是头一页', () => {
+  for (const seed of [1, 2, 3]) {
+    const s = bay(3, 3, { day: 27, seed, crew: { found: C.FINDS.length } }), last = {}, gaps = [], going = () => Object.keys(s.crew.tale).filter((k) => C.PAGES.some((p) => p.arc === k && p.step > s.crew.tale[k].n));
+    let ended = 0;
+    for (let i = 0; i < 70; i++) {
+      const before = going();
+      trip(s);
+      const p = C.PAGES.find((q) => q.id === s.crew.log[s.crew.log.length - 1].id);
+      if (!i) assert.equal(p.id, 'first');
+      if (p.arc) { if (last[p.arc] != null) gaps.push(i - last[p.arc]); last[p.arc] = i; if (before.includes(p.arc) && !going().includes(p.arc)) ended++; }
+      assert.ok(going().length <= 2, going().join());
+      s.day++; s.daily = G.newDaily(s.day);
+    }
+    const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    assert.ok(mean < 6, `一条故事两段之间平均隔 ${mean.toFixed(1)} 趟`);
+    assert.ok(ended >= 3, `七十趟只讲完 ${ended} 条`);
+  }
+});
+
+test('日记：昨天问的话，今天照她挑的写；碰上探到新东西，回话往后挪一天，不会没了下文', () => {
+  const s = bay(1, 1, { job: 'scout', day: 27 }), q = C.PAGES.find((p) => p.ask && !p.job && !p.arc), night = () => { s.day++; s.daily = G.newDaily(s.day); };
+  s.crew.ask = { id: q.id, pick: -1 };
+  assert.equal(C.asking(s).picks.length, 2);
+  assert.equal(C.answer(s, 7), false);
+  assert.equal(C.answer(s, 1), true);
+  trip(s);
+  assert.equal(C.PAGES.find((p) => p.id === s.crew.log[0].id).find, 'chart1');
+  assert.equal(C.asking(s).pick, 1, '还记着');
+  C.sail(s, { job: 'fish' }); night(); trip(s);
+  assert.equal(s.crew.log[1].id, q.ask.then[1]);
+  assert.equal(C.asking(s), null);
+  const luck = C.PAGES.find((p) => p.id === q.ask.then[1]).luck;
+  assert.equal(s.crew.log[1].luck, luck, '多带回来的钱写在日记里');
+  s.crew.ask = { id: q.id, pick: -1 }; night(); trip(s);
+  assert.equal(s.crew.log[2].id, q.ask.then[2], '没挑，船上自己拿主意');
+  assert.equal(s.crew.log[2].luck, undefined);
+  // 话还没下到的时候：问过的先留着
+  s.crew.ask = { id: q.id, pick: 0 };
+  const pages = C.PAGES.splice(0);
+  try { night(); trip(s); assert.equal(s.crew.log[3].id, ''); assert.deepEqual(s.crew.ask, { id: q.id, pick: 0 }); } finally { C.PAGES.push(...pages); }
+  night(); trip(s);
+  assert.equal(s.crew.log[4].id, q.ask.then[0]);
+});
+
+test('日记：多带回来的那点钱真进了账；过节那天写过节的，下雪的时候写雪', () => {
+  const s = bay(1, 1, { day: 41 }), q = C.PAGES.find((p) => p.ask && !p.job && !p.arc), gain = C.PAGES.find((p) => p.id === q.ask.then[0]).luck;
+  assert.equal(G.Year.fest(s).id, 'dragon');
+  s.crew.ask = { id: q.id, pick: 0 };
+  const was = s.coins, d = trip(s);
+  assert.equal(s.coins - was, d.coins);
+  assert.equal(s.crew.log[0].coins, d.coins);
+  assert.equal(s.crew.log[0].luck, gain);
+  const t = bay(1, 1, { day: 41, crew: { trips: 9 } });
+  trip(t);
+  assert.match(C.read(t.crew.log[0]).join(''), /端午/);
+  for (const f of ['solstice', 'eve', 'newyear', 'lantern', 'qingming', 'dragon', 'seven', 'moon']) assert.ok(C.PAGES.some((p) => p.fest === f), f);
+  const seen = new Set();
+  for (let i = 0; i < 80; i++) { const w = bay(1, 1, { day: 31, seed: 100 + i }); w.crew.trips = 50; for (const p of C.PAGES) if (!p.season) w.crew.seen[p.id] = 1; trip(w); seen.add(C.PAGES.find((p) => p.id === w.crew.log[0].id).season); }
+  assert.deepEqual([...seen], ['snow']);
+});
+
 // ---------- 支线「早去早回」 ----------
 
 const at = (x, y) => G.Actor.place(G.player, x, y);
