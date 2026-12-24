@@ -246,7 +246,8 @@
   /** 坐着船，要去的那样东西却在岸上：先撑到走得过去的那段岸边，下了船再做 then。用不着（没坐船、水上就够得着、岸上也过不去）返回 false。 */
   O.moor = (o, then) => {
     if (!O.ride || !O.ride.boat) return false;
-    const map = G.map, sea = O.ground(), p = G.player, me = G.Actor.tileOf(p), to = !G.Map.standTile(sea, o, p.x, p.y) && G.Map.standTile(map, o, p.x, p.y);
+    const map = G.map, sea = O.ground(), p = G.player, me = G.Actor.tileOf(p), by = o.act !== 'dig' && G.Map.standTile(sea, o, p.x, p.y);      // 挖东西得站在地上
+    const to = !(by && G.Path.find(sea, me.x, me.y, by.x, by.y)) && G.Map.standTile(map, o, p.x, p.y);                          // 它边上也有水，可船不一定撑得进去：藕田就是单独一块
     if (!to) return false;
     const far = (q) => Math.hypot(q.x - to.x, q.y - to.y), banks = [];
     sea.blocked.forEach((v, i) => {

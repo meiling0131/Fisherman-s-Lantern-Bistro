@@ -546,7 +546,7 @@ test('一天几处可以看天；长在深水里的坐着船去摘：大按钮�
 });
 
 test('小船就在手边，又有长在水当中的：先坐船去摘，再上岸挖，不用挖完了走回来上船；坑离得更近就先挖', () => {
-  const rows = sampleTown().map.rows.map((r, y) => (y < 9 || y > 14 ? r : r.slice(0, 20) + (y === 9 || y === 14 ? '~~~~~~~~' : '~wwwwww~') + r.slice(28)));
+  const mud = (r) => r.slice(0, 32) + '~~~~~' + r.slice(37), rows = sampleTown().map.rows.map((r, y) => (y > 20 && y < 26 ? mud(r) : y < 9 || y > 14 ? r : r.slice(0, 20) + (y === 9 || y === 14 ? '~~~~~~~~' : '~wwwwww~') + r.slice(28)));      // 东南角一块藕田：也是浅水，可船进不去
   G.Town.add('marsh', sampleTown({ name: '有菱角也有藕', games: {}, map: { rows }, out: {
     wild: [{ item: 'veg', each: 1, n: 2, at: { '': [[23, 11], [8, 22]] } }],                                 // 一处在深水里，一处在岸上
     dig: { name: '挖宝', n: 1, at: { '': [[34, 23]] }, loot: [{ it: 'cumin', n: 1, w: 1 }] },
