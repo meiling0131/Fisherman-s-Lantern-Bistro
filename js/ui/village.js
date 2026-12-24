@@ -12,7 +12,7 @@
   }
 
   // 建造面板分三页；小屋、工棚、民居在「村子」那页
-  const BUILD_TABS = { inn: ['小馆', ['restaurant', 'inn', 'stove'].concat(G.STORE_IDS)], gear: ['渔具和机器', ['workshop', 'traps', 'wheel', 'net', 'lumber', 'quarry', 'line']], town: ['村子', ['cottage', 'yard', 'bazaar', 'road', 'garden', 'pier', 'dock'].concat(G.HOUSE_IDS)] };
+  const BUILD_TABS = { inn: ['小馆', ['restaurant', 'inn', 'stove'].concat(G.STORE_IDS)], gear: ['渔具和机器', ['workshop', 'traps', 'wheel', 'net', 'lumber', 'quarry', 'line']], town: ['村子', ['cottage', 'yard', 'bazaar', 'bath', 'road', 'garden', 'pier', 'dock'].concat(G.HOUSE_IDS)] };
   const tabOf = (id) => Object.keys(BUILD_TABS).find((k) => BUILD_TABS[k][1].includes(id));
 
   /** 自己会动的机器：箱里有什么、让它捞什么。运输线：货郎专线开不开。 */
@@ -20,6 +20,7 @@
     const A = G.Auto, lv = s.buildings[id];
     if (!lv) return '';
     if (id === 'inn') return `<div class="gearline"><span>住着 ${s.inn.rooms.filter((r) => r.st === 'in').length} 位，今天进账 ${s.daily.inn}</span><button class="act alt" data-a="inn">看客房</button></div>`;
+    if (id === 'bath') return `<div class="gearline"><span>${s.bath.day ? `今天来了 ${s.daily.bath.got.reduce((n, q) => n + q.n, 0)} 位，进账 ${G.Bath.today(s)}` : '还没起名字'}</span><button class="act alt" data-a="bath">${s.bath.day ? '看看池子' : '起个名字'}</button></div>`;
     if (id === 'yard') return `<div class="gearline"><span>在岗的工匠 ${G.Residents.count(s, 'builder')}/${G.Residents.max(s, 'builder')}</span>${G.Residents.openings(s).includes('builder') ? '<button class="act alt" data-a="people">去雇工匠</button>' : ''}</div>`;
     if (id === 'line') return lv >= 4 ? `<div class="gearline"><span>货郎专线</span>${seg('buy', [[1, '自动补货'], [0, '停']], s.auto.buy ? 1 : 0)}</div>` : '';
     if (!A.IDS.includes(id)) return '';
@@ -94,6 +95,7 @@
       if (a === 'tab') { P.cur.tab = d.id; P.cur.body.scrollTop = 0; P.redraw(); return; }
       if (a === 'pool') { G.Auto.toggle(s, d.id); P.redraw(); return; }
       if (a === 'inn') { P.open('inn'); return; }
+      if (a === 'bath') { P.open(s.bath.day ? 'bath' : 'bathname'); return; }
       if (a === 'people') { P.open('people'); return; }
       if (a === 'yard') { P.open('build', { id: 'yard' }); return; }
       if (a === 'buy') { s.auto.buy = d.v === '1'; P.redraw(); return; }
@@ -240,10 +242,11 @@
     if (w.serve) h += `<span>端了 ${w.serve} 盘</span>`;
     if (w.room) h += `<span>客房 ${w.room} 趟</span>`;
     if (w.hit) h += `<span>工地敲了 ${w.hit} 下</span>`;
+    if (w.bath) h += `<span>照看了 ${w.bath} 位</span>`;
     return h ? `<div class="did"><i>今天</i>${h}</div>` : r.job ? '<div class="did none"><i>今天</i><span>还没忙出成果</span></div>' : '';
   }
   /** 手艺好了有什么用，按岗位说。 */
-  const SKILL = { fisher: '抓鱼快两成半', laborer: '干活快两成半', farmer: '干活快两成半', chef: '灶上熟得快一成', waiter: '走路快一成，老师傅一趟端两盘', page: '走路快一成', builder: '几处工地的工期都短半成' };
+  const SKILL = { fisher: '抓鱼快两成半', laborer: '干活快两成半', farmer: '干活快两成半', chef: '灶上熟得快一成', waiter: '走路快一成，老师傅一趟端两盘', page: '走路快一成', bather: '药拿对的多一成，蛋也捞得更准', builder: '几处工地的工期都短半成' };
 
   function personRow(r, focus) {
     const s = G.state, Rs = G.Residents, cost = Rs.trainCost(r, s);

@@ -26,7 +26,7 @@
       <div class="tickets" aria-label="客人点的菜" hidden></div>
       <div class="mission"><button class="quest none">${ico('scroll')}<span class="q-text"></span><span class="q-prog"></span></button>
         <button class="route" hidden></button></div>
-      <div class="evs">${['slide', 'day', 'sea', 'trip', 'glow', 'run', 'book', 'feast'].map((k) => `<button class="ev ${k}" data-ev="${k}" hidden><img class="ico" alt="" draggable="false"><span></span><b></b><i></i></button>`).join('')}</div>
+      <div class="evs">${['slide', 'day', 'sea', 'trip', 'glow', 'run', 'book', 'bath', 'feast'].map((k) => `<button class="ev ${k}" data-ev="${k}" hidden><img class="ico" alt="" draggable="false"><span></span><b></b><i></i></button>`).join('')}</div>
       <button class="lamp" aria-label="点亮渔火" hidden><span class="combo" hidden><b></b><i></i></span>
         <span class="lamp-art"><img src="${url('lampOff')}" alt="" draggable="false"><img class="lit" src="${url('lampOn')}" alt="" draggable="false"></span><em></em></button>
       <button class="service" hidden></button>
