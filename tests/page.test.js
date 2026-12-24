@@ -8,12 +8,20 @@ const { resolve } = require('node:path');
 
 const root = resolve(__dirname, '..'), read = (f) => readFileSync(resolve(root, f), 'utf8');
 const page = read('index.html'), listed = [...page.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+const late = [...page.matchAll(/<script type="late" src="([^"]+)"/g)].map((m) => m[1]);      // 开了局才下载的
 const files = readdirSync(resolve(root, 'js'), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => `js/${f}`);
 
-test('每个脚本都叫到了，只叫一回，开局的 main.js 在最后', () => {
-  assert.deepEqual(listed.slice().sort(), files.sort());
-  assert.equal(new Set(listed).size, listed.length);
+test('每个脚本都叫到了，只叫一回，开局的 main.js 在头一批的最后', () => {
+  const all = listed.concat(late);
+  assert.deepEqual(all.slice().sort(), files.sort());
+  assert.equal(new Set(all).size, all.length);
   assert.equal(listed.at(-1), 'js/main.js');
+});
+
+test('外镇的画晚到：地方多了，头一回打开也不变慢；料和菜的图标、规则和话跟着头一批', () => {
+  const { G } = require('./helpers'), ids = G.Town.IDS.join('|');
+  assert.deepEqual(late.slice().sort(), files.filter((f) => new RegExp(`^js/(art|ui)/(${ids})(?!icons\\.)\\w*\\.js$`).test(f)).sort());
+  assert.ok(late.length && page.indexOf('<script type="late"') > page.indexOf('src="js/main.js"'), '写在 main.js 后头');
 });
 
 test('规则归规则，画面归画面：base、shop、village、places、story 里的不碰浏览器，也不找画面和界面那边的模块', () => {

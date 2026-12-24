@@ -158,6 +158,23 @@
       win.removeEventListener('error', trouble);
       win.removeEventListener('online', again);
       if (box) box.parentNode.removeChild(box);
+      later();
+    }
+    /** 开了局，再下外镇的画，一个跟一个；断了、读不懂，隔一会儿再要，要到为止。G.LATE 是排着队还没到的。网址带上版次，免得浏览器给旧的。 */
+    function later() {
+      var list = win.G.LATE = [].map.call(doc.querySelectorAll('script[type="late"]'), function (q) { return q.getAttribute('src'); }), junk = false, el;
+      function next() {
+        if (!list.length) return;
+        el = doc.createElement('script');
+        el.src = fresh(list[0] + '?v=' + BUILD);
+        el.onload = function () { if (junk) return miss(); list.shift(); tries = 0; next(); };
+        el.onerror = miss;
+        doc.body.appendChild(el);
+      }
+      function miss() { junk = false; setTimeout(next, WAIT[Math.min(tries++, WAIT.length - 1)]); }
+      win.addEventListener('error', function (e) { if (e.filename === el.src && e.error && e.error.name === 'SyntaxError') junk = true; });
+      tries = 0;
+      next();
     }
 
     /** 盖在最上面的一张纸条。样式也可能没到，所以样子都写在这里。 */
@@ -361,18 +378,18 @@
 <script src="js/ui/sea.js"></script>
 <script src="js/ui/news.js"></script>
 <script src="js/ui/save.js"></script>
-<!-- 外镇的画：标题出来以后再到也行，别的文件装载时都不找它们。一处一段，写在自己那行底下 -->
+<script src="js/main.js"></script>
+
+<!-- 外镇的画：浏览器不理 type="late"，开了局再悄悄下载，见最上头的 later。别的文件装载时都不找它们。一处一段，写在自己那行底下 -->
 <!-- 月牙镇 -->
-<script src="js/art/sand.js"></script>
-<script src="js/art/sandland.js"></script>
-<script src="js/art/sandlore.js"></script>
-<script src="js/ui/sand.js"></script>
+<script type="late" src="js/art/sand.js"></script>
+<script type="late" src="js/art/sandland.js"></script>
+<script type="late" src="js/art/sandlore.js"></script>
+<script type="late" src="js/ui/sand.js"></script>
 <!-- 云顶镇 -->
-<script src="js/art/snow.js"></script>
+<script type="late" src="js/art/snow.js"></script>
 <!-- 枫桥 -->
 <!-- 竹溪 -->
 <!-- 京城 -->
-<!-- 全都到了才开局 -->
-<script src="js/main.js"></script>
 </body>
 </html>

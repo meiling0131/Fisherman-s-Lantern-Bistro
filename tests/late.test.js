@@ -10,7 +10,7 @@ const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 
 const read = (f) => readFileSync(resolve(__dirname, '..', f), 'utf8');
-const files = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((f) => f !== 'js/main.js');
+const files = [...read('index.html').matchAll(/<script (?:type="late" )?src="([^"]+)"/g)].map((m) => m[1]).filter((f) => f !== 'js/main.js');
 for (const [after, f] of [['js/places/snow.js', 'js/places/demo.js'], [files.filter((f) => f.startsWith('js/story/')).pop(), 'js/story/demolore.js'], ['js/art/snowicons.js', 'js/art/demoicons.js'], [files[files.length - 1], 'js/art/demo.js']]) files.splice(files.indexOf(after) + 1, 0, 'tests/sample/' + f);
 
 /** 假的浏览器：画布什么都答应，读像素给一片透明；元素什么都有。 */
@@ -104,6 +104,14 @@ for (const id of ids) {
     assert.ok(size <= 6144, `${f} 压好了还有 ${size} 字节`);
   });
 }
+
+test('一处的画分几份下：末一份没到，就还不算到', () => {
+  const G = run(browser(), files);
+  G.LATE = ['js/ui/sand.js', 'js/art/snow.js'];                  // 排着队还没到的，见 index.html 里的 later
+  assert.deepEqual(ids.map(G.TownArt.ready), ids.map((id) => id !== 'sand' && id !== 'snow'));
+  G.LATE.shift();
+  assert.equal(G.TownArt.ready('sand'), true);
+});
 
 test('图标的名字撞上已有的，当场报错：悄悄盖掉的话，别处那个就跟着变了样', () => {
   const G = run(browser(), files);
