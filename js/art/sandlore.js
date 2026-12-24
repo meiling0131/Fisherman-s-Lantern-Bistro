@@ -3,8 +3,8 @@
 (function (G) {
   'use strict';
 
-  const Px = G.Px, PAL = G.PAL, C = G.Color, I = G.Icons, { lit, dim } = C;
-  const memo = Px.memo(), { out } = Px, WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', GOLD = '#ffd65a';
+  const Px = G.Px, PAL = G.PAL, C = G.Color, { lit, dim } = C;
+  const memo = Px.memo(), { out } = Px, WOODD = PAL.woodDark, GOLD = '#ffd65a';
   const A = (G.GrottoArt = { W: 176, H: 112 }), { W, H } = A;
   // 矿石磨出来的几样颜色，每样 [暗, 本, 亮]
   const INK = '#5a3834', CLAY = ['#b48a5e', '#d0a878', '#dfbf90', '#ecd6ae'], SKIN = ['#c08e68', '#ecc8a0', '#fbe4c6'];

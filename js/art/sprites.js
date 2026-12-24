@@ -411,7 +411,6 @@
     lobster: { W: 2.3, back: '#c63f38', side: '#e2655a', tail: '#d45048', claws: true, feelers: '#e2655a' },
     loach: { W: 1.4, back: '#8f8a86', side: '#e6e2da', tail: '#b4aca4', stripe: '#a59a8c', feelers: '#6f665e' },
     char: { W: 2.6, back: '#5b7f9c', side: '#f3d3cf', tail: '#e2836f', stripe: '#6f93ad' },
-    perch: { W: 3.2, back: '#8a9a3c', side: '#dcd884', tail: '#e8643a', bars: '#39452c' },
     // 海货，见 places/sea.js：whip 尾巴拖得细长，wings 张着翅膀，spots 一身斑点，bill 长嘴，sail 背上竖着帆，spiny 圆滚滚一身刺
     hairtail: { W: 1.5, back: '#a9bfd8', side: '#f2f8ff', tail: '#c4d4e6', whip: true },
     croaker: { W: 2.8, back: '#d8962a', side: '#ffe07a', tail: '#f0b23c' },

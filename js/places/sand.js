@@ -143,6 +143,16 @@
     taste: { salt: 2, sweet: 0, sour: 0, hot: 2, aroma: 3 },
     master: { id: 'ma', name: '麻婶', ask: '泉里的银鳅最嫩。你叉三条来，我教你怎么烤。', done: '火要旺，孜然最后撒，香气就锁住了。', known: '回去多烤几回，手就熟了。' },
     second: { dish: 'chili_loach', ask: '你把咱们的口味摸透了。来，我压箱底的那锅也教你。', done: '辣椒先下油锅，油红了再放鱼，一锅都是红的。' },
+    // 泉眼深处的五道黑、葡萄沟的葡萄，还有镇上人教的三道菜
+    food: {
+      fish: { perch: { name: '五道黑', zones: ['pool_deep'], tier: 2, hand: 0, cruise: 1.2, flee: 3.2, alert: 2.2, from: 6, to: 24, count: 3, len: 14, cm: 30 } },
+      items: { grape: { name: '葡萄', kind: 'side', worth: 10, taste: { sweet: 1 } } },      // 货郎不卖，自己去沟里摘
+      recipes: {
+        raisin_rice: { name: '葡萄干抓饭', tier: 3, needs: { rice: 1, lamb: 1, grape: 1 }, time: 12, price: 130, style: 'toss' },
+        willow_perch: { name: '红柳烤鱼', tier: 4, needs: { perch: 1, cumin: 1, chili: 1 }, time: 12, price: 195, style: 'heat' },
+        gulouzi: { name: '古楼子', tier: 4, needs: { lamb: 2, flour: 1, spice: 1 }, time: 14, price: 230, style: 'heat' },
+      },
+    },
     folk: [
       { id: 'sha', name: '赶驼的老沙', axis: 'salt', say: '沙里走一天，汗都出干了。菜得咸一点，人才有力气。', more: ['骆驼认路，比我认得还准。', '起风的时候别急着走，等沙子落了再说。'] },
       { id: 'niu', name: '卖瓜的阿甜', axis: 'sweet', say: '瓜已经够甜啦。菜里还放糖？那可吃不下。', more: ['敲一敲，声音闷的瓜才熟。', '瓜皮别扔，骆驼爱吃。'] },

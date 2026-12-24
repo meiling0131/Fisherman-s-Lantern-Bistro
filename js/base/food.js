@@ -217,19 +217,6 @@
     // 试菜失败的产物：能端出去卖，但不在菜谱里
     hodgepodge: { name: '神秘大杂烩', tier: 1, needs: {}, time: 0, price: 12, odd: true },
   };
-  // ---- 月牙镇 ----  泉眼深处的五道黑、葡萄沟的葡萄，还有镇上人教的三道菜，见 places/sand.js
-  Object.assign(G.ITEMS, {
-    perch: { name: '五道黑', kind: 'fish' },
-    grape: { name: '葡萄', kind: 'side', worth: 10 },      // 货郎不卖，自己去沟里摘
-  });
-  Object.assign(G.FISH, {
-    perch: { name: '五道黑', zones: ['pool_deep'], tier: 2, hand: 0, cruise: 1.2, flee: 3.2, alert: 2.2, from: 6, to: 24, count: 3, len: 14, cm: 30, town: 'sand' },
-  });
-  Object.assign(G.RECIPES, {
-    raisin_rice: { name: '葡萄干抓饭', tier: 3, needs: { rice: 1, lamb: 1, grape: 1 }, time: 12, price: 130, style: 'toss', town: 'sand' },
-    willow_perch: { name: '红柳烤鱼', tier: 4, needs: { perch: 1, cumin: 1, chili: 1 }, time: 12, price: 195, style: 'heat', town: 'sand' },
-    gulouzi: { name: '古楼子', tier: 4, needs: { lamb: 2, flour: 1, spice: 1 }, time: 14, price: 230, style: 'heat', town: 'sand' },
-  });
 
   G.DISH_ORDER = Object.keys(G.RECIPES);                               // 出餐台上可能有的菜
   G.RECIPE_ORDER = G.DISH_ORDER.filter((id) => !G.RECIPES[id].odd);    // 做得出来的菜
@@ -244,4 +231,20 @@
   /** 一份食材值几个金币：货郎卖什么价就是什么价；他不卖、自己种的，写在 worth 里。 */
   G.worth = (id) => G.SHOP[id] || G.ITEMS[id].worth || 0;
   G.SHOP_ORDER = Object.keys(G.SHOP);          // 今天摆出来的是其中几样，见 G.Building.shopList
+
+  // ---- 外镇自己的 ----
+  /**
+   * 只有那儿才有的，写在各镇自己的文件里，登记的时候添进来（G.Town.add 的 food）：
+   *   fish    { 代号: 写法同 G.FISH }，水域写 pool（浅水）、pool_deep（深水）
+   *   items   { 代号: { name, kind: 'side', worth 值几个金币, shop 村里的货郎卖几个（当地价的一倍半；写了才肯捎，worth 就不用写了）, taste { sweet: 1 } 下了锅添什么味道 } }
+   *   recipes { 代号: 写法同 G.RECIPES，taste 是味道特别的菜自己写的底味 }
+   */
+  G.addFood = (town, { fish, items, recipes }) => {
+    for (const id of Object.keys(fish || {})) { G.ITEMS[id] = { name: fish[id].name, kind: 'fish' }; G.FISH[id] = Object.assign({ town }, fish[id]); }
+    for (const id of Object.keys(items || {})) {
+      G.ITEMS[id] = items[id];
+      if (items[id].shop) { G.SHOP[id] = items[id].shop; G.SHOP_ORDER.splice(G.SHOP_ORDER.indexOf('wood'), 0, id); }      // 木头、石头摆在最后
+    }
+    for (const id of Object.keys(recipes || {})) { G.RECIPES[id] = Object.assign({ town }, recipes[id]); G.DISH_ORDER.push(id); G.RECIPE_ORDER.push(id); }
+  };
 })(globalThis.G = globalThis.G || {});

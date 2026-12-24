@@ -19,8 +19,8 @@
   L.key = (items) => items.slice().sort().join('+');
   L.tried = (s, items) => !!s.tried[L.key(items)];
 
-  const BOOK = {};           // 食材组合 -> 菜
-  for (const id of G.RECIPE_ORDER) BOOK[L.key(Object.keys(G.RECIPES[id].needs))] = id;
+  let book = null;           // 食材组合 -> 菜；头一回试菜才排，外镇的菜登记得晚
+  const match = (items) => (book = book || Object.fromEntries(G.RECIPE_ORDER.map((id) => [L.key(Object.keys(G.RECIPES[id].needs)), id])))[L.key(items)] || 'hodgepodge';
 
   /** 这道菜的用料。没学会时只露出主料，其余是 null。 */
   L.clue = (s, id) => Object.keys(G.RECIPES[id].needs).map((it, i) => (i === 0 || s.known[id] ? it : null));
@@ -45,7 +45,7 @@
     if (items.some((it) => !(s.inv[it] > 0)) || L.tried(s, items)) return null;
     G.takeItems(s, Object.fromEntries(items.map((it) => [it, 1])));
     s.tried[L.key(items)] = 1;
-    const id = BOOK[L.key(items)] || 'hodgepodge';
+    const id = match(items);
     s.dishes[id] = (s.dishes[id] || 0) + 1;
     if (id === 'hodgepodge') return Object.assign({ ok: false, id, fresh: false }, hintFor(s, items));
     const r = G.RECIPES[id];

@@ -78,11 +78,11 @@
     return null;
   }
 
-  const SWIM = Object.keys(G.FISH).filter((sp) => G.FISH[sp].zones.length);      // 外海的鱼不在这儿，见 places/sea.js
+  const swimmers = () => Object.keys(G.FISH).filter((sp) => G.FISH[sp].zones.length);      // 外海的鱼不在这儿，见 places/sea.js
   /** 各鱼种此刻应有的数量。 */
   F.targetCounts = (clock, state) => {
     const out = {};
-    for (const sp of SWIM) {
+    for (const sp of swimmers()) {
       const d = G.FISH[sp];
       let n = clock >= d.from && clock < d.to ? d.count : 0;
       if (n && state.daily.weather === '小雨' && d.zones.includes('river_shallow')) n += 2;
@@ -101,7 +101,7 @@
     G.Fight.reset();                       // 换了一局，没拉完的大鱼就算了
     allowed = {}; pools = {}; timers = {};
     const here = map.town || '', own = here && G.TOWNS[here].fish;
-    for (const sp of SWIM) {
+    for (const sp of swimmers()) {
       if (sp !== own && (G.FISH[sp].town || '') !== here) continue;      // 外镇的水都叫 pool，别处的鱼不来，也不占这儿的随机数
       const mask = new Uint8Array(G.ZONE_NAMES.length);
       let pool = [];

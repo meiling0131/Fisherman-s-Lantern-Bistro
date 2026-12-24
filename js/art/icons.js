@@ -34,9 +34,9 @@
   I.img = (name, cls) => `<img class="ico${cls ? ' ' + cls : ''}" src="${I.url(name)}" alt="" draggable="false">`;
 
   // ---------- 鱼虾蟹贝 ----------
-  for (const sp of Object.keys(S.FISH_ART)) {
-    defs[sp] = () => fit(S.fishBig(sp, Math.min(1.7, 12.5 / G.FISH[sp].len)));
-  }
+  /** 添一条鱼：水里游的、图标都照 art 来，写法见 art/sprites.js 的 FISH_ART。 */
+  I.fish = (sp, art) => { S.FISH_ART[sp] = art; defs[sp] = () => fit(S.fishBig(sp, Math.min(1.7, 12.5 / G.FISH[sp].len))); };
+  for (const sp of Object.keys(S.FISH_ART)) I.fish(sp, S.FISH_ART[sp]);
   defs.crab = () => fromMap([
     '.rr........rr.',
     'rrrr......rrrr',

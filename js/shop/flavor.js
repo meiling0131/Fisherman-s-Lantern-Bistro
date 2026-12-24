@@ -22,7 +22,7 @@
   const STYLE = { heat: { salt: 1, aroma: 1 }, toss: { salt: 1, aroma: 1 }, stew: { salt: 1, sweet: 1 } };
   const RAW = {
     spice: { hot: 1, aroma: 1 }, osmanthus: { sweet: 1, aroma: 1 }, mugwort: { aroma: 1 }, leaf: { aroma: 1 }, sugar: { sweet: 1 },
-    cumin: { aroma: 1 }, butter: { aroma: 1 }, chili: { hot: 1 }, berry: { sour: 1 }, grape: { sweet: 1 },
+    cumin: { aroma: 1 }, butter: { aroma: 1 }, chili: { hot: 1 }, berry: { sour: 1 },
   };
   const OWN = {
     big_soup: { salt: 1 }, salt_shrimp: { salt: 2 }, fried_sardine: { salt: 2, aroma: 1 }, squid_plate: { salt: 2, hot: 1, aroma: 2 },
@@ -34,14 +34,15 @@
     toon_egg: { salt: 1, aroma: 2 }, tea_egg: { salt: 2, aroma: 2 }, bitter_greens: { salt: 1, sour: 1 }, plum_fish: { salt: 1, sour: 2, aroma: 1 }, cold_noodle: { salt: 1, sour: 1, aroma: 1 },
     bean_soup: { sweet: 1 }, plum_soup: { sweet: 1, sour: 2 }, melon_ice: { sweet: 2 }, wine_dumpling: { sweet: 2, aroma: 1 }, osmanthus_taro: { sweet: 2, aroma: 1 },
   };
+  // 外镇自己的料、菜，味道写在它们的登记里（taste）
   const put = (o, t, top) => { for (const k of Object.keys(t)) o[k] = Math.min(top, o[k] + t[k]); return o; };
   /** 一道菜本来的味道。 */
   F.base = (id) => {
     const o = {}, r = G.RECIPES[id];
     for (const k of AXES) o[k] = 0;
-    if (OWN[id]) return put(o, OWN[id], 3);
+    if (OWN[id] || r.taste) return put(o, OWN[id] || r.taste, 3);
     put(o, STYLE[r.style], 3);
-    for (const it of Object.keys(r.needs)) if (RAW[it]) put(o, RAW[it], 3);
+    for (const it of Object.keys(r.needs)) put(o, RAW[it] || G.ITEMS[it].taste || {}, 3);
     return o;
   };
   /** 加了这几样以后的味道。 */

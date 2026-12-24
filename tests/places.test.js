@@ -211,3 +211,30 @@ test('驿站排先后：有新鲜事的在前头，再是最近去的，都没�
     assert.deepEqual(G.Town.order(q).slice(0, 2), ['busy', 'snow']);
   });
 });
+
+test('这儿才有的料、鱼、菜写在它自己的登记里：货郎、菜谱、试菜、改良、水里都认得', () => {
+  G.Town.add('test2', sampleTown({
+    name: '有吃的地方', games: {}, fish: 'minnow', dish: 'maple_minnow', goods: { maple: 9 },
+    food: {
+      fish: { minnow: { name: '枫叶鱼', zones: ['pool'], tier: 1, hand: 0, cruise: 1, flee: 2.6, alert: 1.8, from: 6, to: 24, count: 4, len: 9, cm: 14 } },
+      items: { maple: { name: '枫糖', kind: 'side', shop: 14, taste: { sweet: 1 } }, moss: { name: '青苔', kind: 'side', worth: 6 } },
+      recipes: { maple_minnow: { name: '枫糖小鱼', tier: 3, needs: { minnow: 1, maple: 1 }, time: 9, price: 110, style: 'heat' }, moss_soup: { name: '青苔汤', tier: 2, needs: { moss: 2 }, time: 9, price: 40, style: 'stew', taste: { salt: 2 } } },
+    },
+  }));
+  const s = begin();
+  assert.deepEqual([G.ITEMS.minnow.name, G.ITEMS.minnow.kind, G.FISH.minnow.town, G.RECIPES.maple_minnow.town], ['枫叶鱼', 'fish', 'test2', 'test2']);
+  assert.deepEqual([G.RECIPE_ORDER.slice(-2), G.DISH_ORDER.slice(-2)], [['maple_minnow', 'moss_soup'], ['maple_minnow', 'moss_soup']]);
+  assert.deepEqual([G.worth('maple'), G.worth('moss')], [14, 6]);
+  assert.ok(G.SHOP_ORDER.indexOf('maple') < G.SHOP_ORDER.indexOf('wood'), '木头、石头还是摆在最后');
+  assert.equal(G.Cooking.learnt(s, 'maple_minnow'), false, '要去学');
+  assert.equal(G.Flavor.base('maple_minnow').sweet, 1, '枫糖添一点甜');
+  assert.deepEqual(G.Flavor.base('moss_soup'), { salt: 2, sweet: 0, sour: 0, hot: 0, aroma: 0 }, '自己写了味道的照写的');
+  assert.equal(G.Building.shopList(s).includes('maple'), false);
+  assert.equal(G.Town.go('test2'), true);
+  assert.ok(G.fish.length && G.fish.every((f) => f.sp === 'minnow'));
+  G.Town.buy(s, 'maple', 1);
+  G.Town.back();
+  assert.ok(G.Building.shopList(s).includes('maple'), '搭上线了，货郎也捎');
+  s.inv.minnow = s.inv.maple = 2;
+  assert.equal(G.Lab.test(s, ['minnow', 'maple']).id, 'maple_minnow');
+});

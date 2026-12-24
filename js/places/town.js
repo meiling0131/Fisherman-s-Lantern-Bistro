@@ -17,13 +17,14 @@
   //   water 那儿的水叫什么，fish 水里是什么鱼（掌勺的要的那种），dish 掌勺的教哪道菜、give 要几条鱼才教，goods 市集上的料和价钱，taste 那儿的人爱吃什么味道（0–3）
   //   master 掌勺的；second 攒够了星，再教一道，见 shop/flavor.js
   //   folk 镇民：五位各说一样口味（axis），say 是那句话，more 是问过以后的闲话；别的人不写 axis，只有 more。hello 过路人随口说的；fest 过节那天说的
-  //   notes 从那儿来的客人在客栈留的条子；games 自己的跑道，跟 places/play.js 里的一样写法；map 见 places/townmap.js；out 见 places/outing.js
+  //   food 只有那儿才有的料、鱼、菜，见 base/food.js 的 G.addFood；notes 从那儿来的客人在客栈留的条子；games 自己的跑道，跟 places/play.js 里的一样写法；map 见 places/townmap.js；out 见 places/outing.js
   G.TOWNS = {};
   T.IDS = [];
   T.add = (id, def) => {
     G.TOWNS[id] = def;
     def.by = def.by || 'cart';
     def.out = G.Outing.fit(def.out);
+    if (def.food) G.addFood(id, def.food);
     T.IDS.push(id);
     for (const k of Object.keys(def.games)) G.Play.add(k, Object.assign({ town: id }, def.games[k]));
   };
