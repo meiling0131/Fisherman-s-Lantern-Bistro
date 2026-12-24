@@ -724,7 +724,7 @@
       b.ell(10.5, 8 + y, 9.6, 6 - y, '#cfc0a8').ell(10, 7.4 + y, 9, 5.2 - y, '#fffaf0').ell(7, 5 + y, 4.4, 1.6, '#ffffff').r(0, 7 + y, 3, 2, '#e0d4c0').ell(18, 7.6 + y, 1.8, 4.4 - y, '#cfe2a0');
       b.r(6, 6 + y, 1, 2, LINE).r(11, 6 + y, 1, 2, LINE).r(8, 8 + y, 2, 1, '#c8583a').r(4, 8 + y, 2, 1, '#f8b0a8').r(12, 8 + y, 2, 1, '#f8b0a8');
       for (const x of [3, 7, 11, 15]) b.p(x, 12 + (x > 5 && x < 13 ? 1 : 0), '#b8a88e');
-    }, (o) => (o.t < 0.35 ? 1 : 0)],
+    }, (o) => (o.busy || o.t < 0.35 ? 1 : 0)],
     /** 西瓜凳：半个瓜扣着当凳子，面上是红瓤黑籽的垫子。 */
     melon_stool: [18, 17, (b) => {
       const Q = MORE.melon;
@@ -758,14 +758,14 @@
       for (const x of [2, 7, 13]) b.r(x, 15, 1, 2, Q.k);
     }],
     /** 小木马：少了一条腿，底下垫着块木片。 */
-    wood_horse: [30, 29, (b, f) => steed(b, 1, 1, f ? f * 2 - 3 : 0), (o, t) => (o.t < 1.6 ? 1 + (Math.floor(t * 5) % 2) : 0)],
+    wood_horse: [30, 29, (b, f) => steed(b, 1, 1, f ? f * 2 - 3 : 0), (o, t) => (o.busy || o.t < 1.6 ? [0, 1, 0, 2][Math.floor(t * 4) % 4] : 0)],
   };
   if (G.DecorArt.add) G.DecorArt.add(F.FURN);
   /** 单看一件家具，图鉴用。 */
   F.furn = (id, f) => memo(`furn:${id}:${f || 0}`, () => { const [w, h, draw] = F.FURN[id], b = Px.brush(w, h); draw(b, f || 0); return out(b); });
 
   // ---------- 图鉴 ----------
-  const NAME = { greens: '青菜', radish: '萝卜', bean: '豆子', cress: '荠菜', napa: '白菜', chive: '韭菜', cuke: '黄瓜', eggplant: '茄子', melon: '西瓜', taro: '芋头', tomato: '番茄', chili: '辣椒', corn: '玉米', potato: '土豆', pumpkin: '南瓜', persimmon: '柿子', pear: '梨', plum: '青梅', toon: '香椿', plaque: '木牌', spool: '风筝线轴', horse: '小木马', hoe: '旧锄头', wine: '一坛酒', radish_pillow: '萝卜抱枕', melon_stool: '西瓜凳', pumpkin_lamp: '南瓜灯', napa_cushion: '白菜坐垫', taro_stool: '芋头凳', wood_horse: '小木马' };
+  const NAME = { greens: '青菜', radish: '萝卜', bean: '豆子', cress: '荠菜', napa: '白菜', chive: '韭菜', cuke: '黄瓜', eggplant: '茄子', melon: '西瓜', taro: '芋头', tomato: '番茄', chili: '辣椒', corn: '玉米', potato: '土豆', pumpkin: '南瓜', persimmon: '柿子', pear: '梨', plum: '青梅', toon: '香椿', plaque: '木牌', spool: '风筝线轴', horse: '小木马', hoe: '旧锄头', wine: '一坛酒', radish_pillow: '萝卜抱枕', melon_stool: '西瓜凳', pumpkin_lamp: '南瓜灯', napa_cushion: '白菜坐垫', taro_stool: '芋头墩子', wood_horse: '小木马' };
   /** 几栏：[[栏名, 标题, () => [[说明, 画布, 底色]…]]…]，看哪一栏才画哪一栏。 */
   F.gallery = () => {
     const TWO = [0, 1], FOUR = [0, 1, 2, 3], LV = [1, 2, 3], LOOKS = [['', '平常'], ['spring', '春'], ['summer', '夏'], ['autumn', '秋'], ['snow', '冬']], WALK = ['跑', '跑', '跑', '停下'];
