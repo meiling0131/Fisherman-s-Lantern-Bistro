@@ -10,7 +10,7 @@
   Px.lighten(world);
   const cam = (R.cam = { x: 0, y: 0 });       // 画面左上角在世界里的哪儿（逻辑像素）
   const list = (R.list = []);                 // 这一帧要按前后排的东西
-  const inset = (R.inset = { top: 0, bottom: 0 });      // 上头顶栏、下头按钮挡住的高度（逻辑像素）
+  const inset = (R.inset = { top: 0, bottom: 0, left: 0, right: 0 });      // 四边挡住多少（逻辑像素）：顶栏、下头的按钮、左边的摇杆、右边的按钮
   R.time = 0;                                 // 画了几秒
   R.w = R.h = 0;                              // 画面多大（逻辑像素）
   R.scale = R.unit = 1;                       // 一个逻辑像素占几个 CSS 像素、几个设备像素
@@ -51,9 +51,8 @@
     R.scale = R.unit / dpr;
     R.w = Math.ceil(W / R.scale); R.h = Math.ceil(H / R.scale);
     if (!R.pad) { R.w = Math.min(mapW, R.w); R.h = Math.min(mapH, R.h); }
-    const [top, bottom] = W > H && H <= 520 ? [46, 56] : W >= 700 && H >= 700 ? [52, 100] : [84, 96];
-    inset.top = Math.round(top / R.scale);
-    inset.bottom = Math.round(bottom / R.scale);
+    const [top, bottom, left, right] = W > H && H <= 520 ? [46, 56, 110, 208] : W >= 700 && H >= 700 ? [52, 100, 148, 124] : [84, 96, 0, 0];
+    Object.assign(inset, { top: Math.round(top / R.scale), bottom: Math.round(bottom / R.scale), left: Math.round(left / R.scale), right: Math.round(right / R.scale) });
     world.width = R.w; world.height = R.h;
     world.style.width = R.w * R.scale + 'px';
     world.style.height = R.h * R.scale + 'px';
@@ -100,7 +99,7 @@
   // ---------- 镜头 ----------
   const TILT = 46;                            // 站在小馆门前，镜头最多往上抬多少，好看见整栋楼
   const NORTH = 48;                           // 地图上沿外头还能再往上看多少（逻辑像素）
-  const TOP_BAR = 76, FOOT = 96;              // 在屋里：上头顶栏、下头大按钮占的高度（CSS 像素）
+  const TOP_BAR = 76, FOOT = 96, KEYS = 240;  // 在屋里：上头顶栏、下头大按钮占的高度（CSS 像素）；竖着拿的时候，那几个按钮一直占到多高
   const pan = { x: 0, y: 0 };                 // 拖着看别处：镜头离主角多远（逻辑像素）
   const glide = { x: 0, y: 0 };               // 上楼下楼那一下，镜头慢慢挪过去：还差多远
   let held = false, homing = false;           // 手指还拖着画面；正回到主角身边
@@ -127,12 +126,21 @@
   /** 镜头看得到哪儿为止（世界里）：[左, 上, 右, 下]。镇子最上面几行就是远景，不用再往上看；屋里连顶栏、按钮挡住的那截一起算。 */
   function edges() {
     if (!G.Home.inside) return [0, G.Town.at ? 0 : -Math.min(NORTH, inset.top), G.map.w * TILE, G.map.h * TILE];
-    const b = G.Room.box(G.Home.map);
-    return [b.x - 4, b.y - Math.round(TOP_BAR / R.scale), b.x + b.w + 4, b.y + b.h + Math.round(FOOT / R.scale)];
+    const b = G.Room.box(G.Home.map), many = G.Home.map.rooms.length > 1;      // 隔成几间的，东头和底下让出按钮占的：走到角落里人也不压在按钮底下
+    return [b.x - 4, b.y - Math.round(TOP_BAR / R.scale), b.x + b.w + 4 + (many ? inset.right : 0), b.y + b.h + Math.round((many && R.h > R.w ? KEYS : FOOT) / R.scale)];
+  }
+  const DOORWAY = 28, SLIDE = 4;              // 门洞那头多看多少，好把门洞露全（逻辑像素）；过门洞的时候，几格里头滑到隔壁
+  /**
+   * 隔成几间的屋子横着对着哪儿：人在哪间就看哪间。那间连着两头摇杆、按钮占的，画面装得下就摆正中，装不下按人在里头走到了几成来挪；过门洞那几步，滑到隔壁去。
+   * t 是人站在第几格（带小数），返回画面正中对着的 x。只看人站在哪儿，进屋、醒来、换了一局就直接在那儿了。
+   */
+  function across(t) {
+    const view = ({ x, w }) => { const lo = x * TILE - Math.max(DOORWAY, inset.left), hi = (x + w) * TILE + Math.max(DOORWAY, inset.right), k = G.clamp((t - x) / w, 0, 1); return hi - lo > R.w ? lo + R.w / 2 + (hi - lo - R.w) * k : (lo + hi) / 2; };
+    return G.Home.map.rooms.reduce((at, q, i) => { const k = i ? G.clamp((t - q.x + 0.5) / SLIDE + 0.5, 0, 1) : 1; return at + (view(q) - at) * k * k * (3 - 2 * k); }, 0);
   }
   /**
    * 这一帧镜头在哪：人站在没被顶栏和按钮挡住的那块的正中；ahead 是往前多看多少，海上朝着船头。
-   * 屋里不一样：比画面小就整间摆在正中，装不下就按人走到了几成来挪，走到墙边正好看到墙头。布置的时候看 R.pad。
+   * 屋里不一样：比画面小就整间摆在正中，装不下就按人走到了几成来挪，走到墙边正好看到墙头；隔成几间的见 across。布置的时候看 R.pad。
    */
   R.follow = (dt, ahead) => {
     if (R.pad && G.Home.inside) return aim();
@@ -140,8 +148,8 @@
     tilt += (G.Lodge.facing() * TILT - tilt) * (1 - Math.exp(-dt * 4));
     eye = { x: me.x + more.x, y: me.y - lift(me) + more.y - Math.round(tilt) };
     if (G.Home.inside) {
-      const { w, h } = G.Home.map;
-      eye = { x: x0 + R.w / 2 + (x1 - x0 - R.w) * (me.x / TILE - 1) / (w - 2), y: y0 + mid + (y1 - y0 - R.h) * (me.y / TILE - 2) / (h - 3) };
+      const { w, h, rooms } = G.Home.map;
+      eye = { x: rooms.length > 1 ? across(me.x / TILE) : x0 + R.w / 2 + (x1 - x0 - R.w) * (me.x / TILE - 1) / (w - 2), y: y0 + mid + (y1 - y0 - R.h) * (me.y / TILE - 2) / (h - 3) };
     }
     const at = !G.Home.inside && !G.Town.at && R.gazes.reduce((q, fn) => q || fn(), null);
     if (at) spot = at;

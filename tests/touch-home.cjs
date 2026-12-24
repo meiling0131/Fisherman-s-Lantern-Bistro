@@ -1,5 +1,5 @@
 'use strict';
-// 触屏：家具四面转着摆（按「转个向」、按影子边上的圆钮、一只手拖着另一只手按）；小屋接上厢房、小院以后点哪间看哪间，床拖去厢房，走进院子打水、从院门出去；院子里的家具买来摆上，摸蛋、坐石凳、点灯串；早上点一点来串门的、阿舟和猫。
+// 触屏：家具四面转着摆（按「转个向」、按影子边上的圆钮、一只手拖着另一只手按）；小屋接上厢房、小院以后点哪间看哪间，床拖去厢房，走进院子打水、从院门出去；走到哪间镜头看哪间，人不压在按钮底下；院子里的家具买来摆上，摸蛋、坐石凳、点灯串；早上点一点来串门的、阿舟和猫。
 module.exports = ({ assert, forward, says, onScreen, settle }) => {
   /** 第 25 天，小屋盖到几级就几级，手头宽裕，屋里没有别的事。 */
   const calm = (p, cot, own) => p.evaluate(([cot, own]) => {
@@ -189,6 +189,69 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
   }
   yard.indoors = true;
 
+  async function lens({ p }) {
+    await calm(p, 7);
+    await p.evaluate(() => { G.HomeFolk.clear(); G.HomeFolk.update = () => {}; });
+    /** 站到这一格（带不带上哪一间），过两帧量一量：人离右边、下边那几个按钮多近（负的是压着了）、画面里有几成是她那间。 */
+    const look = (x, y, i) => p.evaluate(async ([x, y, i]) => {
+      const frame = () => new Promise((ok) => requestAnimationFrame(ok)), R = G.Render, m = G.Home.map;
+      G.Actor.place(G.player, x, y); G.Home.up(); await frame(); await frame();
+      const v = R.scale, box = document.getElementById('world').getBoundingClientRect(), px = box.left + (x * 16 + 8 - R.cam.x) * v, py = box.top + (y * 16 + 10 - R.cam.y) * v, q = m.rooms[i];
+      const near = ['.deco-in', '.act-key', '.service'].map((e) => document.querySelector(`#hud ${e}`)).filter((e) => e && !e.hidden && e.offsetParent).map((e) => {
+        const r = e.getBoundingClientRect(), dx = Math.max(r.left - px - 8 * v, px - 8 * v - r.right), dy = Math.max(r.top - py, py - 24 * v - r.bottom);
+        return dx > 0 && dy > 0 ? Math.hypot(dx, dy) : Math.max(dx, dy);
+      });
+      const l = Math.max(R.cam.x, q.x * 16), r = Math.min(R.cam.x + R.w, (q.x + q.w) * 16);
+      return { at: [x, y], keys: near.length, gap: Math.round(Math.min(...near)), full: +((r - l) / Math.min(R.w, q.w * 16)).toFixed(2), across: +(px / innerWidth).toFixed(2), cam: [R.cam.x, R.cam.y] };
+    }, [x, y, i]);
+    const { rooms, gates } = await p.evaluate(() => ({ rooms: G.Home.map.rooms, gates: G.Home.map.gates })), row = gates[0].y, seen = [];
+    for (const [i, q] of rooms.entries()) {
+      const e = q.x + q.w - 1, in2 = Math.min(2, i * 2);
+      for (const [x, y, least] of [[q.x, row, i ? 0.6 : 0.8], [q.x + in2, row, 0.75], [q.x + (q.w >> 1), 8, 0.95], [e, i === 2 ? 6 : 2, 0.6], [e, 14, 0.6], [q.x + in2, 14, 0.75]]) {
+        const o = await look(x, y, i);
+        seen.push(o);
+        assert.ok(o.keys >= 2, '按钮没量着');
+        assert.ok(o.gap >= 0, `第 ${i} 间，人压在按钮底下：${JSON.stringify(o)}`);
+        assert.ok(o.full >= least, `第 ${i} 间，看着的多半是隔壁：${JSON.stringify(o)}`);
+        assert.ok(o.across > 0.03 && o.across < 0.95, `第 ${i} 间，人快出画面了：${JSON.stringify(o)}`);
+      }
+    }
+    // 真走过去：过门洞的时候镜头滑过去，只往前，不跳
+    for (const g of gates) {
+      const got = await p.evaluate(async (g) => {
+        G.Actor.place(G.player, g.x - 4, g.y);
+        const out = [], R = G.Render, frame = () => new Promise((ok) => requestAnimationFrame(ok));
+        await frame(); await frame();
+        G.Actor.goTo(G.player, G.Home.map, g.x + 4, g.y);
+        for (let n = 0; n < 600 && (n < 5 || G.player.moving); n++) { await frame(); out.push([G.player.x, R.cam.x]); }
+        return out;
+      }, g);
+      assert.ok(got.length && got.at(-1)[0] >= (g.x + 4) * 16, '没走过门洞');
+      const jumps = got.slice(1).map(([x, c], n) => [c - got[n][1], x - got[n][0]]);
+      assert.ok(jumps.every(([c, x]) => c >= 0 && c <= x * 7 + 2), `镜头跳了：${JSON.stringify(jumps.filter(([c, x]) => c < 0 || c > x * 7 + 2))}`);
+    }
+    // 一觉在厢房里醒来，头一帧就在厢房
+    const woke = await p.evaluate(async () => {
+      const s = G.state, frame = () => new Promise((ok) => requestAnimationFrame(ok));
+      G.Home.leave(); s.home.fix = { bed: [29, 9] }; G.Home.wake(); G.Render.follow(0);
+      const first = [G.Render.cam.x, G.Render.cam.y];
+      for (let n = 0; n < 30; n++) await frame();
+      return { first, later: [G.Render.cam.x, G.Render.cam.y] };
+    });
+    assert.deepEqual(woke.first, woke.later);
+    // 还是一间的小屋：照从前那样，整间按走到了几成来挪
+    await calm(p, 5);
+    for (const [x, y] of [[1, 4], [11, 8], [22, 14]]) {
+      const { cam } = await look(x, y, 0), was = await p.evaluate(() => {
+        const R = G.Render, b = G.Room.box(G.Home.map), [x0, x1] = [b.x - 4, b.x + b.w + 4], at = x0 + R.w / 2 + (x1 - x0 - R.w) * (G.player.x / 16 - 1) / (G.Home.map.w - 2);
+        return x1 - x0 < R.w ? Math.round((x0 + x1 - R.w) / 2) : Math.max(x0, Math.min(x1 - R.w, Math.round(at) - (R.w >> 1)));
+      });
+      assert.equal(cam[0], was);
+    }
+    if (process.env.SHOW) for (const o of seen) console.log(JSON.stringify(o));
+  }
+  lens.indoors = true;
+
   async function things({ p }) {
     const tabs = () => p.$$eval('.deco-tabs button', (list) => list.map((e) => e.dataset.id));
     await calm(p, 6);
@@ -280,5 +343,5 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
   }
   folk.indoors = true;
 
-  return { '家具四面转': spin, '厢房和小院': wings, '走进院子': yard, '院子里的家具': things, '院子里的人和猫': folk };
+  return { '家具四面转': spin, '厢房和小院': wings, '走进院子': yard, '走到哪间看哪间': lens, '院子里的家具': things, '院子里的人和猫': folk };
 };
