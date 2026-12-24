@@ -66,8 +66,8 @@
 
   R.count = (s, job) => s.residents.reduce((n, r) => n + (r.job === job ? 1 : 0), 0);
 
-  /** 这个岗位最多几个人：工匠看工棚几级。 */
-  R.max = (s, job) => (job === 'builder' ? G.BUILDINGS.yard.crew[s.buildings.yard] : G.JOBS[job].max);
+  /** 这个岗位最多几个人：工匠看工棚几级，船工看渔船几级。 */
+  R.max = (s, job) => { const at = G.BUILDINGS[G.JOBS[job].needs]; return at && at.crew ? at.crew[s.buildings[G.JOBS[job].needs]] : G.JOBS[job].max; };
 
   /** 村里有没有这份工：要的楼有了，要的地开了。 */
   R.known = (s, job) => { const at = G.JOBS[job].needs; return !at || (at === 'farm' ? G.Farm.open(s) : s.buildings[at] > 0); };
@@ -128,7 +128,7 @@
   function credit(s, r, it, n) {
     const got = book(s, r).got;
     got[it] = (got[it] || 0) + n;
-    G.Auto.log(s, isFish(it) ? 'fisher' : 'laborer', n);
+    G.Auto.log(s, G.Crew.bearer(s, r) ? 'crew' : isFish(it) ? 'fisher' : 'laborer', n);
     if (isFish(it)) s.stats.caughtToday += n;
   }
 
@@ -149,8 +149,10 @@
   /** 收工、过夜：背着的都算数。 */
   R.settle = (s) => { for (const r of s.residents) R.unload(s, r, true); };
 
-  /** 今天该领哪份工钱：上过什么班领什么。工匠没工地的日子不要钱。 */
-  const dueJob = (s, r) => r.shift || (r.job === 'builder' && !s.sites.length ? null : r.job);
+  /** 今天有没有活：工匠要有工地，船工要出了海，别的来了就算。没活的日子不要工钱。 */
+  const working = (s, r) => (r.job === 'builder' ? s.sites.length > 0 : r.job === 'sailor' ? s.daily.crew.who.includes(r.id) : !!r.job);
+  /** 今天该领哪份工钱：上过什么班领什么。 */
+  const dueJob = (s, r) => r.shift || (working(s, r) ? r.job : null);
 
   /** 这个人干这份工，今天多少工钱：手艺越好越贵，抽到帮厨减半。 */
   const wageOf = R.wage = (s, r, job) => { const n = Math.round(G.JOBS[job].wage * G.SKILLS[skill(r)].wage); return G.Cards.has(s, 'crew') ? Math.ceil(n / 2) : n; };
@@ -192,6 +194,7 @@
       site: null, stint: 0, swing: 0, wood: 0, stone: 0,   // 杂工
       works: '', foot: null,   // 工匠：在盖哪座楼、站在哪儿敲（swing 和杂工合用）
       cell: -1,            // 农人：正照看第几格
+      sea: false,          // 船工：在渔船上（不画），见 crew.js
       think: 0,            // 隔一会儿想一下的事
     };
     n.actor.dir = 'down';
@@ -208,6 +211,7 @@
     workSites = null;
     G.npcs.length = 0;
     for (const r of s.residents) make(r);
+    G.Crew.init(s);
   };
 
   /** 像素点上的居民（进了屋的不算）；没有返回 null。 */
@@ -226,6 +230,8 @@
   R.status = (s, r) => {
     const n = G.npcs.find((q) => q.res === r);
     if (n && n.customer) return '在小馆吃饭';
+    const boat = G.Crew.status(s, r, n);
+    if (boat) return boat;
     if (n && n.inside) return '在家休息';
     const clock = s.clock;
     if (r.job === 'chef' || r.job === 'waiter') {
@@ -266,6 +272,7 @@
     if (Math.floor(n.stuck) !== before) G.Actor.goTo(a, map, t.x, t.y);
     return false;
   }
+  R.go = go; R.there = there;      // 船工走路也用这两样，见 crew.js
 
   // ---------- 闲着的时候 ----------
 
@@ -585,7 +592,8 @@
 
   function step(n, dt, s, clock) {
     const r = n.res, a = n.actor;
-    if (r.job && (r.job !== 'builder' || s.sites.length)) r.shift = r.job;
+    if (n.sea) return;                                                    // 在船上：归 crew.js 管
+    if (working(s, r)) r.shift = r.job;
     a.speed = G.Actor.SPEED[r.job ? 'worker' : 'resident'];
     if (r.job) a.speed *= R.pace(s);
     if (r.job === 'waiter' || r.job === 'page') a.speed *= 1 + WALK_SKILL * rank(r);
@@ -611,6 +619,7 @@
     const page = r.job === 'page' && clock >= G.JOBS.page.from && clock < G.JOBS.page.to && G.Inn.map;
     if (page) { G.Inn.page(n, dt, s); return; }
     if (!G.Inn.off(n)) return;                                            // 收工了，先从楼上下来
+    if (G.Crew.step(n, dt, s)) return;                                    // 去上船，或者正卸货
 
     if (kitchen && (busy || clock < HOME_HOUR)) {
       if (r.job === 'chef') chef(n, dt, s); else waiter(n, dt, s);

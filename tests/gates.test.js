@@ -16,7 +16,7 @@ function at(day, o) {
   return s;
 }
 const WHEN = {                 // 合同里的日程：第 1、2、3……个（级）各是第几天
-  traps: [2, 4, 8, 12], waiter: [4, 9, 15], laborer: [5, 11, 17], fisher: [6, 12, 18], chef: [10], wheel: [7], line: [8, 11, 14, 18, 22],
+  traps: [2, 4, 8, 12], waiter: [4, 9, 15], laborer: [5, 11, 17], fisher: [6, 12, 18], chef: [10], sailor: [15, 18, 22], wheel: [7], line: [8, 11, 14, 18, 22],
   net: [12], lumber: [13], quarry: [13], cottage: [5], wardrobe: [4],
 };
 

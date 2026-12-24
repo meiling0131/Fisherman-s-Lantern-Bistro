@@ -30,9 +30,12 @@
     yard: { x: 43, y: 19, w: 3, h: 3, stands: [{ x: 44, y: 22 }] },                       // 工棚：村里大路边上
     storage2: { x: 32, y: 19, w: 3, h: 3, stands: [{ x: 33, y: 22 }] },                   // 二号仓库就在一号前头，三号在菜园东边
     storage3: { x: 41, y: 24, w: 3, h: 3, stands: [{ x: 42, y: 27 }] },
+    trawler: { x: 40, y: 29, w: 2, h: 2, stands: [{ x: 41, y: 28 }, { x: 40, y: 28 }, { x: 42, y: 29 }] },      // 渔船的场子：晾网、码鱼篓，船坞东边
   };
   const SLOOP = { x: 37, y: 31, w: 3, h: 2, stands: PLOTS.dock.stands };                   // 船停在船坞跟前的浅水里
-  const LATE = { wheel: 26, net: 26, lumber: 26, quarry: 26, dock: 26, yard: 14, storage2: 14, storage3: 14 };      // 造得了的时候才立牌子的空地，和盖起来以后多高（像素）
+  const JETTY = { x: 41, y: 31, w: 1, h: 3 };                                              // 渔船的栈桥，桥头外头横着停船
+  const TRAWLER = { x: 40, y: 34, w: 4, h: 2, stands: [{ x: 41, y: 33 }, { x: 41, y: 32 }] };
+  const LATE = { wheel: 26, net: 26, lumber: 26, quarry: 26, dock: 26, yard: 14, storage2: 14, storage3: 14, trawler: 26 };      // 造得了的时候才立牌子的空地，和盖起来以后多高（像素）
   const TIGHT = { yard: 1, storage2: 1, storage3: 1 };          // 贴着老树添进来的地块，四周不留空：挤掉一棵树，后头树石的编号就全错位了
   const CHUTE = [16, 6, 18, 11];                                // 水车到厨房的水槽从这儿过，底下不长树
   const PIER_X = 24;                                            // 码头板占 x=24、25
@@ -96,7 +99,7 @@
   const inRect = (x, y, r) => x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3];
   const grow = (o, n) => [o.x - n, o.y - n, o.x + o.w - 1 + n, o.y + o.h - 1 + n];
 
-  const M = (G.Map = { MARTS });
+  const M = (G.Map = { MARTS, JETTY });
   /** 第 y 格（可以是小数）河中线的 x（格）。 */
   M.riverCenter = riverCenter;
 
@@ -292,8 +295,8 @@
     for (let i = 0; i < w * h; i++) if (map.zone[i]) map.zoneTiles[G.ZONE_NAMES[map.zone[i]]].push(i);
 
     // 固定站位
-    map.moor = { cells: cellsOf(map, SLOOP), zone: [] };         // 船占着的水面：造好了船，鱼就不往这儿游，见 refreshInto
-    map.moor.zone = map.moor.cells.map((i) => map.zone[i]);
+    map.moor = {};                                               // 两条船占着的地方：造好了船，鱼就不往这儿游，见 refreshInto
+    for (const id of Object.keys(MOORS)) { const cells = MOORS[id].flatMap((o) => cellsOf(map, o)); map.moor[id] = { cells, zone: cells.map((i) => map.zone[i]), on: false }; }
     map.spots.start = { x: 24, y: 22 };
     map.spots.spawn = [{ x: 49, y: 22 }, { x: 49, y: 23 }];      // 门楼底下：看着像从外头走进来
     map.spots.near = [{ x: 30, y: 22 }, { x: 30, y: 23 }, { x: 17, y: 22 }];       // 渔火时刻，客人从近处来
@@ -354,19 +357,20 @@
     for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) out.push(y * map.w + x);
     return out;
   }
-  /** 船停着的那几格：有船就没鱼，没船照旧。沙滩上船坞占的地方，螃蟹蛤蜊也不去。 */
-  function moor(map, on) {
-    const beach = cellsOf(map, PLOTS.dock);
-    if (!!map.moor.on === on) return;
-    map.moor.on = on;
+  // 船停着的那几格，和沙滩上占的地方
+  const MOORS = { dock: [SLOOP, PLOTS.dock], trawler: [TRAWLER, JETTY, PLOTS.trawler] };
+  /** 有船就没鱼，沙滩上那几格螃蟹蛤蜊也不去；没船照旧。 */
+  function moor(map, id, on) {
+    const at = map.moor[id];
+    if (at.on === on) return;
+    at.on = on;
     const set = (i, z) => {
       const was = G.ZONE_NAMES[map.zone[i]], now = G.ZONE_NAMES[z];
       if (was !== 'none') map.zoneTiles[was] = map.zoneTiles[was].filter((q) => q !== i);
       map.zone[i] = z;
       if (now !== 'none') map.zoneTiles[now].push(i);
     };
-    map.moor.cells.forEach((i, k) => set(i, on ? Z.NONE : map.moor.zone[k]));
-    for (const i of beach) set(i, on ? Z.NONE : Z.BEACH);
+    at.cells.forEach((i, k) => set(i, on ? Z.NONE : at.zone[k]));
   }
 
   function block(map, o) {
@@ -525,10 +529,19 @@
     }
 
     // 船坞跟前停着的船；造好以前，那儿就是一片浅水
-    moor(map, b.dock > 0);
+    moor(map, 'dock', b.dock > 0);
     if (b.dock) {
       add(map, Object.assign({ kind: 'sloop', act: 'build', id: 'dock', level: b.dock, tall: 34 }, SLOOP));
       light(map, SLOOP.x + 2, SLOOP.y, 34, -6);
+    }
+    // 雇人开的渔船：一道栈桥，船在的时候横在桥头。停船的水面一直占着，免得船回来压着人
+    moor(map, 'trawler', b.trawler > 0);
+    for (const i of cellsOf(map, JETTY)) map.deck[i] = b.trawler > 0 ? 4 : 0;
+    if (b.trawler) {
+      block(map, TRAWLER);
+      add(map, Object.assign({ kind: 'jetty', level: b.trawler }, JETTY), false);
+      if (G.Crew.phase(state).st === 'moor') add(map, Object.assign({ kind: 'trawler', act: 'build', id: 'trawler', level: b.trawler, tall: 40 }, TRAWLER));
+      light(map, JETTY.x, JETTY.y + JETTY.h - 1, 40, -14);
     }
 
     // 码头

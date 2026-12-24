@@ -62,10 +62,10 @@
   const AT = {};                   // 步子的名字 -> { arc, i, q }
   const enrol = (arc) => G.join(AT, Object.fromEntries(arc.steps.map((q, i) => [q.id, { arc, i, q }])));
   D.ARCS.forEach(enrol);
-  const WIDER = ['desert', 'peak'];      // 讲到这几步，就多出一处外镇：路修通了；写了 apart 的线，头一步也是
-  /** 外镇自己的线（story/<代号>lore.js）接在后头，写法同上，另外 gifts { 步子: (s, 光景) => 给了什么 } 讲完那一步就给，见 GIFTS。 */
-  D.add = (arc) => { enrol(arc); D.ARCS.push(arc); if (arc.apart) WIDER.push(arc.steps[0].id); G.join(GIFTS, arc.gifts); };
   const GATES = { bazaar1: 'tags2', road1: 'camel1', road2: 'camel3', inn1: 'bench2', road3: 'jar2', dock1: 'sea1' };      // 盖到这一级，要先讲过哪一段
+  const WIDER = ['desert', 'peak'];      // 讲到这几步，就多出一处外镇：路修通了；写了 apart 的线，头一步也是
+  /** 外镇自己的线（story/<代号>lore.js）接在后头，写法同上，另外 gifts { 步子: (s, 光景) => 给了什么 } 讲完那一步就给，见 GIFTS；gates { 哪座楼几级: 要先讲过哪一步 }，见 GATES。 */
+  D.add = (arc) => { enrol(arc); D.ARCS.push(arc); if (arc.apart) WIDER.push(arc.steps[0].id); G.join(GIFTS, arc.gifts); G.join(GATES, arc.gates); };
 
   let retry = 0;                   // 有话说的客人几点以后再来
   let seen = null;                 // 上一次看过的样子：骆驼、长凳上的人变了，地图要重排
