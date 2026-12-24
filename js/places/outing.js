@@ -4,12 +4,14 @@
 //   curios  { 代号: { name, all 一共几件 } }。小玩意，记在 towns[镇].bag，不进鱼篓；代号就是图标的名字
 //   talks   [{ id, who 跟谁说, when(s, me), ask { 东西: 几件 }, lines 一句一句 [谁, 话]，也认得 story/daylore.js 里的二选一，选了哪句记在 said 里, give { 东西: 几件 }, open 开哪一片, news 开了以后怎么说（不写就是「某某去得了了」）, then(s, me) }]。一条只说一回，排在前头的先说
 //   slopes  [{ id, name, area, path 从坡顶到坡底的拐点（像素），头尾要站得住人, w 路的半宽, gem 亮片叫什么, mix 路上依次摆什么（见 BITS）, prize { 东西: 几件 } 一份给多少 }]
-//   dig     { name, n 一天几处, at { 片: [[x, y], …] }（不分片的写空串）, loot [{ it, n, w 多常见, pity 连着几回没有就一定有, when(s, me) }] }
+//             feel 手感，只写跟 FEEL 不一样的那几项；shout(r) 滑着的时候喊一声什么，没有是空串；after(s, r) 滑到底说句什么
+//   dig     { name, n 一天几处, at { 片: [[x, y], …] }（不分片的写空串）, loot [{ it, n, w 多常见, pity 连着几回没有就一定有, when(s, me) }], verb 动作键上怎么说（不写是「挖」）, icon 拿什么挖（不写是铲子）}
 //   wild    [{ item, each 一处几份, n 一天几处, at { 片: [[x, y], …] } }]
 //   swap    { name 摊子叫什么, area 在哪一片（开的那天就来头一回）, every 隔几天来一回, say 摆摊时的一句话, away 没来时的一句话, offers [{ want { 东西: 几件 }, give { 东西: 几件 } }] }。地图上要有一样 act: 'swap' 的东西
 //   mount   { kind 画成什么, icon 动作键上的图标, name, at [x, y] 早上在哪儿, area, speed 快几成, boat 是船：只在水上走 }
 //   sights  [{ id, name, at [x, y], area, r 离多近算看见（像素）, night 夜里才有, when(s, me), say, high 明信片上人站在多高的地方：0 顶上、1 底下，不写是 0.62 }]；gift 看全了送哪件家具
-//   acts    { 名字: { handy(s, o) -> { label, late }, use(s, o), call(s, o) 有事要做时大按钮上写什么，没有是空串 } }。镇上自己的：地图上 act 写这个名字的东西怎么说、怎么用
+//   acts    { 名字: { handy(s, o) -> { label, late }, use(s, o), call(s, o) 有事要做时大按钮上写什么，没有是空串, lead(s, o) 要领去的不是它跟前，写去哪儿 { x, y, label, obj }，没有是 null } }。镇上自己的：地图上 act 写这个名字的东西怎么说、怎么用
+//   dress(map, s) 地图每重摆一遍，把自己会动的东西摆回去；tick(dt, s) 它们每一帧怎么动；eye(s) 站在这儿眼睛往哪儿偏 { x, y } 几个像素，不偏是 null
 // 「东西」可以是料、鱼、菜、小玩意、家具，也可以是 wood、stone、coins；给的里头写菜谱的代号，就是教会她做那道菜。
 // 存档：towns[镇] 里 open { 片: 哪天开的 } said { 话: 哪天说的 } seen { 景: 哪天看的 } bag { 小玩意: 几件 } miss { 稀罕的: 连着几回没挖到 } best { 坡: { n, t } }
 //   今天做过的在 daily.out，键是「镇:哪一样:第几处」：slope 记得过几份，别的记 1
@@ -20,10 +22,10 @@
   /** run 正滑着的那一趟；work 正挖着的那一处；ride 骑着的脚力。都是运行时的，不进存档。 */
   const O = (G.Outing = { run: null, work: null, ride: null });
 
-  const NONE = { areas: {}, curios: {}, talks: [], slopes: [], dig: null, wild: [], swap: null, mount: null, sights: [], gift: '', acts: {} };
+  const NONE = { areas: {}, curios: {}, talks: [], slopes: [], dig: null, wild: [], swap: null, mount: null, sights: [], gift: '', acts: {}, dress: null, tick: null, eye: null };
   const SLOPES = {};                   // 各处的坡，按 id 收着
   /** 登记一处的时候，补上没写的。 */
-  O.fit = (out) => { const d = Object.assign({}, NONE, out); for (const q of d.slopes) SLOPES[q.id] = q; return d; };
+  O.fit = (out) => { const d = Object.assign({}, NONE, out); for (const q of d.slopes) { q.feel = Object.assign({}, FEEL, q.feel); SLOPES[q.id] = q; } return d; };
 
   let about = '';                      // 正说着哪一处；空串就是人在的那一处
   const here = () => about || G.Town.at;
@@ -97,16 +99,17 @@
 
   const APART = 5;                     // 两处至少隔几格；排不下才挨近些
   /** 从开了的片里按日子挑 n 处：[{ i 第几个候选, x, y }]。 */
-  function sown(s, id, at, n, salt) {
+  const sown = (O.sown = (s, id, at, n, salt) => {
     const all = Object.keys(at).flatMap((area) => at[area].map(([x, y]) => ({ x, y, area })));
     return G.Forage.spread(all.map((p, i) => ({ i, x: p.x, y: p.y, on: !p.area || s.towns[id].open[p.area], k: G.hash2(p.x * 31 + s.day * 7 + salt, p.y * 17 + s.day * 101) })).filter((p) => p.on), n, APART);
-  }
+  });
   /** 地图铺好以后，把今天还没动过的宝、野生的摆上去。贴着地，不挡路。 */
   O.dress = (map, id, s) => {
-    const { dig, wild } = G.TOWNS[id].out, left = (kind, i) => !(`${id}:${kind}:${i}` in s.daily.out);
+    const { dig, wild, dress } = G.TOWNS[id].out, left = (kind, i) => !(`${id}:${kind}:${i}` in s.daily.out);
     const lay = (o) => map.objects.push(Object.assign({ w: 1, h: 1, tall: 6, flat: true, stands: G.TownMap.at([o.x, o.y], [o.x - 1, o.y], [o.x + 1, o.y], [o.x, o.y + 1]) }, o));
-    if (dig) for (const p of sown(s, id, dig.at, dig.n, 0)) if (left('dig', p.i)) lay({ kind: 'dig', act: 'dig', icon: 'shovel', i: p.i, x: p.x, y: p.y });
+    if (dig) for (const p of sown(s, id, dig.at, dig.n, 0)) if (left('dig', p.i)) lay({ kind: 'dig', act: 'dig', icon: dig.icon || 'shovel', i: p.i, x: p.x, y: p.y });
     wild.forEach((q, k) => { for (const p of sown(s, id, q.at, q.n, k + 1)) if (left('wild', q.item + p.i)) lay({ kind: 'wild', act: 'wild', icon: q.item, item: q.item, each: q.each, i: q.item + p.i, x: p.x, y: p.y }); });
+    if (dress) dress(map, s);
   };
   /** 这一样今天做过没有；做过几处。 */
   O.did = (s, kind, id) => today(kind, id) in s.daily.out;
@@ -252,11 +255,12 @@
   // ---------- 坡 ----------
 
   const STEP = 2;                                // 弯线上隔几像素一个点
-  const PUSH = 70, SLOW = 150, FAST = 230;       // 起步多快；坡顶、坡底跑多快（像素/秒）
+  // 手感：push 起步多快，slow、fast 坡顶、坡底跑多快（像素/秒）；side 往两边让得多快，ease 让的时候多久才跟手（秒，大的飘）；hop 自己跳、fly 从坎上飞起来：多久，多高
+  const FEEL = { push: 70, slow: 150, fast: 230, side: 120, ease: 0.08, hop: { t: 0.5, h: 15 }, fly: { t: 0.72, h: 26 } };
   const CHAIN = 5, LINKS = 8;                    // 连着捡，一片快多少，算到第几片
-  const LEAN = 30, SIDE = 120;                   // 往前压、往后仰差多少；往两边让的快慢
+  const LEAN = 30;                               // 往前压、往后仰差多少
   const OUTWARD = 0.05;                          // 拐弯时往外甩
-  const HOP = { t: 0.5, h: 15 }, FLY = { t: 0.72, h: 26 };      // 自己跳、从沙坎上飞起来：多久，多高
+  const POLE = 15, KICK = 45;                    // 旗门当中多宽算穿过去（半宽），穿过去快多少
   const GEM = { s: 10, u: 13, z: 11 }, ROCK = { s: 8, u: 10, z: 7 };      // 离人多近算捡到、算撞上
   const BUMPED = 0.35;                           // 撞上石头，剩几成快慢
   const TAIL = 130, HALT = 40;                   // 离坡底多远开始收，收到多慢
@@ -287,7 +291,7 @@
     return { len: end * STEP, at: (s) => dots[G.clamp(Math.round(s / STEP), 0, end)] };
   }
 
-  // 路上一段一段摆的：[是什么, 往前多少, 偏多少（-1 到 1）, 离地多高]，k 是偏哪一边。gem 亮片，rock 石头，bump 横在路上的坎，过去就飞起来
+  // 路上一段一段摆的：[是什么, 往前多少, 偏多少（-1 到 1）, 离地多高]，k 是偏哪一边。gem 亮片，rock 石头，bump 横在路上的坎，过去就飞起来，flag 两根旗杆一道门
   const row = (n, gap, u, z) => Array.from({ length: n }, (_, i) => ['gem', i * gap, u(i), z || 0]);
   const BITS = {
     line: (k) => row(4, 20, () => k * 0.5),
@@ -295,6 +299,8 @@
     hop: (k) => [['rock', 44, k * 0.2, 0], ['gem', 30, k * 0.2, 13], ['gem', 44, k * 0.2, 13], ['gem', 58, k * 0.2, 13]],
     gate: () => [['rock', 34, -0.74, 0], ['rock', 34, 0.74, 0]].concat(row(3, 20, () => 0).map((q) => [q[0], q[1] + 14, q[2], q[3]])),
     fly: () => [['bump', 0, 0, 0]].concat([26, 48, 70, 92].map((d) => ['gem', d, 0, 22])),
+    flag: (k) => [['flag', 0, k * 0.3, 0]].concat(row(3, 18, () => k * 0.3).map((q) => [q[0], q[1] + 24, q[2], q[3]])),
+    soar: () => [['bump', 0, 0, 0]].concat([[36, 20], [66, 29], [98, 34], [130, 30], [160, 21]].map(([d, z]) => ['gem', d, 0, z])),      // 飞得久的坡才够得着
   };
   const laid = {};
   /** 今天这条坡上摆了什么：[{ kind, s 往前多少, u 偏多少像素, z 离地多高 }]，从坡顶数起。 */
@@ -318,7 +324,7 @@
     const L = O.trail(id), a = L.at(0), items = O.course(s, id).map((x) => Object.assign({}, x)), rode = !!O.ride;
     O.ride = O.work = null;
     quiet();
-    O.run = { q, L, s: 0, u: 0, du: 0, v: PUSH, z: 0, air: null, t: 0, n: 0, all: items.filter((x) => x.kind === 'gem').length, chain: 0, shake: 0, rub: false, lean: null, items, rode, off: { x: p.x - a.x, y: p.y - a.y } };
+    O.run = { q, L, s: 0, u: 0, du: 0, v: q.feel.push, z: 0, air: null, t: 0, n: 0, all: items.filter((x) => x.kind === 'gem').length, chain: 0, shake: 0, rub: false, lean: null, items, rode, off: { x: p.x - a.x, y: p.y - a.y } };
     G.bus.emit('out:go', { id, x: p.x, y: p.y });
     return true;
   };
@@ -330,20 +336,20 @@
     return kind;
   }
   /** 按下动作键、点一下画面：跳。 */
-  O.act = O.tap = () => leap('hop', HOP);
+  O.act = O.tap = () => leap('hop', O.run.q.feel.hop);
   /** 按着画面：往手指那边让。 */
   O.hold = (x, y) => { const p = G.player; O.run.lean = { x: G.clamp((x - p.x) / 30, -1, 1), y: G.clamp((y - p.y) / 30, -1, 1), t: 0.25 }; return 'lean'; };
   O.navigate = () => 'none';
 
   function glide(dt) {
-    const r = O.run, p = G.player, at = r.L.at(r.s), hand = p.steer || r.lean, left = r.L.len - r.s, was = r.s;
+    const r = O.run, p = G.player, { feel, shout } = r.q, at = r.L.at(r.s), hand = p.steer || r.lean, left = r.L.len - r.s, was = r.s;
     const side = hand ? G.clamp(hand.x * at.nx + hand.y * at.ny, -1, 1) : 0, fwd = hand ? G.clamp(hand.x * at.tx + hand.y * at.ty, -1, 1) : 0;
     if (r.lean && (r.lean.t -= dt) <= 0) r.lean = null;
     r.t += dt; r.shake = Math.max(0, r.shake - dt);
-    const end = left < TAIL, top = end ? HALT : G.lerp(SLOW, FAST, r.s / r.L.len) + Math.min(r.chain, LINKS) * CHAIN + fwd * LEAN;
+    const end = left < TAIL, top = end ? HALT : G.lerp(feel.slow, feel.fast, r.s / r.L.len) + Math.min(r.chain, LINKS) * CHAIN + fwd * LEAN;
     r.v += (top - r.v) * (1 - Math.exp(-dt / (end ? 0.4 : 0.7)));
-    const to = side * SIDE * (r.air ? 0.6 : 1) - r.v * r.v * at.bend * OUTWARD - (end ? r.u * 2 : 0);      // 快到底了，往路中间收
-    r.du += (to - r.du) * Math.min(1, dt / 0.08);
+    const to = side * feel.side * (r.air ? 0.6 : 1) - r.v * r.v * at.bend * OUTWARD - (end ? r.u * 2 : 0);      // 快到底了，往路中间收
+    r.du += (to - r.du) * Math.min(1, dt / feel.ease);
     r.u += r.du * dt;
     r.rub = Math.abs(r.u) >= r.q.w;
     if (r.rub) { r.u = G.clamp(r.u, -r.q.w, r.q.w); r.du = 0; r.v *= Math.exp(-0.5 * dt); }
@@ -354,9 +360,13 @@
       if (r.air.k >= 1) { r.air = null; G.bus.emit('out:land', { x: p.x, y: p.y }); }
     }
     for (const q of r.items) {
+      if (q.kind === 'flag') {
+        if (!q.off && q.s > was && q.s <= r.s && Math.abs(q.u - r.u) < POLE) { q.off = true; r.v += KICK; G.bus.emit('out:flag', { x: p.x, y: p.y - r.z }); }
+        continue;
+      }
       const near = q.kind === 'gem' ? GEM : ROCK;
       if (q.off || q.s < was - near.s || q.s > r.s + near.s || Math.abs(q.z - r.z) >= near.z) continue;
-      if (q.kind === 'bump') { if (q.s > was && q.s <= r.s) { q.off = true; r.air = null; leap('fly', FLY); } continue; }
+      if (q.kind === 'bump') { if (q.s > was && q.s <= r.s) { q.off = true; r.air = null; leap('fly', feel.fly); } continue; }
       if (Math.abs(q.u - r.u) >= near.u) continue;
       q.off = true;
       if (q.kind === 'gem') { r.n++; r.chain++; G.bus.emit('out:gem', { n: r.chain, x: p.x, y: p.y - r.z }); }
@@ -365,11 +375,13 @@
     const now = r.L.at(r.s), k = Math.max(0, 1 - r.t / 0.25);      // 头几帧从站着的地方接过去
     p.x = now.x + now.nx * r.u + r.off.x * k; p.y = now.y + now.ny * r.u + r.off.y * k; p.z = r.z;
     p.dir = Math.abs(now.tx) > Math.abs(now.ty) * 0.8 ? (now.tx < 0 ? 'left' : 'right') : now.ty < 0 ? 'up' : 'down';
+    const text = shout ? shout(r) : '';
+    if (text) G.bus.emit('out:shout', { text, x: p.x, y: p.y - r.z });
     if (r.s >= r.L.len) finish(r);
   }
   /** 到底了。一天里哪一趟捡得最多，就按哪一趟给；头里给过的扣掉。 */
   function finish(r) {
-    const s = G.state, p = G.player, { id, name, prize } = r.q, share = r.n / r.all, key = today('slope', id), m = me(s), old = m.best[id];
+    const s = G.state, p = G.player, { id, name, prize, after } = r.q, share = r.n / r.all, key = today('slope', id), m = me(s), old = m.best[id];
     O.run = null;
     p.z = 0; p.still = 0;
     if (r.rode) park(p.x + 20, p.y);
@@ -378,7 +390,7 @@
     if (more > 0) for (const it of Object.keys(prize)) got[it] = gain(s, it, prize[it] * more);
     const best = !old || r.n > old.n || (r.n === old.n && r.t < old.t);
     if (best) m.best[id] = { n: r.n, t: r.t };
-    G.bus.emit('out:end', { id, name, n: r.n, all: r.all, t: r.t, grade, got, best: best && !!old, x: p.x, y: p.y });
+    G.bus.emit('out:end', { id, name, n: r.n, all: r.all, t: r.t, grade, got, best: best && !!old, say: after ? after(s, r) : '', x: p.x, y: p.y });
   }
   /** 走到坡边上了：滑下去。 */
   const FACE = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
@@ -428,7 +440,7 @@
     switch (o.act) {
       case 'gate': return { label: '看看', late: 4 };
       case 'slope': return { label: '滑下去' };
-      case 'dig': return { label: '挖' };
+      case 'dig': return { label: def().dig.verb || '挖' };
       case 'wild': return { label: '摘' };
       case 'swap': return O.due(s) ? { label: '看看', late: 4 } : { label: '换东西' };
       case 'mount': return { label: def().mount.boat ? '上船' : '骑上去', late: 3 };
@@ -464,6 +476,7 @@
     }
     return null;
   };
+  const BY = 120;                      // 能摘的离这么近，先摘了再走，省得回头再来（像素）
   /** 镇上的正事都办完了，外头还有什么：答应人的、今天没滑没挖没摘的、没去看过的、换得起的。没有是 null。 */
   O.guide = (s = G.state) => {
     if (O.run) { const e = O.run.L.at(O.run.L.len); return { x: e.x, y: e.y, label: '一路滑到底' }; }
@@ -474,11 +487,12 @@
       const f = it && G.FISH[it] && G.FISH[it].tier <= G.tool(s).tier && G.Fishing.nearest(G.player.x, G.player.y, Infinity, (q) => q.sp === it && !G.Fishing.hidden(q));
       if (f) return { x: f.x, y: f.y, fish: f, label };
     }
+    const pit = closest(can('dig')), wild = closest(can('wild')), count = (o, kind, name) => { const n = times(s, kind); return to(o, `${name} ${n}/${n + G.map.objects.filter(can(kind)).length}`); };
     const own = closest((o) => !!called(s, o));
-    if (own) return to(own, called(s, own));
+    if (own) return (d.acts[own.act].lead && d.acts[own.act].lead(s, own)) || to(own, called(s, own));
+    if (wild && G.dist(G.player.x, G.player.y, center(wild.x), center(wild.y)) < BY) return count(wild, 'wild', '摘' + O.name(wild.item));
     const slope = G.map.objects.find((o) => o.act === 'slope' && !O.did(s, 'slope', o.id));
     if (slope) return to(slope, `${SLOPES[slope.id].name} · 滑一趟`);
-    const pit = closest(can('dig')), wild = closest(can('wild')), count = (o, kind, name) => { const n = times(s, kind); return to(o, `${name} ${n}/${n + G.map.objects.filter(can(kind)).length}`); };
     if (pit) return count(pit, 'dig', d.dig.name);
     if (wild) return count(wild, 'wild', '摘' + O.name(wild.item));
     const view = d.sights.find((q) => q.area && visible(s, q));
@@ -498,9 +512,12 @@
 
   // ---------- 每帧 ----------
 
+  /** 站在这儿，眼睛往哪儿偏几个像素；不偏是 null。 */
+  O.eye = () => { const { eye } = def(); return (eye && eye(G.state)) || null; };
   /** 正滑着返回 true：走路的那一套这一帧不用跑。 */
   O.update = (dt, s) => {
-    const p = G.player;
+    const p = G.player, { tick } = def();
+    if (tick) tick(dt, s);
     if (O.run) { glide(dt); return true; }
     if (O.work) toil(s, dt);
     if (brink(s, p)) return true;

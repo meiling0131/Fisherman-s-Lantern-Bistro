@@ -570,3 +570,92 @@ test('大按钮：正经事办完了，带着去新开的一片，再是今天�
   O.slide('run');
   assert.ok(label(), '滑着的时候也答得上来');
 });
+
+// ---------- 各处自己的脾气 ----------
+
+const ICE = [];
+G.Town.add('ice', sampleTown({
+  name: '结冰的地方', games: {},
+  out: {
+    slopes: [{
+      id: 'icy', name: '冰坡', path: [[600, 60], [520, 130], [640, 230], [520, 330], [600, 400]], w: 24, gem: '冰片', mix: ['line', 'flag', 'soar'], prize: { coins: 5 },
+      feel: { push: 100, slow: 190, fast: 280, ease: 0.2, fly: { t: 0.95, h: 34 } },
+      shout: (r) => (r.s > 100 && !r.said ? ((r.said = 1), '喂——') : ''), after: (s, r) => `喊了 ${r.said} 声`,
+    }],
+    dig: { name: '凿冰', icon: 'pick', verb: '凿', n: 2, at: { '': [[5, 20], [12, 20]] }, loot: [{ it: 'cumin', w: 1 }] },
+    wild: [{ item: 'veg', each: 1, n: 1, at: { '': [[30, 20]] } }],
+    acts: { owl: { handy: () => ({ label: '看看' }), use: () => {}, call: (s, o) => o.wish || '', lead: (s, o) => o.goal || null } },
+    tick: (dt) => ICE.push(dt), dress: (map, s) => map.objects.push({ kind: 'owl', act: 'owl', id: s.day, x: 6, y: 22, w: 1, h: 1, flat: true, stands: [{ x: 6, y: 23 }] }),
+    eye: () => (G.player.y < 200 ? { x: 0, y: -40 } : null),
+  },
+}));
+
+test('坡的手感各写各的：不写就是老样子；写了的更快、更飘，飞得更高更久', () => {
+  const a = G.TOWNS.test.out.slopes[0].feel, b = G.TOWNS.ice.out.slopes[0].feel;
+  assert.deepEqual([a.push, a.slow, a.fast, a.side, a.fly], [70, 150, 230, 120, { t: 0.72, h: 26 }]);
+  assert.deepEqual([b.push, b.fast, b.side, b.hop], [100, 280, 120, a.hop], '没写的照旧');
+  begin('ice');
+  O.slide('icy');
+  assert.equal(O.run.v, 100);
+  O.run.items = [{ kind: 'bump', s: 60, u: 0, z: 0 }];
+  let top = 0, air = 0;
+  while (O.run) { if (O.run) { top = Math.max(top, O.run.z); air += O.run.air ? 1 / 60 : 0; } G.Sim.update(1 / 60); }
+  assert.ok(top > 32 && top <= 34 && Math.abs(air - 0.95) < 0.06, `${top} 高，${air} 秒`);
+});
+
+test('旗门：从两根旗杆当中穿过去快一截，偏了不算，也不碍事', () => {
+  const through = (u) => {
+    begin('ice'); O.slide('icy');
+    const r = O.run, log = record('out:flag');
+    r.items = [{ kind: 'flag', s: 130, u: 0, z: 0 }];
+    while (r.s < 136) { r.u = u; G.Sim.update(1 / 60); }
+    return { v: r.v, n: log.length };
+  };
+  const yes = through(4), no = through(20);
+  assert.deepEqual([yes.n, no.n], [1, 0]);
+  assert.ok(yes.v > no.v + 25, `${yes.v} ${no.v}`);
+});
+
+test('滑着的时候喊一声、到底说一句，都照它自己写的', () => {
+  begin('ice');
+  const log = record('out:shout', 'out:end');
+  O.slide('icy');
+  while (O.run) G.Sim.update(1 / 60);
+  assert.deepEqual(log.map((e) => [e.evt, e.p.text || e.p.say]), [['out:shout', '喂——'], ['out:end', '喊了 1 声']]);
+});
+
+test('挖的叫法、工具各写各的；镇上自己的东西每一帧动一动，地图重摆了还在；眼睛往哪儿偏也问它', () => {
+  const s = begin('ice'), pit = things('dig')[0];
+  assert.equal(pit.icon, 'pick');
+  put(pit.x, pit.y);
+  assert.equal(G.Sim.near().label, '凿');
+  ICE.length = 0;
+  run(0.5);
+  O.slide('icy'); run(0.5);
+  assert.ok(ICE.length >= 58, '滑着的时候也动');
+  assert.deepEqual(things('owl').map((o) => o.id), [9]);
+  O.relay(s);
+  assert.equal(things('owl').length, 1);
+  O.reset();
+  put(6, 8);
+  assert.deepEqual(O.eye(), { x: 0, y: -40 });
+  put(6, 20);
+  assert.equal(O.eye(), null);
+  G.Town.back(); s.clock = 12; G.Town.go('test');
+  assert.equal(O.eye(), null, '没写的地方不偏');
+});
+
+test('有事的那样东西说了去哪儿，大按钮就领去那儿；跟前几步有能摘的，先摘了再走', () => {
+  const s = begin('ice'), t = s.towns.ice;
+  Object.assign(t.heard, { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 }); s.known.cumin_loach = 1; t.trade = true;
+  put(9, 8);
+  const owl = things('owl')[0];
+  owl.wish = '喂猫头鹰';
+  assert.deepEqual([G.Sim.guide().label, G.Sim.guide().obj], ['喂猫头鹰', owl]);
+  owl.goal = { x: 200, y: 300, label: '躲到树后头' };
+  assert.deepEqual([G.Sim.guide().label, G.Sim.guide().x], ['躲到树后头', 200]);
+  owl.wish = '';
+  assert.match(G.Sim.guide().label, /凿冰/);
+  put(27, 20);
+  assert.match(G.Sim.guide().label, /摘/);
+});
