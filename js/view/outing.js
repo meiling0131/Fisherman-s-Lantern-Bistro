@@ -34,11 +34,12 @@
 
   // ---------- 骑着、滑着的人 ----------
   const steed = () => (O.ride && A.of(G.Town.at).steed) || null;
-  /** 老板娘这会儿是不是坐着，坐多高。 */
+  /** 老板娘这会儿是不是坐着，坐多高；坐着船的，在不在桥底下。 */
   R.perch = () => {
     if (O.run) return A.of(G.Town.at).stand ? { z: 2 } : { sit: true, z: 3 };
-    return O.ride ? { sit: true, z: steed() ? steed().seat : 4 } : null;
+    return O.ride ? Object.assign({ sit: true, z: steed() ? steed().seat : 4 }, O.ride.boat && { low: under() }) : null;
   };
+  const under = () => O.below(G.player.x, G.player.y);
   const way = (dir) => (dir === 'up' || dir === 'down' ? dir : 'side');
   const flipped = new WeakMap();
   /** 头朝右的那张。 */
@@ -52,7 +53,7 @@
       add(p.y - 0.1, c, Math.round(p.x) - (c.width >> 1), Math.round(p.y - z) - c.height + (w === 'side' ? 3 : 5));
     } else if (O.ride) {
       const q = steed(), step = p.moving ? 1 + Math.floor(p.anim * 7) % 4 : 0, c = q ? q.draw(step, way(p.dir)) : A.skiff(way(p.dir)), f = (q || way(p.dir) === 'side') && flip ? right(c) : c;
-      add(p.y - 0.1, f, Math.round(p.x) - (f.width >> 1), Math.round(p.y) - f.height + (O.ride.boat ? 6 : q && q.low ? q.low(way(p.dir)) : 3));
+      add(O.ride.boat && under() ? R.low(p.y - 0.1) : p.y - 0.1, f, Math.round(p.x) - (f.width >> 1), Math.round(p.y) - f.height + (O.ride.boat ? 6 : q && q.low ? q.low(way(p.dir)) : 3));
     }
     if (O.work) shovel(add, p);
   }
@@ -90,7 +91,7 @@
     });
   }
   /** 铺在地上的：坎、印子、悬着的亮片和人的影子。 */
-  function under(wg, cam, time, dt) {
+  function floor(wg, cam, time, dt) {
     if (!out()) return;
     const art = A.of(G.Town.at), p = G.player, r = O.run;
     course((it, x, y, i, at, q) => { if (it.kind === 'bump') { const c = A.ridge(art.ridge, at.nx, at.ny, q.w); wg.drawImage(c, sx(x) - (c.width >> 1), sy(y) - (c.height >> 1)); } });
@@ -199,7 +200,7 @@
     const on = G.Town.hear;
     /** 到手了：冒一行字，是料就飞进鱼篓。 */
     const fetch = (e, it, n, name) => { R.float(e.x, e.y - 14, `+${n} ${name}`, { icon: O.icon(it), big: true, color: '#fff6c8', dur: 1.8 }); if (G.ITEMS[it]) G.Fx.bag(it, e.x, e.y); };
-    R.things.push(things); R.under.push(under); R.overlays.push(overlay); R.signs.push(signs);
+    R.things.push(things); R.under.push(floor); R.overlays.push(overlay); R.signs.push(signs);
     for (const evt of ['town:arrive', 'town:back']) on(evt, sweep);
     on('out:go', () => { track = []; old = 0; owe = 0; burst(14, 60); });
     on('out:gem', (e) => { pop = 0.16; R.burst(e.x, e.y - 10, 7, ['#ffffff', ...A.of(G.Town.at).gems[e.n % A.of(G.Town.at).gems.length].slice(1)], 46, 60, 0.4); });

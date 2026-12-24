@@ -799,6 +799,7 @@
     if (helm()) return helm().tap(x, y);
     if (G.Home.inside) return G.Home.tap(x, y);
     if (p.floor === 2) return upstairs(x, y);
+    if (map.rise) y = G.Outing.foot(x, y);
     const met = G.Town.at ? '' : meet(x, y);
     if (met) return met;
     if (!G.Town.at && extra('pick', x, y)) return 'extra';

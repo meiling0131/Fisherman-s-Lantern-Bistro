@@ -87,6 +87,8 @@ for (const id of ids) {
     const art = G.TownArt.of(id);
     assert.ok(art.gallery().length >= Object.keys(art.sprites).length, '图鉴里把画了的样子都摆上');
     assert.ok(G.RideArt.card(id) && G.TownArt.backdrop(G.map, 0, 0, 160, 160));
+    const steed = G.map.objects.find((o) => o.act === 'mount');
+    if (steed) assert.equal(G.Objects.sprite(steed, { state: s, time: 1, frame: 0, look: '', who: { x: steed.x * 16 + 8, y: steed.y * 16 + 16 } }).alpha, undefined, '人走到跟前，脚力不变淡：那是给搭在头顶上的葡萄架的');
   });
   test(`${TOWNS[id].name}：白天、傍晚、夜里都画得出一帧；炊烟、极光、明信片这些可有可无的，不写也一样`, () => {
     const G = run(Object.assign(browser(), { setTimeout: () => 0 }), files), s = begin(G), art = G.TownArt.of(id);
@@ -105,6 +107,28 @@ for (const id of ids) {
     assert.ok(size <= 6144, `${f} 压好了还有 ${size} 字节`);
   });
 }
+
+test('石桥底下过长船：船头刚伸进去、船尾还没出来，都压在桥底下，不盖住桥面', () => {
+  const G = run(browser(), files), s = begin(G), env = { state: s, time: 1, frame: 0, look: '' };
+  let crossed = 0;
+  for (const id of ids) {
+    s.towns[id].been = 1; s.clock = 12;
+    if (!G.Town.go(id)) continue;
+    const m = G.map, i = m.deck.indexOf(G.TownMap.ARCH), long = (o) => G.Objects.sprite(o, env).c.height;
+    const boat = m.objects.filter((o) => o.goes === 'water').sort((a, b) => long(b) - long(a))[0];
+    if (i >= 0 && boat) {
+      const x = i % m.w, top = Math.floor(i / m.w); let end = top; while (m.deck[end * m.w + x] === G.TownMap.ARCH) end++;
+      const h = long(boat); boat.x = x + 1; crossed++;
+      for (let foot = top * 16 - 20; foot < end * 16 + h + 20; foot += 3) {
+        boat.y = foot / 16 - boat.h;
+        const { sort } = G.Objects.sprite(boat, env), under = foot - 1 >= top * 16 && foot - h + 15 < end * 16;
+        assert.equal(sort < 0, under, `${id}：船底在 ${foot}，船长 ${h}，桥在 ${top * 16}–${end * 16}`);
+      }
+    }
+    G.Town.back();
+  }
+  assert.ok(crossed || !ids.some((id) => G.TOWNS[id].map.rows.join('').includes('b')));
+});
 
 test('一处的画分几份下：末一份没到，就还不算到', () => {
   const G = run(browser(), files);

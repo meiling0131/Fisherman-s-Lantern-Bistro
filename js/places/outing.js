@@ -201,6 +201,26 @@
     } finally { about = ''; }
   };
 
+  // ---------- 石桥 ----------
+
+  const HULL = 14, STEEP = 4;          // 船身半长：船头刚伸进去就算在桥底下了；路抬得比这高，船上够不着（像素）
+  const arch = (x, y) => G.Map.inBounds(G.map, x, y) && G.map.deck[y * G.map.w + x] === G.TownMap.ARCH;
+  /** 水上这一点（像素）在不在石桥底下；long 是船身从这儿往上（北）还有多长，有一截在底下就算。 */
+  O.below = (x, y, long = 0) => {
+    for (let r = Math.floor((y - long) / TILE); r <= Math.floor(y / TILE); r++) if ([-HULL, 0, HULL].some((d) => arch(Math.floor((x + d) / TILE), r))) return true;
+    return false;
+  };
+  /** 坐着船，它却在拱桥的桥面上：从桥洞底下够不着，得上岸走过去。 */
+  const overhead = (o) => !!O.ride && !!O.ride.boat && !!o.act && !o.goes && arch(o.x, o.y);
+  /** 脚下的地抬高多少（像素）：人照自己站的那一点，地图上的东西照它占的那几格正中。坐着船的在水面上，不抬。 */
+  O.rise = (a) => {
+    const { rise } = G.map;
+    if (!rise || (a === G.player && O.ride && O.ride.boat)) return 0;
+    return a.w ? rise((a.x + a.w / 2) * TILE, (a.y + a.h / 2) * TILE) : rise(a.x, a.y);
+  };
+  /** 画面上的这一点，脚下是地图上的哪一行：点在拱起来的桥面上，算点着那块桥面，不是它挡住的水。 */
+  O.foot = (x, y) => { const { rise } = G.map; for (let d = 1; rise && d < 64; d++) if (Math.abs(rise(x, y + d) - d) < 1) return y + d; return y; };
+
   // ---------- 脚力 ----------
 
   /** 停在离这一点最近的地方；贴着地，不挡路。 */
@@ -209,10 +229,10 @@
     steed = { kind: m.kind, act: 'mount', icon: m.icon, id: 0, name: m.name, x: at.x, y: at.y, w: 1, h: 1, tall: 18, flat: true, stands: by.slice(0, 4) };
     G.map.objects.push(steed);
   }
-  /** 离 (tx, ty) 两格以内站得住、不在水里的格子，近的在前。 */
+  /** 离 (tx, ty) 两格以内站得住、不在水里的格子，近的在前。坐船的，石桥和抬高了的引桥都不算岸。 */
   function around(tx, ty) {
-    const out = [], map = G.map;
-    for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) if (G.Map.walkable(map, x, y) && !G.Map.isWater(map, x, y)) out.push({ x, y, d: Math.hypot(x - tx, (y - ty) * 0.9) });
+    const out = [], map = G.map, { boat } = def().mount, high = (x, y) => boat && (arch(x, y) || O.rise({ x, y, w: 1, h: 1 }) > STEEP);
+    for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) if (G.Map.walkable(map, x, y) && !G.Map.isWater(map, x, y) && !high(x, y)) out.push({ x, y, d: Math.hypot(x - tx, (y - ty) * 0.9) });
     return out.sort((a, b) => a.d - b.d);
   }
   /** 船靠着岸：上得去的那一格；离岸远是 undefined。 */
@@ -245,32 +265,39 @@
     }
     return pond.map;
   };
-  O.pace = () => (O.ride ? O.ride.speed : 1);
-  /** 坐着船，要去的那样东西却在岸上：先撑到走得过去的那段岸边，下了船再做 then。用不着（没坐船、水上就够得着、岸上也过不去）返回 false。 */
+  O.pace = () => (O.ride ? O.ride.speed : (G.player.intent && G.player.intent.pace) || 1);
+  /** 从这一格走开去，走得到的各要多久，一步算 each：Map 格子 → 多久，近的在前。 */
+  function spread(map, x0, y0, each) {
+    const { w } = map, far = new Map([[y0 * w + x0, 0]]);
+    for (const [i, n] of far) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = (i % w) + a, y = ((i / w) | 0) + b, j = y * w + x; if (!far.has(j) && G.Map.walkable(map, x, y)) far.set(j, n + each); }
+    return far;
+  }
+  /** 坐着船，要去的那样东西却在岸上：先撑到撑加走最省的那段岸边，下了船再做 then。用不着（没坐船、水上就够得着、岸上也过不去）返回 false。 */
   O.moor = (o, then) => {
     if (!O.ride || !O.ride.boat) return false;
-    const map = G.map, sea = O.ground(), p = G.player, me = G.Actor.tileOf(p), by = o.act !== 'dig' && G.Map.standTile(sea, o, p.x, p.y);      // 挖东西得站在地上
+    const map = G.map, sea = O.ground(), p = G.player, me = G.Actor.tileOf(p), by = o.act !== 'dig' && !overhead(o) && G.Map.standTile(sea, o, p.x, p.y);      // 挖东西得站在地上
     const to = !(by && G.Path.find(sea, me.x, me.y, by.x, by.y)) && G.Map.standTile(map, o, p.x, p.y);                          // 它边上也有水，可船不一定撑得进去：藕田就是单独一块
     if (!to) return false;
-    const far = (q) => Math.hypot(q.x - to.x, q.y - to.y), banks = [];
-    sea.blocked.forEach((v, i) => {
-      const x = i % map.w, y = (i / map.w) | 0, land = !v && around(x, y).find((q) => Math.abs(q.x - x) + Math.abs(q.y - y) === 1);
-      if (land) banks.push({ x, y, land });
-    });
-    const at = banks.sort((a, b) => far(a) - far(b)).find((b) => G.Path.find(map, b.land.x, b.land.y, to.x, to.y) && G.Path.find(sea, me.x, me.y, b.x, b.y));
+    const row = spread(sea, me.x, me.y, 1 / O.ride.speed), walk = spread(map, to.x, to.y, 1);
+    let at = null, least = Infinity;
+    for (const [i, n] of row) {
+      if (n >= least) break;                                                                     // 光撑船就比那一段费时了
+      const x = i % map.w, y = (i / map.w) | 0;
+      for (const q of around(x, y)) { const m = Math.abs(q.x - x) + Math.abs(q.y - y) === 1 ? walk.get(q.y * map.w + q.x) : undefined; if (n + m < least) { least = n + m; at = { x, y }; } }
+    }
     return !!at && G.Sim.walk(center(at.x), center(at.y), () => { if (alight()) then(); }) === 'move';
   };
 
   // ---------- 会走的小家伙 ----------
   // 鸭子、小鹿、熊猫：也是地图上的一样东西，kind、act、tall 照写，样子照登记，点得到、动作键够得着、大按钮领得过去；只是 x、y（格）带着小数，不挡路
 
-  /** 放一只出来，写在 enter 里；离开那儿就没了。goes 走哪儿：land 陆上（不写就是）、water 水里、both 都行。画的时候用得上：side 脸朝哪边（-1 左、1 右），gone 一共走了几格。 */
+  /** 放一只出来，写在 enter 里；离开那儿就没了。goes 走哪儿：land 陆上（不写就是）、water 水里（石桥底下过得去）、both 都行。画的时候用得上：side 脸朝哪边（-1 左、1 右），gone 一共走了几格。 */
   O.release = (o) => { const q = Object.assign({ w: 1, h: 1, tall: 8, goes: 'land', side: 1, gone: 0, prints: [] }, o); loose.push(q); G.map.objects.push(q); return q; };
   function shift(o, x, y) { if (Math.abs(x - o.x) > 1e-3) o.side = x < o.x ? -1 : 1; o.gone += Math.hypot(x - o.x, y - o.y); o.x = x; o.y = y; }
   O.recall = drop;
   /** 往 (x, y) 挪一步，speed 一秒几格；正面走不了就蹭着边走。到了、动不了返回 true。 */
   O.step = (o, x, y, speed, dt) => {
-    const fits = ([a, b]) => { const tx = Math.floor(a + 0.5), ty = Math.floor(b + 0.5); return G.Map.isWater(G.map, tx, ty) ? o.goes !== 'land' : o.goes !== 'water' && G.Map.walkable(G.map, tx, ty); };
+    const fits = ([a, b]) => { const tx = Math.floor(a + 0.5), ty = Math.floor(b + 0.5); return G.Map.isWater(G.map, tx, ty) ? o.goes !== 'land' : o.goes === 'water' ? arch(tx, ty) : G.Map.walkable(G.map, tx, ty); };
     const dx = x - o.x, dy = y - o.y, k = Math.min(1, speed * dt / (Math.hypot(dx, dy) || 1)), nx = o.x + dx * k, ny = o.y + dy * k;
     const to = [[nx, ny], [nx, o.y], [o.x, ny]].find((q) => Math.hypot(q[0] - o.x, q[1] - o.y) > 1e-3 && fits(q));
     if (to) shift(o, ...to);
@@ -476,6 +503,7 @@
   /** 跟前这样东西怎么说，见 G.Town.handy；不认得是 null。 */
   O.handy = (o) => {
     const s = G.state, own = def().acts[o.act];
+    if (overhead(o)) return null;
     if (seat(s, o)) return { label: SIT };
     if (own) return own.handy(s, o);
     switch (o.act) {
@@ -523,6 +551,8 @@
   O.find = (item) => { const q = G.TOWNS[G.Town.at].goods[item] ? { ok: (o) => o.act === 'market' } : O.yields(G.state, G.Town.at, item); return q ? closest(q.ok) : undefined; };
   /** 有要紧话的人：大按钮先带去找他。 */
   O.calls = (s) => {
+    const wait = Object.keys(def().acts).find((act) => G.Side.due(s, act)), scene = wait && closest((o) => o.act === wait);      // 支线这一步等在自己的哪样东西跟前（步子里 who 写的就是 acts 里的名字）：先办这一件
+    if (scene) return to(scene, called(s, scene));
     for (const t of def().talks) {
       const o = O.wants(s, t.who) === t && G.map.objects.find((q) => (q.act === 'folk' && q.id === t.who) || (q.act === 'master' && G.TOWNS[G.Town.at].master.id === t.who));
       if (o) return to(o, `找${G.Town.called(t.who)}`);
@@ -534,13 +564,14 @@
   O.guide = (s = G.state) => {
     if (O.run) { const e = O.run.L.at(O.run.L.len); return { x: e.x, y: e.y, label: says(O.run.q, 2) }; }
     const d = def(), p = G.player, can = (act) => (o) => o.act === act, dry = (o) => O.ride || !o.stands || !!G.Map.standTile(G.map, o, p.x, p.y);
+    const wilds = (ok) => closest((o) => can('wild')(o) && ok(o) && dry(o)) || closest((o) => can('wild')(o) && ok(o)), afloat = (o, label) => (!dry(o) && steed ? to(steed, `坐${d.mount.name} · 摘${O.name(o.item)}`) : to(o, label));      // 走得到的先摘；长在水当中的，先去上船
     for (const t of d.talks) {
-      const it = ripe(s, t) && short(s, t.ask), o = it && (closest((q) => q.item === it) || (d.dig && d.dig.loot.some((q) => q.it === it) && closest(can('dig')))), label = it && `${O.name(it)} ${O.have(s, it)}/${t.ask[it]}`;
-      if (o) return to(o, label);
+      const it = ripe(s, t) && short(s, t.ask), o = it && (wilds((q) => q.item === it) || (d.dig && d.dig.loot.some((q) => q.it === it) && closest(can('dig')))), label = it && `${O.name(it)} ${O.have(s, it)}/${t.ask[it]}`;
+      if (o) return afloat(o, label);
       const f = it && G.FISH[it] && G.FISH[it].tier <= G.tool(s).tier && G.Fishing.nearest(G.player.x, G.player.y, Infinity, (q) => q.sp === it && !G.Fishing.hidden(q));
       if (f) return { x: f.x, y: f.y, fish: f, label };
     }
-    const pit = closest(can('dig')), wild = closest((o) => can('wild')(o) && dry(o)) || closest(can('wild')), count = (o, kind, name) => { const n = times(s, kind); return to(o, `${name} ${n}/${n + G.map.objects.filter(can(kind)).length}`); };
+    const pit = closest(can('dig')), wild = wilds(() => true), count = (o, kind, name) => { const n = times(s, kind); return to(o, `${name} ${n}/${n + G.map.objects.filter(can(kind)).length}`); };
     const own = closest((o) => !!called(s, o));
     if (own) return (d.acts[own.act].lead && d.acts[own.act].lead(s, own)) || to(own, called(s, own));
     if (wild && dry(wild) && G.dist(p.x, p.y, center(wild.x), center(wild.y)) < BY) return count(wild, 'wild', '摘' + O.name(wild.item));
@@ -550,8 +581,7 @@
     const slope = G.map.objects.find((o) => o.act === 'slope' && !O.did(s, 'slope', o.id));
     if (slope) return to(slope, `${SLOPES[slope.id].name} · ${says(SLOPES[slope.id], 1)}`);
     if (pit) return count(pit, 'dig', d.dig.name);
-    if (wild && !dry(wild) && steed) return to(steed, `坐${d.mount.name} · 摘${O.name(wild.item)}`);
-    if (wild) return count(wild, 'wild', '摘' + O.name(wild.item));
+    if (wild) return dry(wild) ? count(wild, 'wild', '摘' + O.name(wild.item)) : afloat(wild, '摘' + O.name(wild.item));
     const view = d.sights.find((q) => q.area && visible(s, q));
     if (view) return { x: center(view.at[0]), y: center(view.at[1]), label: `去${d.areas[view.area]}看看` };
     const stall = d.swap && !O.due(s) && O.offers(s).some((q) => !q.done && !q.short) && G.map.objects.find(can('swap'));

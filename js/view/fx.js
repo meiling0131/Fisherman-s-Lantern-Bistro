@@ -145,7 +145,7 @@
 
   E.init = () => {
     const on = G.Town.hear;                   // 人在镇上时，家里的事不冒字
-    on('tap:move', (e) => { marks.length = 0; marks.push({ x: e.x, y: e.y - lift(G.player), t: 0, dur: 0.5 }); });
+    on('tap:move', (e) => { marks.length = 0; marks.push({ x: e.x, y: e.y - lift({ floor: G.player.floor, x: e.x, y: e.y }), t: 0, dur: 0.5 }); });
     on('floor', () => { marks.length = 0; });
 
     // 进屋、出屋、醒来：换了地方，先前的字和水花都收掉

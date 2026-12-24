@@ -224,7 +224,7 @@
       w, h,
       terrain: new Uint8Array(w * h),
       zone: new Uint8Array(w * h),
-      deck: new Uint8Array(w * h),      // 1 桥板，2 码头板
+      deck: new Uint8Array(w * h),      // 1 桥板，2 码头板，3 外镇的石桥
       blocked: new Uint8Array(w * h),
       slow: new Uint8Array(w * h),      // 椅子等：能走但尽量绕开
       objects: [],

@@ -543,6 +543,125 @@ test('一天几处可以看天；长在深水里的坐着船去摘：大按钮�
   for (const n of [0, 1]) { assert.equal(G.Sim.guide().label, `摘蔬菜 ${n}/2`); G.Sim.navigate(G.Sim.guide()); run(5); }
   assert.deepEqual([things('wild').length, G.Town.pack.veg], [0, 2]);
   assert.doesNotMatch(G.Sim.guide().label, /蔬菜/);
+  // 答应了人要这一样的，也一样：先领去上船，不会叫她走到水当中去
+  G.TOWNS.pond.out.talks = [{ id: 'greens', who: 'a', ask: { veg: 9 }, lines: [['街坊a', '够了。']] }];
+  G.Town.back(); s.day++; s.daily.out = {}; s.clock = 12; s.inv.veg = 0; G.Town.go('pond');
+  assert.equal(G.Sim.guide().label, '坐小船 · 摘蔬菜');
+  G.Sim.navigate(G.Sim.guide());
+  run(12);
+  assert.ok(O.ride && O.ride.boat);
+  assert.equal(G.Sim.guide().label, '蔬菜 0/9');
+  G.Sim.navigate(G.Sim.guide());
+  run(5);
+  assert.equal(G.Town.have(s, 'veg'), 1);
+});
+
+// ---------- 石桥：桥上走人，桥下过船 ----------
+
+/** 一条河从北往南（第 20 到 25 列，当中两列没有鱼），第 11、12 行一座拱起来的石桥跨过去；船拴在西岸。 */
+const span = sampleTown().map.rows.map((r, y) => { const pier = y === 10 || y === 13 ? '#' : '.'; return y < 8 || y > 15 ? r : r.slice(0, 19) + pier + (y === 11 || y === 12 ? 'bbbbbb' : 'wwooww') + pier + r.slice(27); });
+const hump = (x, y) => (y >= 11 * T && y < 13 * T ? Math.max(0, 20 - Math.abs(x - 23 * T) / 4) : 0);
+G.Town.add('arch', sampleTown({ name: '有石桥的地方', games: {}, map: { rows: span, rise: hump, things: [{ kind: 'lamp', act: 'lamp', x: 22, y: 11, flat: true }] }, out: {
+  mount: { kind: 'skiff', icon: 'boat', name: '小船', at: [20, 9], speed: 1.5, boat: true },
+  enter: () => { YARD.fish = O.release({ kind: 'barge', goes: 'water', x: 22, y: 9 }); },
+  acts: { lamp: { handy: () => ({ label: '看灯' }), use: () => { YARD.lamp = 1; } } },
+}, draw: (s) => (s.daily.weather === '小雨' ? 1.5 : 1) }));
+/** 站在哪一格。 */
+const tile = () => G.Actor.tileOf(G.player);
+
+test('石桥：桥面走得过去，桥底下是水、没有鱼；o 是深水，也没有鱼', () => {
+  begin('arch');
+  const m = G.map, zone = m.zoneTiles.pool_deep.map((i) => [i % m.w, Math.floor(i / m.w)]);
+  assert.deepEqual([G.Map.walkable(m, 22, 11), G.Map.isWater(m, 22, 11), G.Map.isShallow(m, 22, 11)], [true, false, false]);
+  assert.deepEqual([G.Map.walkable(m, 22, 9), G.Map.isWater(m, 22, 9)], [false, true]);
+  assert.ok(zone.some(([x, y]) => x === 20 && y === 9) && !zone.some(([x, y]) => (x === 22 && y === 9) || y === 11), '鱼只在 w 里');
+  put(17, 11);
+  G.Sim.steer(1, 0); run(3); G.Sim.steer(0, 0);
+  assert.ok(tile().x > 26 && !O.ride, `走到 ${tile().x}`);
+});
+
+test('船从桥底下撑过去：底下靠不了岸，也上不了桥；桥拱得再高，船和坐在船上的人不跟着抬', () => {
+  begin('arch');
+  press(things('mount')[0]);
+  assert.ok(O.ride);
+  G.Actor.place(G.player, 22, 9);
+  assert.equal(O.below(G.player.x, G.player.y), false);
+  G.Sim.steer(0, 1);
+  const under = [];
+  for (let i = 0; i < 90; i++) { G.Sim.update(1 / 60); if (O.below(G.player.x, G.player.y)) { under.push(tile().y); assert.equal(O.rise(G.player), 0); const n = G.Sim.near(); assert.ok(!n || n.label !== '上岸', '桥洞底下不上岸'); } }
+  G.Sim.steer(0, 0);
+  assert.ok(tile().y > 12, `撑到第 ${tile().y} 行`);
+  assert.deepEqual([...new Set(under)], [11, 12]);
+  G.Actor.place(G.player, 20, 12); G.Sim.update(1 / 60);                              // 桥墩边上：旁边那一格是引桥，抬着呢
+  assert.ok(O.below(G.player.x, G.player.y));
+  const n = G.Sim.near();
+  assert.ok(!n || n.label !== '上岸', n && n.label);
+  G.Actor.place(G.player, 20, 14); G.Sim.update(1 / 60);
+  assert.equal(G.Sim.near().label, '上岸', '出了桥洞，挨着岸就上得去');
+});
+
+test('桥面上的东西，坐着船从桥洞底下够不着：动作键不提，点了它就先靠岸，再走上桥去', () => {
+  begin('arch');
+  press(things('mount')[0]);
+  G.Actor.place(G.player, 22, 11); G.Sim.update(1 / 60);
+  const n = G.Sim.near(), lamp = things('lamp')[0];
+  assert.ok(!n || n.label !== '看灯', '在桥洞底下');
+  YARD.lamp = 0;
+  G.Sim.visit(lamp);
+  assert.equal(YARD.lamp, 0, '人还在船上');
+  run(12);
+  assert.deepEqual([YARD.lamp, O.ride], [1, null]);
+  assert.ok(O.rise(G.player) > 10, '人在桥上');
+});
+
+test('横着走的船，船头刚伸到桥底下就算在底下了；竖着走的长船，尾巴还没出来也算', () => {
+  begin('arch');
+  assert.equal(O.below(19.5 * T, 11 * T + 8), true, '半条船在里头');
+  assert.equal(O.below(18.5 * T, 11 * T + 8), false);
+  assert.equal(O.below(22 * T, 13 * T + 1), false);
+  assert.deepEqual([1, 3 * T].map((long) => O.below(22 * T, 13 * T + 4, long)), [false, true]);
+  assert.deepEqual([O.below(22 * T, 11 * T - 1, 3 * T), O.below(22 * T, 16 * T + 4, 3 * T)], [false, false], '还没到、全出来了');
+});
+
+test('脚下抬高多少照登记的来：人和东西都问它；点在拱起来的桥面上，算点着桥，不是桥后头的水', () => {
+  begin('arch');
+  assert.equal(O.rise({ x: 23 * T, y: 11 * T + 8 }), 20);
+  assert.equal(O.rise({ x: 21.5, y: 11, w: 2, h: 1 }), 18, '地图上的东西按格子算，量正中');
+  assert.equal(O.rise({ x: 23 * T, y: 9 * T }), 0);
+  put(17, 11);
+  G.Sim.tap(23 * T, 11 * T + 8 - 20);                                             // 画面上桥心在这儿
+  run(4);
+  assert.deepEqual([tile().x, tile().y], [23, 11]);
+  YARD.lamp = 0; put(17, 11);
+  G.Sim.tap(22.5 * T, 11 * T + 8 - 18);
+  run(4);
+  assert.equal(YARD.lamp, 1, '桥上的东西也点得着');
+  G.Town.back(); G.state.clock = 12; G.Town.go('lake');
+  assert.equal(O.rise(G.player), 0, '没写的地方是平的');
+});
+
+test('水里走的小家伙也从桥底下过；陆上走的走桥面', () => {
+  begin('arch');
+  const b = YARD.fish;
+  for (let i = 0; i < 240 && !O.step(b, 22, 14, 2, 1 / 60); i++) assert.ok(G.map.deck[Math.floor(b.y + 0.5) * G.map.w + 22] === 3 || G.Map.isWater(G.map, 22, Math.floor(b.y + 0.5)));
+  assert.ok(Math.abs(b.y - 14) < 0.01, `停在 ${b.y}`);
+  const d = O.release({ kind: 'duck', x: 18, y: 12 });
+  for (let i = 0; i < 400 && !O.step(d, 28, 12, 3, 1 / 60); i++);
+  assert.ok(Math.abs(d.x - 28) < 0.01, `停在 ${d.x}`);
+});
+
+test('外镇能替小馆多招几成客人：照登记里写的乘上去，不写就不动', () => {
+  const s = begin('arch');
+  s.daily.weather = '晴天';
+  const base = [G.Town.draw(s), G.Restaurant.arrivalRate(s, 12)];
+  s.daily.weather = '小雨';
+  const wet = [G.Town.draw(s), G.Restaurant.arrivalRate(s, 12)];
+  const def = G.TOWNS.arch, { draw } = def;
+  def.draw = null;
+  const plain = G.Restaurant.arrivalRate(s, 12);
+  def.draw = draw;
+  assert.deepEqual([base[0], wet[0]], [1, 1.5]);
+  assert.ok(Math.abs(wet[1] / plain - 1.5) < 1e-9);
 });
 
 test('小船就在手边，又有长在水当中的：先坐船去摘，再上岸挖，不用挖完了走回来上船；坑离得更近就先挖', () => {
@@ -805,6 +924,25 @@ test('镇上自己的玩法给东西：料背在身上，小玩意进匣子，�
   const had = G.Town.have(s, 'cumin'), got = O.earn(s, { cumin: 2, coins: 15 }, { x: 40, y: 50 });
   assert.deepEqual([G.Town.have(s, 'cumin') - had, got.map((q) => q.it + q.n)], [2, ['cumin2', 'coins15']]);
   assert.deepEqual([log.length, log[0].p.x, log[0].p.y, log[0].p.got.length], [1, 40, 50, 2]);
+});
+
+test('手上的活儿自己定走多快：pace 写几成就走几成，放下了照旧', () => {
+  begin();
+  const p = G.player, walked = (it) => { put(6, 8); G.Actor.goTo(p, G.map, 20, 8); p.intent = it; const x = p.x; run(1); return p.x - x; };
+  const whole = walked({ type: 'herd' }), half = walked({ type: 'herd', pace: 0.5 });
+  assert.ok(Math.abs(half / whole - 0.5) < 0.05, `${half} / ${whole}`);
+  assert.equal(p.intent.type, 'herd', '不认得的活儿不去碰它，由那处自己收尾');
+  assert.ok(Math.abs(walked(null) - whole) < 2);
+});
+
+test('支线这一步等在自己的哪样东西跟前，大按钮先领去那儿，问口味都往后排；讲完了照旧', () => {
+  const s = begin('ice'), owl = things('owl')[0];
+  assert.match(G.Sim.guide().label, /问问口味/);
+  G.Side.add({ id: 'owlarc', rest: 1, free: true, when: () => true, steps: [{ id: 'owl1', place: 'ice', who: 'owl' }] });
+  owl.wish = '猫头鹰在等你';
+  assert.deepEqual([G.Sim.guide().label, G.Sim.guide().obj], ['猫头鹰在等你', owl]);
+  s.side.seen.owl1 = 1;
+  assert.match(G.Sim.guide().label, /问问口味/);
 });
 
 test('那边来的客人多几成：景看全了多一点，那处自己写了 fame 的再加上它', () => {
