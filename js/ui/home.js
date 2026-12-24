@@ -396,7 +396,7 @@
     const env = { state: G.state, time: 0, who: '' };
     let best = null, top = 0;
     for (const o of G.Home.map.objects) {
-      if (o.kind === 'door' || o.kind === 'guest') continue;
+      if (o.kind === 'door' || o.live) continue;
       const q = G.Room.sprite(o, env), px = Math.floor(x - q.x), py = Math.floor(y - q.y);
       if (px < -2 || py < -2 || px > q.c.width + 2 || py > q.c.height + 2) continue;
       const solid = q.c.getContext('2d').getImageData(px - 1, py - 1, 3, 3).data.some((v, i) => i % 4 === 3 && v > 40);
@@ -555,17 +555,17 @@
 
   // ---------- 来串门的，说在头顶上 ----------
 
-  let words = null;                    // 正挂着的一句：{ node, left 还挂多久 }
+  let words = null;                    // 正挂着的一句：{ node, left 还挂多久, who 谁说的，见 places/furnfolk.js }
   let hello = null;                    // 进门头一句，等睁开眼再说：{ text, wait }
-  function speak(name, text) {
+  function speak(name, text, who) {
     hush();
-    words = { node: G.UI.node(`<div class="home-say"><b>${esc(name)}</b>${G.UI.phrases(text)}</div>`), left: 1.6 + 0.13 * text.length };
+    words = { node: G.UI.node(`<div class="home-say"><b>${esc(name)}</b>${G.UI.phrases(text)}</div>`), left: 1.6 + 0.13 * text.length, who };
     hud.appendChild(words.node);
     place();
   }
   function hush() { if (words) { words.node.remove(); words = null; } }
   function place() {
-    const g = G.Home.guest, cam = G.Render.cam, { scale } = G.Render, box = words.node.parentElement.getBoundingClientRect(), half = words.node.offsetWidth / 2 + 8;
+    const g = words.who, cam = G.Render.cam, { scale } = G.Render, box = words.node.parentElement.getBoundingClientRect(), half = words.node.offsetWidth / 2 + 8;
     const x = ((g.on ? (g.on.x + g.on.w / 2) * TILE : g.actor.x) - cam.x) * scale, y = ((g.on ? (g.on.y + g.on.h) * TILE - 6 : g.actor.y) - 24 - cam.y) * scale;
     words.node.style.transform = `translate(${Math.round(G.clamp(x, half, box.width - half))}px, ${Math.round(y)}px) translate(-50%, -100%)`;
   }
@@ -638,7 +638,7 @@
     on('decor:turn', () => sound('turn'));
     on('decor:take', () => sound('stow'));
     on('decor:paint', () => sound('sheet'));
-    on('home:say', (e) => { hello = null; speak(e.name, e.text); sound('hello'); });
+    on('home:say', (e) => { hello = null; speak(e.name, e.text, e.who); sound('hello'); });
     on('home:leave', hush);
   };
 
@@ -657,8 +657,8 @@
       }
     }
     for (let i = notes.length - 1; i >= 0; i--) if ((notes[i].wait -= dt) <= 0) { const n = notes.splice(i, 1)[0]; if (inside) G.Render.float(n.x, n.y, n.text, { size: 9, color: '#ffe9a0', dur: 1.3 }); }
-    if (hello && (hello.wait -= dt) <= 0) { if (G.Home.guest) speak(G.Home.guest.name, hello.text); hello = null; }
-    if (words) { if (!G.Home.guest || root || (words.left -= dt) <= 0) hush(); else place(); }
+    if (hello && (hello.wait -= dt) <= 0) { const g = G.Home.guest; if (g) speak(g.name, hello.text, g); hello = null; }
+    if (words) { if (!G.HomeFolk.list.includes(words.who) || root || (words.left -= dt) <= 0) hush(); else place(); }
     if ((tick -= dt) > 0 || !s) return;
     tick = 0.2;
     enter.hidden = !inside || !!root || G.Home.asleep || G.Home.waking > 0 || !!G.Sim.resting || !D.ready(s);      // 睡着、歇着的时候不提

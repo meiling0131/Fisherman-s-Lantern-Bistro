@@ -1,5 +1,5 @@
 'use strict';
-// 触屏：家具四面转着摆（按「转个向」、按影子边上的圆钮、一只手拖着另一只手按）；小屋接上厢房、小院以后点哪间看哪间，床拖去厢房，走进院子打水、从院门出去；院子里的家具买来摆上，摸蛋、坐石凳、点灯串。
+// 触屏：家具四面转着摆（按「转个向」、按影子边上的圆钮、一只手拖着另一只手按）；小屋接上厢房、小院以后点哪间看哪间，床拖去厢房，走进院子打水、从院门出去；院子里的家具买来摆上，摸蛋、坐石凳、点灯串；早上点一点来串门的、阿舟和猫。
 module.exports = ({ assert, forward, says, onScreen, settle }) => {
   /** 第 25 天，小屋盖到几级就几级，手头宽裕，屋里没有别的事。 */
   const calm = (p, cot, own) => p.evaluate(([cot, own]) => {
@@ -240,5 +240,44 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
   }
   things.indoors = true;
 
-  return { '家具四面转': spin, '厢房和小院': wings, '走进院子': yard, '院子里的家具': things };
+  async function folk({ p }) {
+    await calm(p, 7);
+    await p.evaluate(() => {
+      const s = G.state;
+      G.Home.leave();
+      s.day = 26; s.daily = G.newDaily(26); s.daily.weather = '晴天'; s.clock = G.DAY_START; s.tale.home = 24;
+      Object.assign(s.cat, { home: true, name: '大福', love: 5 });
+      s.cats = [{ id: 'k1', name: '年糕', coat: 'white', temper: 'sleepy', fish: 'carp', love: 2, day: 1 }];
+      G.Decor.give(s, 'stone_table'); G.Decor.put(s, 'stone_table', 44, 10);
+      G.Decor.caller = () => ({ id: 'father', name: '渔夫老周', seed: 131, gift: ['shrimp', 4], near: '', lines: ['鞋上有泥，我就站这儿', '后河刚捞的虾，还在蹦'] });
+      G.Cats.init(s);
+      G.Home.wake();
+    });
+    const words = () => p.evaluate(() => { const e = document.querySelector('.home-say'), r = e && e.getBoundingClientRect(); return e && { who: e.querySelector('b').textContent, text: e.textContent, in: r.left >= 0 && r.right <= innerWidth && r.top >= 0 }; });
+    /** 手指点到那个人（那只猫）身上。 */
+    const poke = async (find) => { const at = await p.evaluate(`(() => { const a = (${find}).actor; return [a.x, a.y - 8]; })()`), q = await onScreen(p, at[0], at[1]); await p.touchscreen.tap(q.x, q.y); };
+    await p.waitForFunction(() => !G.Home.waking);
+    await poke('G.Home.guest');
+    await p.waitForFunction(() => document.querySelector('.home-say'));
+    assert.deepEqual([(await words()).who, (await words()).in], ['渔夫老周', true]);
+    // 过一会儿，人到院子里坐下了；走过去，点那张桌子就是跟他说话
+    await p.evaluate(() => { G.Actor.place(G.player, 43, 8); for (let i = 0; i < 1600; i++) G.HomeFolk.update(0.05); });
+    await settle(p);
+    const sat = await p.evaluate(() => G.HomeFolk.list.map((g) => [g.id, g.out, G.Actor.tileOf(g.actor).x >= 37]));
+    assert.deepEqual(sat, [['call', true, true], ['zhou', true, true]]);
+    await poke("G.HomeFolk.list.find((g) => g.id === 'zhou')");
+    await p.waitForFunction(() => { const e = document.querySelector('.home-say b'); return e && e.textContent === '阿舟'; });
+    assert.equal((await words()).in, true);
+    // 猫：点一下，走过去摸摸
+    const had = await p.evaluate(() => { const c = G.HomeFolk.cat; return G.Cats.get(G.state, c.id).love; });
+    await poke('G.HomeFolk.cat');
+    await p.waitForFunction((n) => G.Cats.get(G.state, G.HomeFolk.cat.id).love > n, had);
+    // 正布置着的时候，人和猫都躲开；做好了又回来
+    await furnish(p);
+    await p.tap('.deco-done');
+    await p.waitForFunction(() => !G.HomeUI.on() && G.HomeFolk.list.length === 2 && G.HomeFolk.cat);
+  }
+  folk.indoors = true;
+
+  return { '家具四面转': spin, '厢房和小院': wings, '走进院子': yard, '院子里的家具': things, '院子里的人和猫': folk };
 };

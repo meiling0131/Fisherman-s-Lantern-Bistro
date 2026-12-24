@@ -15,6 +15,7 @@
   const HEARTS = [3, 6, 14, 24, 40];             // 亲密度到多少，亮第几颗心
   const RENT = 0.04, WAIT = 0.03, FIRST = 0.07;  // 每只猫：房钱多几成，客人多等几成；头一只多等的凑成一成，和从前一样
   const BED = 19.2;                              // 几点起，有一只回小屋睡
+  C.DUSK = 17;                                   // 小院里晒太阳的，几点回客栈
   const VISIT = [19, 23];                        // 小猫几点上门，几点还没人理就先回去
   const LOT = 0.2, OOPS = 0.45, NOTE = 0.35;     // 早上叼回一支签、这天会碰翻东西、住客留言写到猫，各是几成
   const PRANK = 3;                               // 碰翻东西，每位客人多给几文（再乘小馆几级）
@@ -159,7 +160,14 @@
     const dawn = s.clock === G.DAY_START;
     if ((!dawn && s.clock < BED) || s.home.fix.basket === 0) return null;
     const list = C.all(s).filter((c) => (c.id === 'cat' ? !C.door : c.rec.day !== s.day || dawn)), day = s.day - (dawn ? 1 : 0);
+    if (dawn && list.length === 1 && C.yard(s)) return null;
     return list[Math.floor(G.hash2(day, 77) * list.length)] || null;
+  };
+  /** 白天在小院里的是哪一只：有院子、没下雨、天还没黑。昨晚没睡篮子的来一只；一共就一只的，隔天来，来的早上篮子空着。 */
+  C.yard = (s) => {
+    const all = C.all(s), n = all.length;
+    if (!n || wet(s) || s.clock >= C.DUSK || !G.Home.rooms(s).some((q) => q.out)) return null;
+    return n > 1 ? all[(Math.floor(G.hash2(s.day - 1, 77) * n) + 1) % n] : s.day % 2 ? all[0] : null;
   };
 
   // ---------- 小猫上门 ----------
@@ -533,8 +541,9 @@
   };
   /** 它在干什么，写在猫一家的面板上。 */
   C.doing = (s, id) => {
-    const c = find(id), g = C.guest(s);
+    const c = find(id), g = C.guest(s), y = G.HomeFolk.cat;
     if (!c) return '';
+    if (y && y.id === id) return y.act === 'hunt' ? '在小院里扑蝴蝶' : '在小院里晒太阳';
     if (c.away || (G.Home.inside && g && g.id === id)) return '在小屋的篮子里睡觉';
     if (c.act === 'follow') return c.plan.me ? '跟在你后头' : c.plan.kin ? '排着队跟着走' : '跟着人走，不知道要去哪儿';
     if (c.act === 'counter') return c.plan.floor === 2 ? '趴在客栈柜台上，压着留言簿' : '趴在出餐台上';
@@ -593,7 +602,7 @@
     if (!s.daily.cats || typeof s.daily.cats !== 'object') s.daily.cats = {};
   }
 
-  const onHome = () => { const g = G.state && C.guest(G.state); if (g) find(g.id, (c) => { c.away = true; G.Actor.stop(c.actor); c.ball = null; }); };      // 你先到家了：它一转眼已经在篮子里了
+  const onHome = () => { for (const g of G.state ? [C.guest(G.state), C.yard(G.state)] : []) if (g) find(g.id, (c) => { c.away = true; G.Actor.stop(c.actor); c.ball = null; }); };      // 你先到家了：它一转眼已经在篮子里、院子里了
   /** 开局、换了一天，重新摆一遍。 */
   C.init = (s) => {
     G.bus.off('home:enter', onHome);
@@ -604,9 +613,9 @@
     mend(s);
     if (!s.cat.home) return;
     roster(s);
-    const g = C.guest(s);
+    const g = C.guest(s), y = s.clock === G.DAY_START && C.yard(s);
     for (const c of C.list) {
-      if (g && g.id === c.id) { land(c, G.map.spots.home, 1); c.away = true; continue; }
+      if ((g && g.id === c.id) || (y && y.id === c.id)) { land(c, G.map.spots.home, 1); c.away = true; continue; }
       for (let i = 0; i < 9 && c.plan.act === 'follow'; i++) choose(s, c);
       const p = c.plan;                                                 // 一开门它们就已经在做了，不用从楼下走上来
       if (p.act === 'follow') continue;

@@ -512,12 +512,14 @@
   };
   const PLAIN = ['你这屋子，越来越像个家了', '路过，看见灯亮着就进来了', '鞋上有泥，我就站这儿', '屋里真暖和，我都不想走了'];
 
+  /** 看见这件说什么；没话是空串。 */
+  D.remark = (id) => REMARK[id] || '';
   /** 来的是谁、长什么样（seed 是长相的编号，job 是手上的差事）、说什么、带了什么。同一天怎么读档都是同一位。 */
   D.caller = (s) => {
     const k = s.daily.decor.call;
     if (!k) return null;
     const one = k[0] === 'r' ? s.residents.find((r) => 'r' + r.id === k) : null, f = FOLK.find((q) => q.id === k);
-    const seen = s.home.put.map((q) => q.id).filter((id) => REMARK[id]), pick = Math.floor(G.hash2(s.day, 91) * 997);
+    const bed = G.Home.layout(s)[0], home = G.Home.rooms(s).find((q) => bed.x >= q.x && bed.x < q.x + q.w), seen = s.home.put.filter((q) => REMARK[q.id] && home && q.x >= home.x && q.x < home.x + home.w).map((q) => q.id), pick = Math.floor(G.hash2(s.day, 91) * 997);
     const near = seen.length ? seen[pick % seen.length] : '';
     if (one) return { id: k, name: one.name, seed: one.look, job: one.job || '', gift: ['wood', 8], near, lines: [near ? REMARK[near] : PLAIN[pick % PLAIN.length], '劈柴多出来的，放门口了'] };
     if (!f) return null;
