@@ -1298,8 +1298,18 @@ async function flavor({ p }) {
   });
   const body = () => p.textContent('.sheet .body'), stars = () => p.evaluate(() => G.Flavor.total(G.state, 'sand'));
 
-  // 页签上有红点，翻过去：没去过的镇点不了，没加料不能尝
+  // 五处都去过、星数到了两位，一排名字还是各占各的一块
   assert.ok(await p.isVisible('.filters [data-a=flavor] .hot'));
+  await p.evaluate(() => { const F = G.Flavor, five = () => ['sand', 'snow', 'sand', 'snow', 'sand']; window.kept = [G.Town.list, F.towns, F.total]; G.Town.list = F.towns = five; F.total = () => 48; });
+  await p.tap('.filters [data-a=flavor]');
+  assert.deepEqual(await p.evaluate(() => {
+    const range = document.createRange();
+    [G.Town.list, G.Flavor.towns, G.Flavor.total] = window.kept;
+    return [...document.querySelectorAll('.fl-towns button')].filter((b) => { range.selectNodeContents(b); const q = range.getBoundingClientRect(), k = b.getBoundingClientRect(); return q.left < k.left || q.right > k.right || q.bottom > k.bottom; }).map((b) => b.textContent);
+  }), []);
+  await p.tap('.filters [data-a=known]');
+
+  // 页签上有红点，翻过去：没去过的镇点不了，没加料不能尝
   await p.tap('.filters [data-a=flavor]');
   assert.ok(await p.isDisabled('.fl-towns [data-id=snow]'));
   assert.ok(await p.isDisabled('[data-a=fl-try]'));
