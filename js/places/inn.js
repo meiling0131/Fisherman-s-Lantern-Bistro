@@ -13,6 +13,7 @@
   I.HUSH = 22.5;                                 // 这以后都睡下了，不再要东西
   const OUT = [6.5, 8.5];                        // 早上几点退房
   const HAPPY = 1.25, DISH = 1.5;                // 要的东西送到了，房钱多给；热菜按菜价的几倍付
+  const SOAK = 1.15;                             // 夜里在温泉馆泡舒坦了，第二天多给
   const ASKS = 0.75;                             // 几成的住客会开口要东西
   const GAP = [6, 16];                           // 两位住客前后隔几秒
   const BOOK = 12;                               // 留言簿留最近几条
@@ -69,7 +70,7 @@
     const old = Array.isArray(s.inn.rooms) ? s.inn.rooms : [];
     s.inn.rooms = Array.from({ length: I.count(s) }, (_, i) => {
       const r = old[i] || {}, ok = ['free', 'in', 'dirty'].includes(r.st);
-      return { st: ok ? r.st : 'free', seed: r.seed || 0, town: r.town || '', ask: r.st === 'in' && (r.ask === 'water' || r.ask === 'dish') ? r.ask : '', happy: r.happy ? 1 : 0 };
+      return { st: ok ? r.st : 'free', seed: r.seed || 0, town: r.town || '', ask: r.st === 'in' && (r.ask === 'water' || r.ask === 'dish') ? r.ask : '', happy: r.happy ? 1 : 0, soak: r.soak ? 1 : 0 };
     });
   }
   /** 盖好、加盖以后：重排楼上。 */
@@ -181,7 +182,7 @@
   }
 
   function checkout(s, g) {
-    const r = s.inn.rooms[g.room], coins = Math.round(I.price(s) * (r.happy ? HAPPY : 1) * (r.town ? FAR : 1) * G.Cats.rent(s));
+    const r = s.inn.rooms[g.room], coins = Math.round(I.price(s) * (r.happy ? HAPPY : 1) * (r.town ? FAR : 1) * (r.soak ? SOAK : 1) * G.Cats.rent(s));
     const plain = G.pick((r.town ? G.TOWNS[r.town].notes : NOTES[r.happy ? 'happy' : 'plain']).filter((t) => !s.inn.notes.slice(0, 4).some((n) => n.text === t)));
     const text = G.Cats.note(s, g.room) || plain;      // 有时候写的是猫
     G.addCoins(s, coins, true);
@@ -190,7 +191,7 @@
     s.inn.notes.unshift({ day: s.day, text });
     s.inn.notes.length = Math.min(BOOK, s.inn.notes.length);
     const happy = r.happy;
-    Object.assign(r, { st: 'dirty', ask: '', happy: 0, seed: 0, town: '' });
+    Object.assign(r, { st: 'dirty', ask: '', happy: 0, seed: 0, town: '', soak: 0 });
     G.bus.emit('inn:pay', { room: g.room, coins, happy, text });
     if (bill.day !== s.day) bill = { day: s.day, n: 0, coins: 0 };
     bill.n++;

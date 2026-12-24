@@ -196,7 +196,7 @@
   /** 名声传开了几处：攒够头一道槛的。头两处各多一成客人，往后一处半成。 */
   const famed = (s) => G.Town.IDS.filter((id) => F.total(s, id) >= F.GOALS[0].at).length;
   /** 客流翻几倍。 */
-  F.crowd = (s) => { const n = famed(s); return 1 + 0.1 * Math.min(2, n) + 0.05 * Math.max(0, n - 2); };
+  F.crowd = (s) => { const n = famed(s); return 1 + 0.1 * Math.min(2, n) + 0.05 * Math.max(0, n - 2) + G.Bath.draw(s); };      // 冲着温泉馆来的，也算在这儿
   /** 外地客人吃这道菜，另外多付多少。 */
   F.extra = (s, town, id, price) => Math.round(price * F.TIP * F.stars(s, town, id));
 

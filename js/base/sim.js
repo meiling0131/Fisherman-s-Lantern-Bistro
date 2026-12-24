@@ -33,7 +33,7 @@
   // 模拟层自己订阅的事件。init 时先摘再挂，重开一局也不会挂两遍。
   const hooks = [
     ['build:start', refresh],     // 搭起脚手架
-    ['build:done', (e) => G.Town.atHome(() => { refresh(); G.Residents.sync(G.state); G.Inn.refresh(G.state); if (e.id === 'bazaar') G.Bazaar.init(G.map, G.state); })],   // 新房子、新桌子、码头、新居民、新客房、大集上多出来的人
+    ['build:done', (e) => G.Town.atHome(() => { refresh(); G.Residents.sync(G.state); G.Inn.refresh(G.state); if (e.id === 'bazaar') G.Bazaar.init(G.map, G.state); if (e.id === 'bath') G.Bath.fill(G.state); })],   // 新房子、新桌子、码头、新居民、新客房、大集上多出来的人
     ['build:done', (e) => { if (e.id === 'dock' && !G.Town.at) G.Fishing.shoo(); }],      // 船停下来了，那一片水面的鱼让开
     ['boat:come', refresh],       // 货船靠岸、开走
     ['boat:leave', refresh],
@@ -101,6 +101,7 @@
     G.Inn.init(G.map, state);
     G.Fest.init();
     G.Bazaar.init(G.map, state);
+    G.Bath.init(state);
     G.Cats.init(state);
     G.Days.init(state);
     G.Cards.init();
@@ -490,6 +491,7 @@
       case 'chat': G.Side.talk(o); break;
       case 'bazaar': G.Bazaar.use(o); break;
       case 'build':
+        if (extra('use', o)) break;
         if (o.id === 'garden' && G.Building.harvestGarden(s) > 0) break;      // 菜熟了就直接收
         if (holds(o.id)) { if (!G.Auto.collect(s, o.id)) toast(FULL_BAG, 'warn'); break; }      // 机器的箱子里有东西，先搬空
         if (o.id === 'dock' && afloat(s)) { G.bus.emit('ui:open', { panel: 'sea' }); break; }      // 船下过水了，点它就是要出海
@@ -552,7 +554,8 @@
       case 'desk': return { label: '客栈', late: 6 };
       case 'room': return G.Inn.need(s, o.id) ? { label: G.Inn.need(s, o.id) } : null;
       case 'tree': case 'rock': return o.depleted ? null : { label: NODE[o.act], late: 2 };
-      case 'build': return o.id === 'garden' && s.garden.ripe ? { label: '收菜' } : holds(o.id) ? { label: '收' + (G.buildingDef(o.id).thing || '鱼') } : o.id === 'dock' && afloat(s) ? { label: '出海' } : { label: G.buildingName(o.id), late: 6 };
+      case 'build': { const own = extra('handy', o); if (own) return own; }
+        return o.id === 'garden' && s.garden.ripe ? { label: '收菜' } : holds(o.id) ? { label: '收' + (G.buildingDef(o.id).thing || '鱼') } : o.id === 'dock' && afloat(s) ? { label: '出海' } : { label: G.buildingName(o.id), late: 6 };
       case 'station': case 'cart': case 'market': case 'master': case 'folk': case 'camel': case 'branch': case 'race': return G.Town.handy(o);
       case 'chat': return G.Side.handy(o);
       case 'bazaar': return G.Bazaar.handy(o);
@@ -1048,8 +1051,9 @@
   /** 村里过一会儿。me 为假：老板娘不在家，她手上的事都跳过。 */
   S.tick = (dt, me) => {
     const s = G.state;
-    if (!G.Tale.night) s.clock = Math.min(G.DAY_END, s.clock + dt / G.SEC_PER_HOUR);      // 他回来那晚，钟停着等他们
-    G.Building.update(s, dt / G.SEC_PER_HOUR);
+    const hours = (dt / G.SEC_PER_HOUR) * G.Bath.slow(s, me);                             // 在温泉馆里招呼客人、自己泡着，钟走得慢一点
+    if (!G.Tale.night) s.clock = Math.min(G.DAY_END, s.clock + hours);                    // 他回来那晚，钟停着等他们
+    G.Building.update(s, hours);
     G.Glow.update(dt);
     G.Events.update(dt, S.ctx);
     G.Booking.update(dt, s);
@@ -1065,6 +1069,7 @@
     G.Restaurant.update(dt, S.ctx);
     G.Inn.update(dt, s);
     G.Bazaar.update(dt, s);
+    G.Bath.update(dt, s, me);
     G.Hours.update(dt, s);
     G.Cooking.update(s, dt);
     G.Pot.update(s, dt);
@@ -1186,6 +1191,7 @@
     G.Cats.morning(s);
     G.Days.morning(s);
     G.Cards.morning(s);
+    G.Bath.morning(s);
     s.flags.trout = G.chance(G.FISH.trout.daily);
     return G.Events.catGift(s);
   }
@@ -1202,12 +1208,13 @@
     S.dayOver = true;
     G.Inn.leave();
     G.Home.asleep = G.Home.inside;
-    s.flags.rested = G.Home.inside && s.clock <= G.Home.REST_BY;
+    s.flags.rested = (G.Home.inside && s.clock <= G.Home.REST_BY) || G.Bath.soaked(s);
     G.Fight.reset();
     G.Restaurant.clear(s);
     G.Auto.settle(s);
     G.Residents.settle(s);
     G.Days.settle(s);
+    G.Bath.settle(s);
     G.Glow.reset();
     S.cancel();
     G.Restaurant.setOpen(s, false);
@@ -1225,7 +1232,7 @@
       day: s.day, hour: s.clock,
       earned: s.stats.earnedToday, tips: s.stats.tipsToday,
       served: s.stats.servedToday, lost: s.stats.lostToday, caught: s.stats.caughtToday,
-      wages: pay.paid, quit: pay.quit, fix, inn: s.daily.inn, mart: s.daily.bazaar.coins, sea: s.daily.sea.coins,
+      wages: pay.paid, quit: pay.quit, fix, inn: s.daily.inn, mart: s.daily.bazaar.coins, sea: s.daily.sea.coins, bath: G.Bath.today(s),
       coins: s.coins, rep: s.rep, stars: G.stars(s),
     };
     // 睡着的时候工地照常干活：今天剩下的钟点，加上夜里的 6 小时
@@ -1255,6 +1262,7 @@
     G.Inn.init(G.map, s);
     G.Fest.init();
     G.Bazaar.init(G.map, s);
+    G.Bath.init(s);
     G.Cats.init(s);
     G.Days.init(s);
     p.cooldown = 0;

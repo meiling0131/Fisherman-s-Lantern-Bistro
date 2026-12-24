@@ -34,6 +34,7 @@
   const SLOOP = { x: 37, y: 31, w: 3, h: 2, stands: PLOTS.dock.stands };                   // 船停在船坞跟前的浅水里
   const LATE = { wheel: 26, net: 26, lumber: 26, quarry: 26, dock: 26, yard: 14, storage2: 14, storage3: 14 };      // 造得了的时候才立牌子的空地，和盖起来以后多高（像素）
   const TIGHT = { yard: 1, storage2: 1, storage3: 1 };          // 贴着老树添进来的地块，四周不留空：挤掉一棵树，后头树石的编号就全错位了
+  const OVER = { bath: { x: 1, y: 9, w: 6, h: 8 } };            // 后来才圈出来的地，底下压着老树石头：撒树的时候当它不存在（编号一格都不能变），动了工，压着的才不见
   const CHUTE = [16, 6, 18, 11];                                // 水车到厨房的水槽从这儿过，底下不长树
   const PIER_X = 24;                                            // 码头板占 x=24、25
   const PIER_TOP = 29;
@@ -194,6 +195,9 @@
     }
     return best;
   };
+
+  /** 这棵树、这块石头叫后来圈的地压住了：动工以后不画、不挡、砍不着。 */
+  M.under = (state, t) => Object.keys(OVER).some((id) => (state.buildings[id] > 0 || !!G.Building.site(state, id)) && inRect(t.x, t.y, grow(OVER[id], 0)));
 
   // ---- 生成 ----
   function scatter(map, areas, taken, reserved, salt) {
@@ -401,11 +405,13 @@
     for (const t of map.border) add(map, { kind: 'tree', x: t.x, y: t.y, tall: 16, variant: t.variant, border: true });
     const fair = G.Fest.stall(state), spare = [FAIR.x - 1, FAIR.y - 1, FAIR.x + FAIR.w, FAIR.y + FAIR.h];      // 搭台子的地方，石头先挪开
     map.trees.forEach((t, i) => {
+      if (M.under(state, t)) return;
       const own = G.Farm.tree(state, i, t);                          // 压在地里的成了树桩，接过枝的结果子，都不归这里砍
       if (own !== 'gone') add(map, { kind: own ? 'fruit' : 'tree', act: own ? '' : seen(t, 'tree'), id: i, item: own, x: t.x, y: t.y, tall: 16, variant: t.variant, depleted: !own && (state.nodes.trees[i] || 0) >= 3 });
     });
     G.Farm.lay(state, (o) => add(map, o), (x, y, r) => light(map, x, y, r));
-    map.rocks.forEach((t, i) => fair && inRect(t.x, t.y, spare) || add(map, { kind: 'rock', act: seen(t, 'rock'), id: i, x: t.x, y: t.y, tall: 4, variant: t.variant, depleted: (state.nodes.rocks[i] || 0) >= 3 }));
+    G.Bath.lay(state, (o, solid) => add(map, o, solid), (o) => block(map, o), (x, y, r, dy) => light(map, x, y, r, dy));
+    map.rocks.forEach((t, i) => (fair && inRect(t.x, t.y, spare)) || M.under(state, t) || add(map, { kind: 'rock', act: seen(t, 'rock'), id: i, x: t.x, y: t.y, tall: 4, variant: t.variant, depleted: (state.nodes.rocks[i] || 0) >= 3 }));
 
     // 小馆：1–2 级露天小摊，3–4 级木屋，5–6 级大餐馆
     const lv = b.restaurant;
