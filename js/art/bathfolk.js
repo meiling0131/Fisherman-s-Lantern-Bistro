@@ -8,6 +8,7 @@
 
   // ---------- 人 ----------
 
+  A.PO = { skin: 1, hair: 4, style: 'bun', shirtColor: '#8b6fc0', pantsColor: '#5f4a8a', cut: 'dress', apron: true };      // 守温泉的温婆婆
   // 脸上：[x, y] 是哪几个点，图里左眼在 (5, 10–11)、右眼在 (10, 10–11)
   const FACE = {
     bliss: { eyes: [[4, 11], [5, 10], [6, 11], [9, 11], [10, 10], [11, 11]], mouth: [[7, 13], [8, 13]], red: 0.55 },      // 眯起来笑
