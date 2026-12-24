@@ -248,6 +248,8 @@
   });
 
   // ---------- 去弄料 ----------
+  /** 这样料要怎么弄，写在按钮上的那个字。 */
+  P.how = (it) => (G.FISH[it] ? '抓' : G.FarmUI.has(G.state, it) ? '收' : '买');
   /** 关掉面板，去弄这样东西：笼里有就去收，抓得到就去抓，配菜找货郎。 */
   P.seek = (it) => {
     if (!it) return;
@@ -265,7 +267,8 @@
       if (!from || from.id !== G.Town.at) return G.UI.toast(from ? `${itemName(it)}要去${G.TOWNS[from.id].name}找` : `先${G.Town.by(G.Town.at).go}回村再去找`);
       if (from.how === '买') return go('market');
       if (from.how === '摘') { const o = G.map.objects.find((q) => q.item === it); return o ? G.Sim.visit(o) : G.UI.toast(`${itemName(it)}今天摘完了，明天再来`); }
-    } else if (from) {                                 // 邻镇才有的：去驿站坐车
+    } else if (G.FarmUI.has(s, it)) return G.FarmUI.seek(it);      // 自家地里熟着：哪儿也不用去
+    else if (from) {                                  // 邻镇才有的：去驿站坐车
       P.close();
       G.UI.toast(`${itemName(it)}要去${G.TOWNS[from.id].name}${from.how}，先到驿站${G.Town.by(from.id).go}`);
       return go('station');

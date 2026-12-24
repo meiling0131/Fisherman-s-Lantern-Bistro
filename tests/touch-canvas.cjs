@@ -28,7 +28,9 @@ module.exports = ({ assert }) => {
 
   /** 小图画过几回就做成位图留在图形进程那边；会变的画布一直用它自己；画过的次数太少的不做。 */
   async function once({ p }) {
-    const r = await p.evaluate(async () => {
+    let r = null;
+    // 别的段落一口气建上万张小图，会把整个浏览器的显卡通道挤断，这一页的画布跟着白一下（游戏里有 Px.tend 管）。撞上了就重来
+    for (let k = 0; k < 6 && !(r && !r.sick); k++) r = await p.evaluate(async () => {
       const Px = G.Px, still = Px.brush(6, 6).r(1, 1, 4, 4, '#c8553d').c, seldom = Px.make(4, 4), live = Px.make(6, 6, true), g = Px.make(12, 6, true).getContext('2d');
       const next = () => new Promise((ok) => requestAnimationFrame(ok)), first = Px.quick(still) === still;
       Px.quick(seldom);
@@ -38,11 +40,12 @@ module.exports = ({ assert }) => {
       const d = g.getImageData(0, 0, 12, 6).data, at = (x, y) => [...d.slice((y * 12 + x) * 4, (y * 12 + x) * 4 + 4)].join();
       let same = true;
       for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) same = same && at(x, y) === at(x + 6, y);
-      return { first, bitmap: bit instanceof ImageBitmap, same, red: at(2, 2), lost: g.isContextLost ? g.isContextLost() : '不知道', seldom: Px.quick(seldom) === seldom, live: Px.quick(live) === live, other: Px.quick(bit) === bit, world: Object.hasOwn(document.getElementById('world').getContext('2d'), 'drawImage') };
+      await new Promise((ok) => setTimeout(ok, 400));                      // 断了，要过一会儿才报得出来
+      return { sick: g.isContextLost() || still.getContext('2d').isContextLost(), first, bitmap: bit instanceof ImageBitmap, same, red: at(2, 2), seldom: Px.quick(seldom) === seldom, live: Px.quick(live) === live, other: Px.quick(bit) === bit, world: Object.hasOwn(document.getElementById('world').getContext('2d'), 'drawImage') };
     });
     assert.ok(r.first, '头几回照着小图画');
     assert.ok(r.bitmap, '画过几回就换成位图');
-    assert.ok(r.same && r.red === '200,85,61,255', `位图画出来和小图一样：${r.red}，两边${r.same ? '' : '不'}一样，画布白了没有：${r.lost}`);
+    assert.ok(r.same && r.red === '200,85,61,255', `位图画出来和小图一样：${r.red}，两边${r.same ? '' : '不'}一样`);
     assert.ok(r.seldom && r.live && r.other, '只画过一两回的、会变的、不是小图的，原样给回来');
     assert.ok(r.world, '大画面上画的都走这条路');
   }

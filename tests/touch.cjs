@@ -713,8 +713,8 @@ async function whatsNew({ p }) {
   assert.equal(await q.evaluate(() => document.querySelector('.sheet .body').scrollWidth <= document.querySelector('.sheet .body').clientWidth), true, '单子横着出了界');
   assert.deepEqual(await q.evaluate(() => G.ERRANDS.map((e) => e.icon).filter((n) => !G.Icons.has(n))), [], '见识里有图标没画');
   assert.deepEqual(await q.evaluate(() => G.VERSIONS.flatMap((v) => v.groups.flatMap(([, list]) => list.map((x) => x[0]))).filter((n) => !G.Icons.has(n))), [], '公告上有图标没画');
-  assert.match(await q.textContent('.sheet'), new RegExp('2.0 第七盏渔火'));
-  await q.tap('.row.news:has-text("小屋能扩建了")');
+  assert.ok((await q.textContent('.sheet')).includes(await q.evaluate(() => `${G.VERSION} ${G.VERSIONS[0].name}`)), '公告上头该写着这一版');
+  await q.tap('.row.news:has-text("原来的摆设也能挪")');
   await q.waitForSelector('.row.build.focus');
   assert.match(await q.textContent('.row.build.focus'), /小屋/);
   await q.tap('.sheet .x');
@@ -861,6 +861,7 @@ async function side({ p }) {
   await begin(9, 13, 'Object.assign(s.buildings, { restaurant: 5, bazaar: 5, road: 3, inn: 2, garden: 1, pier: 1 }); for (const a of G.Side.ARCS) for (const q of a.steps) s.side.seen[q.id] = 100; delete s.side.seen.camel6; delete s.side.seen.camel7; delete s.side.seen.table; s.side.came = 9 * 24 + 1; s.side.seen.bench1 = 9 * 24 + 1;');
   const names = await p.evaluate(() => {
     const me = G.player, was = [me.serve, me.afterServe], out = {};
+    G.Farm.start(G.state); G.Map.refresh(G.map, G.state);                 // 地里的木牌也算
     for (const o of G.map.objects.filter((q) => q.act)) {
       const key = `${o.act} ${o.id || o.kind}`;
       me.serve = { customer: { table: 0 } }; me.afterServe = { o };

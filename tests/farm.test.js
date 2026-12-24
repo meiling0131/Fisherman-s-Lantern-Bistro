@@ -30,6 +30,16 @@ function play(opt) {
 }
 function stand(i) { const c = F.at(i); G.Actor.place(G.player, c.x, c.y); }
 function run(sec, each) { for (let t = 0; t < sec; t += 1 / 30) { if (each) each(); G.Sim.update(1 / 30); } }
+/** 人在客栈二楼。 */
+function upstairs(opt) {
+  const s = field(Object.assign({ day: 9, clock: 9, beds: 5 }, opt));
+  s.gate.free = s.side.free = s.buildings.inn = 1;
+  Object.assign(s.daily.farm, { swap: 9, birds: 9 });
+  G.Sim.init(s);
+  s.daily.weather = '晴天';
+  G.Inn.up(G.player);
+  return s;
+}
 
 // ---------- 地 ----------
 
@@ -140,6 +150,32 @@ test('干着长得慢一半，也不多收那一份；浇到一半再浇也行�
   assert.equal(F.todo(s, 2), '', '撑得到熟，不用再浇');
   plant(s, 2, 'greens', { age: 0, wet: F.CROPS.greens.grow - 0.5 });
   assert.equal(F.todo(s, 2), 'water');
+});
+
+test('刚下种、刚割过，转身就浇上的，不算干过；半个钟头还没浇，才算干了', () => {
+  const s = play({ clock: 6.2 }), c = F.at(12);
+  Object.assign(s.daily.farm, { swap: 9, birds: 9 });
+  s.farm.total = F.OPEN[1];
+  s.farm.pick = 'radish'; s.farm.known.radish = 1;
+  G.Actor.place(G.player, c.x, c.y);              // 站在一格上，等她自己种上、自己浇上：中间隔着几帧
+  run(1);
+  assert.deepEqual([s.farm.bed[12].id, s.farm.bed[12].wet > 13, s.farm.bed[12].dry], ['radish', true, 0]);
+  const t = field();
+  plant(t, 0, 'greens', { wet: 0 });
+  F.grow(t, 0.01);
+  assert.equal(t.farm.bed[0].dry, 0, '才下种');
+  F.grow(t, 1);
+  assert.equal(t.farm.bed[0].dry, 1, '一个钟头没浇');
+  plant(t, 1, 'greens', { wet: 0 });
+  F.grow(t, 10);
+  assert.equal(t.farm.bed[1].dry, 1, '下了种就去睡，一夜没浇');
+  plant(t, 2, 'greens', { age: 4, wet: 0 });
+  F.grow(t, 0.01);
+  assert.equal(t.farm.bed[2].dry, 1, '长到一半断了水，马上就算');
+  plant(t, 3, 'chive', { age: F.CROPS.chive.grow, wet: 0 });
+  F.work(t, 3);
+  F.grow(t, 0.01);
+  assert.equal(t.farm.bed[3].dry, 0, '刚割过，又是新的一茬');
 });
 
 test('长到哪一步：下种、冒芽、半大、快熟、熟了，一步一步往上，不往回走', () => {
@@ -549,6 +585,18 @@ test('今日宜种：一天一样，当季、手上有的；今天种下的长�
   assert.ok(s.farm.bed[0].age > 2.5);
 });
 
+test('宜种一天里不变：当天捡到的种子，明天才算进来；开地头一天看罐子里那几样', () => {
+  let moved = 0;
+  for (let day = 5; day < 45; day++) {
+    const s = field({ day }), was = F.lucky(s);
+    assert.ok(!was || F.CROPS[was].from === 'jar', '头一天');
+    for (const id of F.ORDER) if (F.CROPS[id].from !== 'jar') { F.learn(s, id, 'dig'); assert.equal(F.lucky(s), was, `第 ${day} 天捡到${F.CROPS[id].name}`); }
+    s.day++;
+    if (F.CROPS[F.lucky(s)] && F.CROPS[F.lucky(s)].from !== 'jar') moved++;
+  }
+  assert.ok(moved > 5, '第二天就轮得到新的');
+});
+
 test('大个头：三格见方种同一样、都没干过，过一夜说不定长成一个大的；收上来给一堆', () => {
   const s = field({ beds: 5 }), NIGHTS = 80;
   let grown = 0;
@@ -627,6 +675,38 @@ test('去看看：听见动静，自己走过去，追到跟前把它赶跑', ()
   assert.equal(F.beast, null);
   F.chase();                                                // 已经跑了：什么都不做
   assert.equal(G.player.intent, null);
+});
+
+test('人在客栈二楼：去收菜、去看看，都先下楼再过去，不会卡在楼上', () => {
+  const s = upstairs();
+  s.farm.pick = '';
+  for (let i = 0; i < 12; i++) plant(s, i, 'greens', { age: 9 });
+  assert.equal(F.run(), true);
+  run(40, () => {});
+  assert.notEqual(G.player.floor, 2, '该下楼了');
+  assert.equal(F.ripe(s), 0, '熟了的都收了');
+  assert.equal(F.running(), false);
+  const t = upstairs({ clock: 22.4 }), log = record('farm:shoo');
+  for (let i = 0; i < F.N; i++) plant(t, i, 'greens', { age: 7.5, wet: 30 });
+  t.daily.farm.prowl = 1;
+  F.beast = { kind: 'rabbit', x: 36 * G.TILE, y: 4 * G.TILE, dir: 'left', st: 'come', t: 0, i: -1, ate: 0 };
+  F.chase();
+  run(20, () => log.length > 0);
+  assert.equal(log.length, 1, '赶跑了');
+});
+
+test('他回来那晚钟停着等人，地里也停着：不长，也不会越等收得越多', () => {
+  const s = play({ day: 9, clock: 20.2 });
+  Object.assign(s.daily.farm, { swap: 9, birds: 9 });
+  G.Actor.place(G.player, 33, 13);
+  plant(s, 0, 'greens', { age: 1 });
+  G.Tale.night = { stage: 'boat', dish: '', cooked: false, grade: 0, guest: null, gave: false };
+  try {
+    run(60);
+    assert.deepEqual([s.clock, s.farm.bed[0].age, s.farm.bed[0].wet], [20.2, 1, F.SOAK]);
+  } finally { G.Tale.night = null; }
+  run(10);
+  assert.ok(s.farm.bed[0].age > 1, '钟走起来，接着长');
 });
 
 test('番邦的种子：船在的时候卖，一天一包，买了就会种；都会了就不卖了', () => {
@@ -854,6 +934,50 @@ test('家书里提一句那块地', () => {
   assert.ok(note.text.length > 10 && note.text.length < 90, note.text);
 });
 
+test('指名要收一样：箭头指着熟了的那样；大个头在地里，任务的箭头就指着它', () => {
+  const s = play({ beds: 5, day: 17 });
+  s.farm.pick = '';
+  for (let i = 0; i < 9; i++) plant(s, i, 'greens', { age: 9 });
+  plant(s, 44, 'radish', { age: F.CROPS.radish.grow });
+  stand(0);
+  const tileOf = (q) => F.index(Math.floor(q.x / G.TILE), Math.floor(q.y / G.TILE));
+  assert.equal(tileOf(F.spot(s)), 0, '随便有活的，最近那格');
+  assert.deepEqual([tileOf(F.lead(s, 'radish')), F.lead(s, 'radish').label], [44, '收萝卜']);
+  assert.equal(F.crop(s, 'radish'), F.CROPS.radish.n, '收上来至少几份');
+  assert.equal(F.crop(s, 'melon'), 0);
+  // 只收这一样，收够了就办后头的事（踩过的格子照旧顺手收，所以从没种东西的那边走过去）
+  let then = 0;
+  stand(49);
+  assert.equal(F.fetch(s, 'radish', 2, () => then++), true);
+  run(15, () => {});
+  assert.deepEqual([s.inv.radish >= 2, then, F.ripe(s)], [true, 1, 9], '别的菜不动');
+  assert.equal(F.fetch(s, 'radish', 99), false, '没有熟着的了');
+  // 任务「拔出一个大个头」：长出来了，箭头就指着它
+  const q = story(17, 9, (x) => { x.quest.index = G.QUESTS.length; });
+  heard(q, 'field1');
+  q.farm.land.fill(0);
+  q.farm.total = F.OPEN[4];
+  q.farm.big = { id: 'radish', i: 26, pulls: 0 };
+  G.Quests.update(q);
+  G.Quests.claimAll(q);
+  q.quest.pin = 'giant';
+  G.Map.refresh(G.map, q);
+  assert.deepEqual([tileOf(G.Sim.guide()), G.Sim.guide().label], [37, '拔萝卜'], '指着大个头当中');
+  G.Sim.navigate(G.Sim.guide());
+  run(25, () => {});
+  assert.equal(q.farm.bigs.radish, 1, '走过去，一直拔到出来');
+});
+
+test('旧东西埋在哪儿，话要说对：有压在草底下的，就得提一句草', () => {
+  const s = fresh(1);
+  F.start(s);
+  const under = new Set(s.farm.land.map((n, i) => (F.RELICS[F.under(i)] ? F.wild(i) : '')).filter(Boolean));
+  assert.ok(under.has('grass'));
+  const hint = G.ERRANDS.find((e) => e.id === 'dig').hint;
+  for (const [kind, word] of [['grass', /草/], ['rock', /石头/], ['stump', /树桩/]]) if (under.has(kind)) assert.match(hint, word);
+  assert.match(G.Lore.hint('field3', s), /草/);
+});
+
 test('种地的几件见识：讲过才冒出来，箭头指到地里，做到了就算', () => {
   const s = story(6, 9, (q) => { q.quest.index = G.QUESTS.length; });
   const has = (id) => G.Quests.errands(s).find((e) => e.def.id === id);
@@ -877,10 +1001,16 @@ test('自己种的菜，大集上也收，也能摆到自家摊位上；没种�
   heard(s, 'field1');
   const B = G.Bazaar;
   for (const id of F.ORDER) { const it = F.CROPS[id].item; s.inv[it] = 5; assert.ok(B.sellable(s).some((q) => q.id === it), it); assert.ok(B.plain(it) >= 1 && B.hot(it) > B.plain(it), it); assert.ok(B.unit(s, it) >= 3, it); }
-  const wants = () => { const all = new Set(); for (s.day = 6; s.day < 90; s.day++) all.add(B.wants(s)[1]); return all; };
+  const wants = () => { const all = new Set(); for (s.day = 6; s.day < 90; s.day++) { s.daily = G.newDaily(s.day); all.add(B.wants(s)[1]); } return all; };
   assert.ok(!wants().has('napa'));
   s.farm.got.napa = 4;
   assert.ok(wants().has('napa'));
+  // 当天头一回收到新菜，急收的两样不跟着换
+  for (s.day = 6; s.day < 60; s.day++) {
+    s.farm.got = {}; s.daily = G.newDaily(s.day);
+    const was = B.wants(s).slice();
+    for (const id of F.ORDER) { s.farm.got[id] = 1; assert.deepEqual(B.wants(s), was, `第 ${s.day} 天收到${F.CROPS[id].name}`); }
+  }
 });
 
 test('抽到及时雨：地里浇透，也长一截', () => {

@@ -87,7 +87,7 @@
     if (trip(s) !== g.trip) { leave(s); return; }
     if (g.st === 'come') { if (!g.a.moving) { g.st = 'wait'; emit('swap:come', told(s)); } } else if (near()) G.Actor.face(g.a, G.player.x, G.player.y);
   };
-  const near = () => !!W.guest && W.guest.st !== 'bye' && G.dist(W.guest.a.x, W.guest.a.y, G.player.x, G.player.y) <= HAIL;
+  const near = () => !!W.guest && W.guest.st !== 'bye' && G.player.floor !== 2 && G.dist(W.guest.a.x, W.guest.a.y, G.player.x, G.player.y) <= HAIL;
   /** 报给界面的：这一桩、他站在哪、还差几份。 */
   const told = (s) => { const { a, name } = W.guest, o = s.farm.swap; return Object.assign({ name, x: a.x, y: a.y, lack: W.lack(s) }, o); };
 
@@ -111,9 +111,9 @@
     return true;
   };
   /** 不够的，地里熟着的补不补得上。 */
-  W.able = (s) => { const o = s.farm.swap, c = o && Object.values(F.CROPS).find((q) => q.item === o.want); return !!c && F.ripe(s, o.want) * c.n >= W.lack(s); };
+  W.able = (s) => { const o = s.farm.swap; return !!o && F.crop(s, o.want) >= W.lack(s); };
   /** 一路办完：不够先去地里收够，再走过去换。 */
-  W.fetch = (s) => (W.lack(s) ? F.run({ item: s.farm.swap.want, enough: () => !W.lack(s), then: () => W.go(s) }) : W.go(s) !== 'none');
+  W.fetch = (s) => (W.lack(s) ? F.fetch(s, s.farm.swap.want, s.farm.swap.n, () => W.go(s)) : W.go(s) !== 'none');
   /** 走过去找他。 */
   W.go = (s) => { const g = W.guest; return !g ? 'none' : near() ? W.deal(s) : G.Sim.walk(g.a.x, g.a.y + 12, () => W.deal(G.state), HAIL - 4); };
 

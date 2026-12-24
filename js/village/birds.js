@@ -85,7 +85,7 @@
 
   B.chasing = () => hunting;
   /** 哪只近往哪只跑，直到一只不剩。推一下摇杆、点了别处就停。 */
-  B.chase = () => { hunting = left().length > 0; age = Math.min(age, STAY / 2); if (hunting) seek(G.player); };
+  B.chase = () => { if (G.player.floor === 2) return G.Sim.down(B.chase); hunting = left().length > 0; age = Math.min(age, STAY / 2); if (hunting) seek(G.player); };
   B.stop = () => { const p = G.player; hunting = false; if (p.intent && p.intent.birds) { G.Actor.stop(p); p.intent = null; } };
   function seek(p) {
     const b = left().sort((u, v) => G.dist(u.x, u.y, p.x, p.y) - G.dist(v.x, v.y, p.x, p.y))[0];
