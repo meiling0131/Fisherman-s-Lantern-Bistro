@@ -351,6 +351,15 @@ test('采：走过去就摘下来，今天摘过的没了，明天又长', () =>
   assert.equal(things('wild').length, 2);
 });
 
+test('采：摘下来的也可以只是带在身上的小东西，嫩茶叶那样的，照样叫得出名字', () => {
+  G.Town.add('leafy', sampleTown({ name: '有茶的地方', games: {}, out: { curios: { bud: { name: '嫩叶', all: 9 } }, wild: [{ item: 'bud', each: 2, n: 1, at: { '': [[30, 20]] } }] } }));
+  const s = begin('leafy'), log = record('out:pick'), o = things('wild')[0];
+  put(o.x, o.y);
+  run(0.1);
+  assert.deepEqual(log.map((e) => [e.p.item, e.p.n, e.p.name]), [['bud', 2, '嫩叶']]);
+  assert.equal(s.towns.leafy.bag.bud, 2);
+});
+
 // ---------- 换 ----------
 
 test('换：隔几天来一回，一天三样，拿东西换东西；一样一天换一回，菜也能拿来换', () => {
@@ -534,6 +543,30 @@ test('一天几处可以看天；长在深水里的坐着船去摘：大按钮�
   for (const n of [0, 1]) { assert.equal(G.Sim.guide().label, `摘蔬菜 ${n}/2`); G.Sim.navigate(G.Sim.guide()); run(5); }
   assert.deepEqual([things('wild').length, G.Town.pack.veg], [0, 2]);
   assert.doesNotMatch(G.Sim.guide().label, /蔬菜/);
+});
+
+test('小船就在手边，又有长在水当中的：先坐船去摘，再上岸挖，不用挖完了走回来上船；坑离得更近就先挖', () => {
+  const rows = sampleTown().map.rows.map((r, y) => (y < 9 || y > 14 ? r : r.slice(0, 20) + (y === 9 || y === 14 ? '~~~~~~~~' : '~wwwwww~') + r.slice(28)));
+  G.Town.add('marsh', sampleTown({ name: '有菱角也有藕', games: {}, map: { rows }, out: {
+    wild: [{ item: 'veg', each: 1, n: 2, at: { '': [[23, 11], [8, 22]] } }],                                 // 一处在深水里，一处在岸上
+    dig: { name: '挖宝', n: 1, at: { '': [[34, 23]] }, loot: [{ it: 'cumin', n: 1, w: 1 }] },
+    mount: { kind: 'skiff', icon: 'boat', name: '小船', at: [20, 11], speed: 1.5, boat: true },
+  } }));
+  const s = begin('marsh');
+  Object.assign(s.towns.marsh, { heard: { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 }, trade: true }); s.known.cumin_loach = 1;
+  assert.equal(things('wild').length + things('dig').length, 3);
+  put(34, 22); assert.equal(G.Sim.guide().label, '挖宝 0/1');
+  put(18, 11); assert.equal(G.Sim.guide().label, '坐小船 · 摘蔬菜');
+  G.Sim.navigate(G.Sim.guide()); run(8);
+  assert.ok(O.ride && O.ride.boat, '没上船');
+  assert.equal(G.Sim.guide().label, '摘蔬菜 0/2');
+  G.Sim.navigate(G.Sim.guide()); run(5);
+  assert.deepEqual(things('wild').map((o) => [o.x, o.y]), [[8, 22]], '先摘水当中的');
+  assert.equal(G.Sim.guide().label, '挖宝 0/1');
+  G.Sim.navigate(G.Sim.guide()); run(20);
+  assert.equal(O.ride, null, '岸上的，自己靠岸走过去');
+  assert.equal(things('dig').length, 0);
+  assert.equal(G.Sim.guide().label, '摘蔬菜 1/2');
 });
 
 // ---------- 会走的小家伙、自家的玩法 ----------
