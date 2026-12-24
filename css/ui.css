@@ -129,7 +129,9 @@ button.chip.gear { width: 36px; padding: 0; justify-content: center; }
 }
 .quest .q-text { flex: 1; min-width: 0; }
 .quest .q-prog { font-family: var(--font-display); font-size: 15px; color: var(--ink-soft); white-space: nowrap; }
-.quest.done { background: #fff3c4; border-color: #b8791f; animation: glow 1.1s ease-in-out infinite; }
+.quest.done { position: relative; background: #fff3c4; border-color: #b8791f; }
+/* 做完了，外头一圈光一明一暗。只动透明度：改影子的话，每一帧都要把整层界面重画一遍 */
+.quest.done::after { content: ''; position: absolute; inset: -6px; border: 4px solid rgba(232, 178, 58, 0.7); border-radius: 11px; pointer-events: none; animation: glow 1.1s ease-in-out infinite; }
 .quest.done .q-prog { color: var(--lantern); display: flex; align-items: center; gap: 2px; }
 .quest.none { display: none; }
 
@@ -152,7 +154,6 @@ button.chip.gear { width: 36px; padding: 0; justify-content: center; }
 }
 .btn:active, .act:active:not(:disabled), button.chip:active, .quest:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--wood-dark); }
 .btn.on { background: #ffe2c2; border-color: #8a3a2a; color: #8a3a2a; }
-.btn.call { animation: call 0.9s ease-in-out infinite; }
 .btn .dot {
   position: absolute; right: -5px; top: -6px; min-width: 20px; height: 20px; padding: 0 5px;
   border-radius: 10px; background: var(--lantern); color: #fff8e8; border: 2px solid var(--wood-dark);
@@ -445,11 +446,9 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes toast-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.14); } 100% { transform: scale(1); } }
-@keyframes glow { 0%, 100% { box-shadow: 0 2px 0 rgba(58, 36, 52, 0.4), 0 0 0 0 rgba(232, 178, 58, 0.7); } 50% { box-shadow: 0 2px 0 rgba(58, 36, 52, 0.4), 0 0 0 5px rgba(232, 178, 58, 0); } }
-@keyframes call { 0%, 100% { box-shadow: 0 3px 0 var(--wood-dark), 0 0 0 0 rgba(232, 178, 58, 0.9); } 50% { box-shadow: 0 3px 0 var(--wood-dark), 0 0 0 7px rgba(232, 178, 58, 0.25); } }
+@keyframes glow { 50% { opacity: 0; } }
 @keyframes hang { from { transform: translateY(-14px) rotate(-7deg); opacity: 0; } 60% { transform: rotate(4deg); opacity: 1; } to { transform: none; } }
 @keyframes simmer { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-2px) rotate(3deg); } }
-@keyframes sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
 
 /* ---------- 宽屏：顶栏排成一行。平板竖着拿还是两行：钱多了一行放不下，会把设置挤到第二行 ---------- */
 @media (min-width: 960px), (min-width: 620px) and (max-height: 699px) {
@@ -594,7 +593,7 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .lamp-art img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; -webkit-user-drag: none; }
 .lamp-art .lit { transition: clip-path 0.25s ease-out; }
 .lamp:active .lamp-art { transform: scale(0.94); }
-.lamp.full .lamp-art { animation: beckon 0.9s ease-in-out infinite; }
+.lamp.full .lamp-art { filter: drop-shadow(0 0 7px #ffb84d); animation: beckon 0.9s ease-in-out infinite; }
 .lamp.on .lamp-art { filter: drop-shadow(0 0 9px #ffa63c) drop-shadow(0 0 3px #ffe27a); }
 .lamp em {
   position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 2px 7px 3px;
@@ -815,7 +814,7 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
 .story .gift { display: inline-flex; align-items: center; gap: 4px; font: normal 16px/1.2 var(--font-display); color: #3f6e34; }
 
 @keyframes slide-in { from { transform: translateX(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes beckon { 0%, 100% { transform: rotate(-6deg); filter: drop-shadow(0 0 3px #ffb84d); } 50% { transform: rotate(6deg) scale(1.08); filter: drop-shadow(0 0 10px #ffb84d); } }
+@keyframes beckon { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg) scale(1.08); } }
 @keyframes stamp { from { transform: scale(1.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes seal { from { transform: rotate(-24deg) scale(2.2); opacity: 0; } to { transform: rotate(-9deg) scale(1); opacity: 1; } }
 @keyframes deal { from { transform: translateY(26px) rotate(3deg); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -1684,7 +1683,6 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
 .dp-strip b.new + b.new + b.new { animation-delay: 0.28s; }
 .dp-plaque { left: calc(var(--k) * 50); top: calc(var(--k) * 12); width: calc(var(--k) * 50); height: calc(var(--k) * 12); gap: calc(var(--k) * 1); }
 .dp-plaque b { font-weight: 700; font-size: calc(var(--k) * 10); line-height: 1; }
-@keyframes say-in { from { transform: translate(-50%, 6px); opacity: 0.3; } to { transform: translate(-50%, 0); opacity: 1; } }
 @keyframes ink { from { clip-path: inset(0 0 100% 0); opacity: 0.4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
 .dp-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .dp-card { min-height: 52px; padding: 4px 6px; background: #e04a34; border: 2px solid #8a2a22; border-radius: 4px; box-shadow: 0 3px 0 #8a2a22, inset 0 0 0 2px #f3a13c; color: #1f1216; font: 700 25px/1.1 "Kaiti SC", "STKaiti", "KaiTi", "BiauKai", var(--font-display); }

@@ -357,7 +357,7 @@
     const q = G.Quests.now(s);
     const p = G.player;
     const target = U.target = G.Sim.guide();
-    el.route.hidden = !target;
+    set('route', !!target, (v) => { el.route.hidden = !v; });
     if (target) {
       const dx = target.x - p.x, dy = target.y - p.y;
       const arrow = '→↘↓↙←↖↑↗'[(Math.round(Math.atan2(dy, dx) * 4 / Math.PI) + 8) % 8];
