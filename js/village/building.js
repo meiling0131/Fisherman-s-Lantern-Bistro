@@ -228,15 +228,16 @@
 
   // ---------- 菜园 ----------
 
-  /** 收菜，返回收到几份蔬菜。 */
+  /** 收菜，返回收到几份蔬菜。四级起地边上还种着葱和姜，一并收。 */
   B.harvestGarden = (s) => {
     const lv = s.buildings.garden;
     if (!lv || !s.garden.ripe) return 0;
-    const amount = G.BUILDINGS.garden.yield[lv] * (G.Cards.has(s, 'harvest') ? 2 : 1);
-    s.inv.veg = (s.inv.veg || 0) + amount;
+    const def = G.BUILDINGS.garden, k = G.Cards.has(s, 'harvest') ? 2 : 1, amount = def.yield[lv] * k, more = {};
+    for (const it of ['scallion', 'ginger']) if (def[it][lv]) more[it] = def[it][lv] * k;
+    for (const [it, n] of Object.entries({ veg: amount, ...more })) { s.inv[it] = (s.inv[it] || 0) + n; G.Auto.log(s, 'garden', n); }
     s.garden.ripe = false;
     s.stats.harvests++;
-    G.bus.emit('garden:harvest', { amount });
+    G.bus.emit('garden:harvest', { amount, more });
     return amount;
   };
 

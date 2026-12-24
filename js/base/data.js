@@ -56,9 +56,9 @@
       levels: [null, cost(500, 25, 10, 2), cost(3200, 45, 30, 3), cost(10000, 80, 60, 4)],
     },
     garden: {
-      name: '菜园', max: 3, start: 0,
-      levels: [null, cost(300, 15, 5, 1), cost(1600, 30, 20, 2), cost(5000, 60, 45, 3)],
-      yield: [0, 4, 8, 14],
+      name: '菜园', max: 6, start: 0, req: [0, 1, 2, 3, 3, 4, 5],
+      levels: [null, cost(300, 15, 5, 1), cost(1600, 30, 20, 2), cost(5000, 60, 45, 3), cost(14000, 90, 70, 4), cost(36000, 150, 120, 5), cost(80000, 230, 200, 6)],
+      yield: [0, 4, 8, 14, 24, 38, 56], scallion: [0, 0, 0, 0, 3, 5, 8], ginger: [0, 0, 0, 0, 2, 3, 5],
     },
     storage: {
       name: '仓库', max: 5, start: 0,
@@ -185,7 +185,7 @@
     }
     if (id === 'workshop') { const t = G.TOOLS[lv]; return `${t.name}，射程 ${t.range} 格`; }
     if (def === G.BUILDINGS.house) return `${lv} 位居民`;
-    if (id === 'garden') return `每天 ${def.yield[lv]} 份蔬菜`;
+    if (id === 'garden') return `每天 ${def.yield[lv]} 份蔬菜` + (def.scallion[lv] ? `，带 ${def.scallion[lv]} 把葱、${def.ginger[lv]} 块姜` : '');
     if (id === 'storage') return `生鲜上限 ${def.cap[lv]}`;
     if (G.STORE_IDS.includes(id)) return `生鲜上限再加 ${def.cap[lv]}`;
     if (id === 'pier') return lv === 1 ? '可叉深海鱼' : lv === 2 ? '可叉远海鱼' : '灯塔，旅客更多';

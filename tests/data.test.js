@@ -126,7 +126,7 @@ test('建筑数值与设计文档一致（抽查）', () => {
   assert.deepEqual(G.BUILDINGS.restaurant.tables.slice(1), [3, 4, 5, 6, 8, 10]);
   assert.equal(G.BUILDINGS.workshop.levels[1].coins, 80);          // 其余的造价、接待人数都在 costs.test.js
   assert.deepEqual(G.BUILDINGS.storage.cap, [30, 50, 90, 160, 250, 400]);
-  assert.deepEqual(G.BUILDINGS.garden.yield, [0, 4, 8, 14]);
+  assert.deepEqual(G.BUILDINGS.garden.yield, [0, 4, 8, 14, 24, 38, 56]);
   assert.equal(G.BUILDINGS.pier.reqRestaurant, 2);
 });
 

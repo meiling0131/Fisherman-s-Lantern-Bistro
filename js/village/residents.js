@@ -492,7 +492,7 @@
       if (stand) {
         n.site = null;
         go(n, stand);
-        if (there(n, dt)) credit(s, n.res, 'veg', G.Building.harvestGarden(s));
+        if (there(n, dt)) { const got = book(s, n.res).got; got.veg = (got.veg || 0) + G.Building.harvestGarden(s); }      // 从哪来的那一页记在菜园名下
         return;
       }
     }
