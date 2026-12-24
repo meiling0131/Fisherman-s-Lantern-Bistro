@@ -48,13 +48,13 @@
       { want: { capitalhead: 1 }, give: { butter: 2 } }, { want: { carp: 3 }, give: { pepper: 2 } }, { want: { wood: 10 }, give: { cumin: 2 } }, { want: { egg: 4 }, give: { chili: 3 } }, { want: { tofu: 3 }, give: { berry: 3 } }, { want: { mushroom: 3 }, give: { capitalsesame: 5 } },
     ] },
     sights: [
-      { id: 'gate', name: '城门洞', at: [40, 38], high: 0.8, say: '洞里凉，说一句，回一句。' },
-      { id: 'street', name: '大街', at: [40, 25], high: 0.7, say: '这么宽，走着走着就慢了。' },
-      { id: 'sky', get name() { return snow() ? '雪落宫墙' : '鸽子飞起来'; }, at: [36, 11], high: 0.5, get say() { return snow() ? '红的更红，白的更白。' : '呼啦一声，半边天在动。'; } },
+      { id: 'gate', name: '城门洞', at: [40, 38], say: '洞里凉，说一句，回一句。' },
+      { id: 'street', name: '大街', at: [26, 23], high: 0.88, face: 'up', say: '这么宽，走着走着就慢了。' },
+      { id: 'sky', get name() { return snow() ? '雪落宫墙' : '鸽子飞起来'; }, at: [40, 10], high: 0.95, face: 'up', get say() { return snow() ? '红的更红，白的更白。' : '呼啦一声，半边天在动。'; } },
       { id: 'inn', name: '他下厨的灶', at: [13, 16], area: 'inn', high: 0.7, say: '锅底那一圈，谁也不许刷。' },
       { id: 'cell', name: '那间号舍', at: [70, 12], area: 'exam', high: 0.7, say: '伸开手，两边都摸着墙。' },
       { id: 'bridge', name: '桥头', at: [53, 30], area: 'bridge', high: 0.6, say: '他就站这儿，看了半个时辰。' },
-      { id: 'night', name: '夜市', at: [22, 32], area: 'night', night: true, high: 0.7, say: '灯挨着灯，走不散。' },
+      { id: 'night', name: '夜市', at: [26, 32], area: 'night', night: true, high: 0.9, say: '灯挨着灯，走不散。' },
       { id: 'lamps', name: '城墙上的灯', at: [18, 37], area: 'wall', night: true, high: 0.9, when: (s) => G.Side.past(s, 'capital5'), say: '满城的灯，有一盏是咱家的。' },
     ],
     gift: 'capitalturn',
@@ -95,7 +95,7 @@
     },
     enter: (s) => K.enter(s), tick: (dt, s) => K.tick(dt, s),
     /** 城墙上，眼睛往城里抬。 */
-    eye: () => { const { x, y } = G.player; return x < 576 && y > 572 && y < 612 ? { x: 0, y: -92 } : null; },
+    eye: () => { const { x, y } = G.player; return x < 576 && y > 572 && y < 612 ? { x: 0, y: -76 } : null; },
   };
 
   const O = G.Outing, ANY = ['跟学里告了三天假。学生们说，先生不用急着回来。', '你看灯，我看路。', '（把你手里的包袱接了过去）'];
@@ -218,7 +218,7 @@
         { kind: 'capitaldesk', x: 4, y: 27, w: 3, tall: 14 }, { kind: 'folk', act: 'folk', id: 'capitalji', x: 7, y: 27 },
         { kind: 'capitaloven', x: 20, y: 27, w: 2, tall: 28 }, { kind: 'folk', act: 'folk', id: 'capitalmo', x: 22, y: 27 },
         { kind: 'folk', act: 'folk', id: 'capitalliu', x: 33, y: 27 },
-        { kind: 'capitaltea', act: 'capitaltea', x: 45, y: 27, w: 2, tall: 24, icon: 'tea', stands: at([45, 26], [46, 26], [44, 27]) },
+        { kind: 'capitaltea', act: 'capitaltea', x: 30, y: 27, w: 2, tall: 24, icon: 'tea', stands: at([30, 26], [31, 26], [29, 27]) },
         // 客栈灶房
         { kind: 'capitalcurtain', act: 'gate', shut: 'inn', x: 14, y: 21, w: 2, tall: 18, stands: at([14, 22], [15, 22]), say: '灶房重地，掌柜的说先进店。' },
         { kind: 'capitalstove', act: 'capitalstove', open: 'inn', seen: true, x: 12, y: 15, w: 3, tall: 22, icon: 'pan', stands: at([13, 16], [12, 16], [14, 16]) },
@@ -259,7 +259,7 @@
       wander: [[4, 24], [40, 24], [24, 25], [41, 30], [62, 25], [31, 12], [12, 25], [48, 24], [38, 32], [70, 24], [46, 11], [18, 24], [54, 25], [40, 21], [30, 43], [30, 24], [75, 25], [42, 33], [44, 16], [49, 12], [8, 23], [35, 24], [66, 23], [48, 44],
         [10, 32, 'night'], [22, 32, 'night'], [28, 33, 'night'], [16, 32, 'night'], [51, 30, 'bridge'], [70, 13, 'exam'], [66, 18, 'exam'], [12, 37, 'wall'], [27, 37, 'wall'], [15, 19, 'inn']],
       lights: [
-        ...[[35, 29], [45, 29], [35, 32], [45, 32]].map(([x, y]) => [x, y, 44, -12]), [5, 21, 50, -14], [23, 20, 46, -10], [28, 20, 46, -10], [26, 21, 40, -4], [49, 21, 46, -14], [38, 19, 48, -26], [42, 19, 48, -26], [21, 27, 40, -6], [45, 27, 38, -10], [40, 41, 44, -6], [40, 36, 40, 0],
+        ...[[35, 29], [45, 29], [35, 32], [45, 32]].map(([x, y]) => [x, y, 44, -12]), [5, 21, 50, -14], [23, 20, 46, -10], [28, 20, 46, -10], [26, 21, 40, -4], [49, 21, 46, -14], [38, 19, 48, -26], [42, 19, 48, -26], [21, 27, 40, -6], [30, 27, 38, -10], [40, 41, 44, -6], [40, 36, 40, 0],
         [69, 21, 44, -14], [13, 15, 46, -4], [17, 15, 30, -6], [70, 11, 40, -4, 'exam'], [64, 13, 34, 0, 'exam'], [75, 13, 34, 0, 'exam'], [54, 29, 40, -8, 'bridge'], [18, 36, 44, -4, 'wall'],
         ...[[6, 30], [10, 30], [15, 30], [20, 30], [24, 30], [28, 30], [31, 31]].map(([x, y]) => [x, y, 48, -14, 'night']),
       ],
