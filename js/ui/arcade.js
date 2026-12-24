@@ -306,13 +306,16 @@
     node.innerHTML = h;
   }
 
-  /** 换到新的一步：选份数 pick → 掌勺 play → 出锅 done。 */
+  /** 换到新的一步：选份数 pick → 掌勺 play → 出锅 done。当场比的（j.to，见 'wok'）只做一份。 */
   function show() {
     const s = G.state, j = job, r = G.RECIPES[j.id];
     j.root.className = 'wok at-' + j.phase;
     const tip = q('.wok-tip'), foot = q('.wok-foot'), grade = q('.wok-grade');
     grade.textContent = '';
-    if (j.phase === 'pick') {
+    if (j.phase === 'pick' && j.to) {
+      tip.innerHTML = `<b>${HOW[r.style][0]}</b>${G.UI.phrases(HOW[r.style][1])}`;
+      foot.innerHTML = '<button class="act go" data-a="go">下锅</button>';
+    } else if (j.phase === 'pick') {
       const own = !!G.Tale.night, slow = own ? 0 : Math.min(j.n, G.Cooking.maxCookable(s, j.id));      // 阿舟那碗得亲手做
       const each = +(r.time / (G.stoveDef(s).speed * (G.has(s, 'ember') ? 1.25 : 1))).toFixed(1);
       const k = G.serves(j.id), spare = j.n * k - j.asked;
@@ -326,6 +329,11 @@
       tip.innerHTML = `<span>${G.UI.phrases(HOW[r.style][1])}</span>`;
       foot.innerHTML = '<div class="pips"></div>';
       pips();
+    } else if (j.to) {
+      grade.className = 'wok-grade g' + j.g.grade;
+      grade.textContent = GRADE[j.g.grade][0];
+      tip.innerHTML = `<b>${G.UI.esc(r.name)}</b>`;
+      foot.innerHTML = '<button class="act go" data-a="done">端上去</button>';
     } else {
       const g = GRADE[j.g.grade], more = G.Cooking.wokMax(s, j.id) > 0;
       const next = G.Orders.next(s), ready = G.Restaurant.waiting().length;      // 还有单就接着做，做好的一起端
@@ -343,7 +351,7 @@
 
   function begin() {
     const s = G.state, j = job;
-    j.max = G.Cooking.wokMax(s, j.id);
+    if (!j.to) j.max = G.Cooking.wokMax(s, j.id);
     j.n = Math.min(j.n, j.max);
     if (j.n < 1) { G.Panels.open('cook'); return; }
     j.g = G.Wok.start(styleOf(j.id), G.Cooking.wokOpts(s));
@@ -360,7 +368,7 @@
 
   function finish() {
     const j = job;
-    j.out = G.Cooking.wok(G.state, j.id, j.n, j.g.grade);
+    j.out = j.to ? { n: 1, extra: 0, grade: j.g.grade } : G.Cooking.wok(G.state, j.id, j.n, j.g.grade);
     if (!j.out) { G.Panels.open('cook'); return; }
     j.g.grade = j.out.grade;                       // 抽到神来之锅，手生也算完美
     j.phase = 'done';
@@ -384,24 +392,26 @@
     pips();
   }
 
+  /** 平常是在自家灶上做：{ id }。别处要她当场做一份，给 { id, to }：料是那边先收了的，做完（或者没做就关了，算 0）叫 to(成色 0–2)，怎么算归那边。 */
   G.Panels.define('wok', {
     title: (arg) => G.RECIPES[arg.id].name,
     sub: (arg) => {
+      if (arg.to) return '就这一份';
       const s = G.state, k = G.serves(arg.id), more = G.Craft.extra(s, arg.id) * k;
       return `一份 ${G.menuPrice(s, arg.id)} 金币${k > 1 ? ` · 一份料出 ${k} 份` : ''}${more ? ` · 每锅多得 ${more} 份` : ''}`;
     },
     dialog: true,
     cls: 'wok-sheet',
     locked: () => !!job && job.phase === 'play',        // 下了锅就得做完
-    render: () => A.html('', '<div class="wok-count"><button data-a="less" aria-label="少做一份">−</button><b></b><button data-a="more" aria-label="多做一份">+</button></div>'),
+    render: (arg) => A.html('', arg.to ? '' : '<div class="wok-count"><button data-a="less" aria-label="少做一份">−</button><b></b><button data-a="more" aria-label="多做一份">+</button></div>'),
     onOpen: (body, arg) => {
-      const { asked, n, max } = G.Orders.batch(G.state, arg.id);
-      job = { id: arg.id, items: Object.keys(G.RECIPES[arg.id].needs), asked, max, n, phase: 'pick', fx: A.sparks(rect), fire: 0.5, hits: 0, hitT: 9, last: 0, doneT: 0, hiss: 0, g: null };
+      const { asked, n, max } = arg.to ? { asked: 0, n: 1, max: 1 } : G.Orders.batch(G.state, arg.id);
+      job = { id: arg.id, to: arg.to, items: Object.keys(G.RECIPES[arg.id].needs), asked, max, n, phase: 'pick', fx: A.sparks(rect), fire: 0.5, hits: 0, hitT: 9, last: 0, doneT: 0, hiss: 0, g: null };
       job.bits = spread(job);
       c = A.mount(body, job, { down: (e) => { if (!e.button) press(); }, up: release });
       show();
     },
-    onClose: () => { job = null; },
+    onClose: () => { const { to, g } = job; job = null; if (to) setTimeout(() => to(g && g.done ? g.grade : 0), 0); },
     on: (a) => {
       const j = job, s = G.state;
       if (!j || j.phase === 'play' || (j.phase === 'done' && j.doneT < 0.45)) return;      // 手还没停下来，先不认

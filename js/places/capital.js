@@ -93,6 +93,7 @@
       },
       capitaldoor: { handy: () => ({ label: '看看', late: 5 }), use: say('宫门关着。门钉比碗口还大') },
     },
+    fame: (s) => (G.Side.done(s, 'capital') ? 0.05 : 0),
     enter: (s) => K.enter(s), tick: (dt, s) => K.tick(dt, s),
     /** 城墙上，眼睛往城里抬。 */
     eye: () => { const { x, y } = G.player; return x < 576 && y > 572 && y < 612 ? { x: 0, y: -76 } : null; },

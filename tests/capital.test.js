@@ -311,6 +311,25 @@ test('同分算她在前；赢过闷师傅两回，他开口说一个字，烤�
   assert.ok(s.known.capitalduck);
 });
 
+// ---------- 跟别处扣上 ----------
+
+test('支线等在掌勺的跟前，动作键照步子上写的说：递食盒那回是「递上食盒」，没写的是「搭话」', () => {
+  const s = begin();
+  assert.equal(G.Side.due(s, 'capitalhu'), 'capital2');
+  assert.equal(G.Town.handy(things('master')[0]).label, '搭话');
+  assert.equal(G.Side.verb('camel5'), '递上食盒');
+});
+
+test('「糊了的鱼」讲完，京城来的客人多半成；看全了景的另算', () => {
+  const s = begin(), before = O.fame(s, 'capital');
+  assert.equal(before, 0);
+  for (const q of G.Side.ARCS.find((a) => a.id === 'capital').steps) s.side.seen[q.id] = 24;
+  assert.equal(O.fame(s, 'capital'), 0.05);
+  for (const q of TOWN.out.sights) me(s).seen[q.id] = 20;
+  assert.ok(O.fame(s, 'capital') > 0.07);
+  assert.deepEqual(['sand', 'snow'].map((id) => O.fame(s, id)), [0, 0], '别处的不变');
+});
+
 // ---------- 从头走到尾 ----------
 
 test('大按钮从头领到尾：信、招牌、灶房、夜市、贡院、桥头、城墙、那盏小灯；没卡住，话说完，片全开，景看全，家具到手', () => {

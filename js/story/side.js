@@ -24,7 +24,7 @@
   // 线上写了 free 的（出海、种地两条）：不排队，也不挡别的线；老存档也从头看，见 D.why。walk：没讲完，中秋回家路上也提得起它，见 D.recall。
   // 一步是这几种之一：
   //   guest 有位客人来吃饭，走了以后说这一段（tell：等到几点再说）| site 等哪座楼盖到 lv 级 | box 等食盒装好 | 其余是一段画面
-  // 画面在哪讲：place 不写是小馆附近，bay 海湾，sea 海上，外镇写它的代号；who 要走到这个人跟前。dock：在船坞边上也讲得了。什么时候：
+  // 画面在哪讲：place 不写是小馆附近，bay 海湾，sea 海上，外镇写它的代号；who 要走到这个人跟前，verb 是掌勺的时候动作键上怎么说（不写是「搭话」）。dock：在船坞边上也讲得了。什么时候：
   //   morning 早上出门时 | dark 天黑以后，一晚最多一段 | market 赶集日 | gap 离上一步几小时 | days 隔几天 | rest 小馆几级 | quick 不用歇 | when 别的
   D.ARCS = [
     {
@@ -34,7 +34,7 @@
     {
       id: 'camel', rest: 3,
       steps: [{ id: 'camel1', morning: true }, { id: 'camel2', guest: 'man', gap: 3 }, { id: 'path', site: 'road', lv: 1 }, { id: 'camel3', dark: true, rest: 4 }, { id: 'desert', site: 'road', lv: 2 },
-        { id: 'camel4' }, { id: 'box', box: true }, { id: 'camel5', place: 'sand', who: 'ma' }, { id: 'camel6', quick: true }, { id: 'camel7', place: 'sand', days: 1 }],
+        { id: 'camel4' }, { id: 'box', box: true }, { id: 'camel5', place: 'sand', who: 'ma', verb: '递上食盒' }, { id: 'camel6', quick: true }, { id: 'camel7', place: 'sand', days: 1 }],
     },
     {
       id: 'bench', rest: 3, when: (s) => past(s, 'camel1'),
@@ -134,6 +134,8 @@
     const q = waiting(s).find((x) => fits(x, at, who));
     return q ? q.id : '';
   };
+  /** 走到掌勺的跟前，这一步动作键上怎么说。 */
+  D.verb = (id) => AT[id].q.verb || '搭话';
   /** 睡前补一段：手上一直有事，没轮上的。返回 true 表示先别睡，放完自己会接着睡。 */
   D.hold = (s, then) => {
     if (D.playing) return true;
