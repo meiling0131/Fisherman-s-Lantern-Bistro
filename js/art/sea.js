@@ -476,10 +476,12 @@
   // ---------- 礁石、石头塔 ----------
   /** 一块高高低低的石头地：high(u, v) 是多高（没有就给负数），shade(亮不亮 0–3, z, u, v) 上什么颜色。 */
   function crag(dot, ru, rv, high, shade) {
-    for (let u = -ru; u <= ru; u += 0.6) for (let v = -rv; v <= rv; v += 0.6) {
-      const z = high(u, v);
+    const line = (r) => { const at = [-r - 1.2, -r - 0.6]; for (let q = -r; q < r + 1.8; q += 0.6) at.push(q); return at; };      // 两头多两格：看坡朝哪边，要瞧隔两格的高低
+    const us = line(ru), vs = line(rv), tall = us.map((u) => vs.map((v) => high(u, v)));
+    for (let i = 2; i < us.length - 2; i++) for (let j = 2; j < vs.length - 2; j++) {
+      const u = us[i], v = vs[j], z = tall[i][j];
       if (z <= 0) continue;
-      const nx = high(u - 1.2, v) - high(u + 1.2, v), ny = high(u, v - 1.2) - high(u, v + 1.2), k = nx * -0.5 + (2.4 - Math.max(0, ny)) * 0.42, tone = k > 1.35 ? 0 : k > 0.55 ? 1 : k > -0.3 ? 2 : 3;
+      const nx = tall[i - 2][j] - tall[i + 2][j], ny = tall[i][j - 2] - tall[i][j + 2], k = nx * -0.5 + (2.4 - Math.max(0, ny)) * 0.42, tone = k > 1.35 ? 0 : k > 0.55 ? 1 : k > -0.3 ? 2 : 3;
       const drop = Math.min(z, Math.max(0.6, Math.abs(ny) * 0.6 + 0.6));
       for (let q = z - drop; q <= z; q += 0.55) dot(u, v, q, shade(tone, q, u, v));
     }
