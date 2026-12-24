@@ -85,6 +85,19 @@
     }
   }
 
+  // ---------- 竹子一弹，压着的雪一块一块砸下来 ----------
+  let slid = [];
+  G.Town.hear('grove:shrug', (e) => slid.push({ x: e.x, y: e.y }));
+  function slide(wg, cam, time) {
+    slid = slid.filter((q) => time - (q.t = q.t || time) < 1.4);
+    for (const q of slid) for (let i = 0; i < 18; i++) {
+      const t = Math.max(0, time - q.t - i * 0.035), up = 34 + hash2(i, 215) * 36 - 190 * t * t, x = q.x + (hash2(i, 217) - 0.5) * 46, y = q.y - 5 + hash2(i, 219) * 9 - Math.max(0, up), w = 3 + i % 4;
+      if (up < -14) continue;                                    // 落了地，摊开，就跟地上的雪分不清了
+      wg.fillStyle = '#8fb0d2'; dot(wg, cam, x, y, up > 0 ? w : w + 2, up > 0 ? 3 : 1);
+      if (up > 0) { wg.fillStyle = '#ffffff'; dot(wg, cam, x, y - 1, w, 3); dot(wg, cam, x + 1, y - 2, w - 2, 1); }
+    }
+  }
+
   // ---------- 蜂和蝴蝶 ----------
   /** 一只蜂：黄的一点，翅膀一闪一闪；底下一点影子，看得出飞多高。 */
   function bee(wg, cam, x, y, up, f) {
@@ -222,7 +235,7 @@
   A.add(ID, {
     ride, card, cards, sounds, song: 'bamboo', smoke: [[151, 84, 24], [66, 238, 26], [386, 84, 22]],
     under(wg, cam, time) { stream(wg, cam, time); wake(wg, cam); },
-    over(wg, cam, time) { wood(wg, cam, time); mist(wg, cam, time); field(wg, cam, time); },
+    over(wg, cam, time) { slide(wg, cam, time); wood(wg, cam, time); mist(wg, cam, time); field(wg, cam, time); },
     night,
     gallery: () => [['一团雾', puff(0)], ['路边的竹子', tall('summer', 116, 0, 0)], ['月亮', moon()]],
   });

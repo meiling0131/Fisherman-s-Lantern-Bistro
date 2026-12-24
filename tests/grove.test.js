@@ -220,6 +220,22 @@ test('熊猫：挖出笋来，它慢吞吞地过来，坐下，抓住一头；�
   assert.equal(things('shoot').length, 0, '一天就抢两根');
 });
 
+test('熊猫：它坐到她对面去，不跟她挤一格；笋都长在看得见的空地上，头顶上没有竹梢', () => {
+  const s = wide(9, 4), roof = G.map.objects.filter((o) => o.kind === 'crown' || o.kind === 'canopy');
+  s.clock = 9; run(0.1);
+  for (const side of [-1, 1]) {
+    const o = things('dig')[0];
+    put(o.x + side, o.y); G.Actor.place(bear().a, o.x + side, o.y + 1); G.Town.use(o); held(s);
+    assert.equal(Math.sign(bear().a.x - (o.x + 0.5) * T), -side);
+    assert.ok(bait().stands.some((q) => q.x === o.x + side && q.y === o.y), '她站的这一头，正好拽得着');
+    use(bait()); run(30);
+  }
+  for (const [x, y] of OUT.dig.at.wood) for (const at of [x - 1, x, x + 1]) {
+    assert.ok(G.Map.walkable(G.map, at, y), `${at},${y}`);
+    assert.ok(!roof.some((o) => at >= o.x && at < o.x + o.w && y <= o.y + 1 && y >= o.y - 2), `${at},${y} 在竹梢底下`);
+  }
+});
+
 test('熊猫：不跟它抢，它就当是送的；没等它到就捡起来，它坐在那儿看你；手里有笋也能直接给，一天算一回', () => {
   const s = wide(9, 6);
   s.clock = 9;
@@ -397,17 +413,18 @@ test('「还礼」第一段：头三样旧东西挖齐了，不营业的白天�
   assert.equal(G.Town.why(s, 'grove'), '');
 });
 
-test('「还礼」：东山路没修到两级，话里说清楚去修路；老存档地早开全了，也从头走得到', () => {
+test('「还礼」：东山路修到两级、车走得了才开口；离上一处新地方开张够三天；老存档地早开全了，也从头走得到', () => {
   const s = farm(40);
   Object.assign(s.farm, { total: 500, found: { plaque: 3, spool: 5, horse: 8, hoe: 9, wine: 12 } }); s.side.free = 1; s.tale.home = 25;
   for (const a of D.ARCS) if (a.id !== 'grove') for (const q of a.steps) s.side.seen[q.id] = 100;
   s.buildings.road = 1; run(0.2);
+  assert.notEqual(D.due(s), 'grove1', '路没通，说了也去不成');
+  s.buildings.road = 2; s.side.seen.desert = 38 * 24 + 9; run(0.2);
+  assert.notEqual(D.due(s), 'grove1', '大漠前天才通车，先逛逛那边');
+  s.side.seen.desert = 37 * 24 + 9; run(0.2);
   assert.equal(D.due(s), 'grove1');
-  assert.match(G.Lore.scene('grove1', s).map((l) => l.text).join(''), /修到二级/);
   D.play('grove1');
-  assert.match(G.Lore.hint('grove2', s), /东山路/);
-  s.buildings.road = 2;
-  assert.doesNotMatch(G.Lore.scene('grove1', farm()).map((l) => l.text).join(''), /修到二级/);
+  assert.equal(G.Town.why(s, 'grove'), '');
   assert.match(G.Lore.hint('grove2', s), /坐车/);
 });
 

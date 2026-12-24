@@ -67,7 +67,8 @@
     pits = left;
     const d = P.it;
     if (!dug || d.prey || d.big || night(s) || tugs(s) >= TUGS || ['eat', 'flop'].includes(d.mode)) return;
-    const seat = [[1, 0], [-1, 0]].map(([dx]) => [dug.x + dx, dug.y]).filter(([x, y]) => G.Map.walkable(G.map, x, y)).sort((a, b) => far(at(a), d.a) - far(at(b), d.a)).find((q) => go(d, q, PACE.trot));
+    const her = tile(G.player), off = (q) => far(at(q), d.a) + (q[0] === her.x ? 1e4 : 0);      // 坐到她对面去
+    const seat = [dug.x + 1, dug.x - 1].map((x) => [x, dug.y]).filter(([x, y]) => G.Map.walkable(G.map, x, y)).sort((a, b) => off(a) - off(b)).find((q) => go(d, q, PACE.trot));
     if (!seat) return;
     d.prey = G.Outing.release({ kind: 'shoot', act: 'shoot', icon: 'groveshoot', x: dug.x, y: dug.y, tall: 6, flat: true, side: seat[0] > dug.x ? 1 : -1, stands: G.TownMap.at([dug.x * 2 - seat[0], dug.y], [dug.x, dug.y + 1], [dug.x, dug.y - 1], [dug.x, dug.y]).filter((q) => G.Map.walkable(G.map, q.x, q.y)) });
     d.seat = seat; d.mode = 'come'; d.pull = 0;

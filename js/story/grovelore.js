@@ -16,7 +16,7 @@
   /** 不营业的白天，在地边上；地离小馆远，站在地里不算在家：过了一天还没轮上，在小馆附近也说。 */
   const spare = (s) => !s.open && s.clock < 18 && (G.Farm.gap(G.player.x, G.player.y) < BY || (s.side.open.grove > 0 && s.day > Math.floor(s.side.open.grove / 24)));
   G.Side.add({
-    id: 'grove', rest: 1, free: true, when: (s) => HOE.every((k) => s.farm.found[k]),
+    id: 'grove', rest: 1, free: true, apart: 3, when: (s) => s.buildings.road >= 2 && HOE.every((k) => s.farm.found[k]),
     steps: [{ id: 'grove1', quick: true, when: spare }, { id: 'grove2', place: 'grove', when: (s) => !!towns(s).said.seed },
       { id: 'grove3', place: 'grove', when: (s) => !!towns(s).said.jars }, { id: 'grove4', place: 'grove', when: (s) => G.GroveGift.LIST.some((q) => towns(s).said[q.id]) }],
     gifts: {
@@ -30,21 +30,20 @@
   // ---------- 说的话 ----------
   const SCENES = {
     // 一包茶籽
-    grove1: (f) => on('groveseed',
+    grove1: () => on('groveseed',
       ['', '阿渔把农事本上的土抖了抖，抖出来一个纸包。'],
       ['', '油纸包得方方正正，没拆过。上头写着字。', show('words')],
       ['', '「茶山的姐姐给的。还没还礼。」'],
       ['阿渔', '老周！这是什么籽？'],
       ['', '老周凑过来看了看，没伸手。'],
       ['老周', '茶籽。东山路走到半道，有个岔口，进去就是茶山。'],
-      f.road ? ['阿渔', '哪有岔口？我看见的全是竹子。'] : ['阿渔', '山上还有岔口？'],
+      ['阿渔', '哪有岔口？我看见的全是竹子。'],
       ['老周', '那就是岔口。没人走，竹子就过来坐着了。'],
       ask('owe', '我去还。', '还作数吗？'),
       if0('owe', '老周', '去吧。她那回空着手去的，抱着一包回来。'),
       if1('owe', '老周', '人不在了，礼还在。作数。'),
       ['', '他去柴房找出一把砍刀，磨了一下午。', show('knife')],
-      ['老周', '岔口我砍开。你见了人，先听着。她说话，插不进嘴。'],
-      !f.desert && ['老周', '东山路得修到二级。不通车，岔口开着也白开。']),
+      ['老周', '岔口我砍开。你见了人，先听着。她说话，插不进嘴。']),
 
     // 茶山
     grove2: () => on('grovepick',
@@ -105,11 +104,11 @@
     arcs: { grove: { name: '还礼', icon: 'grovetea', after: '竹溪的客人来得更多了。茶籽种得进自家的地。' } },
     hints: {
       grove1: '农事本里像是夹着东西。白天不营业的时候，到地边上走走。',
-      grove2: (s) => (s.buildings.road < 2 ? '茶山在东山路半道的岔口里头。东山路修到 2 级，车才进得去。' : '到村东坐车去竹溪，把那包茶籽拿给采茶的青姑看。'),
+      grove2: '到村东坐车去竹溪，把那包茶籽拿给采茶的青姑看。',
       grove3: (s) => (!towns(s).open.hill ? '青姑叫你上茶山。去竹溪，跟她学采茶。' : towns(s).bag.fry ? '青姑有样东西要给你看。过一天再去竹溪找她。' : '在竹溪的茶山上采三把鲜叶，自己炒一锅茶。'),
       grove4: (s) => { const q = G.GroveGift.of(s); return !q ? '三样里头替她挑一样。去竹溪，看看那九个罐子。' : G.GroveGift.ready(s) ? `${q.name}备齐了。带去竹溪，给青姑。` : `备${q.name}：${lack(s)}。`; },
     },
-    facts: { grovegift: (s) => { const q = G.GroveGift.of(s); return q ? q.id : ''; } }, uses: { grove1: ['road', 'desert'], grove4: ['grovegift'] },
+    facts: { grovegift: (s) => { const q = G.GroveGift.of(s); return q ? q.id : ''; } }, uses: { grove4: ['grovegift'] },
   });
   /** 还上了礼，中秋走回家的路上就说起那罐茶。 */
   G.join(L.WALK, { grove: () => [['阿舟', '柜子上那罐茶，底下写着我的名字。'], ['阿渔', '茶山的姐姐留的，第十罐。'], ['阿舟', '前头九罐呢？'], ['阿渔', '开了一罐。剩下的等你去，她要当面数落你。']] });

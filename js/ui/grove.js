@@ -216,7 +216,7 @@
 
   // ---------- 什么事冒什么 ----------
   const on = G.Town.hear, float = (e, text, more) => R.float(e.x, e.y - 26, text, Object.assign({ color: '#fff6c8', dur: 2.4 }, more)), bits = (e, cols, n = 10, up = 6) => R.burst(e.x, e.y - up, n, cols, 44, 70, 0.6);
-  const LEAF = ['#9bd467', '#69b453', '#d2f09a'], SNOW = ['#ffffff', '#dfeaf6', '#c4d8ea'], HEART = ['#ff8a9a', '#ffd0d6', '#ffffff'], CHEW = ['#c8e07a', '#f4ead2', '#8fb84e'];
+  const LEAF = ['#9bd467', '#69b453', '#d2f09a'], SNOW = ['#ffffff', '#a8c4e0', '#86a8cc'], HEART = ['#ff8a9a', '#ffd0d6', '#ffffff'], CHEW = ['#c8e07a', '#f4ead2', '#8fb84e'];
   on('grove:gift', (q) => G.UI.toast(`还礼：${q.name}。备齐了，隔天带来`, 'good'));
   on('panda:smell', (e) => { play('leaves', 0.9); float(e, '竹子后头，有动静……'); });
   on('panda:hold', (e) => { play('huff', 0.8); float(e, '它坐下来，抓住了一头'); });
@@ -228,7 +228,7 @@
   on('panda:ate', (e) => { play('munch', 0.7); bits(e, e.first ? HEART : CHEW, 10); if (e.first && e.n <= G.Panda.NEED) R.float(e.x, e.y - 30, `${e.n}/${G.Panda.NEED}`, { icon: 'groveshoot', size: 12, color: '#ffd65a', dur: 2.2 }); });
   on('panda:gift', (e) => { play('found', 0.7); bits(e, HEART, 10); float(e, `${e.name}推了根大的出来`); });
   on('panda:pat', (e) => { play('warm', 0.6); bits(e, HEART, 6); });
-  on('grove:shrug', (e) => { play('flump', 0.8); R.burst(e.x, e.y - 46, 26, SNOW, 60, 120, 0.9); });
+  on('grove:shrug', (e) => { play('flump', 0.8); bits(e, SNOW, 26, 50); });
   on('bees:stir', (e) => { play('buzz'); float(e, '嗡——', { size: 14, dur: 1.1 }); });
   on('bees:calm', () => play('leaves', 0.5));
   on('out:bump', () => { if (G.Town.at === 'grove') play('knock'); });

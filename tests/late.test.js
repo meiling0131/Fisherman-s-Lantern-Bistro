@@ -1,5 +1,5 @@
 'use strict';
-// 外镇的画晚到：标题出来以后才下载，路上断了也不碍着村里过日子。一处的画是 js/art/<代号>*.js 和 js/ui/<代号>.js；
+// 外镇的画晚到：标题出来以后才下载，路上断了也不碍着村里过日子。一处的画是 js/art/<代号>*.js 和 js/ui/<代号>*.js；
 // js/art/<代号>icons.js 不算，那是在自家村子里也看得见的（小图标、家具、那边来的人），跟着头一批来。
 // 登记过的每一处都查，连 tests/sample 里那份样子也照它该在的位置排进来一起查。添一处新地方不用改这一份。
 const test = require('node:test');
@@ -26,7 +26,7 @@ function browser() {
 const run = (box, list) => { for (const f of list) vm.runInContext(read(f), box, { filename: f }); return box.G; };
 /** 先不带外镇的画，把别的都装起来。 */
 const { TOWNS, Town: { IDS: ids } } = run(browser(), files.filter((f) => /\bjs\/(core|base|shop|village|places|story)/.test(f)));
-const own = (id) => files.filter((f) => new RegExp(`\\bjs/(art/${id}\\w*|ui/${id})\\.js$`).test(f) && !f.endsWith(`/${id}icons.js`)), late = new Set(ids.flatMap(own));
+const own = (id) => files.filter((f) => new RegExp(`\\bjs/(art|ui)/${id}\\w*\\.js$`).test(f) && !f.endsWith(`/${id}icons.js`)), late = new Set(ids.flatMap(own));
 const early = files.filter((f) => !late.has(f));
 
 function begin(G) {

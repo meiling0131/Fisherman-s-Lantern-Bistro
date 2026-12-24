@@ -116,6 +116,12 @@
   }
   /** 地上那根笋；大的那根。 */
   const lying = (side, slip = 0) => memo(`lying:${side}:${slip}`, () => { const b = Px.brush(26, 10); shoot(b, 3, 5, 1, 0, 21, 0, 4); const c = side < 0 ? Px.flipX(out(b)) : out(b), o = Px.brush(c.width + Math.abs(slip) * 2, c.height); return o.put(c, slip > 0 ? slip * 2 : 0, 0).c; });
+  /** 同一根笋，她的两条胳膊从身上伸下来，攥着这一头。 */
+  const gripped = (side, slip, cloth) => memo(`gripped:${side}:${slip}:${cloth}`, () => {
+    const c = lying(side, slip), wide = c.width + 16, m = wide / 2, arm = Px.brush(wide, c.height + 9), b = Px.brush(wide, c.height + 9);
+    for (const [k, y] of [[0, 0], [-4, 1]]) for (const w of [0, 1]) { const x = m + side * (9 + k) + slip; arm.line(m + side * 14, y + 4 + w, x, y + 9 + w, cloth); arm.r(x - 1, y + 9, 3, 3, w ? '#ffd9b4' : '#f0b890'); }
+    return b.put(c, 8, 9).put(out(arm), -1, -1).c;
+  });
   const big = () => memo('big', () => {
     const b = Px.brush(26, 36);
     for (let i = 0; i < 34; i++) {
@@ -129,7 +135,12 @@
     foot: { panda: 13, bigshoot: 9 },
     sprites: {
       panda(o, t) { const { pose } = G.Panda.it || { pose: 'sit' }, n = FRAMES[pose] || 2, f = Math.floor(t * (PACE[pose] || 1)) % n; return panda(pose, f, o.side < 0 ? -1 : 1); },
-      shoot(o, t) { const d = G.Panda.it, pull = d && d.mode === 'hold' ? d.pull : 0; return lying(-o.side, pull ? -o.side * Math.round(pull * 6 + Math.sin(t * 26)) : 0); }, bigshoot: big,      // 拔河：谁占上风，笋就往谁那边挪
+      /** 拔河：谁占上风，笋就往谁那边挪；她站在另一头，就看得见她两只手。 */
+      shoot(o, t) {
+        const d = G.Panda.it, on = d && d.mode === 'hold', side = -o.side, slip = on && d.pull ? side * Math.round(d.pull * 6 + Math.sin(t * 26)) : 0, dx = (G.player.x - (o.x + 0.5) * G.TILE) * side;
+        return on && dx > 8 && dx < 26 && Math.abs(G.player.y - (o.y + 0.5) * G.TILE) < 10 ? gripped(side, slip, G.Sprites.her(G.state).shirtColor || '#f6b25a') : lying(side, slip);
+      },
+      bigshoot: big,
     },
     gallery: () => [...Object.keys(POSE).flatMap((p) => Array.from({ length: FRAMES[p] || 2 }, (_, f) => ['熊猫 ' + p, panda(p, f, 1)])), ['笋', lying(1)], ['大笋', big()]],
   });
