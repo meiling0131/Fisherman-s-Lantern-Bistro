@@ -236,6 +236,7 @@
     }
     list.push({ sort: up ? G.Lodge.sort(a.y) : a.y, y, actor: a, look, opts: opts || {} });
   };
+  const SHADE = { tree: 8, fruit: 8, rock: 6, farm_rock: 6, farm_stump: 6 };      // 脚下的影子多宽
   /** 地图上摆着的：房子、树、摊子……skip 是这会儿不在原处的那一种。 */
   R.objects = (map, env, dt, skip) => {
     for (const o of map.objects) {
@@ -243,7 +244,7 @@
       if (o.shake > 0) o.shake = Math.max(0, o.shake - dt);
       const q = G.Objects.sprite(o, env);
       if (!q) continue;
-      const foot = q.foot || (o.depleted ? 0 : o.kind === 'tree' ? 8 : o.kind === 'rock' ? 6 : 0);      // 脚下的影子多宽
+      const foot = q.foot || (o.depleted ? 0 : SHADE[o.kind]);
       if (foot) ellipse(sx((o.x + o.w / 2) * TILE), sy((o.y + o.h) * TILE - (o.kind === 'folk' ? 8 : 2)), foot, 2, PAL.shadow);
       list.push(q);
     }

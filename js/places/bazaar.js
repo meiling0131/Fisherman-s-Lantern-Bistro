@@ -55,14 +55,14 @@
   // ---------- 收货摊 ----------
 
   /** 平价：比自己做菜卖便宜不少，图个省事。 */
-  Z.plain = (id) => (isFish(id) ? Math.round(G.Boat.worth(id) * 0.45) : Math.max(1, Math.floor(G.SHOP[id] * 0.3)));
+  Z.plain = (id) => (isFish(id) ? Math.round(G.Boat.worth(id) * 0.45) : Math.max(1, Math.floor(G.worth(id) * 0.3)));
   /** 急收的价：怎么也不会比买来的贵，倒买倒卖占不到便宜。 */
-  Z.hot = (id) => (isFish(id) ? Math.round(G.Boat.worth(id) * 0.72) : Math.max(Z.plain(id) + 1, Math.floor(G.SHOP[id] * 0.48)));
-  /** 今天急收哪两样：一样鱼，一样别的；都是手上弄得到的。 */
+  Z.hot = (id) => (isFish(id) ? Math.round(G.Boat.worth(id) * 0.72) : Math.max(Z.plain(id) + 1, Math.floor(G.worth(id) * 0.48)));
+  /** 今天急收哪两样：一样鱼，一样别的；都是手上弄得到的，自家地里收过、正当季的也算。 */
   Z.wants = (s) => {
     const tier = G.tool(s).tier;
     const fish = Object.keys(G.FISH).filter((id) => !G.FISH[id].town && G.FISH[id].tier <= tier && id !== 'trout');
-    return [choose(s, 1, fish), choose(s, 2, ['wood', 'stone', 'veg', 'wood', 'rice', 'stone', 'spice'])];
+    return [choose(s, 1, fish), choose(s, 2, ['wood', 'stone', 'veg', 'wood', 'rice', 'stone', 'spice'].concat(G.Farm.grown(s)))];
   };
   Z.quota = (s) => RULES.quota * (Z.market(s) ? 2 : 1);
   /** 急收的还收几件。 */
@@ -76,7 +76,7 @@
   /** 能卖的东西：急收的在前，再按价钱排。 */
   Z.sellable = (s) => {
     const want = Z.wants(s);
-    return Object.keys(s.inv).concat('wood', 'stone').filter((id) => Z.stock(s, id) > 0 && (isStuff(id) || G.SHOP[id] || isFish(id)))
+    return Object.keys(s.inv).concat('wood', 'stone').filter((id) => Z.stock(s, id) > 0 && (isStuff(id) || isFish(id) || G.worth(id)))
       .map((id) => ({ id, n: Z.stock(s, id), want: want.includes(id) }))
       .sort((a, b) => b.want - a.want || isFish(b.id) - isFish(a.id) || Z.plain(b.id) - Z.plain(a.id));
   };
@@ -173,7 +173,7 @@
   };
   Z.unput = (s, id) => { s.bazaar.tray = s.bazaar.tray.filter((q) => q !== id); };
   /** 摊上卖一件，公道价是多少。 */
-  Z.unit = (s, id) => (isDish(id) ? G.menuPrice(s, id) * 0.9 : isFish(id) ? G.Boat.worth(id) * 0.8 : G.SHOP[id] * 0.6);
+  Z.unit = (s, id) => (isDish(id) ? G.menuPrice(s, id) * 0.9 : isFish(id) ? G.Boat.worth(id) * 0.8 : G.worth(id) * 0.6);
 
   /** 来一位买主，挑摊上一样东西开价；没货或者今天的人都来过了，返回 null。 */
   Z.call = (s) => {

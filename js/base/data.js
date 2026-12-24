@@ -209,10 +209,11 @@
     chef: { name: '厨师', wage: 120, max: 1, desc: '开门前一个钟头来备货，营业时守着灶台，照单做菜' },
     waiter: { name: '服务员', wage: 90, max: 3, desc: '营业时自动上菜，先照顾最着急的' },
     laborer: { name: '杂工', wage: 75, from: 8, to: 20, max: 3, desc: '8–20 点砍柴采石，早上收菜园。小馆级别高，干得快' },
+    farmer: { name: '农人', wage: 90, from: 7, to: 20, max: 2, needs: 'farm', desc: '7–20 点在地里忙：熟了就收，收完照旧种上，干了就浇' },
     page: { name: '小二', wage: 100, from: 6.5, to: 22, max: 1, needs: 'inn', desc: '早上 6 点半到晚上 10 点在二楼铺床、送热水、送热菜' },
     builder: { name: '工匠', wage: 110, from: 7, to: 20, max: 2, needs: 'yard', desc: '多一位工匠，就能多盖一处。早上 7 点到晚上 8 点去工地敲敲打打，没工地的日子不要工钱' },      // 请几位看工棚几级，见 R.max
   };
-  G.JOB_ORDER = ['fisher', 'chef', 'waiter', 'laborer', 'page', 'builder'];
+  G.JOB_ORDER = ['fisher', 'chef', 'waiter', 'laborer', 'farmer', 'page', 'builder'];
   G.FISHER_RATE = 1.2;                              // 每游戏小时带回的鱼
   G.LABORER_RATE = { wood: 2, stone: 1.5 };         // 每游戏小时
   // 雇员的手艺：花钱练，一级一级往上。下标就是级数，cost 是练到这一级要多少金币，wage 是工钱的几倍
@@ -307,6 +308,12 @@
     { id: 'opera', icon: 'mask', text: '看过 3 出戏', hint: '大集升到 4 级搭起戏台，赶集和过节的晚上 6 点开锣。看完当晚小费多三成。', goal: 3, reward: 1500, when: at('bazaar', 3), now: (s) => s.buildings.bazaar < 4 || !!G.Bazaar.billed(s), cur: (s) => count(s.bazaar.shows) },
     { id: 'branch', icon: 'plaque3', text: '在邻镇开一家分店', hint: '在一个镇攒够 15 颗星，镇上的空铺子就能盘下来，每天早上送账来。', goal: 1, reward: 3000, when: been, now: (s) => G.Town.IDS.some((t) => G.Flavor.total(s, t) >= 15), cur: (s) => count(s.branch) },
     { id: 'sky', icon: 'skywheel', text: '坐一回观海轮', hint: '大集升到 5 级，海边转起观海轮。转到顶上，看得见官道的尽头。', goal: 1, reward: 3000, when: at('bazaar', 4), cur: (s) => s.bazaar.best.sky || 0 },
+    // 种地，见 village/farm.js
+    { id: 'till', icon: 'farm', text: '把头一垄荒地清出来', hint: '小屋后头那块地。走过去草就割了，石头多敲几下；清出来的土，走一趟就种上了。', goal: 10, reward: 100, when: past('field1'), cur: (s) => s.farm.land.filter((n, i) => G.Farm.bed(i) === 0 && !(n > 0)).length },
+    { id: 'crop', icon: 'farm', text: '收 70 格菜', hint: '收得越多，往东开得越远：收满 15 格开第二垄，70 格开第三垄。', goal: 70, reward: 400, when: past('field1'), cur: (s) => s.farm.total },
+    { id: 'dig', icon: 'farm', text: '挖出五样旧东西', hint: '一垄底下埋着一样，在石头、树桩底下。五垄都开出来，就挖得齐。', goal: 5, reward: 1500, when: past('field2'), cur: (s) => count(s.farm.found) },
+    { id: 'giant', icon: 'farm', text: '拔出一个大个头', hint: '同一样菜种成三格见方，浇透了过夜，说不定长成一个。萝卜、白菜、西瓜、南瓜、芋头长得出来。', goal: 1, reward: 600, when: (s) => s.farm.total >= 45, cur: (s) => count(s.farm.bigs) },
+    { id: 'sorts', icon: 'farm', text: '集齐 15 样种子', hint: '石头底下、收鱼的货船上，夜里来偷菜的小动物也会落下一包。', goal: 15, reward: 2000, when: (s) => s.farm.total >= 200, cur: (s) => count(s.farm.known) },
     // 出海，见 places/sea.js
     { id: 'dock', icon: 'sloop', text: '造一条能出海的船', hint: '在“建造”的“村子”里盖船坞，老周来帮你造。盖在沙滩上，菜园往南。', goal: 1, reward: 500, when: told('dock', 1, 3), cur: (s) => s.buildings.dock },
     { id: 'sail', icon: 'sloop', text: '出一趟海', hint: '点沙滩上的船坞，装几份菜就能走。灯天黑了才亮，白天去是捞海货。', goal: 1, reward: 300, when: past('sea2'), cur: (s) => s.sea.trips },

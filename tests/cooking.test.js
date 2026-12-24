@@ -15,8 +15,8 @@ test('入队立即扣材料', () => {
   assert.equal(G.Cooking.pending(s), 2);
 });
 
-test('学会了没有：平常的菜、时令菜不用学；试出来的、节日的、邻镇的要学过才算', () => {
-  const s = fresh(), ids = G.RECIPE_ORDER, need = ids.filter((id) => ['hidden', 'fest', 'town'].some((k) => G.RECIPES[id][k]));
+test('学会了没有：平常的菜、时令菜不用学；试出来的、节日的、邻镇的、地里来的要学过才算', () => {
+  const s = fresh(), ids = G.RECIPE_ORDER, need = ids.filter((id) => ['hidden', 'fest', 'town', 'farm'].some((k) => G.RECIPES[id][k]));
   assert.ok(need.length > 5);
   for (const id of ids) assert.equal(G.Cooking.learnt(s, id), !need.includes(id), id);
   s.known[need[0]] = 1;

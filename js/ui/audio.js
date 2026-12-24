@@ -327,6 +327,12 @@
     whoosh: () => { noise(0.5, 0.2, 1100, 0.5); tone('triangle', 290, 880, 0.42, 0.08); },
     land: () => { noise(0.18, 0.34, 380, 0.7); noise(0.2, 0.16, 1900, 0.6, 0.02); },
     shutter: () => { noise(0.03, 0.34, 3400, 2); noise(0.04, 0.26, 2100, 2, 0.09); run([G5, C6, E6], 'sine', 0.09, 0.5, 0.1); },
+    // 自家地里：割草、翻土下种、浇水；收成一格接一格，音一格一格往上走
+    mow: () => { noise(0.08, 0.2, 2500, 0.9); noise(0.05, 0.12, 1500, 1.2, 0.03); },
+    sow: () => { noise(0.07, 0.2, 380, 0.9); tone('sine', 300, 220, 0.05, 0.06); },
+    water: () => { noise(0.13, 0.1, 1700, 0.8); tone('sine', 760, 1180, 0.06, 0.05, 0.02); },
+    reap: (n) => { const f = C5 * Math.pow(2, SCALE[Math.min(SCALE.length - 1, n || 0)] / 12); noise(0.05, 0.16, 1500, 1.1); tone('triangle', f, f * 1.04, 0.1, 0.12); },
+    flutter: () => { for (let i = 0; i < 5; i++) noise(0.022, 0.2 - i * 0.03, 1300 + i * 280, 1.3, i * 0.042); tone('sine', 3100, 3700, 0.05, 0.035, 0.06); },
     // 客人点菜：笔划两下，单子往杆上一夹
     order: () => { noise(0.05, 0.12, 3400, 1.6); noise(0.05, 0.12, 3900, 1.6, 0.07); tone('square', A5, A5, 0.04, 0.05, 0.16); tone('square', D6, D6, 0.07, 0.05, 0.2); },
     // 小屋的家具：弹一段琴、黄雀叫、落子、织几梭、推磨、摇椅吱呀、浇水、拨星星、吹灯；搬东西：放稳了、挂上墙、收起来
@@ -346,15 +352,15 @@
 
   /** 听见什么事就响哪一声。要分大小、远近、好坏的，在 A.init 里另写。 */
   const ON = {
-    miss: 'fish:toobig', pop: 'node:done garden:harvest resident:job', buy: 'shop:buy bazaar:buy town:buy', hammer: 'build:start',
-    reward: 'quest:claimed resident:train craft:chosen run:bonus perk:chosen card:chosen branch:open book:done bazaar:redeem wear:got sea:route',
-    chime: 'resident:new cat:grown shift:end bazaar:ride', hello: 'resident:tap bazaar:guest', glowFull: 'glow:full out:open', glowOn: 'glow:on', glowOff: 'glow:off',
-    haul: 'trap:haul auto:collect tale:fish', steps: 'floor', sheet: 'inn:tidy', potIn: 'pot:new', oar: 'boat:come', crate: 'boat:deliver side:box sea:crate',
-    fanfare: 'boat:full tale:home out:full', gong: 'feast:medal', rush: 'rush:soon', horn: 'run:start', splash: 'fight:start', meow: 'cat:wait cat:play cat:kitten',
-    hiss: 'cat:steal cat:shoo', wish: 'cat:heart wish:new tale:hello sea:sight', order: 'book:chosen scene:pick', morning: 'home:wake', drum: 'fair:drum',
-    whistle: 'fair:launch', paper: 'fair:open', pluck: 'forage:pick out:pick', coin: 'bazaar:sell out:trade', grumble: 'bazaar:gone', snip: 'bazaar:dress wear:buy', curtain: 'bazaar:gong',
-    wheel: 'bazaar:turn', camel: 'town:pet', warm: 'town:soak', reef: 'sea:bump', snap: 'sea:lost', found: 'sea:note', dolphin: 'sea:dolphin', misty: 'sea:mist',
-    dig: 'out:hit', hop: 'out:hop', whoosh: 'out:fly', land: 'out:land', shutter: 'out:sight',
+    miss: 'fish:toobig', pop: 'node:done garden:harvest resident:job farm:egg', buy: 'shop:buy bazaar:buy town:buy farm:order', hammer: 'build:start',
+    reward: 'quest:claimed resident:train craft:chosen run:bonus perk:chosen card:chosen branch:open book:done bazaar:redeem wear:got sea:route farm:bed',
+    chime: 'resident:new cat:grown shift:end bazaar:ride farm:done swap:done birds:clear', hello: 'resident:tap bazaar:guest swap:come swap:ask', glowFull: 'glow:full out:open', glowOn: 'glow:on',
+    glowOff: 'glow:off', haul: 'trap:haul auto:collect tale:fish', steps: 'floor', sheet: 'inn:tidy', potIn: 'pot:new', oar: 'boat:come', crate: 'boat:deliver side:box sea:crate farm:clear',
+    fanfare: 'boat:full tale:home out:full', gong: 'feast:medal', rush: 'rush:soon', horn: 'run:start', splash: 'fight:start', meow: 'cat:wait cat:play cat:kitten', hiss: 'cat:steal cat:shoo',
+    wish: 'cat:heart wish:new tale:hello sea:sight', order: 'book:chosen scene:pick', morning: 'home:wake', drum: 'fair:drum', whistle: 'fair:launch', paper: 'fair:open', pluck: 'forage:pick out:pick',
+    coin: 'bazaar:sell out:trade', grumble: 'bazaar:gone', snip: 'bazaar:dress wear:buy', curtain: 'bazaar:gong', wheel: 'bazaar:turn', camel: 'town:pet', warm: 'town:soak', reef: 'sea:bump',
+    snap: 'sea:lost', found: 'sea:note farm:seed', dolphin: 'sea:dolphin', misty: 'sea:mist', dig: 'out:hit', hop: 'out:hop', whoosh: 'out:fly', land: 'out:land', shutter: 'out:sight',
+    bird: 'birds:come', flutter: 'birds:hop birds:off', stars: 'farm:relic', mow: 'farm:cut', throw: 'farm:shoo',
     clearing: 'sea:clear', purr: 'cat:fed cat:home cat:pet cat:eat cat:round', door: 'home:enter home:leave',
   };
 
@@ -440,6 +446,17 @@
     bus.on('fair:boom', (e) => { play('boom', 0.8, e.mark); buzz(20); });
     bus.on('fest:done', (e) => play(e.id === 'newyear' ? 'reward' : ['good', 'chime', 'perfect'][e.grade]));
     bus.on('fest:firework', (e) => { play('whistle', 0.8); setTimeout(() => play('boom', 1, e.mark), 950); });
+    // 自家地里：帮手干的，看得见才听得见
+    const seen = (e) => (!e.by ? 1 : G.Render.sees(e.x, e.y) ? 0.35 : 0), tend = (evt, name) => bus.on(evt, (e) => { if (seen(e)) play(name, seen(e)); });
+    let row = 0, reaped = 0;                       // 一口气收了几格；上一格是什么时候收的
+    tend('farm:sow', 'sow'); tend('farm:water', 'water');
+    bus.on('farm:reap', (e) => { const now = performance.now(); row = now - reaped < 900 ? row + 1 : 0; reaped = now; if (seen(e)) play('reap', seen(e), row); });
+    bus.on('farm:hit', (e) => { play(e.kind === 'rock' ? 'clink' : 'chop'); buzz(12); });
+    bus.on('farm:pull', () => { play('strain', 0.8); buzz([20, 30, 20]); });
+    bus.on('farm:big', () => { play('fanfare'); buzz(40); });
+    bus.on('farm:dish', () => setTimeout(() => play('skill'), 350));
+    bus.on('farm:prowl', () => play('warn', 0.8));
+    bus.on('farm:strip', (e) => { if (G.Render.sees(e.x, e.y)) play('tear', 0.4); });
     // 大集和游艺（看人示范的那一把不出声）
     const own = (evt, fn) => bus.on(evt, (e) => { if (!G.PlayUI.demo) fn(e || {}); });
     own('play:throw', () => play('throw'));

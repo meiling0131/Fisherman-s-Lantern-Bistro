@@ -28,15 +28,15 @@
 
   /** 圈子中间：正看着的那道菜，要什么料，什么时候做得了。 */
   function middle(s, r, next) {
-    const need = G.RECIPES[r.id].needs, near = r.off !== null, here = near && G.Cooking.unlocked(s, r.id) && !G.Home.inside && !G.Town.at;
+    const need = G.RECIPES[r.id].needs, near = r.off !== null, free = near || G.Cooking.timely(s, r.id), here = free && G.Cooking.unlocked(s, r.id) && !G.Home.inside && !G.Town.at;
     const lack = Object.keys(need).find((it) => G.Town.have(s, it) < need[it]);
-    const needs = Object.keys(need).map((it) => { const have = G.Town.have(s, it); return `<span class="need${near ? (have >= need[it] ? ' ok' : ' lack') : ''}">${ico(it)}${P.itemName(it)}${near ? ` ${have}/${need[it]}` : need[it] > 1 ? ` ×${need[it]}` : ''}</span>`; }).join('');
-    const sale = r.off === 0 ? '今天卖贵一半，客人抢着点。' : near ? '卖贵一成。' : '';
+    const needs = Object.keys(need).map((it) => { const have = G.Town.have(s, it); return `<span class="need${free ? (have >= need[it] ? ' ok' : ' lack') : ''}">${ico(it)}${P.itemName(it)}${free ? ` ${have}/${need[it]}` : need[it] > 1 ? ` ×${need[it]}` : ''}</span>`; }).join('');
+    const sale = r.off === 0 ? '今天卖贵一半，客人抢着点。' : near ? '卖贵一成。' : free ? '平日有料，也照做。' : '';
     const how = r.done ? `第 ${r.day} 天盖的戳。${sale}` : near ? `${sale}做出来就盖一个戳。` : r.left === 0 ? '今天先忙开张，明天就做得了。' : `还没做过。${r.term}前后三天做得了。`;
     const act = !here ? '' : lack ? `<button class="act" data-a="seek" data-id="${lack}">去${G.FISH[lack] ? '抓' : '买'}${P.itemName(lack)}</button>` : '<button class="act go" data-a="cook">去灶台做</button>';
     return `<div class="mid"><div class="mid-pic${r.done ? ' done' : ''}">${ico(r.id, 'xl')}</div>
       <div class="mid-say"><div class="mid-day"><b>${r.term}</b><span>${when(r)}</span></div>
-      <div class="mid-dish">${dish(r.id)}${near ? ` ${P.price(G.menuPrice(s, r.id))}` : ''}</div>
+      <div class="mid-dish">${dish(r.id)}${free ? ` ${P.price(G.menuPrice(s, r.id))}` : ''}</div>
       <div class="needs">${needs}</div><div class="note">${say(how)}</div>${act}</div>
       ${next ? `<button class="mid-next" data-a="see" data-id="${next.nth}"><b>明天${next.term}</b>${ico(next.id, 's')}<span>${dish(next.id)}，要${list(G.RECIPES[next.id].needs)}</span></button>` : ''}</div>`;
   }

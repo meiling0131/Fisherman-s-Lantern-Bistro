@@ -6,9 +6,11 @@
 // skill 是掌勺的水平：每一锅有多大机会完美（其余一半不错、一半糊了点）。
 // walk 是点了单子得走到灶台跟前才下锅（默认随手就下）；bag 是出门补料，攒够这么多条鱼才算完。两样都给，更像真人。
 // solo 是从不雇人；jobs 是雇人的先后；plan 是想盖的先后；book: false 是从不接订桌的条子。
+// farm: true 是开了地以后也种地（见 farmbot.js），到了数还请农人。
 // days: true 是把当天的新鲜事也做了（见 daybot.js），故事从第 1 天早上算起，和真玩一样。
 const { G } = require('./helpers');
 const { createDays } = require('./daybot');
+const { createFarmer } = require('./farmbot');
 
 const T = 16;
 const cx = (t) => t * T + 8;
@@ -22,13 +24,14 @@ const PLAN = [
 ];
 // 人手照这个先后排；日子没到、位子满了的先跳过，到了日子再从排在后头的人里匀出来
 const JOB_ORDER = ['waiter', 'chef', 'fisher', 'laborer', 'waiter', 'builder', 'fisher', 'laborer', 'waiter', 'fisher', 'laborer', 'builder'];
+const HANDS = JOB_ORDER.slice(0, 6).concat('farmer', JOB_ORDER.slice(6));      // 种地的，工匠后头请一位农人
 
 function createBot(opts) {
   const o = opts || {};
   const REACT = o.react || 0.45;       // 多久动一下（秒）
   const JITTER = o.jitter == null ? 6 : o.jitter;   // 点鱼的落点误差（像素，直径）
   const SKILL = o.skill == null ? 0.45 : o.skill;
-  const WALK = !!o.walk, BAG = o.bag || 1, SOLO = !!o.solo, JOBS = o.jobs || JOB_ORDER, BOOK = o.book !== false, WISH = o.plan || PLAN;
+  const WALK = !!o.walk, BAG = o.bag || 1, SOLO = !!o.solo, JOBS = o.jobs || (o.farm ? HANDS : JOB_ORDER), BOOK = o.book !== false, WISH = o.plan || PLAN;
   const bot = { days: [], lowest: Infinity, idle: 0, sea: 0, woks: 0, fights: 0, glows: 0, hauls: 0, crates: 0, books: { done: 0, miss: 0 } };
   let cool = 0;
   let out = false;                     // 料用完了，正在外面补；没攒够 bag 条不算完
@@ -37,6 +40,7 @@ function createBot(opts) {
   const s = () => G.state;
   const p = () => G.player;
   const days = o.days ? createDays({ wok: (id, n) => wok(id, n) }) : null;
+  const farm = o.farm ? createFarmer() : null;
 
   /** 接下来想盖哪些，照 PLAN 的先后；正在盖的、日子没到的跳过。 */
   function goals() {
@@ -131,7 +135,7 @@ function createBot(opts) {
     for (const job of JOBS) {
       const k = (n[job] || 0) + 1, needs = G.JOBS[job].needs;
       if (want.length >= st.residents.length) break;
-      if ((needs && !st.buildings[needs]) || k > G.Residents.max(st, job) || G.Gate.why(st, job, k)) continue;
+      if ((needs && !G.Residents.known(st, job)) || k > G.Residents.max(st, job) || G.Gate.why(st, job, k)) continue;
       n[job] = k;
       want.push(job);
     }
@@ -296,6 +300,8 @@ function createBot(opts) {
       bot.idle += REACT;
       return;
     }
+    // 不营业、店里也没人，先把地里的活干了：早上起来、午市收了、晚市收了各去一趟
+    if (farm && !st.open && !inside && !(next.day === st.day && next.left < 1) && farm.step()) return;
     if (over && !inside) {
       const before = Object.assign({}, st.buildings);
       const sum = G.Sim.sleep() || G.Sim.summary;      // 拖过半夜，那一天已经自己结了

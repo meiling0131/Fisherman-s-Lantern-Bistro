@@ -227,11 +227,11 @@ claude-share.share[hidden] { display: none; }
   background: var(--paper); box-shadow: 0 -2px 0 var(--paper-2);
 }
 
-.sec { margin: 14px 0 6px; font-family: var(--font-display); font-size: 16px; color: var(--wood-dark); display: flex; align-items: baseline; gap: 8px; }
+.sec { margin: 14px 0 6px; font-family: var(--font-display); font-size: 16px; color: var(--wood-dark); display: flex; align-items: baseline; gap: 8px; word-break: keep-all; }
 .sec:first-child { margin-top: 0; }
 .duo > div { min-width: 0; }
 .duo > div + div .sec { margin-top: 14px; }
-.sec small { font-family: var(--font-body); font-size: 12px; color: var(--ink-soft); }
+.sec small { font-family: var(--font-body); font-size: 12px; color: var(--ink-soft); word-break: normal; }
 .note { font-size: 13px; color: var(--ink-soft); margin: 4px 0; }
 .empty { padding: 12px; text-align: center; color: var(--ink-soft); font-size: 14px; }
 
@@ -994,6 +994,66 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
 @media (min-width: 700px) and (min-height: 700px) {
   .act-key span { font-size: 17px; }
 }
+
+/* ---------- 地里：底下那排按钮换成种子，最右边是农事本 ---------- */
+.field .bottom { display: none; }
+.seeds {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(6px + var(--safe-b));
+  display: flex; gap: 5px; width: max-content; max-width: calc(100% - 16px - var(--safe-l) - var(--safe-r));
+}
+.seeds .reel { display: flex; gap: 5px; min-width: 0; padding: 7px 0 3px 2px; overflow-x: auto; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none; }
+.seeds .reel::-webkit-scrollbar { display: none; }
+.seed, .seed-note {
+  position: relative; flex: none; width: 58px; height: 60px; padding: 0; touch-action: inherit;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--paper); color: var(--ink); border: 2px solid var(--wood-dark); border-radius: 7px;
+  box-shadow: 0 3px 0 var(--wood-dark), inset 0 1px 0 #fff6dc; font-family: var(--font-display); line-height: 1.1;
+}
+.seed img.ico.l { width: 28px; height: 28px; }
+.seed b { font-weight: normal; font-size: 14px; white-space: nowrap; }
+.seed small { font: 10px/1.1 var(--font-body); color: var(--ink-soft); white-space: nowrap; }
+.seed.on { background: #ffe9a0; box-shadow: 0 3px 0 var(--wood-dark), inset 0 0 0 2px var(--gold); }
+.seed.off { background: #dccfae; }
+.seed.off img { opacity: 0.4; filter: grayscale(1); }
+.seed.off b { color: var(--ink-soft); }
+.seed.roof { background: #e4efe0; }
+.seed u { position: absolute; right: -3px; top: -7px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 4px; background: var(--lantern); color: #fff8e8; border: 1.5px solid var(--wood-dark); font-size: 13px; line-height: 1; text-decoration: none; transform: rotate(6deg); }
+.seed-note { margin: 7px 0 3px; background: #ead9b0; font-size: 14px; }
+.seed-note.hot::after { content: ''; position: absolute; right: -4px; top: -4px; width: 11px; height: 11px; border-radius: 50%; background: #e2483a; border: 2px solid var(--wood-dark); }
+.seed:active, .seed-note:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--wood-dark); }
+@media (min-width: 620px) { .seeds { max-width: calc(100% - 270px); } }
+@media (min-width: 700px) and (min-height: 700px) {
+  .seeds { max-width: calc(100% - 330px); bottom: calc(12px + var(--safe-b)); gap: 7px; }
+  .seeds .reel { gap: 7px; }
+  .seed, .seed-note { width: 70px; height: 76px; font-size: 16px; }
+  .seed img.ico.l, .seed-note img.ico.l { width: 36px; height: 36px; }
+  .seed b { font-size: 17px; }
+  .seed small { font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {      /* 四个按钮本来就在右边，留着；大按钮让到种子上头 */
+  .field .bottom { display: flex; }
+  .seeds { max-width: calc(100% - 330px); }
+  .field .service { bottom: calc(82px + var(--safe-b)); }
+  .field .toasts { bottom: calc(132px + var(--safe-b)); }
+}
+/* 农事本 */
+.crop .hand { margin: 3px 0 2px; font: 16px/1.35 var(--font-display); color: var(--wood); }
+.crop .hand.mine { color: #3f7f8c; }                    /* 阿渔自己写的，墨色新一些 */
+.crop.none { opacity: 0.6; }
+.work .pic { width: 56px; height: 64px; }
+.relics { display: grid; gap: 10px; }
+.relic { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; background: #fff3d6; border: 2px solid var(--paper-2); border-radius: 8px; }
+.relic img { justify-self: center; width: 64px; height: 64px; image-rendering: pixelated; }
+.relic img.ico.xl { width: 48px; height: 48px; }
+.relic b { font: normal 18px/1.2 var(--font-display); color: var(--wood-dark); }
+.relic p { margin: 3px 0 0; font-size: 15px; line-height: 1.45; }
+.relic.none { background: none; border-style: dashed; color: var(--ink-soft); }
+.relic.none b { color: var(--ink-soft); }
+.dug { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.dug img { width: 112px; height: 112px; image-rendering: pixelated; animation: pull 0.5s ease-out; }
+.dug p { margin: 0; font-size: 16px; line-height: 1.5; }
+.dug small { color: var(--ink-soft); }
+@keyframes pull { from { transform: translateY(40px) scale(0.6); opacity: 0; } 70% { transform: translateY(-6px); opacity: 1; } to { transform: none; } }
 
 /* ---------- 邻镇 ---------- */
 #hud.away .lamp { display: none; }      /* 灯笼在家里，人在外镇点不着 */

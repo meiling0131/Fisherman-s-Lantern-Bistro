@@ -127,13 +127,13 @@ test('扩大以后照样能醒来、走到床边、走出门', () => {
 
 // ---------- 家具册 ----------
 
-test('家具四十来件，墙纸地板各四五种，送的十件；价钱 60 到 9000', () => {
+test('家具四十来件，墙纸地板各四五种，送的十六件；价钱 60 到 9000', () => {
   const all = Object.entries(G.FURNITURE);
   const sold = all.filter(([, f]) => f.price), gifts = all.filter(([id, f]) => !f.price && !AFAR.has(id)).map(([id]) => id);
   const kind = (on) => sold.filter(([, f]) => f.on === on);
   assert.ok(kind('floor').length + kind('rug').length + kind('wall').length >= 38);
   for (const on of ['paper', 'board']) assert.ok(kind(on).length >= 4 && kind(on).length <= 5, on);
-  assert.deepEqual(gifts.sort(), ['couplet', 'firefly_jar', 'kid_drawing', 'old_kite', 'sea_chart', 'ship_model', 'snowman', 'term_screen', 'village_photo', 'wine_jar']);
+  assert.deepEqual(gifts.sort(), ['couplet', 'firefly_jar', 'kid_drawing', 'melon_stool', 'napa_cushion', 'old_kite', 'pumpkin_lamp', 'radish_pillow', 'sea_chart', 'ship_model', 'snowman', 'taro_stool', 'term_screen', 'village_photo', 'wine_jar', 'wood_horse']);
   const prices = sold.map(([, f]) => f.price);
   assert.deepEqual([Math.min(...prices), Math.max(...prices)], [60, 9000]);
   assert.ok(prices.filter((p) => p <= 300).length >= 10, '第 5 天就买得起的得有十来件');

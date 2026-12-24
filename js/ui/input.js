@@ -1,5 +1,5 @@
 // 输入：左手摇杆，右手点、拖着看别处、双指缩放，一个动作键，外加鼠标和键盘。
-// 轻点一下 = G.Sim.tap；推摇杆 = G.Sim.steer；动作键 = G.Sim.act；关掉摇杆以后，按住地面朝手指走（G.Sim.hold）。
+// 轻点一下 = G.Sim.tap；推摇杆 = G.Sim.steer；动作键 = G.Sim.act；关掉摇杆以后，按住地面朝手指走（G.Sim.hold）；在自家地里，手指划到哪人跟到哪。
 (function (G) {
   'use strict';
 
@@ -109,6 +109,7 @@
       const b = f.zone && base();
       f.onBase = f.zone && Math.hypot(x - b.x, y - b.y) < b.r * 1.25;
       Object.assign(f, beneath(G.Render.toWorld(x, y)));
+      f.sweep = G.Sim.sweeps(f.w.x, f.w.y);
       holdT = 0;
     }
     fingers.set(f.id, f);
@@ -128,7 +129,7 @@
       const far = Math.hypot(f.x - f.x0, f.y - f.y0);
       if (f.zone && far > STICK_MOVE) { const b = base(); if (f.onBase) grab(f, b.x, b.y); else grab(f, f.x0, f.y0); }
       else if (far > HOLD_MOVE) {
-        f.role = f.mouse || !stickOn() ? 'walk' : 'look';
+        f.role = f.mouse || f.sweep || !stickOn() ? 'walk' : 'look';
         if (f.role === 'look') G.Render.look(f.x - f.x0, f.y - f.y0);
       }
     }

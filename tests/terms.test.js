@@ -61,6 +61,19 @@ test('节气前一天到后一天做得了，别的日子做不了', () => {
   assert.deepEqual(T().list.filter((id) => T().off(at(24), id) !== null), [T().dish(1), T().dish(23), T().dish(24)], '秋分的明天是寒露');
 });
 
+test('盖过戳的，手上有料平日也做得了，卖平常价；没盖过的照旧要等那三天', () => {
+  const s = at(9);
+  s.terms = { lamb_soup: 6, osmanthus_crab: 1 };
+  s.buildings.stove = 2;
+  assert.equal(G.Cooking.unlocked(s, 'lamb_soup'), true);
+  assert.equal(G.Cooking.unlocked(s, 'osmanthus_crab'), true, '时令菜盖了戳也一样');
+  assert.equal(G.Cooking.unlocked(s, 'mushroom_rice'), false);
+  assert.equal(G.Cooking.unlocked(s, 'bamboo_carp'), false, '时令菜没有戳，过了季还是没有');
+  assert.equal(T().markup(s, 'lamb_soup'), 0);
+  assert.equal(T().pull(s, 'lamb_soup'), 1);
+  assert.equal(T().goods(s).includes('lamb'), false, '料还是只有那三天买得到');
+});
+
 test('离它还有几天：昨天刚过是 -1，就是今天是 0，明天是 1', () => {
   const s = at(6);
   assert.deepEqual(['mushroom_rice', 'lamb_soup', 'laba_congee', 'babao_rice', 'grilled_fish'].map((id) => T().off(s, id)), [-1, 0, 1, null, null]);
@@ -323,12 +336,15 @@ test('食单上一格：做没做过、什么时候、离今天还有几天', ()
 
 // ---------- 别把旧东西弄乱 ----------
 
-test('试菜：节气的料不摆出来，免得白费；旧的隐藏菜照样试得出来', () => {
+test('试菜：节气的料不摆出来，免得白费；自己种了地，用得上的才摆', () => {
   const s = at(6);
   Object.assign(s.inv, { lamb: 3, radish: 3, rice: 3, clam: 3, egg: 1 });
   assert.deepEqual(G.Lab.items(s).sort(), ['clam', 'rice']);
-  assert.equal(G.Lab.ids.length, 12);
+  assert.equal(G.Lab.left(s), 12, '没有地，地里的菜先不提');
   assert.equal(G.Lab.test(s, ['rice', 'clam']).id, 'clam_rice');
+  G.Farm.start(s);
+  assert.deepEqual(G.Lab.items(s).sort(), ['clam', 'egg', 'rice'], '鸡蛋配得成韭菜盒子');
+  assert.equal(G.Lab.left(s), 11 + 6);
 });
 
 test('刚开的一局、醒来走走，还算空白档', () => {

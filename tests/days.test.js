@@ -740,6 +740,28 @@ test('cook：做成几锅；要火候正好的，差一点不算；糊了都不�
   wok(2); wok(2); assert.equal(ev(s).step, 1);
 });
 
+test('give：手上有就走到他跟前递过去，不够的先给这些；没有就指到自家地里；点他本人也行', () => {
+  const s = world([make({ task: { kind: 'give', item: 'napa', goal: 5 }, until: 24 })]);
+  G.Farm.start(s);
+  assert.ok(until(() => ev(s).st === 'on'));
+  assert.ok(G.Farm.gap(G.Sim.guide().x, G.Sim.guide().y) < 20, '手上没有，去地里');
+  assert.equal(G.Sim.guide().label, '收白菜', '屏幕上写成「去收白菜」');
+  assert.match(D.card(s).tip, /5 份白菜/);
+  s.inv.napa = 2;
+  const f = D.folk.a, near = () => { until(() => !f.moving, 5); put(f.x, f.y + 14); };
+  assert.ok(G.dist(G.Sim.guide().x, G.Sim.guide().y, f.x, f.y) < 30, '有两份了，先给他送去');
+  near();
+  assert.equal(G.Sim.near().label, '给白菜');
+  G.Sim.act();
+  assert.deepEqual([ev(s).n, s.inv.napa || 0, ev(s).st], [2, 0, 'on']);
+  assert.notEqual((G.Sim.near() || {}).label, '给白菜', '手上没有了');
+  s.inv.napa = 9;
+  near();
+  assert.equal(D.pick(f.x, f.y - 10), true);
+  assert.equal(s.inv.napa, 6, '只拿差的那几份');
+  assert.ok(until(() => ev(s).st === 'done'));
+});
+
 test('play：说完就开；没玩好能再来；玩得漂亮多给', () => {
   const played = [], results = [{ grade: 0 }, { grade: 2 }];
   const s = world([make({ task: { kind: 'play', game: 'egg', opts: { n: 3 } }, until: 23 })], { play: (game, opts, done) => { played.push([game, opts.n]); done(results.shift()); } });

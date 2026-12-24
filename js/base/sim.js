@@ -48,6 +48,9 @@
     ['tale:seat', refresh],
     ['tale:home', refresh],
     ['side:look', refresh],       // 骆驼来了、走了，长凳上换了人
+    ['farm:open', refresh],       // 开了地；石头敲开、大个头拔走了
+    ['farm:clear', refresh],
+    ['farm:big', refresh],
   ];
 
   let warned = false;        // 菜不够就想点渔火，已经提醒过了
@@ -90,6 +93,7 @@
     G.Feast.plan(state);
     G.Fishing.init(G.map, state);
     G.Auto.init();
+    G.Farm.init();
     G.Restaurant.init(G.map, state);
     G.Residents.sync(state);
     G.Residents.init(G.map, state);
@@ -105,7 +109,8 @@
   /**
    * 别的模块往村里添的东西（新鲜事、猫一家）登记在这儿，动作键、点击、箭头就都认得：
    * { near(p) -> { kind, label, target } | null, act(target), pick(x, y) -> 点中了为真, use(o) -> 走到这样东西跟前、归自己办了为真,
-   *   guide(s) -> 指路的目标 | null }，用不着的可以不写。
+   *   handy(o) -> { label, late } | null 这样东西跟前动作键写什么, guide(s) -> 指路的目标 | null,
+   *   sweeps(x, y) -> 手指从这儿划起，是要人跟着手指走 }，用不着的可以不写。
    */
   S.extras = [];
   /** 头一个答得上来的。 */
@@ -212,9 +217,9 @@
     if (marker) mark(t);
     return 'move';
   }
-  /** 走到 (x, y)，到了再做 then；near 是离这么近（像素）就算到。半路推了摇杆、点了别处，就不做了。 */
-  S.walk = (x, y, then, near) => {
-    const r = moveTo(x, y, true);
+  /** 走到 (x, y)，到了再做 then；near 是离这么近（像素）就算到，quiet 不冒圈。半路推了摇杆、点了别处，就不做了。 */
+  S.walk = (x, y, then, near, quiet) => {
+    const r = moveTo(x, y, !quiet);
     if (r === 'move') Object.assign(G.player.intent, { x, y, then, near: near || 0 });
     return r;
   };
@@ -484,7 +489,7 @@
         if (o.id === 'dock' && afloat(s)) { G.bus.emit('ui:open', { panel: 'sea' }); break; }      // 船下过水了，点它就是要出海
         G.bus.emit('ui:open', { panel: 'build', id: o.id });
         break;
-      default: if (G.Town.at) G.Town.use(o);
+      default: if (!extra('use', o) && G.Town.at) G.Town.use(o);
     }
   }
 
@@ -545,7 +550,7 @@
       case 'station': case 'cart': case 'market': case 'master': case 'folk': case 'camel': case 'branch': case 'race': return G.Town.handy(o);
       case 'chat': return G.Side.handy(o);
       case 'bazaar': return G.Bazaar.handy(o);
-      default: return G.Town.at ? G.Town.handy(o) : null;
+      default: return extra('handy', o) || (G.Town.at ? G.Town.handy(o) : null);
     }
   }
 
@@ -684,6 +689,7 @@
     const stall = { haggle: 'mine', fame: 'mine', toss: 'toss', goose: 'toss', goldfish: 'scoop', crab: 'crab', suit: 'cloth', decor: 'prize', opera: 'stage', sky: 'sky' }[id];
     if (stall) { const o = G.map.objects.find((q) => q.act === 'bazaar' && q.id === stall); return o ? Object.assign(thing(o, G.STALLS[stall].name), { away: true }) : null; }
     if (id === 'gong') return Object.assign(thing(plot('bazaar'), '去赶集'), { away: true });
+    if (['till', 'crop', 'dig', 'giant', 'sorts'].includes(id)) return Object.assign(G.Farm.spot(s), { away: true });
     if (['sail', 'lights', 'bottle', 'route', 'haul'].includes(id)) return plot('dock') ? Object.assign(thing(plot('dock'), '去船坞'), { away: true }) : null;
     if (id === 'shrimp' && !s.side.box) return dish('spicy_shrimp');
     if (['town', 'branch', 'shrimp', 'visit', 'jar'].includes(id)) return find('station') ? Object.assign(thing(find('station'), '驿站'), { away: true }) : null;
@@ -893,6 +899,9 @@
     return moveTo(x, y, false);
   };
 
+  /** 手指从 (x, y) 划起，是要人跟着手指走，不是拖着看别处。 */
+  S.sweeps = (x, y) => !G.Town.at && !G.Home.inside && !!extra('sweeps', x, y);
+
   /** 出手范围圈的半径（像素）；够得着的范围内没有水面、也没有沙滩上的猎物时为 0。 */
   S.ring = () => {
     const p = G.player;
@@ -932,7 +941,7 @@
     if (p.act) { p.act.t += dt; if (p.act.t >= p.act.dur) p.act = null; }
 
     const s = G.state, rest = G.Decor.rest(s);
-    p.boost = (G.has(s, 'swift') ? SWIFT : 1) * (G.Cards.has(s, 'wind') ? 1.25 : 1) * (G.Glow.active() ? GLOW_WALK : 1) * (s.daily.rested && s.clock < rest.until ? rest.boost : 1) * G.Town.boost(p, s);
+    p.boost = (G.has(s, 'swift') ? SWIFT : 1) * (G.Cards.has(s, 'wind') ? 1.25 : 1) * (G.Glow.active() ? GLOW_WALK : 1) * (s.daily.rested && s.clock < rest.until ? rest.boost : 1) * G.Town.boost(p, s) * G.Farm.drag();
     if (p.swing > 0) p.swing -= dt;
     if (p.steer) {
       if (!p.serve) { p.intent = null; p.afterServe = null; }
@@ -1042,6 +1051,7 @@
     G.Auto.update(dt, s);
     if (me) updatePlayer(dt);
     if (me && S.where() !== 'two') G.Forage.update(s);
+    G.Farm.update(dt, s, me);
     G.Fest.tick(dt, s);
     G.Residents.update(dt, S.ctx);
     G.Restaurant.update(dt, S.ctx);
@@ -1160,6 +1170,7 @@
     G.Trap.overnight(s);
     G.Fest.morning(s);
     G.Auto.overnight(s, night);
+    G.Farm.overnight(s, night);
     G.Flavor.morning(s);
     G.Side.morning(s);
     G.Sea.morning(s);
@@ -1228,6 +1239,7 @@
     G.Hours.init();
     G.Tale.init();
     G.Side.init();
+    G.Farm.init();
     G.Fishing.init(G.map, s);
     G.Restaurant.init(G.map, s);
     G.Residents.init(G.map, s);

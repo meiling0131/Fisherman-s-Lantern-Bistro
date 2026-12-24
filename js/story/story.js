@@ -240,7 +240,7 @@
 
     walk: (s) => {
       // 做成的心愿一处一处走过去，再是讲完了的支线
-      const done = S.HOPES.filter((h) => s.tale.hopes[h.id]).map((h) => [h.id, h.walk]).concat(Object.keys(G.Lore.WALK).filter((id) => G.Side.done(s, id)).map((id) => [id, G.Lore.WALK[id](s)]));
+      const done = S.HOPES.filter((h) => s.tale.hopes[h.id]).map((h) => [h.id, h.walk]).concat(Object.keys(G.Lore.WALK).filter((id) => G.Side.recall(s, id)).map((id) => [id, G.Lore.WALK[id](s)]));
       const talk = done.length ? [].concat(...done.map(([hope, walk]) => walk.map(([who, text]) => say('walk', who, text, { hope })))) : [
         say('walk', '阿舟', '还是老样子。'),
         say('walk', '阿渔', '老样子不好？'),

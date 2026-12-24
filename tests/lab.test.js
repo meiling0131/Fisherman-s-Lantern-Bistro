@@ -33,8 +33,9 @@ test('配对了：各用 1 份，学会这道菜，当场得一份', () => {
 test('每道隐藏菜都试得出来，和食材的先后无关', () => {
   const s = pantry();
   s.inv.rice = s.inv.veg = 12;
-  assert.equal(L().ids.length, 12);
-  assert.equal(L().left(s), 12);
+  G.Farm.start(s);                         // 有六道要用自己种的菜
+  assert.equal(L().ids.length, 18);
+  assert.equal(L().left(s), 18);
   for (const id of L().ids) assert.equal(L().test(s, Object.keys(G.RECIPES[id].needs).reverse()).id, id);
   assert.equal(L().left(s), 0);
 });

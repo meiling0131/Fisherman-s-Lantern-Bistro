@@ -1,6 +1,6 @@
 'use strict';
 // 支线「十年前那场雨」：四条线、一场尾声。谁什么时候来、讲到哪一段才能盖什么、选过的话后面接不接得上。
-// 出海那条「第七盏渔火」从头走到尾在 sea.test.js 里测；这里只管它的字写得合不合规矩。
+// 出海那条「第七盏渔火」在 sea.test.js 里测，种地那条「她的地」在 farm.test.js 里测；这里只管它们的字写得合不合规矩。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { G, fresh, record } = require('./helpers');
@@ -9,6 +9,7 @@ const DT = 0.05;
 const D = () => G.Side;
 const L = () => G.Lore;
 const ARCS = ['tags', 'camel', 'bench', 'jar', 'table'];
+D().ARCS.find((a) => a.id === 'field').when = () => false;      // 免得插进来
 
 /** 开一局：第几天、几点、小馆几级、盖了什么。old 是这一版以前的老存档。 */
 function start(o) {
@@ -752,7 +753,7 @@ test('每一段都写得短：一句不超过两行，选项不超过八个字�
     }
   }
   assert.ok(n > 200);
-  assert.deepEqual(Object.keys(picks).sort(), ['ate', 'boat', 'bowl', 'far', 'fat', 'feed', 'good', 'hat', 'ink', 'lots', 'pearl', 'pot', 'seventh', 'tag', 'warm']);
+  assert.deepEqual(Object.keys(picks).sort(), ['ate', 'boat', 'bowl', 'far', 'fat', 'feed', 'good', 'hat', 'ink', 'leaf', 'lots', 'pearl', 'plant', 'pot', 'seventh', 'spare', 'tag', 'warm', 'wine']);
   for (const key of Object.keys(picks)) for (const i of [0, 1]) assert.ok(used.some(([k, v]) => k === key && v === i), `${key} 选 ${i} 没有下文`);
   for (const g of Object.values(L().GUESTS)) assert.ok(g.hello.length <= 12, g.hello);
 });

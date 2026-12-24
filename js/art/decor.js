@@ -668,8 +668,8 @@
 
   // ---------- 坐着的人 ----------
   // 离家具正中往右几像素、脚离底边多高；摇椅、秋千再跟着帧数挪一点
-  const SEAT = { stool: [0, 3], bench: [-7, 3], rocker: [0, 6], swing: [0, 7], couch: [6, 5] };
-  const SWAY = { rocker: [[-1, 0], [0, 0], [1, 0]], swing: [[0, 0], [0, 1], [0, -3]] };
+  const SEAT = { stool: [0, 3], bench: [-7, 3], rocker: [0, 6], swing: [0, 7], couch: [6, 5], melon_stool: [0, 5], taro_stool: [0, 5], napa_cushion: [0, 3], radish_pillow: [-1, 3], wood_horse: [-1, 7] };
+  const SWAY = { rocker: [[-1, 0], [0, 0], [1, 0]], swing: [[0, 0], [0, 1], [0, -3]], wood_horse: [[0, 0], [-1, 0], [1, 0]] };
   /** 坐在 o 上的人画在哪儿：{ x, y 脚底, sort }；躺着的给一张横过来的画布 { c, x, y, sort }。look 是人的样子。 */
   A.seat = (o, time, look) => {
     const at = SEAT[o.id] || [0, 4], f = ART[o.id][3] ? ART[o.id][3](o, time) : 0, [dx, dy] = (SWAY[o.id] || [])[f] || [0, 0], left = o.put && o.put.r;
@@ -721,6 +721,8 @@
     G.Icons.define('fu_' + id, (b) => small(b, id));
     if (G.FURNITURE[id] && !G.FURNITURE[id].price && !G.Icons.has(id)) G.Icons.define(id, (b) => small(b, id));      // 送的那十件，别的包直接拿名字当图标用
   }
+  /** 别的文件画的家具（自家地里种出来的那几件，在 art/farm.js）从这儿登记，写法同 ART。 */
+  A.add = (more) => { Object.assign(ART, more); };
   /** 图鉴页用。 */
   A.gallery = () => Object.keys(G.FURNITURE).map((id) => [G.FURNITURE[id].name, ART[id] ? A.draw(id, ART[id][3] ? 1 : 0) : A.swatch(id)]);
 })(globalThis.G = globalThis.G || {});

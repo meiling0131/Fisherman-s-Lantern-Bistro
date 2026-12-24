@@ -63,6 +63,15 @@
     duck: { name: '鸭子', kind: 'side', term: true },
     wine: { name: '米酒', kind: 'side', term: true },
     taro: { name: '芋头', kind: 'side', term: true },
+    // 自己地里种的，货郎不卖，见 village/farm.js
+    napa: { name: '白菜', kind: 'side', farm: true, worth: 7 },
+    chive: { name: '韭菜', kind: 'side', farm: true, worth: 7 },
+    cuke: { name: '黄瓜', kind: 'side', farm: true, worth: 6 },
+    eggplant: { name: '茄子', kind: 'side', farm: true, worth: 8 },
+    tomato: { name: '番茄', kind: 'side', farm: true, worth: 8 },
+    potato: { name: '土豆', kind: 'side', farm: true, worth: 6 },
+    corn: { name: '玉米', kind: 'side', farm: true, worth: 8 },
+    pumpkin: { name: '南瓜', kind: 'side', farm: true, worth: 9 },
   };
 
   // ---- 五种味道：各地人的口味、改良菜都按这五样算，一样 0–3 ----
@@ -101,6 +110,7 @@
   // serves 是一份料出几份菜，不写就是 1：大锅菜便宜，但一锅能喂饱好几桌
   // season 的菜只在那一季做；fest 的菜要在节庆台上学会（或者自己试出来），只在节前两天到节后一天做。
   // 这两种都跟着灶台长价（SEASONAL），到了后头也还值得做
+  // farm 的是地里来的新菜，也跟着灶台长价：头一回收到那样菜就会，写着 hidden 的要自己试
   // town 的菜是邻镇的当地菜：在镇上学会了才有；town 是 sea 的，跟海上的人学
   G.RECIPES = {
     grilled_fish: { name: '烤小鱼', tier: 1, needs: { crucian: 1 }, time: 6, price: 16, style: 'heat' },
@@ -173,6 +183,24 @@
     wine_dumpling: { name: '酒酿圆子', tier: 1, needs: { wine: 1, rice: 1 }, time: 8, price: 36, style: 'stew', term: 23 },
     osmanthus_taro: { name: '桂花芋头', tier: 1, needs: { taro: 1, osmanthus: 1 }, time: 8, price: 40, style: 'heat', term: 24 },
 
+    smashed_cuke: { name: '拍黄瓜', tier: 1, needs: { cuke: 1 }, time: 5, price: 22, style: 'toss', farm: true },
+    salt_bean: { name: '盐水毛豆', tier: 1, needs: { bean: 1 }, time: 7, price: 18, style: 'stew', farm: true },
+    roast_corn: { name: '烤玉米', tier: 1, needs: { corn: 1 }, time: 7, price: 26, style: 'heat', farm: true },
+    pumpkin_congee: { name: '南瓜粥', tier: 1, needs: { pumpkin: 1, rice: 1 }, time: 10, price: 14, style: 'stew', farm: true, serves: 3 },
+    tomato_egg: { name: '番茄炒蛋', tier: 2, needs: { tomato: 1, egg: 1 }, time: 7, price: 40, style: 'toss', farm: true },
+    chive_shrimp: { name: '韭菜炒河虾', tier: 2, needs: { chive: 1, shrimp: 2 }, time: 7, price: 44, style: 'toss', farm: true },
+    napa_shrimp: { name: '虾仁白菜', tier: 2, needs: { napa: 1, shrimp: 1 }, time: 9, price: 42, style: 'stew', farm: true },
+    braised_eggplant: { name: '红烧茄子', tier: 2, needs: { eggplant: 1, spice: 1 }, time: 9, price: 42, style: 'heat', farm: true },
+    tiger_chili: { name: '虎皮辣椒', tier: 2, needs: { chili: 2 }, time: 7, price: 40, style: 'heat', farm: true },
+    sour_potato: { name: '醋溜土豆丝', tier: 2, needs: { potato: 1, vinegar: 1 }, time: 6, price: 42, style: 'toss', farm: true },
+    big_harvest: { name: '大丰收', tier: 4, needs: { corn: 1, potato: 1, pumpkin: 1, bean: 1 }, time: 12, price: 36, style: 'stew', farm: true, serves: 4 },
+    chive_box: { name: '韭菜盒子', tier: 1, needs: { chive: 1, egg: 1, flour: 1 }, time: 8, price: 40, style: 'heat', farm: true, hidden: true },
+    tomato_fish: { name: '番茄鱼片', tier: 3, needs: { carp: 1, tomato: 1 }, time: 10, price: 60, style: 'stew', farm: true, hidden: true },
+    catfish_eggplant: { name: '鲶鱼烧茄子', tier: 3, needs: { catfish: 1, eggplant: 1 }, time: 13, price: 74, style: 'stew', farm: true, hidden: true },
+    three_treasures: { name: '地三鲜', tier: 3, needs: { potato: 1, eggplant: 1, chili: 1 }, time: 9, price: 70, style: 'toss', farm: true, hidden: true },
+    chop_head: { name: '剁椒鱼头', tier: 4, needs: { carp: 1, chili: 2 }, time: 13, price: 90, style: 'stew', farm: true, hidden: true },
+    pumpkin_cup: { name: '南瓜海鲜盅', tier: 5, needs: { pumpkin: 1, lobster: 1, clam: 2 }, time: 16, price: 160, style: 'stew', farm: true, hidden: true },
+
     cumin_loach: { name: '孜然烤鳅', tier: 3, needs: { loach: 1, cumin: 1 }, time: 10, price: 120, style: 'heat', town: 'sand' },
     butter_char: { name: '酥油煎雪鳟', tier: 4, needs: { char: 1, butter: 1 }, time: 12, price: 180, style: 'heat', town: 'snow' },
     chili_loach: { name: '红油银鳅锅', tier: 4, needs: { loach: 1, chili: 1, veg: 1 }, time: 14, price: 210, style: 'stew', town: 'sand' },
@@ -206,11 +234,14 @@
   G.DISH_ORDER = Object.keys(G.RECIPES);                               // 出餐台上可能有的菜
   G.RECIPE_ORDER = G.DISH_ORDER.filter((id) => !G.RECIPES[id].odd);    // 做得出来的菜
   G.SEASONAL = [1, 1, 1, 1.5, 1.9, 2.4];      // 时令菜、节日菜、节气菜卖几倍价，下标是灶台等级
+  G.HOMELY = [1, 1, 1, 1.4, 1.7, 2];          // 地里来的新菜：天天做得上，涨得慢一点
   /** 一份料出几份菜。 */
   G.serves = (id) => G.RECIPES[id].serves || 1;
 
   // ---- 货郎 ----
   G.SHOP = { veg: 5, rice: 6, spice: 8, osmanthus: 10, bamboo: 10, mugwort: 10, leaf: 10, flour: 7, sugar: 7, cumin: 18, chili: 15, butter: 21, berry: 15, soy: 8, vinegar: 8, pepper: 24,
     persimmon: 8, radish: 6, tofu: 7, mushroom: 9, lamb: 16, bean: 6, pear: 8, cress: 7, toon: 10, egg: 6, plum: 8, melon: 10, duck: 16, wine: 10, taro: 8, wood: 4, stone: 6 };      // 邻镇的料比当地贵一半；胡椒货郎没有，写个价是给大集估货用的
+  /** 一份食材值几个金币：货郎卖什么价就是什么价；他不卖、自己种的，写在 worth 里。 */
+  G.worth = (id) => G.SHOP[id] || G.ITEMS[id].worth || 0;
   G.SHOP_ORDER = Object.keys(G.SHOP);          // 今天摆出来的是其中几样，见 G.Building.shopList
 })(globalThis.G = globalThis.G || {});

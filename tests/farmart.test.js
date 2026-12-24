@@ -1,0 +1,64 @@
+'use strict';
+// 「一亩三分地」的画：该有的一样不少，尺寸对得上。拿一张画不上东西的假画布顶着，只看画不画得出来、多宽多高。
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { resolve } = require('node:path');
+const { G } = require('./helpers');
+
+const root = resolve(__dirname, '..');
+/** 假画布：什么都答应，读像素给一片透明。 */
+const paper = () => {
+  const pixels = (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }), shade = () => ({ addColorStop() {} });
+  const g = new Proxy({ getImageData: pixels, createImageData: (w, h) => pixels(0, 0, w, h), createRadialGradient: shade, createLinearGradient: shade }, { get: (t, k) => (k in t ? t[k] : () => {}) });
+  return { width: 1, height: 1, getContext: () => g, addEventListener() {}, toDataURL: () => '' };
+};
+globalThis.document = { createElement: paper, addEventListener() {} };
+globalThis.CanvasRenderingContext2D = class { drawImage() {} };
+let before = [];
+for (const [, f] of readFileSync(resolve(root, 'index.html'), 'utf8').matchAll(/<script src="(js\/art\/[^"]+)"/g)) {
+  if (f === 'js/art/farm.js') before = G.Icons.names();
+  require(resolve(root, f));
+}
+const F = G.FarmArt, size = (c) => [c.width, c.height], words = (s) => s.split(' ');
+
+test('十五样作物，五步都有，两种样子，都是一格宽', () => {
+  assert.deepEqual(F.IDS.slice().sort(), words('greens radish bean cress napa chive cuke eggplant melon taro tomato chili corn potato pumpkin').sort());
+  for (const id of F.IDS) for (const step of [0, 1, 2, 3, 4]) for (const v of [0, 1]) {
+    const [w, h] = size(F.crop(id, step, v));
+    assert.ok(w === 16 && h >= 8 && h <= 32, `${id} 第 ${step} 步是 ${w}×${h}`);
+  }
+});
+
+test('地里的东西：尺寸跟摆的时候说好的一样', () => {
+  for (const i of [0, 1, 2, 3]) assert.deepEqual([F.soil(i, false), F.soil(i, true), F.weed(i)].map((c) => c.width), [16, 16, 16]);
+  for (let m = 1; m < 16; m++) assert.deepEqual(size(F.edge(m)), [16, 16]);
+  for (const hurt of [0, 1, 2]) for (const v of [0, 1]) assert.deepEqual([F.rock(v, hurt).width, F.stump(v, hurt).width], [16, 16]);
+  for (const id of words('radish napa melon pumpkin taro')) { const [w, h] = size(F.giant(id)); assert.ok(w === 48 && h >= 40 && h <= 64, `大个头 ${id} 是 ${w}×${h}`); }
+  for (const f of [0, 1, 2, 3]) assert.equal(F.canal(f).width, 160);
+  assert.deepEqual(size(F.pole()), [16, 42]);
+  for (const look of ['', 'spring', 'summer', 'autumn', 'snow']) for (const kind of ['tree', 'wine']) assert.ok(F.kept(kind, look).width <= 20 && F.kept(kind, look).height <= 26, kind);
+  assert.deepEqual(size(F.shed('back', 0)), size(F.shed('front', 1)));
+  assert.equal(F.shed('front', 0).width, 32);
+  for (const lv of [1, 2, 3]) assert.equal(F.coop(lv, 0).width, 32);
+  assert.deepEqual(size(F.mill(1, 0, false)), size(F.mill(2, 3, true)));
+  for (const dir of ['left', 'right']) for (const f of [0, 1, 2, 3]) for (const kind of words('rabbit hedgehog badger')) assert.deepEqual(size(F.critter(kind, dir, f)), size(F.critter(kind, 'right', 0)));
+  const tree = G.Objects.sprite({ kind: 'tree', variant: 0, x: 0, y: 0, w: 1, h: 1 }, { state: G.newState(), time: 0, frame: 0, look: '' }).c;
+  for (const kind of words('persimmon pear plum toon')) for (const look of ['', 'spring', 'summer', 'autumn', 'snow']) for (const ripe of [0, 1]) assert.deepEqual(size(F.fruit(kind, look, ripe)), size(tree), `${kind} ${look} 跟平常的树不一样大`);
+});
+
+test('种子包、旧东西、图标、家具：名单齐全，图标没有跟原来的重名', () => {
+  for (const id of F.IDS) assert.deepEqual(size(F.packet(id)), [16, 16]);
+  for (const id of words('plaque spool horse hoe wine')) assert.deepEqual([size(F.relic(id)), size(F.relic(id, true))], [[16, 16], [32, 32]]);
+  const icons = words('napa chive cuke tomato eggplant corn pumpkin potato smashed_cuke salt_bean roast_corn pumpkin_congee tomato_egg chive_shrimp napa_shrimp braised_eggplant tiger_chili sour_potato chive_box tomato_fish catfish_eggplant three_treasures chop_head big_harvest pumpkin_cup farm same nosow eggs');
+  assert.deepEqual(F.ICONS.slice().sort(), icons.sort());
+  for (const id of icons) { assert.ok(!before.includes(id), `图标 ${id} 原来就有`); assert.deepEqual(size(G.Icons.get(id)), [16, 16]); }
+  assert.deepEqual(Object.keys(F.FURN), words('radish_pillow melon_stool pumpkin_lamp napa_cushion taro_stool wood_horse'));
+  for (const id of Object.keys(F.FURN)) assert.ok(F.furn(id, 0).width > 12);
+});
+
+test('三幅剧情画：每个时候都画得出来，横着竖着都行', () => {
+  for (const name of ['field', 'bowl', 'fieldwine']) assert.ok(G.Scenery.names().includes(name), name);
+  assert.ok(G.FarmLoreArt.gallery().length >= 20);
+  assert.ok(G.Scenery.STOPS.includes('field'), '中秋回家路上的那一站');
+});

@@ -36,7 +36,7 @@
   const fishOf = (theme) => G.THEMES[theme].fish.map(itemName).join('、');
   const poster = (s, theme) => `<div class="poster">${ico(G.THEMES[theme].fish[0], 'xl')}<div><b>${G.THEMES[theme].name}</b><span>${AWAY[s.feast.day - s.day]}</span></div></div>`;
   /** 哪些菜算主题菜：会做的标价钱，不会的灰着。 */
-  const themeDishes = (s, theme) => `<div class="grid">${G.Feast.dishes(theme).filter((id) => !P.inTime(id) || G.Year.timely(s, id)).map((id) => {
+  const themeDishes = (s, theme) => `<div class="grid">${G.Feast.dishes(theme).filter((id) => G.Cooking.timely(s, id)).map((id) => {
     const seen = G.Cooking.learnt(s, id), can = G.Cooking.unlocked(s, id);
     const cost = G.menuPrice(s, id, true) * (G.Feast.hot(s, id) ? 1 : G.Feast.TIMES);
     return `<div class="cell${can ? '' : ' dim'}">${ico(seen ? id : 'ask', 'l')}<span>${seen ? esc(itemName(id)) : '？？？'}</span>${can ? price(cost) : '<small>还不会</small>'}</div>`;
