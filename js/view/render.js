@@ -177,7 +177,7 @@
     wg.restore();
   }
 
-  const SPAN = 12;                            // 外镇的地图大，这么多格见方一块一块铺，铺过的留着，离开就都丢掉
+  const SPAN = 8;                             // 外镇的地图大，这么多格见方一块一块铺，铺过的留着，离开就都丢掉。块越小，趁空铺一块越不会卡住那一帧
   let field = null;                           // { town 哪一处, lay 怎么铺（见 Tiles.plan）, bits: [{ x, y, w, h 从哪一格起、几格, g 铺好的 }] }
   const block = (q) => (q.g = field.lay(q.x, q.y, q.w, q.h));
   function blocks() {
