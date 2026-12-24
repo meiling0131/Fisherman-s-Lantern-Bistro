@@ -2,7 +2,7 @@
 // 十六列八行，编号从左上起，一行十六格；两列是一垄，一垄一垄往东开。走过去就干活，一格最多三下：收、种、浇。
 // state.farm = { at 第几天开的地（0 还没开）, land 每格还要几下才清得干净, bed 每格种着什么, pick 手上的种子, last 上一回下的种, known 种子 -> 哪天得的,
 //   total 一共收过几格, got 作物 -> 收过几格, found 旧东西 -> 哪天挖出来的, lv 添置 -> 几级, due 明早装好的, off 石磨停掉的, big 大个头 { id, i 左上角, pulls 拔了几下 }, bigs 长过大个头的,
-//   had 早先的存档里已经开了几垄, rope 找着那根量地的绳子时一共收过几格（0 还没找着） }
+//   had 早先的存档里已经开了几垄, rope 找着那根量地的绳子时一共收过几格（0 还没找着）, best、fine 成色，见 farmgrade.js }
 // bed 里一格：null 空着 | { was 上一回种的 } | { id, age 长了几个钟头, wet 还湿几个钟头, dry 干过没有, n 收过几回, fast 宜种那天下的种 }
 // state.daily.farm = { eggs 还没捡的蛋, fruit 摘过的果树, prowl 今晚来过没有, seed 船上那包买了没有, built 今早装好了什么, big 今天拔出来的大个头, swap 见 swap.js, birds 见 birds.js }
 // 人在地里干到哪了是运行时的，不进存档。话在 story/farmlore.js，画在 art/farm.js 和 view/farm.js，面板在 ui/farm.js。
@@ -106,6 +106,8 @@
   F.HAND_AT = 300;                                 // 收过这么多格，请得到农人
 
   const need = (b) => (b.n ? F.CROPS[b.id].again : F.CROPS[b.id].grow);
+  /** 长得有多快：宜种那天下的种，水渠接了井水的。 */
+  const pace = (s, b) => (b.fast ? LUCK : 1) * (F.lv(s, 'canal') > 2 ? 1.1 : 1);
   const done = (b) => b.age >= need(b) - 1e-9;
   const raining = (s) => s.daily.weather === '小雨';
   const inSeason = (s, id) => { const q = G.Year.season(s); return !q || F.CROPS[id].when.includes(q); };
@@ -121,7 +123,7 @@
     return [b && b.was, f.last].find(ok) || F.ORDER.find(ok) || '';
   };
   /** 剩下的湿气撑不撑得到熟。 */
-  const thirsty = (s, b) => F.lv(s, 'canal') < 2 && b.wet < TOP_UP && b.wet < (need(b) - b.age) / (b.fast ? LUCK : 1);
+  const thirsty = (s, b) => F.lv(s, 'canal') < 2 && b.wet < TOP_UP && b.wet < (need(b) - b.age) / pace(s, b);
   const inBig = (s, i) => { const g = s.farm.big; if (!g) return false; const dx = (i % F.AT.w) - (g.i % F.AT.w), dy = Math.floor(i / F.AT.w) - Math.floor(g.i / F.AT.w); return dx >= 0 && dy >= 0 && dx < 3 && dy < 3; };
 
   /** 第 i 格眼下该干什么：cut 割草 | hit 敲石头、挖树桩 | reap 收 | sow 种 | water 浇；没活是空串。 */
@@ -160,7 +162,7 @@
     return b.n ? (k < 0.5 ? 2 : 3) : k < 0.12 ? 0 : k < 0.4 ? 1 : k < 0.75 ? 2 : 3;
   };
   /** 还要几个钟头才熟（一直不干的话）。 */
-  F.hours = (s, i) => { const b = s.farm.bed[i]; return b && b.id ? Math.max(0, (need(b) - b.age) / (b.fast ? LUCK : 1)) : 0; };
+  F.hours = (s, i) => { const b = s.farm.bed[i]; return b && b.id ? Math.max(0, (need(b) - b.age) / pace(s, b)) : 0; };
 
   const FRESH = 0.25;                              // 刚下种、刚割过，长到这么多以前干着不算干过：还没来得及浇
   /** 长 hours 个钟头。返回新熟了几格。 */
@@ -170,7 +172,7 @@
     for (const b of s.farm.bed) {
       if (!b || !b.id) continue;
       if (!done(b)) {
-        const rate = b.fast ? LUCK : 1, left = (need(b) - b.age) / rate, wet = always ? hours : Math.min(b.wet, hours);
+        const rate = pace(s, b), left = (need(b) - b.age) / rate, wet = always ? hours : Math.min(b.wet, hours);
         b.age = Math.min(need(b), b.age + rate * (wet + (hours - wet) * SLOW));
         if (b.age > FRESH && wet < Math.min(hours, left) - 1e-9) b.dry = 1;
         if (done(b)) ripe++;
@@ -211,16 +213,17 @@
       dig(s, i);
     },
     reap(s, i, by) {
-      const f = s.farm, b = f.bed[i], id = b.id, c = F.CROPS[id], beds = F.beds(s), first = !f.got[id];
-      const n = (c.n + (b.dry ? 0 : 1)) * twice(s);
+      const f = s.farm, b = f.bed[i], id = b.id, c = F.CROPS[id], beds = F.beds(s), first = !f.got[id], grade = F.grade(s, i);
+      const n = (c.n + (b.dry ? 0 : 1) + (F.blooms(id) && F.lv(s, 'bees') ? 1 : 0)) * twice(s);
       G.addItem(s, c.item, n);
+      F.keep(s, id, n, grade);
       G.Auto.log(s, 'farm', n);
       if (by) { const got = G.Residents.book(s, by).got; got[c.item] = (got[c.item] || 0) + n; }
       f.got[id] = (f.got[id] || 0) + 1;
       f.total++;
       if (c.again && b.n + 1 < (c.times || F.TIMES)) Object.assign(b, { n: b.n + 1, age: 0, dry: 0 });
       else f.bed[i] = { was: id };
-      emit('farm:reap', Object.assign(spot(i), { id, item: c.item, n, first, by: by || null }));
+      emit('farm:reap', Object.assign(spot(i), { id, item: c.item, n, first, grade, by: by || null }));
       for (const dish of [first && c.dish, f.total >= F.FEAST_AT && F.FEAST]) {
         if (!dish || G.Cooking.learnt(s, dish)) continue;
         s.known[dish] = 1;
@@ -252,20 +255,22 @@
   // ---------- 添置 ----------
   // after 收过几格才添得了；当天付钱，第二天早上装好，一回装一样
 
-  const step = (coins, wood, stone, after, text) => ({ coins, wood, stone, after, text });
+  const step = F.step = (coins, wood, stone, after, text) => ({ coins, wood, stone, after, text });
   F.WORKS = {
     tool: { name: '农具', start: 1, levels: [step(600, 10, 6, 15, '一下带两行'), step(5000, 30, 30, 200, '一下带三行'), step(16000, 60, 50, 900, '一下带五行'), step(45000, 90, 90, 2000, '走到哪一列，哪一列一下干完')] },
-    coop: { name: '鸡舍', eggs: [0, 3, 6, 10], levels: [step(1200, 30, 10, 30, '每天早上 3 个蛋'), step(5000, 40, 20, 250, '每天早上 6 个蛋'), step(18000, 60, 40, 800, '每天早上 10 个蛋')] },
-    canal: { name: '水渠', levels: [step(2000, 20, 20, 120, '每天早上自己浇一遍'), step(12000, 40, 60, 700, '地里一直不干')] },
-    graft: { name: '嫁接', levels: [step(800, 0, 0, 90, '东边的树上结柿子'), step(1500, 0, 0, 300, '西边再接一棵梨'), step(2500, 0, 0, 500, '再接一棵青梅'), step(4000, 0, 0, 900, '再接一棵香椿')] },
-    mill: { name: '石磨酒坛', most: [0, 6, 14], levels: [step(3000, 10, 50, 160, '每天早上磨 6 份豆腐、酿 6 份米酒'), step(12000, 30, 90, 600, '每天早上各 14 份')] },
-    shed: { name: '暖棚', levels: [step(4000, 40, 0, 350, '头一垄过了季也能种'), step(15000, 60, 0, 1000, '头两垄都罩上'), step(60000, 100, 0, 1500, '头五垄都罩上')] },
+    coop: { name: '鸡舍', eggs: [0, 3, 6, 10, 16], levels: [step(1200, 30, 10, 30, '每天早上 3 个蛋'), step(5000, 40, 20, 250, '每天早上 6 个蛋'), step(18000, 60, 40, 800, '每天早上 10 个蛋'), step(42000, 90, 60, 1800, '每天早上 16 个蛋')] },
+    canal: { name: '水渠', levels: [step(2000, 20, 20, 120, '每天早上自己浇一遍'), step(12000, 40, 60, 700, '地里一直不干'), step(40000, 60, 120, 1600, '打一口井，样样都长得快一成')] },
+    graft: { name: '嫁接', levels: [step(800, 0, 0, 90, '东边的树上结柿子'), step(1500, 0, 0, 300, '西边再接一棵梨'), step(2500, 0, 0, 500, '再接一棵青梅'), step(4000, 0, 0, 900, '再接一棵香椿'), step(9000, 20, 0, 1400, '四棵树都多结一半')] },
+    mill: { name: '石磨酒坛', most: [0, 6, 14, 24], levels: [step(3000, 10, 50, 160, '每天早上磨 6 份豆腐、酿 6 份米酒'), step(12000, 30, 90, 600, '每天早上各 14 份'), step(30000, 100, 60, 1500, '架起风车：每天早上各 24 份，甘蔗也能熬糖')] },
+    shed: { name: '暖棚', levels: [step(4000, 40, 0, 350, '头一垄过了季也能种'), step(15000, 60, 0, 1000, '头两垄都罩上'), step(60000, 100, 0, 1500, '头五垄都罩上'), step(90000, 160, 0, 2600, '八垄都罩上')] },
   };
-  const COVER = [0, 1, 2, 5];                      // 暖棚几级罩住头几垄
+  const COVER = [0, 1, 2, 5, F.BEDS];              // 暖棚几级罩住头几垄
   /** 暖棚罩着几垄。 */
   F.roofed = (s) => Math.min(F.beds(s), COVER[F.lv(s, 'shed')]);
-  /** 石磨、酒坛：什么变什么。 */
-  F.MILLS = [['bean', 'tofu'], ['rice', 'wine']];
+  /** 石磨、酒坛：什么变什么，几级起做得了。 */
+  F.MILLS = [['bean', 'tofu', 1], ['rice', 'wine', 1], ['cane', 'sugar', 3]];
+  /** 装好了摆在地边上的：哪样在哪儿。of 是跟着哪样添置来的（不写就是它自己），from 是几级起才有。 */
+  F.YARD = { coop: F.COOP, mill: F.MILL };
   F.lv = (s, id) => s.farm.lv[id] || F.WORKS[id].start || 0;
   /** 下一级；到头了是 null。 */
   F.next = (s, id) => F.WORKS[id].levels[F.lv(s, id) - (F.WORKS[id].start || 0)] || null;
@@ -289,7 +294,7 @@
     { tree: 17, item: 'persimmon', when: ['autumn', 'winter'] }, { tree: 14, item: 'pear', when: ['summer', 'autumn'] },
     { tree: 2, item: 'plum', when: ['spring', 'summer'] }, { tree: 19, item: 'toon', when: ['spring'] },
   ];
-  const FRUIT = 6;                                 // 一棵一天几份
+  const FRUIT = 6, HEAVY = 9;                      // 一棵一天几份；接到五级的
   /** 接好了的几棵：{ tree 第几棵树, item, when 哪几季结, ripe 今天摘得到 }。 */
   F.fruits = (s) => GRAFTS.slice(0, F.lv(s, 'graft')).map((g) => Object.assign({ ripe: g.when.includes(G.Year.season(s)) && !s.daily.farm.fruit[g.tree] }, g));
 
@@ -299,7 +304,7 @@
     if (d.eggs > 0) list.push({ item: 'egg', n: d.eggs, x: (F.COOP.x + F.COOP.w / 2) * TILE, y: (F.COOP.y + F.COOP.h) * TILE, got: () => { d.eggs = 0; } });
     for (const { tree, item, ripe } of F.fruits(s)) {
       const o = ripe && G.map.trees[tree];
-      if (o) list.push({ item, n: FRUIT * twice(s), x: center(o.x), y: center(o.y), got: () => { d.fruit[tree] = 1; } });
+      if (o) list.push({ item, n: (F.lv(s, 'graft') > 4 ? HEAVY : FRUIT) * twice(s), x: center(o.x), y: center(o.y), got: () => { d.fruit[tree] = 1; } });
     }
     return list;
   };
@@ -368,6 +373,7 @@
     f.bigs[g.id] = (f.bigs[g.id] || 0) + 1;
     s.daily.farm.big = g.id;
     G.addItem(s, c.item, F.BIG);
+    F.keep(s, g.id, F.BIG, 2);
     G.Auto.log(s, 'farm', F.BIG);
     if (first) G.Decor.give(s, c.big);
     emit('farm:big', Object.assign({ n: F.BIG, gift: first ? c.big : '' }, e));
@@ -535,6 +541,8 @@
   };
   /** 别的几份也要在夜里办的事：fn(s, 今天的 s.daily.farm)。跟下头一样，不掷骰子、不出声。 */
   F.nights = [];
+  /** 别的几份要听的事件：[哪件事, fn]。开局挂上，重开一局也不会挂两遍。 */
+  F.hooks = [];
   /** 过一夜：夜里照长；雨、水渠浇一遍；昨天添的装好了；下蛋、磨豆腐；说不定长出个大个头。存档的副本上也要跑，所以不掷骰子、不出声。 */
   F.overnight = (s, hours) => {
     if (!F.open(s)) return;
@@ -544,8 +552,8 @@
     swell(s);
     for (const b of f.bed) if (b && b.id) b.wet = Math.max(b.wet, soak);
     d.eggs = F.WORKS.coop.eggs[F.lv(s, 'coop')];
-    for (const [from, to] of F.MILLS) {
-      const n = f.off[to] ? 0 : Math.min(s.inv[from] || 0, F.WORKS.mill.most[F.lv(s, 'mill')]);
+    for (const [from, to, lv] of F.MILLS) {
+      const n = f.off[to] || F.lv(s, 'mill') < lv ? 0 : Math.min(s.inv[from] || 0, F.WORKS.mill.most[F.lv(s, 'mill')]);
       if (n > 0) { s.inv[from] -= n; s.inv[to] = (s.inv[to] || 0) + n; }
     }
     for (const fn of F.nights) fn(s, d);
@@ -575,7 +583,9 @@
   }
   F.clean = (s) => {
     const f = s.farm, crop = (id) => !!F.CROPS[id], keep = (o, ok) => { for (const k of Object.keys(o)) if (!ok(k)) delete o[k]; };
-    for (const o of [f.known, f.got, f.bigs]) keep(o, crop);
+    for (const o of [f.known, f.got, f.bigs, f.best]) keep(o, crop);
+    keep(f.fine, (k) => !!G.ITEMS[k]);
+    for (const o of [f.best, f.fine]) for (const k of Object.keys(o)) if (!(o[k] > 0)) delete o[k]; else o[k] = Math.min(2, o[k]);
     keep(f.found, (k) => !!F.RELICS[k]);
     if (f.pick !== 'same' && f.pick !== '' && !crop(f.pick)) f.pick = 'same';
     if (f.due && !F.WORKS[f.due]) f.due = '';
@@ -616,8 +626,7 @@
     s.farm.land.forEach((n, i) => { const kind = F.wild(i); if (n > 0 && kind !== 'grass' && F.bed(i) < F.reach(s)) add(Object.assign({ kind: 'farm_' + kind, id: i, tall: 4 }, F.at(i))); });
     if (s.farm.big) add(Object.assign({ kind: 'farm_big', tall: 12 }, F.at(s.farm.big.i), { w: 3, h: 3 }));
     add(Object.assign({ kind: 'farm_sign', act: 'farm', tall: 12 }, F.SIGN));
-    if (F.lv(s, 'coop')) add(Object.assign({ kind: 'farm_coop', tall: 10 }, F.COOP));
-    if (F.lv(s, 'mill')) add(Object.assign({ kind: 'farm_mill', tall: 10 }, F.MILL));
+    for (const [id, { of, from, x, y, w, h }] of Object.entries(F.YARD)) if (F.lv(s, of || id) >= (from || 1)) add({ kind: 'farm_' + id, act: 'yard', id, tall: 10, x, y, w, h });
   };
   /** 这棵树现在是不是归地里管：开到了的变成树桩，接过枝的不能砍。返回 '' | 'gone' | 结的果子。 */
   F.tree = (s, i, t) => {
@@ -655,8 +664,12 @@
     },
     sweeps: (x, y) => { const s = G.state, p = G.player; return F.open(s) && p.floor !== 2 && F.gap(p.x, p.y) < TILE && F.free(s, F.index(tile(x), tile(y))); },
     handy: (o) => (o.act === 'farm' ? { label: '农事本', late: 6 } : null),
-    use: (o) => { if (o.act !== 'farm') return false; emit('ui:open', { panel: 'farm' }); return true; },
+    use(o) {
+      if (o.act === 'yard') emit('farm:peek', Object.assign({ text: G.FarmLore.peek(G.state, o.id) }, { x: (o.x + o.w / 2) * TILE, y: o.y * TILE }));
+      else if (o.act === 'farm') emit('ui:open', { panel: 'farm' });
+      return o.act === 'yard' || o.act === 'farm';
+    },
   };
   /** 开局、换了一天：手上的活、夜里的客人都不带过来。 */
-  F.init = () => { reset(); G.Swap.init(); G.Birds.init(); if (!G.Sim.extras.includes(mod)) G.Sim.extras.push(mod); };
+  F.init = () => { reset(); G.Swap.init(); G.Birds.init(); for (const [evt, fn] of F.hooks) { G.bus.off(evt, fn); G.bus.on(evt, fn); } if (!G.Sim.extras.includes(mod)) G.Sim.extras.push(mod); };
 })(globalThis.G = globalThis.G || {});

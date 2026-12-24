@@ -475,8 +475,9 @@
   const peep = (b, x, y, way) => b.r(x, y, 4, 4, '#fffaf0').r(x, y + 3, 5, 2, '#dcd2c4').r(x + 1, y - 2, 2, 2, '#e2483a').p(x + (way > 0 ? 3 : 0), y + 1, LINE).r(x + (way > 0 ? 4 : -1), y + 2, 1, 1, '#f2a83a');
   const nest = (b, x, y, n) => { b.ell(x + 4, y + 1.6, 4.4, 1.8, '#c09a44').ell(x + 4, y + 1, 4, 1.2, '#f0d88a'); for (let i = 0; i < n; i++) b.r(x + 2 + i * 2, y - 1, 2, 2, '#f0c494').p(x + 2 + i * 2, y - 1, '#fff4e0'); };
   const slats = (b, x, y, w, h) => { b.r(x, y, w, h, '#4a3438'); for (let i = 0; i < w; i += 3) b.r(x + i, y, 1, h, CANE[1]).p(x + i, y, CANE[0]); b.r(x, y + (h >> 1), w, 1, CANE[2]); };
-  /** 鸡舍：lv 1 竹笼子盖草，2 木头屋子带跳板，3 瓦顶两层；32 宽。f 0、1 是鸡缩着、探出头来。 */
-  F.coop = (lv, f) => memo(`coop:${lv}:${f ? 1 : 0}`, () => {
+  /** 鸡舍：lv 1 竹笼子盖草，2 木头屋子带跳板，3 瓦顶两层，4 三层的楼（在 art/farmyard.js，没到先画三级的）；32 宽。f 0、1 是鸡缩着、探出头来。 */
+  F.coop = (lv, f) => (lv > 3 ? (F.roost ? F.roost(f) : F.coop(3, f)) : pen(lv, f));
+  const pen = (lv, f) => memo(`coop:${lv}:${f ? 1 : 0}`, () => {
     const roof = O.kit.roofAt, b = Px.brush(30, [0, 27, 34, 43][lv]);
     if (lv === 1) {
       slats(b, 3, 11, 24, 14); b.r(2, 10, 2, 17, WOODD).r(26, 10, 2, 17, WOODD).r(2, 10, 1, 17, WOOD).r(2, 24, 26, 2, WOODD).r(2, 24, 26, 1, WOOD);
@@ -513,6 +514,7 @@
     b.ell(x, y + 7.5, 5.4, 6, dim(c, 0.3)).ell(x - 0.5, y + 7.1, 4.7, 5.2, c).r(Math.round(x) - 4, y + 4, 1, 5, lit(c, 0.45)).r(Math.round(x) - 3, y + 1, 6, 2, '#d8443a').r(Math.round(x) - 3, y, 6, 1, '#f08a6a').r(Math.round(x) - 3, y + 3, 6, 1, '#e6cf9a');
     return b.r(Math.round(x) - 2, y + 6, 4, 4, '#d8443a').r(Math.round(x) - 1, y + 7, 2, 2, PAL.gold);
   };
+  Object.assign(F.kit, { peep, nest, slats });
   /** 石磨：lv 1 一盘石磨，2 边上多了三坛酒。32 宽，f 0–3 是推着转的四帧；busy 时出浆，坛口冒气。 */
   F.mill = (lv, f, busy) => memo(`mill:${lv}:${busy ? f : 0}:${busy ? 1 : 0}`, () => {
     const y = lv > 1 ? 3 : 0, b = Px.brush(30, 27 + y), S = ['#dcd6d0', '#b0aaa8', '#8a8488', '#66606a'], a = (busy ? f : 0) * Math.PI / 2;

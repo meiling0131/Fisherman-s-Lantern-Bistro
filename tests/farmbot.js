@@ -3,7 +3,7 @@
 // 只用界面用得到的那些接口。bot.js 的 createBot({ farm: true }) 用它：不营业、又没有更急的事的时候来问一声。
 const { G } = require('./helpers');
 const T = G.TILE, F = G.Farm;
-const WANT = ['tool', 'coop', 'canal', 'mill', 'graft', 'shed'];      // 添置的先后
+const WANT = ['tool', 'coop', 'compost', 'canal', 'dry', 'mill', 'bees', 'graft', 'shed'];      // 添置的先后
 const FEW = 4;                                                         // 没几格活，就先不专门跑一趟
 
 function createFarmer() {
