@@ -187,8 +187,7 @@
 
   const say = (label, go) => ({ act: 'bath', label, go });
   /** 过桥去院子里。 */
-  const cross = () => S.walk(4.5 * TILE, 15.5 * TILE, null, 6, true);
-  M.go = cross;
+  const cross = B.cross;
   let been = '';                                 // 这一场去过了没有
   const round_ = (s) => `${s.day}:${B.session(s)}`, went = (s) => been === round_(s);
   const outside = (s) => G.Town.at || G.Home.inside || G.player.floor === 2 || B.here(s);

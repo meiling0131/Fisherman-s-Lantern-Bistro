@@ -334,5 +334,10 @@
     { id: 'haul', icon: 'croaker', text: '一趟捞上 20 条鱼', hint: '看见水底下一片影子就追上去，追着追着它们就累了。', goal: 20, reward: 1500, when: past('light2'), cur: (s) => s.sea.best.fish },
     { id: 'fame', icon: 'chat', text: '摊位名气升到 3 级', hint: '自家摊位卖得越多，名气越大，来的买主越多，要的货也越多。', goal: 3, reward: 3000, when: (s) => s.bazaar.sold >= 300, cur: (s) => G.Bazaar.fame(s) },
     { id: 'abroad', icon: 'heart', text: '让 10 位外地客人吃得惯', hint: '去过外镇，那边的人就会来吃饭。端给他改良过的菜，合口味才算吃得惯。', goal: 10, reward: 2000, when: (s) => been(s) && s.stats.abroad > 0, cur: (s) => s.stats.abroad },
+    // 西岸的温泉馆，见 places/bath.js
+    { id: 'bath', icon: 'bh_steam', text: '开一家自己的温泉馆', hint: '西岸那块不积雪的地，底下真有热泉。砌好池子，再给门头起个名字，就开张了。', goal: 1, reward: 1000, when: told('bath', 1, 4), cur: (s) => +(s.bath.day > 0) },
+    { id: 'bloom', icon: 'bh_steam', text: '让 10 位客人开满三朵花', hint: '水温兑进绿格子、草药拿对、蛋捞得溏心，各开一朵热气花。下午 2 点到 5 点、晚上 10 点以后开汤。', goal: 10, reward: 1200, when: (s) => s.bath.day > 0, now: (s) => G.Bath.session(s) >= 0, cur: (s) => s.bath.three },
+    { id: 'yolk', icon: 'bh_steam', text: '捞出 10 个溏心蛋', hint: '开汤的时候，把竹篮放进泉眼。看见冒金光就捞，芯子正好是软的。', goal: 10, reward: 600, when: (s) => s.bath.day > 0, now: (s) => G.Bath.session(s) >= 0, cur: (s) => s.bath.eggs },
+    { id: 'beasts', icon: 'bh_steam', text: '认识 4 位夜里的客人', hint: '等人都走了，山里有谁会下来泡一会儿。清早去池边看看，落下了什么。', goal: 4, reward: 1500, when: (s) => count(s.bath.seen) > 0, now: (s) => !!s.bath.left, cur: (s) => count(s.bath.seen) },
   ];
 })(globalThis.G = globalThis.G || {});

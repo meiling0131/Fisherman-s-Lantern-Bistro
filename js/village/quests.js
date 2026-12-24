@@ -18,7 +18,7 @@
     workshop: [['workshop', 1]], rest2: [['restaurant', 2]], stove2: [['stove', 2]], house: [['house1', 1]], storage: [['storage', 1]],
     garden: [['garden', 1]], pier: [['pier', 1]], bream: [['workshop', 2]], rest3: [['restaurant', 3]], tuna: [['pier', 2], ['workshop', 3]], rest6: [['restaurant', 6]],
     wheel: [['wheel', 1]], bazaar: [['bazaar', 1]], road: [['road', 1]], line: [['line', 1]], machines: [['lumber', 1], ['quarry', 1]], inn: [['inn', 1]], dunes: [['road', 2]], ridge: [['road', 3]],
-    toss: [['bazaar', 2]], crab: [['bazaar', 3]], suit: [['bazaar', 3]], opera: [['bazaar', 4]], sky: [['bazaar', 5]], dock: [['dock', 1]],
+    toss: [['bazaar', 2]], crab: [['bazaar', 3]], suit: [['bazaar', 3]], opera: [['bazaar', 4]], sky: [['bazaar', 5]], dock: [['dock', 1]], bath: [['bath', 1]],
   };
   /** 再多住一位要盖哪间民居：先盖新的，不能再多盖了就给最矮的加盖；都到顶了返回空串。 */
   const nextHouse = (s) => G.HOUSE_IDS
