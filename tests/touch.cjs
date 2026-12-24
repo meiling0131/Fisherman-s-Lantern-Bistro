@@ -56,7 +56,7 @@ async function open(browser, { indoors, opening, field }) {
   if (!field) await p.evaluate(() => { for (const a of G.Side.ARCS) if (a.free && a.id !== 'sea') a.when = () => false; });      // 种地、各处外镇那几条支线到了日子自己冒出来，别的段落里先收着
   const cdp = await p.context().newCDPSession(p);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
-    type, touchPoints: type === 'touchEnd' ? [] : [{x,y}],
+    type, touchPoints: x == null ? [] : [{x,y}],
   });
   /** 好几根手指：type 之后屏幕上按着哪些，[[编号, x, y], …]。 */
   const fingers = (type, list) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: list.map(([id, x, y]) => ({ id, x, y })) });

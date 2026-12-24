@@ -218,6 +218,41 @@ test('推摇杆就走，松手滑一小段停下；推一半走一半', () => {
   assert.ok(speed() < v * 0.7);
 });
 
+// 手指推着推着滑出屏幕、碰着系统的手势，摇杆就松了：帆还张着，船不该停
+test('手指离开摇杆，船照原来的方向接着走，慢一点；收帆才停', () => {
+  const s = begin(), first = record('sea:coast');
+  Z().go(s, {}); calm(); put(105, 60);
+  push(0, 1); run(2); const full = speed(), x = at().x;
+  assert.equal(Z().coasting(), false);
+  G.Sim.coast(0, 1); push(0, 0); run(1.2);
+  assert.ok(Z().coasting() && speed() > full * 0.7 && speed() < full * 0.8, `${speed()} / ${full}`);
+  assert.ok(Math.abs(at().x - x) < 0.3, '还是原来的方向');
+  assert.equal(G.Sim.furl(), true); run(3);
+  assert.ok(speed() < 0.15 && !Z().coasting(), '收了帆，停下来');
+  assert.equal(G.Sim.furl(), false, '已经停着');
+  G.Sim.coast(1, 0); assert.deepEqual(first.map((e) => e.p.first), [true, false], '头一回说一句怎么停');
+  put(105, 60); push(0, 0.4); run(1); G.Sim.coast(0, 0.4); push(0, 0); run(2);
+  assert.ok(speed() < full * 0.5, '轻轻推着松手，也就轻轻地走');
+});
+
+test('船自己走着：推摇杆、点海面都接得过去；到了灯跟前、顶着岸、进了雾，自己收帆', () => {
+  const s = begin({ n: 2 });
+  Z().go(s, {}); calm(); put(105, 60);
+  G.Sim.coast(0, 1); run(1); push(1, 0); run(0.2); assert.equal(Z().coasting(), false); push(0, 0); run(2); assert.ok(speed() < 0.3);
+  G.Sim.coast(1, 0); G.Sim.tap(103 * T, 58 * T); assert.equal(Z().coasting(), false); assert.ok(run(8, () => Math.hypot(at().x - 103, at().y - 58) < 1));
+  const l = light('zheng');
+  put(l.x + l.r * l.wide + 9, l.y); G.Sim.coast(-1, 0);
+  assert.ok(run(8, () => !Z().coasting()), '到了灯跟前该停'); run(2);
+  assert.ok(Z().beside() && speed() < 0.3, '停在够得着的地方');
+  G.Sim.coast(1, 0); run(1); assert.ok(Z().coasting(), '从灯跟前走开，不会又停');
+  const S = M().START;
+  put(S.x, S.y); G.Sim.coast(-1, 0); assert.ok(run(12, () => !Z().coasting()), '顶着码头，不推了');
+  const m = begin(); Z().go(m, {}); calm(); put(105, 70); G.Sim.coast(0, 1);
+  assert.ok(run(14, () => !Z().coasting()), '进了雾就停');
+  G.Sim.coast(0, 0); assert.equal(Z().coasting(), false, '推杆回到中间再松手，就是要停');
+  Z().back(''); G.Sim.coast(1, 0); const w = G.player.x; run(1); assert.ok(Math.abs(G.player.x - w) < 1, '在岸上，松手就站住'); assert.equal(G.Sim.furl(), false);
+});
+
 test('掉头很快：不到一秒就朝新方向走', () => {
   const s = begin();
   Z().go(s, {}); calm(); put(105, 60);

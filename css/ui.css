@@ -1942,6 +1942,17 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
 #hud.sea .btn.homeward { display: flex; }
 #hud.sea.homing .service, #hud.sea.homing .route { display: none; }
 #hud.sea .ev.day, #hud.sea .ev.book, #hud.sea .ev.feast { display: none; }      /* 都是村里的事，回去再说 */
+/* 方向盘往里往上挪，推到头手指也还在屏幕里；船自己走着的时候，正中写着「收帆」 */
+#hud.sea { --stick: 100px; --stick-x: 44px; --stick-y: 142px; }
+@media (min-width: 620px) { #hud.sea { --stick-x: 60px; --stick-y: 64px; } }
+@media (min-width: 700px) and (min-height: 700px) { #hud.sea { --stick: 132px; --stick-x: 84px; --stick-y: 88px; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  #hud.sea { --stick: 92px; --stick-x: 52px; --stick-y: 46px; }
+  #hud.sea.flip .stick { right: calc(112px + var(--safe-r)); }
+}
+.stick.sail { opacity: 0.95; }
+.stick.sail i { inset: 20%; background: #426442; box-shadow: 0 3px 0 rgba(58, 36, 52, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.35); }
+.stick.sail i::after { content: '收帆'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff5d5; font: normal 18px/1 var(--font-display); white-space: nowrap; }
 .act-key.cooling::after {                           /* 加把劲：歇过来多少，转一圈 */
   content: ''; position: absolute; inset: 3px; border-radius: 50%; pointer-events: none;
   background: conic-gradient(rgba(43, 34, 51, 0.42) calc(var(--wait) * 360deg), transparent 0);

@@ -119,7 +119,7 @@
     quest: { index: 0, done: false, side: {}, pin: '', later: {} },      // 主线做到第几个；side 见识：1 做好了、2 领过了；pin 自己挑出来先做的那件
     tale: { from: 0, read: 0, said: {}, met: {}, news: '', hopes: {}, lit: false, home: 0, grade: 1 },      // 一年的故事，见 base/year.js、story/tale.js
     side: { free: 0, seen: {}, open: {}, news: '', came: 0, pick: {}, how: {}, box: 0, told: {} },      // 支线「十年前那场雨」讲到哪了，见 story/side.js
-    flags: { reachedRiver: false, trout: false, boat: false, told: 0, hopes: false, rested: false, forage: {} },      // boat 看过货船要什么，told 上次弹鱼宴告示是哪天，hopes 看过心愿单，rested 今晚睡得早，forage 头一回捡到过哪几样时令料
+    flags: { reachedRiver: false, trout: false, boat: false, told: 0, hopes: false, rested: false, coast: false, forage: {} },      // boat 看过货船要什么，coast 说过松手船不停，told 上次弹鱼宴告示是哪天，hopes 看过心愿单，rested 今晚睡得早，forage 头一回捡到过哪几样时令料
     settings: { sound: true, haptics: true, stick: 'left', zoom: 1, roof: true },      // stick 摇杆在哪边：left | right | off；zoom 画面放大几倍；roof 人在外头时显示整栋楼，false 是一直露着一楼
   });
 

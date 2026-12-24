@@ -514,6 +514,10 @@
     if (G.Home.inside) G.Home.up();
     p.steer = { x: dx, y: dy };
   };
+  /** 手指离开了摇杆（自己松的，或者滑出屏幕、被系统抢走），推着的是 (dx,dy)：船照原来的方向接着走，走路的站住。 */
+  S.coast = (dx, dy) => { const h = helm(); if (h && h.coast && !S.paused) h.coast(dx, dy); };
+  /** 船自己走着的话收帆停下，返回 true。 */
+  S.furl = () => { const h = helm(); return !!(h && h.furl && h.furl()); };
 
   const NODE = { tree: '砍树', rock: '采石' };
   /** 砍一下、敲一下。返回 G.Building.hitNode 的结果。 */

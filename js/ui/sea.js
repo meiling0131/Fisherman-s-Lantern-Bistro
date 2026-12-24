@@ -292,6 +292,7 @@
     on('sea:meet', (e) => zhou(e.kind, 1));
     on('sea:bump', () => zhou('bump', 0.4));
     on('sea:mist', () => zhou('mist'));
+    on('sea:coast', (e) => { if (e.first) toast('松了手船也接着走。点一下「收帆」就停'); });
     on('sea:sight', (e) => { if (e.first) zhou('light'); });
     on('sea:say', lamp);
     on('sea:fed', (e) => { lamp(e); if (e.story && e.done) zhou('fed', 0.8); });
@@ -304,11 +305,12 @@
     });
   };
 
-  let was = '';
+  let was = '', sail = false;
   V.update = (dt) => {
     const t = Z.trip, n = t && Z.near(), cool = n && n.wait ? n.wait.toFixed(2) : '';
     hud.classList.toggle('sea', !!t);
     hud.classList.toggle('homing', !!t && !!G.UI.target && G.UI.target.label === '返航');      // 没什么要送的了：左下角有「返航」，大按钮和路标不用再说一遍
+    if (sail !== Z.coasting()) { sail = !sail; hud.querySelector('.stick').classList.toggle('sail', sail); }      // 船自己走着：方向盘上写着「收帆」，点一下就停，见 ui/input.js
     if (cool !== was) { was = cool; key.classList.toggle('cooling', !!cool); key.style.setProperty('--wait', cool || 0); }
     talk(dt);
   };

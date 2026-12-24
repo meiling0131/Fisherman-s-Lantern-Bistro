@@ -7,6 +7,7 @@
   const HOLD_MOVE = 16;     // 互动对象按多久都可松手确认，挪动超过这么多才不算点
   const STICK_MOVE = 10;    // 摇杆那半边，挪动这么多就成了摇杆
   const STICK_WAIT = 130;   // 直接按在底座上，过这么多毫秒开始走；更短的算点一下
+  const BRIEF = 420;        // 在底座上按了不到这么多毫秒、又没怎么挪，算点了一下底座：船收帆
   const PINCH_GAP = 260;    // 两根手指前后脚落下来（毫秒），是捏合
   const ZONE = 0.45;        // 摇杆那半边占屏幕多宽
   const DEAD = 0.18, FULL = 0.6, SLOW = 0.45;    // 圈里多少不动、推到几成就是全速、最慢走几成
@@ -98,7 +99,7 @@
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* 有的浏览器不支持，不要紧 */ }
     if (mouse && e.button === 2) f.role = 'look';
     else {
-      const other = !mouse && [...fingers.values()].find((q) => !q.mouse && ((q.role === 'tap' && now - q.t0 < PINCH_GAP) || (q.role === 'look' && !inZone(x))));
+      const other = !mouse && [...fingers.values()].find((q) => !q.mouse && ((q.role === 'tap' && !q.onBase && now - q.t0 < PINCH_GAP) || (q.role === 'look' && !inZone(x))));
       if (other) {
         fingers.set(f.id, f);
         f.role = other.role = 'pinch';
@@ -126,9 +127,8 @@
       G.Render.zoom(pinch.zoom * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d);
       G.Render.look(dx / 2, dy / 2);
     } else if (f.role === 'tap') {
-      const far = Math.hypot(f.x - f.x0, f.y - f.y0);
-      if (f.zone && far > STICK_MOVE) { const b = base(); if (f.onBase) grab(f, b.x, b.y); else grab(f, f.x0, f.y0); }
-      else if (far > HOLD_MOVE) {
+      if (f.zone && far(f) > STICK_MOVE) { const b = base(); if (f.onBase) grab(f, b.x, b.y); else grab(f, f.x0, f.y0); }
+      else if (far(f) > HOLD_MOVE) {
         f.role = f.mouse || f.sweep || !stickOn() ? 'walk' : 'look';
         if (f.role === 'look') G.Render.look(f.x - f.x0, f.y - f.y0);
       }
@@ -143,8 +143,13 @@
     else if (p.fish && !p.fish.out && G.tool(G.state).hand) G.Sim.tap(p.fish.x, p.fish.y);
     else G.Sim.tap(p.w.x, p.w.y);
   }
-  function lift(f) {
+  const far = (f) => Math.hypot(f.x - f.x0, f.y - f.y0);
+  /** 在底座上轻轻点了一下。 */
+  const nudge = (f) => f.onBase && far(f) < STICK_MOVE && performance.now() - f.t0 < BRIEF;
+  /** 手指离开了：自己抬起来、滑出屏幕、被系统的手势抢走都算。推着摇杆的，船照原来的方向接着走；quiet 是面板弹出来了，都停下。 */
+  function lift(f, quiet) {
     fingers.delete(f.id);
+    if (f.role === 'stick' && !quiet && !nudge(f)) { const v = push(f); G.Sim.coast(v.x, v.y); }
     if (f.role === 'pinch' && pinch) { for (const q of [pinch.a, pinch.b]) q.role = 'none'; pinch = null; G.Render.letGo(); }
     if (f.role === 'look') G.Render.letGo();
   }
@@ -153,12 +158,12 @@
     if (!f) return;
     lift(f);
     if (!active()) return;
-    if (f.role === 'tap') tap(f);
+    if (f.role === 'tap') { if (!f.onBase || !G.Sim.furl()) tap(f); }
     else if (f.role === 'walk') { const w = G.Render.toWorld(e.clientX, e.clientY); G.Sim.hold(w.x, w.y); }
   }
   function cancel(e) { const f = fingers.get(e.pointerId); if (f) lift(f); }
   function clear() {
-    for (const f of [...fingers.values()]) lift(f);
+    for (const f of [...fingers.values()]) lift(f, true);
     keys.clear();
     key = null;
     show(null);

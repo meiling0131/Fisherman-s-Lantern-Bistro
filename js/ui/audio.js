@@ -355,7 +355,7 @@
     miss: 'fish:toobig', pop: 'node:done garden:harvest resident:job farm:egg', buy: 'shop:buy bazaar:buy town:buy farm:order', hammer: 'build:start',
     reward: 'quest:claimed resident:train craft:chosen run:bonus perk:chosen card:chosen branch:open book:done bazaar:redeem wear:got sea:route farm:bed',
     chime: 'resident:new cat:grown shift:end bazaar:ride farm:done swap:done birds:clear', hello: 'resident:tap bazaar:guest swap:come swap:ask', glowFull: 'glow:full out:open', glowOn: 'glow:on',
-    glowOff: 'glow:off', haul: 'trap:haul auto:collect tale:fish', steps: 'floor', sheet: 'inn:tidy', potIn: 'pot:new', oar: 'boat:come', crate: 'boat:deliver side:box sea:crate farm:clear',
+    glowOff: 'glow:off', haul: 'trap:haul auto:collect tale:fish', steps: 'floor', sheet: 'inn:tidy', potIn: 'pot:new', oar: 'boat:come sea:furl', crate: 'boat:deliver side:box sea:crate farm:clear',
     fanfare: 'boat:full tale:home out:full', gong: 'feast:medal', rush: 'rush:soon', horn: 'run:start', splash: 'fight:start', meow: 'cat:wait cat:play cat:kitten', hiss: 'cat:steal cat:shoo',
     wish: 'cat:heart wish:new tale:hello sea:sight', order: 'book:chosen scene:pick', morning: 'home:wake', drum: 'fair:drum', whistle: 'fair:launch', paper: 'fair:open', pluck: 'forage:pick out:pick out:earn',
     coin: 'bazaar:sell out:trade', grumble: 'bazaar:gone', snip: 'bazaar:dress wear:buy', curtain: 'bazaar:gong', wheel: 'bazaar:turn', camel: 'town:pet', warm: 'town:soak', reef: 'sea:bump',

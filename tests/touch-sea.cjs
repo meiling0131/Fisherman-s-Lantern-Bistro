@@ -5,7 +5,7 @@ module.exports = ({ assert, skip, forward, settle, onScreen }) => {
   async function dock(p, n, lv) {
     await p.evaluate(([n, lv]) => {
       const s = G.state;
-      Object.assign(s, { coins: 60000, wood: 400, stone: 400, day: 12, clock: 18, open: false }); s.quest.index = 99; s.flags.told = 99; s.tale.from = 1; s.stats.served = 300;
+      Object.assign(s, { coins: 60000, wood: 400, stone: 400, day: 12, clock: 18, open: false }); s.quest.index = 99; s.draws = 99; s.flags.told = 99; s.tale.from = 1; s.stats.served = 300;
       Object.assign(s.buildings, { restaurant: 5, stove: 5, storage: 3, pier: 2, dock: lv }); s.daily = G.newDaily(12); s.daily.fired.lunchShut = s.daily.fired.dinnerShut = 1;      // 今天两市她都自己收了牌
       for (const q of G.Side.ARCS.find((a) => a.id === 'sea').steps) { s.side.seen[q.id] = 200; if (q.id === (n ? 'light' + n : 'sea2')) break; }
       s.side.open.sea = 30; s.sea.trips = 2;
@@ -49,19 +49,36 @@ module.exports = ({ assert, skip, forward, settle, onScreen }) => {
     assert.match(await p.textContent('.sea-foot .room'), /11\/20/);
     await p.tap('.sea-foot [data-a=go]');
     assert.deepEqual(await p.evaluate(() => [G.Town.at, G.Sea.loaded(), G.Panels.isOpen(), G.Sim.paused]), ['sea', 11, false, false]);
+    await p.evaluate(() => { G.Sea.trip.wait = 1e9; });      // 路上不碰见要买菜的小船
 
-    // 推摇杆：船往手指那边走；松手滑一段，停下来
+    // 方向盘整个离边远远的，推到头手指也还在屏幕里
     await p.waitForTimeout(300);
     await tidy(p, HUD);
-    const a = await at(p), k = await middle(p, '.stick');
-    await touch('touchStart', k.x, k.y);
-    await touch('touchMove', k.x, k.y + 45);
-    await p.waitForFunction((y) => G.player.y / 16 > y + 5, a.y);
-    await touch('touchEnd');
-    const b = await at(p);
-    assert.ok(Math.abs(b.x - a.x) < 3 && b.v > 40, '一直往南，松手那一下还在走');
+    const a = await at(p), k = await middle(p, '.stick'), gap = await p.evaluate(() => { const r = document.querySelector('.stick').getBoundingClientRect(); return [r.left, innerHeight - r.bottom, r.top]; });
+    assert.ok(gap.every((n) => n >= 43.5), `方向盘离边 ${gap}`);
+
+    // 推摇杆：船往手指那边走；手指松了船不停，慢一点接着走，方向盘上写着「收帆」；点一下才停
+    const south = async (end) => {
+      const from = await at(p);
+      await touch('touchStart', k.x, k.y);
+      await touch('touchMove', k.x, k.y + 45);
+      await p.waitForFunction((y) => G.player.y / 16 > y + 4, from.y);
+      await touch(end);
+      const b = await at(p);
+      await p.waitForFunction((y) => G.player.y / 16 > y + 3, b.y);
+      assert.ok((await at(p)).v > 30, '松手还在走');
+    };
+    await south('touchEnd');
+    assert.ok(await p.evaluate(() => document.querySelector('.stick').classList.contains('sail')));
+    await p.waitForFunction(() => /收帆/.test(document.querySelector('.toasts').textContent));
+    await p.touchscreen.tap(k.x + 8, k.y - 6);
     await p.waitForFunction(() => Math.hypot(G.player.vx, G.player.vy) < 4);
-    assert.ok((await at(p)).y - b.y > 0.4, '松手会滑一段');
+    assert.equal(await p.evaluate(() => G.Sea.coasting() || document.querySelector('.stick').classList.contains('sail')), false);
+    // 手指被系统抢走也一样；按住方向盘久一点再松开，也算要停
+    await south('touchCancel');
+    await touch('touchStart', k.x + 4, k.y); await p.waitForTimeout(220); await touch('touchEnd');
+    await p.waitForFunction(() => !G.Sea.coasting() && Math.hypot(G.player.vx, G.player.vy) < 4);
+    assert.ok(Math.abs((await at(p)).x - a.x) < 3, '一直往南');
 
     // 加把劲
     await p.waitForFunction(() => /加把劲/.test(document.querySelector('.act-key').textContent));

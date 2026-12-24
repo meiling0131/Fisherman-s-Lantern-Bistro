@@ -21,6 +21,7 @@
   const LAST = 23;                             // 几点以后不开船
   const DUE = 17, DUSK = 19.4;                 // 阿舟回来那天：几点以后不出门；在海上的，几点往回赶
   const ACC = 2.2;                             // 船多快跟上手（越大越跟手）
+  const CRUISE = 0.75;                         // 松了手，船照直走几成快
   const DASH = 0.8, REST = 3, HASTE = 1.6;     // 加把劲：快几秒、几秒一次、快几成
   const SWIFT = 6, POD = 1.4;                  // 跟上海豚：快几秒、快几成
   const HULL = 0.7, SIDE = 0.55;               // 船身：离礁石、离岸多近算碰上（格）
@@ -190,7 +191,7 @@
       first: !s.sea.trips,                     // 头一趟：老周也在船上
       t: 0, ang: Math.PI / 2, wake: 0,         // 走了几秒、船头朝哪、尾浪
       dash: 0, cool: 0, swift: 0, bump: 0,     // 加把劲还剩几秒、多久能再来；海豚带着还剩几秒；刚撞过
-      goal: null,                              // 自动开去哪，见 Z.sail
+      goal: null,                              // 自动开去哪，见 Z.sail、Z.tap、Z.coast
       things: [], shoals: [],                  // 漂着的东西、鱼群
       wait: FIRST, sent: {}, last: '', count: 0,      // 再走几格碰上下一样；各样来过几回
       misty: false, seen: {},                  // 提醒过雾了没有；哪几盏灯已经望见了
@@ -253,6 +254,24 @@
     }
     return !!best && steerTo(best.x, best.y, { light: id, act: !!act });
   };
+  /** 手指离开了摇杆，推着的是 (x,y)：帆还张着，船照这个方向接着走，慢一点。到了灯跟前、顶着岸、进了雾，自己收帆。 */
+  Z.coast = (x, y) => {
+    const t = Z.trip, s = G.state, d = Math.hypot(x, y);
+    if (!t || d < 0.01 || G.Fight.cur) return;
+    const k = Math.min(1, CRUISE / d);
+    t.goal = { on: { x: x * k, y: y * k }, by: Z.beside(), dull: 0 };
+    G.bus.emit('sea:coast', { first: !s.flags.coast });
+    s.flags.coast = true;
+  };
+  /** 船自己照直走着没有。 */
+  Z.coasting = () => !!(Z.trip && Z.trip.goal && Z.trip.goal.on);
+  /** 收帆：不走了。本来就没在走，返回 false。 */
+  Z.furl = () => {
+    if (!Z.coasting()) return false;
+    Z.trip.goal = null;
+    G.bus.emit('sea:furl', {});
+    return true;
+  };
   /** 眼下手上推着哪边（长度 0–1）；没推摇杆就照着自动的航线。 */
   function helm(p, t, dt) {
     if (p.steer) {
@@ -262,6 +281,13 @@
     }
     const g = t.goal;
     if (!g) return { x: 0, y: 0 };
+    if (g.on) {
+      const l = Z.beside();
+      g.dull = Math.hypot(p.vx, p.vy) < px(0.8) ? g.dull + dt : 0;
+      if ((l && l !== g.by) || g.dull > 0.9 || t.misty) { t.goal = null; return { x: 0, y: 0 }; }
+      g.by = l;
+      return g.on;
+    }
     const q = at();
     if (g.t != null && (g.t -= dt) <= 0) { t.goal = null; return { x: 0, y: 0 }; }
     if (g.chase) {                             // 追着鱼群、漂着的东西：目标自己会动
