@@ -32,19 +32,13 @@ module.exports = ({ assert }) => {
       const Px = G.Px, still = Px.brush(6, 6).r(1, 1, 4, 4, '#c8553d').c, seldom = Px.make(4, 4), live = Px.make(6, 6, true), g = Px.make(12, 6, true).getContext('2d');
       const next = () => new Promise((ok) => requestAnimationFrame(ok)), first = Px.quick(still) === still;
       Px.quick(seldom);
-      // 整套一起跑、机器忙的时候，位图做得慢，画上去的也会丢一两笔：都多给几回。真不对的，几回都不对
-      for (let i = 0; i < 40 || (i < 400 && Px.quick(still) === still); i++) { Px.quick(still); Px.quick(live); await next(); }
+      for (let i = 0; i < 40 || (i < 400 && Px.quick(still) === still); i++) { Px.quick(still); Px.quick(live); await next(); }      // 位图要等图形进程做好，机器忙的时候四十帧不一定够
       const bit = Px.quick(still);
-      let same = false, red = '';
-      for (let i = 0; i < 9 && !(same && red === '200,85,61,255'); i++) {
-        if (i) await next();
-        g.clearRect(0, 0, 12, 6);
-        g.drawImage(still, 0, 0); CanvasRenderingContext2D.prototype.drawImage.call(g, still, 6, 0);      // 头一张走位图，后一张照着小图画
-        const d = g.getImageData(0, 0, 12, 6).data, at = (x, y) => [...d.slice((y * 12 + x) * 4, (y * 12 + x) * 4 + 4)].join();
-        same = true; red = at(2, 2);
-        for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) same = same && at(x, y) === at(x + 6, y);
-      }
-      return { first, bitmap: bit instanceof ImageBitmap, same, red, lost: g.isContextLost ? g.isContextLost() : '不知道', seldom: Px.quick(seldom) === seldom, live: Px.quick(live) === live, other: Px.quick(bit) === bit, world: Object.hasOwn(document.getElementById('world').getContext('2d'), 'drawImage') };
+      g.drawImage(still, 0, 0); CanvasRenderingContext2D.prototype.drawImage.call(g, still, 6, 0);      // 头一张走位图，后一张照着小图画
+      const d = g.getImageData(0, 0, 12, 6).data, at = (x, y) => [...d.slice((y * 12 + x) * 4, (y * 12 + x) * 4 + 4)].join();
+      let same = true;
+      for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) same = same && at(x, y) === at(x + 6, y);
+      return { first, bitmap: bit instanceof ImageBitmap, same, red: at(2, 2), lost: g.isContextLost ? g.isContextLost() : '不知道', seldom: Px.quick(seldom) === seldom, live: Px.quick(live) === live, other: Px.quick(bit) === bit, world: Object.hasOwn(document.getElementById('world').getContext('2d'), 'drawImage') };
     });
     assert.ok(r.first, '头几回照着小图画');
     assert.ok(r.bitmap, '画过几回就换成位图');

@@ -1,7 +1,7 @@
 'use strict';
 // 触屏：布置小屋——大按钮带进去，点一件、点个地方就买下放好；按住放好的拖着挪，点一下收起来、退掉；从家具册里拖出来、拖回去。
 // 原来就有的摆设一样能挪能收；屋子大了，两指捏开凑近看、按着空地拖着看。还有屋里的动静：坐摇椅、书架翻旧事、来串门的人头顶说话。
-module.exports = ({ assert, forward, says, onScreen }) => {
+module.exports = ({ assert, forward, says, onScreen, settle }) => {
   const calm = (p, more) => p.evaluate((o) => {
     const s = G.state;
     G.Home.leave();
@@ -26,6 +26,7 @@ module.exports = ({ assert, forward, says, onScreen }) => {
 
   /** 整间屋都看得见，没被家具册和上头那条压住；能按的都够大。 */
   async function whole(p) {
+    await settle(p);
     const seen = await p.evaluate(() => {
       const b = G.Room.box(G.Home.map), v = G.Render.scale, c = G.Render.cam, at = (q) => document.querySelector(q).getBoundingClientRect();
       const small = [...document.querySelectorAll('.deco button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.width < 39.5 || r.height < 39.5); }).map((e) => e.textContent);
