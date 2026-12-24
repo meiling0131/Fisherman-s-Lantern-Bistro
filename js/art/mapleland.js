@@ -3,8 +3,8 @@
 (function (G) {
   'use strict';
 
-  const ID = 'maple', Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, A = G.TownArt, M = G.MapleArt, { hash2, clamp, TILE } = G;
-  const { bough, tint, STONE, SLATE, WOOD, WOODD, WOODL, PALE, WALL, INK, RED, GOLD, slope } = M.kit, { lit, dim, mix } = C, { lamp, sway } = M;
+  const ID = 'maple', Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, A = G.TownArt, M = G.MapleArt, { hash2, clamp } = G;
+  const { bough, tint, STONE, SLATE, WOOD, WOODD, WOODL, PALE, RED } = M.kit, { lit, dim, mix } = C, { lamp } = M;
   const memo = Px.memo(), { out } = Px, each = (list, fn) => list.forEach((q) => fn(...q));
   const { map: MAP } = G.TOWNS[ID], ROWS = MAP.rows, cell = (x, y) => (ROWS[y] || '')[x] || '^', wet = (c) => 'wob~'.includes(c);
   const R = G.Render;
@@ -188,6 +188,8 @@
       return b.c;
     }));
   }
+  /** 桥的倒影，矮桥、高桥各一套。 */
+  const mirror = (v, look, all) => { const q = HUMP[v], c = face(v, look); return ripple(`face:${v}:${look}:${!!all}`, c, q.from - q.x + 1, q.to - q.from, Math.min(DROP, c.height - 2), 0.62, 'rgba(24,64,78,.28)', v || all ? null : [0, 30, 36, 40]); };
   const beat = (time, k = 0) => Math.floor(time * 5 + k) % FRAMES;
   /** 桥洞里头的暗，水面上那半截。 */
   const vault = (v) => memo('vault:' + v, () => {
@@ -216,8 +218,9 @@
     if (up) { b.r(12, 1, 1, 8, WOODD); lamp(b, 12, 7, 3); } else { b.r(12, 33, 1, 5, WOODD); lamp(b, 12, 36, 3); }
     return out(b);
   });
-  /** 泊在码头跟前：船头靠着石阶，船身在外头，不压着站人的地方。 */
-  const moored = () => memo('moored', () => { const c = skiff(0, 'side'); return Px.brush(c.width + 44, c.height).put(c, 44, 0).c; });
+  /** 自家的船停着：左边、右边是岸就顺着岸竖着停，别处横着。 */
+  const berth = (o) => { const wet = (dx) => G.Map.isWater(G.map, Math.round(o.x) + dx, Math.round(o.y)); return !wet(-1) ? 1 : !wet(1) ? -1 : 0; };
+  const moored = (o) => { const d = berth(o); return memo('moored:' + d, () => { if (!d) return skiff(0, 'side'); const c = skiff(0, 'down'); return Px.brush(c.width + 12, c.height).put(c, d > 0 ? 12 : 0, 0).c; }); };
   /** 一条泊着的渔船：小乌篷，船头一只鱼篓，桅上一盏灯。v 换样子，side 船头朝哪边。 */
   const fisher = (v) => memo('fisher:' + v, () => {
     const b = Px.brush(38, 30);
@@ -247,7 +250,7 @@
   });
 
   // ---------- 夜里 ----------
-  const HOT = '255,206,120', RIPE = '255,150,80', MOON = '255,246,212';
+  const HOT = '255,206,120', RIPE = '255,150,80', MOON = '255,246,212', glim = Px.halo([[0, HOT, 0.6], [0.3, RIPE, 0.3], [1, RIPE, 0]], 2);
   let shiver = 0;                                                  // 刚敲过钟，河上的灯晃得厉害；几秒里慢慢静下来
   let rung = -99;
   M.ring = () => { rung = R.time; };
@@ -257,7 +260,7 @@
     const list = [[286, 262, 322, 322]], p = G.player;
     for (const o of G.map.objects) {
       const x = o.x * 16, y = o.y * 16;
-      if (o.kind === 'mpfisher') list.push([x - 3, y - 2, x + 35, y + 17]); else if (o.kind === 'mpbarge') list.push([x - 5, y - 44, x + 21, y + 16]); else if (o.kind === 'mpboat') list.push([x + 5, y + 2, x + 53, y + 17]); else if (o.kind === 'mpferry') list.push([x + 8, y - 4, x + 54, y + 17]); else if (o.kind === 'mpduck') list.push([x + 2, y + 2, x + 14, y + 16]);
+      if (o.kind === 'mpfisher') list.push([x - 3, y - 2, x + 35, y + 17]); else if (o.kind === 'mpbarge') list.push([x - 5, y - 44, x + 21, y + 16]); else if (o.kind === 'mpboat') { const d = berth(o); list.push(d ? [x + (d > 0 ? 0 : -12), y - 27, x + (d > 0 ? 28 : 16), y + 17] : [x - 17, y + 2, x + 33, y + 17]); } else if (o.kind === 'mpferry') list.push([x + 8, y - 4, x + 54, y + 17]); else if (o.kind === 'mpduck') list.push([x + 2, y + 2, x + 14, y + 16]);
     }
     if (G.Outing.ride) list.push(p.dir === 'up' || p.dir === 'down' ? [p.x - 11, p.y - 32, p.x + 11, p.y + 7] : [p.x - 24, p.y - 8, p.x + 24, p.y + 7], [p.x - 8, p.y - 30, p.x + 8, p.y]);
     return list.filter((q) => R.onScreen(q[0], q[1], q[2] - q[0], q[3] - q[1]));
@@ -268,15 +271,14 @@
     for (const [l, t, r, d] of hides) if (y >= t && y < d && x < r && x + w > l) { if (x < l) span(wg, cam, x, y, l - x); if (x + w > r) span(wg, cam, r, y, x + w - r); return; }
     wg.fillRect(Math.round(x) - cam.x, y - cam.y, w, 1);
   }
-  /** 一盏灯落在水里：一道一道断断续续的亮，越远越宽、越淡。 */
-  function streak(wg, cam, time, x, y, len, col, a, wide = 2) {
-    if (!R.onScreen(x - 12, y, 24, len)) return;
+  /** 一盏灯落在水里：一道一道断断续续的亮，越远越宽、越淡。put(x, y, 多宽) 画一横道；jolt 晃得多厉害。 */
+  function streak(wg, put, time, x, y, len, col, a, wide = 2, jolt = 0) {
     for (let j = 0; j < len; j += 2) {
       const u = j / len, n = Math.sin(j * 0.9 + time * 2.3 + x) + Math.sin(j * 0.37 - time * 1.7 + x * 0.3);
       if (n < -0.9 && j > 3) continue;
-      const w = Math.max(1, Math.round(wide * (1 + u * 1.4) + n * 0.9)), off = Math.round(Math.sin(j * 0.55 + time * 2.6 + x) * (0.5 + u * 2.2 + shiver * (4 + 7 * u)));
+      const w = Math.max(1, Math.round(wide * (1 + u * 1.4) + n * 0.9)), off = Math.round(Math.sin(j * 0.55 + time * 2.6 + x) * (0.5 + u * 2.2 + jolt * (4 + 7 * u)));
       wg.fillStyle = `rgba(${col},${(a * (1 - u * 0.8) * (0.7 + 0.3 * n / 2)).toFixed(3)})`;
-      span(wg, cam, x + off - (w >> 1), y + j, w);
+      put(x + off - (w >> 1), y + j, w);
     }
   }
   /** 哪几盏灯照得着水：[x, 水从哪一行起, 拖多长, 颜色, 多宽]。 */
@@ -284,7 +286,7 @@
     ...HUMP[0].lamps.map((x) => [x - 5, 262, 62, RIPE, 3]), [276, 356, 40, RIPE, 2], [327, 392, 34, RIPE, 2],
     ...[[26, 0], [30, 1], [35, 2], [39, 3]].flatMap(([x, v]) => [[[14, HOT], [49, HOT]], [[23, HOT], [54, RIPE], [66, HOT]], [[17, HOT], [27, RIPE], [43, HOT]], [[39, HOT], [66, HOT]]][v].map(([d, c]) => [x * 16 + d, 98, 28, c, 3])),
   ];
-  const WINDOWS = ['mphouse', 'mpbank', 'mpkitchen', 'bazaar', 'mpteahouse', 'mpumbrellas'];
+  const WINDOWS = ['mphouse', 'mpbank', 'mpkitchen', 'bazaar', 'mpteahouse', 'mpumbrellas', 'mphall'];
   /** 家家窗口一点黄。夜深了，一扇一扇灭下去，灶上和伞铺留到最后。 */
   function windows(wg, cam, clock, k) {
     for (const o of G.map.objects) {
@@ -314,18 +316,17 @@
     wg.globalCompositeOperation = 'lighter';
     for (let j = 0; j < 26; j += 2) { const n = Math.sin(j * 0.8 + time * 2), w = 3 + Math.round((n + 1) * (5 - j * 0.12)); wg.fillStyle = `rgba(${MOON},${(k * 0.4 * (1 - j / 26)).toFixed(3)})`; span(wg, cam, X - (w >> 1) + Math.round(n * 4), Y + 12 + j, w); }
   }
-  const boats = () => G.map.objects.filter((o) => o.kind === 'mpfisher');
   const BUGS = Array.from({ length: 34 }, (_, i) => [440 + hash2(i, 101) * 680, 320 + hash2(i, 103) * 300]);
   function night(wg, cam, time, k) {
-    const s = G.state, late = s.clock, a = 0.75 * k;
+    const s = G.state, late = s.clock, put = (x, y, w) => span(wg, cam, x, y, w), fall = (x, y, len, col, w) => { if (R.onScreen(x - 12, y, 24, len)) streak(wg, put, time, x, y, len, col, 0.75 * k, w, shiver); };
     shiver = clamp(1 - (time - rung) / 7, 0, 1);
     windows(wg, cam, late, k);
     hides = blocks();
     wg.globalCompositeOperation = 'lighter';
-    for (const [x, y, len, col, w] of LIT) streak(wg, cam, time, x, y, len, col, a, w);
-    for (const o of boats()) streak(wg, cam, time, o.x * 16 + (o.v % 3 === 1 ? 22 : 9), o.y * 16 + 17, 34, RIPE, a, 3);
+    LIT.forEach((q) => fall(...q));
+    for (const o of G.map.objects) if (o.kind === 'mpfisher') fall(o.x * 16 + (o.v % 3 === 1 ? 22 : 9), o.y * 16 + 17, 34, RIPE, 3);
     const b = G.map.objects.find((o) => o.kind === 'mpboat'), p = G.player, ride = G.Outing.ride && G.Outing.ride.boat;
-    if (ride) { const d = p.dir === 'left' ? -20 : p.dir === 'right' ? 20 : 0; streak(wg, cam, time, p.x + d, p.y + 7, 30, RIPE, a, 3); } else if (b) streak(wg, cam, time, b.x * 16 + 8, b.y * 16 + 17, 34, RIPE, a, 3);
+    if (ride) { const d = p.dir === 'left' ? -20 : p.dir === 'right' ? 20 : 0; fall(p.x + d, p.y + 7, 30, RIPE, 3); } else if (b) { const d = berth(b), x = b.x * 16 + (d > 0 ? 13 : d ? 1 : -14), y = b.y * 16 + (d ? 9 : -4); fall(x, b.y * 16 + 17, 34, RIPE, 3); wg.globalAlpha = k; wg.drawImage(glim(24), Math.round(x) - 24 - cam.x, Math.round(y) - 24 - cam.y); wg.globalAlpha = 1; }
     moon(wg, cam, time, k);
     const { width: w, height: h } = wg.canvas;
     for (let i = 0; i < 64; i++) {                                 // 水面上零零碎碎的月光，跟着地走，不粘在屏幕上
@@ -359,8 +360,7 @@
     HUMP.forEach((q, v) => {
       if (!R.onScreen(q.x, LOW - q.ry, q.w, q.ry + DROP)) return;
       put(vault(v), q.mid - q.rx - 1, LOW - q.ry);
-      const c = face(v, look), x = q.from - q.x + 1;
-      put(ripple(`face:${v}:${look}`, c, x, q.to - q.from, Math.min(DROP, c.height - 2), 0.62, 'rgba(24,64,78,.28)', v ? null : [0, 30, 36, 40])[beat(time)], q.from, LOW);
+      put(mirror(v, look)[beat(time)], q.from, LOW);
     });
     for (const o of G.map.objects) if (o.kind === 'mpbank' && R.onScreen(o.x * 16, 96, o.w * 16, 32)) { const c = A.of(ID).sprites.mpbank(o); put(ripple('bank:' + o.v, c, 0, c.width, 31, 0.42, 'rgba(24,64,78,.2)')[beat(time, o.v * 3)], o.x * 16 - 3, 97); }
     if (sky === '小雨') put(slick(), 0, 0);
@@ -385,17 +385,20 @@
     wg.globalAlpha = 1;
   }
 
+  /** 藕田里冒泡的地方：一小堆泥，两个气泡，露着一截藕尖。 */
+  const mound = (v) => memo('mound:' + v, () => { const b = Px.brush(16, 9); b.ell(8, 6, 7, 2.8, '#4f3d34').ell(8, 5.2, 6, 2.2, '#7a5c44').ell(6.6, 4.4, 3, 1.2, '#a07c58').r(9 + v % 2, 1, 2, 4, '#f0dcc4').p(9 + v % 2, 0, '#d8a0a8'); each([[3, 3], [13, 2]], (x, y) => b.ell(x, y - v % 2, 1.4, 1.2, '#cfe4dc').p(x - 1, y - 1 - v % 2, '#fff')); return b.c; });
+
   A.add(ID, {
     under, over, night, land,
     sprites: {
       mparch: (o, t, env) => arch(o.v || 0, env.look), mpface: (o, t, env) => face(o.v || 0, env.look), mpslab: (o, t, env) => slab(env.look), mpspot: () => Px.make(1, 1),
       mpferry: (o, t) => ferry(Math.floor(t * 1.1) % 2), mpboat: moored, mpbarge: (o, t) => barge(o.dir, Math.floor(t * 1.6) % 2), mpfisher: (o) => fisher(o.v),
     },
-    out: { steed: { draw: skiff, seat: 6 } },
+    out: { steed: { draw: skiff, seat: 6 }, mound, soil: ['#6a5140', '#8a6a4c', '#b08a62', '#5f8f9a'] },
     gallery: () => [
       ['拱桥', arch(0, '')], ['拱桥那一面', face(0, '')], ['矮桥', arch(1, '')], ['矮桥那一面', face(1, '')], ['小石桥', slab('')], ['桥心', Px.make(1, 1)], ['回村的船', ferry(0)], ...['side', 'down', 'up'].map((w) => ['小船', skiff(1, w)]),
       ['货船', barge(1, 0)], ['货船', barge(-1, 1)], ...[0, 1].map((v) => ['渔船', fisher(v)]),
     ],
   });
-  Object.assign(M, { LOW, HUMP, arch, face, skiff, fisher, barge, ripple, streak, sign, FALL, canes, cell, slab, HOT, RIPE, MOON });
+  Object.assign(M, { LOW, arch, face, mirror, beat, slab, skiff, fisher, streak, sign, FALL, cell, HOT, RIPE, MOON });
 })(globalThis.G = globalThis.G || {});

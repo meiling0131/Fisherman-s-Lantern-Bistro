@@ -2,8 +2,8 @@
 (function (G) {
   'use strict';
 
-  const ID = 'maple', Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, A = G.TownArt, M = G.MapleArt, K = A.kit, { hash2 } = G;
-  const { bough, tint, slope, who, STONE, SLATE, WOOD, WOODD, WOODL, PALE, WALL, INK, RED, GOLD } = M.kit, { lit, dim, mix } = C, { lamp, cell, parasol } = M, { slow } = K;
+  const ID = 'maple', Px = G.Px, PAL = G.PAL, C = G.Color, A = G.TownArt, M = G.MapleArt, K = A.kit, { hash2 } = G;
+  const { slope, STONE, SLATE, WOOD, WOODD, WOODL, PALE, INK, GOLD } = M.kit, { lit, dim, mix } = C, { lamp, cell, parasol } = M, { slow } = K;
   const memo = Px.memo(), { out } = Px, each = (list, fn) => list.forEach((q) => fn(...q));
   const YELLOW = '#e2ac44', YELLOWL = '#f4cc74', YELLOWD = '#b47e30', STRAW = '#e2c06a', STRAWD = '#b08c40', STRAWL = '#f8e4a0', BAM = '#b8c468', BAMD = '#7f8c44', BAML = '#e2ea9c';
 
@@ -111,7 +111,7 @@
   const shed = () => memo('shed', () => {
     const b = Px.brush(68, 56);
     b.r(4, 30, 60, 25, '#6a4636').r(4, 30, 60, 6, '#4a3030'); for (let x = 4; x < 64; x += 5) b.r(x, 30, 1, 25, WOODD).r(x + 1, 30, 1, 25, '#8a5f46');
-    b.r(22, 36, 24, 19, '#33242a').r(20, 34, 28, 3, WOOD).r(20, 34, 28, 1, WOODL).r(20, 34, 2, 21, WOOD).r(46, 34, 2, 21, WOOD); b.ell(34, 53, 11, 3, STRAWD).ell(33, 52, 9, 2, STRAW); each([[27, 50], [32, 50], [38, 51]], (x, y) => b.ell(x, y, 1.8, 2.2, '#dcecE4'.toLowerCase()).p(x - 1, y - 1, '#fff'));      // 干草窝里几个蛋
+    b.r(22, 36, 24, 19, '#33242a').r(20, 34, 28, 3, WOOD).r(20, 34, 28, 1, WOODL).r(20, 34, 2, 21, WOOD).r(46, 34, 2, 21, WOOD); b.ell(34, 53, 11, 3, STRAWD).ell(33, 52, 9, 2, STRAW); each([[27, 50], [32, 50], [38, 51]], (x, y) => b.ell(x, y, 1.8, 2.2, '#dcece4').p(x - 1, y - 1, '#fff'));      // 干草窝里几个蛋
     for (let y = 0; y < 27; y++) { const w = 27 + Math.round(y * 0.28); b.r(34 - w, 7 + y, w * 2, 1, y > 23 ? STRAWD : y % 6 === 5 ? STRAWD : STRAW); }
     for (let i = 0; i < 150; i++) { const y = 8 + hash2(i, 401) * 24, x = 6 + hash2(i, 403) * 56; b.r(x, y, 1, 3, i % 3 ? STRAWL : STRAWD); }
     b.r(5, 4, 58, 4, STRAWD).r(5, 4, 58, 1, STRAWL); each([[14, 0], [28, 0], [42, 0], [56, 0]], (x) => b.line(x, 4, x - 3, 11, '#8a6a30').line(x, 4, x + 3, 11, '#8a6a30')); for (let x = 2; x < 66; x += 2) b.r(x, 33, 1, 1 + (x * 7) % 3, STRAWD);
@@ -162,7 +162,7 @@
   });
   const door = () => memo('door', () => { const b = Px.brush(32, 36); b.r(0, 0, 32, 36, '#6a1f1c').r(1, 1, 15, 34, '#b03a2c').r(16, 1, 15, 34, '#a03226').r(1, 1, 15, 1, '#d8604a').r(16, 1, 1, 34, '#4a1614'); for (let y = 5; y < 32; y += 6) for (const x of [4, 9, 20, 25]) b.r(x, y, 2, 2, GOLD).p(x + 1, y + 1, '#a8782a'); b.ell(13, 18, 1.8, 2, GOLD).ell(19, 18, 1.8, 2, GOLD); return b.c; });
   const hall = () => memo('hall', () => M.glass((glass) => {
-    const W = 172, H = 90, b = Px.brush(W, H);
+    const W = 172, H = 90, b = Px.brush(W, H); for (const x of [12, 40, 118, 146]) glass.push([x, 52, 14, 18]); glass.push([68, 50, 36, 28]);
     b.r(2, 78, 168, 11, STONE[1]).r(2, 78, 168, 1, STONE[0]).r(2, 83, 168, 1, STONE[2]).r(2, 88, 168, 1, STONE[3]); for (let i = 0; i < 3; i++) b.r(70 - i * 3, 79 + i * 3, 32 + i * 6, 3, STONE[0]).r(70 - i * 3, 81 + i * 3, 32 + i * 6, 1, STONE[2]);
     b.r(8, 44, 156, 35, YELLOW).r(8, 44, 156, 4, YELLOWD).r(8, 74, 156, 5, STONE[1]).r(8, 74, 156, 1, STONE[0]);
     for (const x of [12, 40, 118, 146]) { b.r(x - 1, 51, 16, 20, '#7a2a20').r(x, 52, 14, 18, '#f2d890'); for (let i = 2; i < 14; i += 3) b.r(x + i, 52, 1, 18, '#a84030'); for (let i = 3; i < 18; i += 5) b.r(x, 52 + i, 14, 1, '#a84030'); }
@@ -174,7 +174,6 @@
     b.ell(86, 3, 3, 3, GOLD).ell(85, 2, 1.4, 1.4, '#fff0b0');
     return out(b);
   }));
-  hall.glass = [[13, 53, 14, 18], [41, 53, 14, 18], [119, 53, 14, 18], [147, 53, 14, 18], [69, 51, 36, 28]];
   /** 钟亭。f 是钟偏过去几个像素，敲的时候钟槌也往前荡。 */
   const bell = (f) => memo('bell:' + f, () => {
     const W = 78, H = 78, b = Px.brush(W, H);

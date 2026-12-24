@@ -1,4 +1,4 @@
-// 枫桥的画（一）：天边、白墙黑瓦的人家、伞铺、茶馆、灶上、市集、垂柳，路上的景。河、桥、荷塘、寺、鸭子在 art/mapleland.js，人、图标、家具在 art/mapleicons.js。
+// 枫桥的画（一）：天边、白墙黑瓦的人家、伞铺、茶馆、灶上、市集、垂柳，路上的景。河、桥、船在 art/mapleland.js，荷塘、寺、鸭子在 art/maplepond.js，插图、明信片在 art/maplelore.js，人、图标、家具在 art/mapleicons.js。
 // 尺寸跟着地图里占的格子走，底边对齐，高出来的往上长。登记的每一项是什么意思，见 art/town.js 开头。规则和地图在 places/maple.js。
 (function (G) {
   'use strict';
@@ -18,6 +18,8 @@
   };
   TINT[''] = TINT.summer;
   const tint = (look) => TINT[look] || TINT.summer;
+  // 河水：平常的，冬天的。mid 是深浅交界的那一圈；bed 把浅的也画成深的
+  const RIVERS = [{ shallow: ['#a4dcc8', '#7cc2b2', '#5fa89c'], deep: ['#52a29a', '#418d88', '#357c7c'], foam: '#e6f6ec', mid: '#58a59b', mid2: '#357c7c' }, { shallow: ['#b0d8de', '#86bcc8', '#68a2b2'], deep: ['#5a97aa', '#478497', '#3a7286'], foam: '#f2fafc', mid: '#619dae', mid2: '#3a7286' }];
   /** 一条弯弯的线，0 到 1 之间，cell 是多宽一个弯。 */
   const sway = (M.sway = (x, cell, seed) => { const i = Math.floor(x / cell), k = x / cell - i, a = hash2(i, seed); return a + (hash2(i + 1, seed) - a) * k * k * (3 - 2 * k); });
 
@@ -53,8 +55,8 @@
     }
     for (let i = 0; i < W / 15; i++) { const x = i * 15 + hash2(i, 25) * 8; if (x < RIVER[0] - 12 || x > RIVER[1] + 8) bough(b, x, 66 + hash2(i, 27) * 3, 7 + hash2(i, 31) * 4, i % 3 ? q.wood : q.tree, i + 40); }
     // 河从远处来，越远越窄，一片帆
-    const water = look === 'snow' ? ['#a9d0dc', '#86b8c8'] : ['#a4d8d0', '#76bcb4'];
-    for (let y = 45; y < 80; y++) { const k = (y - 45) / 19, cx = 336 - 9 * Math.sin((1 - Math.min(1, k)) * 2.2), half = y < 64 ? 5 + 43 * Math.pow(k, 1.5) : 48; b.r(Math.round(cx - half), y, Math.round(half * 2), 1, y < 52 ? mix(water[0], mist, 0.5) : water[(y * 7) % 5 < 2 ? 1 : 0]); }
+    const water = look === 'snow' ? ['#a9d0dc', '#86b8c8'] : ['#a4d8d0', '#76bcb4'], [, deep] = RIVERS[look === 'snow' ? 1 : 0].deep;
+    for (let y = 45; y < 80; y++) { const k = (y - 45) / 19, cx = 336 - 9 * Math.sin((1 - Math.min(1, k)) * 2.2), half = y < 64 ? 5 + 43 * Math.pow(k, 1.5) : 48; b.r(Math.round(cx - half), y, Math.round(half * 2), 1, y < 52 ? mix(water[0], mist, 0.5) : mix(water[(y * 7) % 5 < 2 ? 1 : 0], deep, clamp((y - 56) / 20, 0, 1))); }
     b.r(326, 42, 1, 11, WOODD).r(327, 43, 5, 8, '#f6ead0').r(327, 45, 5, 1, '#d8c49a').r(327, 48, 5, 1, '#d8c49a').r(322, 53, 12, 2, WOODD);
   }
   /** 左右、底下走不进去的那一圈：左右是树和别家的墙，底下露着一排屋脊。 */
@@ -65,8 +67,7 @@
       for (let i = 0; i < W / 13; i++) bough(b, i * 13 + hash2(i, 61) * 8, foot + 18 + hash2(i, 63) * 6, 9 + hash2(i, 65) * 5, i % 4 ? q.wood : q.tree, i + 90);
       for (let i = 0; i < 13; i++) { const x = 20 + i * 88 + Math.round(hash2(i, 67) * 30), w = 46 + Math.round(hash2(i, 69) * 18); if (x > 270 && x < 400) continue; slope(b, x, foot + 15, w, 14, { snow: look === 'snow' }); b.r(x + 2, foot + 30, w - 4, 20, WALL).r(x + 2, foot + 30, w - 4, 2, WALLD); }
       for (let i = 0; i < W / 17; i++) bough(b, i * 17 + 5 + hash2(i, 71) * 8, foot + 46 + hash2(i, 73) * 4, 11 + hash2(i, 75) * 5, i % 5 ? q.wood : q.tree, i + 190);
-      b.r(272, foot, 0, 0, INK);
-      for (let y = Math.max(foot, b.y); y < Math.min(H, b.y + b.h); y++) b.r(288, y, 112, 1, ['#3f8a86', '#4a9690'][(y >> 1) % 3 ? 0 : 1]);      // 南边那头的河面
+      for (let y = Math.max(foot, b.y); y < Math.min(H, b.y + b.h); y++) b.r(288, y, 112, 1, (y >> 1) % 7 === 3 ? RIVERS[look === 'snow' ? 1 : 0].deep[0] : RIVERS[look === 'snow' ? 1 : 0].deep[1]);      // 南边那头的河面
     }
     A.sides(map, (x, y, i) => {                                   // 两边的林子：高高矮矮，隔几棵红一棵
       const r = 8 + hash2(i, 77) * 7, cx = x * 16 + (x ? 13 : 3) + hash2(i, 79) * 4;
@@ -135,7 +136,7 @@
       return c;
     });
   }
-  M.built = built; M.glass = (fn) => { glass = []; const c = fn(); c.glass = glass.map(([x, y, w, h]) => [x + 1, y + 1, w, h]); return c; };
+  M.built = built; M.glass = (fn) => { glass = []; const c = fn(glass); c.glass = glass.map(([x, y, w, h]) => [x + 1, y + 1, w, h]); return c; };
 
   const HOUSES = [
     () => built('house:0', 64, 62, 30, (b, y, H) => { door(b, 10, H - 21, 12, 20); lattice(b, 36, y + 8, 13, 9); pot(b, 38, H, '#5f9a4a', '#ffb0c0'); each([[56, 3], [59, 5], [54, 6]], (x, d) => b.r(x, y + 2, 1, d, WOODD).ell(x + 0.5, y + 5 + d, 2, 2.6, '#d8b04a').p(x, y + 3 + d, '#f0d880')); }, { gable: true }),      // 檐下挂着葫芦
@@ -353,8 +354,6 @@
     door(b, 56, H - 24, 13, 23, '#5a4a58'); lattice(b, 14, H - 22, 12, 11); lamp(b, 50, H - 18); b.r(34, H - 5, 14, 1, STONE[0]);
   }, { gable: true });
 
-  // 河水：平常的，冬天的。mid 是深浅交界的那一圈；bed 把浅的也画成深的
-  const RIVERS = [{ shallow: ['#a4dcc8', '#7cc2b2', '#5fa89c'], deep: ['#52a29a', '#418d88', '#357c7c'], foam: '#e6f6ec', mid: '#58a59b', mid2: '#357c7c' }, { shallow: ['#b0d8de', '#86bcc8', '#68a2b2'], deep: ['#5a97aa', '#478497', '#3a7286'], foam: '#f2fafc', mid: '#619dae', mid2: '#3a7286' }];
   const bed = (i) => ({ shallow: RIVERS[i].deep, mid: RIVERS[i].deep[1] });
 
   A.add(ID, {
@@ -389,7 +388,13 @@
     card: (look) => ({ from: 250, sky: tint(look).sky[0], under: tint(look).hill[2], ground: look === 'snow' ? '#dadde4' : '#b9b5b3', put: (at) => { at(house(1, look), 34, 84); at(willow(1, look, 0), 88, 85); at(umbrellas(), 134, 84); } }),
     smoke: [[156, 78, 34], [604, 52, 26], [462, 50, 24]],
     song: 'oldbridge',
-    sounds: {},
+    sounds: {
+      oldbridge: (_, { run }) => run([587, 659, 784, 880, 784, 659, 587, 440, 494, 587], 'triangle', 0.24, 1.1, 0.07),      // 到了：一段小调，像隔着水听见的
+      quack: (n, { tone }) => { for (let i = 0; i < (n || 1); i++) tone('sawtooth', 460 - 40 * (i % 3), 250, 0.1, 0.045, i * 0.11); },
+      mpbell: (_, { tone }) => { for (const [f, d, v] of [[98, 6, 0.2], [147, 5, 0.09], [233, 3.4, 0.06], [349, 1.6, 0.03]]) tone('sine', f, f * 0.995, d, v); },      // 寺里那口大钟，嗡嗡地拖很远
+      mpcount: (n, { tone }) => { const f = [523, 587, 659, 784, 880, 1047, 1175, 1319][n - 1] || 523; tone('sine', f, f, 1.5, 0.07); tone('triangle', f * 2, f * 2, 0.5, 0.02); },      // 数一盏，高一个音
+      mpecho: (_, { tone }) => { for (let i = 0; i < 3; i++) tone('triangle', 330, 294, 0.3, 0.06 / (i + 1), i * 0.34); },
+    },
     gallery: () => [
       ...HOUSES.map((_, v) => ['人家', house(v, '')]), ...[0, 1, 2, 3].map((v) => ['对岸人家', bank(v)]), ['灶上', kitchen(0)], ['市集', bazaar()], ['茶馆', teahouse()], ['伞铺', umbrellas()], ['晾着的伞', spread(0)], ['晾着的伞', spread(1)],
       ...['spring', 'summer', 'autumn', 'snow'].flatMap((l) => [0, 1, 2].map((v) => ['垂柳', willow(v, l, 0)])), ['晾衣绳', line(0)], ['小橹', kid(0)], ['茶桌', table(0)], ['小桌', table(1)], ['井', well()],

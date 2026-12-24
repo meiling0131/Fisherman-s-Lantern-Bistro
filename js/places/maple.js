@@ -1,5 +1,5 @@
 // 枫桥：江南的水乡，坐自家渡口的船去。河从镇子当中穿过去，桥上走人，桥底下过船。镇上的人、口味、市集、手艺，地图，还有荷塘、鸭棚、寺，和夜里桥心上数的那几盏渔火。
-// 画在 art/maple.js（镇子）、art/mapleland.js（水、荷塘、寺、鸭子、船），图标、家具在 art/mapleicons.js，桥心数渔火的面板在 ui/maple.js，赶鸭子的规矩在 places/mapleduck.js，支线「一把伞」在 story/maplelore.js。
+// 画在 art/maple.js（镇子）、art/mapleland.js（河、桥、船、夜里的灯）、art/maplepond.js（荷塘、寺、鸭子）、art/maplelore.js（插图、明信片），图标、家具在 art/mapleicons.js，桥心数渔火的面板在 ui/maple.js，赶鸭子的规矩在 places/mapleduck.js，支线「一把伞」在 story/maplelore.js。
 // 每一项是什么意思，见 places/town.js、places/townmap.js、places/outing.js 开头。
 (function (G) {
   'use strict';
@@ -26,16 +26,21 @@
 
   let barge = null, frogs = [], arches = 0;                      // arches：坐着船，这一趟钻过几座桥洞
   const shades = new Map(), soon = [], wait = (t, fn) => soon.push({ t, fn });      // 谁头上是哪把伞；过一会儿再出来的那几句（说话、开着面板的时候跟着世界一起停）
-  const LANE = 21.2, ENDS = [4.4, 39.4], ROW = 1.7;             // 货船走哪一道、两头到哪儿、一秒几格
+  const LANE = 21.4, ENDS = [4.4, 39.4], ROW = 1.7, BERTH = [19, 20];      // 货船走哪一道、两头到哪儿、一秒几格；自家的小船泊在石阶底下，不占航道
   /** 货船从北往南，再从南往北。她一到，它正好要过桥洞；她的船挡在前头，它让一让。 */
   function sail(dt) {
     const b = barge, p = G.player, x = p.x / TILE - 0.5, y = p.y / TILE - 0.5, ride = G.Outing.ride, ahead = (y - b.y) * b.dir;
     const near = ride && ride.boat && ahead > -1.5 && ahead < 5 && Math.abs(x - b.x) < 2.4, bridge = b.y > 11.5 && b.y < 16.5;
-    const lane = bridge ? 21 : near ? (x > LANE ? 19.4 : 22.8) : LANE;
+    const lane = bridge ? 21 : near ? (x > LANE ? 19.6 : 22.4) : LANE;
     if (near && ahead < 2.4 && Math.abs(x - b.x) < 1.2) { if (!b.hey) { b.hey = 8; say('借过借过——', b.x, b.y - 1); } } else { step(b, b.x, b.y + b.dir, ROW * (near ? 0.7 : 1), dt); }
     if (Math.abs(b.x - lane) > 0.02) step(b, b.x + G.clamp(lane - b.x, -0.6 * dt, 0.6 * dt), b.y, 9, 1);
     b.hey = Math.max(0, (b.hey || 0) - dt);
     if (b.dir > 0 ? b.y > ENDS[1] : b.y < ENDS[0]) b.dir = -b.dir;
+  }
+  /** 在码头边上了岸，船自己荡回石阶底下。 */
+  function moor(dt) {
+    const o = !G.Outing.ride && G.map.objects.find((q) => q.act === 'mount');
+    if (o && o.x < 23 && o.y > 14.5 && o.y < 21.6) step(o, ...BERTH, 1.6, dt);
   }
   const THROWN = [{ tofu: 2 }, { wine: 1 }, { coins: 30 }, { sugar: 2 }, { osmanthus: 1 }];
   /** 跟船家招招手：一天头一回，他扔过来一样东西。 */
@@ -219,14 +224,14 @@
       { item: 'waternut', each: 2, n: (s) => (warm(s) ? 4 : 2), at: { pond: [[50, 24], [53, 23], [49, 29], [52, 32], [50, 35], [56, 35], [60, 34], [65, 33], [66, 27], [63, 23], [67, 22], [64, 36]] } },
     ],
     makes: { duck: { how: '赶', act: 'duck', area: 'duck' }, duckegg: { how: '赶', act: 'duck', area: 'duck' } },
-    mount: { kind: 'mpboat', icon: 'boat', cry: 'oar', name: '小船', at: [20, 18], speed: 1.35, boat: true },
+    mount: { kind: 'mpboat', icon: 'boat', cry: 'oar', name: '小船', at: BERTH, speed: 1.35, boat: true },
     sights: [
       { id: 'mparch', name: '桥心', at: [21, 13], r: 34, when: (s) => !G.Outing.ride && s.clock < NIGHT, say: '站在这儿，两头都是水路。' },
       { id: 'mpumbs', name: '一屋子伞', at: [30, 13], say: '一屋子的晴天，等着下雨。' },
       { id: 'mprain', name: '雨里的河街', at: [11, 20], r: 70, when: wet, say: '伞一开，街就窄了。' },
       { id: 'mpflock', name: '鸭子过桥', at: [7, 33], area: 'duck', r: 160, when: () => D.crossing() > 2, say: '一只一只，比人守规矩。' },
       { id: 'mppond', name: '荷塘', at: [58, 23], area: 'pond', say: '底下有藕，它不说。' },
-      { id: 'mpbell', name: '寺钟底下', at: [64, 9], area: 'temple', say: '站在底下，心跳也有回音。' },
+      { id: 'mpbell', name: '寺钟底下', at: [64, 9], high: 0.92, area: 'temple', say: '站在底下，心跳也有回音。' },
       { id: 'mpmoon', name: '桥洞里的月亮', at: [19, 18], r: 60, night: true, say: '桥洞一半，水里一半。' },
       { id: 'mpeight', name: '第八盏', at: [21, 13], r: 34, night: true, when: (s, m) => m.bag.mplamps > 0, say: '数到第八盏，是自己的。' },
     ],
@@ -255,7 +260,7 @@
     },
     tick: (dt, s) => {
       for (const q of soon.slice()) if ((q.t -= dt) <= 0) { soon.splice(soon.indexOf(q), 1); q.fn(); }
-      sail(dt); croak(dt); shelter(s); under(s); D.tick(dt, s);
+      sail(dt); moor(dt); croak(dt); shelter(s); under(s); D.tick(dt, s);
     },
     /** 码头上往桥那边看；夜里站在桥心，往河下游看；寺里抬头看钟。 */
     eye: (s) => {

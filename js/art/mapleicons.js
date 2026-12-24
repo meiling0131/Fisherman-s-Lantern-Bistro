@@ -4,7 +4,7 @@
   'use strict';
 
   const PAL = G.PAL, I = G.Icons, { bowl, plate, steam } = I.kit;
-  const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', BAM = '#d8c06a', BAMD = '#9a8236', INK = '#3a3444', WHITE = '#fffaf0', RED = '#d8453a', JADE = '#5fa87a', GOLD = '#ffcf5a';
+  const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', BAM = '#d8c06a', BAMD = '#9a8236', INK = '#3a3444', WHITE = '#fffaf0', RED = '#d8453a', GOLD = '#ffcf5a';
   const each = (list, fn) => list.forEach((q) => fn(...q));
   const BLUE = { kind: 'calico', on: 'top', ink: '#dfe8f4' };                       // 蓝印花布
 

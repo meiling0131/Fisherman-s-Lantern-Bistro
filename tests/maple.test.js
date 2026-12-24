@@ -103,6 +103,21 @@ test('货船来来回回，从桥洞底下过；她的船挡在前头就让一�
   assert.ok(G.Ducks && s.daily.out['maple:hail:0']);
 });
 
+test('小船泊在石阶底下，不挡航道：货船来回一趟，谁也不压着；在码头边下了船，船自己回到石阶底下', () => {
+  begin();
+  const hull = (o) => { const x = o.x * T, y = o.y * T; return { mpfisher: [x - 3, y - 2, x + 35, y + 17], mpbarge: [x - 5, y - 44, x + 21, y + 16], mpboat: [x - 17, y + 2, x + 33, y + 17] }[o.kind]; };      // 画出来占多大地方 [左, 顶, 右, 底]
+  const barge = things('hail')[0], hits = () => { const a = hull(barge); return G.map.objects.filter((o) => { const b = o !== barge && hull(o); return b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]; }).map((o) => `${o.kind} ${o.x},${o.y}`); };
+  const lap = (sec) => { const bad = new Set(); run(sec, () => hits().forEach((k) => bad.add(k))); return [...bad]; };
+  assert.deepEqual(lap(50), []);
+  const boat = things('mount')[0];
+  assert.ok(reach(...Object.values(G.Map.standTile(G.map, boat, G.player.x, G.player.y)).slice(0, 2)), '走得到船边');
+  press(boat); put(20, 18); G.Sim.act();                       // 撑到码头东边再上岸
+  assert.ok(!O.ride, '上岸了');
+  const back = things('mount')[0];
+  until(() => back.x === boat.x && back.y === boat.y, 8);
+  assert.deepEqual(lap(50), []);
+});
+
 test('钻桥洞喊一声，桥洞慢半拍应一声；一天头一回', () => {
   begin();
   const log = record('town:hello', 'maple:echo');
