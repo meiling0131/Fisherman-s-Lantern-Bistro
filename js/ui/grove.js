@@ -211,6 +211,19 @@
     on: (a, d) => { if (a === 'ok' && K.choose(G.state, +d.i)) { play('paper'); P.close(); } },
   });
 
+  /** 还礼还差的一样，眼下去哪儿弄；没处弄（钱不够、货郎没带来、在地里长着）就先不催。 */
+  function hunt(s, it) {
+    if (it === 'coins') return null;
+    if (it === 'wood') return () => G.Sim.navigate(G.Sim.nearest('tree'));
+    if (it === 'crop') return G.Farm.left(s) ? G.Farm.run : null;
+    return G.Building.shopLeft(s, it) || G.FarmUI.can(s, it) ? () => P.seek(it) : null;
+  }
+  // 没别的事了，大按钮领着备礼；备齐以后领去坐车的那句，见 ui/side.js
+  G.UI.asks.last.push((s) => {
+    const q = !G.Town.at && K.lack(s).find((x) => hunt(s, x.it));
+    return q ? { act: 'gift', label: `还礼 · ${q.name} ${q.have}/${q.need}`, go: () => hunt(s, q.it)() } : null;
+  });
+
   // ---------- 什么事冒什么 ----------
   const on = G.Town.hear, float = (e, text, more) => R.float(e.x, e.y - 26, text, Object.assign({ color: '#fff6c8', dur: 2.4 }, more)), bits = (e, cols, n = 10, up = 6) => R.burst(e.x, e.y - up, n, cols, 44, 70, 0.6);
   const LEAF = ['#9bd467', '#69b453', '#d2f09a'], SNOW = ['#ffffff', '#a8c4e0', '#86a8cc'], HEART = ['#ff8a9a', '#ffd0d6', '#ffffff'], CHEW = ['#c8e07a', '#f4ead2', '#8fb84e'];

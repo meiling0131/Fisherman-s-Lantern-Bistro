@@ -14,7 +14,7 @@
   G.Side.add({
     id: 'grove', rest: 1, free: true, apart: 3, when: (s) => s.buildings.road >= 2 && HOE.every((k) => s.farm.found[k]),
     steps: [{ id: 'grove1', quick: true, when: spare }, { id: 'grove2', place: 'grove', when: (s) => !!towns(s).said.seed },
-      { id: 'grove3', place: 'grove', when: (s) => !!towns(s).said.jars }, { id: 'grove4', place: 'grove', when: (s) => G.GroveGift.LIST.some((q) => towns(s).said[q.id]) }],
+      { id: 'grove3', place: 'grove', when: (s) => !!towns(s).said.jars }, { id: 'grove4', place: 'grove', home: (s) => !!G.GroveGift.of(s) && !G.GroveGift.ready(s), when: (s) => G.GroveGift.LIST.some((q) => towns(s).said[q.id]) }],
     gifts: {
       grove4: (s) => {
         G.Farm.learn(s, 'grovetree', 'gift');

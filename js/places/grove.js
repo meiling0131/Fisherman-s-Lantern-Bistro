@@ -28,8 +28,10 @@
   /** 要备什么。 */
   K.list = (s, q = K.of(s)) => Object.entries(q ? q.ask : {}).map(([it, need]) => {
     const [icon, name] = WHAT[it] || [it, G.ITEMS[it].name], have = it === 'crop' ? q === K.of(s) && s.farm.total - bag(s, 'sown') : WHAT[it] ? s[it] : G.Town.have(s, it);
-    return { icon, name, need, have: G.clamp(+have, 0, need) };
+    return { it, icon, name, need, have: G.clamp(+have, 0, need) };
   });
+  /** 还差的那几样；没轮到、还没挑、都齐了，是空的。 */
+  K.lack = (s) => (K.on(s) ? K.list(s).filter((q) => q.have < q.need) : []);
   K.ready = (s) => !!K.of(s) && s.day > bag(s, 'picked') && K.list(s).every((q) => q.have >= q.need);
   const bring = K.LIST.map((q) => ({ id: q.id, who: 'qinggu', ask: q.ask.crop ? null : q.ask, when: (s) => K.on(s) && K.of(s) === q && K.ready(s), lines: [[QING, '背后藏的什么？'], [HER, '还礼的。'], [QING, '……进来说。外头风大。']] }));
 

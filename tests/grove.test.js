@@ -451,9 +451,13 @@ test('「还礼」后三段：跟青姑说上话就讲；炒过茶才有九个�
   assert.deepEqual(K.list(s).map((q) => [q.have, q.need]), [[0, 12], [120, 120]]);
   assert.match(G.Lore.hint('grove4', s), /木材 0\/12/);
   assert.ok(!K.ready(s));
+  assert.deepEqual(K.lack(s).map((q) => [q.it, q.name, q.have, q.need]), [['wood', '木材', 0, 12]]);
+  assert.deepEqual(D.abroad(s), [], '礼还没备齐，先不催她去');
   s.wood = 12;
+  assert.deepEqual(K.lack(s), []);
   assert.ok(K.list(s).every((q) => q.have >= q.need) && !K.ready(s) && (O.wants(s, 'qinggu') || {}).id !== 'lamp', '灯要回家扎，隔天才带得来');
   again(s);
+  assert.deepEqual(D.abroad(s), [{ place: 'grove', arc: 'grove' }], '备齐了，隔天就该带去了');
   assert.equal(O.wants(s, 'qinggu').id, 'lamp');
   O.tell(s, O.wants(s, 'qinggu')); run(0.2);
   assert.equal(step(), 'grove2,grove3,grove4');

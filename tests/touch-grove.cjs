@@ -180,8 +180,23 @@ module.exports = (kit) => {
     assert.deepEqual((await rows()).map((q) => q.b), ['换这样', '换这样', '']);
     await p.tap('.sheet [data-a=ok][data-i="0"]');
     await p.waitForFunction(() => !G.Panels.isOpen() && !G.Sim.paused);
-    // 隔一天，备齐了带来
-    await p.evaluate(() => { const s = G.state; s.day++; s.daily.out = {}; s.wood = 20; s.coins = 500; G.Side.due = () => (G.Side.at(s, 'grove4') && s.towns.grove.said.lamp ? 'grove4' : ''); });
+    // 回村里：大按钮领去砍树；木头够了就不催了，隔一天领去坐车
+    await p.evaluate(() => { G.state.wood = 3; G.Town.back(); });
+    await kit.skip(p);
+    await p.waitForFunction(() => !G.Scenes.on() && !G.Town.at && !G.Sim.paused);
+    await p.evaluate(() => { const s = G.state; s.clock = 8; s.coins = 500; s.quest.index = 99; s.tale.from = 11; s.daily.event.st = 'off'; s.flags.told = s.day; s.dishes[G.Terms.now(s)] = 1; });
+    await says(p, '还礼 · 木材 3/12');
+    await forward(p, () => G.state.wood > 3, 60);
+    await p.evaluate(() => { G.Sim.cancel(); G.state.wood = 20; });
+    await p.waitForFunction(() => !/还礼/.test(document.querySelector('.service').textContent));
+    await p.evaluate(() => { const s = G.state; s.day++; s.clock = 8; });
+    await says(p, '还礼 · 去竹溪');
+    await p.waitForSelector('.sheet [data-a=go][data-id=grove]:not([disabled])');
+    await p.tap('.sheet [data-a=go][data-id=grove]');
+    await kit.skip(p);
+    await p.waitForFunction(() => G.Town.at === 'grove' && !G.Scenes.on() && !G.Sim.paused);
+    // 备齐了带来
+    await p.evaluate(() => { const s = G.state; s.daily.out = {}; s.wood = 20; s.coins = 500; G.Side.due = () => (G.Side.at(s, 'grove4') && s.towns.grove.said.lamp ? 'grove4' : ''); });
     await says(p, '找采茶的青姑');
     await forward(p, () => G.Talk.on(), 30);
     const heard = await kit.chat(p);

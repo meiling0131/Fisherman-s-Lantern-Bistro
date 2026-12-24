@@ -718,11 +718,11 @@
     return Object.assign(nearestNode(lack[0] === 'wood' ? 'tree' : 'rock'), { away: true });
   }
   /** 最近的一棵树、一块石头；都采光了去货郎那里买。 */
-  function nearestNode(act) {
+  const nearestNode = (S.nearest = (act) => {
     const p = G.player, dist = (o) => G.dist(center(o.x), center(o.y), p.x, p.y);
     const node = G.map.objects.filter((o) => o.act === act && !o.depleted).sort((a, b) => dist(a) - dist(b))[0];
     return node ? thing(node, act === 'tree' ? '砍树' : '采石') : thing(find('shop'), '货郎摊');
-  }
+  });
   /** 眼下的任务是升级小馆、灶台、山路，而且样样都够了：返回升哪座，不然返回空串。空地上的楼有箭头指着，不归这里管。 */
   S.upgrade = () => {
     const s = G.state, q = G.Quests.now(s), id = q && !q.done ? G.Quests.site(s) : '';
