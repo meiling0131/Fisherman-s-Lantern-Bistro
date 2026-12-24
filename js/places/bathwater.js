@@ -51,6 +51,10 @@
   B.inside = (x, y, pad = 0) => x > YARD.x * TILE - pad && x < (YARD.x + YARD.w) * TILE + pad && y > YARD.y * TILE - pad && y < (YARD.y + YARD.h) * TILE + 14 + pad;
   /** 老板娘在院子里。人在屋里、在外头都不算。 */
   B.here = (s) => { const p = G.player; return B.level(s) > 0 && !!p && !G.Town.at && !G.Home.inside && p.floor !== 2 && B.inside(p.x, p.y); };
+  const DOOR = { x: 4.5 * TILE, y: 15.5 * TILE };      // 进了门头，头泉和竹篱池当中
+  B.cross = () => G.Sim.walk(DOOR.x, DOOR.y, null, 6, true);
+  /** 见识的箭头：开着汤、池边留着东西，一路走进院子；人已经在里头了是 null；眼下没事是 undefined，去门头看几点开。 */
+  B.way = (s) => (B.here(s) ? null : B.session(s) < 0 && !s.bath.left ? undefined : { x: DOOR.x, y: DOOR.y, label: B.title(s), away: true, go: B.cross });
   /** 有人照看：她在，或者请了汤倌。 */
   B.tended = (s) => B.hands(s) > 0 || B.here(s);
   /** 钟走多快。me 为假是老板娘不在家那一遍。 */

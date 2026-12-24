@@ -36,7 +36,7 @@
   // 晚到的几份是一份到了才下一份：先到的用着后到的，也得先垫一个空的（后一行：bathguest.js 要用、bathnight.js 才写的）
   const idle = () => {};
   Object.assign(B, { init: idle, fill: idle, update: idle, morning: idle, settle: idle, mind: idle, coming: () => -1, slow: () => 1, fresh: () => 1 });
-  Object.assign(B, { join: idle, wake: idle, nightly: idle, bed: idle, dipping: () => false });
+  Object.assign(B, { join: idle, wake: idle, nightly: idle, bed: idle, dipping: () => false, way: idle });
 
   // ---------- 摆在地上的东西，见 base/map.js ----------
 

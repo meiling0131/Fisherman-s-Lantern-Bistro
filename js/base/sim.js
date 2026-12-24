@@ -709,6 +709,7 @@
     if (['till', 'crop', 'dig', 'giant', 'sorts'].includes(id)) return Object.assign((id === 'giant' && G.Farm.giant(s)) || G.Farm.spot(s), { away: true });
     if (['sail', 'lights', 'bottle', 'route', 'haul'].includes(id)) return plot('dock') ? Object.assign(thing(plot('dock'), '去船坞'), { away: true }) : null;
     if (id === 'voyage' || id === 'seamap') return plot('trawler') ? Object.assign(thing(plot('trawler'), '渔船'), { away: true }) : null;
+    if (['bath', 'bloom', 'yolk', 'beasts'].includes(id)) { const way = G.Bath.way(s); return way !== undefined ? way : plot('bath') ? Object.assign(thing(plot('bath'), s.bath.name || '温泉馆'), { away: true }) : null; }
     if (id === 'shrimp' && !s.side.box) return dish('spicy_shrimp');
     if (['town', 'branch', 'journal', 'places', 'shrimp', 'visit', 'jar'].includes(id)) return find('station') ? Object.assign(thing(find('station'), '驿站'), { away: true }) : null;
     return id === 'garden' && s.garden.ripe ? thing(plot('garden'), '菜园') : null;

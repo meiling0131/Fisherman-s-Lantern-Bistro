@@ -710,3 +710,57 @@ test('头一位客人是温婆婆：别的人等她泡完才来；她在门口�
   run(30, () => { stand(4, 15); return B().guests.length > 1; });
   assert.ok(B().guests.some((g) => g.who !== 'po'), '往后别的客人才来');
 });
+
+// ---------- 见识 ----------
+
+test('见识四件：故事讲到才冒出来，盖好挂了匾就算开张；往后三件跟着池子里的事走', () => {
+  const mine = ['bath', 'bloom', 'yolk', 'beasts'], ids = (s) => G.Quests.errands(s).map((e) => e.def.id).filter((id) => mine.includes(id)), at = (s, id) => G.Quests.errands(s).find((e) => e.def.id === id);
+  const s = begin(0);
+  s.side.free = 0; s.tale.from = 1;
+  assert.deepEqual(ids(s), [], '故事没讲到，不提');
+  s.side.seen.spring1 = s.side.seen.spring2 = s.side.seen.spring3 = 24;
+  assert.deepEqual(ids(s), ['bath']);
+  s.buildings.bath = 1;
+  assert.deepEqual([ids(s), at(s, 'bath').done], [['bath'], false], '砌好了，还差一块匾');
+  B().rename(s, '听雪汤');
+  assert.deepEqual([ids(s), at(s, 'bath').done], [['bath', 'bloom', 'yolk'], true]);
+  s.bath.three = 4; s.bath.eggs = 7; s.bath.seen = { rabbit: 31 };
+  assert.deepEqual([at(s, 'bloom').cur, at(s, 'yolk').cur, at(s, 'beasts').cur], [4, 7, 1], '头一位夜客来过了，才数还有几位');
+  assert.ok(at(s, 'beasts').goal <= Object.keys(B().BEASTS).length);
+});
+
+test('见识：箭头指到温泉馆——没盖的去桥头的牌子，没挂匾的去门头；开着汤的一路走到池边，没开的去门头看几点开', () => {
+  const s = begin(0), pin = (id) => { s.quest.pin = ''; G.Quests.pin(s, id); };
+  s.quest.index = G.QUESTS.findIndex((q) => q.id === 'plaques7'); s.quest.side = {}; for (const e of G.ERRANDS) if (!['bath', 'bloom', 'yolk', 'beasts'].includes(e.id)) s.quest.side[e.id] = 2;
+  s.side.seen.spring3 = 24; G.Map.refresh(G.map, s);
+  s.wood = s.stone = 9999;
+  pin('bath');
+  assert.equal(G.Quests.site(s), 'bath');
+  assert.deepEqual([G.Sim.guide().obj.id, G.Sim.guide().obj.kind], ['bath', 'post']);
+  s.buildings.bath = 2; G.Map.refresh(G.map, s); G.Bath.fill(s);
+  assert.equal(G.Sim.guide().obj.id, 'bath', '砌好了去挂匾');
+  B().rename(s, '听雪汤');
+  s.quest.side.bath = 2;
+  // 上午没开：牌子上写着几点开；别的事先挂着，这几件不催
+  s.clock = 9.5;
+  assert.equal(G.Quests.now(s).def.id, 'plaques7');
+  pin('bloom');
+  assert.equal(G.Sim.guide().obj.id, 'bath');
+  // 开了汤：带过桥，站进院子里
+  s.clock = 14.5; stand(12, 19);
+  for (const id of ['bloom', 'yolk']) {
+    pin(id);
+    const t = G.Sim.guide();
+    assert.ok(t.go && !t.obj && B().inside(t.x, t.y), id);
+  }
+  G.Sim.navigate(G.Sim.guide());
+  run(20, () => B().here(s));
+  assert.ok(B().here(s), '走进院子了');
+  assert.equal(G.Sim.guide(), null, '人都在池边了，不用再指');
+  // 夜客留了东西在池边，去捡
+  s.quest.pin = ''; s.clock = 8.5; s.bath.seen = { rabbit: 30 }; s.bath.left = 'fox'; stand(12, 19);
+  assert.equal(G.Quests.now(s).def.id, 'beasts');
+  assert.ok(G.Sim.guide().go);
+  s.bath.left = '';
+  assert.equal(G.Quests.now(s).def.id, 'plaques7', '没留东西的早上不催');
+});
