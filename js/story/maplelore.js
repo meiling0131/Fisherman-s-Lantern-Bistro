@@ -8,7 +8,7 @@
   const home = (s) => s.tale.home > 0, aboard = (s) => home(s) && !!G.Town.at && !!G.Town.mate;      // 他回来了；这一趟他跟着来了
 
   G.Side.add({
-    id: 'maple', rest: 1, free: true, when: (s) => s.towns.sand.been > 0 || s.day >= 12,
+    id: 'maple', rest: 1, free: true, apart: 3, when: (s) => s.towns.sand.been > 0 || s.day >= 12,
     steps: [
       { id: 'maple1', when: (s) => !s.open && s.clock < 17 },
       { id: 'maple2', place: 'maple', who: 'umb' },

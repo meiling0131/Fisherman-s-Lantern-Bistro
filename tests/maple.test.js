@@ -356,6 +356,14 @@ test('伞还回来，路才通：去过月牙镇，或者到了第十二天，�
   assert.equal(MAPLE.open(s), false);
   s.towns.sand.been = 1;
   assert.equal(G.Side.due(s), 'maple1');
+  for (const road of ['desert', 'peak']) {                        // 上一处新地方刚开张：先逛三天
+    s.side.seen[road] = s.day * 24 + 9;
+    assert.notEqual(G.Side.due(s), 'maple1', `${road} 当天`);
+    s.day += 2;
+    assert.notEqual(G.Side.due(s), 'maple1', `${road} 过了两天`);
+    s.day += 1;
+    assert.equal(G.Side.due(s), 'maple1', `${road} 过了三天`);
+  }
   s.open = true;
   assert.equal(G.Side.due(s), '');
   s.open = false; s.clock = 18;
