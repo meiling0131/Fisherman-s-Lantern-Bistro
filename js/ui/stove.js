@@ -125,7 +125,7 @@
 
   function book(s) {
     const all = G.RECIPE_ORDER.filter((id) => !G.Town.unheard(s, G.RECIPES[id])), known = all.filter((id) => G.Cooking.learnt(s, id));
-    let h = `<div class="note">学会了 ${known.length}/${all.length} 道。打问号的菜要自己试出来，或者听熟客讲；过节的菜在节庆台上学，邻镇的菜去镇上学，海上的菜给那几盏灯送饭，他们会教；自己种的菜，收到了就想得出做法。</div>${kinds(all)}`;
+    let h = `<div class="note">学会了 ${known.length}/${all.length} 道。打问号的菜要自己试出来，或者听熟客讲；过节的菜在节庆台上学，外镇的菜去镇上学，海上的菜给那几盏灯送饭，他们会教；自己种的菜，收到了就想得出做法。</div>${kinds(all)}`;
     for (const id of only(all)) {
       const r = G.RECIPES[id], got = known.includes(id), can = G.Cooking.unlocked(s, id), low = got && stoveLevelFor(r.tier) > s.buildings.stove;
       h += `<div class="row food${can ? '' : ' locked'}">${ico(got ? id : 'ask', 'l')}<div>

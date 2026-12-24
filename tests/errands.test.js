@@ -111,9 +111,20 @@ test('见识：每一件的箭头都指得对地方', () => {
     if (Q().now(s).done) continue;
     const t = G.Sim.guide();
     if (to[e.id]) assert.equal(t.obj.act === 'bazaar' && t.obj.id, to[e.id], e.id);
-    else if (e.id === 'town' || e.id === 'branch') assert.equal(t.obj.act, 'station', e.id);
+    else if (['town', 'branch', 'journal', 'places'].includes(e.id)) assert.equal(t.obj.act, 'station', e.id);
     else if (e.id === 'taste') assert.equal(t.obj.act, 'stove', e.id);
   }
+});
+
+test('见识：游记数记得最多的那一处；外镇数去过几处，没有新去处的时候不催', () => {
+  const s = mid(), { IDS } = G.Town, row = (id) => Q().errands(s).find((e) => e.def.id === id), def = (id) => G.ERRANDS.find((e) => e.id === id);
+  assert.deepEqual([def('places').goal, ...IDS.map((id) => G.TOWNS[id].out.sights.length)], [IDS.length, ...IDS.map(() => def('journal').goal)]);
+  assert.deepEqual([row('journal'), row('places')], [undefined, undefined], '还没出过门');
+  s.buildings.road = 3;
+  Object.assign(s.towns.sand, { been: 2, seen: { a: 3, b: 4 } }); Object.assign(s.towns.snow, { been: 1, seen: { a: 5, b: 5, c: 6 } });
+  assert.deepEqual([row('journal').cur, row('places').cur, def('places').now(s)], [3, 2, false]);
+  s.towns.snow.been = 0;
+  assert.equal(def('places').now(s), true);
 });
 
 test('见识：眼下做不了的不挂到屏幕上（没有戏、不过节）', () => {

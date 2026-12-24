@@ -30,7 +30,7 @@
   P.define('lamps', {
     title: '桥心数渔火',
     sub,
-    cls: 'maple-sheet',
+    cls: 'scene-sheet lamps-sheet',
     render: () => {
       begin(G.state);
       return `<canvas class="mural" width="${V.w}" height="${V.h}" role="img" aria-label="从桥心望出去的河，泊着七条点灯的船"></canvas><div class="note" aria-live="polite">${G.UI.phrases(line(G.state))}</div>`

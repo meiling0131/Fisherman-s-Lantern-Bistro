@@ -115,7 +115,7 @@
     else { for (let i = 6; i > 0; i--) { const [x, y] = path(r.stage, t - i * (r.stage ? 0.12 : 0.035)); g.fillStyle = `rgba(255,246,200,${(0.5 - i * 0.07).toFixed(2)})`; g.fillRect(Math.round(x), Math.round(y), 2, 2); } show(...path(r.stage, t), 0.62); }
   }
   P.define('teafry', {
-    title: '炒茶', cls: 'grove-sheet',
+    title: '炒茶', cls: 'scene-sheet',
     sub: () => doing(pot || (pot = begin())),
     render: () => sheet(W, H, '一口大铁锅，炒着茶叶', pot.line, pot.got ? (F.ready(G.state) ? button('again', '再炒一锅') : '') + button('done', '收好', true) : pot.r.auto ? '' : button('auto', '慢慢炒')),
     on: (a) => {
@@ -169,7 +169,7 @@
     q.no = { i, at: now() }; play('buzz', 0.8); say(q, LINES[how]);
   }
   P.define('grovehive', {
-    title: '开箱', cls: 'grove-sheet',
+    title: '开箱', cls: 'scene-sheet',
     sub: () => (B.left(G.state) ? `封了盖的才熟。今天能割 ${B.left(G.state)} 格` : '剩下的，是它们自己的'),
     render: () => { box = box || { line: LINES.start, got: 0, knife: null, no: null }; return sheet(HW, HH, '一张巢脾，八个大格子', box.line, B.left(G.state) ? button('auto', '挑封了盖的割') : button('done', '走吧，轻点', true)); },
     on: (a) => {
@@ -199,7 +199,7 @@
   // ---------- 还什么礼 ----------
   const WHY = [['她说过山路黑。可我就是卖灯的，送灯，像卖剩下的。', '自己扎一盏'], ['她口重。可我那坛，老周吃一口，喝了三碗水。', '自家的豆子，自己酿'], ['她什么都种得活。可她山上，什么都有。', '地里再收几格，挑好的留种']];
   P.define('grovegift', {
-    title: '还什么礼', cls: 'grove-sheet',
+    title: '还什么礼', cls: 'scene-sheet',
     sub: () => (K.of(G.state) ? '没送出去以前，随时能改主意' : '农事本上想了三样，都划掉了'),
     render: () => {
       const s = G.state, mine = K.of(s);
