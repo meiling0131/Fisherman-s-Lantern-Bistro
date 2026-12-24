@@ -439,11 +439,11 @@
 
   /** 睡得足：走路快几成、管到几点。 */
   D.rest = (s) => {
-    const base = G.Home.REST, n = D.tier(s);
-    return n < 1 ? base : { boost: n >= 3 ? 1.3 : base.boost, until: 14 };
+    const base = G.Home.REST, n = D.tier(s), more = s.daily.bath.warm ? G.Bath.MORE : 0;      // 昨晚泡透了：不更快，多管两个钟头
+    return { boost: n >= 3 ? 1.3 : base.boost, until: (n < 1 ? base.until : 14) + more };
   };
   /** 睡得足的那句话，给早上的飘字和睡觉面板用。 */
-  D.restText = (s) => { const r = D.rest(s); return `${r.until > 12 ? '下午两点' : '中午'}前走路快${r.boost > 1.25 ? '三' : '两'}成`; };
+  D.restText = (s) => { const r = D.rest(s); return `${{ 12: '中午', 14: '下午两点', 16: '下午四点' }[r.until]}前走路快${r.boost > 1.25 ? '三' : '两'}成`; };
   D.TIP = 0.05;                        // 满 100：小费多半成，至少多 1 金币
   D.tip = (s, tip) => (tip > 0 && at(s, 5) ? tip + Math.max(1, Math.round(tip * D.TIP)) : tip);
 

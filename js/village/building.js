@@ -151,7 +151,7 @@
     const key = kind === 'tree' ? 'trees' : 'rocks';
     const at = map[key] && map[key][idx];
     const n = s.nodes[key][idx] || 0;
-    if (!at || n >= B.HITS) return null;
+    if (!at || n >= B.HITS || G.Map.under(s, at)) return null;
     s.nodes[key][idx] = n + 1;
     const x = at.x * TILE + 8, y = at.y * TILE + 8;
     G.bus.emit('node:hit', { kind, idx, n: n + 1, x, y });

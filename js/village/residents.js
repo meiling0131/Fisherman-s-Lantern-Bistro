@@ -66,8 +66,8 @@
 
   R.count = (s, job) => s.residents.reduce((n, r) => n + (r.job === job ? 1 : 0), 0);
 
-  /** 这个岗位最多几个人：工匠看工棚几级。 */
-  R.max = (s, job) => (job === 'builder' ? G.BUILDINGS.yard.crew[s.buildings.yard] : G.JOBS[job].max);
+  /** 这个岗位最多几个人：工匠看工棚几级，汤倌看温泉馆几级（那座楼写了 crew 的都这么算）。 */
+  R.max = (s, job) => { const at = G.JOBS[job].needs, crew = at && G.BUILDINGS[at] && G.BUILDINGS[at].crew; return crew ? crew[s.buildings[at]] : G.JOBS[job].max; };
 
   /** 村里有没有这份工：要的楼有了，要的地开了。 */
   R.known = (s, job) => { const at = G.JOBS[job].needs; return !at || (at === 'farm' ? G.Farm.open(s) : s.buildings[at] > 0); };
@@ -108,12 +108,12 @@
     return true;
   };
 
-  /** 雇员手脚快几倍：走路、抓鱼、砍树、守灶都算。 */
-  R.pace = (s) => (G.Cards.has(s, 'crew') ? CREW : 1) * (G.has(s, 'boss') ? BOSS : 1);
+  /** 雇员手脚快几倍：走路、抓鱼、砍树、守灶都算。昨晚泡过汤的那位再快一点。 */
+  R.pace = (s, r) => (G.Cards.has(s, 'crew') ? CREW : 1) * (G.has(s, 'boss') ? BOSS : 1) * G.Bath.fresh(s, r);
   /** 渔夫一小时抓几条：渔具台越高越快，手艺越好越快。 */
-  R.fishRate = (s, r) => (G.FISHER_RATE + BY_BENCH * s.buildings.workshop) * (1 + BY_SKILL * rank(r)) * R.pace(s);
+  R.fishRate = (s, r) => (G.FISHER_RATE + BY_BENCH * s.buildings.workshop) * (1 + BY_SKILL * rank(r)) * R.pace(s, r);
   /** 杂工干活是平常的几倍：小馆越大，雇来的人越有力气。 */
-  R.laborRate = (s, r) => (1 + BY_INN * (s.buildings.restaurant - 1)) * (1 + BY_SKILL * rank(r)) * R.pace(s);
+  R.laborRate = (s, r) => (1 + BY_INN * (s.buildings.restaurant - 1)) * (1 + BY_SKILL * rank(r)) * R.pace(s, r);
 
   // ---------- 每个人今天的账 ----------
 
@@ -228,6 +228,7 @@
   R.status = (s, r) => {
     const n = G.npcs.find((q) => q.res === r);
     if (n && n.customer) return '在小馆吃饭';
+    if (n && n.soak) return '在温泉馆泡着';
     if (n && n.inside) return '在家休息';
     const clock = s.clock;
     if (r.job === 'chef' || r.job === 'waiter') {
@@ -242,6 +243,7 @@
       if (clock < def.from) return `${Math.floor(def.from)} 点${def.from % 1 ? '半' : ''}上工`;
       if (clock >= def.to) return '收工了';
       if (r.job === 'builder') return `在给${G.buildingName((n && n.works) || s.sites[0].id)}敲敲打打`;
+      if (r.job === 'bather') return G.Bath.coming(s) < 0 ? '这会儿没客人，晚点再开汤' : n && n.tub ? `在照看${n.tub.def.name}` : '在池边候着';
       if (r.job === 'page') return G.Inn.todo(s).length ? '在楼上忙着' : '在二楼楼梯口候着';
       if (r.job === 'farmer') return n && n.cell >= 0 ? '在地里忙着' : '在田头看着，这会儿没活';
       return (r.job !== 'fisher' ? '在砍柴采石' : plenty(s, r) ? '鱼够多了，在水边歇着' : '在水边抓鱼') + (n0 ? `，手上有 ${n0} 件` : '');
@@ -423,7 +425,7 @@
     go(n, map.restaurant.chefStand);
     if (!there(n, dt)) return;
     n.actor.dir = 'up';
-    G.Cooking.update(s, dt * (COOK_SKILL * rank(n.res) + R.pace(s) - 1));        // 有好师傅守着，灶上熟得快
+    G.Cooking.update(s, dt * (COOK_SKILL * rank(n.res) + R.pace(s, n.res) - 1));        // 有好师傅守着，灶上熟得快
     if (!s.open && !G.Hours.due(s) && !G.Orders.next(s, (q) => G.Craft.taught(s, q))) return;      // 开门前一个钟头先备几份；打了烊，只把客人点了的（他会做的）做完
     n.think -= dt;
     if (n.think > 0) return;
@@ -553,7 +555,7 @@
     }
     go(n, F.at(n.cell));
     if (!there(n, dt) || n.swing > 0) return;
-    n.swing = TEND / ((1 + BY_SKILL * rank(r)) * R.pace(s));
+    n.swing = TEND / ((1 + BY_SKILL * rank(r)) * R.pace(s, r));
     n.actor.act = { type: 'grab', t: 0, dur: 0.3 };
     F.work(s, n.cell, r);
   }
@@ -591,7 +593,7 @@
     const r = n.res, a = n.actor;
     if (r.job && (r.job !== 'builder' || s.sites.length)) r.shift = r.job;
     a.speed = G.Actor.SPEED[r.job ? 'worker' : 'resident'];
-    if (r.job) a.speed *= R.pace(s);
+    if (r.job) a.speed *= R.pace(s, r);
     if (r.job === 'waiter' || r.job === 'page') a.speed *= 1 + WALK_SKILL * rank(r);
     a.boost = G.Glow.active() ? GLOW_WALK : 1;
 
@@ -615,6 +617,7 @@
     const page = r.job === 'page' && clock >= G.JOBS.page.from && clock < G.JOBS.page.to && G.Inn.map;
     if (page) { G.Inn.page(n, dt, s); return; }
     if (!G.Inn.off(n)) return;                                            // 收工了，先从楼上下来
+    if (G.Bath.mind(n, dt, s)) return;                                    // 汤倌上着工；帮手收了工，过桥去泡一池
 
     if (kitchen && (busy || clock < HOME_HOUR)) {
       if (r.job === 'chef') chef(n, dt, s); else waiter(n, dt, s);

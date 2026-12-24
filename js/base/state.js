@@ -38,6 +38,7 @@
     sold: {},                // 今天每道菜卖了几份：卖多了会吃腻，见 shop/restaurant.js
     decor: { bought: {}, call: '', gave: '', lot: false },      // 今天买的家具 -> 几件（当天能退）；今早谁来串门、东西放下没有、多给的那支签给了没有，见 places/decor.js
     out: {},                 // 今天在外头滑过、挖过、摘过、换过的，见 places/outing.js
+    bath: { got: [0, 1].map(() => ({ n: 0, ok: 0, coins: 0, best: 0, say: null })), warm: 0 },      // 温泉馆：下午、夜里两场的条子；warm 昨晚泡透了，见 places/bath.js
     bazaar: { want: [], sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：want 今天急收哪两样；coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 places/bazaar.js
   });
 
@@ -84,7 +85,7 @@
     buildings: {
       restaurant: 1, stove: 1, workshop: 0, house1: 0, house2: 0, house3: 0, house4: 0, house5: 0, house6: 0, garden: 0, storage: 0, pier: 0,
       traps: 0, wheel: 0, net: 0, line: 0, road: 0, lumber: 0, quarry: 0, inn: 0, bazaar: 0, dock: 0,
-      yard: 0, storage2: 0, storage3: 0, cottage: 1,
+      yard: 0, storage2: 0, storage3: 0, cottage: 1, bath: 0,
     },
     sites: [],            // 正在盖的几处：{ id, toLevel, hoursLeft, hoursTotal }，见 village/building.js
     residents: [],        // { id, name, look, house, job }
@@ -112,6 +113,7 @@
     full: each(() => 60),              // 分店头几颗星算整价，见 shop/flavor.js
     bazaar: { sold: 0, tokens: 0, tray: [], decor: {}, fish: {}, clothes: {}, wear: '', best: {}, shows: {} },      // 大集：自家摊位一共卖了多少、彩头、摊上摆什么、换来的摆设、养的金鱼、衣裳、游艺最好成绩、看过的戏，见 places/bazaar.js
     sea: { got: {}, fed: {}, route: {}, notes: {}, trips: 0, best: { coins: 0, fish: 0 } },      // 出海：灯 -> 这一单每样收了几份、灯 -> 送到过几回、开了哪几条航线、漂流瓶里的条子 -> 哪天捞到、出过几趟、最好的一趟，见 places/sea.js
+    bath: { name: '', day: 0, fame: 0, guests: 0, three: 0, eggs: 0, seen: {}, quiet: 0, left: '', crew: {}, dip: 0, met: {}, slip: [] },      // 温泉馆：门头上的名字、名声……每一项是什么见 places/bath.js 开头
     stats: {
       abroad: 0,                       // 吃得惯的外地客人有几位
       served: 0, lost: 0, cookedTotal: 0, cooked: {}, caught: {}, harvests: 0, totalEarned: 0, bestDay: 0,
@@ -264,6 +266,7 @@
     G.Terms.clean(data);
     G.Farm.clean(data);
     G.Decor.clean(data);
+    G.Bath.clean(data);
     return data;
   };
   /** 2.0 以前一次只盖一处，记在 construction 里：搬成 sites 里的一条，工期照旧。坏的就不要了。 */

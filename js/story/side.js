@@ -63,8 +63,12 @@
   const enrol = (arc) => G.join(AT, Object.fromEntries(arc.steps.map((q, i) => [q.id, { arc, i, q }])));
   D.ARCS.forEach(enrol);
   const WIDER = ['desert', 'peak'];      // 讲到这几步，就多出一处外镇：路修通了；写了 apart 的线，头一步也是
-  /** 外镇自己的线（story/<代号>lore.js）接在后头，写法同上，另外 gifts { 步子: (s, 光景) => 给了什么 } 讲完那一步就给，见 GIFTS。 */
-  D.add = (arc) => { enrol(arc); D.ARCS.push(arc); if (arc.apart) WIDER.push(arc.steps[0].id); G.join(GIFTS, arc.gifts); };
+  /**
+   * 外镇自己的线（story/<代号>lore.js）接在后头，写法同上，另外 gifts { 步子: (s, 光景) => 给了什么 } 讲完那一步就给，见 GIFTS；
+   * gates { 楼和级数: 要先讲过哪一步 }；spots { 地名: (x, y 格) => 在不在那儿 }，村里自己圈的一块地方，步子的 place 就写得上它。
+   */
+  D.add = (arc) => { enrol(arc); D.ARCS.push(arc); if (arc.apart) WIDER.push(arc.steps[0].id); G.join(GIFTS, arc.gifts); G.join(GATES, arc.gates); G.join(SPOTS, arc.spots); };
+  const SPOTS = {};
   const GATES = { bazaar1: 'tags2', road1: 'camel1', road2: 'camel3', inn1: 'bench2', road3: 'jar2', dock1: 'sea1' };      // 盖到这一级，要先讲过哪一段
 
   let retry = 0;                   // 有话说的客人几点以后再来
@@ -111,13 +115,15 @@
       && now(s) - prev >= (q.gap || 0) && s.day - dayOf(prev) >= (q.days || 0)
       && (q.guest || q.place || q.morning || q.quick || now(s) - last(s) >= GAP);
   }
-  /** 老板娘在哪：外镇的代号 | sea | in 屋里、楼上 | bay | home 小馆附近、自家地里 | dock 船坞边上 | out 村里别处。 */
+  /** 老板娘在哪：外镇的代号 | sea | in 屋里、楼上 | bay | 支线自己圈的一块（SPOTS）| home 小馆附近、自家地里 | dock 船坞边上 | out 村里别处。 */
   function where() {
     const p = G.player, map = G.map;
     if (G.Town.at) return G.Town.at;
     if (G.Home.inside || p.floor === 2) return 'in';
     const x = p.x / TILE, y = p.y / TILE, r = map.restaurant;
     if (x >= BAY.x && y >= BAY.y) return 'bay';
+    const own = Object.keys(SPOTS).find((k) => SPOTS[k](x, y));
+    if (own) return own;
     return Math.hypot(x - r.ox - r.w / 2, y - r.oy - r.h) <= NEAR || (G.Farm.open(G.state) && G.Farm.gap(p.x, p.y) < EDGE * TILE) ? 'home' : Math.hypot(x - DOCK.x, y - DOCK.y) <= DOCK.r ? 'dock' : 'out';
   }
   const off = (s) => !s.tale.from || !!G.Tale.night || G.Tale.due(s);       // 他回来那天，支线让一让
