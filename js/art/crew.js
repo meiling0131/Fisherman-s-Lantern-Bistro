@@ -158,13 +158,13 @@
     return c;
   });
   /** 沙滩上还码着几篓。 */
-  A.piles = (s) => (s.daily.crew.on === 2 ? Math.min(6, Math.ceil(G.sum(s.daily.crew.goods) / Math.max(3, Math.ceil(s.daily.crew.all / 6)))) : 0);
+  A.piles = (s) => { const d = s.daily.crew; return d.on === 2 ? Math.min(6, Math.ceil((G.sum(d.goods) - d.ship) / G.Crew.basket(d))) : 0; };
   A.yard = yard; A.jetty = jetty;
   O.more.jetty = (o, env) => jetty(o.level, env.look === 'snow');
   /** 停着的船，船头朝外海那边；场子。船上有人就画着人，见 A.aboard。 */
   O.more.trawler = (o, env) => {
     if (o.kind === 'plot') return yard(o.level, A.piles(env.state), Math.floor(env.time * 1.4) % 2);
-    const at = G.Crew.where(env.state), q = A.ship({ lv: o.level, ang: Math.PI, crew: A.aboard() });
+    const at = G.Crew.where(env.state), d = env.state.daily.crew, q = A.ship({ lv: o.level, ang: Math.PI, crew: A.aboard(), load: d.on === 2 ? Math.min(3, Math.ceil(d.ship / G.Crew.basket(d))) : 0 });
     q.c.left = q.ax - Math.round((at.x - o.x) * TILE);
     q.c.down = q.c.height - q.ay - Math.round((o.y + o.h - at.y) * TILE) - 1 + Math.round(Math.sin(env.time * 1.4));
     return q.c;
@@ -175,6 +175,7 @@
   A.ahead = (lv, crew, load, back) => {
     const list = [], turns = back ? [12, 11, 10, 9, 8] : [8, 7, 6, 5, 4, 3];
     for (const i of turns) for (const k of [0, 1]) for (const hoist of back ? [1] : i > 6 ? [0, 0.25, 0.5, 0.75, 1] : [1]) list.push(() => A.ship({ lv, ang: i * Math.PI / 8, hoist, k, crew, load }));
+    if (back) for (const n of [3, 2, 1, 0]) list.push(() => A.ship({ lv, ang: Math.PI, crew: [], load: n }));      // 靠了岸，一篓一篓少下去
     return list;
   };
   /** 面板里的小图：帆扯满了，斜着开。 */

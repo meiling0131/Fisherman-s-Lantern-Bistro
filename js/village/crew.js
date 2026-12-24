@@ -3,7 +3,7 @@
 // state.crew = { job 天天干哪样, sea 去哪片海, want { 点名要的鱼: 1 }, off { 不卖的: 1 }, keep 卖货时每样留几条, name 新渔场叫什么, trips 出过几趟, n { 哪样差事: 几趟 },
 //   found 探到第几样了, seen { 日记哪一页: 第几趟写的 }, tale { 连着的故事: 讲到第几段 }, log [最近十二趟，见 C.land；read 是念过了], ask null | { id 问的是哪一页, pick 挑了第几样，-1 还没挑 } }
 // state.daily.crew = { on 0 停着 | 1 在外头 | 2 靠了岸，东西还没搬完 | 3 办完了, who [船上的人], job, sea, at 几点解的缆, load { 装去卖的 }, due 说好的价钱,
-//   goods { 还堆在沙滩上的 }, all 带回来几件, coins, find 探到什么 }
+//   goods { 还没往仓库送的 }, ship 里头几条还在船上、没提到沙滩, all 带回来几件, coins, find 探到什么 }
 // 船工的本事记在居民身上，换了岗也还在：r.sea = { k 哪一样, n 出过几趟 }。
 (function (G) {
   'use strict';
@@ -251,7 +251,7 @@
     return true;
   };
 
-  /** 靠岸，结这一趟的账：钱当场给，东西先码在沙滩上，船工自己搬。 */
+  /** 靠岸，结这一趟的账：钱当场给，东西船工自己一篓篓搬。 */
   C.land = (s) => {
     const d = s.daily.crew, who = crewOf(s);
     if (d.on !== 1) return null;
@@ -265,7 +265,8 @@
       got.coins = Math.round(value * SCOUT * (1 + knack(s, who, 'bold')));
       if (f && !f.why) { d.find = f.id; s.crew.found++; extra = take(s, f); got.coins += extra.coins || 0; }
     }
-    Object.assign(d, { on: 2, goods: got.goods, all: G.sum(got.goods), coins: got.coins });
+    const all = G.sum(got.goods);
+    Object.assign(d, { on: 2, goods: got.goods, ship: all, all, coins: got.coins });
     s.crew.trips++;
     s.crew.n[d.job] = (s.crew.n[d.job] || 0) + 1;
     for (const r of who) {
@@ -277,7 +278,7 @@
     const e = { d: s.day, job: d.job, sea: d.sea, who: who.map((r) => r.name), gift: who.map((r) => C.gift(s, r)), got: Object.assign({}, d.goods), sold: G.sum(d.load), coins: d.coins, find: d.find, seed: extra.seed || '', rough: C.rough(s) ? 1 : 0, id: '' };
     if (C.write) C.write(s, e, who);             // 日记写哪一页，见 art/crewbook.js：盖了船才下来，没下到就只记带回来什么
     if (e.luck) e.coins = d.coins += e.luck;
-    G.addCoins(s, d.coins, true);
+    G.addCoins(s, d.coins, false);                // 小馆的营业收入里不算，日结另有一格
     s.crew.log = s.crew.log.concat(e).slice(-LOG);
     if (!d.all) d.on = 3;
     say('crew:back', { who, entry: e, all: d.all });
@@ -297,7 +298,7 @@
     if (d.on !== 2) return;
     if (all) {
       stow(s, d.goods);
-      d.goods = {};
+      d.goods = {}; d.ship = 0;
       for (const r of crewOf(s)) { G.Residents.unload(s, r, true); const n = npcOf(r); if (n) n.actor.carry = null; }
     }
     if (!G.sum(d.goods) && !bagged(s)) { d.on = 3; say('crew:done', {}); }
@@ -325,8 +326,8 @@
 
   /** 送去哪座仓库：离沙滩最近的那座，都没盖就放在小馆门口。 */
   C.store = (s) => { const id = ['storage3', 'storage2', 'storage'].find((q) => s.buildings[q] > 0); return id ? G.map.plots[id].stands[0] : G.map.spots.drop; };
-  /** 一个人一趟提几条：三位一共跑五六趟。 */
-  const basket = (d) => Math.max(3, Math.ceil(d.all / 6));
+  /** 一篓装几条：一船分成八九篓。 */
+  const basket = C.basket = (d) => Math.max(3, Math.ceil(d.all / 9));
   function lift(d, r) {
     const load = {};
     for (let n = basket(d); n > 0; n--) {
@@ -338,7 +339,7 @@
     r.load = load;
     return Object.keys(load).sort((a, b) => load[b] - load[a])[0];
   }
-  /** 船工的一步：早上去栈桥头上船；靠了岸，一篓一篓提去仓库。归它管返回 true，见 residents.js。 */
+  /** 船工的一步：早上去栈桥头上船；靠了岸，先一篓一篓提到沙滩上，船空了再送去仓库。归它管返回 true，见 residents.js。 */
   C.step = (n, dt, s) => {
     const r = n.res, a = n.actor, d = s.daily.crew, R = G.Residents;
     if (d.on === 0) {
@@ -354,11 +355,23 @@
     const i = d.who.indexOf(r.id) % 3;
     if (!G.sum(r.load)) {
       if (!G.sum(d.goods)) return false;                 // 没有要搬的了
-      R.go(n, PILE[i]);
+      n.shore = d.ship > 0;
+      R.go(n, n.shore ? GANG[0] : PILE[i]);
       if (!R.there(n, dt)) return true;
       a.carry = lift(d, r);
+      if (n.shore) d.ship = Math.max(0, d.ship - G.sum(r.load));
       a.act = { type: 'grab', t: 0, dur: 0.3 };
       say('crew:lift', { resident: r, left: G.sum(d.goods) });
+    }
+    if (n.shore) {                                       // 船上提下来的，先搁在沙滩上
+      R.go(n, PILE[i]);
+      if (!R.there(n, dt)) return true;
+      for (const id of Object.keys(r.load)) d.goods[id] = (d.goods[id] || 0) + r.load[id];
+      r.load = {};
+      n.shore = false;
+      a.carry = null;
+      a.act = { type: 'grab', t: 0, dur: 0.3 };
+      return true;
     }
     R.go(n, C.store(s));
     if (!R.there(n, dt)) return true;
@@ -401,6 +414,6 @@
     d.who = d.who.filter((id) => s.residents.some((r) => r.id === id));
     if (![0, 1, 2, 3].includes(d.on) || (d.on === 1 && (!d.who.length || !C.JOBS[d.job]))) d.on = 3;
     if (!C.SEAS[d.sea]) d.sea = d.on ? 'near' : '';
-    d.goods = load(d.goods); d.load = load(d.load);
+    d.goods = load(d.goods); d.load = load(d.load); d.ship = whole(d.ship, G.sum(d.goods));
   };
 })(globalThis.G = globalThis.G || {});
