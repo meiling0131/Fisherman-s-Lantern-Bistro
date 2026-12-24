@@ -42,13 +42,13 @@
   const WARM = [0.1, 0.035, 0.012], NEAR = 2;
   const CURE = [1, 0.75, 0.55];                  // 草药第几回才对，治好几成
   B.EGG = { soft: 13, hard: 18, cost: 6, room: [0, 1, 2, 2, 3, 3], plain: 0.3 };      // 温泉蛋：放下去几秒到溏心、几秒煮老；一个几文；一篮放几个；没赶上火候的算几成
-  const PAY = { base: 0.5, warm: 0.2, cure: 0.25, egg: 0.2, wait: 0.05 }, LATE = 25;      // 付钱：级价的几成；在门口等得太久（秒）的少给一点
+  const PAY = { base: 0.45, warm: 0.2, cure: 0.25, egg: 0.25, wait: 0.05 }, LATE = 25;      // 付钱：级价的几成；在门口等得太久（秒）的少给一点
   // 一场来几位：看几级，再看名声；下雪天多三成
   const CROWD = [[0, 6, 8, 10, 11, 13], [0, 3, 4, 6, 7, 8]], MORE = [[0, 1, 1, 2, 3], [0, 0, 1, 1, 2]], SNOW = 1.3;
   B.FAME = [
     { at: 0, name: '无名小池' }, { at: 40, name: '有人打听' }, { at: 150, name: '十里飘香' }, { at: 400, name: '隔山都知道' }, { at: 900, name: '天下第一汤' },
   ];
-  const SLOW = [1, 1, 0.9, 0.75, 0.6, 0.5];      // 她在池边招呼的时候，钟走多快
+  const SLOW = [1, 1, 0.95, 0.85, 0.75, 0.65];      // 她在池边招呼的时候，钟走多快：池子多，忙得过来
   const SLIPS = 8;                               // 往日的条子留几张
 
   // ---------- 几级、几点 ----------
@@ -112,16 +112,17 @@
     B.tubs = B.pools(s).map((def, i) => (old[i] && old[i].def === def ? old[i] : { i, def, t: REST, v: 0, herb: '', tint: 0, aim: 0, hold: 0 }));
     B.sel = Math.min(B.sel, Math.max(0, B.tubs.length - 1));
   };
-  /** 这一口里泡着的几位。 */
+  /** 这一口里泡着的几位；烫得跳出来、在边上等着的也算的是 B.around。 */
   B.inTub = (q) => B.guests.filter((g) => g.tub === q && g.st === 'soak');
+  B.around = (q) => B.guests.filter((g) => g.tub === q && (g.st === 'soak' || g.st === 'hot'));
   /** 这一口里几位都合适的那一段 [低, 高]；没人是 null。 */
-  B.band = (q) => {
-    const list = B.guests.filter((g) => g.tub === q && (g.st === 'soak' || g.st === 'hot') && g.hi);
-    return list.length ? [Math.max(...list.map((g) => g.lo)), Math.min(...list.map((g) => g.hi))] : null;
-  };
+  B.band = (q) => { const list = B.around(q); return list.length ? [Math.max(...list.map((g) => g.lo)), Math.min(...list.map((g) => g.hi))] : null; };
+  /** 里头是哪几位；换了人，汤倌要重新兑一回水。 */
+  B.who = (q) => B.around(q).map((g) => g.id).join();
   function flow(q, dt, s) {
-    const used = B.guests.some((g) => g.tub === q && g.st === 'soak'), was = q.t;
+    const used = B.inTub(q).length > 0, was = q.t;
     if (q.hold > 0) q.hold -= dt;
+    if (q.aim && q !== B.bathing && q.key !== B.who(q)) q.aim = 0;        // 照着上一拨人兑的，不算数了
     if (q.tint > 0.3) q.tint = Math.max(0.3, q.tint - dt * 0.03);
     if (q.v) q.t += q.v * (q.v > 0 ? HOT : COLD) * dt;
     else if (q.aim && q.hold <= 0) q.t += G.clamp(q.aim - q.t, -COLD * 0.7 * dt, HOT * 0.7 * dt);
@@ -177,8 +178,13 @@
     if (B.tier(s) > was) G.bus.emit('bath:fame', { tier: B.tier(s), name: B.FAME[B.tier(s)].name });
     return coins;
   };
+  /** 几级手艺的汤倌：药一回拿对几成，蛋捞得好几成。 */
+  B.knack = (lv) => ({ right: 0.55 + 0.1 * (lv - 1), egg: 0.1 + 0.12 * (lv - 1) });
   /** 汤倌招呼一位，平均下来是级价的几成；手艺取几位的平均。 */
-  B.mean = (s) => { const r = s.residents.filter((q) => q.job === 'bather'), lv = r.length ? r.reduce((n, q) => n + G.Residents.skill(q), 0) / r.length : 1; return PAY.base + PAY.warm + PAY.cure * (0.6 + 0.09 * (lv - 1)) + PAY.egg * (0.1 + 0.05 * lv); };
+  B.mean = (s) => {
+    const r = s.residents.filter((q) => q.job === 'bather'), k = B.knack(r.length ? r.reduce((n, q) => n + G.Residents.skill(q), 0) / r.length : 1), miss = 1 - k.right;
+    return PAY.base + PAY.warm + PAY.cure * (k.right + miss * k.right * CURE[1] + miss * miss * 0.9 * CURE[2]) + PAY.egg * k.egg;
+  };
   /** 收摊：条子发出来，也留一份。 */
   B.close = (s, k) => {
     const day = s.daily.bath.got[k];

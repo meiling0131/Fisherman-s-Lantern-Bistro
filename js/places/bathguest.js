@@ -1,6 +1,6 @@
 // 温泉馆的客人和汤倌：一场来几位、门口等着、下水、烫着了跳起来、起来付钱、回去；温泉蛋的篮子；汤倌一口一口照看过去。
 // 水温、草药、价钱见 places/bath.js。不依赖 DOM。
-// 客人 { id, seed, town 哪儿来的, room 住哪间客房（-1 不是住店的）, who 有名有姓的是谁, actor, from 从哪儿来, k 第几场,
+// 客人 { id, seed, town 哪儿来的, room 住哪间客房（-1 不是住店的）, who 有名有姓的是谁, party 一起来的是同一个数、size 一共几位, actor, from 从哪儿来, k 第几场,
 //   st: come 路上 | wait 门口等 | in 往池边走 | dress 换衣裳 | soak 泡着 | hot 烫得跳出来了 | out 起来了 | gone 回去,
 //   tub, seat, ail 身上怎么了, lo hi 爱多烫的水, warm 泡透了几成, cure 药对了几成, egg 蛋好不好, tries 撒错几回, flowers 开了几朵, waited 在门口等了多久 }
 (function (G) {
@@ -15,6 +15,7 @@
   const SHOP = { x: 23, y: 20 };                 // 从小馆门里出来的
   const FROM_SHOP = 0.7, STAYS = 0.35;           // 几成是逛完馆子过来的；夜里几成是楼上住店的
   const PO = 5, FATHER = 4;                      // 温婆婆、老周隔几天来泡一回
+  const PAIR = [0, 0, 0.35, 0.45, 0.5, 0.55], TRIO = 0.4;      // 几级起有结伴来的；有了大池，其中几成是三位一起
   const center = (t) => t * TILE + 8;
 
   let due = [], cur = -1, last = 0, recent = [];
@@ -34,20 +35,31 @@
   function plan(s, k) {
     const [from] = B.HOURS[k], end = from + SPAN[k], start = Math.max(from - AHEAD, s.clock);
     if (debut(s)) { due = [{ at: start, who: 'po' }]; return; }
-    const n = Math.max(0, B.expect(s, k) - s.daily.bath.got[k].n), who = regular(s, k);
-    const gap = Math.max(0.02, (end - start) / Math.max(1, n));
-    due = Array.from({ length: n }, (_, i) => ({ at: start + gap * (i + (i ? G.randRange(-0.3, 0.3) : 0)), who: who && i === 1 ? who : '' }));
+    const who = regular(s, k), lv = B.level(s);
+    due = [];
+    for (let left = Math.max(0, B.expect(s, k) - s.daily.bath.got[k].n); left > 0;) {
+      const size = Math.min(left, due.length === 1 && who ? 1 : !G.chance(PAIR[lv]) ? 1 : lv >= 4 && G.chance(TRIO) ? 3 : 2);
+      due.push({ size, who: due.length === 1 ? who : '' });
+      left -= size;
+    }
+    const gap = Math.max(0.02, (end - start) / Math.max(1, due.length));
+    due.forEach((q, i) => { q.at = start + gap * (i + (i ? G.randRange(-0.3, 0.3) : 0)); });
   }
-  function arrive(s, k, who) {
+  /** 一拨人动身。结伴的从一个地方来，前后脚。 */
+  function arrive(s, k, q) {
+    const from = G.pick(G.map.spots.spawn), shop = G.chance(FROM_SHOP), town = q.who ? '' : G.Flavor.visitor(s);
+    last++;
+    for (let i = 0; i < q.size; i++) one(s, k, q.who, { party: q.size > 1 ? last * 10 : 0, size: q.size, town, from: !town && !q.who && shop ? SHOP : from }, i);
+  }
+  function one(s, k, who, more, nth) {
     const rooms = k === 1 ? s.inn.rooms.map((r, i) => i).filter((i) => s.inn.rooms[i].st === 'in' && !s.inn.rooms[i].soak && !B.guests.some((g) => g.room === i)) : [];
-    const room = !who && rooms.length && G.chance(STAYS) ? G.pick(rooms) : -1;
-    const town = who ? '' : room >= 0 ? s.inn.rooms[room].town : G.Flavor.visitor(s);
-    const from = room >= 0 || (!town && !who && G.chance(FROM_SHOP)) ? SHOP : G.pick(G.map.spots.spawn);
-    const g = {
-      id: ++last, seed: room >= 0 ? s.inn.rooms[room].seed : G.randInt(1, 999999), town, room, who, k, from,
-      actor: G.Actor.create('customer', center(from.x), center(from.y)), st: 'come', tub: null, seat: 0, ail: '', lo: 0, hi: 0, t: 0,
+    const room = !who && !more.party && rooms.length && G.chance(STAYS) ? G.pick(rooms) : -1;
+    if (room >= 0) Object.assign(more, { town: s.inn.rooms[room].town, from: SHOP });
+    const g = Object.assign({
+      id: ++last, seed: room >= 0 ? s.inn.rooms[room].seed : G.randInt(1, 999999), room, who, k,
+      actor: G.Actor.create('customer', center(more.from.x) + nth * 9, center(more.from.y) + (nth % 2) * 6), st: 'come', tub: null, seat: 0, ail: '', lo: 0, hi: 0, t: -nth * 0.35,
       warm: 0, cure: 0, egg: 0, tries: 0, flowers: 0, waited: 0,
-    };
+    }, more);
     B.guests.push(g);
     G.bus.emit('bath:come', { guest: g });
     return g;
@@ -74,11 +86,12 @@
     if (!G.Actor.goTo(a, G.map, x, y, { avoidWater: true })) G.Actor.place(a, x, y);
     return false;
   });
-  /** 哪一口还有空位：人少的先坐。她自己泡着的那一口不去打扰。返回 { tub, seat }。 */
-  const room = (B.room = () => {
+  /** 哪一口还有空位：跟着同伴坐，不然挑坐得下一拨人的、人少的。她自己泡着的那一口不去打扰。返回 { tub, seat }。 */
+  const room = (B.room = (g) => {
+    const mate = g && g.party && B.guests.find((o) => o !== g && o.party === g.party && o.tub);
     const free = B.tubs.filter((q) => q !== B.bathing).map((q) => {
       const taken = B.guests.filter((g) => g.tub === q && g.st !== 'gone').map((g) => g.seat).concat(G.npcs.filter((n) => n.soak && n.soak.tub === q).map((n) => n.soak.seat));
-      return { tub: q, seat: q.def.seats.findIndex((_, i) => !taken.includes(i)), n: taken.length };
+      return { tub: q, seat: q.def.seats.findIndex((_, i) => !taken.includes(i)), n: taken.length + (mate ? (mate.tub === q ? -9 : 0) : g && g.size > q.def.seats.length - taken.length ? 5 : 0) };
     }).filter((q) => q.seat >= 0);
     return free.sort((a, b) => a.n - b.n || a.tub.i - b.tub.i)[0] || null;
   });
@@ -103,7 +116,7 @@
         const open = B.session(s) >= 0, ready = open && (g.who === 'po' && debut(s) ? B.here(s) : B.tended(s)), near = a.y < 19 * TILE && a.x < 8 * TILE;
         if (!open && coming(s) < 0) { g.late = 1; step(g, 'gone'); return true; }      // 收摊了还没轮上：明天再来
         if (ready && near) {
-          const at = room();
+          const at = room(g);
           if (at) { g.tub = at.tub; g.seat = at.seat; step(g, 'in'); return true; }
         }
         const line = B.guests.filter((o) => o.st === 'come' || o.st === 'wait').indexOf(g), [x, y] = B.WAITS[Math.min(line, B.WAITS.length - 1)];
@@ -198,9 +211,9 @@
   // ---------- 汤倌 ----------
 
   const POSTS = [[3, 13], [4, 13], [2, 13]], CARE = 1.6;      // 没事站在哪儿；兑水、撒药，一样要几秒
-  const right = (lv) => 0.6 + 0.09 * (lv - 1), eggs = (lv) => 0.1 + 0.05 * lv;      // 几级手艺：药拿得对几成，蛋捞得好几成。平均账见 B.mean
+  const pale = (g) => !g.egg && !g.asked && g.warm > 0.4;
   /** 这一口要不要人管：老板娘刚碰过的归她。 */
-  const wants = (q) => { const list = q.hold > 0 ? [] : B.inTub(q); return list.length > 0 && (q.key !== list.map((g) => g.id).join() || list.some((g) => !g.cure || (!g.egg && !g.asked && g.warm > 0.4))); };
+  const wants = (q) => q.hold <= 0 && B.around(q).length > 0 && (q.key !== B.who(q) || !q.aim || B.inTub(q).some((g) => !g.cure || pale(g)));
   function tend(n, dt, s) {
     const a = n.actor, r = n.res, lv = G.Residents.skill(r), i = s.residents.filter((q) => q.job === 'bather').indexOf(r);
     n.swing -= dt;
@@ -214,10 +227,10 @@
     n.swing = CARE / (1 + 0.15 * (lv - 1));
     a.act = { type: 'grab', t: 0, dur: 0.3 };
     q.by = r.id;
-    const list = B.inTub(q), key = list.map((g) => g.id).join(), sick = list.find((g) => !g.cure), pale = list.find((g) => !g.egg && !g.asked && g.warm > 0.4);
-    if (q.key !== key) { const [lo, hi] = B.band(q); q.key = key; q.aim = (lo + hi) / 2 + G.randRange(-1, 1) * Math.max(0.2, 1.7 - 0.35 * lv); return; }      // 手艺越好，兑得越准
-    if (sick) { const herb = B.AILS[sick.ail].herb; B.dose(q, G.chance(right(lv)) ? herb : G.pick(Object.keys(B.HERBS).filter((id) => id !== herb))); return; }
-    if (pale) { pale.asked = 1; if (G.chance(eggs(lv))) feed(pale, true); }
+    const list = B.inTub(q), sick = list.find((g) => !g.cure), next = list.find(pale), k = B.knack(lv);
+    if (!q.aim || q.key !== B.who(q)) { const [lo, hi] = B.band(q); q.key = B.who(q); q.aim = (lo + hi) / 2 + G.randRange(-1, 1) * Math.max(0.2, 1.7 - 0.35 * lv); return; }      // 手艺越好，兑得越准
+    if (sick) { const herb = B.AILS[sick.ail].herb; B.dose(q, G.chance(k.right) ? herb : G.pick(Object.keys(B.HERBS).filter((id) => id !== herb))); return; }
+    if (next) { next.asked = 1; if (G.chance(k.egg)) feed(next, true); }
   }
   function credit(s, q) { const r = q.by && s.residents.find((o) => o.id === q.by && o.job === 'bather'); if (r) { const w = G.Residents.book(s, r); w.bath = (w.bath || 0) + 1; } }
   /** 街坊的一步，归不归温泉馆管：汤倌上着工、帮手夜里来泡。见 village/residents.js。 */
@@ -242,7 +255,7 @@
     if (!B.level(s)) return;
     const k = coming(s), out = B.guests.filter((g) => g.st === 'come' || g.st === 'wait').length;
     if (k !== cur) { cur = k; if (k >= 0) plan(s, k); else due = []; }
-    if (due.length && s.clock >= due[0].at && out < KEEP) arrive(s, k, due.shift().who);
+    if (due.length && s.clock >= due[0].at && out < KEEP) arrive(s, k, due.shift());
     if (B.basket) B.basket.t += dt;
     B.flow(dt, s);
     serveBowl();
@@ -262,6 +275,7 @@
       const coins = Math.round(B.fee(s) * B.mean(s)) * more;
       G.addCoins(s, coins, true);
       got.n += more; got.coins += coins; got.ok += Math.round(more * 0.7);
+      if (!got.say) got.say = [G.pick(Object.keys(B.AILS)), G.randInt(0, 996), ''];
       s.bath.guests += more; s.bath.fame += more * 2;
     }
     for (const k of [0, 1]) B.close(s, k);

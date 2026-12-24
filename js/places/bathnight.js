@@ -28,14 +28,16 @@
     s.daily.bath.warm = b.dip === s.day - 1 ? 1 : 0;
     if (!last || last.day !== s.day - 1 || last.k !== 1 || b.left) return;
     const list = Object.keys(B.BEASTS).filter((id) => !B.BEASTS[id].when || B.BEASTS[id].when(s)), fresh = list.filter((id) => !b.seen[id]);
-    if (fresh.length < Object.keys(B.BEASTS).length && b.quiet < DRY && !G.chance(COMES)) { b.quiet++; return; }      // 头一个开了门的夜里准来
+    if (Object.keys(b.seen).length && b.quiet < DRY && !G.chance(COMES)) { b.quiet++; return; }      // 头一个开了门的夜里准来
     b.left = G.pick(fresh.length ? fresh : list);
     b.quiet = 0;
   };
+  let tonight = { day: 0, ids: [] };             // 今晚轮到哪几位帮手来泡
   /** 开局、天亮：还早的话，它还在池子里。 */
   B.wake = (s) => {
     const q = B.tubs[0];
     B.bathing = null; B.steep = 0; B.mate = null;
+    tonight.day = 0;
     B.beast = s.bath.left && s.clock < UNTIL && q ? { id: s.bath.left, x: q.def.seats[1][0] * TILE, y: q.def.seats[1][1] * TILE, st: 'soak', t: 0 } : null;
   };
   /** 捡起它留下的。返回 { id, item, n, first }。 */
@@ -64,7 +66,6 @@
 
   // ---------- 帮手轮着来 ----------
 
-  let tonight = { day: 0, ids: [] };
   /** 今晚轮到谁：没来过的、隔得久的先来。 */
   B.crew = (s) => {
     if (tonight.day !== s.day) {
