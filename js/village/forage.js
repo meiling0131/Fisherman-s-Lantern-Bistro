@@ -22,9 +22,10 @@
   function grown(s) {
     const item = F.item(s);
     if (!item || !G.map || !G.map.wild) return [];
-    const n = many(s), key = `${s.day}:${item}:${n}`;
+    const n = many(s), key = `${s.day}:${item}:${n}:${G.Farm.open(s)}`;
     if (memo.key === key && memo.map === G.map) return memo.list;
-    const all = G.map.wild[WHERE[item]].map((p, i) => ({ i, x: p.x, y: p.y, k: G.hash2(p.x * 31 + s.day * 7, p.y * 17 + s.day * 101) })).sort((a, b) => a.k - b.k);
+    const all = G.map.wild[WHERE[item]].map((p, i) => ({ i, x: p.x, y: p.y, k: G.hash2(p.x * 31 + s.day * 7, p.y * 17 + s.day * 101) }))
+      .filter((p) => !G.Farm.open(s) || G.Farm.index(p.x, p.y) < 0).sort((a, b) => a.k - b.k);      // 自己的地里不长野的
     const list = [];
     for (let gap = APART; gap > 1 && list.length < n; gap--) {
       for (const p of all) {

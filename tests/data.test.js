@@ -5,10 +5,10 @@ const { G } = require('./helpers');
 
 const ZONES = ['river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_far', 'beach', 'oasis', 'ice'];
 
-test('菜谱共 75 道（16 道天生会做，12 道要试出来，8 道时令菜，6 道节日菜，22 道节气菜，4 道邻镇菜，7 道海上学来的），档位在 1–5，材料都是已知物品', () => {
-  assert.equal(G.RECIPE_ORDER.length, 75);
+test('菜谱共 92 道（16 道天生会做，12 道要试出来，8 道时令菜，6 道节日菜，22 道节气菜，17 道地里来的，4 道邻镇菜，7 道海上学来的），档位在 1–5，材料都是已知物品', () => {
+  assert.equal(G.RECIPE_ORDER.length, 92);
   const kind = (k) => G.RECIPE_ORDER.filter((id) => G.RECIPES[id][k]).length;
-  assert.deepEqual([kind('hidden'), kind('season'), kind('fest'), kind('town')], [12, 8, 6, 11]);
+  assert.deepEqual([kind('hidden'), kind('season'), kind('fest'), kind('town'), kind('farm')], [12 + 6, 8, 6, 11, 17]);
   assert.equal(kind('term'), 24, '一个节气一道，有两道本来就是时令菜');
   for (const id of G.RECIPE_ORDER) {
     const r = G.RECIPES[id];
@@ -59,7 +59,7 @@ test('大杂烩能卖，但不在菜谱里', () => {
   assert.equal(G.RECIPES.hodgepodge.odd, true);
   assert.ok(!G.RECIPE_ORDER.includes('hodgepodge'));
   assert.ok(G.DISH_ORDER.includes('hodgepodge'));
-  assert.equal(G.DISH_ORDER.length, 76);
+  assert.equal(G.DISH_ORDER.length, G.RECIPE_ORDER.length + 1);
 });
 
 test('21 种鱼（两种在邻镇，六种在外海），水域名合法，且都是计入生鲜上限的物品', () => {
@@ -220,7 +220,9 @@ test('大锅鱼汤：开局就会，1 条小鲫鱼加 1 只溪虾出 3 份；一
   const apart = G.RECIPES.grilled_fish.price + G.RECIPES.salt_shrimp.price / 2;
   const pot = r.price * r.serves;
   assert.ok(pot >= apart && pot <= apart * 1.2, `一锅 ${pot}，分开 ${apart}`);
-  // 别的大锅菜只有三道节气里的甜汤和粥，也是一锅三碗、卖得便宜
-  for (const id of G.RECIPE_ORDER) if (G.serves(id) > 1 && id !== 'big_soup') assert.ok(G.RECIPES[id].term && G.serves(id) === 3 && G.RECIPES[id].price < 16, id);
-  assert.equal(G.RECIPE_ORDER.filter((id) => G.serves(id) > 1).length, 4);
+  // 别的大锅菜：三道节气里的甜汤和粥，地里来的南瓜粥，也是一锅三碗、卖得便宜；「大丰收」要四样菜凑齐，一锅四份
+  const pots = G.RECIPE_ORDER.filter((id) => G.serves(id) > 1);
+  assert.equal(pots.length, 6);
+  for (const id of pots) if (id !== G.Farm.FEAST) assert.ok(G.serves(id) === 3 && G.RECIPES[id].price < 16, id);
+  assert.ok(G.serves(G.Farm.FEAST) === 4 && Object.keys(G.RECIPES[G.Farm.FEAST].needs).length === 4);
 });

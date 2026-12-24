@@ -341,6 +341,7 @@
       stack.push({ x: t.x + 1, y: t.y }, { x: t.x - 1, y: t.y }, { x: t.x, y: t.y + 1 }, { x: t.x, y: t.y - 1 });
     }
     for (const t of m.restaurant.queue.concat(m.spots.home, ...m.objects.map((o) => o.stands || []))) ok[t.y * m.w + t.x] = 0;      // 排队的、站着用东西的地方让出来
+    for (let i = G.Farm.open(G.state) ? G.Farm.N : 0; i--;) { const c = G.Farm.at(i); ok[c.y * m.w + c.x] = 0; }                     // 自己种的地里不放
     for (const o of m.objects.concat(dressed())) for (let k = 1; k <= rows(o.tall); k++) for (let x = o.x; x < o.x + (o.w || 1); x++) if (o.y >= k) ok[(o.y - k) * m.w + x] = 0;
     return (land = ok);
   }

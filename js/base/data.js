@@ -209,10 +209,11 @@
     chef: { name: '厨师', wage: 120, max: 1, desc: '开门前一个钟头来备货，营业时守着灶台，照单做菜' },
     waiter: { name: '服务员', wage: 90, max: 3, desc: '营业时自动上菜，先照顾最着急的' },
     laborer: { name: '杂工', wage: 75, from: 8, to: 20, max: 3, desc: '8–20 点砍柴采石，早上收菜园。小馆级别高，干得快' },
+    farmer: { name: '农人', wage: 90, from: 7, to: 20, max: 2, needs: 'farm', desc: '7–20 点在地里忙：熟了就收，收完照旧种上，干了就浇' },
     page: { name: '小二', wage: 100, from: 6.5, to: 22, max: 1, needs: 'inn', desc: '早上 6 点半到晚上 10 点在二楼铺床、送热水、送热菜' },
     builder: { name: '工匠', wage: 110, from: 7, to: 20, max: 2, needs: 'yard', desc: '多一位工匠，就能多盖一处。早上 7 点到晚上 8 点去工地敲敲打打，没工地的日子不要工钱' },      // 请几位看工棚几级，见 R.max
   };
-  G.JOB_ORDER = ['fisher', 'chef', 'waiter', 'laborer', 'page', 'builder'];
+  G.JOB_ORDER = ['fisher', 'chef', 'waiter', 'laborer', 'farmer', 'page', 'builder'];
   G.FISHER_RATE = 1.2;                              // 每游戏小时带回的鱼
   G.LABORER_RATE = { wood: 2, stone: 1.5 };         // 每游戏小时
   // 雇员的手艺：花钱练，一级一级往上。下标就是级数，cost 是练到这一级要多少金币，wage 是工钱的几倍

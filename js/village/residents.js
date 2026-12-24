@@ -15,6 +15,7 @@
   const STINT = [18, 36];        // 杂工在一棵树（一块石头）旁干多久（秒）
   const SWING = 0.9;             // 杂工多久抡一下
   const TAP = 0.45, REST = 2.2, TAPS = 4;            // 工匠连着敲几下（隔多久一下），再歇多久（秒）
+  const TEND = 1.1;              // 农人收一下、种一下、浇一下，各要多久（秒）
   const WOOD_PER_STONE = 1.3;    // 盖房子木头比石头费，杂工照这个比例备
   const NEAR_SITES = 8;          // 杂工只去离村子最近的这么多处
   const FISHER_BAG = 6, LABORER_BAG = 8;             // 背满这么多件，往回送一趟
@@ -68,8 +69,10 @@
   /** 这个岗位最多几个人：工匠看工棚几级。 */
   R.max = (s, job) => (job === 'builder' ? G.BUILDINGS.yard.crew[s.buildings.yard] : G.JOBS[job].max);
 
-  /** 这会儿请得到的岗位：日子到了、没满员、要的楼也有了。 */
-  R.openings = (s) => G.JOB_ORDER.filter((job) => (!G.JOBS[job].needs || s.buildings[G.JOBS[job].needs] > 0) && R.count(s, job) < R.max(s, job) && !G.Gate.why(s, job, R.count(s, job) + 1));
+  /** 村里有没有这份工：要的楼有了，要的地开了。 */
+  R.known = (s, job) => { const at = G.JOBS[job].needs; return !at || (at === 'farm' ? G.Farm.open(s) : s.buildings[at] > 0); };
+  /** 这会儿请得到的岗位：有这份工、日子到了、没满员。 */
+  R.openings = (s) => G.JOB_ORDER.filter((job) => R.known(s, job) && R.count(s, job) < R.max(s, job) && !G.Gate.why(s, job, R.count(s, job) + 1));
 
   /** 指派岗位；job 传 null 是让他歇着。岗位满员、日子没到、查无此人时返回 false。 */
   R.assign = (s, id, job) => {
@@ -79,8 +82,7 @@
       if (r.job) { R.unload(s, r, true); r.job = null; G.bus.emit('resident:job', { resident: r, job: null }); }
       return true;
     }
-    const def = G.JOBS[job];
-    if (!def || (def.needs && !s.buildings[def.needs])) return false;
+    if (!G.JOBS[job] || !R.known(s, job)) return false;
     if (r.job === job) return true;
     if (R.count(s, job) >= R.max(s, job) || G.Gate.why(s, job, R.count(s, job) + 1)) return false;
     R.unload(s, r, true);          // 手上的先交了再换岗
@@ -189,6 +191,7 @@
       haul: false, out: 0, // 正背着东西往回送；上一趟以后出来多久了
       site: null, stint: 0, swing: 0, wood: 0, stone: 0,   // 杂工
       works: '', foot: null,   // 工匠：在盖哪座楼、站在哪儿敲（swing 和杂工合用）
+      cell: -1,            // 农人：正照看第几格
       think: 0,            // 隔一会儿想一下的事
     };
     n.actor.dir = 'down';
@@ -238,6 +241,7 @@
       if (clock >= def.to) return '收工了';
       if (r.job === 'builder') return `在给${G.buildingName((n && n.works) || s.sites[0].id)}敲敲打打`;
       if (r.job === 'page') return G.Inn.todo(s).length ? '在楼上忙着' : '在二楼楼梯口候着';
+      if (r.job === 'farmer') return n && n.cell >= 0 ? '在地里忙着' : '在田头看着，这会儿没活';
       return (r.job === 'fisher' ? '在水边抓鱼' : '在砍柴采石') + (n0 ? `，手上有 ${n0} 件` : '');
     }
     return clock >= HOME_HOUR ? '回家路上' : '在村里闲逛';
@@ -522,6 +526,30 @@
     }
   }
 
+  // ---------- 农人 ----------
+
+  /** 地里照看着：熟了的收，空了的照旧种，干了的浇。两位各看各的；没活在田头站着。 */
+  function farmer(n, dt, s) {
+    const F = G.Farm, r = n.res;
+    n.swing -= dt;
+    if (n.cell < 0 || !F.todo(s, n.cell, r)) {
+      if (n.swing > 0) return;
+      n.swing = 0;
+      n.cell = F.nearest(s, G.Actor.tileOf(n.actor), r, (i) => G.npcs.some((q) => q !== n && q.cell === i));
+    }
+    if (n.cell < 0) {
+      n.swing = 1;
+      go(n, { x: F.SIGN.x + 1 + s.residents.filter((q) => q.job === 'farmer').indexOf(r), y: F.SIGN.y });
+      there(n, dt);
+      return;
+    }
+    go(n, F.at(n.cell));
+    if (!there(n, dt) || n.swing > 0) return;
+    n.swing = TEND / ((1 + BY_SKILL * rank(r)) * R.pace(s));
+    n.actor.act = { type: 'grab', t: 0, dur: 0.3 };
+    F.work(s, n.cell, r);
+  }
+
   // ---------- 工匠 ----------
 
   /** 去哪一处：手上这处没盖好就接着盖，不然去人手最少的那处。都没有是空串。 */
@@ -587,7 +615,7 @@
     const def = r.job ? G.JOBS[r.job] : null;
     if (def && def.from != null && clock >= def.to && haul(n, dt, s, 1)) return;             // 收工了，手上的先送回去
     if (def && def.from != null && clock >= def.from && clock < def.to) {
-      if (r.job === 'fisher') fisher(n, dt, s, clock); else if (r.job === 'laborer') laborer(n, dt, s); else if (r.job === 'builder') builder(n, dt, s); else wander(n, dt);
+      if (r.job === 'fisher') fisher(n, dt, s, clock); else if (r.job === 'laborer') laborer(n, dt, s); else if (r.job === 'farmer') farmer(n, dt, s); else if (r.job === 'builder') builder(n, dt, s); else wander(n, dt);
       return;
     }
     if (clock >= HOME_HOUR) { goHome(n, dt); return; }

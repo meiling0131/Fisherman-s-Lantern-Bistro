@@ -223,7 +223,7 @@
   // ---------- 居民 ----------
   const houseOf = (r) => G.buildingName(r.house);
   /** 现在有哪些岗位：小二要先有客栈。 */
-  const jobList = (s) => G.JOB_ORDER.filter((id) => !G.JOBS[id].needs || s.buildings[G.JOBS[id].needs] > 0);
+  const jobList = (s) => G.JOB_ORDER.filter((id) => G.Residents.known(s, id));
 
   /** 居民面板里的「今天」：带回来的、做的，一样样列出来。 */
   function doings(s, r) {

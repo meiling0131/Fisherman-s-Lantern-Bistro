@@ -72,7 +72,7 @@
   R.arrivalRate = (s, clock) => {
     let base = G.Crowd.rate(s, clock) * G.Cards.crowd(s, clock);
     if (G.Feast.phase(s) === 'day') base *= G.Feast.CROWD;
-    base *= G.Year.crowd(s) * G.Fest.crowd(s) * (s.daily.weather === '晴天' ? 1.2 : 1);      // 今天的事，多几成就是几成
+    base *= G.Year.crowd(s) * G.Fest.crowd(s) * G.Farm.crowd(s) * (s.daily.weather === '晴天' ? 1.2 : 1);      // 今天的事，多几成就是几成
     return base * G.Crowd.pull(R.appeal(s) * G.fame(s) * (0.5 + s.rep / 100) * G.BUILDINGS.pier.crowd[s.buildings.pier] * G.Flavor.crowd(s) * G.Bazaar.crowd(s, clock) * G.Tale.crowd(s, clock));
   };
 

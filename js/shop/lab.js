@@ -9,10 +9,12 @@
 
   L.ids = G.RECIPE_ORDER.filter((id) => G.RECIPES[id].hidden);
   L.open = (s) => s.day >= L.FROM_DAY;
-  /** 手上能拿来试的：节气的料不算，没有哪道隐藏菜用得上，摆出来白白多出许多配不成的。 */
-  L.items = (s) => Object.keys(G.ITEMS).filter((it) => s.inv[it] > 0 && !G.ITEMS[it].term);
-  /** 还有几道没试出来。 */
-  L.left = (s) => L.ids.filter((id) => !s.known[id]).length;
+  const USED = new Set(L.ids.flatMap((id) => Object.keys(G.RECIPES[id].needs)));
+  /** 手上能拿来试的：节气的料，配得成地里那几道的才算，别的摆出来白白多出许多配不成的。 */
+  L.items = (s) => Object.keys(G.ITEMS).filter((it) => s.inv[it] > 0 && (!G.ITEMS[it].term || (USED.has(it) && G.Farm.open(s))));
+  /** 还没试出来的；自己种了地，才有地里那几道。 */
+  L.todo = (s) => L.ids.filter((id) => !s.known[id] && (!G.RECIPES[id].farm || G.Farm.open(s)));
+  L.left = (s) => L.todo(s).length;
 
   L.key = (items) => items.slice().sort().join('+');
   L.tried = (s, items) => !!s.tried[L.key(items)];
@@ -25,7 +27,7 @@
 
   /** 配错了，离哪道没学会的菜近一点。 */
   function hintFor(s, items) {
-    const sets = L.ids.filter((id) => !s.known[id]).map((id) => Object.keys(G.RECIPES[id].needs));
+    const sets = L.todo(s).map((id) => Object.keys(G.RECIPES[id].needs));
     if (sets.some((n) => n.length > items.length && items.every((it) => n.includes(it)))) return { hint: 'less', text: '有点意思，好像还差一样' };
     if (sets.some((n) => n.length < items.length && n.every((it) => items.includes(it)))) return { hint: 'more', text: '味道打架了，像是多了一样' };
     const fish = items.find((it) => G.ITEMS[it].kind === 'fish' && sets.some((n) => n.includes(it)));
@@ -49,7 +51,7 @@
     const r = G.RECIPES[id];
     const fresh = !G.Cooking.learnt(s, id);
     if (fresh) { s.known[id] = 1; G.bus.emit('recipe:found', { id }); }
-    const later = r.tier > G.stoveDef(s).tier ? `，灶台 ${r.tier} 级就能做` : (r.season || r.fest || r.term) && !G.Year.timely(s, id) ? '，到了时候就能做' : '';
+    const later = r.tier > G.stoveDef(s).tier ? `，灶台 ${r.tier} 级就能做` : G.Cooking.timely(s, id) ? '' : '，到了时候就能做';
     return { ok: true, id, fresh, hint: '', text: fresh ? `学会了「${r.name}」${later}` : `这不就是${r.name}嘛${later}` };
   };
 })(globalThis.G = globalThis.G || {});

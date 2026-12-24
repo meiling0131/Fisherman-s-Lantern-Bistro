@@ -136,7 +136,7 @@
     h += `<button class="act go" data-a="test" ${mix.length < 2 || used ? 'disabled' : ''}>${used ? '试过了' : '下锅试试'}</button></div>`;
     h += items.length ? '<div class="grid">' + items.map((it) => `<button class="cell${mix.includes(it) ? ' on' : ''}" data-a="mix" data-id="${it}">${ico(it, 'l')}<span class="n">${s.inv[it]}</span><span>${esc(itemName(it))}</span></button>`).join('') + '</div>'
       : '<div class="note">手上什么都没有。先去抓鱼，或者找货郎买点配菜。</div>';
-    const left = G.Lab.ids.filter((id) => !s.known[id]);
+    const left = G.Lab.todo(s);
     if (left.length) h += `<div class="sec">还没试出来的 <small>只看得出主料</small></div><div class="clues">${left.map((id) => `<div class="needs">${clueHtml(s, id)}</div>`).join('')}</div>`;
     return h;
   }

@@ -399,7 +399,11 @@
     // 树、石头
     for (const t of map.border) add(map, { kind: 'tree', x: t.x, y: t.y, tall: 16, variant: t.variant, border: true });
     const fair = G.Fest.stall(state), spare = [FAIR.x - 1, FAIR.y - 1, FAIR.x + FAIR.w, FAIR.y + FAIR.h];      // 搭台子的地方，石头先挪开
-    map.trees.forEach((t, i) => add(map, { kind: 'tree', act: seen(t, 'tree'), id: i, x: t.x, y: t.y, tall: 16, variant: t.variant, depleted: (state.nodes.trees[i] || 0) >= 3 }));
+    map.trees.forEach((t, i) => {
+      const own = G.Farm.tree(state, i, t);                          // 压在地里的成了树桩，接过枝的结果子，都不归这里砍
+      if (own !== 'gone') add(map, { kind: own ? 'fruit' : 'tree', act: own ? '' : seen(t, 'tree'), id: i, item: own, x: t.x, y: t.y, tall: 16, variant: t.variant, depleted: !own && (state.nodes.trees[i] || 0) >= 3 });
+    });
+    G.Farm.lay(state, (o) => add(map, o));
     map.rocks.forEach((t, i) => fair && inRect(t.x, t.y, spare) || add(map, { kind: 'rock', act: seen(t, 'rock'), id: i, x: t.x, y: t.y, tall: 4, variant: t.variant, depleted: (state.nodes.rocks[i] || 0) >= 3 }));
 
     // 小馆：1–2 级露天小摊，3–4 级木屋，5–6 级大餐馆
