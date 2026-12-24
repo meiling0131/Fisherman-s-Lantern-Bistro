@@ -1,0 +1,109 @@
+// 后添的九样作物地里的长相，和它们的大个头。开了局才下载：没到的时候先画成刚冒芽的样子，见 art/farm.js 的 F.crop。
+// 字符画的写法跟 art/farm.js 里那十五样一样：14 宽，最底下一排落在垄上。规则在 village/farmcrops.js，图标在 art/farmicons.js。
+(function (G) {
+  'use strict';
+
+  const F = G.FarmArt, Px = G.Px, { lit, dim } = G.Color, { orb, tone, frond, heart, heap, curl } = F.kit;
+
+  F.add('garlic', { leaf: '#7fa884', seed: '#f4ead8', more: { q: '#cfe0a0', u: '#a8d070', P: '#c890c8' }, rows: [
+    ['....L....L....', '.L..LG..LG..L.', '.LG.LG..LG.LG.', '..LG.LGLG.LG..', '...LGLGGDGD...', '....DGGGD.....', '.....WS.......'],
+    ['...L......L...', 'L..LG....LG..L', 'LG.LG.LG.LG.LG', '.LG.LGLGLG.LG.', '..LGLGLGGDLD..', '...LGGLGDGD...', '....DGLGDD....', '.....LGD......', '....WWWS......', '....WWSS......'],
+    ['...L..uu..L...', 'L..LGu..uLG..L', 'LG.LGu..LGu.LG', '.LG.LGLGLG.LG.', '..LGLGLGGDLD..', '...LGGLGDGD...', '....DGLGDD....', '..qLD.GD.LDq..', '.WWSq.WS.WWSq.', 'WWWPS.WWSWWPS.', 'WWPWSWWPSWPWSS', 'WWPWSWWPSWPWSS', '.WWSS.WWS.WSS.'],
+  ] });
+
+  F.add('carrot', { leaf: '#5aa648', seed: '#c89a5a', more: { h: '#ffc88a', R: '#f0802a', m: '#d0621c', k: '#a8481a' }, rows: [
+    ['...L..L..L....', '..LGL.G.LGL...', 'L..GDLGL.G..L.', 'GL.LGDGDLGLLG.', '.DGDGGGDGGGD..', '...DGDGGDD....', '.....DGD......'],
+    ['..L...L...L...', '.LGL.LGL.LGL..', '..GDL.G.LGD...', 'L.LGDLGLDGL.L.', 'GLDGGDGDGGDLG.', '.DGGDGGGDGGGD.', '..DGGDGGDGGD..', '....DGGGDD....', '.....DGD......', '.....hRk......'],
+    ['..L...L...L...', '.LGL.LGL.LGL..', '..GDL.G.LGD...', 'L.LGDLGLDGL.L.', 'GLDGGDGDGGDLG.', '.DGGDGGGDGGGD.', '..DGGDGGDGGD..', '..DGDGDDGDGD..', '..hRRk.hRRk...', '.hRRRRkRRRRk..', '.hRmmRkRmmRk..', '.hRRRRkRRRRk..', '..hRmkkhRmk...', '...Rkk.Rkk....'],
+  ], giant: [60, (b) => {
+    const c = '#5aa648', T = ['#a8481a', '#c85c1e', '#e07226', '#f0862a', '#f8a850', '#ffd09a'];
+    /** 一根羽毛似的叶子：先一溜实心的，再在两边挑出小叶尖。 */
+    const fern = (x1, y1, g) => { const n = 27 - y1, at = (i) => [Math.round(23 + (x1 - 23) * (i / n) ** 1.6), 27 - i], wide = (i) => 0.8 + 4.4 * Math.sin(Math.PI * Math.min(1, (i / n) * 0.8 + 0.14)); for (let i = 0; i <= n; i++) b.ell(...at(i), wide(i) * 0.72, 1.4, dim(g, 0.26)); for (let i = 1; i <= n; i += 3) { const [x, y] = at(i), w = Math.round(wide(i)); b.line(x, y, x - w, y - 3, lit(g, 0.24)).line(x, y, x + w, y - 3, g); } for (let i = 0; i <= n; i++) b.p(...at(i), lit(g, 0.4)); };
+    fern(7, 11, dim(c, 0.1)); fern(39, 11, dim(c, 0.14)); fern(15, 4, c); fern(31, 4, dim(c, 0.06)); fern(23, 2, lit(c, 0.08));
+    heap(b, 23, 53, 21);
+    for (let y = 25; y < 55; y++) {                     // 上粗下细，一圈一圈的浅沟
+      const t = (y - 25) / 30, w = 14.5 * Math.sqrt(Math.min(1, (y - 24) / 6)) * (1 - t * t * 0.62);
+      for (let x = Math.round(23 - w); x < Math.round(23 + w); x++) { const u = (x + 0.5 - 23) / w, ring = (y * 3 + Math.round(u * 4)) % 17 === 0 && (u < -0.3 || u > 0.35); b.p(x, y, ring ? T[1] : tone(T, -0.8 * u - t * 0.4 + 0.15)); }
+    }
+    b.ell(14.5, 32, 1.6, 3.4, '#ffe8c8').r(19, 24, 8, 3, dim(c, 0.3)).r(19, 24, 8, 1, c);
+    heap(b, 23, 54.5, 18);
+  }] });
+
+  F.add('pea', { leaf: '#4f9a4a', seed: '#a8c870', more: { h: '#f0ffc0', R: '#a8e464', k: '#5aa03c', u: '#a8d878', F: '#fff8ff', P: '#e0a0e0' }, rows: [
+    ['..B.......N...', '..B..L....N...', '..BLGGD.LGN...', '..BDGGDLGGND..', '..B.LGGD.DN...', '..BLGGDLGGNu..', '..BDDLGGDDN...', '..B..DGD..N...'],
+    ['..B..u....N...', '..BLG.u.LGNG..', '.LGGGDLGGGND..', '.DGFPDDGGDN...', '..BPFFLGFPNG..', '.LGGDLGGPFFD..', 'LGGGGDGGDGNGD.', '.DGFPDLGGGND..', '..BPFFGGGDNu..', '..BDDLGGD.N...', '..B..DGD..N...'],
+    ['..B..u....N...', '..BLG..uLGNu..', '.LGGGDLGGGND..', '.DGGDhRkDDNG..', '..BDhRRkLGGGD.', '.LGhRRkDDhRkD.', 'LGGRRkGDhRRkG.', '.DDkkDLhRRkND.', '..BLGGDRRkDN..', '.LhRkDGkkLGNG.', '.hRRkGGDLGGND.', 'hRRkDDGGDDDN..', 'kkkB..DGD.N...'],
+  ] });
+
+  F.add('scallion', { leaf: '#4fa070', seed: '#3a3444', more: { V: '#e8f0d0', S: '#d4dcb8' }, rows: [
+    ['...L....L.....', '...LG...LG....', '.L.LG...LG.L..', '.LGLG.L.LG.LG.', '.LGLG.LGLG.LG.', '.LDLD.LDLD.LD.', '..WS..WS..WS..'],
+    ['....L.....L...', '....LG...LG...', '.L..LG...LG...', '.LG.LG.L.LG.L.', '.LG.LG.LGLG.LG', '.LG.LG.LGLG.LG', '..LGLG.LGLGLG.', '..LDLD.LDLDLD.', '...WS..WS.WS..', '...WS..WS.WS..'],
+    ['..VV.....VV...', '.VWWS...VWWS..', '.VWWS.L.VWWS..', '..SS..LG.SS.L.', '..LG.LGG.LG.LG', 'L.LG.LGG.LG.LG', 'LGLG.LGG.LGLGG', 'LGLGDLGGDLGLGD', '.LGLGLGGDLGLG.', '.LDLGLGDDLGLD.', '..DLDLDD.DLD..', '..WSWSWWSWSWS.', '..WSWSWWSWSWS.', '..WSWS.WSWS...'],
+  ] });
+
+  F.add('ginger', { leaf: '#6cae52', seed: '#d9a85a', more: { h: '#fbe6ac', R: '#dcae62', k: '#9a6a30', P: '#f0a0a8' }, rows: [
+    ['......L.......', '...L..LG..L...', '...LG.LG.LG...', '....LGGDLG....', '..L..DGD..L...', '..LGGLGGGLG...', '....DDGDD.....', '......GD......'],
+    ['......LG......', '..L...LG...L..', '..LG..LG..LG..', '...LG.LGDLG...', 'L...DGGGGD..L.', 'LGG..LGD..LGG.', '.DGGGLGGGGGD..', '...DDLGGDD....', '.LGG.LGD.LGG..', '..DGGGGGGGD...', '.....LGD......', '.....PGP......'],
+    ['......LG......', '..L...LG...L..', '..LG..LG..LG..', '...LG.LGDLG...', 'L...DGGGGD..L.', 'LGG..LGD..LGG.', '.DGGGLGGGGGD..', '...DDLGGDD....', '.LGG.LGD.LGG..', '..DGGGGGGGD...', '..PP.LGD.PP...', '..hhkPPPkhhk..', '.hRRRkhRRRRRk.', 'hRRkRRRkRRRkRk', '.kRRRkRRRkRRk.', '..kkk.kkk.kk..'],
+  ] });
+
+  F.add('sweetpotato', { leaf: '#5a9a52', seed: '#c05a78', more: { V: '#b0d890', h: '#f0a8b0', R: '#c4546e', m: '#93344e', k: '#7a2c44' }, rows: [
+    ['..LG....LG....', '.LGGD..LGGD.L.', 'LGVGGDLGVGGGG.', '.DGGDDDGGGDGD.', 'G..DGG..DD..G.', '.GG..LGGD..G..', '...GGDGGGGG...'],
+    ['...LG.....LG..', '..LGGD...LGGD.', '.LGVGGDLGGVGGD', '.DGVGGDLGVGGGD', 'G.DGGDLGGVGGD.', '.GLGDLGVGGDD.G', '.LGGDDGVGGD.G.', 'LGVGGD.DGDLGG.', '.DGGD.GG.LGVGD', '..DD.G..GGDGD.'],
+    ['...LG.....LG..', '..LGGD...LGGD.', '.LGVGGDLGGVGGD', '.DGVGGDLGVGGGD', 'G.DGGDLGGVGGD.', '.GLGDLGVGGDD.G', '.LGGDDGVGGDLG.', 'LGVGGDhRRDLGGD', '.DGGhRRRRkhRRk', '.hRRRRRkkhRRRk', 'hRRmRRkkhRRmRk', '.RRRRkkkRRRRk.', '..kkk...kkkk..'],
+  ], giant: [50, (b) => {
+    const c = '#5a9a52', T = ['#6a2038', '#8a3048', '#a84460', '#c4546e', '#dc7c90', '#f6b8c0'];
+    heap(b, 23, 44, 22);
+    heart(b, 9, 3, 8, 17, dim(c, 0.08)); heart(b, 37, 2, 8, 17, c); heart(b, 23, 0, 9, 18, lit(c, 0.06));
+    for (const [x0, y0, x1, y1] of [[23, 16, 12, 14], [23, 16, 34, 13]]) b.line(x0, y0, x1, y1, '#8cb060').line(x0, y0 + 1, x1, y1 + 1, '#5a8a42');
+    orb(b, 23, 31, 22, 12, (u, v, k) => (Math.abs(((u * 4.4 + v * v * 0.8 + 9) % 1) - 0.5) < 0.07 && v > -0.5 ? T[1] : tone(T, k * 0.95)));      // 两头尖、肚子鼓
+    b.r(0, 30, 3, 2, T[1]).r(43, 30, 3, 2, T[0]).ell(13, 24, 5, 1.8, '#ffd8dc');
+    for (const [x, y] of [[8, 34], [18, 38], [28, 28], [36, 34], [31, 39]]) b.r(x, y, 3, 1, T[0]).p(x, y - 1, T[4]);
+    curl(b, 26, 15, 1, '#7ab05a'); heap(b, 23, 45, 16);
+  }] });
+
+  /** 甘蔗：一节一节的杆子，顶上披着长叶子。stalks 是一根根 [横着在哪儿, 杆子顶有多高]。 */
+  const canes = (h, stalks) => (pal, v) => {
+    const b = Px.brush(14, h), at = (x) => (v ? 12 - x : x);
+    for (const [x0, top] of stalks) {
+      const x = at(x0);
+      for (let y = top; y < h; y++) { const joint = (y + x0) % 5 === 0; b.r(x, y, 2, 1, joint ? pal.k : pal.R).p(x, y, joint ? pal.m : pal.h); }
+      for (const [way, reach, lift] of [[-1, 6, 5], [1, 6, 5], [-1, 4, 7], [1, 3, 8]]) for (let i = 0; i <= reach; i++) { const t = i / reach, y = Math.round(top - lift * Math.sin(t * 2.3) * 1.15), q = x + (way < 0 ? 0 : 1) + way * i; if (q >= 0 && q < 14) b.r(q, Math.max(0, y), 1, 2, way > 0 ? pal.D : pal.G).p(q, Math.max(0, y), t > 0.6 ? pal.L : pal.G); }
+    }
+    return b.c;
+  };
+  F.add('cane', { leaf: '#6cb050', seed: '#b8708a', more: { h: '#d8a0b8', R: '#9a5878', m: '#e8d8a0', k: '#5c2c48' }, sprout: ['......L.......', '......G..L....', '....L.GGG.....', '.....GGG......', '......GD......'], rows: [
+    canes(14, [[3, 9], [8, 8]]), canes(22, [[2, 12], [10, 13], [6, 9]]), canes(30, [[2, 13], [10, 12], [6, 9]]),
+  ] });
+
+  F.add('peanut', { leaf: '#6aa84a', seed: '#c88a6a', more: { Y: '#ffd23e', u: '#c8a868' }, rows: [
+    ['...LG..LG.....', '.LGLGLGLGLG...', 'LGGDGGDGGDGG..', '.DDLGGDLGDDD..', '..LGGDGGLGG...', '...DDGDDDD....'],
+    ['....LG.LG.....', '..LGLGDLGLG...', '.LGGDGGDGGDG..', 'LGYDLGGDLGDGG.', '.DGGDGGDYDGGD.', 'LGGDLGGDGGDGD.', '.DDYDGGDGGDD..', '...DDDGDDD....'],
+    ['....LG.LG.....', '..LGLGDLGLG...', '.LGGDGGDGGDGL.', 'LGYDLGGDLGDGGD', '.DGGDGGDYDGGD.', 'LGGDLGGDGGDGD.', 'DGDYDGGDGGDYG.', '.DGGDDGDDGGDD.', '..u.DD.uDD.u..', '..u....u...u..'],
+  ], giant: [50, (b) => {
+    const T = ['#8a6238', '#b08450', '#d0a468', '#e6c088', '#f4d8a8', '#fff0cc'];
+    heap(b, 23, 43, 22);
+    for (const [x, y, w] of [[10, 5, 4], [36, 5, 4], [23, 0, 4.4], [16, 10, 3.4], [31, 10, 3.4]]) frond(b, 23, 20, x, y, w, '#6aa84a', 5);
+    for (let x = 1; x < 45; x++) {                      // 一个壳两粒，当中收腰；壳上一道道的筋顺着弯
+      const u = (x + 0.5 - 23) / 22, r = 12.5 * Math.sqrt(1 - u ** 6) * (1 - 0.38 * Math.exp(-(((u - 0.06) / 0.24) ** 2))) * (u > 0 ? 0.92 : 1);
+      for (let y = Math.round(30 - r); y < Math.round(30 + r); y++) { const v = (y + 0.5 - 30) / r, rib = Math.abs(((v * 2.4 + 9.5) % 1) - 0.5) < 0.1, rung = (x * 2 + Math.floor(v * 2.4 + 9.5) * 5) % 9 === 0; b.p(x, y, tone(T, -0.74 * v - 0.34 * u - 0.1 + (rib ? -0.6 : rung ? -0.42 : 0))); }
+    }
+    b.ell(9, 22, 3.4, 1.6, '#fff8e4').ell(33, 23, 2.8, 1.4, '#fff8e4').r(22, 18, 2, 4, '#8aa04a').r(22, 18, 1, 4, '#c0d080');
+    heap(b, 23, 43, 13); heap(b, 23, 44.5, 17);
+  }] });
+
+  /** 花生拔起来才看见：一蓬叶子底下，挂着一嘟噜。 */
+  F.PULLED.peanut = () => {
+    const c = F.crop('peanut', 4, 0), b = Px.brush(16, 26);
+    b.put(c, 0, 0).clear(0, 9, 16, 17);
+    for (const [x0, y0, x1, y1] of [[5, 9, 3, 14], [8, 9, 8, 16], [10, 9, 12, 14], [7, 9, 5, 20], [9, 9, 10, 20]]) b.line(x0, y0, x1, y1, '#c8a868');
+    for (const [x, y] of [[1, 13], [6, 15], [10, 13], [3, 19], [8, 19]]) b.r(x, y, 5, 5, '#4a2c22').r(x + 1, y, 3, 2, '#f4d8a8').r(x + 1, y + 2, 3, 2, '#d0a468').p(x + 3, y + 1, '#b08450').p(x + 3, y + 3, '#8a6238');
+    return b.c;
+  };
+
+  F.add('strawberry', { leaf: '#4f9a48', seed: '#e8c878', more: { h: '#ff9a92', R: '#e8303a', m: '#ffd890', k: '#a81c30', u: '#c4e090', Y: '#ffd23e', F: '#ffffff' }, rows: [
+    ['...LG...LG....', '..LGGD.LGGD...', '.LGDLGLGDGGD..', 'LGGGDGGGDLGGD.', '.DGDLGGDDGGD..', '...DDGGDDD....'],
+    ['...LG...LG....', '..LGGD.LGGD...', '.LGDLGLGDGGD..', 'LGGGDGGGDLGGD.', '.DGDFFLGFFGD..', '.LGFYYFFYYFG..', 'LGGDFFDDFFDGG.', '.DGuuDGDuuGD..', '...uu..Duu....'],
+    ['...LG...LG....', '..LGGD.LGGD...', '.LGDLGLGDGGD..', 'LGGGDFFGDLGGD.', '.DGDFYYFDGGD..', '.LGGDFFLGDLGG.', 'LGuuDGGuuDuuGD', '.hRRkGhRRkhRRk', '.RmRkDRmRkRmRk', '.hRRk.RRkkhRRk', '..kk..hRk..kk.', '.......k......'],
+  ] });
+})(globalThis.G = globalThis.G || {});

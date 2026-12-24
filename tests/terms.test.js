@@ -344,7 +344,7 @@ test('试菜：节气的料不摆出来，免得白费；自己种了地，用�
   assert.equal(G.Lab.test(s, ['rice', 'clam']).id, 'clam_rice');
   G.Farm.start(s);
   assert.deepEqual(G.Lab.items(s).sort(), ['clam', 'egg', 'rice'], '鸡蛋配得成韭菜盒子');
-  assert.equal(G.Lab.left(s), 11 + 6);
+  assert.equal(G.Lab.left(s), 11 + 8);
 });
 
 test('刚开的一局、醒来走走，还算空白档', () => {

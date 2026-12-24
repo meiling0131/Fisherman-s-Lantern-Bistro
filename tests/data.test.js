@@ -5,10 +5,10 @@ const { G } = require('./helpers');
 
 const ZONES = ['river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_far', 'beach', 'pool', 'pool_deep'];
 
-test('村里的菜谱 81 道（16 道天生会做，12 道要试出来，8 道时令菜，6 道节日菜，22 道节气菜，17 道地里来的），7 道海上学来的，各镇的另算；档位在 1–5，材料都是已知物品', () => {
-  assert.equal(G.RECIPE_ORDER.filter((id) => !G.RECIPES[id].town).length, 81);
+test('村里的菜谱 92 道（16 道天生会做，12 道要试出来，8 道时令菜，6 道节日菜，22 道节气菜，28 道地里来的，其中 8 道要试出来），7 道海上学来的，各镇的另算；档位在 1–5，材料都是已知物品', () => {
+  assert.equal(G.RECIPE_ORDER.filter((id) => !G.RECIPES[id].town).length, 92);
   const kind = (k) => G.RECIPE_ORDER.filter((id) => G.RECIPES[id][k] && !G.RECIPES[id].town).length;
-  assert.deepEqual([kind('hidden'), kind('season'), kind('fest'), kind('farm')], [12 + 6, 8, 6, 17]);
+  assert.deepEqual([kind('hidden'), kind('season'), kind('fest'), kind('farm')], [12 + 8, 8, 6, 28]);
   const from = (id) => G.RECIPE_ORDER.filter((r) => G.RECIPES[r].town === id).length;
   assert.equal(from('sea'), 7);
   for (const id of G.Town.IDS) assert.ok(from(id) >= 2, `${id} 的菜`);

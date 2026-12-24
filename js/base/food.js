@@ -74,6 +74,13 @@
     potato: { name: '土豆', kind: 'side', farm: true, worth: 6 },
     corn: { name: '玉米', kind: 'side', farm: true, worth: 8 },
     pumpkin: { name: '南瓜', kind: 'side', farm: true, worth: 9 },
+    garlic: { name: '蒜', kind: 'side', farm: true, worth: 7, taste: { aroma: 1 } },
+    carrot: { name: '胡萝卜', kind: 'side', farm: true, worth: 6, taste: { sweet: 1 } },
+    pea: { name: '豌豆', kind: 'side', farm: true, worth: 7 },
+    peanut: { name: '花生', kind: 'side', farm: true, worth: 7, taste: { aroma: 1 } },
+    strawberry: { name: '草莓', kind: 'side', farm: true, worth: 10, taste: { sweet: 1, sour: 1 } },
+    sweetpotato: { name: '红薯', kind: 'side', farm: true, worth: 6, taste: { sweet: 1 } },
+    cane: { name: '甘蔗', kind: 'side', farm: true, worth: 7, taste: { sweet: 1 } },
   };
 
   // ---- 五种味道：各地人的口味、改良菜都按这五样算，一样 0–3 ----
@@ -201,6 +208,17 @@
     catfish_eggplant: { name: '鲶鱼烧茄子', tier: 3, needs: { catfish: 1, eggplant: 1 }, time: 13, price: 74, style: 'stew', farm: true, hidden: true },
     three_treasures: { name: '地三鲜', tier: 3, needs: { potato: 1, eggplant: 1, chili: 1 }, time: 9, price: 70, style: 'toss', farm: true, hidden: true },
     chop_head: { name: '剁椒鱼头', tier: 4, needs: { carp: 1, chili: 2 }, time: 13, price: 90, style: 'stew', farm: true, hidden: true },
+    scallion_noodle: { name: '葱油拌面', tier: 2, needs: { flour: 1, scallion: 1 }, time: 7, price: 42, style: 'toss', farm: true },
+    garlic_shrimp: { name: '蒜蓉蒸虾', tier: 2, needs: { shrimp: 2, garlic: 1 }, time: 8, price: 44, style: 'stew', farm: true },
+    carrot_rice: { name: '胡萝卜焖饭', tier: 2, needs: { carrot: 1, rice: 1 }, time: 9, price: 40, style: 'stew', farm: true },
+    pea_cake: { name: '豌豆黄', tier: 2, needs: { pea: 1, sugar: 1 }, time: 9, price: 41, style: 'stew', farm: true },
+    vinegar_peanut: { name: '老醋花生', tier: 2, needs: { peanut: 1, vinegar: 1 }, time: 6, price: 42, style: 'toss', farm: true },
+    sugar_berry: { name: '冰糖草莓', tier: 2, needs: { strawberry: 1, sugar: 1 }, time: 6, price: 46, style: 'heat', farm: true },
+    ginger_crab: { name: '姜葱炒蟹', tier: 3, needs: { crab: 1, ginger: 1, scallion: 1 }, time: 10, price: 68, style: 'toss', farm: true },
+    silk_potato: { name: '拔丝红薯', tier: 3, needs: { sweetpotato: 1, sugar: 1 }, time: 9, price: 60, style: 'heat', farm: true },
+    cane_shrimp: { name: '甘蔗虾', tier: 3, needs: { cane: 1, shrimp: 2 }, time: 10, price: 66, style: 'heat', farm: true },
+    peanut_shrimp: { name: '宫保虾球', tier: 4, needs: { shrimp: 2, peanut: 1, chili: 1 }, time: 12, price: 90, style: 'toss', farm: true, hidden: true },
+    ginger_lobster: { name: '姜葱焗龙虾', tier: 5, needs: { lobster: 1, ginger: 1, scallion: 1 }, time: 16, price: 165, style: 'heat', farm: true, hidden: true },
     pumpkin_cup: { name: '南瓜海鲜盅', tier: 5, needs: { pumpkin: 1, lobster: 1, clam: 2 }, time: 16, price: 160, style: 'stew', farm: true, hidden: true },
 
     cumin_loach: { name: '孜然烤鳅', tier: 3, needs: { loach: 1, cumin: 1 }, time: 10, price: 120, style: 'heat', town: 'sand' },

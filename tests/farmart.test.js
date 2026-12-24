@@ -70,3 +70,19 @@ test('别处的种子，画也登记得进来：五步都有，自己的画法�
   assert.ok(F.IDS.includes('testtea'));
   assert.throws(() => F.add('testtea', {}), /撞上/);
 });
+
+test('后添的九样：长相晚一步到，没到的时候画成刚冒芽，不出错；到了以后五步都有，大个头也有', () => {
+  const late = words('garlic carrot pea scallion ginger sweetpotato cane peanut strawberry'), wait = F.crop('peanut', 4, 0);
+  assert.deepEqual(size(wait), size(F.crop('greens', 1, 0)));
+  assert.equal(F.giant('carrot').width, 48);
+  for (const id of late) assert.ok(G.Icons.has(id) && G.Icons.has(G.Farm.CROPS[id].dish), id + ' 的图标跟着头一批来');
+  require(resolve(root, 'js/art/farmfield.js'));
+  assert.deepEqual(late.filter((id) => !F.IDS.includes(id)), []);
+  for (const id of late) for (const step of [0, 1, 2, 3, 4]) for (const v of [0, 1]) {
+    const [w, h] = size(F.crop(id, step, v));
+    assert.ok(w === 16 && h >= 8 && h <= 40, `${id} 第 ${step} 步是 ${w}×${h}`);
+  }
+  assert.ok(F.crop('cane', 4, 0).height > 28, '甘蔗比人高');
+  assert.notEqual(F.crop('peanut', 4, 0), wait);
+  for (const id of words('carrot sweetpotato peanut')) { const [w, h] = size(F.giant(id)); assert.ok(w === 48 && h >= 40 && h <= 64, `大个头 ${id} 是 ${w}×${h}`); }
+});

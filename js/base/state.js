@@ -23,7 +23,7 @@
     work: {},                // 今天谁干了什么：居民 id -> { got, cook, serve, room }，见 village/residents.js
     inn: 0,                  // 今天客栈进账多少
     picked: {},              // 地上的时令料捡过哪几处，见 village/forage.js
-    farm: { eggs: 0, fruit: {}, prowl: 0, seed: 0, built: '', big: '', swap: 0, birds: 0 },      // 地里：没捡的蛋、摘过的果树、夜里来过没有、船上那包种子买了没有，见 village/farm.js
+    farm: { eggs: 0, fruit: {}, prowl: 0, seed: 0, built: '', big: '', swap: 0, birds: 0, sprout: [] },      // 地里：没捡的蛋、摘过的果树、夜里来过没有、船上那包种子买了没有，见 village/farm.js
     fest: { id: '', grade: 0, show: [], shot: 0 },      // 今天的节庆玩过没有、成绩；除夕备了哪几支烟花、放了几支，见 village/fest.js
     wish: '',                // 昨晚河灯上许的愿，今天应验
     pet: 0,                  // 摸过月牙镇的骆驼没有

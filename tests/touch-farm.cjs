@@ -48,7 +48,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     assert.equal(look.on, 'same', '头一格是照旧');
     assert.deepEqual([look.small, look.note, look.page], [0, true, true], '格子要够大，不能把屏幕撑宽');
     assert.deepEqual(look.ids.slice(0, 5), ['same', 'greens', 'radish', 'bean', 'cress'], '当季的排在前头');
-    assert.deepEqual(look.off, ['napa', 'eggplant', 'melon', 'taro', 'corn', 'chili', 'pumpkin'], '过了季的灰着，排在后头');
+    assert.deepEqual(look.off, ['napa', 'eggplant', 'melon', 'taro', 'corn', 'chili', 'pumpkin', 'sweetpotato', 'cane'], '过了季的灰着，排在后头');
     assert.ok(look.ids.indexOf('') > look.ids.indexOf('potato') && look.ids.indexOf('') < look.ids.indexOf('napa'), '「先不种」排在当季的后头');
     assert.deepEqual(look.lucky, [look.want], '宜种的那样盖一个红字');
     assert.deepEqual((await p.evaluate(layout)).bad, [], '不能压住别的按钮');

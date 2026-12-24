@@ -174,11 +174,15 @@
     ],
   };
   F.IDS = Object.keys(CROP);
-  /** 别处带回来的种子，画写在那一处的 <代号>icons.js 里，来这儿登记：leaf 叶子本色，seed 种子本色，more 字符画里另用的颜色，rows 半大、快熟、熟了三幅，sprout 冒芽那幅（不写是两片嫩叶）。写法照上头几张表。 */
-  F.add = (id, { leaf, seed, more = {}, rows, sprout }) => { G.join(CROP, { [id]: rows }); Object.assign(LEAF, { [id]: leaf }); Object.assign(SEED, { [id]: seed }); Object.assign(MORE, { [id]: more }); if (sprout) SPROUT[id] = sprout; F.IDS.push(id); };
+  /** 别处带回来的种子，画写在那一处的 <代号>icons.js 里，来这儿登记：leaf 叶子本色，seed 种子本色，more 字符画里另用的颜色，rows 半大、快熟、熟了三幅，sprout 冒芽那幅（不写是两片嫩叶），giant 大个头（写法见 GIANT）。写法照上头几张表。 */
+  F.add = (id, { leaf, seed, more = {}, rows, sprout, giant }) => { G.join(CROP, { [id]: rows }); Object.assign(LEAF, { [id]: leaf }); Object.assign(SEED, { [id]: seed }); Object.assign(MORE, { [id]: more }); if (sprout) SPROUT[id] = sprout; if (giant) GIANT[id] = giant; F.IDS.push(id); };
+  /** 从土里提起来跟长着的时候不一样的，自己画一张，见 art/farmfield.js。 */
+  F.PULLED = {};
+  F.pulled = (id, v) => (F.PULLED[id] ? memo('pulled:' + id, F.PULLED[id]) : F.crop(id, 4, v));
   /** 远远看过去是什么颜色：[叶子, 果子]。 */
   F.tint = (id) => [LEAF[id], MORE[id].R || MORE[id].Y || '#fffaea'];
-  F.crop = (id, step, v) => memo(`crop:${id}:${step}:${v ? 1 : 0}`, () => {
+  F.crop = (id, step, v) => (CROP[id] ? grown(id, step, v) : grown('greens', Math.min(step, 1), v));      // 长相还没下载到的（见 art/farmfield.js），先画成刚冒芽
+  const grown = (id, step, v) => memo(`crop:${id}:${step}:${v ? 1 : 0}`, () => {
     if (step === 0) return sown(id, v);
     const rows = step === 1 ? SPROUT[id] || SPROUT.two : CROP[id][step - 2];
     const c = rows.call ? rows(inkOf(id), v) : Px.map(v ? mirror(rows) : rows, inkOf(id)), body = Px.outline(c, dim(LEAF[id], 0.74)), b = Px.brush(16, body.height + 2);
@@ -283,7 +287,10 @@
       heap(b, 23, 56.5, 17);
     }],
   };
-  F.giant = (id) => memo('giant:' + id, () => { const [h, draw] = GIANT[id], b = Px.brush(46, h); draw(b); return Px.outline(b.c, LINE); });
+  F.giant = (id) => memo('giant:' + (GIANT[id] ? id : ''), () => { const [h, draw] = GIANT[id] || GIANT.radish, b = Px.brush(46, h); draw(b); return Px.outline(b.c, LINE); });
+
+  /** 画作物、大个头的家伙什，art/farmfield.js 也用。 */
+  F.kit = { CANE, orb, tone, frond, heart, heap, curl, tuft };
 
   // ---------- 荒着的地 ----------
   const STRAW = { '': '#74b04a', spring: '#86c456', summer: '#5aa040', autumn: '#c6a648', snow: '#b8a07a' };      // 荒草每个季节什么颜色

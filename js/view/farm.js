@@ -43,7 +43,7 @@
     if (img) g.drawImage(img, x, c.height - img.height);
   }
   function fresh(s, env) {
-    const wide = F.reach(s) * BED, f = s.farm, rain = s.daily.weather === '小雨', key = env.look + wide;
+    const wide = F.reach(s) * BED, f = s.farm, rain = s.daily.weather === '小雨', key = env.look + wide + ':' + (G.LATE || []).length;      // 晚到的画又到了一份，重画一遍
     if (!soil || soil.width !== wide) { soil = Px.make(wide, H, true); rows = [...Array(ROWS)].map(() => Px.make(wide, TILE + HEAD, true)); drawn = ''; }
     if (drawn !== key) { drawn = key; dirt = []; crops = []; next = 0; stir = null; for (const c of rows) c.getContext('2d').clearRect(0, 0, wide, c.height); }
     const p = G.player, on = F.index(Math.floor(p.x / TILE), Math.floor(p.y / TILE));
@@ -72,6 +72,11 @@
   }
 
   // ---------- 收上来的 ----------
+  let pops = [];                               // 刚收的那几棵往上一提就没了：{ c 画, x, y, from 几时起, dur }
+  function popping(add, env) {
+    pops = pops.filter((q) => env.time - q.from < q.dur);
+    for (const { c, x, y, from, dur } of pops) { const u = (env.time - from) / dur; add(y + 1, c, x, Math.round(y - c.height - 15 * Math.sin(u * 1.6)), 1 - u * u); }
+  }
   let pile = {};                               // 一下收了好几格：同一帧里一样的攒着，只冒一个字、只飞一个图标。东西 -> { n 几份, k 几格, x, y 加起来, by }
   function tally() {
     for (const [key, { n, k, x, y, by }] of Object.entries(pile)) {
@@ -146,6 +151,7 @@
     add(-2, soil, X, Y);
     rows.forEach((c, r) => add(Y + r * TILE + FEET, c, X, Y + r * TILE - HEAD));
     swaying(add, env);
+    popping(add, env);
     const beds = F.beds(s), left = X + beds * BED, edge = X + F.reach(s) * BED;
     if (edge > left) {                          // 下一垄拿矮篱笆围着：上下两道横的，左右两道竖的
       for (const [y, sort] of [[Y + 3, Y - 1], [Y + H + 3, Y + H + 2]]) for (const k of [0, 1]) { const c = capped(A.fence('h', k), env); add(sort, c, left + k * TILE, y - c.height); }
@@ -225,6 +231,8 @@
     on('farm:clear', (e) => { R.float(e.x, e.y - 10, '+' + e.n, { icon: e.kind === 'rock' ? 'stone' : 'wood', big: true, dur: 1.4 }); R.burst(e.x, e.y - 4, 12, CHIPS[e.kind], 46, 150, 0.6); });
     on('farm:reap', (e) => {
       if (!seen(e)) return;
+      const own = A.PULLED[e.id];
+      if (pops.length < 40) pops.push({ c: A.pulled(e.id, e.i & 1), x: e.x - 8, y: e.y + 8, from: R.time, dur: own ? 0.75 : 0.32 });
       const key = `${e.item} ${e.by ? e.by.id : ''}`, q = pile[key] || (pile[key] = { n: 0, k: 0, x: 0, y: 0, by: e.by });
       q.n += e.n; q.k++; q.x += e.x; q.y += e.y;
       R.burst(e.x, e.y, 4, LEAFY, 30, 130, 0.4);

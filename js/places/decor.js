@@ -473,4 +473,9 @@
   };
   /** 亮着没有：能点能熄的看开关，别的一直亮。 */
   D.lit = (q) => !q.off;
+
+  // 地里后添的三样大个头送的，见 village/farmcrops.js
+  floor('home', 'carrot_stand', '胡萝卜伞筒', 1, 1, 14, 0, 4, '掏空了，正好插把伞', { use: 'move', label: '抽把伞', say: ['抽出来又插回去。晴天，先不带', '伞上一股胡萝卜味'] });
+  floor('glow', 'yam_stove', '烤红薯炉', 1, 1, 12, 0, 5, '一掀盖，半条街都闻得见', { use: 'flip', label: '捅捅火', lamp: 40, say: ['皮裂了，糖汁滋滋地往外冒', '火熄了，炉膛里还捂着两个'] });
+  floor('home', 'peanut_bench', '花生长凳', 2, 1, 5, 0, 4, '一个壳，正好坐两粒', { use: 'sit', label: '坐坐', say: ['坐了这头，那头空着一粒的地方', '壳里垫了棉花，软的'] });
 })(globalThis.G = globalThis.G || {});

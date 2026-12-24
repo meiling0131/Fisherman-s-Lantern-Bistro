@@ -25,8 +25,11 @@
   // 开荒前的样子：, 草  o 石头  T 树桩。树桩就是原来长在这儿的树，见 base/map.js
   const WILD = [',,,o,,,o,,o,,,,,', ',,,,,T,,T,,,,T,o', ',,T,,o,,o,,,o,,,', ',o,,,,o,,,,o,T,,', ',,,oT,,o,o,,,,o,', ',,o,,oT,,T,T,T,,', ',,,,,,,,,,o,,,,,', ',,T,,,o,,T,,o,,o'].join('');
   const KIND = { ',': 'grass', o: 'rock', T: 'stump' };
-  // 底下压着的：她种过的每一垄一样旧东西，几包种子
-  const UNDER = { 96: 'plaque', 67: 'cress', 82: 'napa', 99: 'spool', 37: 'chive', 85: 'cuke', 100: 'horse', 54: 'eggplant', 71: 'melon', 103: 'hoe', 40: 'taro', 73: 'wine' };
+  // 底下压着的：她种过的每一垄一样旧东西，几包种子。最后一排的四样埋在 2.2 以后才有的那几行、那几垄
+  const UNDER = {
+    96: 'plaque', 67: 'cress', 82: 'napa', 99: 'spool', 37: 'chive', 85: 'cuke', 100: 'horse', 54: 'eggplant', 71: 'melon', 103: 'hoe', 40: 'taro', 73: 'wine',
+    3: 'garlic', 21: 'carrot', 118: 'pea', 26: 'cane',
+  };
   const YIELD = { rock: 2, stump: 3 };             // 敲开一块给几份石头，挖掉一个给几份木头
   /** 地里挖出来的旧东西，都是她留下的；说法见 story/farmlore.js。 */
   F.RELICS = { plaque: '木牌', spool: '线轴', horse: '小木马', hoe: '旧锄头', wine: '一坛酒' };
@@ -68,8 +71,8 @@
   F.unroll = (s) => { if (!F.open(s) || s.farm.rope) return; s.farm.rope = Math.max(1, s.farm.total); emit('farm:bed', { n: F.beds(s) }); };
 
   // ---------- 作物 ----------
-  // grow 头一回要几个钟头（一直不干），again 割了又长要几个钟头；n 一格几份；when 哪几季下得了种
-  // from 种子哪儿来：jar 她的罐子 | 数字 第几垄的石头底下 | boat 货船 | gift 别处的人给的。dish 头一回收到就会的菜；big 长得出大个头，头一回送这件家具
+  // grow 头一回要几个钟头（一直不干），again 割了又长要几个钟头，times 一共收几回；n 一格几份；when 哪几季下得了种
+  // from 种子哪儿来：jar 她的罐子 | 数字 第几垄的石头底下 | boat 货船 | home 灶台边发的芽 | hid、fair 见 farmcrops.js | gift 别处的人给的。dish 头一回收到就会的菜；big 长得出大个头，头一回送这件家具
 
   const ALL = ['autumn', 'winter', 'spring', 'summer'];
   F.CROPS = {
@@ -94,7 +97,7 @@
   F.add = (id, c) => { G.join(F.CROPS, { [id]: c }); F.ORDER.push(id); };
   /** 册子里提不提：别处的人给的，没得着以前哪儿也不提。 */
   F.told = (s, id) => F.CROPS[id].from !== 'gift' || !!s.farm.known[id];
-  F.TIMES = 3;                                     // 割了又长的，一共收几回
+  F.TIMES = 3;                                     // 割了又长的，一共收几回；自己写着 times 的照它的
   F.SOAK = 14;                                     // 浇一次管几个钟头
   const RAIN = 24, SLOW = 0.5;                     // 下一天雨管一天；干着长得慢几成
   const TOP_UP = 8;                                // 剩不到这么久才用再浇
@@ -215,7 +218,7 @@
       if (by) { const got = G.Residents.book(s, by).got; got[c.item] = (got[c.item] || 0) + n; }
       f.got[id] = (f.got[id] || 0) + 1;
       f.total++;
-      if (c.again && b.n + 1 < F.TIMES) Object.assign(b, { n: b.n + 1, age: 0, dry: 0 });
+      if (c.again && b.n + 1 < (c.times || F.TIMES)) Object.assign(b, { n: b.n + 1, age: 0, dry: 0 });
       else f.bed[i] = { was: id };
       emit('farm:reap', Object.assign(spot(i), { id, item: c.item, n, first, by: by || null }));
       for (const dish of [first && c.dish, f.total >= F.FEAST_AT && F.FEAST]) {
@@ -530,6 +533,8 @@
     G.Swap.update(dt, s);
     G.Birds.update(dt, s);
   };
+  /** 别的几份也要在夜里办的事：fn(s, 今天的 s.daily.farm)。跟下头一样，不掷骰子、不出声。 */
+  F.nights = [];
   /** 过一夜：夜里照长；雨、水渠浇一遍；昨天添的装好了；下蛋、磨豆腐；说不定长出个大个头。存档的副本上也要跑，所以不掷骰子、不出声。 */
   F.overnight = (s, hours) => {
     if (!F.open(s)) return;
@@ -543,6 +548,7 @@
       const n = f.off[to] ? 0 : Math.min(s.inv[from] || 0, F.WORKS.mill.most[F.lv(s, 'mill')]);
       if (n > 0) { s.inv[from] -= n; s.inv[to] = (s.inv[to] || 0) + n; }
     }
+    for (const fn of F.nights) fn(s, d);
   };
 
   /** 下一场及时雨：浇透，当场长一截。 */
