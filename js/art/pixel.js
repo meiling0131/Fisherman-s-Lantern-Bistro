@@ -199,6 +199,16 @@
     g.drawImage(src, 1, 1);
     return out;
   };
+  /** 描一圈深色的边：小人、摆设、图标都是这么描的。给画笔、给画布都行。 */
+  Px.out = (b) => Px.outline(b.c || b, G.PAL.line);
+
+  /** 一本账：memo(名字, 画法)，头一回照画法画，往后给同一张。 */
+  Px.memo = () => {
+    let kept = {};
+    const memo = (k, fn) => kept[k] || (kept[k] = fn());
+    memo.clear = () => { kept = {}; };
+    return memo;
+  };
 
   /**
    * 一种光斑：从中间往外怎么淡下去，stops 是 [[走到几成, 'r,g,b', 浓淡], …]，from 是中间一般亮的那一小块多大。

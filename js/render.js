@@ -397,10 +397,12 @@
     R.rebuild();
     hook();
     Px.onLost(R.refresh);
-    window.addEventListener('resize', R.resize);
-    window.addEventListener('orientationchange', () => setTimeout(R.resize, 250));
+    R.onResize(R.resize);
     if (window.ResizeObserver) new ResizeObserver(R.resize).observe(world.parentElement);
   };
+
+  /** 窗口换了大小、屏幕转了个方向（等它转完），就叫 fn。 */
+  R.onResize = (fn) => { window.addEventListener('resize', fn); window.addEventListener('orientationchange', () => setTimeout(fn, 250)); };
 
   // ---------- 小工具 ----------
   const sx = (x) => Math.round(x) - cam.x;
@@ -846,7 +848,7 @@
         const b = Px.brush(20, 22);
         b.r(1, 0, 18, 20, col).r(0, 1, 20, 18, col).r(8, 20, 4, 1, col).r(9, 21, 2, 1, col);
         b.r(1, 18, 18, 1, low);
-        return Px.outline(b.c, PAL.line);
+        return Px.out(b);
       });
     }
     return bubbleArt[gold ? 1 : 0];

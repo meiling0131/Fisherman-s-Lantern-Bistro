@@ -26,7 +26,47 @@
   /** 一段话按标点切成小截，放不下时只在标点后面换行。 */
   const CLAUSE = /[^，。！？：；]+[，。！？：；]*/g;
   U.phrases = (t) => U.esc(t).replace(CLAUSE, '<i class="ph">$&</i>');
-  U.clauses = (t) => t.match(CLAUSE) || [t];
+
+  // ---------- 说故事用的几样（整屏的 scenes.js、当面说话的 talk.js） ----------
+  /** 一句话逐字露出来，放进 p 里；没露的先占着位置，换行不会跳。返回 (n) => 露出前 n 个字。 */
+  U.typing = (p, text) => {
+    p.textContent = '';
+    const parts = (text.match(CLAUSE) || [text]).map((t) => {
+      const el = p.appendChild(U.node('<i class="ph"><span></span><span class="off"></span></i>'));
+      return { t, k: -1, on: el.firstChild, off: el.lastChild };
+    });
+    return (n) => {
+      let from = 0;
+      for (const c of parts) {
+        const k = G.clamp(n - from, 0, c.t.length);
+        from += c.t.length;
+        if (k === c.k) continue;
+        c.k = k;
+        c.on.textContent = c.t.slice(0, k);
+        c.off.textContent = c.t.slice(k);
+      }
+    };
+  };
+  /** 二选一：两句话摆成两个按钮，放进 box。 */
+  U.picks = (box, texts) => texts.forEach((t, i) => { const el = box.appendChild(U.node('<button class="act alt" data-a="pick"></button>')); el.dataset.i = i; el.textContent = t; });
+  /** 动作键一按下就开了新的一层，同一下的 click 会落在上头：手指在这几层上重新按过才算数。返回 (e) => 这一下算不算误碰。 */
+  U.stray = (...nodes) => {
+    let pressed = false;
+    for (const n of nodes) n.addEventListener('pointerdown', () => { pressed = true; }, true);
+    return (e) => e.isTrusted && e.detail > 0 && !pressed;
+  };
+  /** 用键盘看故事：空格、回车往下走，1、2 选，Esc 跳过。on() 是正放着，picks() 是摆着的两个按钮。 */
+  U.readKeys = ({ on, picks, choose, step, skip }) => window.addEventListener('keydown', (e) => {
+    if (!on() || e.metaKey || e.ctrlKey || e.altKey) return;
+    const go = [' ', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.key), two = picks(), at = two.indexOf(document.activeElement);
+    if (e.key === 'Escape') skip();
+    else if (two.length && ['1', '2'].includes(e.key)) choose(e.key - 1);
+    else if (two.length && e.key.startsWith('Arrow')) two[at ? 0 : 1].focus();
+    else if (two.length && go) { if (at < 0) two[0].focus(); else choose(at); }
+    else if (go) step();
+    else return;
+    e.preventDefault();
+  });
 
   U.starsHtml = (n, cls) => {
     let out = '';
@@ -233,8 +273,6 @@
   const slips = new Map();               // 单子的 key -> 节点；换样子不换节点，免得手指按着的时候没了
   U.hintName = (h) => HINT[h] || G.ITEMS[h].name + '就行';
   const hintIcon = (h) => (h === 'soup' ? 'pot' : h);
-  /** 有人端菜也有人做菜，店里离得开人。 */
-  const staffed = (s) => G.Residents.count(s, 'waiter') > 0 && G.Residents.count(s, 'chef') > 0;
   /** n 张单子里挂得下几张；挂不下的留一截写 +几（宽度和 css 里的 .slip 对得上）。 */
   function slipRoom(n) {
     const w = window.innerWidth, h = window.innerHeight, big = w >= 700 && h >= 700, flat = w > h && h <= 520;
@@ -246,7 +284,7 @@
   const roomTickets = (s) => (!s.inn.rooms.length || G.Residents.count(s, 'page') ? [] : G.Inn.todo(s).filter((q) => q.kind !== 'bed')
     .map((q) => ({ key: 'room:' + q.room, icon: WANT[q.kind], name: G.Inn.NAMES[q.room] + '房', stage: q.ok ? 'room' : 'lack', say: q.ok ? '送去' : '没菜', n: 1, left: 1 })));
   function syncTickets(s) {
-    const away = staffed(s) && !G.Hours.near();              // 店里有人照应，自己又走远了：不用盯着单子
+    const away = G.Sim.staffed(s) && !G.Hours.near();              // 店里有人照应，自己又走远了：不用盯着单子
     const all = G.Town.at ? [] : (away ? [] : G.Orders.tickets(s)).concat(roomTickets(s)), list = all.slice(0, slipRoom(all.length));
     const keys = list.map((t) => t.key).join(), more = all.length - list.length;
     set('tickets', !!all.length, (v) => { el.tickets.hidden = !v; });
@@ -369,7 +407,7 @@
     set('away', !!G.Town.at, (v) => { hud.classList.toggle('away', v); });
     syncTickets(s);
     syncEvents(s);
-    set('mission', slips.size > 0 && !staffed(s) && !(q && q.done), (v) => { el.mission.hidden = v; });      // 有单子的时候，任务先让一让
+    set('mission', slips.size > 0 && !G.Sim.staffed(s) && !(q && q.done), (v) => { el.mission.hidden = v; });      // 有单子的时候，任务先让一让
     const step = G.Sim.next(), restock = G.Sim.restock();
     const night = G.Tale.night, inn = s.inn.rooms.length && !G.Residents.count(s, 'page') ? G.Inn.todo(s)[0] : null;
     let extra = null;
@@ -429,7 +467,7 @@
     return Z.level(s) && Z.market(s) && !s.daily.bazaar.guests && goods && s.clock < 21 ? { id: 'mine', say: '今天赶集 · 去摆摊卖货' } : null;
   }
   /** 天晚了，收了牌，店里也用不着自己了。 */
-  const lateNight = (s) => s.clock >= 21 && !s.open && (staffed(s) || !G.customers.some((c) => c.state !== 'leave'));
+  const lateNight = (s) => s.clock >= 21 && !s.open && (G.Sim.staffed(s) || !G.customers.some((c) => c.state !== 'leave'));
   const THING = { station: '驿站', branch: '铺子', stove: '灶台', counter: '出餐台', sign: '招牌', trap: '鱼笼', boat: '货船', skiff: '渡口', home: '小屋', shop: '货郎', feast: '告示牌', fair: '节庆台', tree: '砍树', rock: '采石', stairs: '楼上', down: '楼下', desk: '客栈柜台', room: '客房' };
   const thingName = (o) => (o.act === 'bazaar' ? G.STALLS[o.id].name : o.act === 'chat' ? G.Side.name(o) : o.act === 'race' ? G.GAMES[o.id].name : THING[o.act] || G.buildingName(o.id));
   /** 大按钮上怎么说下一张单。 */
@@ -454,7 +492,7 @@
       return;
     }
     hands = s.daily.event.st === 'on' ? Math.max(0, hands - dt) : 0;
-    const busy = hands > 0 || G.Panels.isOpen() || G.Scenes.on() || G.Talk.on() || G.HomeUI.on() || titleNode || G.Tale.night || (G.Home.inside && !s.tale.news) || G.Sim.next() || (slips.size && !staffed(s)) || G.Sim.dayOver || G.Sim.resting || G.Town.at || G.Fight.cur || G.Glow.active() || G.Events.run
+    const busy = hands > 0 || G.Panels.isOpen() || G.Scenes.on() || G.Talk.on() || G.HomeUI.on() || titleNode || G.Tale.night || (G.Home.inside && !s.tale.news) || G.Sim.next() || (slips.size && !G.Sim.staffed(s)) || G.Sim.dayOver || G.Sim.resting || G.Town.at || G.Fight.cur || G.Glow.active() || G.Events.run
       || p.serve || p.intent || p.queued || G.spears.length || G.Input.busy();
     quiet = busy ? 0 : quiet + dt;
     if (quiet < QUIET) return;

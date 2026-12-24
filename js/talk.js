@@ -21,12 +21,10 @@
       <canvas width="16" height="${BUST.h}" aria-hidden="true"></canvas><b></b><p></p>
       <button class="talk-skip" data-a="skip">跳过</button><i class="next"></i></div></div>`);
     const q = (sel) => node.querySelector(sel);
-    cur = { s, script: G.Days.script(s, lines), done, opts: opts || {}, node, face: q('canvas'), who: q('b'), p: q('p'), more: q('.next'), clauses: [], text: '', shown: 0, t: 0, last: 0, look: null, gift: false };
-    // 动作键一按下就开口，同一下的 click 会落在刚铺满的这一层上：手指重新按过才算数
-    let pressed = false;
-    node.addEventListener('pointerdown', () => { pressed = true; }, true);
+    cur = { s, script: G.Days.script(s, lines), done, opts: opts || {}, node, face: q('canvas'), who: q('b'), p: q('p'), more: q('.next'), reveal: null, text: '', shown: 0, t: 0, last: 0, look: null, gift: false };
+    const stray = G.UI.stray(node);
     node.addEventListener('click', (e) => {
-      if (!cur || cur.node !== node || (e.isTrusted && e.detail > 0 && !pressed)) return;
+      if (!cur || cur.node !== node || stray(e)) return;
       const pick = e.target.closest('[data-a=pick]');
       if (e.target.closest('[data-a=skip]')) skip(); else if (pick) choose(+pick.dataset.i); else step();
     });
@@ -51,11 +49,7 @@
     cur.who.className = { [G.Story.HER]: 'her', [G.Story.HIM]: 'him' }[l.who] || '';
     cur.node.classList.toggle('told', !l.who);          // 旁白：没有像，没有名字
     cur.node.classList.toggle('small', !!(cur.look && cur.look.small));
-    cur.p.textContent = '';
-    cur.clauses = G.UI.clauses(l.text).map((text) => {   // 按标点分段，一段尽量不拆到两行；没露的先占着位置，换行不会跳
-      const el = cur.p.appendChild(G.UI.node('<i class="ph"><span></span><span class="off"></span></i>'));
-      return { text, k: -1, on: el.firstChild, off: el.lastChild };
-    });
+    cur.reveal = G.UI.typing(cur.p, l.text);
     write(0);
     portrait();
     G.bus.emit('talk:line', { who: l.who, small: !!(cur.look && cur.look.small) });
@@ -63,15 +57,7 @@
   /** 露出前 n 个字；出完了、后头接着二选一，就把两句话摆出来。 */
   function write(n) {
     cur.shown = n;
-    let at = 0;
-    for (const c of cur.clauses) {
-      const k = G.clamp(n - at, 0, c.text.length);
-      at += c.text.length;
-      if (k === c.k) continue;
-      c.k = k;
-      c.on.textContent = c.text.slice(0, k);
-      c.off.textContent = c.text.slice(k);
-    }
+    cur.reveal(n);
     const full = n >= cur.text.length, l = full && !cur.picks && cur.script.peek();
     if (l && l.ask) offer(cur.script.next());
     cur.more.hidden = !full || !!cur.picks;
@@ -79,7 +65,7 @@
   /** 二选一：两句话摆成两个按钮，跟在刚才那句底下。 */
   function offer(l) {
     cur.picks = G.UI.node('<div class="talk-picks"></div>');
-    l.opts.forEach((t, i) => { const el = G.UI.node('<button class="act alt" data-a="pick"></button>'); el.dataset.i = i; el.textContent = t; cur.picks.appendChild(el); });
+    G.UI.picks(cur.picks, l.opts);
     cur.p.after(cur.picks);
     cur.node.classList.add('ask');
     cur.last = performance.now();
@@ -106,13 +92,13 @@
     if (cur.gift) return finish();
     const l = cur.script.next();
     if (!l) return wrap();
-    if (l.ask) { cur.p.textContent = cur.text = ''; cur.clauses = []; offer(l); cur.more.hidden = true; } else line(l);      // 一上来就问的，没有上一句
+    if (l.ask) { cur.p.textContent = cur.text = ''; offer(l); cur.more.hidden = true; } else line(l);      // 一上来就问的，没有上一句
   }
   /** 话说完了：有礼就把礼摆出来看一眼，再点一下收下。 */
   function wrap() {
     const { gifts, open } = cur.opts;
     if (!(gifts && gifts.length) && !open) return finish();
-    cur.gift = true; cur.text = ''; cur.clauses = []; cur.shown = 0; cur.name = ''; cur.look = null;
+    cur.gift = true; cur.text = ''; cur.shown = 0; cur.name = ''; cur.look = null;
     cur.node.classList.add('told', 'gift');
     cur.node.classList.remove('small', 'ask');
     cur.who.textContent = '';
@@ -168,16 +154,6 @@
   T.init = (hud, root) => {
     layer = root;
     G.Days.show = T.play;
-    window.addEventListener('keydown', (e) => {
-      if (!cur || G.Panels.isOpen() || G.Scenes.on() || e.metaKey || e.ctrlKey || e.altKey) return;
-      const go = [' ', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.key), picks = cur.picks ? [...cur.picks.children] : [];
-      if (e.key === 'Escape') skip();
-      else if (picks.length && ['1', '2'].includes(e.key)) choose(e.key - 1);
-      else if (picks.length && e.key.startsWith('Arrow')) picks[document.activeElement === picks[0] ? 1 : 0].focus();
-      else if (picks.length && go) { const i = picks.indexOf(document.activeElement); if (i < 0) picks[0].focus(); else choose(i); }
-      else if (go) step();
-      else return;
-      e.preventDefault();
-    });
+    G.UI.readKeys({ on: () => cur && !G.Panels.isOpen() && !G.Scenes.on(), picks: () => (cur.picks ? [...cur.picks.children] : []), choose, step, skip });
   };
 })(globalThis.G = globalThis.G || {});

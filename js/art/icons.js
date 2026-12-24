@@ -5,7 +5,7 @@
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites;
   const I = (G.Icons = {});
   const defs = {};
-  const cache = {}, urls = {};
+  const { out } = Px, cache = {}, urls = {};
   const N = 16;
 
   /** 把一张小图居中放进 16 × 16。 */
@@ -18,9 +18,9 @@
   function draw(fn) {
     const b = Px.brush(N - 2, N - 2);
     fn(b);
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   }
-  const fromMap = (rows, pal) => fit(Px.outline(Px.map(rows, pal), PAL.line));
+  const fromMap = (rows, pal) => fit(out(Px.map(rows, pal)));
 
   I.get = (name) => cache[name] || (cache[name] = defs[name] ? defs[name]() : Px.make(N, N));
   I.url = (name) => urls[name] || (urls[name] = I.get(name).toDataURL());
@@ -498,7 +498,7 @@
     for (const x of [5, 9, 14, 18]) b.line(x, 7 + Math.abs(12 - x) / 3, x, 21 - Math.abs(12 - x) / 3, C.dim(body, 0.22));
     if (lit) b.ell(12, 15, 4, 5, '#ffc44d').ell(12, 16, 2.4, 3.4, '#fff2a0').r(11, 9, 2, 3, '#ffc44d');
     b.r(7, 23, 10, 2, cap).r(8, 25, 8, 1, C.dim(cap, 0.3)).r(11, 26, 2, 5, tassel).p(10, 30, tassel).p(13, 30, tassel);
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   };
   defs.lampOff = () => bigLamp('#8f8290', '#7a6e70', '#8a7f85', false);
   defs.lampOn = () => bigLamp('#e8503a', '#f2c84a', '#f2c84a', true);

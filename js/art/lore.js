@@ -458,7 +458,7 @@
 
     /** 二楼的窗子亮了。 */
     upstairs(g, W, H, v) {
-      const { gy } = lay(W, H), t = v.t, m = v.mem, cx = W >> 1, lv = Math.max(5, v.s.buildings.restaurant), on = ease((t - 0.8) / 1.2);
+      const { gy } = lay(W, H), t = v.t, cx = W >> 1, lv = Math.max(5, v.s.buildings.restaurant), on = ease((t - 0.8) / 1.2);
       yard(g, W, H, v, 'night');
       const all = front(g, v, lv, cx - 6, gy - 1), upper = all.filter((l) => l.r === 17 && l.y < gy - 30), rest = all.filter((l) => !upper.includes(l));
       if (on < 1) for (const l of upper) { g.fillStyle = `rgba(38,34,66,${1 - on})`; g.fillRect(l.x - 5, l.y - 4, 8, 6); }

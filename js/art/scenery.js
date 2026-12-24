@@ -8,18 +8,17 @@
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, X = G.Extras, O = G.Objects;
   const V = (G.Scenery = {});
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', LINE = PAL.line;
-  const out = (b) => Px.outline(b.c || b, LINE);
+  const { out } = Px;
   const ease = (k) => { const q = G.clamp(k, 0, 1); return q * q * (3 - 2 * q); };
   const wrap = (v, n) => ((v % n) + n) % n;
 
   // ---------- 底图：画一次就存着，换了尺寸重画 ----------
   let size = '', kept = {};
-  const parts = {};
   const still = (key, W, H, fn) => {
     if (size !== W + 'x' + H) { size = W + 'x' + H; kept = {}; }
     return kept[key] || (kept[key] = fn(Px.brush(W, H)));
   };
-  const part = (key, fn) => parts[key] || (parts[key] = fn());
+  const part = Px.memo();
 
   // ---------- 天、山、水 ----------
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -494,7 +493,7 @@
   };
 
   function bigRiver(g, W, H, v, both) {
-    const t = v.t, hz = Math.round(H * (both ? 0.31 : 0.56)), gy = Math.round(H * (both ? 0.62 : 0.86)), cx = W >> 1, mx = Math.round(W * (both ? 0.66 : H > W ? 0.84 : 0.8)), my = Math.round(H * (both ? 0.14 : H > W ? 0.06 : 0.15));
+    const t = v.t, hz = Math.round(H * (both ? 0.31 : 0.56)), gy = Math.round(H * (both ? 0.62 : 0.86)), mx = Math.round(W * (both ? 0.66 : H > W ? 0.84 : 0.8)), my = Math.round(H * (both ? 0.14 : H > W ? 0.06 : 0.15));
     g.drawImage(still('big:' + both, W, H, (b) => {
       fade(b, 0, hz + 1, NIGHT);
       stars(b, Math.round(hz * 0.9), 70);

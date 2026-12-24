@@ -51,8 +51,6 @@
   /** 客人的耐心、房钱，因为有猫多几倍。没有猫是 1。 */
   C.patience = (s) => { const n = C.count(s); return n ? 1 + FIRST + WAIT * n : 1; };
   C.rent = (s) => 1 + RENT * C.count(s);
-  /** 面板上写的：每只猫多几成。 */
-  C.GOOD = { rent: RENT, wait: WAIT, first: FIRST + WAIT };
   /** 亲密度亮几颗心（0–5）。 */
   C.hearts = (n) => HEARTS.filter((q) => n >= q).length;
   C.HEARTS = HEARTS.length;
@@ -170,13 +168,12 @@
   C.door = null;
   const PORCH = [{ x: 27, y: 21 }, { x: 19, y: 22 }];      // 大猫蹲在哪一格：告示牌右边的窗子底下；那儿拴着骆驼就换到左边。篮子放在它旁边
   const wet = (s) => s.daily.weather === '小雨';    // 冬天的「飘雪」也是它
-  const shuffle = (list) => list.map((v) => [G.random(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
   const TINT = [['white', 'calico'], ['tux', 'black'], ['tabby', 'grey']];      // 浅的、深的、不深不浅的：一窝里各来一只，一眼分得开
   /** 一窝三只：毛色、脾气、爱吃的都不一样，毛色也不和家里的重。 */
   function litter(s) {
-    const own = s.cats.map((k) => k.coat), left = TINT.map((g) => shuffle(g.filter((c) => !own.includes(c))));
-    const coats = shuffle(left.map((g) => g[0]).filter(Boolean)).concat(shuffle(left.flatMap((g) => g.slice(1))));
-    const tempers = shuffle(KIDS), fish = shuffle(FAVE);
+    const own = s.cats.map((k) => k.coat), left = TINT.map((g) => G.shuffle(g.filter((c) => !own.includes(c))));
+    const coats = G.shuffle(left.map((g) => g[0]).filter(Boolean)).concat(G.shuffle(left.flatMap((g) => g.slice(1))));
+    const tempers = G.shuffle(KIDS), fish = G.shuffle(FAVE);
     return coats.slice(0, 3).map((coat, i) => ({ coat, temper: tempers[i], fish: fish[i] }));
   }
   function visit(s) {
@@ -256,7 +253,7 @@
   function floorSpot(c, floor) { return some(open(floor).filter((t) => free(floor + ':' + t.x + ',' + t.y, c))); }
   const plain = (act, c, floor, t, more) => { const q = floorSpot(c, floor); return q && Object.assign({ act, floor, x: q.x, y: q.y, key: floor + ':' + q.x + ',' + q.y, t }, more); };
   /** 坐着的客人：吃着的、等着的都算。 */
-  const seated = () => G.customers.filter((c) => c.table >= 0 && (c.state === 'eat' || c.state === 'wait'));
+  const seated = C.seated = () => G.customers.filter((c) => c.table >= 0 && (c.state === 'eat' || c.state === 'wait'));
 
   /**
    * 每一件事去哪儿做：给出 { act, floor, x, y 站到哪一格, perch 从那儿跳上去的地方 { x, y, up }, t 做多久, dir, key 占着哪儿 }，这会儿做不了是 null。

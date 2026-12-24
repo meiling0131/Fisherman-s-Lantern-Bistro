@@ -6,9 +6,7 @@
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, X = G.Extras;
   const TILE = G.TILE;
   const Rm = (G.Room = {});
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
-  const out = (b) => Px.outline(b.c || b, PAL.line);
+  const memo = Px.memo(), { out } = Px;
   const { lit, dim, mix } = C;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', HI = '#ecc48a';
   const TOP = 28;                                       // 后墙高出第 0 行多少：最上面留一截挂灯笼

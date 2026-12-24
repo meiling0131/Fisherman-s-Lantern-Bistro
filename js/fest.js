@@ -87,7 +87,6 @@
   const PAUSE = 1.1;                       // 猜完一道，隔多久换下一道
   const BEATS = [0.62, 0.62, 0.62, 0.62, 0.52, 0.52, 0.52, 0.52, 0.44, 0.44, 0.44, 0.44, 0.44];      // 鼓点越来越紧
 
-  const shuffled = (list) => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const k = G.randInt(0, i); [a[i], a[k]] = [a[k], a[i]]; } return a; };
 
   /** 开一局。kind 决定怎么玩，marks 是每一下的得分（2 正好，1 差一点，0 偏了），grade 是最后的成绩。 */
   F.start = (id) => {
@@ -100,10 +99,10 @@
     } else if (g.kind === 'press') {
       Object.assign(g, { v: 0, hold: false, rest: 0, line: G.randRange(0.62, 0.86) });
     } else if (g.kind === 'pick') {
-      Object.assign(g, { gifts: shuffled(GIFT), open: [] });
+      Object.assign(g, { gifts: G.shuffle(GIFT), open: [] });
     } else if (g.kind === 'riddle') {
       g.i = 0; g.rest = 0; g.chosen = -1;
-      g.list = shuffled(G.RIDDLES).slice(0, 3).map((r) => { const options = shuffled(r.options); return { q: r.q, options, answer: options.indexOf(r.options[0]) }; });
+      g.list = G.shuffle(G.RIDDLES).slice(0, 3).map((r) => { const options = G.shuffle(r.options); return { q: r.q, options, answer: options.indexOf(r.options[0]) }; });
     } else if (g.kind === 'kite') {
       Object.assign(g, { v: 0.2, vel: 0, hold: false, inside: 0, frac: 0, ok: false, phase: G.random() * Math.PI * 2 });
       g.center = wind(g);
@@ -180,15 +179,8 @@
       while (g.marks.length < g.beats.length && g.t > g.beats[g.marks.length] + DRUM.near) g.marks.push(0);
       if (g.t > g.beats[g.beats.length - 1] + DRUM.tail) finish(g, F.race(g).me > F.race(g).rival, sum(g) >= g.beats.length * 0.9);
     } else if (g.kind === 'kite') {
-      g.vel = G.clamp(g.vel + (g.hold ? KITE.up : -KITE.down) * dt, -KITE.top, KITE.top);
-      g.v += g.vel * dt;
-      if (g.v < 0 || g.v > 1) { g.v = G.clamp(g.v, 0, 1); g.vel = 0; }
       g.center = wind(g);
-      g.ok = Math.abs(g.v - g.center) <= KITE.band;
-      if (g.t > KITE.ready) {
-        if (g.ok) g.inside += dt;
-        g.frac = g.inside / (KITE.dur - KITE.ready);
-      }
+      G.Wok.follow(g, KITE, KITE.band, dt);
       if (g.t >= KITE.dur) finish(g, g.frac >= KITE.perfect, g.frac >= KITE.good);
     } else if (g.kind === 'press' || (g.kind === 'rocket' && g.phase === 'fire')) {
       const r = g.kind === 'press' ? PRESS : ROCKET;

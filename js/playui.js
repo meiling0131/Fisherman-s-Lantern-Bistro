@@ -4,31 +4,22 @@
   'use strict';
 
   const V = (G.PlayUI = {});
-  const R = G.Play, Z = G.Bazaar, Y = G.PlayArt, A = G.BazaarArt, PAL = G.PAL, Px = G.Px;
+  const R = G.Play, Z = G.Bazaar, Y = G.PlayArt, A = G.BazaarArt, Px = G.Px;
   const W = R.W, H = R.H, TAU = Math.PI * 2;
   const GOLD = '#ffd342', DARK = '#4a3444';
   const ico = (n, k) => G.Icons.img(n, k);
 
   let c = null, clock = 0, job = null;           // job 是正开着的小窗
   V.demo = false;                                // 正在走示范那一局：声音先别响
-  const { rect, oval } = G.Arcade.pens(() => c);
+  const { rect, oval, put, number, finger } = G.Arcade.pens(() => c);
   const busy = () => !!job && job.phase === 'play' && !job.quit;
   const q = (sel) => job.root.querySelector(sel);
-  const put = (img, x, y) => c.drawImage(img, Math.round(x), Math.round(y));
   const flip = (img) => img.flip || (img.flip = Px.flipX(img));
-  const pixel = { p: (x, y, col) => { rect(x, y, 1, 1, col); return pixel; } };
-  /** 描了边的数字。 */
-  function number(text, x, y, col) {
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) G.Room.digits(pixel, text, x + dx, y + dy, PAL.line);
-    G.Room.digits(pixel, text, x, y, col);
-  }
   /** 往上飘的「+几」。 */
   function pops(j, dt) {
     for (const p of j.pops) { p.t += dt; if (p.t < 1.1) number('+' + p.n, p.x - 4, p.y - 6 - p.t * 14, p.n > 3 ? GOLD : '#fff8e8'); }
     j.pops = j.pops.filter((p) => p.t < 1.1);
   }
-  /** 示范用的手指。 */
-  function finger(x, y, down) { put(G.Icons.get('hand'), x - 4, y - 2 + (down ? 0 : -4)); if (down) { c.globalAlpha = 0.5; oval(x, y, 5, 3, '#ffffff'); c.globalAlpha = 1; put(G.Icons.get('hand'), x - 4, y - 2); } }
 
   // ---------- 套圈 ----------
 
@@ -206,7 +197,7 @@
     j.out = Z.finish(G.state, j.g);
     j.phase = 'done';
     j.doneT = 0;
-    if (j.g.score) j.fx.spark(75, 44, j.g.score >= 8 ? 34 : 14, ['#fff6c8', GOLD, '#ff9a3c'], j.g.score >= 8 ? 90 : 50, 40);
+    if (j.g.score) j.fx.cheer(j.g.score >= 8);
     G.UI.refresh();
     show();
   }
@@ -234,7 +225,7 @@
 
   // ---------- 手指和键盘 ----------
 
-  const spot = (e) => { const r = job.cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H, k: W / r.width }; };
+  const spot = (e) => G.Arcade.spot(job.cv, e);
   function down(e) {
     if (e.target.closest('.x')) { if (job) job.quit = true; return; }
     if (e.button || !job || job.phase !== 'play' || job.g.done || e.target.closest('button')) return;
@@ -262,22 +253,13 @@
     dialog: true,
     cls: 'wok-sheet play-sheet',
     locked: busy,
-    render: () => `<div class="wok playing">
-      <div class="wok-view"><canvas width="${W}" height="${H}"></canvas><div class="pl-demo">看人玩一把</div><div class="wok-grade" aria-live="polite"></div></div>
-      <div class="wok-side"><div class="wok-tip"></div><div class="wok-foot"></div></div></div>`,
+    render: () => G.Arcade.html('playing', '<div class="pl-demo">看人玩一把</div>'),
     onOpen: (body, arg) => {
-      const root = body.querySelector('.wok'), cv = root.querySelector('canvas'), sheet = body.parentElement;
-      job = Object.assign({ id: arg.id, phase: 'intro', root, cv, fx: G.Arcade.sparks(rect), g: null, out: null, quit: false }, blank());
-      c = cv.getContext('2d');
-      c.imageSmoothingEnabled = false;
-      G.Arcade.fit(cv, true);
+      job = Object.assign({ id: arg.id, phase: 'intro', fx: G.Arcade.sparks(rect), g: null, out: null, quit: false }, blank());
+      c = G.Arcade.mount(body, job, { big: true, down, move, up });
       show();
-      sheet.addEventListener('pointerdown', down);
-      sheet.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', up);
-      window.addEventListener('pointercancel', up);
     },
-    onClose: () => { job = null; V.demo = false; window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); },
+    onClose: () => { job = null; V.demo = false; },
     on: (a, d) => {
       const j = job;
       if (!j || (j.phase === 'done' && j.doneT < 0.45)) return;                 // 手还没停下来，先不认
@@ -314,9 +296,6 @@
   V.current = () => job;
 
   V.init = () => {
-    const refit = () => { if (job) G.Arcade.fit(job.cv, true); };
-    window.addEventListener('resize', refit);
-    window.addEventListener('orientationchange', () => setTimeout(refit, 250));
     window.addEventListener('keydown', (e) => {
       if (!busy() || job.g.kind !== 'run') return;
       const n = { ArrowUp: -1, ArrowLeft: -1, w: -1, a: -1, ArrowDown: 1, ArrowRight: 1, s: 1, d: 1 }[e.key];

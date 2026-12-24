@@ -101,7 +101,6 @@
     { id: 'garden', name: '院子搬进屋', ids: ['orchid', 'bamboo_pot', 'bonsai', 'pond'], cosy: 6 },
     { id: 'scholar', name: '琴棋书画', ids: ['guqin', 'chess', 'bookcase', 'scroll'], cosy: 6 },
   ];
-  D.setOf = (id) => G.FURN_SETS.find((q) => q.ids.includes(id)) || null;
 
   /** 下一个节还有几天：{ name, left }；今天就是，或者故事还没开始，返回 null。 */
   function nextFest(s) {

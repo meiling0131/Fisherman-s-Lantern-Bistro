@@ -4,7 +4,7 @@
   'use strict';
 
   const U = (G.CatUI = {});
-  const C = G.Cats, P = G.Panels, A = G.WearArt, TILE = G.TILE, LIFT = G.Inn.LIFT;
+  const C = G.Cats, P = G.Panels, A = G.WearArt, LIFT = G.Inn.LIFT;
   const esc = G.UI.esc, words = G.UI.phrases;
   const ico = (name, cls) => G.Icons.img(name, cls);
   const PINK = '#ffd0d8', LOVE = ['#ff9ab0', '#ffc4d0', '#ffd65a'];
@@ -380,7 +380,7 @@
       const s = G.state;
       R.float(e.x, e.y - 18, '哐当！', { color: '#ffb48a', big: true, dur: 1.6 });
       R.burst(e.x + 10, e.y + 8, 12, ['#ffffff', '#6f9fc4', '#fff8e8'], 46, 160, 0.7);
-      G.customers.filter((c) => c.table >= 0 && (c.state === 'eat' || c.state === 'wait')).forEach((c, i) => setTimeout(() => {
+      C.seated().forEach((c, i) => setTimeout(() => {
         if (G.state === s && !G.Home.inside && G.Sim.seen(c.actor)) R.float(c.actor.x, c.actor.y - 40, i % 2 ? '哈哈哈！' : '哎哟，好猫！', { icon: 'coin', color: '#ffe9a8', dur: 1.8 });
       }, 260 + i * 160));
       G.UI.toast(`${e.name}碰翻一只空碗，满堂大笑，小费多了 ${e.coins} 金币`, 'good');

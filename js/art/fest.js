@@ -4,10 +4,8 @@
 
   const Px = G.Px, PAL = G.PAL, C = G.Color, X = G.Extras;
   const A = (G.FestArt = {});
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
+  const memo = Px.memo(), { out } = Px;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', RED = '#e2483a', GOLD = '#f2c84a';
-  const out = (b) => Px.outline(b.c || b, PAL.line);
 
   // ---------- 挂在彩串上的 ----------
 
@@ -39,8 +37,6 @@
     qingming: ['willow', 'paper'], dragon: ['flag0', 'pouch', 'flag1', 'flag2', 'pouch', 'flag3'], seven: ['star', 'lotus', 'ball'], moon: ['rabbit', 'moon', 'red'],
   };
   A.hang = (id, i) => { const set = HANG[id]; return A.orn(set[i % set.length]); };
-  /** 晚上亮不亮：清明和端午挂的不是灯。 */
-  A.glows = (id) => id !== 'qingming' && id !== 'dragon';
 
   // ---------- 节庆台 ----------
 
@@ -168,7 +164,6 @@
   };
   /** 广场上这个节摆什么；step 是动画的第几格（0 或 1）。 */
   A.piece = (id, step) => memo(`piece:${id}:${step}`, () => PIECE[id](step));
-  A.PIECE_LIGHT = { solstice: 66, lantern: 62, moon: 40, newyear: 0, eve: 34, seven: 30 };
 
   // ---------- 门口 ----------
 

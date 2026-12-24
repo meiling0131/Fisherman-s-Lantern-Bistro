@@ -4,8 +4,7 @@
 
   const Px = G.Px, PAL = G.PAL, C = G.Color;
   const S = (G.Sprites = {});
-  const cache = {};
-  const memo = (key, fn) => cache[key] || (cache[key] = fn());
+  const memo = Px.memo(), { out } = Px;
 
   // =====================================================================
   // 角色：二头身，内框 14 × 22（上面 3 行留给帽子），描边后 16 × 24。
@@ -324,7 +323,7 @@
     if (hat) stamp(grid, hat.slice(1), hat[0]);
     if (pin && pin[dir]) stamp(grid, pin[dir].slice(1), pin[dir][0]);
     if (look.beard && BEARD[dir]) stamp(grid, BEARD[dir].slice(1), BEARD[dir][0]);
-    return Px.outline(Px.map(grid.map((r) => r.join('')), Object.assign(charPal(look), pin && pin.pal)), PAL.line);
+    return out(Px.map(grid.map((r) => r.join('')), Object.assign(charPal(look), pin && pin.pal)));
   }
 
   // 路人的长相有上千种，画过就全留着会越攒越多。只留最近用过的这么多种，丢了的再来时重画一套
@@ -526,7 +525,7 @@
     return memo(`giant:${sp}:${i}:${frame ? 1 : 0}`, () => fishTop(sp, i * Math.PI * 2 / n, frame ? 1 : 0, 1.65));
   };
   /** 放大的鱼（图标用）。 */
-  S.fishBig = (sp, scale) => memo(`fishBig:${sp}:${scale}`, () => Px.outline(fishTop(sp, -0.5, 0, scale), PAL.line));
+  S.fishBig = (sp, scale) => memo(`fishBig:${sp}:${scale}`, () => out(fishTop(sp, -0.5, 0, scale)));
 
   // ---- 沙滩上的螃蟹和蛤蜊 ----
   const CRAB = [
@@ -534,12 +533,11 @@
     ['rr.......rr', '.r.......r.', '.r.rrrrr.r.', '..rrrrrrr..', '.rrwrrrwrr.', '..rsrrrsr..', '..s.s.s.s..'],
   ];
   const CLAM = ['..wwww..', '.wpwpww.', 'wpwpwpww', 'wwpwpwpw', '.xxxxxx.'];
-  S.crab = (frame) => memo('crab:' + (frame ? 1 : 0), () => Px.outline(Px.map(CRAB[frame ? 1 : 0], { r: '#e2603a', s: '#b8452c', w: '#fff8e8' }), PAL.line));
-  S.clam = () => memo('clam', () => Px.outline(Px.map(CLAM, { w: '#f6ead6', p: '#d6aec4', x: '#cdb9a2' }), PAL.line));
+  S.crab = (frame) => memo('crab:' + (frame ? 1 : 0), () => out(Px.map(CRAB[frame ? 1 : 0], { r: '#e2603a', s: '#b8452c', w: '#fff8e8' })));
+  S.clam = () => memo('clam', () => out(Px.map(CLAM, { w: '#f6ead6', p: '#d6aec4', x: '#cdb9a2' })));
   /** 沙滩上的大个头：整个放大一倍。 */
   S.shellGiant = (sp, frame) => memo(`shell:${sp}:${frame ? 1 : 0}`, () => Px.scale(sp === 'clam' ? S.clam() : S.crab(frame), 2));
 
   /** 清空缓存（调试用）。 */
-  S.reset = () => { chars.clear(); for (const k of Object.keys(cache)) delete cache[k]; };
-  Px.onLost(S.reset);      // 刚来的人还没留底稿
+  Px.onLost(() => { chars.clear(); memo.clear(); });      // 刚来的人还没留底稿
 })(globalThis.G = globalThis.G || {});

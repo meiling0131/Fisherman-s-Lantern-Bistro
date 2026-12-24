@@ -7,9 +7,7 @@
   const Ho = (G.House = {});
   const { bricks, planksV } = G.Objects.kit;
   const { lit, dim, mix } = G.Color;
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
-  const out = (b) => Px.outline(b.c || b, PAL.line);
+  const memo = Px.memo(), { out } = Px;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', HI = '#ecc48a', GOLD = '#f2c84a';
 
   const X0 = 266, W = 236, BASE = 336;            // 屋檐左边、连屋檐多宽、墙脚

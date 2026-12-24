@@ -409,7 +409,7 @@
   };
   /** 点到逛集的人：说句话。没点到返回 false。 */
   Z.greet = (x, y) => {
-    const c = Z.folk.find((q) => Math.abs(x - q.actor.x) <= 9 && y > q.actor.y - 24 && y < q.actor.y + 5);
+    const c = Z.folk.find((q) => G.Actor.hit(q.actor, x, y));
     if (!c) return false;
     G.bus.emit('bazaar:hello', { x: c.actor.x, y: c.actor.y, text: G.pick(Z.market(G.state) ? BUSY : HELLO) });
     return true;

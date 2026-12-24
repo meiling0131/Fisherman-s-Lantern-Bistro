@@ -59,9 +59,7 @@
         <div class="body"></div>
       </div>`);
     cur = { name, arg, def, shade, sheet, at: performance.now(), body: sheet.querySelector('.body'), titleEl: sheet.querySelector('.title'), subEl: sheet.querySelector('.sub') };
-    // 动作键一按下就开面板，同一下的 click 会落在刚弹出来的面板上：手指重新按过才算数
-    const c = cur, stray = (e) => e.isTrusted && e.detail > 0 && !c.pressed, close = (e) => { if (!stray(e)) P.close(); };
-    for (const n of [shade, sheet]) n.addEventListener('pointerdown', () => { c.pressed = true; }, true);
+    const stray = G.UI.stray(shade, sheet), close = (e) => { if (!stray(e)) P.close(); };
     if (!def.modal) {
       shade.addEventListener('click', close);
       sheet.querySelector('.x').addEventListener('click', close);

@@ -5,11 +5,9 @@
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, K = G.Objects.kit, T = G.TownArt.kit;
   const Z = (G.BazaarArt = {});
   const TILE = G.TILE;
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
+  const memo = Px.memo(), { out } = Px;
   const { lit, dim } = C;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', GOLD = '#e8b23a', CREAM = '#fff3dc', RED = '#d8432f', INK = '#4a2f27';
-  const out = (b) => Px.outline(b.c || b, PAL.line);
 
   // ---------- 小零件 ----------
   /** 红灯笼，(x, y) 是挂绳的上头。 */
@@ -298,7 +296,6 @@
     const g = Z.GROUND, b = Px.brush(g.w * TILE, g.h * TILE), on = new Set(), pk = PAL.plank, snow = look === 'snow';
     for (const [x0, y0, x1, y1, need] of WALK) if (lv >= need) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) on.add(x + ',' + y);
     const has = (x, y) => on.has(x + ',' + y);
-    const tall = (x, y) => (x === 56 || x === 57) && !(has(x - 1, y) || has(x + 2, y) && x === 57);      // 南北向的那条，板子横着铺
     for (const k of on) {
       const [tx, ty] = k.split(',').map(Number), x = (tx - g.x) * TILE, y = (ty - g.y) * TILE, cross = tx >= 56 && tx <= 57 && !(ty === 27 || ty === 28 || ty === 32 || ty === 33 || ty === 36);
       b.r(x, y, TILE, TILE, pk[1]);

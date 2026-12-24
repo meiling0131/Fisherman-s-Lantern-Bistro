@@ -6,8 +6,7 @@
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, K = G.Objects.kit;
   const Mc = (G.Machines = {});
   const TILE = G.TILE;
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
+  const memo = Px.memo(), { out } = Px;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468';
   const FOAM = PAL.foam, WATER = ['#bfeef2', '#7fd4de', '#4fb5cb'];
 
@@ -49,7 +48,7 @@
       if (near < 1.9 && d >= r - 1 && d < r + 3.2) return WOODL;                 // 伸出去的水斗
       return null;
     });
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   }
   Mc.wheel = (lv, step, full) => memo(`wheel:${lv}:${step}:${full}`, () => {
     const m = MILL[lv], L = 42, W = L + 52, H = 60, b = Px.brush(W, H);
@@ -99,7 +98,7 @@
     const cy = base + 24 - [15, 11, 7, 3, 0][lift], sunk = lift === 4;
     // 吊网的绳，从架子顶上到四根竹撑交叉的地方
     top.line(cx, 10, cx, cy - 15, '#e6cf9a');
-    b.put(Px.outline(top.c, PAL.line), -1, -1);
+    b.put(out(top), -1, -1);
     // 网：四角张开，中间兜下去
     const net = Px.brush(W, H), half = 19, deep = 10;
     for (let y = -deep; y <= deep + 4; y++) for (let x = -half; x <= half; x++) {
@@ -121,7 +120,7 @@
       const ex = cx + sx * half, ey = cy + (back ? -deep : deep - 4), px0 = cx, py0 = cy - 15;
       for (let k = 0; k <= 30; k++) { const q = k / 30, x = G.lerp(px0, ex, q), y = G.lerp(py0, ey, q * q); rib.r(Math.round(x), Math.round(y), 1, 2, m.rib); }
     }
-    b.put(Px.outline(rib.c, PAL.line), -1, -1);
+    b.put(out(rib), -1, -1);
     if (sunk) for (const [dx, dy, k] of [[-17, 10, 9], [6, 12, 10], [-6, -9, 8], [10, -8, 7]]) b.r(cx + dx, cy + dy, k, 1, FOAM);
     else for (let i = 0; i < 5; i++) b.p(cx - 14 + i * 7, cy + deep + 3 + ((i * 5 + lift * 3) % 9), FOAM);      // 往下滴水
     crate(b, 34, base - 10, full, ['sardine', 'clam', 'crab']);
@@ -140,7 +139,7 @@
   Mc.trestle = (h) => memo('trestle:' + h, () => {
     const b = Px.brush(13, h + 1), x = 6;
     b.line(x - 2, 0, x - 5, h, WOODD).line(x - 1, 0, x - 4, h, WOOD).line(x + 1, 0, x + 4, h, WOOD).line(x + 2, 0, x + 5, h, WOODD).r(x - 4, Math.round(h * 0.6), 9, 1, WOODD);
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   });
   /** 沿着一串拐点（格）铺一条水槽。返回 { c, x, y 左上角（像素）, legs 该架木脚的地方 }。 */
   Mc.pipe = (key, at) => memo('pipe:' + key, () => {
@@ -179,7 +178,7 @@
     const b = Px.brush(9, 9);
     if (down) b.r(0, 4, 6, 1, WOODL).r(0, 5, 6, 1, WOOD).r(5, 2, 3, 6, PAL.iron).r(5, 2, 1, 6, '#9a98a8');
     else b.line(1, 8, 4, 4, WOODL).line(2, 8, 5, 4, WOOD).r(2, 1, 6, 3, PAL.iron).r(2, 1, 6, 1, '#9a98a8');
-    const c = Px.outline(b.c, PAL.line);
+    const c = out(b);
     return left ? Px.flipX(c) : c;
   });
   Mc.post = (gold) => memo('post:' + (gold ? 1 : 0), () => {
@@ -188,7 +187,7 @@
     b.r(0, 3, 17, 3, WOODL).r(0, 5, 17, 1, WOODD).line(3, 6, 7, 11, WOODD).line(13, 6, 9, 11, WOODD);
     b.r(1, 0, 3, 3, gold ? '#ffe27a' : PAL.iron).r(13, 0, 3, 3, gold ? '#ffe27a' : PAL.iron).p(2, 1, '#fff8e8').p(14, 1, '#fff8e8');
     b.ell(8.5, 35.5, 5, 2.5, PAL.stone).r(5, 34, 3, 1, C.lit(PAL.stone, 0.4));
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   });
   /** 吊篮：吊轮在画布顶上正中。items 是冒头的几样（最多三样），空着就是回程的空篮。 */
   Mc.basket = (items) => memo('basket:' + items.join(','), () => {
@@ -199,7 +198,7 @@
     b.put(goods.c, 0, 0);
     for (let y = 14; y < 22; y++) for (let x = y > 20 ? 3 : 2; x < (y > 20 ? 13 : 14); x++) b.p(x, y, (Math.floor(x / 2) + y) % 2 ? WOOD : WOODL);
     b.r(1, 14, 14, 1, '#ecc48a').r(2, 18, 12, 1, WOODD);
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   });
 
   /** 小馆门口的收货筐：帮手们背回来的东西放这儿。full 是刚倒进去、还冒着尖。 */
@@ -218,7 +217,7 @@
     }
     b.r(0, 10, 18, 2, '#ecc48a').r(0, 12, 18, 1, WOODD).r(1, 17, 16, 1, WOODD);
     b.r(19, 11, 11, 12, WOODD).r(19, 11, 11, 3, WOODL).r(19, 15, 11, 3, WOOD).r(19, 19, 11, 3, WOOD).r(19, 11, 11, 1, '#ecc48a').r(20, 11, 1, 12, WOODD).r(28, 11, 1, 12, WOODD);
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   });
 
   // ---------- 曲水流觞 ----------
@@ -235,7 +234,7 @@
     return { c: b.c, x: x0, y: y0 };
   });
   /** 托着菜漂的小木盘。 */
-  Mc.raft = () => memo('raft', () => { const b = Px.brush(12, 6); b.ell(6, 3, 6, 2.6, WOODD).ell(6, 2.4, 5.4, 2, WOODL).ell(6, 2.4, 3.6, 1.2, '#ecc48a'); return Px.outline(b.c, PAL.line); });
+  Mc.raft = () => memo('raft', () => { const b = Px.brush(12, 6); b.ell(6, 3, 6, 2.6, WOODD).ell(6, 2.4, 5.4, 2, WOODL).ell(6, 2.4, 3.6, 1.2, '#ecc48a'); return out(b); });
 
   /** 建造面板里「运输线」的小图：到这一级添的那一段。 */
   Mc.linePreview = (lv) => {

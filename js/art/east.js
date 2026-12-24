@@ -5,8 +5,7 @@
   const Px = G.Px, PAL = G.PAL, C = G.Color, K = G.Objects.kit;
   const E = (G.East = {});
   const TILE = G.TILE;
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
+  const memo = Px.memo(), { out } = Px;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a';
   const ROCK = PAL.stone, ROCKL = C.lit(PAL.stone, 0.4), ROCKD = C.dim(PAL.stone, 0.3);
 
@@ -51,7 +50,7 @@
     }
     b.r(mid - 2, 0, 4, deep + 2, C.lit(roof, 0.42)).r(mid + 1, 0, 1, deep + 2, dk).r(mid - 3, 0, 6, 2, lt).r(mid - 3, deep, 6, 3, '#e8b23a').p(mid - 3, deep, '#fff6c8');
     lantern(b, x0 + 8, wy + 3); lantern(b, W - x0 - 9, wy + 3);
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   });
 
   // ---------- 东山路口的落石 ----------
@@ -62,7 +61,7 @@
     b.ell(5, 11, 5, 4, '#6f9a4a').ell(3, 9, 3, 2.5, '#8fbf5a');
     b.r(38, 6, 2, 18, WOODD).r(31, 2, 15, 10, WOODL).r(31, 2, 15, 1, PALE).r(31, 11, 15, 1, WOODD);         // 「修路」的牌子：一把镐
     b.line(35, 9, 41, 4, WOODD).line(37, 3, 43, 6, PAL.iron).line(37, 4, 42, 7, PAL.iron);
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   });
 
   /** 建造面板里「东山路」的小图：1 上山，2 去大漠，3 去雪岭。 */
@@ -74,7 +73,7 @@
     if (lv === 2) b.ell(31, 6, 3.5, 3.5, '#fff6c8');
     b.r(0, 20, 40, 14, land);
     for (let y = 20; y < 34; y++) { const c = 20 + Math.round(6 * Math.sin((34 - y) / 4)), half = 1 + (y - 20) * 0.55; b.r(Math.round(c - half), y, Math.round(half * 2), 1, '#d9b27c').r(Math.round(c - half), y, 1, 1, '#a8824f'); }
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   });
 
   // ---------- 山崖 ----------
@@ -90,7 +89,7 @@
       }
       if (G.hash2(x, 3) < 0.3) b.r(x, top + 6, 1, 3, '#5f9a42');
     }
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   });
 
   // ---------- 伐木风车 ----------
@@ -127,7 +126,7 @@
     K.roofAt(b, tx - 10, ty - 9, 20, 11, 7, m.cap, m.style);
     K.doorAt(b, tx - 4, base - 12, 8, 12, '#7a4c2c');
     if (m.gold) b.r(tx - 1, ty - 12, 3, 3, '#ffe27a').p(tx, ty - 13, '#fff6c8');
-    const body = Px.outline(b.c, PAL.line);
+    const body = out(b);
     // 四片风帆，盖在塔前头
     const f = Px.brush(body.width, body.height), cx = tx + 1, cy = ty + 5;
     for (let i = 0; i < 4; i++) {
@@ -137,7 +136,7 @@
     }
     f.ell(cx, cy, 2.4, 2.4, m.gold ? '#ffe27a' : WOODD);
     const all = Px.brush(body.width + 2, body.height + 2);
-    all.put(body, 1, 1).put(Px.outline(f.c, PAL.line), 0, 0);
+    all.put(body, 1, 1).put(out(f), 0, 0);
     all.c.left = 9; all.c.down = 0;
     return all.c;
   });
@@ -183,7 +182,7 @@
     // 码好的石头
     const stack = [[0, 0], [9, 0], [4, 1], [-5, 1], [1, 2], [-3, 0]].slice(0, [0, 2, 4, 6][full]);
     for (const [dx, r] of stack) b.r(66 + dx - 5, base - 7 - r * 6, 9, 6, ROCK).r(66 + dx - 5, base - 7 - r * 6, 9, 2, ROCKL).r(66 + dx - 5, base - 2 - r * 6, 9, 1, ROCKD).r(66 + dx + 3, base - 6 - r * 6, 1, 5, ROCKD);
-    const c = Px.outline(b.c, PAL.line);
+    const c = out(b);
     c.left = 9;
     return c;
   });

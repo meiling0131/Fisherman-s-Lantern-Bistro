@@ -19,8 +19,7 @@
   };
   P.IDS = Object.keys(P.GAMES);
 
-  const shuffle = (list) => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const k = G.randInt(0, i); [a[i], a[k]] = [a[k], a[i]]; } return a; };
-  const some = (list, n) => shuffle(list).slice(0, n);
+  const some = (list, n) => G.shuffle(list).slice(0, n);
   const SET = {}, STEP = {}, PICK = {}, AUTO = {};
 
   /** 开一局。opts.ease 是连着没成过几回：越没成，下一局越松快（最多三档）。 */
@@ -58,8 +57,8 @@
     const all = G.DayLore.COUPLETS, kind = G.randInt(0, all.length - 1), { up, down } = all[kind], size = new Set(down.map((t) => t.length));
     Object.assign(g, {
       kind, up, down, i: 0, wrong: 0, stage: 'down', banner: -1,
-      cards: shuffle(down.map((text) => ({ text })).concat(some(SCRAWL.filter((t) => size.has(t.length)), 2).map((text) => ({ text, his: true })))),
-      banners: shuffle(some(BANNERS, 2).map((text) => ({ text })).concat([{ text: HIS, his: true }])),
+      cards: G.shuffle(down.map((text) => ({ text })).concat(some(SCRAWL.filter((t) => size.has(t.length)), 2).map((text) => ({ text, his: true })))),
+      banners: G.shuffle(some(BANNERS, 2).map((text) => ({ text })).concat([{ text: HIS, his: true }])),
     });
   };
   /** 接下来要对的是上联的第几到第几个字。 */
@@ -138,7 +137,7 @@
       for (const k of Object.keys(TELL)) { const c = g.clues.find((x) => x.key === k); q[k] = G.pick(TELL[k].vals.filter((v) => !c || P.holds(c, { [k]: v }) === (c !== off))); }
       return q;
     });
-    g.guests = shuffle([him].concat(others));
+    g.guests = G.shuffle([him].concat(others));
     g.who = g.guests.indexOf(him);
     g.wrong = 0; g.off = -1; g.last = -1;
   };
@@ -178,7 +177,7 @@
   P.PEOPLE = PEOPLE;
   SET.scale = (g) => {
     const rest = some(Object.keys(PEOPLE).filter((k) => !['doubao', 'sanniang', 'qin'].includes(k)), SCALE.n - 3);
-    g.people = ['doubao'].concat(shuffle(['sanniang', 'qin'].concat(rest))).map((id) => Object.assign({ id }, PEOPLE[id], { w: PEOPLE[id].w + G.randInt(-3, 3) }));
+    g.people = ['doubao'].concat(G.shuffle(['sanniang', 'qin'].concat(rest))).map((id) => Object.assign({ id }, PEOPLE[id], { w: PEOPLE[id].w + G.randInt(-3, 3) }));
     if (g.opts.stone === false) Object.assign(g.people[0], { drop: null, w: g.people[0].w - 9, say: '早知道，馒头也留着了。' });      // 石头早让掏出来了
     Object.assign(g, { x: P.markAt(20), i: 0, tilt: -1, spin: 0, hold: 0, wait: 0, lost: 0, said: null, event: '' });
   };
@@ -271,7 +270,7 @@
   SET.brew = (g) => {
     const kinds = ['grain', 'fruit', 'flower'].map((k) => some(Object.keys(P.BREW).filter((id) => P.BREW[id].kind === k), 2));
     g.clues = kinds.map(([id]) => ({ id, text: P.BREW[id].clue }));
-    g.baskets = shuffle([].concat(...kinds));
+    g.baskets = G.shuffle([].concat(...kinds));
     Object.assign(g, { i: 0, wrong: 0, stage: 'pick', put: [], v: 0.3, go: 0, center: 0.5, fire: 0, good: 0, frac: 0, hold: false, ok: false, shift: G.randRange(0, 6) });
   };
   PICK.brew = (g, k) => {
@@ -317,7 +316,7 @@
   };
   SET.taste = (g) => {
     const all = Object.keys(P.COOKS).filter((id) => id !== 'azhou' || g.opts.home), who = some(all, 3);
-    g.bowls = who.map((id) => ({ who: id, options: shuffle([id].concat(some(all.filter((x) => x !== id && !who.includes(x)), 2), some(who.filter((x) => x !== id), 1))) }));
+    g.bowls = who.map((id) => ({ who: id, options: G.shuffle([id].concat(some(all.filter((x) => x !== id && !who.includes(x)), 2), some(who.filter((x) => x !== id), 1))) }));
     g.i = 0; g.last = -1;
   };
   PICK.taste = (g, k) => {
@@ -342,12 +341,9 @@
   const Px = G.Px, PAL = G.PAL, S = G.Sprites, C = G.Color, TAU = Math.PI * 2;
   const GOLD = '#ffd342', GREEN = '#6fbf55', DARK = '#4a3444';
   let c = null, clock = 0, job = null;                   // job 是正开着的小窗
-  const { rect, oval, frame } = G.Arcade.pens(() => c);
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
+  const { rect, oval, frame, put, number, finger } = G.Arcade.pens(() => c);
+  const memo = Px.memo(), { out } = Px;
   const sfx = (name, vol, arg) => { if (G.Audio && job && job.phase !== 'intro') G.Audio.play(name, vol, arg); };
-  const put = (img, x, y, k) => c.drawImage(img, Math.round(x), Math.round(y), img.width * (k || 1), img.height * (k || 1));
-  const out = (b) => Px.outline(b.c, PAL.line);
   const h2 = G.hash2;
   const alpha = (a, fn) => { c.globalAlpha = a; fn(); c.globalAlpha = 1; };
   const cast = (id) => G.DaysArt.look(G.DayLore.CAST[id]);
@@ -355,13 +351,6 @@
   const nameOf = (id) => G.DayLore.CAST[id].name;
   /** 一个人站着，脚底在 (x, y)，放大 k 倍。 */
   const stand = (id, x, y, k, dir, step) => put((id.sprite || who(id).sprite)[dir || 'down'][step || 0], x - 8 * k, y - 22 * k, k);
-  const finger = (x, y, on) => { if (on) alpha(0.5, () => oval(x, y, 5, 3, '#ffffff')); put(G.Icons.get('hand'), x - 4, y - 2 + (on ? 0 : -4)); };
-  const pixel = { p: (x, y, col) => { rect(x, y, 1, 1, col); return pixel; } };
-  /** 描了边的数字。 */
-  function number(text, x, y, col) {
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) G.Room.digits(pixel, text, x + dx, y + dy, PAL.line);
-    G.Room.digits(pixel, text, x, y, col);
-  }
   const DIG = '零一二三四五六七八九';
   /** 斤两说成汉字：118 → 一百一十八。 */
   const cn = (n) => (n >= 100 ? DIG[Math.floor(n / 100)] + '百' + (n % 100 ? (n % 100 < 10 ? '零' + DIG[n % 10] : (n % 100 < 20 ? '一' : '') + cn(n % 100)) : '') : n >= 10 ? (n >= 20 ? DIG[Math.floor(n / 10)] : '') + '十' + (n % 10 ? DIG[n % 10] : '') : DIG[n]);
@@ -901,13 +890,13 @@
     P.settle(G.state, g);
     hush();
     sfx(['burnt', 'good', 'perfect'][g.grade]);
-    if (g.grade) j.fx.spark(75, 44, g.grade === 2 ? 34 : 14, g.grade === 2 ? ['#fff6c8', GOLD, '#ff9a3c'] : ['#fff6c8', '#c8f0a0'], g.grade === 2 ? 90 : 50, 40);
+    if (g.grade) j.fx.cheer(g.grade === 2);
     show();
   }
 
   // ---------- 手指 ----------
 
-  const spot = (e) => { const r = job.cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }; };
+  const spot = (e) => G.Arcade.spot(job.cv, e);
   /** 点了第几样：先问规则，再看各样怎么应。 */
   function pick(i) {
     const j = job;
@@ -933,26 +922,15 @@
     dialog: true,
     cls: 'wok-sheet play-sheet dp-sheet',
     locked: busy,
-    render: () => `<div class="wok playing dp">
-      <div class="wok-view"><canvas width="${W}" height="${H}"></canvas><div class="dp-over"></div><div class="dp-say" aria-live="polite"></div><div class="pl-demo">看人玩一把</div><div class="wok-grade" aria-live="polite"></div></div>
-      <div class="wok-side"><div class="wok-tip"></div><div class="wok-foot"></div></div></div>`,
+    render: () => G.Arcade.html('playing dp', '<div class="dp-over"></div><div class="dp-say" aria-live="polite"></div><div class="pl-demo">看人玩一把</div>'),
     onOpen: (body, arg) => {
-      const root = body.querySelector('.wok'), cv = root.querySelector('canvas'), sheet = body.parentElement;
-      job = Object.assign({ id: arg.game, arg, phase: 'intro', root, cv, fx: G.Arcade.sparks(rect), g: P.start(arg.game, arg.opts), quit: false, ease: 0 }, blank());
+      job = Object.assign({ id: arg.game, arg, phase: 'intro', fx: G.Arcade.sparks(rect), g: P.start(arg.game, arg.opts), quit: false, ease: 0 }, blank());
       if (VIEW[job.id].rehearse) VIEW[job.id].rehearse(job.g);
-      c = cv.getContext('2d');
-      c.imageSmoothingEnabled = false;
-      fit();
+      c = G.Arcade.mount(body, job, { big: true, down, move, up, fit: () => job.root.style.setProperty('--k', parseFloat(job.cv.style.width) / W + 'px') });      // 画面上的一格是几个像素：叠在上头的字照着它放大
       show();
-      sheet.addEventListener('pointerdown', down);
-      sheet.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', up);
-      window.addEventListener('pointercancel', up);
     },
     onClose: (arg) => {
       job = null;
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
       if (arg.done) arg.done(arg.best || { grade: 0, score: 0 });
     },
     on: (a, d) => {
@@ -999,12 +977,6 @@
   /** 正开着的小窗（测试用）。 */
   P.current = () => job;
 
-  function fit() {
-    if (!job) return;
-    G.Arcade.fit(job.cv, true);
-    job.root.style.setProperty('--k', parseFloat(job.cv.style.width) / W + 'px');      // 画面上的一格是几个像素：叠在上头的字照着它放大
-  }
-
   const DRAWN = {
     brew_sticky: (b) => b.ell(7, 7, 5, 3.4, '#ffffff').r(1, 7, 12, 6, '#b8804a').r(1, 7, 12, 1, '#e0b078').r(3, 9, 8, 1, '#98683a').p(5, 5, '#ddd2bc').p(8, 4, '#ddd2bc').p(9, 6, '#ddd2bc').p(4, 6, '#ddd2bc'),
     brew_millet: (b) => b.ell(7, 7, 5, 3.4, '#f7cf4a').r(1, 7, 12, 6, '#b8804a').r(1, 7, 12, 1, '#e0b078').r(3, 9, 8, 1, '#98683a').p(5, 5, '#fff0a0').p(8, 4, '#fff0a0').p(9, 6, '#d8a02a').p(4, 6, '#d8a02a'),
@@ -1030,8 +1002,6 @@
   for (const id of Object.keys(SIGNS)) if (!G.Icons.has(id)) G.Icons.define(id, SIGNS[id]);
 
   P.init = () => {
-    window.addEventListener('resize', fit);
-    window.addEventListener('orientationchange', () => setTimeout(fit, 250));
     window.addEventListener('keydown', (e) => {
       if (!busy() || job.g.done) return;
       const v = VIEW[job.id], g = job.g, n = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1 }[e.key];

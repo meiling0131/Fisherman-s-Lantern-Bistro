@@ -48,11 +48,9 @@
       who: node.querySelector('b'), p: node.querySelector('p'), more: node.querySelector('.next'),
       view: { id, s, stops: [...new Set(lines.map((l) => l.hope).filter(Boolean))] },
     };
-    // 动作键一按下就开演，同一下的 click 会落在刚铺满的画面上：手指重新按过才算数
-    let pressed = false;
-    node.addEventListener('pointerdown', () => { pressed = true; }, true);
+    const stray = G.UI.stray(node);
     node.addEventListener('click', (e) => {
-      if (e.isTrusted && e.detail > 0 && !pressed) return;
+      if (stray(e)) return;
       const pick = e.target.closest('[data-a=pick]');
       if (e.target.closest('[data-a=skip]')) finish(); else if (pick) choose(+pick.dataset.i); else step();
     });
@@ -74,31 +72,20 @@
     cur.node.classList.toggle('ask', !!l.pick);
     cur.p.textContent = '';
     if (l.pick) {                                       // 二选一：两句话摆成两个按钮
-      cur.text = ''; cur.clauses = []; cur.last = performance.now();
-      l.text.forEach((t, k) => { const el = G.UI.node('<button class="act alt" data-a="pick"></button>'); el.dataset.i = k; el.textContent = t; cur.p.appendChild(el); });
+      cur.text = ''; cur.last = performance.now();
+      G.UI.picks(cur.p, l.text);
       cur.more.hidden = true;
       G.bus.emit('scene:line', { who: l.who });
       return;
     }
-    cur.clauses = G.UI.clauses(l.text).map((text) => {   // 按标点分段，一段尽量不拆到两行
-      const el = cur.p.appendChild(G.UI.node('<i class="ph"><span></span><span class="off"></span></i>'));
-      return { text, k: -1, on: el.firstChild, off: el.lastChild };
-    });
+    cur.reveal = G.UI.typing(cur.p, l.text);
     write(0);
     G.bus.emit('scene:line', { who: l.who });
   }
-  /** 露出前 n 个字；没露的先占着位置，换行不会跳。 */
+  /** 露出前 n 个字。 */
   function write(n) {
     cur.shown = n;
-    let from = 0;
-    for (const c of cur.clauses) {
-      const k = G.clamp(n - from, 0, c.text.length);
-      from += c.text.length;
-      if (k === c.k) continue;
-      c.k = k;
-      c.on.textContent = c.text.slice(0, k);
-      c.off.textContent = c.text.slice(k);
-    }
+    cur.reveal(n);
     cur.more.hidden = n < cur.text.length;
   }
   /** 点一下：字还没出完就全出来，出完了走下一句。 */
@@ -168,16 +155,6 @@
   Sc.init = (root) => {
     layer = root;
     G.Tale.show = Sc.play;
-    window.addEventListener('keydown', (e) => {
-      if (!cur || e.metaKey || e.ctrlKey || e.altKey) return;
-      const go = [' ', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.key), picks = [...cur.p.querySelectorAll('[data-a=pick]')];
-      if (e.key === 'Escape') finish();
-      else if (picks.length && ['1', '2'].includes(e.key)) choose(e.key - 1);
-      else if (picks.length && e.key.startsWith('Arrow')) picks[document.activeElement === picks[0] ? 1 : 0].focus();
-      else if (picks.length && go) { const i = picks.indexOf(document.activeElement); if (i < 0) picks[0].focus(); else choose(i); }
-      else if (go) step();
-      else return;
-      e.preventDefault();
-    });
+    G.UI.readKeys({ on: () => cur, picks: () => [...cur.p.querySelectorAll('[data-a=pick]')], choose, step, skip: finish });
   };
 })(globalThis.G = globalThis.G || {});

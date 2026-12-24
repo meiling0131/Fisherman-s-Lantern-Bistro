@@ -6,9 +6,7 @@
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, K = G.Objects.kit;
   const A = (G.TownArt = {});
   const TILE = G.TILE, lit = C.lit, dim = C.dim;
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
-  const out = (b) => Px.outline(b.c || b, PAL.line);
+  const memo = Px.memo(), { out } = Px;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', GOLD = '#ffd65a';
   const CLAY = '#e2b981', CLAYL = '#f3d6a4', CLAYD = '#c4935d', CLAYDD = '#96683f';
 
@@ -111,7 +109,7 @@
       sky(b, W, 60, ['#79c3dc', '#a9dbe0', '#dfeccf', '#fbe3b0', '#f9d398']);
       b.ell(452, 17, 9, 9, '#fff3c4').ell(452, 17, 6.5, 6.5, '#fffbe6');
       for (const [x, y, r] of [[70, 14, 13], [88, 16, 10], [330, 10, 14], [350, 12, 9]]) puff(b, x, y, r, '#fffaf0', '#e6eedd');
-      const far = ['#f0c98c', '#e7ba7c', '#cf9a64', '#fbe0ac'], mid = ['#f2c97e', '#e9ba6c', '#c98d52', '#ffe7b0'], near = ['#f3cf86', '#ebc077', '#cb9354', '#ffeab8'];
+      const far = ['#f0c98c', '#e7ba7c', '#cf9a64', '#fbe0ac'], mid = ['#f2c97e', '#e9ba6c', '#c98d52', '#ffe7b0'];
       for (const [x, w, h, k] of [[40, 90, 28, 0.6], [180, 80, 34, 0.7], [300, 100, 26, 0.5], [430, 90, 32, 0.7], [530, 80, 26, 0.5]]) dune(b, x, 62, w, h, k, far);
       // 远处丘顶上的烽火台，和一队走着的骆驼
       b.r(176, 18, 11, 12, '#c98f5a').r(176, 18, 4, 12, '#e6b880').r(174, 16, 15, 3, '#b87a48').r(175, 14, 2, 2, '#b87a48').r(180, 14, 2, 2, '#b87a48').r(186, 14, 2, 2, '#b87a48');
@@ -547,7 +545,7 @@
   const branch = (id, open, f) => memo(`branch:${id}:${open ? 1 : 0}:${open ? f : 0}`, () => {
     const src = id === 'sand' ? adobe(1) : cabin(1), b = Px.brush(src.width, src.height), H = b.h, sand = id === 'sand';
     b.put(src, 0, 0);
-    if (open) { shopfront(b, id, sand ? 3 : 7, sand ? 60 : 74, sand ? 35 : 45, sand ? 7 : 5, sand ? 31 : 10, sand ? 29 : 32, f); return Px.outline(b.c, PAL.line); }
+    if (open) { shopfront(b, id, sand ? 3 : 7, sand ? 60 : 74, sand ? 35 : 45, sand ? 7 : 5, sand ? 31 : 10, sand ? 29 : 32, f); return out(b); }
     const dx = sand ? 14 : 53, wx = sand ? 45 : 17, dh = sand ? 21 : 23, wy = sand ? 54 : H - 24;
     b.r(dx, H - dh - 1, 13, dh, '#5a3a30');                                                          // 门上钉着两道板
     for (const k of [4, 12]) b.r(dx - 2, H - dh + k, 17, 3, WOODL).r(dx - 2, H - dh + k, 17, 1, PALE).p(dx - 1, H - dh + k + 1, PAL.iron).p(dx + 13, H - dh + k + 1, PAL.iron);
@@ -556,7 +554,7 @@
     b.r(px, py, 10, 13, '#fff3dc').r(px, py, 10, 1, '#ffffff').r(px, py + 12, 10, 1, '#d8c39a').r(px + 2, py + 2, 6, 2, '#c8483a');
     for (const k of [5, 7, 9]) b.r(px + 2, py + k, k === 9 ? 4 : 6, 1, '#8a6a5a');
     b.p(px + 5, py, '#c8483a');
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   });
 
   /** 村里大路边的驿站：瓦房、马厩里探出头的马、停着的车。 */

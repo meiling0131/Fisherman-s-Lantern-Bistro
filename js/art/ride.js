@@ -5,9 +5,7 @@
 
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, X = G.Extras, O = G.Objects, A = G.TownArt, K = A.kit;
   const V = (G.RideArt = {});
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
-  const out = (b) => Px.outline(b.c || b, PAL.line);
+  const memo = Px.memo(), { out } = Px;
   const WOOD = PAL.wood, WOODD = PAL.woodDark;
   const LONG = 240;                              // 一条布景多长，走完接着从头来
   const SPEED = 74;                              // 路往后退多快（像素/秒）

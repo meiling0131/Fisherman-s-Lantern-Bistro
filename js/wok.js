@@ -79,6 +79,17 @@
   }
   const sum = (g) => g.marks.reduce((a, b) => a + b, 0);
 
+  /** 按住往上飘、松手往下落，跟住飘来飘去的 g.center（炖菜看火、放风筝）。R 是快慢和时长，g.frac 是跟住了几成。 */
+  W.follow = (g, R, band, dt) => {
+    g.vel = G.clamp(g.vel + (g.hold ? R.up : -R.down) * dt, -R.top, R.top);
+    g.v += g.vel * dt;
+    if (g.v < 0 || g.v > 1) { g.v = G.clamp(g.v, 0, 1); g.vel = 0; }
+    g.ok = Math.abs(g.v - g.center) <= band;
+    if (g.t <= R.ready) return;
+    if (g.ok) g.inside += dt;
+    g.frac = g.inside / (R.dur - R.ready);
+  };
+
   W.update = (g, dt) => {
     if (g.done) return;
     g.t += dt;
@@ -98,15 +109,8 @@
       while (g.marks.length < g.beats.length && g.t > g.beats[g.marks.length] + g.near) mark(g, 0);
       if (g.t > g.beats[g.beats.length - 1] + 0.45) finish(g, sum(g) >= 7, sum(g) >= 4);
     } else {
-      g.vel = G.clamp(g.vel + (g.hold ? STEW.up : -STEW.down) * dt, -STEW.top, STEW.top);
-      g.v += g.vel * dt;
-      if (g.v < 0 || g.v > 1) { g.v = G.clamp(g.v, 0, 1); g.vel = 0; }
       g.center = drift(g);
-      g.ok = Math.abs(g.v - g.center) <= g.band;
-      if (g.t > STEW.ready) {
-        if (g.ok) g.inside += dt;
-        g.frac = g.inside / (STEW.dur - STEW.ready);
-      }
+      W.follow(g, STEW, g.band, dt);
       if (g.t >= STEW.dur) finish(g, g.frac >= STEW.perfect, g.frac >= STEW.good);
     }
   };

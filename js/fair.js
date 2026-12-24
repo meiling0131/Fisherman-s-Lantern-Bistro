@@ -10,19 +10,9 @@
   const TAU = Math.PI * 2;
 
   let c = null, clock = 0, job = null;      // job 是正开着的小窗
-  const { rect, oval, frame } = G.Arcade.pens(() => c);
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
+  const { rect, oval, frame, person, number, trophy } = G.Arcade.pens(() => c);
+  const memo = Px.memo(), { out } = Px;
   const icon = (id, x, y, k) => c.drawImage(k === 2 ? memo('big:' + id, () => Px.scale(G.Icons.get(id), 2)) : G.Icons.get(id), Math.round(x), Math.round(y));
-  const out = (b) => Px.outline(b.c, PAL.line);
-  /** 一个人站在 (x, y)（脚底）。 */
-  const person = (look, x, y, dir) => c.drawImage(S.char(look)[dir || 'down'][0], Math.round(x - S.CHAR_AX), Math.round(y - S.CHAR_AY));
-  const pixel = { p: (x, y, col) => { rect(x, y, 1, 1, col); return pixel; } };
-  /** 描了边的数字。 */
-  function number(text, x, y, col) {
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) G.Room.digits(pixel, text, x + dx, y + dy, PAL.line);
-    G.Room.digits(pixel, text, x, y, col);
-  }
 
   // ---------- 背景 ----------
 
@@ -229,7 +219,6 @@
       }
     },
     pick(j) {
-      const g = j.g;
       back('street');
       for (let x = 14; x < W; x += 24) c.drawImage(G.Extras.lamp(), x, 6);
       GIFTS.forEach((q, i) => {
@@ -331,7 +320,7 @@
 
   /** 玩完了：成品亮相。 */
   function drawDone(j) {
-    const id = j.id, k = Math.min(1, j.doneT / 0.3), n = j.g.grade;
+    const id = j.id, n = j.g.grade;
     if (j.kind === 'rocket') {
       back('sea');
       const t = j.doneT % 6.4;
@@ -341,11 +330,7 @@
     if (j.kind === 'wish') { floats(j, Math.min(1, j.doneT / 2.4)); return; }
     if (j.kind === 'pick') { DRAW.pick(j); return; }
     back(j.kind === 'kite' ? 'sky' : j.kind === 'drum' ? 'river' : j.kind === 'riddle' ? 'night' : 'table');
-    if (n === 2) for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + clock * 0.7; for (let r = 24; r < 24 + 22 * k; r += 3) rect(75 + Math.cos(a) * r, 40 + Math.sin(a) * r * 0.8, 2, 2, r % 2 ? '#ffb84d' : '#ffe27a'); }
-    const s = Math.round(48 * (0.6 + 0.4 * k)), y = 40 + Math.round(Math.sin(clock * 3) * 1.4);
-    oval(75, 68, 26, 4, 'rgba(43,34,51,0.4)');
-    c.drawImage(j.kind === 'press' ? cakeArt(n) : G.Icons.get(F.dish(id) || A.emblem(id)), 75 - s / 2, y - s / 2, s, s);
-    if (n === 2 && Math.random() < 0.25) j.fx.spark(40 + Math.random() * 70, 20 + Math.random() * 30, 1, ['#fff6c8', GOLD], 10, 4);
+    trophy(j.kind === 'press' ? cakeArt(n) : G.Icons.get(F.dish(id) || A.emblem(id)), n, j.doneT, clock, j.fx);
   }
 
   // ---------- 窗口里的字和按钮 ----------
@@ -376,7 +361,7 @@
   }
   /** 玩完得了什么。 */
   function gains(o) {
-    const s = G.state, bits = [];
+    const bits = [];
     if (o.coins) bits.push(`${G.Icons.img('coin', 's')}<b>+${o.coins}</b>`);
     if (o.n) bits.push(`${G.Icons.img(o.dish, 's')}<b>${esc(G.RECIPES[o.dish].name)} ×${o.n}</b>`);
     const more = o.learned ? `学会了「${G.RECIPES[o.dish].name}」，过节这几天都能做来卖`
@@ -437,7 +422,7 @@
     j.out = F.finish(G.state, j.g);
     j.phase = 'done';
     j.doneT = 0;
-    if (j.g.grade && j.kind !== 'rocket') j.fx.spark(75, 44, j.g.grade === 2 ? 34 : 14, j.g.grade === 2 ? ['#fff6c8', GOLD, '#ff9a3c'] : ['#fff6c8', '#c8f0a0'], j.g.grade === 2 ? 90 : 50, 40);
+    if (j.g.grade && j.kind !== 'rocket') j.fx.cheer(j.g.grade === 2);
     show();
   }
 
@@ -448,10 +433,9 @@
     const j = job, g = j.g;
     j.hits++; j.hitT = 0; j.last = m;
     G.bus.emit('fair:hit', { mark: m, kind: j.kind });
-    const cols = m === 2 ? ['#fff6c8', GOLD, '#ff9a3c'] : m ? ['#c8f0a0', '#fff6c8'] : ['#8a8496'], n = [3, 8, 16][m], v = [24, 44, 70][m];
-    if (j.kind === 'crimp') { const p = rim(g.notches[g.marks.length - 1], 0); j.fx.spark(p.x, p.y, n, cols, v, 20); }
-    else if (j.kind === 'press') j.fx.spark(58, 60, n, cols, v, 26);
-    else if (j.kind === 'drum') j.fx.spark(34, 86, n, cols, v, 20);
+    if (j.kind === 'crimp') { const p = rim(g.notches[g.marks.length - 1], 0); j.fx.hit(p.x, p.y, m, 20); }
+    else if (j.kind === 'press') j.fx.hit(58, 60, m, 26);
+    else if (j.kind === 'drum') j.fx.hit(34, 86, m, 20);
     else if (j.kind === 'rocket') { const i = g.marks.length - 1; j.shells.push({ kind: g.kinds[i], mark: m, t: 0, x: [48, 86, 64][i], y: [36, 32, 40][i] }); G.bus.emit('fair:launch', { mark: m }); }
     pips();
   }
@@ -500,24 +484,13 @@
     dialog: true,
     cls: 'wok-sheet fair-sheet',
     locked: busy,
-    render: () => `<div class="wok fair">
-      <div class="wok-view"><canvas width="${W}" height="${H}"></canvas><div class="fair-name" aria-hidden="true"></div><div class="wok-grade" aria-live="polite"></div></div>
-      <div class="wok-side"><div class="wok-tip"></div><div class="wok-foot"></div></div></div>`,
+    render: () => G.Arcade.html('fair', '<div class="fair-name" aria-hidden="true"></div>'),
     onOpen: (body) => {
-      const s = G.state, id = F.today(s) || F.next(s), root = body.querySelector('.wok'), cv = root.querySelector('canvas');
+      const s = G.state, id = F.today(s) || F.next(s);
       if (!id) return;
-      job = { id, kind: G.FESTS[id].kind, phase: F.today(s) ? 'intro' : 'eve', root, cv, fx: G.Arcade.sparks(rect), g: null, out: null, hits: 0, hitT: 9, last: 0, doneT: 0, opened: {}, shells: [], t0: clock, name: '', shown: '' };
-      c = cv.getContext('2d');
-      c.imageSmoothingEnabled = false;
-      G.Arcade.fit(cv);
+      job = { id, kind: G.FESTS[id].kind, phase: F.today(s) ? 'intro' : 'eve', fx: G.Arcade.sparks(rect), g: null, out: null, hits: 0, hitT: 9, last: 0, doneT: 0, opened: {}, shells: [], t0: clock, name: '', shown: '' };
+      c = G.Arcade.mount(body, job, { down: (e) => { if (job && !e.button) press(G.Arcade.spot(job.cv, e)); }, up: release });
       show();
-      const sheet = body.parentElement;
-      sheet.addEventListener('pointerdown', (e) => {
-        if (e.button || !job) return;
-        const r = job.cv.getBoundingClientRect();
-        press({ x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H });
-      });
-      for (const evt of ['pointerup', 'pointercancel', 'pointerleave']) sheet.addEventListener(evt, release);
     },
     onClose: () => { job = null; },
     on: (a, d) => {
@@ -562,9 +535,6 @@
   V.current = () => job;
 
   V.init = () => {
-    const refit = () => { if (job) G.Arcade.fit(job.cv); };
-    window.addEventListener('resize', refit);
-    window.addEventListener('orientationchange', () => setTimeout(refit, 250));
     window.addEventListener('keydown', (e) => {
       if (!job || job.phase !== 'play') return;
       if (/^[1-6]$/.test(e.key)) {                                             // 数字键：拆第几个红包、选第几个

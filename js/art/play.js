@@ -3,14 +3,12 @@
 (function (G) {
   'use strict';
 
-  const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, T = G.TownArt.kit, A = G.BazaarArt, TA = G.TownArt;
+  const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, T = G.TownArt.kit, A = G.BazaarArt;
   const Y = (G.PlayArt = {});
   const W = 150, H = 104;
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
+  const memo = Px.memo(), { out } = Px;
   const { lit, dim, mix } = C;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', GOLD = '#e8b23a', CREAM = '#fff3dc', RED = '#d8432f', INK = '#4a2f27';
-  const out = (b) => Px.outline(b.c || b, PAL.line);
   const grains = (b, n, seed, y0, y1, cols) => { for (let i = 0; i < n; i++) b.p(G.hash2(i, seed) * b.w, y0 + G.hash2(i, seed + 7) * (y1 - y0), cols[i % cols.length]); };
 
   // ---------- 套圈 ----------
@@ -177,7 +175,6 @@
     return out(b);
   });
   /** 从自家摊位里往外看：棚檐、柜台，外头是栈道和海。 */
-  Y.COUNTER = 62;
   Y.counter = () => memo('counter', () => {
     const h = 80, b = Px.brush(W, h);
     b.r(0, 0, W, 34, '#bfe8f0').r(0, 26, W, 14, '#4fb5cb').r(0, 26, W, 1, '#8fe0df').r(0, 36, W, 3, '#f0fdff').r(0, 39, W, 16, '#efd898');

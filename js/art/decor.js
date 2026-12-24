@@ -4,10 +4,9 @@
 
   const Px = G.Px, PAL = G.PAL, C = G.Color, TILE = G.TILE;
   const A = (G.DecorArt = {});
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
+  const memo = Px.memo(), { out } = Px;
   const { lit, dim, mix } = C;
-  const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', HI = '#ecc48a', GOLD = '#f2c84a', RED = '#d8404a', CREAM = '#f4ead2', INK = PAL.line;
+  const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', HI = '#ecc48a', GOLD = '#f2c84a', RED = '#d8404a', INK = PAL.line;
   const BAM = '#d8c06a', BAML = '#f0e09a', BAMD = '#9a8236';                    // 竹子
   const ROSE = '#8f4a38', ROSEL = '#b8694c', ROSED = '#5e2c2a';                 // 红木
   const F = PAL.fire;
@@ -649,7 +648,7 @@
       const [w, h, fn, , late] = ART[id], b = Px.brush(w, h);
       fn(b, f || 0, more);
       if (FLAT[id]) return b.c;
-      const c = Px.outline(b.c, INK);
+      const c = out(b);
       if (!late) return c;
       const top = Px.brush(w, h), all = Px.brush(c.width, c.height);           // 热气和烟不描边，最后再画
       late(top, f || 0);
@@ -682,7 +681,7 @@
         const top = i < 10 ? 6 : i < 14 ? i - 4 : 10 - Math.round(1.6 * Math.sin((i - 14) / 16 * Math.PI)) + (i > 28 ? 1 : 0);
         b.r(i, top, 1, Math.min(19, i + 9) - top, i % 6 === 2 ? '#a8d4e4' : '#6fa8c0').p(i, top, '#d4eef6');
       }
-      all.put(Px.outline(b.c, INK), 3, 7);
+      all.put(out(b), 3, 7);
       all.g.drawImage(G.Sprites.char(look).down[0], 0, 0, 16, 14, 2, 2, 16, 14);
       return left ? Px.flipX(all.c) : all.c;
     });
@@ -694,7 +693,7 @@
   A.swatch = (id) => memo('swatch:' + id, () => {
     const f = G.FURNITURE[id], b = Px.brush(46, 32), on = f ? f.on : id, r = (x, y, w, h, c) => b.r(x, on === 'paper' ? y : y - 32, w, h, c);
     if (on === 'paper') { if (f) A.PAPERS[id](r, 0, 46, 0, 31); else G.Room.LIME(r, 0, 46, 0, 31); } else if (f) A.BOARDS[id](r, 0, 46, 4); else G.Room.PINE(r, 0, 46, 4);
-    return Px.outline(b.c, INK);
+    return out(b);
   });
   const urls = {};
   /** 家具册里那张画：一段图的网址，和它的宽高。 */

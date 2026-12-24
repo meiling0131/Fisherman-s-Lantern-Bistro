@@ -241,24 +241,18 @@
 
   const W = 150;
   let c = null, clock = 0, win = null;           // win 是正开着的那个
-  const { rect, oval } = G.Arcade.pens(() => c);
+  const { rect, oval, put, person } = G.Arcade.pens(() => c);
   const q = (sel) => win.root.querySelector(sel);
-  const put = (img, x, y) => c.drawImage(img, Math.round(x), Math.round(y));
-  const person = (look, x, y, dir, f) => put(S.char(look)[dir || 'down'][f || 0], x - S.CHAR_AX, y - S.CHAR_AY);
   function openWin(kind, body, extra) {
-    const root = body.querySelector('.wok'), cv = root.querySelector('canvas');
-    win = Object.assign({ kind, root, cv, fx: G.Arcade.sparks(rect), t: 0 }, extra);
-    c = cv.getContext('2d');
-    c.imageSmoothingEnabled = false;
-    fit();
+    win = Object.assign({ kind, fx: G.Arcade.sparks(rect), t: 0 }, extra);
+    c = G.Arcade.mount(body, win, { big: kind !== 'haggle', fit });
   }
   function fit() {
-    G.Arcade.fit(win.cv, win.kind !== 'haggle');
+    if (!win) return;
     const flat = window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches, dpr = Math.min(3, window.devicePixelRatio || 1);
     if (win.kind === 'haggle' && flat) win.cv.style.width = W * Math.floor(240 * dpr / W) / dpr + 'px';      // 手机横屏：画面小一点，右边留给摆摊的东西
     win.cv.style.height = parseFloat(win.cv.style.width) * win.cv.height / W + 'px';
   }
-  const frame = (h, side) => `<div class="wok ${side || ''}"><div class="wok-view"><canvas width="${W}" height="${h}"></canvas><div class="wok-grade" aria-live="polite"></div></div><div class="wok-side"><div class="wok-tip"></div><div class="wok-foot"></div></div></div>`;
   const shut = () => { win = null; };
 
   // ---------- 自家摊位 ----------
@@ -328,7 +322,7 @@
     title: '自家摊位',
     sub: () => when(G.state),
     cls: 'hg-sheet',
-    render: () => `<div class="hg">${frame(80, 'hg-talk')}<div class="hg-side"></div></div>`,
+    render: () => `<div class="hg">${G.Arcade.html('hg-talk', '', 80)}<div class="hg-side"></div></div>`,
     onOpen: (body) => {
       const s = G.state, tray = s.bazaar.tray, seed = Math.floor(Math.random() * 400);
       openWin('haggle', body, { deal: null, order: tray.concat(goods(s).filter((id) => !tray.includes(id))), pass: [0, 1, 2].map((i) => S.look(seed + i * 13)), faceT: 9 });
@@ -395,7 +389,7 @@
     sub: () => when(G.state),
     dialog: true,
     cls: 'wok-sheet play-sheet op-sheet',
-    render: () => frame(104, 'playing'),
+    render: () => G.Arcade.html('playing'),
     onOpen: (body) => { openWin('opera', body, { play: '', i: 0, done: '' }); opera(); },
     onClose: shut,
     on: (a) => {
@@ -446,7 +440,7 @@
     sub: () => (Z.rode(G.state) ? '今天坐过了' : ''),
     dialog: true,
     cls: 'wok-sheet play-sheet op-sheet',
-    render: () => frame(104, 'playing'),
+    render: () => G.Arcade.html('playing'),
     onOpen: (body) => { openWin('ride', body, { phase: 'start', lines: sight(G.state), said: '', fresh: false }); skyride(); },
     onClose: shut,
     on: (a) => {
@@ -462,13 +456,11 @@
   V.current = () => win;
 
   V.init = () => {
-    const R = G.Render, refit = () => { if (win) fit(); };
+    const R = G.Render;
     R.things.push(things);
     R.actors.push(actors);
     R.signs.push(glow);
     R.signs.push(signs);
     G.Town.hear('bazaar:hello', (e) => R.float(e.x, e.y - 30, e.text, { color: '#fff3d6', dur: 2.2 }));
-    window.addEventListener('resize', refit);
-    window.addEventListener('orientationchange', () => setTimeout(refit, 250));
   };
 })(globalThis.G = globalThis.G || {});

@@ -30,6 +30,9 @@
 
   A.place = (a, tx, ty) => { a.x = tx * TILE + 8; a.y = ty * TILE + 8; A.stop(a); };
 
+  /** 点在 (x, y) 上，点没点中这个人。 */
+  A.hit = (a, x, y) => Math.abs(x - a.x) <= 9 && y > a.y - 24 && y < a.y + 5;
+
   /** 转向某个像素点。 */
   A.face = (a, x, y) => {
     const dx = x - a.x, dy = y - a.y;

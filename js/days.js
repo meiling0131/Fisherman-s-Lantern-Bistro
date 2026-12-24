@@ -43,21 +43,7 @@
   };
 
   /** 只管新鲜事的随机数：按日子定好种子。不碰 G.random，别处的运气不会跟着变。 */
-  function dice(a, b) {
-    let x = Math.floor(G.hash2(a, b) * 4294967296) >>> 0;
-    return () => {
-      x = (x + 0x6D2B79F5) >>> 0;
-      let t = x;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-  function shuffle(list, rnd) {
-    const a = list.slice();
-    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-    return a;
-  }
+  const dice = (a, b) => G.dice(Math.floor(G.hash2(a, b) * 4294967296) >>> 0);
 
   /** 轮到哪一件：头三十天照日子排，往后按节气补没见过的。没有是空串。 */
   function draw(s) {
@@ -71,7 +57,7 @@
     const all = G.DayLore.JOBS.filter((e) => !unfit(s, e)).map((e) => e.id), bag = s.days.bag, out = [];
     const take = () => { const i = bag.findIndex((id) => all.includes(id) && !out.includes(id)); if (i >= 0) out.push(bag.splice(i, 1)[0]); return i >= 0; };
     while (out.length < Math.min(2, all.length)) {
-      if (!take()) bag.push(...shuffle(all.filter((id) => !out.includes(id) && !bag.includes(id)), dice(s.day, 71)));
+      if (!take()) bag.push(...G.shuffle(all.filter((id) => !out.includes(id) && !bag.includes(id)), dice(s.day, 71)));
     }
     return out;
   }
@@ -384,7 +370,7 @@
   function scatter(spots, n, rnd, first) {
     const at = fixed(spots), out = [], p = G.Actor.tileOf(G.player), step = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
     if (at) for (const [x, y] of at) { const t = beside(x, y); if (t && out.length < n && out.every((q) => step(q, t))) out.push(t); }
-    let all = shuffle(D.cells(spots), rnd);
+    let all = G.shuffle(D.cells(spots), rnd);
     if (first) all = all.filter(first).concat(all.filter((c) => !first(c)));
     if (!out.length && n > 0 && all.length) out.push(all.reduce((b, t) => (Math.abs(step(t, p) - 5) < Math.abs(step(b, p) - 5) ? t : b)));
     for (let gap = 7; gap > 0 && out.length < n; gap--) for (const t of all) { if (out.length >= n) break; if (out.every((q) => step(q, t) >= gap)) out.push(t); }
@@ -463,7 +449,7 @@
         }
         run.cells = run.tree ? around(run.tree.x, run.tree.y, 4) : cells;
         run.next = 0.5; run.shook = 0;
-        for (const c of shuffle(run.cells, run.rnd).slice(0, 2)) drop(t, { x: center(c.x), y: center(c.y), t: -6 });
+        for (const c of G.shuffle(run.cells, run.rnd).slice(0, 2)) drop(t, { x: center(c.x), y: center(c.y), t: -6 });
       },
       update(dt, s, t) {
         if (run.tree && run.tree.depleted) return MODES.fall.setup(s, t);
@@ -734,7 +720,7 @@
     carry: {
       away: true,
       setup(s, t) {
-        const n = t.goal - ev(s).n, at = t.spots === 'houses' ? shuffle(DOORS.map(([x, y]) => beside(x, y)).filter(Boolean), run.rnd).slice(0, n) : [];
+        const n = t.goal - ev(s).n, at = t.spots === 'houses' ? G.shuffle(DOORS.map(([x, y]) => beside(x, y)).filter(Boolean), run.rnd).slice(0, n) : [];
         const more = at.length < n ? scatter(t.spots, n - at.length, run.rnd) : [];
         const keys = [].concat(t.who || []), v = ev(s);
         at.concat(more).forEach((c, i) => {

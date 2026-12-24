@@ -5,9 +5,7 @@
 
   const A = (G.DaysArt = {});
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, I = G.Icons, TILE = G.TILE;
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
-  const out = (b) => Px.outline(b.c || b, PAL.line);
+  const memo = Px.memo(), { out } = Px;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', RED = '#e2483a', GOLD = '#f2c84a', PAPER = '#fff8e8';
   const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
 

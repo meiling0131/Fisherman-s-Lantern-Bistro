@@ -197,8 +197,7 @@
   // =====================================================================
   const Px = G.Px, PAL = G.PAL, C = G.Color;
   const A = (G.WearArt = { W: 36, H: 34, FEET: 30 });            // 台子的大小，脚站在哪一行
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
+  const memo = Px.memo(), { out } = Px;
   /** 绣娘阿锦：藕色衫子，头发挽着，说话很小声。 */
   A.JIN = { skin: 0, hair: 0, style: 'bun', shirtColor: '#c9b4e0', pantsColor: '#7f6aa8', cut: 'dress', trim: '#fff3d6', sash: '#f3d27a' };
 
@@ -232,7 +231,7 @@
     b.r(14, 11, 2, 22, hi).r(15, 11, 1, 22, wood);
     b.p(8, 22, '#ffd04a').p(14, 22, '#ffd04a').r(1, 34, 16, 3, low).r(1, 34, 16, 1, hi).r(2, 37, 3, 2, low).r(13, 37, 3, 2, low);
     if (fresh) b.r(1, 18, 16, 2, '#e2483a').r(1, 18, 16, 1, '#ff7a66').ell(5.5, 18.5, 2.6, 2, '#ff7a66').ell(11.5, 18.5, 2.6, 2, '#ff7a66').r(7, 17, 3, 4, '#c8304a').line(7, 21, 5, 25, '#e2483a').line(9, 21, 11, 25, '#e2483a');
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   });
 
   /** 戴着这样头饰的脑袋；空串是平常的双髻。 */
@@ -318,12 +317,12 @@
   G.CatArt = (pose, step, left, coat, kid) => memo(['cat', pose, step ? 1 : 0, left ? 1 : 0, coat || 'orange', kid ? 1 : 0].join(), () => {
     const set = (kid ? SMALL : BIG)[pose], rows = set[(step ? 1 : 0) % set.length], fur = FUR[coat] || FUR.orange, pal = Object.assign({ e: PAL.line, n: '#e8707a' }, fur);
     const at = coat === 'calico' ? rows.map((r, y) => r.replace(/[od]/g, (ch, x) => patch(pose, x, y, r.length, rows.length) || ch)) : rows;
-    const c = Px.outline(Px.map(at, pal), PAL.line);
+    const c = out(Px.map(at, pal));
     return left ? Px.flipX(c) : c;
   });
   /** 毛线球，滚起来换着画。 */
   const YARN = [['..rrr..', '.rlrlr.', 'rlrrrlr', 'rrlrlrr', 'rlrrrrr', '.rrlrr.', '..rrr..'], ['..rrr..', '.rrlrr.', 'rrrrrlr', 'rlrlrrr', 'rrlrrlr', '.rlrlr.', '..rrr..']];
-  A.yarn = (step) => memo('yarn' + (step ? 1 : 0), () => Px.outline(Px.map(YARN[step ? 1 : 0], { r: '#e2503c', l: '#ff9a86' }), PAL.line));
+  A.yarn = (step) => memo('yarn' + (step ? 1 : 0), () => out(Px.map(YARN[step ? 1 : 0], { r: '#e2503c', l: '#ff9a86' })));
   /** 一只篮子，里头三只小猫探着脑袋，撑着一把红油纸伞。coats：三种毛色。 */
   A.litter = (coats, step) => memo('litter' + coats.join() + (step ? 1 : 0), () => {
     const b = Px.brush(34, 34);
@@ -334,13 +333,13 @@
     coats.forEach((coat, i) => b.put(G.CatArt('peek', 0, false, coat, true), 2 + i * 9, 13 + ((step ? 1 : 0) + i) % 2));
     b.r(1, 20, 31, 11, '#c99a5c').r(1, 20, 31, 2, '#ecc48a').r(2, 31, 29, 1, PAL.woodDark);
     for (let y = 22; y < 31; y += 3) for (let x = 1 + (y % 2) * 2; x < 31; x += 5) b.r(x, y, 3, 1, '#9a6238');
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   });
 
   /** 猫脚下的影子。 */
   A.shade = (kid) => memo('shade' + (kid ? 1 : 0), () => { const b = Px.brush(12, 4), w = kid ? 4 : 6; return b.r(6 - w + 1, 0, w * 2 - 2, 1, PAL.shadow).r(6 - w, 1, w * 2, 2, PAL.shadow).r(6 - w + 1, 3, w * 2 - 2, 1, PAL.shadow).c; });
   /** 出餐台边上的空碗，等着被一爪子拨下去。 */
-  A.bowl = () => memo('bowl', () => { const b = Px.brush(9, 6); return Px.outline(b.r(0, 0, 9, 1, '#ffffff').r(0, 1, 9, 1, '#6f9fc4').r(1, 2, 7, 1, '#fff8e8').r(1, 3, 7, 1, '#e6dcc8').r(3, 4, 3, 1, '#c8bca6').c, PAL.line); });
+  A.bowl = () => memo('bowl', () => { const b = Px.brush(9, 6); return out(b.r(0, 0, 9, 1, '#ffffff').r(0, 1, 9, 1, '#6f9fc4').r(1, 2, 7, 1, '#fff8e8').r(1, 3, 7, 1, '#e6dcc8').r(3, 4, 3, 1, '#c8bca6').c); });
   /** 猫一家面板上头的那间屋：墙、窗、床、红地毯。w 是宽（逻辑像素），night 天黑了没有。高 62。 */
   A.PARLOR = 62;
   A.parlor = (w, night) => memo('parlor' + w + (night ? 1 : 0), () => {

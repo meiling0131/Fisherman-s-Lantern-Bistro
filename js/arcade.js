@@ -1,9 +1,9 @@
-// 掌勺小窗和拉大鱼的界面：把 wok.js、fight.js 的规则画出来，接住手指和空格键。
+// 小游戏的窗口：头一段是底子（画笔、火花、开窗、手指），节庆台、游艺、新鲜事、大集的小窗都从这里拿；往下是掌勺和拉大鱼的界面。
 (function (G) {
   'use strict';
 
   const A = (G.Arcade = {});
-  const PAL = G.PAL, Px = G.Px, FIRE = PAL.fire;
+  const PAL = G.PAL, Px = G.Px, S = G.Sprites, FIRE = PAL.fire;
   const W = 150, H = 104;            // 掌勺画面的大小（逻辑像素）
   const GOLD = '#ffd342', GREEN = '#6fbf55';
 
@@ -11,7 +11,10 @@
   let job = null;                    // 正开着的灶台小窗
   let tug = null;                    // 正拉着大鱼时盖在屏幕上的那一层
 
-  // ---------- 小画笔（节庆台的画面 fair.js 也用这几样） ----------
+  // =====================================================================
+  // 底子
+  // =====================================================================
+
   /** 一套只画整数像素的画笔。get() 是现在画在哪张画布上（2d 上下文）。 */
   A.pens = (get) => {
     const rect = (x, y, w, h, col) => { const g = get(); g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
@@ -31,12 +34,39 @@
       rect(x - 3, y - 3, w + 6, 1, '#d7a468');
       rect(x - 1, y - 1, w + 2, h + 2, PAL.line);
     }
-    return { rect, oval, frame };
+    /** 贴一张小图，k 是放大几倍。 */
+    const put = (img, x, y, k) => get().drawImage(img, Math.round(x), Math.round(y), img.width * (k || 1), img.height * (k || 1));
+    /** 一个人站着，脚底在 (x, y)；f 是走路的第几格。 */
+    const person = (look, x, y, dir, f) => put(S.char(look)[dir || 'down'][f || 0], x - S.CHAR_AX, y - S.CHAR_AY);
+    const dot = { p: (x, y, col) => { rect(x, y, 1, 1, col); return dot; } };
+    /** 描了边的数字。 */
+    function number(text, x, y, col) {
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) G.Room.digits(dot, text, x + dx, y + dy, PAL.line);
+      G.Room.digits(dot, text, x, y, col);
+    }
+    /** 示范用的手指；on 是按下去了。 */
+    function finger(x, y, on) {
+      if (on) { get().globalAlpha = 0.5; oval(x, y, 5, 3, '#ffffff'); get().globalAlpha = 1; }
+      put(G.Icons.get('hand'), x - 4, y - 2 + (on ? 0 : -4));
+    }
+    /** 玩成了，成品亮相：放大着出来，漂亮的背后转着光。t 是出来几秒了。 */
+    function trophy(img, grade, t, clock, fx) {
+      const k = Math.min(1, t / 0.28), s = Math.round(48 * (0.6 + 0.4 * k)), y = 40 + Math.round(Math.sin(clock * 3) * 1.4);
+      if (grade === 2) for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + clock * 0.7; for (let r = 24; r < 24 + 22 * k; r += 3) rect(75 + Math.cos(a) * r, 40 + Math.sin(a) * r * 0.8, 2, 2, r % 2 ? '#ffb84d' : '#ffe27a'); }
+      oval(75, 67, 26, 4, 'rgba(43,34,51,0.42)');
+      get().drawImage(img, 75 - s / 2, y - s / 2, s, s);
+      if (grade === 2 && Math.random() < 0.25) fx.spark(40 + Math.random() * 70, 20 + Math.random() * 30, 1, ['#fff6c8', GOLD], 10, 4);
+    }
+    return { rect, oval, frame, put, person, number, finger, trophy };
   };
   /** 火花和热气：一张画面一份，每帧 draw 一次。 */
   A.sparks = (rect) => {
-    const list = [];
+    const list = [], BEST = ['#fff6c8', GOLD, '#ff9a3c'], FINE = ['#c8f0a0', '#fff6c8'];
     return {
+      /** 这一下得了几分：0 偏了，1 差一点，2 正好。 */
+      hit(x, y, mark, up) { this.spark(x, y, [3, 8, 16][mark], [['#8a8496'], FINE, BEST][mark], [24, 44, 70][mark], up); },
+      /** 玩成了：在成品跟前放一把。 */
+      cheer(best) { this.spark(75, 44, best ? 34 : 14, best ? BEST : FINE, best ? 90 : 50, 40); },
       spark(x, y, n, cols, speed, up) {
         for (let i = 0; i < n; i++) {
           const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6);
@@ -55,8 +85,31 @@
       },
     };
   };
+  /** 小窗的样子：上头是画面，底下（手机横着拿在右边）是字和按钮。cls 加在最外头，over 叠在画面上。 */
+  A.html = (cls, over, h) => `<div class="wok ${cls}">
+      <div class="wok-view"><canvas width="${W}" height="${h || H}"></canvas>${over || ''}<div class="wok-grade" aria-live="polite"></div></div>
+      <div class="wok-side"><div class="wok-tip"></div><div class="wok-foot"></div></div></div>`;
+  let win = null;                    // 正开着的小窗：{ cv, how }
+  /**
+   * 面板一打开，把这一局 to 挂上去（to.root 小窗，to.cv 画布），返回画布的 2d 上下文。
+   * how：big 要用手指玩的，放大些；down、move 只认小窗里头的手指，up 在哪儿松手都算；fit 画面换了大小以后再做什么。
+   */
+  A.mount = (body, to, how) => {
+    to.root = body.querySelector('.wok');
+    to.cv = to.root.querySelector('canvas');
+    win = { cv: to.cv, how };
+    for (const k of ['down', 'move']) if (how[k]) body.parentElement.addEventListener('pointer' + k, how[k]);
+    refit();
+    const g = to.cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    return g;
+  };
+  /** 手指落在画面的哪儿（逻辑像素）；k 是屏幕上一个像素合这里几个。 */
+  A.spot = (cv, e) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H, k: W / r.width }; };
+  const live = () => !!win && win.cv.isConnected;
+  const refit = () => { if (live()) { fit(win.cv, win.how.big); if (win.how.fit) win.how.fit(); } };
   /** 小窗里的画面（150×104）按整数倍放大，像素才整齐。big 是要用手指玩的，平板上放得更大。 */
-  A.fit = (cv, big) => {
+  function fit(cv, big) {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     const flat = window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
     const sheet = Math.min(window.innerWidth - 32, flat ? 640 : big ? 620 : 380);
@@ -64,10 +117,14 @@
     const k = Math.max(1, Math.floor(Math.min((room * dpr) / W, (tall * dpr) / H)));
     cv.style.width = (W * k) / dpr + 'px';
     cv.style.height = (H * k) / dpr + 'px';
-  };
+  }
+
+  // =====================================================================
+  // 掌勺
+  // =====================================================================
 
   let c = null;                      // 掌勺画布的 2d 上下文
-  const { rect, oval, frame } = A.pens(() => c);
+  const { rect, oval, frame, trophy } = A.pens(() => c);
 
   let wall = null;
   /** 厨房：木板墙、调料架、挂着的勺铲、砖灶。 */
@@ -115,7 +172,7 @@
     oval(x, y, 34, 9, PAL.line); oval(x, y, 33, 8, '#b98558'); oval(x, y, 29, 6, PAL.line); oval(x, y, 28, 5, soup);
   }
 
-  const spark = (...a) => job.fx.spark(...a), puff = (x, y) => job.fx.puff(x, y);
+  const puff = (x, y) => job.fx.puff(x, y);
 
   // ---------- 三种手法的画面 ----------
   const SOUP = {
@@ -222,22 +279,6 @@
     rect(BAR.x, by + BAR.h - 2, bw * Math.max(0, 1 - g.t / g.dur), 2, '#ffffff');
   }
 
-  /** 出锅了：成品转着光亮相。 */
-  function drawDone(j) {
-    const k = Math.min(1, j.doneT / 0.28), n = j.g.grade;
-    if (n === 2) {
-      for (let i = 0; i < 10; i++) {
-        const a = i * Math.PI / 5 + clock * 0.7;
-        for (let r = 24; r < 24 + 22 * k; r += 3) rect(75 + Math.cos(a) * r, 40 + Math.sin(a) * r * 0.8, 2, 2, r % 2 ? '#ffb84d' : '#ffe27a');
-      }
-    }
-    const s = Math.round(48 * (0.6 + 0.4 * k)), y = 40 + Math.round(Math.sin(clock * 3) * 1.4);
-    oval(75, 66, 26, 4, 'rgba(43,34,51,0.45)');
-    c.drawImage(G.Icons.get(j.id), 75 - s / 2, y - s / 2, s, s);
-    if (Math.random() < 0.1) puff(60 + Math.random() * 30, 22);
-    if (n === 2 && Math.random() < 0.25) spark(40 + Math.random() * 70, 20 + Math.random() * 30, 1, ['#fff6c8', GOLD], 10, 4);
-  }
-
   // ---------- 掌勺小窗 ----------
   const HOW = {
     heat: ['翻面', '指针扫进金色，点一下。一共两回。'],
@@ -324,7 +365,7 @@
     j.g.grade = j.out.grade;                       // 抽到神来之锅，手生也算完美
     j.phase = 'done';
     j.doneT = 0;
-    if (j.g.grade) spark(75, 44, j.g.grade === 2 ? 34 : 14, j.g.grade === 2 ? ['#fff6c8', GOLD, '#ff9a3c'] : ['#fff6c8', '#c8f0a0'], j.g.grade === 2 ? 90 : 50, 40);
+    if (j.g.grade) j.fx.cheer(j.g.grade === 2);
     show();
   }
 
@@ -338,12 +379,10 @@
   function release() { if (job && job.phase === 'play') G.Wok.release(job.g); }
   function mark(m) {
     job.hits++; job.hitT = 0; job.last = m;
-    spark(72, PAN - 5, [3, 8, 16][m], m === 2 ? ['#fff6c8', GOLD, '#ff9a3c'] : m ? ['#c8f0a0', '#fff6c8'] : ['#8a8496'], [24, 44, 70][m], 26);
+    job.fx.hit(72, PAN - 5, m, 26);
     G.bus.emit('wok:hit', { mark: m });
     pips();
   }
-
-  const fit = () => { if (job) A.fit(job.cv); };
 
   G.Panels.define('wok', {
     title: (arg) => G.RECIPES[arg.id].name,
@@ -354,23 +393,13 @@
     dialog: true,
     cls: 'wok-sheet',
     locked: () => !!job && job.phase === 'play',        // 下了锅就得做完
-    render: () => `<div class="wok">
-      <div class="wok-view"><canvas width="${W}" height="${H}"></canvas>
-        <div class="wok-count"><button data-a="less" aria-label="少做一份">−</button><b></b><button data-a="more" aria-label="多做一份">+</button></div>
-        <div class="wok-grade" aria-live="polite"></div></div>
-      <div class="wok-side"><div class="wok-tip"></div><div class="wok-foot"></div></div></div>`,
+    render: () => A.html('', '<div class="wok-count"><button data-a="less" aria-label="少做一份">−</button><b></b><button data-a="more" aria-label="多做一份">+</button></div>'),
     onOpen: (body, arg) => {
-      const s = G.state, root = body.querySelector('.wok'), cv = root.querySelector('canvas');
-      const { asked, n, max } = G.Orders.batch(s, arg.id);
-      job = { id: arg.id, items: Object.keys(G.RECIPES[arg.id].needs), asked, max, n, phase: 'pick', root, cv, fx: A.sparks(rect), fire: 0.5, hits: 0, hitT: 9, last: 0, doneT: 0, hiss: 0, g: null };
+      const { asked, n, max } = G.Orders.batch(G.state, arg.id);
+      job = { id: arg.id, items: Object.keys(G.RECIPES[arg.id].needs), asked, max, n, phase: 'pick', fx: A.sparks(rect), fire: 0.5, hits: 0, hitT: 9, last: 0, doneT: 0, hiss: 0, g: null };
       job.bits = spread(job);
-      c = cv.getContext('2d');
-      c.imageSmoothingEnabled = false;
-      fit();
+      c = A.mount(body, job, { down: (e) => { if (!e.button) press(); }, up: release });
       show();
-      const sheet = body.parentElement;
-      sheet.addEventListener('pointerdown', (e) => { if (e.button) return; press(); });
-      for (const evt of ['pointerup', 'pointercancel', 'pointerleave']) sheet.addEventListener(evt, release);
     },
     onClose: () => { job = null; },
     on: (a) => {
@@ -401,12 +430,15 @@
       if (!job) return;
     } else j.doneT += dt;
     c.drawImage(backdrop(), 0, 0);
-    if (j.phase === 'done') drawDone(j);
+    if (j.phase === 'done') { trophy(G.Icons.get(j.id), j.g.grade, j.doneT, clock, j.fx); if (Math.random() < 0.1) puff(60 + Math.random() * 30, 22); }      // 出锅了，冒着热气
     else ({ heat: drawHeat, toss: drawToss, stew: drawStew })[styleOf(j.id)](j);
     j.fx.draw(dt);
   }
 
-  // ---------- 拉大鱼 ----------
+  // =====================================================================
+  // 拉大鱼
+  // =====================================================================
+
   const CUE = {
     wait: ['按住屏幕，往回拉！', 'go'],
     calm: ['按住！', 'go'],
@@ -469,8 +501,8 @@
   A.current = () => job;
 
   A.init = () => {
-    window.addEventListener('resize', fit);
-    window.addEventListener('orientationchange', () => setTimeout(fit, 250));
+    G.Render.onResize(refit);
+    for (const evt of ['pointerup', 'pointercancel']) window.addEventListener(evt, (e) => { if (live() && win.how.up) win.how.up(e); });
     window.addEventListener('keydown', (e) => {
       if (e.key !== ' ' && e.key !== 'Enter') return;
       if (G.Fight.cur) { G.Fight.hold = true; e.preventDefault(); return; }

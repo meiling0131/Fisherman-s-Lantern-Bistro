@@ -6,9 +6,7 @@
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites;
   const O = (G.Objects = {});
   const TILE = G.TILE;
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
-  const out = (b) => Px.outline(b.c || b, PAL.line);
+  const memo = Px.memo(), { out } = Px;
   const lit = C.lit, dim = C.dim;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468';
 

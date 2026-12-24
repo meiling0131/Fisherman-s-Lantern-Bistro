@@ -173,7 +173,7 @@
   T.back = (how) => {
     if (T.at === 'sea') return G.Sea.back(how);
     if (!T.at) return false;
-    const s = G.state, id = T.at;
+    const id = T.at;
     if (how !== 'night') pass(RIDE);
     const got = T.land('station', null, 'down');
     if (how !== 'night') G.bus.emit('town:ride', { id, back: true });
@@ -216,7 +216,7 @@
   }
   /** 点到过路的人：说句话。没点到返回 false。 */
   T.greet = (x, y) => {
-    const c = T.crowd.find((q) => Math.abs(x - q.actor.x) <= 9 && y > q.actor.y - 24 && y < q.actor.y + 5);
+    const c = T.crowd.find((q) => G.Actor.hit(q.actor, x, y));
     if (!c) return false;
     const t = G.TOWNS[T.at], day = t.fest[G.Fest.today(G.state)];
     G.bus.emit('town:hello', { x: c.actor.x, y: c.actor.y, text: day && G.chance(0.6) ? day : G.pick(t.hello) });

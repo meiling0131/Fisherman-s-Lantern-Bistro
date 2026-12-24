@@ -3,8 +3,8 @@
 (function (G) {
   'use strict';
 
-  const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, X = G.Extras, O = G.Objects, T = G.TownArt.kit;
-  const { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, hop, bank, treeAt, shop, pole, stand, lay, ease, wrap, out } = G.Scenery.kit;
+  const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, T = G.TownArt.kit;
+  const { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, hop, shop, pole, stand, lay, ease, wrap, out } = G.Scenery.kit;
   const { lit, dim } = C;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', LINE = PAL.line, GOLD = '#ffd65a';
   const A = () => G.SeaArt;                                             // art/sea.js 排在后头，画的时候才有
@@ -237,7 +237,7 @@
 
     /** 沙滩上，老周敲完最后一颗钉子；船往左边歪着。slide 下水，model 削了条小的，lamp 天黑先找咱家那盏灯。 */
     launch(g, W, H, v) {
-      const { gy } = lay(W, H), t = v.t, m = v.mem, cx = W >> 1, sx = Math.round(W * 0.6), wide = W > 150;
+      const { gy } = lay(W, H), t = v.t, cx = W >> 1, sx = Math.round(W * 0.6), wide = W > 150;
       const on = ease(since(v, 'lamp') / 1.2);
       sea(g, W, H, v, 'day');
       if (on > 0) { g.globalAlpha = on; g.drawImage(open(W, H, 'dusk'), 0, 0); g.globalAlpha = 1; }      // 说到天黑，天就暗下来

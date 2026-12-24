@@ -7,9 +7,7 @@
   const A = (G.SeaArt = {});
   const { lit, dim } = C, TILE = G.TILE;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', LINE = PAL.line, GOLD = '#ffd65a';
-  const cache = {};
-  const memo = (k, fn) => cache[k] || (cache[k] = fn());
-  const out = (b) => Px.outline(b.c || b, LINE);
+  const memo = Px.memo(), { out } = Px;
 
   // ---------- 图标 ----------
   const plate = (b, col) => b.ell(7, 9.5, 7, 4, col || '#fff8e8').ell(7, 9, 5.4, 2.8, '#efe4cc').r(2, 12, 10, 1, '#d6c8ac');
@@ -265,7 +263,7 @@
     span(0, Math.PI, 0.03, (a) => span(0, 1, 0.1, (k) => { for (const u of [u0 + 0.8, u1 - 0.8]) dot(u, Math.cos(a) * hu.half((u0 + u1) / 2) * k, z + Math.sin(a) * tall * k, '#4a3440'); }));
   }
 
-  const BAMBOO = ['#ecd08a', '#d2ac5c', '#a8843e', '#8a6430'], WARMTH = ['#ff9a5a', '#e2483a', '#a82a28'];
+  const BAMBOO = ['#ecd08a', '#d2ac5c', '#a8843e', '#8a6430'];
   // 船坞每一级的船：多长、多宽、船身什么颜色
   const RIG = [null,
     { L: 42, B: 7.2, rim: 4.4, bow: 6, stern: 3.4, blunt: 0.16, tail: 0.42, col: ['#c08a54', '#a8703f', '#83512f'], edge: PALE, floor: '#b98958' },
@@ -274,7 +272,6 @@
     { L: 50, B: 9, rim: 5.4, bow: 7.4, stern: 4.4, blunt: 0.15, tail: 0.42, col: ['#c08a54', '#a8703f', '#83512f'], edge: PALE, floor: '#b98958', band: '#c8553d' },
     { L: 54, B: 9.6, rim: 5.8, bow: 8.4, stern: 5, blunt: 0.14, tail: 0.42, col: ['#b8644a', '#9c4a3a', '#74332e'], edge: GOLD, floor: '#b98958', band: GOLD },
   ];
-  const DIRS = ['right', 'down', 'down', 'down', 'left', 'up', 'up', 'up'];
   /** 朝着 ang 的人脸往哪边：偏左右一点就算左右。 */
   const facing = (ang) => { const a = Math.atan2(Math.sin(ang), Math.cos(ang)); return Math.abs(a) < 0.9 ? 'right' : Math.abs(a) > Math.PI - 0.9 ? 'left' : a > 0 ? 'down' : 'up'; };
   A.HEADINGS = 16;
@@ -427,7 +424,7 @@
     /** 墨先生的画船：一把大伞，一张桌子，一卷画到一半的海图。 */
     mo(k) {
       return { w: 110, h: 100, ox: 55, oy: 68, ang: -0.08, lamps: [[-20, 0, 24, 42]], emit(dot, man, f) {
-        const h = hull(dot, { L: 60, B: 12, rim: 5.4, bow: 6, stern: 5, blunt: 0.3, tail: 0.5, col: ['#a89ab8', '#83769a', '#5c5174'], edge: '#e8dcf0', floor: '#b0916e', band: '#4a4a6e' }, f);
+        hull(dot, { L: 60, B: 12, rim: 5.4, bow: 6, stern: 5, blunt: 0.3, tail: 0.5, col: ['#a89ab8', '#83769a', '#5c5174'], edge: '#e8dcf0', floor: '#b0916e', band: '#4a4a6e' }, f);
         lantern(dot, man, -25, 0, 2, 30);
         // 桌子和图
         box(dot, 6, 3, 1.6, 22, 10.6, 8, '#a86a48', '#7a4634', '#c98a5e');
@@ -596,7 +593,7 @@
       if (t > 0.6 && t < 0.72 && v >= w * 0.6 && v < w + (0.74 - t) * 22) return rgb(body[2]);
       return null;
     });
-    const o = Px.outline(c, LINE);
+    const o = out(c);
     return right ? o : Px.flipX(o);
   }); };
   /** 水面上的一圈涟漪、溅起来的水花，p 从 0 到 1。 */
@@ -733,11 +730,11 @@
   /** 屏幕边上指方向的光点：一滴灯火，尖头朝着 ang。home 是家的，lit 是点着的。 */
   A.pointer = (ang, home, lit) => { const n = ((Math.round(ang / (Math.PI / 12)) % 24) + 24) % 24; return memo(`pointer:${n}:${home ? 1 : 0}:${lit ? 1 : 0}`, () => {
     const a = n * Math.PI / 12, cos = Math.cos(a), sin = Math.sin(a), R = home ? 4.1 : 3.5, cols = (home ? ['#fffdf0', '#ffe894', '#f2b93a'] : lit ? ['#fff2c8', '#ffb45a', '#ee6a30'] : ['#fff6e4', '#f2d2a4', '#c89a6a']).map((q) => C.hex2rgb(q));
-    return Px.outline(Px.gen(21, 21, (x, y) => {
+    return out(Px.gen(21, 21, (x, y) => {
       const dx = x - 10, dy = y - 10, u = dx * cos + dy * sin, v = Math.abs(-dx * sin + dy * cos), r = Math.hypot(dx, dy);
       if (r <= R) return cols[r < R * 0.5 ? 0 : r < R * 0.8 ? 1 : 2];
       return u > 0 && u < R + 4.4 && v < (R + 4.4 - u) * 0.62 ? cols[2] : null;
-    }), LINE);
+    }));
   }); };
   /** 海鸥，扇着翅膀飞过去：f 0–2 翅膀抬着、平着、压着。 */
   A.gull = (f, left) => memo(`gull:${f}:${left ? 1 : 0}`, () => {
@@ -745,7 +742,7 @@
     b.r(6, 6, 7, 3, W).r(7, 8, 5, 1, D).r(12, 5, 3, 3, W).p(15, 6, '#f2a83a').p(16, 6, '#f2a83a').p(13, 6, K).r(3, 7, 3, 2, D).r(2, 7, 1, 1, W);
     for (let i = 0; i < 6; i++) { const y = 6 + Math.round(up * i / 5 * (i > 3 ? 0.8 : 1)); b.r(8 - Math.round(i * 0.5), y - (f === 2 ? 0 : 1), 3, 1, i > 4 ? K : i % 2 ? W : D); }
     b.r(4, 5 + up, 4, 1, W).r(3, 5 + up + (f === 1 ? 0 : 1), 2, 1, K);
-    const c = Px.outline(b.c, LINE);
+    const c = out(b);
     return left ? Px.flipX(c) : c;
   });
 
@@ -812,7 +809,7 @@
    */
   A.chart = (w, h, o) => memo(['chart', w, h, o.n, o.star ? 1 : 0, o.smear ? 1 : 0].join(':'), () => {
     const m = 4, kx = (w - m * 2) / M.W, ky = (h - m * 2) / (M.H + 6), at = (x, y) => ({ x: Math.round(m + x * kx), y: Math.round(m + (y + 6) * ky) });
-    const PAPER = [246, 230, 190], SEA1 = [206, 222, 206], SEA2 = [184, 208, 200], INK = [150, 122, 92];
+    const PAPER = [246, 230, 190], SEA1 = [206, 222, 206], SEA2 = [184, 208, 200];
     const c = Px.gen(w, h, (px, py) => {
       const edge = Math.min(px, py, w - 1 - px, h - 1 - py);
       if (edge < 2) return edge === 0 ? [176, 138, 92] : [226, 200, 150];

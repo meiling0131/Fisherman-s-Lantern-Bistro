@@ -4,8 +4,7 @@
 
   const Px = G.Px, PAL = G.PAL;
   const X = (G.Extras = {});
-  const cache = {};
-  const memo = (key, fn) => cache[key] || (cache[key] = fn());
+  const memo = Px.memo(), { out } = Px;
 
   /** 猫，画在 art/wear.js。pose: 'walk'（step 0/1，left 为真时朝左）| 'front' 坐着看你 | 'back' 坐着看出餐台 | 'nap' 睡觉…；coat 毛色，不写是橘猫；kid 是小猫 */
   X.cat = (pose, step, left, coat, kid) => G.CatArt(pose, step, left, coat, kid);
@@ -28,7 +27,7 @@
   X.lamp = () => memo('lamp', () => {
     const b = Px.brush(7, 11);
     b.r(3, 0, 1, 2, '#7a4c2c').r(2, 2, 3, 1, '#f2c84a').ell(3.5, 5.5, 3.4, 2.8, '#f0553a').r(2, 4, 2, 3, '#ffc44d').r(2, 8, 3, 1, '#f2c84a').r(3, 9, 1, 2, '#f2c84a');
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   });
 
   /** 小屋墙上那串灯里的一盏。on 是心愿做成了，点着。 */
@@ -36,12 +35,12 @@
     const b = Px.brush(5, 7);
     b.r(2, 0, 1, 1, '#7a4c2c').r(1, 1, 3, 1, on ? '#f2c84a' : '#9a8468').ell(2.5, 3.5, 2.5, 2, on ? '#f0553a' : '#cdbb9c').r(1, 5, 3, 1, on ? '#f2c84a' : '#9a8468').p(2, 6, on ? '#f2c84a' : '#9a8468');
     if (on) b.r(1, 3, 3, 1, '#ffd65a').p(2, 3, '#fff6c8');
-    return Px.outline(b.c, PAL.line);
+    return out(b);
   });
 
   /** 漂在水上的河灯：纸折的荷花，中间一点烛火。 */
   const FLOAT = ['....y....', '...yoy...', '.p.yoy.p.', '.pp.o.pp.', 'pqppppqpp', '.pqpppqp.', '..wwwww..'];
-  X.float = (step) => memo('float:' + (step ? 1 : 0), () => Px.outline(Px.map(FLOAT.map((r, i) => (i === 0 && step ? '.........' : r)), { y: '#fff2a0', o: '#ff9a3c', p: '#ffb0c4', q: '#f07f9f', w: '#ffe4ea' }), PAL.line));
+  X.float = (step) => memo('float:' + (step ? 1 : 0), () => out(Px.map(FLOAT.map((r, i) => (i === 0 && step ? '.........' : r)), { y: '#fff2a0', o: '#ff9a3c', p: '#ffb0c4', q: '#f07f9f', w: '#ffe4ea' })));
 
   X.gallery = () => [
     ['走路', X.cat('walk', 0)], ['走路', X.cat('walk', 1)], ['往左', X.cat('walk', 0, true)],
