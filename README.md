@@ -193,7 +193,7 @@ node tests/touch.cjs
 |---|---|
 | `index.html`、`css/` | 页面骨架和界面样式。脚本一个个按先后载入，不用打包 |
 | `js/core.js`、`js/main.js` | 头一个和最后一个：公用的小工具；开张、每一帧叫谁 |
-| `js/base/` | 地基：数值和菜谱 `data.js`、存档 `state.js`、节气和四季 `year.js`、村子的地图 `map.js`、寻路 `pathfind.js`、走动 `actor.js`、一天怎么过 `sim.js`、云存档 `cloudsync.js` |
+| `js/base/` | 地基：数值 `data.js`、能吃的 `food.js`（食材、鱼、菜谱、价钱）、存档 `state.js`、节气和四季 `year.js`、村子的地图 `map.js`、寻路 `pathfind.js`、走动 `actor.js`、一天怎么过 `sim.js`、云存档 `cloudsync.js` |
 | `js/shop/` | 开店：点单 `orders.js`、灶台 `cooking.js`、掌勺 `wok.js`、手艺 `craft.js`、小馆 `restaurant.js`、钟点 `hours.js`、客流 `crowd.js`、订桌、鱼宴、老汤锅、渔火、试菜、改良菜、节气菜 |
 | `js/village/` | 村里的事：盖房、帮手、机器和运输线、鱼笼、抓鱼、大鱼、货船、时令料、任务、锦囊、抽签、节日 |
 | `js/places/` | 去处：小屋和家具、衣橱、二楼客栈、猫、海湾大集和游艺、邻镇、外海 |
