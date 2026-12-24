@@ -93,7 +93,7 @@
     stove: { queue: [], slots: [] },
     nodes: { trees: {}, rocks: {} },   // 今天各棵树、各块石头被敲了几下
     garden: { ripe: false },
-    farm: { at: 0, land: [], bed: [], pick: 'same', last: '', known: {}, total: 0, got: {}, found: {}, lv: {}, due: '', off: {}, big: null, bigs: {}, swap: null, swaps: 0 },      // 自己种的地，每一项是什么见 village/farm.js 开头
+    farm: { at: 0, land: [], bed: [], pick: 'same', last: '', known: {}, total: 0, got: {}, found: {}, lv: {}, due: '', off: {}, big: null, bigs: {}, swap: null, swaps: 0, had: 0, rope: 0 },      // 自己种的地，每一项是什么见 village/farm.js 开头
     trap: { hauls: 0, t: 0, fish: {} },       // 鱼笼，见 village/trap.js
     auto: { box: { wheel: {}, net: {}, lumber: {}, quarry: {} }, off: {}, buy: true },      // 渔机的箱子、划掉不捞的鱼、要不要货郎专线，见 village/auto.js
     pot: { got: false, line: 2, n: 0, t: 0 }, // 老汤锅，见 shop/pot.js

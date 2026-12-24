@@ -8,7 +8,7 @@
   const IN = 8, OUT = 20;                      // 离地边这么近就算到了地里；走出去这么远才算离开（像素）
   const MANY = 5;                              // 熟了这么多格，才叫人去收
 
-  const nth = (n) => '零一二三四五'[n];
+  const nth = (n) => '零一二三四五六七八'[n];
   const SEASONS = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
   /** 这样菜哪几季种得下：「春夏」。 */
   const when = (id) => Object.keys(SEASONS).filter((k) => F.CROPS[id].when.includes(k)).map((k) => SEASONS[k]).join('');
@@ -68,8 +68,8 @@
   const cut = (c, w, h) => { const k = G.Px.make(w, h); k.getContext('2d').drawImage(c, 0, 0); return k; };
   const TREES = ['persimmon', 'pear', 'plum', 'toon'];
   const PICTURE = {
-    tool: () => A.relic('hoe', true), coop: (n) => A.coop(n, 0), canal: () => cut(A.canal(0), 48, 20), graft: (n) => A.fruit(TREES[n - 1], 'summer', true), mill: (n) => A.mill(n, 0, true),
-    shed: () => { const c = G.Px.make(32, 96), g = c.getContext('2d'); g.drawImage(A.shed('back', 0), 0, 0); g.drawImage(A.shed('front', 0), 0, 0); return c; },
+    tool: () => A.relic('hoe', true), coop: (n) => A.coop(n, 0), canal: () => cut(A.canal(0, 2), 48, 20), graft: (n) => A.fruit(TREES[n - 1], 'summer', true), mill: (n) => A.mill(n, 0, true),
+    shed: () => { const c = G.Px.make(32, 96), g = c.getContext('2d'); for (const k of ['back', 'front']) g.drawImage(A.shed(k, 0), 0, 96 - A.shed(k, 0).height); return c; },
   };
 
   /** 种子那一页：一样一行，没得着的写在哪儿找。 */

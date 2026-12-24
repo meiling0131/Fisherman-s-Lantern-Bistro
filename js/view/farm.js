@@ -5,15 +5,15 @@
 
   const V = (G.FarmView = {});
   const F = G.Farm, A = G.FarmArt, R = G.Render, Px = G.Px, TILE = G.TILE;
-  const COLS = F.AT.w, ROWS = F.AT.h, X = F.AT.x * TILE, Y = F.AT.y * TILE, W = COLS * TILE, H = ROWS * TILE;
+  const COLS = F.AT.w, ROWS = F.AT.h, X = F.AT.x * TILE, Y = F.AT.y * TILE, H = ROWS * TILE, BED = 2 * TILE;
   const HEAD = 24;                             // 一行的画比格子高出多少：长得最高的那样也放得下
   const LOOK = 0.4;                            // 隔多久看一眼，长大了没有（秒）
   const FEET = 7;                              // 人走在一行当中：挡得住自己这行的，挡不住前头那行的
   const MANY = 5;                              // 熟了这么多格，田上头冒个气泡
 
-  // ---------- 土和作物：变了才重画 ----------
-  let soil = null, rows = [];                  // 五行作物的画
-  let drawn = [];                              // 上回画的是什么样：头一个是土，后头五个是五行
+  // ---------- 土和作物：土一张底图，作物一行一张，哪格变了重画哪格 ----------
+  let soil = null, rows = [];                  // 只有地占到的那么宽，往东开一垄才换大的
+  let dirt = [], crops = [], drawn = '';       // 每格上回画的什么样；上回是哪个季节、多宽
   let next = 0;                                // 几时再看一眼
   let ripe = 0, most = '';                     // 熟了几格，最多的是哪样
   let stir = null, tread = -1;                 // 人刚走进去的那一格，叶子晃一晃：{ i, until }；踩着的是第几格
@@ -22,53 +22,64 @@
   /** 翻过的土：开了的那几垄里，清干净了的格子。 */
   const tilled = (s, x, y) => { const i = F.index(x, y); return i >= 0 && F.free(s, i) && !(s.farm.land[i] > 0); };
 
-  function paintSoil(s, look) {
-    const g = soil.getContext('2d');
-    g.clearRect(0, 0, W, H);
-    for (let i = 0; i < F.N; i++) {
-      if (look[i] === '.') continue;
-      const c = F.at(i), x = (c.x - F.AT.x) * TILE, y = (c.y - F.AT.y) * TILE;
-      g.drawImage(A.soil((c.x + c.y * 3) % 4, look[i] === 'w'), x, y);
-      const mask = DIRS.reduce((m, [dx, dy, bit]) => m + (tilled(s, c.x + dx, c.y + dy) ? 0 : bit), 0);
-      if (mask) g.drawImage(A.edge(mask), x, y);
-    }
+  function paintSoil(s, i) {
+    const g = soil.getContext('2d'), c = F.at(i), x = (c.x - F.AT.x) * TILE, y = (c.y - F.AT.y) * TILE, odd = i & 1;
+    g.clearRect(x, y, TILE, TILE);
+    if (dirt[i] === '.') return;
+    g.drawImage(A.soil((c.x + c.y * 3) % 4, dirt[i] === 'w'), x, y);
+    if (tilled(s, c.x + (odd ? 1 : -1), c.y)) g.drawImage(A.ditch(odd), x, y);      // 垄和垄之间一道浅沟
+    const mask = DIRS.reduce((m, [dx, dy, bit]) => m + (tilled(s, c.x + dx, c.y + dy) ? 0 : bit), 0);
+    if (mask) g.drawImage(A.edge(mask), x, y);
   }
-  /** 第 r 行。cells 每格一小段：'草|石|空' 或者「作物 长到哪步」；sway 是正晃着的那一列，往哪边偏。 */
-  function paintRow(r, cells, look, beds, sway) {
-    const c = rows[r], g = c.getContext('2d'), put = (img, x) => g.drawImage(img, x, c.height - img.height);
-    g.clearRect(0, 0, c.width, c.height);
-    cells.forEach((q, k) => {
-      const x = TILE + k * TILE + (sway && sway[0] === k ? sway[1] : 0), h = G.hash2(k * 7 + r, 13);
-      if (q === 'grass') put(A.weed(Math.floor(h * 4), look), x);
-      else if (q) { const [id, step] = q.split(' '); put(A.crop(id, +step, h > 0.5 ? 1 : 0), x); }
-    });
-    if (beds < F.BEDS) for (const k of [beds * 2, COLS]) put(A.fence('v', r & 1), TILE + k * TILE - 3);
+  /** 第 i 格长着什么：crops 里一小段是「草」或者「作物 长到哪步」。空着是 null。 */
+  function picture(i, look) {
+    const q = crops[i], h = G.hash2((i % COLS) * 7 + Math.floor(i / COLS), 13), [id, step] = (q || '').split(' ');
+    return !q ? null : q === 'grass' ? A.weed(Math.floor(h * 4), look) : A.crop(id, +step, h > 0.5 ? 1 : 0);
+  }
+  /** 重画第 i 格的作物；bare 只擦掉，晃着的那棵另外画。 */
+  function paintCrop(i, look, bare) {
+    const c = rows[Math.floor(i / COLS)], g = c.getContext('2d'), x = (i % COLS) * TILE, img = bare ? null : picture(i, look);
+    g.clearRect(x, 0, TILE, c.height);
+    if (img) g.drawImage(img, x, c.height - img.height);
   }
   function fresh(s, env) {
-    if (!soil) { soil = Px.make(W, H, true); rows = [...Array(ROWS)].map(() => Px.make(W + 2 * TILE, TILE + HEAD, true)); drawn = []; next = 0; stir = null; }
+    const wide = F.reach(s) * BED, f = s.farm, rain = s.daily.weather === '小雨', key = env.look + wide;
+    if (!soil || soil.width !== wide) { soil = Px.make(wide, H, true); rows = [...Array(ROWS)].map(() => Px.make(wide, TILE + HEAD, true)); drawn = ''; }
+    if (drawn !== key) { drawn = key; dirt = []; crops = []; next = 0; stir = null; for (const c of rows) c.getContext('2d').clearRect(0, 0, wide, c.height); }
     const p = G.player, on = F.index(Math.floor(p.x / TILE), Math.floor(p.y / TILE));
-    if (on !== tread) { tread = on; if (on >= 0 && !stir && F.stage(s, on) > 0) stir = { i: on, until: env.time + 0.28, swing: 0 }; }
-    const beds = F.beds(s), rain = s.daily.weather === '小雨', f = s.farm, at = stir && stir.until > env.time ? stir.i : -1;
+    if (on !== tread) { tread = on; if (on >= 0 && !stir && F.stage(s, on) > 0 && crops[on]) { stir = { i: on, until: env.time + 0.28 }; paintCrop(on, env.look, true); } }
     if (env.time >= next || env.time < next - LOOK) {
       next = env.time + LOOK;
-      const n = {};
+      const n = {}, turned = [];
       ripe = 0;
-      const look = f.land.map((left, i) => (left > 0 || !F.free(s, i) ? '.' : rain || (f.bed[i] && f.bed[i].wet > 0) ? 'w' : 'd')).join('');
-      if (drawn[0] !== look) { drawn[0] = look; paintSoil(s, look); }
-      for (let r = 0; r < ROWS; r++) {
-        const cells = [...Array(COLS).keys()].map((k) => {
-          const i = r * COLS + k, b = f.bed[i], step = F.stage(s, i);
-          if (step === 4) { ripe++; n[b.id] = (n[b.id] || 0) + 1; }
-          return f.land[i] > 0 ? (F.wild(i) === 'grass' ? 'grass' : '') : step < 0 ? '' : b.id + ' ' + step;
-        }), key = [env.look, beds, cells.join()].join('|');
-        if (drawn[r + 1] !== key) { drawn[r + 1] = key; paintRow(r, cells, env.look, beds); }
+      for (let i = 0; i < F.N; i++) {
+        if (F.bed(i) * BED >= wide) continue;
+        const b = f.bed[i], step = F.stage(s, i), wild = f.land[i] > 0;
+        const d = wild || !F.free(s, i) ? '.' : rain || (b && b.wet > 0) ? 'w' : 'd', q = wild ? (F.wild(i) === 'grass' ? 'grass' : '') : step < 0 ? '' : b.id + ' ' + step;
+        if (step === 4) { ripe++; n[b.id] = (n[b.id] || 0) + 1; }
+        if (dirt[i] !== d) { if ((dirt[i] || '.') === '.' || d === '.') for (const k of [i - COLS, i - 1, i + 1, i + COLS]) turned.push(k); dirt[i] = d; turned.push(i); }      // 翻开一格，挨着的田埂也要改
+        if (crops[i] !== q) { crops[i] = q; if (!stir || stir.i !== i) paintCrop(i, env.look); }
       }
+      for (const i of new Set(turned)) if (dirt[i]) paintSoil(s, i);
       most = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
     }
-    if (at >= 0) {                              // 走过去带起来的：只重画那一行，晃完再画正
-      const r = Math.floor(at / COLS), swing = Math.floor(env.time * 14) % 2 ? 1 : -1, was = drawn[r + 1];
-      if (stir.swing !== swing) { stir.swing = swing; const [look, n, cells] = was.split('|'); paintRow(r, cells.split(','), look, +n, [at % COLS, swing]); }
-    } else if (stir) { const r = Math.floor(stir.i / COLS), [look, n, cells] = drawn[r + 1].split('|'); paintRow(r, cells.split(','), look, +n); stir = null; }
+    if (stir && stir.until <= env.time) { paintCrop(stir.i, env.look); stir = null; }
+  }
+  /** 走过去带起来的那一棵，左一下右一下。 */
+  function swaying(add, env) {
+    const c = stir && picture(stir.i, env.look), at = c && F.at(stir.i);
+    if (c) add(at.y * TILE + FEET + 0.1, c, at.x * TILE + (Math.floor(env.time * 14) % 2 ? 1 : -1), (at.y + 1) * TILE - c.height);
+  }
+
+  // ---------- 收上来的 ----------
+  let pile = {};                               // 一下收了好几格：同一帧里一样的攒着，只冒一个字、只飞一个图标。东西 -> { n 几份, k 几格, x, y 加起来, by }
+  function tally() {
+    for (const [key, { n, k, x, y, by }] of Object.entries(pile)) {
+      const item = key.split(' ')[0], at = [x / k, y / k];
+      R.float(at[0], at[1] - 12, '+' + n, { icon: item, color: '#fff6c8', dur: k > 2 ? 1.2 : 0.9, big: k > 2 });
+      if (!by) G.Fx.bag(item, ...at);
+    }
+    pile = {};
   }
 
   // ---------- 鸡 ----------
@@ -125,30 +136,32 @@
   let last = 0;
   /** 下雪天头上顶一层雪。 */
   const capped = (c, env) => (env.look === 'snow' ? c.snow || (c.snow = G.Objects.kit.snowed(c, 2)) : c);
-  const near = () => R.onScreen(X - 64, Y - 44, W + 100, H + 70);
+  const near = () => R.onScreen(X - 64, Y - 44, COLS * TILE + 100, H + 70);
   function things(add, env) {
     const s = env.state, dt = G.clamp(env.time - last, 0, 0.1);
     last = env.time;
+    tally();
     if (G.Town.at || !F.open(s) || !near()) return;
     fresh(s, env);
     add(-2, soil, X, Y);
-    rows.forEach((c, r) => add(Y + r * TILE + FEET, c, X - TILE, Y + r * TILE - HEAD));
-    const beds = F.beds(s), left = X + beds * 2 * TILE;
-    if (beds < F.BEDS) for (const [y, sort] of [[Y + 3, Y - 1], [Y + H + 3, Y + H + 2]]) {
-      const c = R.stamp('fence:' + beds, X + W - left, 13, (b) => { for (let x = 0; x < X + W - left; x += TILE) b.put(A.fence('h', (x / TILE) & 1), x, 0); });
-      add(sort, capped(c, env), left, y - c.height);
+    rows.forEach((c, r) => add(Y + r * TILE + FEET, c, X, Y + r * TILE - HEAD));
+    swaying(add, env);
+    const beds = F.beds(s), left = X + beds * BED, edge = X + F.reach(s) * BED;
+    if (edge > left) {                          // 下一垄拿矮篱笆围着：上下两道横的，左右两道竖的
+      for (const [y, sort] of [[Y + 3, Y - 1], [Y + H + 3, Y + H + 2]]) for (const k of [0, 1]) { const c = capped(A.fence('h', k), env); add(sort, c, left + k * TILE, y - c.height); }
+      for (let r = 0; r < ROWS; r++) for (const x of [left, edge]) { const c = A.fence('v', r & 1); add(Y + r * TILE + FEET + 0.2, c, x - 3, Y + (r + 1) * TILE - c.height); }
     }
-    if (F.lv(s, 'canal')) add(Y - 1, A.canal(Math.floor(env.time * 6) % 4), X, Y - 17);
+    if (F.lv(s, 'canal')) { const c = A.canal(Math.floor(env.time * 6) % 4, beds); add(Y + 1, c, X, Y - 14); }
     for (let k = 0; k < F.roofed(s); k++) {
-      const x = X + k * 2 * TILE, y = Y + H - 96;
-      add(-1.5, A.shed('back', 0), x, y);
+      const back = A.shed('back', 0), x = X + k * BED, y = Y + H - back.height;
+      add(-1.5, back, x, y);
       add(Y + H + 1, A.shed('front', Math.floor(env.time * 1.3 + k * 0.4) % 2), x, y);
     }
-    const foot = Y + 2 * TILE + 6, pole = capped(A.pole(), env), kept = F.kept(s);
-    add(foot, pole, X + W / 2 - 5, foot - pole.height);
-    if (F.lit(s)) add(foot + 0.1, G.Extras.lamp(), X + W / 2 + 3 + Math.round(Math.sin(env.time * 1.6) * 0.8), foot - 34);
-    if (kept) { const c = A.kept(kept, env.look); add(Y + H - 6, c, X + W + 5, Y + H - 6 - c.height); }
-    if (F.beds(s) > 2) { const c = capped(A.scare(), env); add(Y + 2 * TILE, c, X + W + 2, Y + 2 * TILE - c.height); }
+    const at = F.POLE.x * TILE, foot = F.POLE.y * TILE + 6, pole = capped(A.pole(), env), kept = F.kept(s);
+    add(foot, pole, at - 5, foot - pole.height);
+    if (F.lit(s)) add(foot + 0.1, G.Extras.lamp(), at + 3 + Math.round(Math.sin(env.time * 1.6) * 0.8), foot - 34);
+    if (kept) { const c = A.kept(kept, env.look); add(Y + TILE + 10, c, X + COLS * TILE + 6, Y + TILE + 10 - c.height); }
+    if (beds > 2) { const c = capped(A.scare(), env); add(Y + 4 * TILE - 4, c, edge + 2, Y + 4 * TILE - 4 - c.height); }      // 稻草人站在东头，地往外开，它也跟着挪
     coop(add, s, dt);
     haulers(add, env);
     sparrows(add, env);
@@ -172,7 +185,7 @@
     if (G.Town.at || !F.open(s) || !near()) return;
     if (F.beast && F.beast.st !== 'flee') R.remind(F.beast.x, F.beast.y - 42, 'alarm', true);
     if (F.covers(p.x, p.y)) return;
-    if (ripe >= MANY) R.remind(X + W / 2, Y - 14, F.CROPS[most].item);
+    if (ripe >= MANY) R.remind(X + F.beds(s) * TILE, Y + 2 * TILE, F.CROPS[most].item);
     if (s.daily.farm.eggs > 0) R.remind((F.COOP.x + F.COOP.w / 2) * TILE, F.COOP.y * TILE - 34, 'egg');
   }
 
@@ -212,9 +225,9 @@
     on('farm:clear', (e) => { R.float(e.x, e.y - 10, '+' + e.n, { icon: e.kind === 'rock' ? 'stone' : 'wood', big: true, dur: 1.4 }); R.burst(e.x, e.y - 4, 12, CHIPS[e.kind], 46, 150, 0.6); });
     on('farm:reap', (e) => {
       if (!seen(e)) return;
-      R.float(e.x, e.y - 12, '+' + e.n, { icon: e.item, color: '#fff6c8', dur: 0.9 });
+      const key = `${e.item} ${e.by ? e.by.id : ''}`, q = pile[key] || (pile[key] = { n: 0, k: 0, x: 0, y: 0, by: e.by });
+      q.n += e.n; q.k++; q.x += e.x; q.y += e.y;
       R.burst(e.x, e.y, 4, LEAFY, 30, 130, 0.4);
-      if (!e.by) G.Fx.bag(e.item, e.x, e.y);
     });
     on('farm:sow', (e) => { if (seen(e)) R.burst(e.x, e.y + 4, 3, DIRT, 18, 90, 0.3); });
     on('farm:water', (e) => { if (seen(e)) R.burst(e.x, e.y - 2, 5, DROPS, 28, 130, 0.35); });

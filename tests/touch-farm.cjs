@@ -16,7 +16,8 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     G.Side.due = () => ''; G.Side.visitor = G.Tale.visitor = () => null; G.Booking.offer = () => []; G.Farm.prowls = () => false;
     for (const id of G.RECIPE_ORDER) if (G.RECIPES[id].term) s.dishes[id] = 1;      // 今天的节气菜做好了，大按钮不催
     F.start(s);
-    s.farm.total = F.OPEN[(q.beds || 1) - 1] + 1;
+    const n = q.beds || 1;
+    s.farm.total = n > 5 ? 5000 : F.OPEN[n - 1] + 1; s.farm.rope = n > 5 ? 5000 - F.FAR[n - 6] : 0;      // 后三垄要先有那根绳子
     Object.assign(s.farm.lv, q.lv || {});
     if (q.known) { s.farm.known = {}; for (const id of q.known) s.farm.known[id] = 1; } else for (const id of F.ORDER) s.farm.known[id] = 1;
     if (q.clear) for (let i = 0; i < F.N; i++) if (F.free(s, i)) s.farm.land[i] = 0;
@@ -24,14 +25,14 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     G.bus.emit('map:changed', {});
     G.UI.refresh();
   }, o);
-  /** 站到地里第 x 列第 y 行（从 0 数）；在地外头就写负的，或者比十列五行还大。 */
+  /** 站到地里第 x 列第 y 行（从 0 数）；在地外头就写负的，或者比十六列八行还大。 */
   const stand = async (p, x, y) => { await p.evaluate(([a, b]) => { G.Actor.place(G.player, G.Farm.AT.x + a, G.Farm.AT.y + b); }, [x, y]); await settle(p); };
   const farm = (p) => p.evaluate(() => { const f = G.state.farm; return { pick: f.pick, bed: f.bed.map((b) => (b && b.id) || ''), land: f.land.slice(), left: G.Farm.left(G.state), total: f.total }; });
   const spot = (p, x, y) => p.evaluate(([a, b]) => ({ x: (G.Farm.AT.x + a) * 16 + 8, y: (G.Farm.AT.y + b) * 16 + 8 }), [x, y]).then((q) => onScreen(p, q.x, q.y));
 
   async function seeds({ p, touch }) {
     await field(p, { beds: 2, clear: 1 });                                               // 春分
-    await stand(p, 1, 7);
+    await stand(p, 1, 10);
     await p.waitForFunction(() => document.querySelector('.seeds').hidden);
     assert.equal(await p.isVisible('.btn.bag'), true);
     // 走进地里，种子栏出来，底下的按钮让开
@@ -58,11 +59,11 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     assert.equal(await p.getAttribute('.seed[data-id=radish]', 'aria-pressed'), 'true');
     await touch('touchStart', 60, TALL * 0.55);
     await touch('touchMove', 60, TALL * 0.55 - 60);
-    await forward(p, () => G.player.y < G.Farm.AT.y * 16, 12);
+    await forward(p, () => !!G.state.farm.bed[1] && G.state.farm.bed[1].wet > 0, 12);      // 一直推到顶头那排，再往上是林子
     await touch('touchEnd');
     const f = await farm(p);
-    assert.deepEqual([1, 11, 21, 31].map((i) => f.bed[i]), Array(4).fill('radish'));      // 第 41 格是刚走进来踩着的那格，照旧种上了青菜
-    assert.equal(f.bed[41], 'greens');
+    assert.deepEqual([1, 17, 33, 49].map((i) => f.bed[i]), Array(4).fill('radish'));      // 第 65 格是刚走进来踩着的那格，照旧种上了青菜
+    assert.equal(f.bed[65], 'greens');
 
     // 过了季的点了没用，说清楚几时能种
     await stand(p, 2, 2);
@@ -72,7 +73,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     assert.equal((await farm(p)).pick, 'radish');
     await p.waitForFunction(() => /西瓜.*夏天/.test(document.querySelector('.toasts').textContent));
     // 走开，换回来
-    await stand(p, 1, 8);
+    await stand(p, 1, 10);
     await p.waitForFunction(() => document.querySelector('.seeds').hidden);
     assert.equal(await p.isVisible('.btn.bag'), true);
   }
@@ -91,7 +92,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await forward(p, () => !G.player.intent, 12);
     await forward(p, () => G.Farm.drag() === 1, 6);
     const f = await farm(p);
-    assert.ok([26, 27].every((i) => f.bed[i]), '划过的地都该种上：' + f.bed.slice(20, 30));
+    assert.ok([38, 39].every((i) => f.bed[i]), '划过的地都该种上：' + f.bed.slice(32, 48));
     // 地外头起手，还是拖着看别处。落点在右半边现找：左半边是摇杆，也不能压着按钮；人停在哪儿，每回差几步
     const c = await p.evaluate(() => {
       for (let y = innerHeight * 0.25; y < innerHeight * 0.75; y += 8) for (let x = innerWidth * 0.92; x > innerWidth * 0.62; x -= 8) {
@@ -110,7 +111,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.evaluate(() => { G.state.farm.land[0] = 0; });      // 动过一格了：一格没动过的时候，写的是「那块荒地归你了」
     // 人在别处：没别的事了，大按钮提一句，点了自己走过去干
     await p.evaluate(() => { const at = G.map.spots.home || { x: 33, y: 14 }; G.Actor.place(G.player, at.x || 33, at.y || 14); });
-    await says(p, '地里还有 10 格活');
+    await says(p, '地里还有 16 格活');
     await forward(p, () => G.Farm.running() && G.Farm.covers(G.player.x, G.player.y), 40);
     await p.evaluate(() => { G.Sim.paused = true; });      // 停着点：手慢一步，挖出来的木牌就把按钮盖住了
     await p.waitForFunction(() => /歇手/.test(document.querySelector('.service').textContent));
@@ -124,9 +125,9 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.waitForSelector('.sheet', { state: 'detached' });
     await forward(p, () => !G.Farm.running() && G.Farm.left(G.state) === 0, 60);
     const f = await farm(p);
-    assert.equal(f.bed.filter(Boolean).length, 10);
+    assert.equal(f.bed.filter(Boolean).length, 16);
     // 推一下摇杆也停
-    await p.evaluate(() => { const s = G.state; for (let i = 0; i < 50; i++) s.farm.bed[i] = null; });
+    await p.evaluate(() => { G.state.farm.bed.fill(null); });
     await says(p, '一趟干完');
     await touch('touchStart', 60, TALL * 0.55);
     await touch('touchMove', 60, TALL * 0.55 - 50);
@@ -136,20 +137,20 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
 
   async function strike({ p }) {
     await field(p, { beds: 1 });
-    await p.evaluate(() => { const i = 11; G.Actor.place(G.player, G.Farm.at(i).x - 1, G.Farm.at(i).y); G.player.dir = 'right'; });
+    await p.evaluate(() => { const i = 49; G.Actor.place(G.player, G.Farm.at(i).x - 1, G.Farm.at(i).y); G.player.dir = 'right'; });
     await settle(p);
     await p.waitForFunction(() => document.querySelector('.act-key span').textContent === '敲石头');
     const stone = await p.evaluate(() => G.state.stone);
     await p.tap('.act-key');
-    await forward(p, () => G.state.farm.land[11] === 0, 6);
+    await forward(p, () => G.state.farm.land[49] === 0, 6);
     assert.equal(await p.evaluate(() => G.state.stone), stone + 2);
     // 大个头：按一下，自己一下一下拔到出来
     await p.evaluate(() => {
       const s = G.state;
-      s.farm.total = 500;
+      s.farm.total = G.Farm.OPEN[4];
       s.farm.land.fill(0);
-      for (const k of [0, 1, 2, 10, 11, 12, 20, 21, 22]) s.farm.bed[13 + k] = { was: 'radish' };
-      s.farm.big = { id: 'radish', i: 13, pulls: 0 };
+      for (const k of [0, 1, 2, 16, 17, 18, 32, 33, 34]) s.farm.bed[19 + k] = { was: 'radish' };
+      s.farm.big = { id: 'radish', i: 19, pulls: 0 };
       G.map = G.Map.build(s);
       G.Actor.place(G.player, G.Farm.AT.x + 4, G.Farm.AT.y + 4);
     });
@@ -167,7 +168,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.waitForSelector('.sheet .crop');
     const fits = () => p.evaluate(() => { const b = document.querySelector('.sheet .body'); return b.scrollWidth <= b.clientWidth; });
     // 种子：会的写着她那句话，没有的写在哪儿找；点一样就拿在手上
-    assert.equal(await p.locator('.sheet .crop').count(), 15);
+    assert.equal(await p.locator('.sheet .crop').count(), await p.evaluate(() => G.Farm.ORDER.filter((id) => G.Farm.told(G.state, id)).length));
     assert.match(await p.textContent('.sheet .crop[data-id=greens]'), /不用谢我/);
     assert.match(await p.textContent('.sheet .crop[data-id=napa]'), /第二垄.*石头底下/s);
     assert.match(await p.textContent('.sheet .crop[data-id=corn]'), /货船/);
@@ -176,7 +177,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     assert.equal((await farm(p)).pick, 'cuke');
     // 添置：买得起、收够了的能添，添一样要等到明早
     await p.tap('.sheet [data-a=tab][data-id=work]');
-    assert.equal(await p.locator('.sheet .work').count(), 6);
+    assert.equal(await p.locator('.sheet .work').count(), await p.evaluate(() => Object.keys(G.Farm.WORKS).length));
     assert.equal(await fits(), true, '横着出了界');
     assert.match(await p.textContent('.sheet .work[data-id=shed]'), /再收 \d+ 格/);
     assert.equal(await p.locator('.sheet .work[data-id=shed] [data-a=build]').isDisabled(), true);
@@ -187,19 +188,20 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     assert.equal(await p.locator('.sheet [data-a=build]:not([disabled])').count(), 0, '一回装一样');
     // 旧东西：没挖着的不说是什么
     await p.tap('.sheet [data-a=tab][data-id=old]');
-    assert.equal(await p.locator('.sheet .relic').count(), 5);
-    assert.equal(await p.locator('.sheet .relic.none').count(), 5);
+    const old = await p.locator('.sheet .relic').count();
+    assert.ok(old >= 5);
+    assert.equal(await p.locator('.sheet .relic.none').count(), old);
     await p.tap('.sheet .x');
     await p.waitForSelector('.sheet', { state: 'detached' });
 
     // 挖出一样：放大给人看，收好以后农事本里有
-    await p.evaluate(() => { const f = G.state.farm; f.land[40] = 1; G.Farm.work(G.state, 40); });
+    await p.evaluate(() => { const f = G.state.farm, i = f.land.findIndex((n, k) => G.Farm.under(k) === 'plaque'); f.land[i] = 1; G.Farm.work(G.state, i); });
     await p.waitForSelector('.sheet .dug');
     assert.match(await p.textContent('.sheet .dug'), /别踩，有菜/);
     await p.tap('.sheet [data-a=ok]');
     await p.waitForSelector('.sheet', { state: 'detached' });
     await p.evaluate(() => G.Panels.open('farm', { tab: 'old' }));
-    assert.equal(await p.locator('.sheet .relic.none').count(), 4);
+    assert.equal(await p.locator('.sheet .relic.none').count(), old - 1);
     await p.tap('.sheet .x');
 
     // 第二天早上装好了，说一声
@@ -212,7 +214,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await field(p, { beds: 5, clear: 1, clock: 22.4 });
     await p.evaluate(() => {
       const s = G.state, F = G.Farm;
-      for (let i = 0; i < 50; i++) s.farm.bed[i] = { id: 'greens', age: 7, wet: 20, dry: 0, n: 0 };
+      for (let i = 0; i < F.N; i++) if (F.free(s, i)) s.farm.bed[i] = { id: 'greens', age: 7, wet: 20, dry: 0, n: 0 };
       G.Actor.place(G.player, 34, 13);
       F.prowls = () => true;
     });
@@ -246,15 +248,15 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.evaluate(() => {
       const s = G.state;
       s.farm.pick = 'radish';
-      for (const i of [0, 1, 2, 10, 11, 12]) s.farm.bed[i] = { id: 'greens', age: 9, wet: 9, dry: 0, n: 0 };
-      for (const i of [8, 9, 19]) s.farm.bed[i] = { id: 'cress', age: 99, wet: 9, dry: 0, n: 0 };
+      for (const i of [0, 1, 2, 16, 17, 18]) s.farm.bed[i] = { id: 'greens', age: 9, wet: 9, dry: 0, n: 0 };
+      for (const i of [8, 9, 25]) s.farm.bed[i] = { id: 'cress', age: 99, wet: 9, dry: 0, n: 0 };
     });
-    await stand(p, 1, 7);
+    await stand(p, 1, 10);
     await said('cress', '荠菜熟了');
     await forward(p, () => (G.state.inv.cress || 0) >= 6 && !G.Farm.running(), 40);
     assert.deepEqual(await p.evaluate(() => [G.state.farm.pick, G.Farm.ripe(G.state, 'veg'), G.Farm.ripe(G.state)]), ['radish', 6, 6], '只收荠菜，手里还是萝卜种子');
     // 辣椒邻镇有卖，可自家地里正熟着：不领去驿站
-    await p.evaluate(() => { const s = G.state; s.buildings.road = 2; G.Sim.init(s); G.Home.reset(); G.Actor.place(G.player, 34, 14); s.farm.bed[30] = { id: 'chili', age: 99, wet: 9, dry: 0, n: 0 }; });
+    await p.evaluate(() => { const s = G.state; s.buildings.road = 2; G.Sim.init(s); G.Home.reset(); G.Actor.place(G.player, 34, 14); s.farm.bed[48] = { id: 'chili', age: 99, wet: 9, dry: 0, n: 0 }; });
     // 订桌那桌差的正是它：大按钮写「去收」，不写「去买」
     await p.evaluate(() => { const s = G.state, note = { who: '修桥的师傅', line: '', at: 12, n: 2, dish: 'tiger_chili', coins: 40, wood: 0, stone: 0 }; s.clock = 9.5; G.Swap.guest = null; s.daily.farm.birds = s.daily.farm.swap = 9; s.daily.book = { list: [note, note], pick: 0, left: 2, got: 0, state: '', told: false }; });
     await says(p, '去收辣椒');                                                              // 说完就点了它
@@ -310,7 +312,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
       const s = G.state;
       Object.assign(s.farm, { got: { greens: 9 }, swaps: 0, swap: { who: 'laohe', want: 'veg', n: 5, give: 'crab', m: 2, day: s.day } });
       s.inv.veg = 1; s.inv.crab = 0; s.daily.farm.birds = 2;                               // 麻雀今天不来，免得抢按钮
-      for (let i = 0; i < 50; i++) if (i % 10 < 2) s.farm.bed[i] = { id: 'greens', age: 5, wet: 20, dry: 0, n: 0 };
+      for (let i = 0; i < G.Farm.N; i++) if (G.Farm.bed(i) < 1) s.farm.bed[i] = { id: 'greens', age: 5, wet: 20, dry: 0, n: 0 };
       G.Actor.place(G.player, 35, 9);
     });
     await forward(p, () => G.Swap.guest && G.Swap.guest.st === 'wait', 20);
@@ -337,7 +339,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.evaluate(() => {
       const s = G.state;
       s.daily.farm.swap = 9;
-      for (let i = 0; i < 50; i++) if (i % 10 < 6) s.farm.bed[i] = { id: 'radish', age: 6, wet: 20, dry: 0, n: 0 };
+      for (let i = 0; i < G.Farm.N; i++) if (G.Farm.bed(i) < 3) s.farm.bed[i] = { id: 'radish', age: 6, wet: 20, dry: 0, n: 0 };
       G.Actor.place(G.player, 34, 13);
     });
     await forward(p, () => G.Birds.list.length > 0 && G.Birds.list.every((b) => b.st === 'sit'), 20);
@@ -352,7 +354,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await says(p, '去赶');
     await forward(p, () => !G.Birds.list.some((b) => b.st !== 'off'), 60);
     assert.equal(await p.evaluate(() => G.state.inv.rice || 0) - rice, n * 2, '一只一份，全赶走再翻一番');
-    assert.equal(await p.evaluate(() => G.state.farm.bed.filter((b) => b && b.id).length), 30, '菜一棵不少');
+    assert.equal(await p.evaluate(() => G.state.farm.bed.filter((b) => b && b.id).length), 48, '菜一棵不少');
   }
   told.field = true;
   return { '她的地：老周说的': told, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade, '田头换东西': barter, '地里来麻雀': birds, '缺料去地里收': fetch };

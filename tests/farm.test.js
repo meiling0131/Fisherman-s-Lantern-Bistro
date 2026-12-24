@@ -17,6 +17,8 @@ function field({ day = 5, clock = 6, cleared = true, beds = 1 } = {}) {
   s.farm.total = F.OPEN[beds - 1];
   return s;
 }
+/** 第 c 列第 r 行是第几格；从那儿起三格见方的九格。 */
+const cell = (c, r) => r * F.AT.w + c, nine = (i) => [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => i + cell(c, r)));
 /** 把第 i 格种上，浇透。 */
 function plant(s, i, id, more) { s.farm.known[id] = 1; return Object.assign(s.farm.bed[i] = { id, age: 0, wet: F.SOAK, dry: 0, n: 0 }, more); }
 /** 真的开一局，人站在第 i 格上。 */
@@ -62,12 +64,12 @@ test('格子和编号对得上，地外头是 -1', () => {
   assert.equal(F.index(F.AT.x, F.AT.y + F.AT.h), -1);
 });
 
-test('五垄里各有各的荒：头一垄没有树桩，每一垄埋着一样旧东西，种子齐了刚好是罐子里没有的那几样', () => {
+test('一垄有一垄的荒：头一垄没有树桩，她种过的五垄各埋着一样旧东西，种子齐了刚好是罐子里没有的那几样', () => {
   const s = fresh(1);
   F.start(s);
   const bed = (k) => s.farm.land.map((n, i) => ({ n, i })).filter(({ i }) => F.bed(i) === k);
   assert.ok(bed(0).every(({ n }) => n !== F.HARD.stump));
-  for (let k = 0; k < F.BEDS; k++) assert.equal(bed(k).filter(({ i }) => F.RELICS[F.under(i)]).length, 1, `第 ${k + 1} 垄`);
+  for (let k = 0; k < F.OPEN.length; k++) assert.equal(bed(k).filter(({ i }) => F.RELICS[F.under(i)]).length, 1, `第 ${k + 1} 垄`);
   const seeds = s.farm.land.map((n, i) => F.under(i)).filter((x) => F.CROPS[x]).sort();
   assert.deepEqual(seeds, Object.keys(F.CROPS).filter((id) => typeof F.CROPS[id].from === 'number').sort());
   for (const id of seeds) assert.equal(F.bed(s.farm.land.findIndex((n, i) => F.under(i) === id)) + 1, F.CROPS[id].from, id);
@@ -153,13 +155,13 @@ test('干着长得慢一半，也不多收那一份；浇到一半再浇也行�
 });
 
 test('刚下种、刚割过，转身就浇上的，不算干过；半个钟头还没浇，才算干了', () => {
-  const s = play({ clock: 6.2 }), c = F.at(12);
+  const s = play({ clock: 6.2 }), i = cell(2, 1), c = F.at(i);
   Object.assign(s.daily.farm, { swap: 9, birds: 9 });
   s.farm.total = F.OPEN[1];
   s.farm.pick = 'radish'; s.farm.known.radish = 1;
   G.Actor.place(G.player, c.x, c.y);              // 站在一格上，等她自己种上、自己浇上：中间隔着几帧
   run(1);
-  assert.deepEqual([s.farm.bed[12].id, s.farm.bed[12].wet > 13, s.farm.bed[12].dry], ['radish', true, 0]);
+  assert.deepEqual([s.farm.bed[i].id, s.farm.bed[i].wet > 13, s.farm.bed[i].dry], ['radish', true, 0]);
   const t = field();
   plant(t, 0, 'greens', { wet: 0 });
   F.grow(t, 0.01);
@@ -305,7 +307,7 @@ test('走过去就干活：横着走过一行，草割了、种下了、浇了�
   stand(0);
   G.player.dir = 'right';
   run(14, () => G.Sim.steer(1, 0));
-  for (let i = 0; i < F.AT.w; i++) {
+  for (let i = 0; i < 10; i++) {
     assert.equal(s.farm.bed[i] && s.farm.bed[i].id, 'greens', `第 ${i} 格没种`);
     assert.ok(s.farm.bed[i].wet > 0, `第 ${i} 格没浇`);
   }
@@ -333,7 +335,7 @@ test('屋里、镇上、面板开着的时候地里的活不动；人不在，�
 
 test('石头挡路：推着往前走，几下敲开，人就过去了', () => {
   const s = play({ beds: 5 });
-  const i = 5;                                             // 第一行原来有块石头的那格
+  const i = 3;                                             // 第一行原来有块石头的那格
   assert.equal(F.wild(i), 'rock');
   s.farm.land[i] = F.HARD.rock;
   G.Map.refresh(G.map, s);
@@ -349,7 +351,7 @@ test('石头挡路：推着往前走，几下敲开，人就过去了', () => {
 test('点一下石头：走过去敲到开；动作键在石头跟前也敲得动', () => {
   const s = play({ beds: 5 });
   s.farm.pick = '';
-  const i = 23;
+  const i = cell(3, 4);
   s.farm.land[i] = F.HARD.rock;
   G.Map.refresh(G.map, s);
   const c = F.at(i);
@@ -372,9 +374,9 @@ test('农具好了，一下带两行、三行', () => {
     const s = play({ beds: 5 });
     s.farm.lv.tool = lv;
     s.farm.pick = 'greens';
-    stand(10);                                             // 第二行
+    stand(cell(0, 3));
     run(12, () => G.Sim.steer(1, 0));
-    const done = [0, 1, 2, 3, 4].filter((r) => s.farm.bed[r * 10 + 4]);
+    const done = [...Array(F.AT.h).keys()].filter((r) => s.farm.bed[cell(4, r)]);
     assert.equal(done.length, rows, `农具 ${lv} 级`);
   }
 });
@@ -417,35 +419,18 @@ test('手指从地里划起，是人跟着走；人不在地里、从地外头�
   play({ beds: 2 });
   const at = (i) => [(F.at(i).x + 0.5) * G.TILE, (F.at(i).y + 0.5) * G.TILE];
   stand(1);
-  assert.equal(G.Sim.sweeps(...at(12)), true);
-  assert.equal(G.Sim.sweeps(...at(8)), false, '还没开的那几垄');
+  assert.equal(G.Sim.sweeps(...at(cell(2, 1))), true);
+  assert.equal(G.Sim.sweeps(...at(cell(4, 0))), false, '还没开的那一垄');
   assert.equal(G.Sim.sweeps(20 * G.TILE, 24 * G.TILE), false);
   G.Actor.place(G.player, 24, 24);
-  assert.equal(G.Sim.sweeps(...at(12)), false);
+  assert.equal(G.Sim.sweeps(...at(cell(2, 1))), false);
 });
 
-test('没开的那几垄走进去什么都不干', () => {
+test('没开的那一垄、再往东的林子，走进去什么都不干', () => {
   const s = play({ cleared: false });
-  const i = 6;
   const was = s.farm.land.slice();
-  stand(i);
-  run(2);
+  for (const i of [cell(2, 1), cell(6, 1), cell(12, 4)]) { stand(i); run(2); }
   assert.deepEqual(s.farm.land, was);
-});
-
-test('开地以后压在地里的、紧挨着南边遮住菜的树让开，编号不动，别处一棵不少', () => {
-  const s = fresh(1);
-  G.Sim.init(s);
-  const list = () => G.map.objects.filter((o) => o.act === 'tree').map((o) => o.id);
-  const before = list(), trees = JSON.stringify(G.map.trees);
-  const inside = G.map.trees.map((t, i) => (F.index(t.x, t.y) >= 0 || F.index(t.x, t.y - 1) >= 0 ? i : -1)).filter((i) => i >= 0);
-  assert.ok(inside.some((i) => G.map.trees[i].y === F.AT.y + F.AT.h), '南边那几棵没算上');
-  assert.ok(inside.length > 0);
-  F.start(s);
-  G.Map.refresh(G.map, s);
-  assert.deepEqual(list(), before.filter((i) => !inside.includes(i)));
-  assert.equal(JSON.stringify(G.map.trees), trees);
-  for (const id of inside) { const t = G.map.trees[id], i = F.index(t.x, t.y); if (i >= 0) assert.equal(s.farm.land[i], F.HARD.stump, '原来的树成了树桩'); }
 });
 
 test('地里不长时令料，新鲜事也不往地里撒东西', () => {
@@ -603,21 +588,21 @@ test('大个头：三格见方种同一样、都没干过，过一夜说不定�
   for (let k = 0; k < NIGHTS; k++) {
     s.day++;
     s.farm.big = null;
-    for (const i of [0, 1, 2, 10, 11, 12, 20, 21, 22]) plant(s, i, 'napa', { age: 19, wet: 99 });
+    for (const i of nine(0)) plant(s, i, 'napa', { age: 19, wet: 99 });
     F.overnight(s, 6);
     if (s.farm.big) grown++;
   }
   assert.ok(grown > NIGHTS * 0.06 && grown < NIGHTS * 0.28, `${NIGHTS} 夜长出来 ${grown} 回`);
   s.farm.big = { id: 'napa', i: 0, pulls: 0 };
-  for (const i of [0, 1, 2, 10, 11, 12, 20, 21, 22]) s.farm.bed[i] = { was: 'napa' };
-  assert.equal(F.todo(s, 11), '', '底下那几格先别动');
+  for (const i of nine(0)) s.farm.bed[i] = { was: 'napa' };
+  assert.equal(F.todo(s, cell(1, 1)), '', '底下那几格先别动');
   const had = s.inv.napa || 0;
   let pulls = 0;
   while (s.farm.big) { F.pull(s); pulls++; assert.ok(pulls < 20); }
   assert.equal(pulls, F.PULLS);
   assert.equal((s.inv.napa || 0) - had, F.BIG);
   assert.equal(s.farm.bigs.napa, 1);
-  assert.equal(F.todo(s, 11), 'sow');
+  assert.equal(F.todo(s, cell(1, 1)), 'sow');
   assert.ok(G.Decor.owns(s, F.CROPS.napa.big), '头一回送一件家具');
 });
 
@@ -625,7 +610,7 @@ test('种得杂、干过一回，都长不出大个头', () => {
   const s = field({ beds: 5 });
   for (let night = 0; night < 80; night++) {
     s.day++;
-    for (const i of [0, 1, 2, 10, 11, 12, 20, 21, 22]) plant(s, i, 'napa', { age: 19, wet: 99, dry: i === 11 ? 1 : 0 });
+    for (const i of nine(0)) plant(s, i, 'napa', { age: 19, wet: 99, dry: i === cell(1, 1) ? 1 : 0 });
     F.overnight(s, 6);
     assert.equal(s.farm.big, null);
   }
@@ -747,7 +732,7 @@ test('农人没活的时候在田头站着，那几格走得到', () => {
   const s = play({ beds: 5 });
   Object.assign(s.farm.lv, { coop: 3, mill: 2 });
   G.Sim.init(s);
-  for (const x of [F.SIGN.x + 1, F.SIGN.x + 2]) assert.ok(G.Path.find(G.map, G.map.spots.home.x, G.map.spots.home.y, x, F.SIGN.y), `(${x},${F.SIGN.y})`);
+  for (const x of [F.SIGN.x - 1, F.SIGN.x, F.SIGN.x + 1]) assert.ok(G.Path.find(G.map, G.map.spots.home.x, G.map.spots.home.y, x, F.SIGN.y + 1), `(${x},${F.SIGN.y + 1})`);
 });
 
 test('开了地，杂工不会对着让开了的那几棵树砍', () => {
@@ -761,7 +746,7 @@ test('开了地，杂工不会对着让开了的那几棵树砍', () => {
   s.clock = 8;
   G.Actor.place(G.player, 24, 23);
   let inside = 0, outside = 0;
-  const chop = (e) => { if (F.covers(e.x, e.y)) inside++; else outside++; };
+  const chop = (e) => { const i = F.index(Math.floor(e.x / G.TILE), Math.floor(e.y / G.TILE)); if (i >= 0 && F.bed(i) < 2) inside++; else outside++; };
   G.bus.on('resident:chop', chop);
   run(33 * 4);
   assert.ok(inside > 0, '没开地的时候，那几棵照砍');
@@ -938,16 +923,16 @@ test('指名要收一样：箭头指着熟了的那样；大个头在地里，�
   const s = play({ beds: 5, day: 17 });
   s.farm.pick = '';
   for (let i = 0; i < 9; i++) plant(s, i, 'greens', { age: 9 });
-  plant(s, 44, 'radish', { age: F.CROPS.radish.grow });
+  plant(s, cell(4, 4), 'radish', { age: F.CROPS.radish.grow });
   stand(0);
   const tileOf = (q) => F.index(Math.floor(q.x / G.TILE), Math.floor(q.y / G.TILE));
   assert.equal(tileOf(F.spot(s)), 0, '随便有活的，最近那格');
-  assert.deepEqual([tileOf(F.lead(s, 'radish')), F.lead(s, 'radish').label], [44, '收萝卜']);
+  assert.deepEqual([tileOf(F.lead(s, 'radish')), F.lead(s, 'radish').label], [cell(4, 4), '收萝卜']);
   assert.equal(F.crop(s, 'radish'), F.CROPS.radish.n, '收上来至少几份');
   assert.equal(F.crop(s, 'melon'), 0);
   // 只收这一样，收够了就办后头的事（踩过的格子照旧顺手收，所以从没种东西的那边走过去）
   let then = 0;
-  stand(49);
+  stand(cell(9, 4));
   assert.equal(F.fetch(s, 'radish', 2, () => then++), true);
   run(15, () => {});
   assert.deepEqual([s.inv.radish >= 2, then, F.ripe(s)], [true, 1, 9], '别的菜不动');
@@ -957,12 +942,12 @@ test('指名要收一样：箭头指着熟了的那样；大个头在地里，�
   heard(q, 'field1');
   q.farm.land.fill(0);
   q.farm.total = F.OPEN[4];
-  q.farm.big = { id: 'radish', i: 26, pulls: 0 };
+  q.farm.big = { id: 'radish', i: cell(6, 2), pulls: 0 };
   G.Quests.update(q);
   G.Quests.claimAll(q);
   q.quest.pin = 'giant';
   G.Map.refresh(G.map, q);
-  assert.deepEqual([tileOf(G.Sim.guide()), G.Sim.guide().label], [37, '拔萝卜'], '指着大个头当中');
+  assert.deepEqual([tileOf(G.Sim.guide()), G.Sim.guide().label], [cell(7, 3), '拔萝卜'], '指着大个头当中');
   G.Sim.navigate(G.Sim.guide());
   run(25, () => {});
   assert.equal(q.farm.bigs.radish, 1, '走过去，一直拔到出来');
@@ -983,7 +968,7 @@ test('种地的几件见识：讲过才冒出来，箭头指到地里，做到�
   const has = (id) => G.Quests.errands(s).find((e) => e.def.id === id);
   assert.equal(has('till'), undefined);
   heard(s, 'field1');
-  assert.deepEqual([has('till').cur, has('till').goal], [0, 10]);
+  assert.deepEqual([has('till').cur, has('till').goal], [0, 2 * F.AT.h]);
   s.quest.pin = 'till';
   const t = G.Sim.guide();
   assert.ok(F.gap(t.x, t.y) < 20, '指着地里');

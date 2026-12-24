@@ -25,14 +25,14 @@ else {
   const go = (farm) => new Promise((ok, no) => { new Worker(__filename, { workerData: farm }).on('message', ok).on('error', no); });
   test.before(async () => { [run, plain] = await Promise.all([go(true), go(false)]); });
 
-  test('种着地过三十天：五垄都开了，旧东西挖齐，种子集齐，添置装满', () => {
+  test('种着地过三十天：她种过的五垄都开了，旧东西挖齐，种子集齐，添置一样样装上', () => {
     const { s, low } = run, f = s.farm;
     assert.equal(s.day, DAYS + 1);
     assert.ok(low >= 0);
-    assert.equal(F.beds(s), F.BEDS);
+    assert.ok(F.beds(s) >= F.OPEN.length, `只开了 ${F.beds(s)} 垄`);
     assert.equal(Object.keys(f.found).length, Object.keys(F.RELICS).length);
     assert.equal(Object.keys(f.known).length, F.ORDER.filter((id) => F.CROPS[id].from !== 'gift').length);
-    for (const id of Object.keys(F.WORKS)) assert.equal(F.next(s, id), null, id);
+    for (const id of Object.keys(F.WORKS)) assert.ok(F.lv(s, id) >= 2, `${id} ${F.lv(s, id)}`);
     assert.ok(Object.keys(f.bigs).length >= 1, '拔出过大个头');
   });
 

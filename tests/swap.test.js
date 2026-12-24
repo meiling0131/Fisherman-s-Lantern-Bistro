@@ -35,7 +35,7 @@ test('开了地、收过菜，不营业的时候才有人来，一趟一位', ()
   assert.equal(until(here, 40), false, '还没收过菜，没人知道');
   s = world({});
   assert.ok(until(here, 60), '早上来一位');
-  assert.ok(G.dist(W.guest.a.x, W.guest.a.y, (F.AT.x + 5) * 16, (F.AT.y + 5) * 16) < 60, '站在田头');
+  assert.ok(F.gap(W.guest.a.x, W.guest.a.y) < 16, '站在田头');
   const first = W.guest;
   until(() => false, 5);
   assert.equal(W.guest, first);
@@ -123,7 +123,7 @@ test('人在客栈二楼：不隔空换，先下楼，走到跟前才换', () =>
 test('不够数、地里熟着的补得上：去收够了，再走回来换，一路办完；别的菜不专门去收', () => {
   const ripe = (id) => ({ id, age: F.CROPS[id].grow, wet: 9, dry: 0, n: 0 }), offer = { who: 'laohe', want: 'veg', n: 5, give: 'crab', m: 2, day: 9 };
   const make = (cells) => world({ edit: (q) => { q.farm.swap = Object.assign({}, offer); q.inv.veg = 0; q.farm.pick = ''; for (const [i, id] of cells) q.farm.bed[i] = ripe(id); } });
-  const s = make([[0, 'greens'], [10, 'greens'], [20, 'greens'], [43, 'radish']]);
+  const s = make([[0, 'greens'], [16, 'greens'], [32, 'greens'], [35, 'radish']]);
   until(here);
   assert.equal(W.lack(s), 5);
   assert.equal(W.able(s), true, '三格，一格至少两份');
@@ -131,13 +131,13 @@ test('不够数、地里熟着的补得上：去收够了，再走回来换，�
   assert.equal(W.fetch(s), true);
   assert.ok(until(() => s.farm.swaps === 1, 30));
   assert.equal(s.inv.crab, 2);
-  assert.equal(s.farm.bed[43].id, 'radish', '没他要的那样，不绕过去');
+  assert.equal(s.farm.bed[35].id, 'radish', '没他要的那样，不绕过去');
   assert.equal(F.running(), false);
   // 补不够的，不叫人白跑；推一下摇杆就停
-  const t = make([[0, 'greens'], [10, 'greens']]);
+  const t = make([[0, 'greens'], [16, 'greens']]);
   until(here);
   assert.equal(W.able(t), false);
-  const u = make([[0, 'greens'], [10, 'greens'], [20, 'greens']]);
+  const u = make([[0, 'greens'], [16, 'greens'], [32, 'greens']]);
   until(here);
   W.fetch(u);
   until(() => false, 0.5);

@@ -543,7 +543,7 @@
     }
     if (n.cell < 0) {
       n.swing = 1;
-      go(n, { x: F.SIGN.x + 1 + s.residents.filter((q) => q.job === 'farmer').indexOf(r), y: F.SIGN.y });
+      go(n, { x: F.SIGN.x - 1 + s.residents.filter((q) => q.job === 'farmer').indexOf(r), y: F.SIGN.y + 1 });
       there(n, dt);
       return;
     }

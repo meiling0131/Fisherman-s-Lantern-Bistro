@@ -1,7 +1,8 @@
 // 「一亩三分地」的规则：开荒、播种、浇水、收成、添置、大个头、夜里的客人、农人干的活。不依赖 DOM。
-// 五十格，编号从左上起，一行十格；两列是一垄，一垄一垄往东开。走过去就干活，一格最多三下：收、种、浇。
+// 十六列八行，编号从左上起，一行十六格；两列是一垄，一垄一垄往东开。走过去就干活，一格最多三下：收、种、浇。
 // state.farm = { at 第几天开的地（0 还没开）, land 每格还要几下才清得干净, bed 每格种着什么, pick 手上的种子, last 上一回下的种, known 种子 -> 哪天得的,
-//   total 一共收过几格, got 作物 -> 收过几格, found 旧东西 -> 哪天挖出来的, lv 添置 -> 几级, due 明早装好的, off 石磨停掉的, big 大个头 { id, i 左上角, pulls 拔了几下 }, bigs 长过大个头的 }
+//   total 一共收过几格, got 作物 -> 收过几格, found 旧东西 -> 哪天挖出来的, lv 添置 -> 几级, due 明早装好的, off 石磨停掉的, big 大个头 { id, i 左上角, pulls 拔了几下 }, bigs 长过大个头的,
+//   had 早先的存档里已经开了几垄, rope 找着那根量地的绳子时一共收过几格（0 还没找着） }
 // bed 里一格：null 空着 | { was 上一回种的 } | { id, age 长了几个钟头, wet 还湿几个钟头, dry 干过没有, n 收过几回, fast 宜种那天下的种 }
 // state.daily.farm = { eggs 还没捡的蛋, fruit 摘过的果树, prowl 今晚来过没有, seed 船上那包买了没有, built 今早装好了什么, big 今天拔出来的大个头, swap 见 swap.js, birds 见 birds.js }
 // 人在地里干到哪了是运行时的，不进存档。话在 story/farmlore.js，画在 art/farm.js 和 view/farm.js，面板在 ui/farm.js。
@@ -14,17 +15,18 @@
 
   // ---------- 地 ----------
 
-  F.AT = { x: 29, y: 3, w: 10, h: 5 };
+  F.AT = { x: 29, y: 1, w: 16, h: 8 };
   F.N = F.AT.w * F.AT.h;
   const COLS = 2;                                  // 一垄两列
   F.BEDS = F.AT.w / COLS;
-  F.OPEN = [0, 15, 70, 200, 400];                  // 每一垄，要收过几格才开
+  F.OPEN = [0, 24, 110, 300, 600];                 // 头五垄她种过：收过几格就开
+  F.FAR = [0, 300, 800];                           // 后三垄：找着量地的绳子那天开一垄，从那天起再收几格又开一垄
   F.HARD = { grass: 1, rock: 3, stump: 4 };        // 各要几下
   // 开荒前的样子：, 草  o 石头  T 树桩。树桩就是原来长在这儿的树，见 base/map.js
-  const WILD = [',,T,,o,,o,', ',o,,,,o,,,', ',,,oT,,o,o', ',,o,,oT,,T', ',,,,,,,,,,'].join('');
+  const WILD = [',,,o,,,o,,o,,,,,', ',,,,,T,,T,,,,T,o', ',,T,,o,,o,,,o,,,', ',o,,,,o,,,,o,T,,', ',,,oT,,o,o,,,,o,', ',,o,,oT,,T,T,T,,', ',,,,,,,,,,o,,,,,', ',,T,,,o,,T,,o,,o'].join('');
   const KIND = { ',': 'grass', o: 'rock', T: 'stump' };
-  // 底下压着的：每一垄一样旧东西，几包种子
-  const UNDER = { 40: 'plaque', 23: 'cress', 32: 'napa', 43: 'spool', 5: 'chive', 35: 'cuke', 44: 'horse', 16: 'eggplant', 27: 'melon', 47: 'hoe', 8: 'taro', 29: 'wine' };
+  // 底下压着的：她种过的每一垄一样旧东西，几包种子
+  const UNDER = { 96: 'plaque', 67: 'cress', 82: 'napa', 99: 'spool', 37: 'chive', 85: 'cuke', 100: 'horse', 54: 'eggplant', 71: 'melon', 103: 'hoe', 40: 'taro', 73: 'wine' };
   const YIELD = { rock: 2, stump: 3 };             // 敲开一块给几份石头，挖掉一个给几份木头
   /** 地里挖出来的旧东西，都是她留下的；说法见 story/farmlore.js。 */
   F.RELICS = { plaque: '木牌', spool: '线轴', horse: '小木马', hoe: '旧锄头', wine: '一坛酒' };
@@ -32,14 +34,14 @@
   F.COOP = { x: 26, y: 4, w: 2, h: 2 };
   F.MILL = { x: 26, y: 7, w: 2, h: 1 };
   F.SIGN = { x: 28, y: 8, w: 1, h: 1 };
-  F.POLE = { x: F.AT.x + F.AT.w / 2, y: F.AT.y + 2 };      // 地当中那根挂灯的竹竿，立在两列的缝里
+  F.POLE = { x: F.AT.x + 5, y: F.AT.y + 4 };       // 那根挂灯的竹竿：在她那五垄的当中，立在两列的缝里
 
   F.at = (i) => ({ x: F.AT.x + (i % F.AT.w), y: F.AT.y + Math.floor(i / F.AT.w) });
   /** 格子 (tx, ty) 是第几格；地外头是 -1。 */
   F.index = (tx, ty) => { const x = tx - F.AT.x, y = ty - F.AT.y; return x >= 0 && y >= 0 && x < F.AT.w && y < F.AT.h ? y * F.AT.w + x : -1; };
-  F.covers = (x, y) => F.index(tile(x), tile(y)) >= 0;
-  /** 离地边还有多远（像素）；在地里是负的。 */
-  F.gap = (x, y) => Math.max(F.AT.x * TILE - x, x - (F.AT.x + F.AT.w) * TILE, F.AT.y * TILE - y, y - (F.AT.y + F.AT.h) * TILE);
+  /** 离地边还有多远（像素）；在地里是负的。只算开出来的和篱笆围着的，再往东还是林子。 */
+  F.gap = (x, y) => Math.max(F.AT.x * TILE - x, x - (F.AT.x + Math.max(1, F.reach(G.state)) * COLS) * TILE, F.AT.y * TILE - y, y - (F.AT.y + F.AT.h) * TILE);
+  F.covers = (x, y) => F.gap(x, y) < 0;
   F.wild = (i) => KIND[WILD[i]];
   F.under = (i) => UNDER[i] || '';
   /** 第 i 格在第几垄，从 0 数。 */
@@ -48,10 +50,22 @@
 
   F.open = (s) => s.farm.at > 0;
   /** 开了几垄。 */
-  F.beds = (s) => (F.open(s) ? F.OPEN.filter((n) => s.farm.total >= n).length : 0);
+  F.beds = (s) => {
+    const { total, had, rope } = s.farm, past = (list, n) => list.filter((k) => n >= k).length;
+    return F.open(s) ? Math.max(had, past(F.OPEN, total)) + (rope ? past(F.FAR, total - rope) : 0) : 0;
+  };
   F.free = (s, i) => i >= 0 && F.bed(i) < F.beds(s);
-  /** 再收几格才能开下一垄；都开了是 0。 */
-  F.short = (s) => { const n = F.OPEN[F.beds(s)]; return n ? n - s.farm.total : 0; };
+  /** 再收几格才能开下一垄；都开了、或者要等那根绳子，是 0。 */
+  F.short = (s) => {
+    const { total, rope } = s.farm, k = F.beds(s), far = k - F.OPEN.length;
+    return Math.max(0, (far < 0 ? F.OPEN[k] : rope && far < F.FAR.length ? rope + F.FAR[far] : 0) - total);
+  };
+  /** 地占到第几垄：开了的，加上篱笆围着、再收几格就开的那一垄。再往东还是林子，树照砍。 */
+  F.reach = (s) => F.beds(s) + (F.short(s) > 0 ? 1 : 0);
+  /** 世界里的格子 (x, y) 归不归地里管。 */
+  const ours = (s, x, y) => { const i = F.index(x, y); return i >= 0 && F.bed(i) < F.reach(s); };
+  /** 找着了那根量地的绳子：第六垄当场就开。 */
+  F.unroll = (s) => { if (!F.open(s) || s.farm.rope) return; s.farm.rope = Math.max(1, s.farm.total); emit('farm:bed', { n: F.beds(s) }); };
 
   // ---------- 作物 ----------
   // grow 头一回要几个钟头（一直不干），again 割了又长要几个钟头；n 一格几份；when 哪几季下得了种
@@ -237,14 +251,14 @@
 
   const step = (coins, wood, stone, after, text) => ({ coins, wood, stone, after, text });
   F.WORKS = {
-    tool: { name: '农具', start: 1, levels: [step(600, 10, 6, 15, '一下带两行'), step(5000, 30, 30, 200, '一下带三行')] },
+    tool: { name: '农具', start: 1, levels: [step(600, 10, 6, 15, '一下带两行'), step(5000, 30, 30, 200, '一下带三行'), step(16000, 60, 50, 900, '一下带五行'), step(45000, 90, 90, 2000, '走到哪一列，哪一列一下干完')] },
     coop: { name: '鸡舍', eggs: [0, 3, 6, 10], levels: [step(1200, 30, 10, 30, '每天早上 3 个蛋'), step(5000, 40, 20, 250, '每天早上 6 个蛋'), step(18000, 60, 40, 800, '每天早上 10 个蛋')] },
     canal: { name: '水渠', levels: [step(2000, 20, 20, 120, '每天早上自己浇一遍'), step(12000, 40, 60, 700, '地里一直不干')] },
-    graft: { name: '嫁接', levels: [step(800, 0, 0, 90, '东边的树上结柿子'), step(1500, 0, 0, 300, '再接一棵梨'), step(2500, 0, 0, 500, '再接一棵青梅'), step(4000, 0, 0, 900, '再接一棵香椿')] },
+    graft: { name: '嫁接', levels: [step(800, 0, 0, 90, '东边的树上结柿子'), step(1500, 0, 0, 300, '西边再接一棵梨'), step(2500, 0, 0, 500, '再接一棵青梅'), step(4000, 0, 0, 900, '再接一棵香椿')] },
     mill: { name: '石磨酒坛', most: [0, 6, 14], levels: [step(3000, 10, 50, 160, '每天早上磨 6 份豆腐、酿 6 份米酒'), step(12000, 30, 90, 600, '每天早上各 14 份')] },
-    shed: { name: '暖棚', levels: [step(4000, 40, 0, 350, '头一垄过了季也能种'), step(15000, 60, 0, 1000, '头两垄都罩上'), step(60000, 100, 0, 1500, '整块地都罩上')] },
+    shed: { name: '暖棚', levels: [step(4000, 40, 0, 350, '头一垄过了季也能种'), step(15000, 60, 0, 1000, '头两垄都罩上'), step(60000, 100, 0, 1500, '头五垄都罩上')] },
   };
-  const COVER = [0, 1, 2, F.BEDS];                 // 暖棚几级罩住头几垄
+  const COVER = [0, 1, 2, 5];                      // 暖棚几级罩住头几垄
   /** 暖棚罩着几垄。 */
   F.roofed = (s) => Math.min(F.beds(s), COVER[F.lv(s, 'shed')]);
   /** 石磨、酒坛：什么变什么。 */
@@ -252,8 +266,9 @@
   F.lv = (s, id) => s.farm.lv[id] || F.WORKS[id].start || 0;
   /** 下一级；到头了是 null。 */
   F.next = (s, id) => F.WORKS[id].levels[F.lv(s, id) - (F.WORKS[id].start || 0)] || null;
+  const WIDE = [0, 1, 2, 3, 5, F.AT.h];
   /** 一下带几行。 */
-  F.wide = (s) => F.lv(s, 'tool');
+  F.wide = (s) => WIDE[F.lv(s, 'tool')];
   /** 现在为什么添不了；添得了是空串。 */
   F.why = (s, id) => {
     const l = F.next(s, id), lack = l && [['coins', '金币'], ['wood', '木头'], ['stone', '石头']].filter(([k]) => s[k] < l[k]);
@@ -266,10 +281,10 @@
     return true;
   };
 
-  // 嫁接：地东边那四棵老树，接上了就不能砍，到了季节天天结果
+  // 嫁接：东头一棵、西头三棵老树，都挨着地。接上了就不能砍，到了季节天天结果
   const GRAFTS = [
-    { tree: 8, item: 'persimmon', when: ['autumn', 'winter'] }, { tree: 3, item: 'pear', when: ['summer', 'autumn'] },
-    { tree: 4, item: 'plum', when: ['spring', 'summer'] }, { tree: 10, item: 'toon', when: ['spring'] },
+    { tree: 17, item: 'persimmon', when: ['autumn', 'winter'] }, { tree: 14, item: 'pear', when: ['summer', 'autumn'] },
+    { tree: 2, item: 'plum', when: ['spring', 'summer'] }, { tree: 19, item: 'toon', when: ['spring'] },
   ];
   const FRUIT = 6;                                 // 一棵一天几份
   /** 接好了的几棵：{ tree 第几棵树, item, when 哪几季结, ripe 今天摘得到 }。 */
@@ -363,6 +378,7 @@
   F.BITES = 3;                                     // 一晚最多啃几格
   const PROWL = { from: 22.2, chance: 0.36, bite: 4, speed: 42, flee: 120, near: 30, least: 4 };
   const BEASTS = ['rabbit', 'hedgehog', 'badger'];
+  const edge = (s) => (F.AT.x + F.reach(s) * COLS) * TILE;      // 从东头的林子里钻出来
   F.beast = null;                                  // 正在地里的：{ kind, x, y, dir, st come | eat | flee, t, i 冲着哪一格, ate }
   const tasty = (s) => cells.filter((i) => F.stage(s, i) >= 3 && F.free(s, i));
   /** 今晚来不来：地里有几格快熟的，按日子定。养了猫的少来一半。 */
@@ -373,12 +389,12 @@
     if (!b) {
       if (d.prowl || s.clock < PROWL.from || !F.prowls(s)) return;
       d.prowl = 1;
-      b = F.beast = { kind: BEASTS[Math.floor(G.hash2(s.day, 41) * BEASTS.length)], x: (F.AT.x + F.AT.w + 1) * TILE, y: (F.AT.y - 1) * TILE, dir: 'left', st: 'come', t: 0, i: -1, ate: 0 };
+      b = F.beast = { kind: BEASTS[Math.floor(G.hash2(s.day, 41) * BEASTS.length)], x: edge(s) + TILE, y: F.AT.y * TILE, dir: 'left', st: 'come', t: 0, i: -1, ate: 0 };
       emit('farm:prowl', { kind: b.kind, x: b.x, y: b.y });
     }
     const go = (x, y, v) => { const len = Math.hypot(x - b.x, y - b.y), k = Math.min(1, (v * dt) / (len || 1)); if (Math.abs(x - b.x) > 1) b.dir = x < b.x ? 'left' : 'right'; b.x += (x - b.x) * k; b.y += (y - b.y) * k; return len <= v * dt; };
     b.t += dt;
-    if (b.st === 'flee') { if (go((F.AT.x + F.AT.w + 4) * TILE, (F.AT.y - 3) * TILE, PROWL.flee)) F.beast = null; return; }
+    if (b.st === 'flee') { if (go(edge(s) + 4 * TILE, (F.AT.y - 1) * TILE, PROWL.flee)) F.beast = null; return; }
     if (G.dist(p.x, p.y, b.x, b.y) < PROWL.near) { shoo(s, b); return; }
     if (b.st === 'come') {
       if (b.i < 0 || F.stage(s, b.i) < 3) b.i = tasty(s).sort((u, v) => G.dist(spot(u).x, spot(u).y, b.x, b.y) - G.dist(spot(v).x, spot(v).y, b.x, b.y))[0];
@@ -409,15 +425,32 @@
   const BEAT = 0.12, HIT = 0.24, TUG = 0.7;        // 收、种、浇一拍；敲石头一下；拔大个头一下（秒）
   const DRAG = [1, 0.55, 0.4, 0.28];               // 队里有几格，走路剩几成快
   const BIG = -2;
-  let queue = [], beat = 0, at = -1, aim = -1, running = false, only = null;       // only 只收一样的那一趟：{ item, enough 收够了没有, then 收完了接着干什么 }
-  const reset = () => { queue = []; beat = 0; at = aim = -1; running = false; F.beast = null; };
+  let queue = [], beat = 0, at = -1, aim = -1, running = false, only = null;       // only 只干一部分的那一趟：{ ok(i) 算不算在里头, bed 只干第几垄, enough 够了没有, then 干完了接着干什么 }
+  const reset = () => { queue = []; beat = 0; at = aim = -1; running = false; only = null; F.beast = null; };
   F.drag = () => DRAG[Math.min(queue.length, DRAG.length - 1)];
   F.running = () => running;
 
-  /** 踩在第 i 格、朝 dir 走，一下带到哪几格：农具宽了，左右两边的也算。 */
+  // 一趟干完的时候横着走，带上下几行；只干一垄的时候竖着走，带左右两列。农具带得到五行，两步就跨过一垄，也横着走
+  const flat = (s) => !only || only.bed == null || F.wide(s) > 3;
+  const mine = (s, i) => F.free(s, i) && (!only || only.bed == null || F.bed(i) === only.bed);
+  /** 踩在第 i 格，一下带到哪几格：自己这格，再两边一格一格往外。最好的那把农具，踩到哪一列就是一整列。 */
   function group(s, i, dir) {
-    const c = F.at(i), across = dir === 'left' || dir === 'right', w = F.wide(s);
-    return [0, 1, -1].slice(0, w).map((k) => F.index(c.x + (across ? 0 : k), c.y + (across ? k : 0))).filter((k) => k >= 0 && F.free(s, k));
+    const c = F.at(i), w = F.wide(s), rows = w >= F.AT.h || (running ? flat(s) : dir === 'left' || dir === 'right');
+    const side = w >= F.AT.h ? [...Array(2 * w).keys()] : [...Array(w).keys()];
+    return side.map((n) => (n % 2 ? 1 : -1) * Math.ceil(n / 2)).map((k) => F.index(c.x + (rows ? 0 : k), c.y + (rows ? k : 0))).filter((k) => mine(s, k));
+  }
+  /** 去干第 i 格的活，走哪一格最省步子：农具带得宽，就走带得最多的那一排；一样多的挑离人近的。 */
+  function lane(s, i, t) {
+    const c = F.at(i), w = F.wide(s), rows = flat(s), at = (k) => (rows ? { x: c.x, y: c.y + k } : { x: c.x + k, y: c.y }), clear = (k) => k >= 0 && F.free(s, k) && !(s.farm.land[k] > 0 && F.wild(k) !== 'grass');
+    if (w >= F.AT.h) { const y = G.clamp(t.y, F.AT.y, F.AT.y + F.AT.h - 1); return clear(F.index(c.x, y)) ? { x: c.x, y } : c; }
+    let best = c, most = 0;
+    for (let k = 1 - w; k < w; k++) {
+      const q = at(k), n = F.index(q.x, q.y);
+      if (!clear(n)) continue;
+      const hit = group(s, n), far = rows ? Math.abs(q.y - t.y) : Math.abs(q.x - t.x), score = hit.includes(i) ? hit.filter((j) => F.todo(s, j)).length - far * 0.01 : 0;
+      if (score > most) { most = score; best = q; }
+    }
+    return best.x === t.x && best.y === t.y ? c : best;
   }
   /** 紧跟前那一格：朝着的方向再过去一点点。 */
   function ahead(p) { const [dx, dy] = STEP[p.dir]; return F.index(tile(p.x + dx * 10), tile(p.y + dy * 10)); }
@@ -434,6 +467,7 @@
     const p = G.player, t = G.Actor.tileOf(p), i = p.floor === 2 ? -1 : F.index(t.x, t.y);
     if (running && (p.steer || (p.intent && !p.intent.farm))) running = false;                    // 推了摇杆、点了别处，就不接着干了
     if (aim !== -1 && (p.steer || p.moving)) aim = -1;
+    if (!running && i !== at) only = null;                                                        // 那一垄干完了，挪了步才又管别的垄
     if (i !== at || !queue.length) { at = i; if (i >= 0) { const g = group(s, i, p.dir); if (g.some((k) => F.todo(s, k) && F.todo(s, k) !== 'hit')) queue.push(g); } }
     beat -= dt;
     if (aim === BIG) { if (!s.farm.big) aim = -1; else if (beat <= 0) { beat = TUG; swing(s.farm.big.i + F.AT.w + 1); F.pull(s); } return; }
@@ -462,7 +496,7 @@
   }
   /** 歇手：站住，剩下的回头再干。 */
   F.stop = () => { const p = G.player; running = false; if (p.intent && p.intent.farm) { G.Actor.stop(p); p.intent = null; } };
-  /** 一趟干完：哪儿近去哪儿，走顺的那边先，直到没活。给了 o（见 only）就只去收那一样，收够了接着办他的。推一下摇杆就停。 */
+  /** 一趟干完：哪儿近去哪儿，走顺的那边先，直到没活。给了 o（见 only）就只干那一部分，够了接着办他的。推一下摇杆就停。 */
   F.run = (o) => {
     const s = G.state;
     if (!F.open(s) || !F.left(s)) return false;
@@ -471,14 +505,16 @@
     return true;
   };
   /** 只收 item 这一样：手上够 n 份、或者熟的收完了，就接着办 then。没有熟着的返回假。 */
-  F.fetch = (s, item, n, then) => F.ripe(s, item) > 0 && F.run({ item, enough: () => (s.inv[item] || 0) >= n, then });
+  F.fetch = (s, item, n, then) => F.ripe(s, item) > 0 && F.run({ ok: (i) => ready(s, i, item), enough: () => (s.inv[item] || 0) >= n, then });
+  /** 只干第 k 垄。那一垄没活返回假。 */
+  F.ridge = (s, k) => cells.some((i) => F.bed(i) === k && F.todo(s, i)) && F.run({ bed: k, ok: (i) => F.bed(i) === k });
   function onward(s) {
-    const p = G.player, busy = new Set(queue.flat()), skip = (i) => busy.has(i) || (only && !ready(s, i, only.item));
-    const best = only && only.enough() ? -1 : F.nearest(s, G.Actor.tileOf(p), null, skip, p.dir);
+    const p = G.player, busy = new Set(queue.flat()), skip = (i) => busy.has(i) || (only && !only.ok(i));
+    const best = only && only.enough && only.enough() ? -1 : F.nearest(s, G.Actor.tileOf(p), null, skip, p.dir);
     if (best < 0) { if (!queue.length) { running = false; if (!only) emit('farm:done', { x: p.x, y: p.y }); else if (only.then) only.then(); } return; }
     if (F.todo(s, best) === 'hit') { if (chip(s, best) !== 'move') running = false; return; }
-    const c = spot(best);
-    if (G.Sim.walk(c.x, c.y, () => { if (running) onward(s); }, 3, true) === 'move') p.intent.farm = 1; else running = false;
+    const c = lane(s, best, G.Actor.tileOf(p));
+    if (G.Sim.walk(center(c.x), center(c.y), () => { if (running) onward(s); }, 3, true) === 'move') p.intent.farm = 1; else running = false;
   }
 
   // ---------- 每帧、每晚 ----------
@@ -521,6 +557,16 @@
     for (const id of F.ORDER) if (F.CROPS[id].from === 'jar') s.farm.known[id] = s.day;
     emit('farm:open', {});
   };
+  // 2.2 以前的地只有十列五行，是现在左边十列、第 2–6 行那一块；五垄各要收过几格
+  const OLD = { w: 10, h: 5, y: 2, open: [0, 15, 70, 200, 400] };
+  /** 那时候存的：一格一格搬到原来的位置上，多出来的是荒地；开过的几垄照旧开着。 */
+  function widen(f) {
+    const from = (i) => { const x = i % F.AT.w, y = Math.floor(i / F.AT.w) - OLD.y; return x < OLD.w && y >= 0 && y < OLD.h ? y * OLD.w + x : -1; }, { land, bed, big } = f;
+    f.land = cells.map((i) => (from(i) < 0 ? F.HARD[F.wild(i)] : land[from(i)]));
+    f.bed = cells.map((i) => (from(i) < 0 || !Array.isArray(bed) ? null : bed[from(i)]));
+    if (big) big.i = cells.findIndex((i) => from(i) === big.i);
+    f.had = OLD.open.filter((n) => f.total >= n).length;
+  }
   F.clean = (s) => {
     const f = s.farm, crop = (id) => !!F.CROPS[id], keep = (o, ok) => { for (const k of Object.keys(o)) if (!ok(k)) delete o[k]; };
     for (const o of [f.known, f.got, f.bigs]) keep(o, crop);
@@ -530,6 +576,8 @@
     G.Swap.clean(s);
     if (!F.open(s)) return;
     const num = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+    if (Array.isArray(f.land) && f.land.length === OLD.w * OLD.h) widen(f);
+    f.had = Math.min(num(f.had), F.OPEN.length); f.rope = num(f.rope);
     f.land = cells.map((i) => Math.min(num(f.land[i]), F.HARD[F.wild(i)]));
     f.bed = cells.map((i) => {
       const b = f.bed[i];
@@ -544,7 +592,7 @@
   /** 箭头指到地里：没干完的活跟前；都干完了就指地当中。给了 want(i)，先找合意的那几格，在长着、没活的也算。 */
   F.spot = (s, label, want) => {
     const t = G.Actor.tileOf(G.player), hit = want && F.open(s) ? cells.filter(want) : [], i = F.open(s) ? F.nearest(s, t, null, hit.length ? (k) => !hit.includes(k) : null) : -1;
-    const c = i >= 0 ? F.at(i) : hit.length ? F.at(hit[0]) : F.POLE;
+    const c = i >= 0 ? F.at(i) : hit.length ? F.at(hit[0]) : { x: F.AT.x + Math.max(1, F.beds(s)), y: F.AT.y + F.AT.h / 2 };
     return { x: center(c.x), y: center(c.y), label: label || '自家的地' };
   };
   /** 要 item 这样菜：熟着就去收（手上够 n 份了，接着办 then），在长就去看看，一棵没有就拿上种子去种。 */
@@ -559,19 +607,22 @@
   F.lay = (s, add, light) => {
     if (!F.open(s)) return;
     if (F.lit(s)) light(F.POLE.x, F.POLE.y - 2, 64);
-    s.farm.land.forEach((n, i) => { const kind = F.wild(i); if (n > 0 && kind !== 'grass') add(Object.assign({ kind: 'farm_' + kind, id: i, tall: 4 }, F.at(i))); });
+    s.farm.land.forEach((n, i) => { const kind = F.wild(i); if (n > 0 && kind !== 'grass' && F.bed(i) < F.reach(s)) add(Object.assign({ kind: 'farm_' + kind, id: i, tall: 4 }, F.at(i))); });
     if (s.farm.big) add(Object.assign({ kind: 'farm_big', tall: 12 }, F.at(s.farm.big.i), { w: 3, h: 3 }));
     add(Object.assign({ kind: 'farm_sign', act: 'farm', tall: 12 }, F.SIGN));
     if (F.lv(s, 'coop')) add(Object.assign({ kind: 'farm_coop', tall: 10 }, F.COOP));
     if (F.lv(s, 'mill')) add(Object.assign({ kind: 'farm_mill', tall: 10 }, F.MILL));
   };
-  /** 这棵树现在是不是归地里管：压在地里的变成了树桩，紧挨着南边的让开（树冠会遮住菜），接过枝的不能砍。返回 '' | 'gone' | 结的果子。 */
+  /** 这棵树现在是不是归地里管：开到了的变成树桩，接过枝的不能砍。返回 '' | 'gone' | 结的果子。 */
   F.tree = (s, i, t) => {
     if (!F.open(s)) return '';
-    if (F.index(t.x, t.y) >= 0 || F.index(t.x, t.y - 1) >= 0) return 'gone';
+    if (ours(s, t.x, t.y)) return 'gone';
     const k = GRAFTS.findIndex((g) => g.tree === i);
     return k >= 0 && k < F.lv(s, 'graft') ? GRAFTS[k].item : '';
   };
+
+  /** 这块石头现在是不是归地里管：开到了的，跟树桩一样算在荒地里。 */
+  F.rock = (s, t) => F.open(s) && ours(s, t.x, t.y);
 
   /** 动作键、点击、手指划地，都从这儿接。 */
   const mod = {
@@ -591,10 +642,10 @@
     },
     pick(x, y) {
       const s = G.state, i = F.open(s) ? F.index(tile(x), tile(y)) : -1;
-      if (i < 0) return false;
+      if (i < 0 || F.bed(i) >= F.reach(s)) return false;
       if (inBig(s, i)) return F.giant(s).go() !== 'none';
       if (!F.free(s, i)) emit('toast', { text: `再收 ${F.short(s)} 格，就能往这边开`, kind: 'info' });
-      return F.todo(s, i) === 'hit' && chip(s, i) !== 'none';
+      return F.todo(s, i) === 'hit' ? chip(s, i) !== 'none' : F.free(s, i) && F.ridge(s, F.bed(i));
     },
     sweeps: (x, y) => { const s = G.state, p = G.player; return F.open(s) && p.floor !== 2 && F.gap(p.x, p.y) < TILE && F.free(s, F.index(tile(x), tile(y))); },
     handy: (o) => (o.act === 'farm' ? { label: '农事本', late: 6 } : null),
