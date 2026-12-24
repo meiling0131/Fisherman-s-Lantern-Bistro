@@ -29,6 +29,7 @@
     if (look === 'snow') b.ell(x, y - ry * 0.5, rx * 0.86, ry * 0.52, '#d3e2ef').ell(x - 0.4, y - ry * 0.62, rx * 0.78, ry * 0.42, '#ffffff');
     else if (moss) b.ell(x + rx * 0.2, y - ry * 0.55, rx * 0.5, ry * 0.32, '#7fb04a').p(Math.round(x + rx * 0.1), Math.round(y - ry * 0.8), '#a5cf62');
   }
+  Object.assign(A, { boulder, BAMBOO });          // 剧情画也用，见 art/bathlore.js
 
   // ---------- 四口池子 ----------
 

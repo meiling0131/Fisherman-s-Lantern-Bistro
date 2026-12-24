@@ -5,14 +5,13 @@
 
   const V = G.BathView, R = G.Render, A = G.BathArt, B = G.Bath, S = G.Sprites, TILE = G.TILE, { wg } = R;
   const X = B.YARD.x * TILE, Y = B.YARD.y * TILE;
-  const PO = { skin: 1, hair: 4, style: 'bun', shirtColor: '#8b6fc0', pantsColor: '#5f4a8a', cut: 'dress', apron: true };      // 守温泉的温婆婆
   const GAUGE = { spring: [35, 70], fence: [97, 70], herb: [36, 19], big: [99, 19] };                                          // 水温条的左上角，院子里的点
   const BASKET = [31, 109], BOWL = [42, 112];                                                                                   // 蛋篮、碗的底边正中
 
   // ---------- 人 ----------
 
   /** 这位长什么样。 */
-  V.look = (g) => g.look || (g.look = g.who === 'po' ? PO : g.who === 'father' ? S.OLD_ZHOU : g.town ? G.TownArt.stranger(g.town, g.seed) : S.look(g.seed));
+  V.look = (g) => g.look || (g.look = g.who === 'po' ? A.PO : g.who === 'father' ? S.OLD_ZHOU : g.town ? G.TownArt.stranger(g.town, g.seed) : S.look(g.seed));
   const wraps = new WeakMap(), wrap = (look) => wraps.get(look) || (wraps.set(look, A.wrap(look)), wraps.get(look));
   /** 泡得怎么样，脸上是哪一副。 */
   V.mood = (g) => { const { t } = g.tub, off = t < g.lo ? t - g.lo : t > g.hi ? t - g.hi : 0; return off < -2 ? 'cold' : off > 0.8 ? 'hot' : off ? 'so' : g.warm >= 1 || g.flowers ? 'bliss' : 'good'; };
