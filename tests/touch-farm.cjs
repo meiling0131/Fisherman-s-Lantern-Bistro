@@ -256,7 +256,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     // 辣椒邻镇有卖，可自家地里正熟着：不领去驿站
     await p.evaluate(() => { const s = G.state; s.buildings.road = 2; G.Sim.init(s); G.Home.reset(); G.Actor.place(G.player, 34, 14); s.farm.bed[30] = { id: 'chili', age: 99, wet: 9, dry: 0, n: 0 }; });
     // 订桌那桌差的正是它：大按钮写「去收」，不写「去买」
-    await p.evaluate(() => { const s = G.state, note = { who: '修桥的师傅', line: '', at: 12, n: 2, dish: 'tiger_chili', coins: 40, wood: 0, stone: 0 }; s.clock = 9.5; s.daily.farm.birds = s.daily.farm.swap = 9; s.daily.book = { list: [note, note], pick: 0, left: 2, got: 0, state: '', told: false }; });
+    await p.evaluate(() => { const s = G.state, note = { who: '修桥的师傅', line: '', at: 12, n: 2, dish: 'tiger_chili', coins: 40, wood: 0, stone: 0 }; s.clock = 9.5; G.Swap.guest = null; s.daily.farm.birds = s.daily.farm.swap = 9; s.daily.book = { list: [note, note], pick: 0, left: 2, got: 0, state: '', told: false }; });
     await says(p, '去收辣椒');                                                              // 说完就点了它
     await p.waitForFunction(() => /辣椒熟了/.test(document.querySelector('.toasts').textContent));
     await forward(p, () => (G.state.inv.chili || 0) > 0, 40);

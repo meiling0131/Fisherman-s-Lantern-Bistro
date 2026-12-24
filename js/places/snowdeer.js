@@ -28,8 +28,11 @@
   D.name = (s) => NAMES[me(s).said.name || 0];
   /** 手边有什么它爱吃的。 */
   D.food = (s) => FOOD.find((it) => G.Town.have(s, it) > 0) || '';
-  /** 今天藏着松茸、还没指出来的几处：[{ i, x, y }]。 */
-  D.left = (s) => G.Outing.sown(s, TOWN, { pine: NOSE }, HIDDEN, 9).filter((q) => !did(s, 'nose', q.i));
+  let hid = { key: '', list: [] };
+  /** 今天松茸藏在哪几处，一天一换。它每一帧都在闻，算过就记着。 */
+  const spots = (s) => { const key = `${s.day}:${me(s).open.pine}`; if (hid.key !== key) hid = { key, list: G.Outing.sown(s, TOWN, { pine: NOSE }, HIDDEN, 9) }; return hid.list; };
+  /** 还没指出来的几处：[{ i, x, y }]。 */
+  D.left = (s) => spots(s).filter((q) => !did(s, 'nose', q.i));
 
   // ---------- 摆上地图 ----------
 
@@ -45,7 +48,7 @@
     const p = at(D.tame(s) ? START : HOME[s.day % HOME.length]);
     D.it = { a: G.Actor.create('deer', p.x, p.y), o: G.Outing.release({ kind: 'deer', act: 'deer', icon: 'deer', id: 0, x: 0, y: 0, tall: 12, flat: true }), mode: D.tame(s) ? 'follow' : 'graze', pose: 'stand', t: 2, bait: null, spot: null, prints: [] };
     settle();
-    for (const q of G.Outing.sown(s, TOWN, { pine: NOSE }, HIDDEN, 9)) if (did(s, 'nose', q.i) && !did(s, 'wild', 'nose' + q.i)) cap(q);
+    for (const q of spots(s)) if (did(s, 'nose', q.i) && !did(s, 'wild', 'nose' + q.i)) cap(q);
   }
   /** 地图上那样东西挪到它脚下。 */
   function settle() {

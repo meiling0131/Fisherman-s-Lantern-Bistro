@@ -92,6 +92,32 @@ test('前头那条等了两天还没开头（店一直没开），后头的就�
   assert.equal(D().due(s), 'camel1');
 });
 
+test('带来新地方的线隔开来开口：离上一处不到三天不说；两条都够了前头那条先来，它两天没开头就不等了', () => {
+  let go = false;
+  for (const id of ['far', 'off']) D().add({ id, rest: 1, free: true, apart: 3, when: () => go, steps: [{ id: id + '1', quick: true }, { id: id + '2', place: 'sand' }] });
+  try {
+    const s = start({ day: 10, lv: 4 }), has = () => D().list(s).map((a) => a.id).filter((id) => ['far', 'off'].includes(id));
+    G.Lore.add({ arcs: { far: { name: '远', icon: 'cart', after: '' }, off: { name: '更远', icon: 'cart', after: '' } }, hints: { far1: '等', far2: '等', off1: '等', off2: '等' } });
+    go = true;
+    s.side.seen.desert = stamp(10, 8);
+    for (const day of [10, 11, 12]) { to(s, day, 9); D().check(s); assert.deepEqual(has(), [], `第 ${day} 天：去月牙镇的路第 10 天才修通`); }
+    to(s, 13, 9); D().check(s);
+    assert.deepEqual(has(), ['far']);
+    s.side.seen.far1 = stamp(13, 10);
+    to(s, 15, 9); D().check(s);
+    assert.deepEqual(has(), ['far'], '头一条第 13 天才讲开头');
+    to(s, 16, 9); D().check(s);
+    assert.deepEqual(has(), ['far', 'off']);
+    delete s.side.seen.far1; delete s.side.open.off;
+    to(s, 14, 9); D().check(s);
+    assert.deepEqual(has(), ['far'], '前头那条还没开头，先让它');
+    to(s, 15, 9); D().check(s);
+    assert.deepEqual(has(), ['far', 'off'], '等了两天，不等了');
+    s.side.seen.peak = stamp(15, 8);
+    assert.deepEqual(has(), [], '去云顶镇的路刚修通，又歇三天');
+  } finally { D().ARCS.splice(-2); }
+});
+
 test('书生傍晚才来；店晚上老不开门，过两天中午也来', () => {
   const s = start({ day: 4, clock: 12, lv: 3 });
   told(s, 'tags1', 2); told(s, 'camel2', 3);

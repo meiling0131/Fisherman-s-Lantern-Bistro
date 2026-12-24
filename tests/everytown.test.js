@@ -241,6 +241,8 @@ test('各处自己的线接在后头：轮得到、讲得完、给得了东西�
   assert.deepEqual([s.wood - wood, log[0].done, list().done, list().hint], [6, true, true, '芦花荡的水路，走熟了。']);
   for (const id of ['reed1', 'reed2']) for (const l of G.Lore.scene(id, s)) assert.ok(l.pic === 'reedboat' && [].concat(l.text).every((q) => q.length <= 38));
   G.Town.back();
+  const leads = (a) => G.Town.IDS.some((id) => { const q = fresh(); q.side.seen[a.steps[0].id] = 1; return !!G.TOWNS[id].open && !!G.TOWNS[id].open(q); });
+  for (const a of D.ARCS.filter(leads)) assert.ok(a.apart >= 2, `「${G.Lore.ARCS[a.id].name}」带出一处新地方，写上 apart，别跟别处挤在同一天`);
   assert.throws(() => D.add({ id: 'again', steps: [{ id: 'tags1' }] }), /撞上/);
   assert.throws(() => G.Lore.add({ scenes: { tags1: () => [] } }), /撞上/);
 });

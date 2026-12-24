@@ -39,9 +39,9 @@
   function mountain(b) {
     const base = C.hex2rgb(FACE[4]), dots = [C.hex2rgb('#e4eef9'), C.hex2rgb('#c4d7ef')], out = (x, y) => x < faceEdge(y) || y > 496 + 5 * sway(x, 21, 9) || y < (x < 640 ? 176 : 206);
     V.patch(b, 576, 128, 560, 376, (x, y) => (out(x, y) ? null : hash2(x, y) > 0.955 ? dots[x & 1] : base));
+    if (b.x + b.w <= 576 || b.x >= 1136 || b.y + b.h <= 128 || b.y >= 504) return;
     // 山骨、路边都只画在山上：先画到一张小的上，再把山外头的、路上的擦掉
     const q = Px.window(b.x, b.y, b.w, b.h), ink = ['#ffffff', '#f4f9fd', '#8fb0d8', '#6f93c4', '#b2cae8', '#dbe7f4'].map(C.hex2rgb);
-    if (b.x + b.w <= 576 || b.x >= 1136 || b.y + b.h <= 128 || b.y >= 504) return;
     V.relief(q, BONES, FACE, { rim: '#ffffff' });
     const img = q.g.getImageData(0, 0, b.w, b.h), d = img.data;
     for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const x = b.x + (i / 4) % b.w, y = b.y + Math.floor(i / 4 / b.w); if (out(x, y)) d[i + 3] = 0; }
@@ -670,24 +670,32 @@
   let lift = 0, clock = 0;
   const inside = (p) => p.x < 524 && p.y > 340;
   /**
-   * 洞里比外头暗：一层深蓝，灯照着的地方是空的。这一层跟着地图不动，先画好；每帧只再挖开她身边那一圈。
+   * 洞里比外头暗：一层深蓝，灯照着的地方是空的。这一层跟着地图不动，先画好；每帧只把她身边那一小块重挖，别处直接铺。
    * 天黑了整张画面都暗，就不用这一层了。
    */
-  const GLOOM = { x: 0, y: DEN.y + 12, w: 526, h: 340 }, HOLE = Px.halo([[0, '0,0,0', 0.95], [0.55, '0,0,0', 0.5], [1, '0,0,0', 0]], 2);
+  const GLOOM = { x: 0, y: DEN.y + 12, w: 526, h: 340 }, NEAR = 34, HOLE = Px.halo([[0, '0,0,0', 0.95], [0.55, '0,0,0', 0.5], [1, '0,0,0', 0]], 2);
   const gloom = () => memo('gloom', () => {
     const c = Px.make(GLOOM.w, GLOOM.h);
     G.Light.veil(c.getContext('2d'), GLOOM.w, GLOOM.h, GLOOM, 1, G.map.lights.concat(sites('icelamp').map(([x, y]) => ({ x: x * 16 + 8, y: y * 16 + 4, r: 58 }))));
     return c;
   });
-  let murk = null;
+  const murk = Object.assign(document.createElement('canvas'), { width: NEAR * 2, height: NEAR * 2 });      // 她身边那一小块，常常要改，放在内存里：放显卡上一来一回更费
+  let dug = '';                        // 这一小块是照着哪儿挖的
   function dim2(wg, cam) {
-    const R = G.Render, a = 0.4 * lift - G.Light.dark(G.state.clock), p = G.player;
+    const a = 0.4 * lift - G.Light.dark(G.state.clock);
     if (a <= 0) return;
-    murk = R.sheet(murk);
-    const g = murk.getContext('2d');
-    g.clearRect(0, 0, murk.width, murk.height); g.drawImage(gloom(), GLOOM.x - cam.x, GLOOM.y - cam.y);
-    g.globalCompositeOperation = 'destination-out'; G.Light.shine(g, HOLE(34), p.x - cam.x, p.y - 10 - cam.y); g.globalCompositeOperation = 'source-over';
-    wg.globalAlpha = a; wg.drawImage(murk, 0, 0); wg.globalAlpha = 1;
+    const p = G.player, c = gloom(), { w, h } = GLOOM, n = murk.width, x = Math.round(p.x) - NEAR - GLOOM.x, y = Math.round(p.y - 10) - NEAR - GLOOM.y, at = x + ',' + y;
+    if (dug !== at) {
+      const g = murk.getContext('2d', { willReadFrequently: true });
+      dug = at;
+      g.clearRect(0, 0, n, n); g.drawImage(c, -x, -y);
+      g.globalCompositeOperation = 'destination-out'; g.drawImage(HOLE(NEAR), 0, 0); g.globalCompositeOperation = 'source-over';
+    }
+    const lay = (sx, sy, sw, sh) => { if (sw > 0 && sh > 0) wg.drawImage(c, sx, sy, sw, sh, GLOOM.x + sx - cam.x, GLOOM.y + sy - cam.y, sw, sh); };
+    wg.globalAlpha = a;
+    lay(0, 0, w, y); lay(0, y, x, n); lay(x + n, y, w - x - n, n); lay(0, y + n, w, h - y - n);
+    wg.drawImage(murk, GLOOM.x + x - cam.x, GLOOM.y + y - cam.y);
+    wg.globalAlpha = 1;
   }
   function over(wg, cam, time) {
     const dt = clamp(time - clock, 0, 0.1), W = wg.canvas.width, H = wg.canvas.height;

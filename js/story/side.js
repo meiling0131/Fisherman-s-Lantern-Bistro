@@ -21,7 +21,8 @@
   const SPICE = 5, WOOD = 6, FISH = 2, BUTTER = 2;      // 每天早上驮来几份料、门口几根柴；赶集日捎来几条鱼、几份酥油
   const DISH = 'spicy_shrimp', MAN = 524;               // 食盒里装什么；小满的种子，见 story/evening.js
 
-  // 线上写了 free 的（出海、种地两条）：不排队，也不挡别的线；老存档也从头看，见 D.why。walk：没讲完，中秋回家路上也提得起它，见 D.recall。
+  // 线上写了 free 的（出海、种地、外镇的几条）：不排队，也不挡别的线；老存档也从头看，见 D.why。walk：没讲完，中秋回家路上也提得起它，见 D.recall。
+  // apart：带来新地方的线，离上一处开张隔这么多天才开口，见 room。
   // 一步是这几种之一：
   //   guest 有位客人来吃饭，走了以后说这一段（tell：等到几点再说）| site 等哪座楼盖到 lv 级 | box 等食盒装好 | 其余是一段画面
   // 画面在哪讲：place 不写是小馆附近，bay 海湾，sea 海上，外镇写它的代号；who 要走到这个人跟前。dock：在船坞边上也讲得了。什么时候：
@@ -59,8 +60,9 @@
   const AT = {};                   // 步子的名字 -> { arc, i, q }
   const enrol = (arc) => G.join(AT, Object.fromEntries(arc.steps.map((q, i) => [q.id, { arc, i, q }])));
   D.ARCS.forEach(enrol);
+  const WIDER = ['desert', 'peak'];      // 讲到这几步，就多出一处外镇：路修通了；写了 apart 的线，头一步也是
   /** 外镇自己的线（story/<代号>lore.js）接在后头，写法同上，另外 gifts { 步子: (s, 光景) => 给了什么 } 讲完那一步就给，见 GIFTS。 */
-  D.add = (arc) => { enrol(arc); D.ARCS.push(arc); G.join(GIFTS, arc.gifts); };
+  D.add = (arc) => { enrol(arc); D.ARCS.push(arc); if (arc.apart) WIDER.push(arc.steps[0].id); G.join(GIFTS, arc.gifts); };
   const GATES = { bazaar1: 'tags2', road1: 'camel1', road2: 'camel3', inn1: 'bench2', road3: 'jar2', dock1: 'sea1' };      // 盖到这一级，要先讲过哪一段
 
   let retry = 0;                   // 有话说的客人几点以后再来
@@ -86,8 +88,11 @@
 
   // ---------- 什么时候轮到谁 ----------
 
-  const ready = (s, arc) => s.buildings.restaurant >= arc.rest && (!arc.when || arc.when(s));
   const waited = (s, arc) => (s.side.open[arc.id] ? s.day - dayOf(s.side.open[arc.id]) : 0);
+  /** 一处新地方先逛几天，再听说下一处：离上一处够 apart 天，前头也没有这样的线在等着开头。 */
+  const room = (s, arc) => WIDER.every((id) => !past(s, id) || s.day - dayOf(s.side.seen[id]) >= arc.apart)
+    && !D.ARCS.slice(0, D.ARCS.indexOf(arc)).some((a) => a.apart && !begun(s, a) && ready(s, a) && waited(s, a) < PATIENT);
+  const ready = (s, arc) => s.buildings.restaurant >= arc.rest && (!arc.when || arc.when(s)) && (!arc.apart || room(s, arc));
   /** 前头还有没开头的线，先让它。free 的不排队。 */
   const behind = (s, arc) => !arc.free && D.ARCS.slice(0, D.ARCS.indexOf(arc)).some((a) => !a.free && ready(s, a) && !begun(s, a) && waited(s, a) < PATIENT);
   /** 一天只开一条新线，free 的不算。 */
