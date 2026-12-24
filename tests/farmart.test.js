@@ -57,9 +57,8 @@ test('种子包、旧东西、图标、家具：名单齐全，图标没有跟�
   for (const id of Object.keys(F.FURN)) assert.ok(F.furn(id, 0).width > 12);
 });
 
-test('三幅剧情画：每个时候都画得出来，横着竖着都行', () => {
+test('三幅剧情画跟着头一批来', () => {
   for (const name of ['field', 'bowl', 'fieldwine']) assert.ok(G.Scenery.names().includes(name), name);
-  assert.ok(G.FarmLoreArt.gallery().length >= 20);
   assert.ok(G.Scenery.STOPS.includes('field'), '中秋回家路上的那一站');
 });
 
@@ -105,4 +104,14 @@ test('晚到的几件家具：画没到的时候，屋里那一块、家具册�
   for (const id of words('box pipe jar')) assert.deepEqual([size(F.relic(id)), size(F.relic(id, true))], [[16, 16], [32, 32]], id);
   for (const name of words('knots knotjar knotworm')) assert.ok(G.Scenery.names().includes(name), name);
   for (const age of [0, 1, 2, 3]) for (const look of ['', 'snow']) assert.ok(G.Objects.more.farm_zhou({ age }, { look, time: 1 }).width >= 48);
+});
+
+test('图鉴：一栏一栏都画得出来，六幅剧情画每个时候、横着竖着也都行', () => {
+  require(resolve(root, 'js/art/farmyard.js'));
+  for (const [name, title, list] of F.gallery()) {
+    const all = list();
+    assert.ok(all.length, title);
+    for (const [cap, c] of all) assert.ok(typeof cap === 'string' && c.width > 0 && c.height > 0, `${name} ${cap}`);
+  }
+  assert.ok(G.FarmLoreArt.gallery().length >= 40);
 });

@@ -284,8 +284,26 @@
     });
   }
   G.Scenery.add({ knots, knotjar, knotworm });
-  G.FarmLoreArt.MOMENTS.push(['knots', '一卷麻绳'], ['knots', '拉绳子', 'rope', 2.4], ['knots', '后三个结', 'rope east', 2.4], ['knots', '一步一回头', 'rope east cough leave', 1.1],
-    ['knotjar', '搁在膝盖上'], ['knotjar', '条子', 'note', 0.8], ['knotjar', '晃一晃', 'note shake', 2.2], ['knotworm', '清早'], ['knotworm', '歪的', 'root', 0.8], ['knotworm', '虫来了', 'root worm', 0.9], ['knotworm', '挡着', 'root worm shade', 1.4]);
+
+  // ---------- 图鉴 ----------
+  /** [[说明, 画布]…]：每幅画挑几个时候，横的一张、竖的一张。 */
+  const MOMENTS = [
+    ['field', '荒着'], ['field', '看得出垄', 'ridge', 2.4], ['field', '递镰刀', 'ridge sickle', 1.8], ['bowl', '一碗青菜'], ['bowl', '空了', 'empty', 1.4],
+    ['fieldwine', '坐在田埂上'], ['fieldwine', '锄头柄', 'hand', 1.2], ['fieldwine', '竹竿上的灯', 'hand pole', 1.6], ['fieldwine', '两只碗', 'hand pole bowls', 1.2], ['fieldwine', '三个人', 'three', 1.6], ['fieldwine', '开了封', 'three open', 1.6],
+    ['knots', '一卷麻绳'], ['knots', '拉绳子', 'rope', 2.4], ['knots', '后三个结', 'rope east', 2.4], ['knots', '一步一回头', 'rope east cough leave', 1.1],
+    ['knotjar', '搁在膝盖上'], ['knotjar', '条子', 'note', 0.8], ['knotjar', '晃一晃', 'note shake', 2.2], ['knotworm', '清早'], ['knotworm', '歪的', 'root', 0.8], ['knotworm', '虫来了', 'root worm', 0.9], ['knotworm', '挡着', 'root worm shade', 1.4],
+  ];
+  G.FarmLoreArt.gallery = () => {
+    const list = [], s = G.state = G.state || G.newState();
+    for (const [W, H] of [[236, 142], [98, 211]]) for (const [pic, cap, names, sec] of MOMENTS) {
+      const v = { id: 'field', pic, s, t: 0, dt: 0, i: 0, lt: 9, who: null, stops: [], mem: {} }, c = Px.make(W, H), g = c.getContext('2d');
+      const draw = (dt) => { v.dt = dt; v.t += dt; v.lt += dt; G.Scenery.draw(g, W, H, v); };
+      draw(0.05);
+      for (const n of (names || '').split(' ').filter(Boolean)) { v.mem[n] = v.t; draw(0.05); draw(sec); }
+      list.push([`${pic} ${cap}`, c]);
+    }
+    return list;
+  };
   /** 图鉴：半垄地一天一个样，听响的罐子。 */
   F.knotsGallery = () => [0, 1, 2, 3].map((age) => [`老周的半垄 ${age}`, G.Objects.more.farm_zhou({ age }, { look: 'summer', time: 0 })]).concat([0, 1].map((f) => ['听响的罐子', G.DecorArt.draw('coin_jar', f)]));
 })(globalThis.G = globalThis.G || {});

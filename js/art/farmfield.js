@@ -1,4 +1,4 @@
-// 后添的九样作物地里的长相，它们的大个头，和三样大个头做的家具。开了局才下载：没到的时候先画成刚冒芽的样子，见 art/farm.js 的 F.crop。
+// 后添的九样作物地里的长相，它们的大个头，三样大个头做的家具；还有地里这些画的图鉴。开了局才下载：没到的时候先画成刚冒芽的样子，见 art/farm.js 的 F.crop。
 // 字符画的写法跟 art/farm.js 里那十五样一样：14 宽，最底下一排落在垄上。规则在 village/farmcrops.js，图标在 art/farmicons.js。
 (function (G) {
   'use strict';
@@ -133,4 +133,34 @@
       for (const x of [4, 13, 18, 27]) b.r(x, 14, 2, 3, WOODD).r(x, 14, 1, 3, WOOD);
     }],
   });
+
+  // ---------- 图鉴，地里样样都在 ----------
+  const { GIANT, TREE, BEAST, MINI } = F.BOOK, RELIC = F.RELIC;
+  const NAME = { greens: '青菜', radish: '萝卜', bean: '豆子', cress: '荠菜', napa: '白菜', chive: '韭菜', cuke: '黄瓜', eggplant: '茄子', melon: '西瓜', taro: '芋头', tomato: '番茄', chili: '辣椒', corn: '玉米', potato: '土豆', pumpkin: '南瓜', persimmon: '柿子', pear: '梨', plum: '青梅', toon: '香椿', plaque: '木牌', spool: '风筝线轴', horse: '小木马', hoe: '旧锄头', wine: '一坛酒', box: '铁皮盒子', pipe: '烟袋锅', jar: '罐子', radish_pillow: '萝卜抱枕', melon_stool: '西瓜凳', pumpkin_lamp: '南瓜灯', napa_cushion: '白菜坐垫', taro_stool: '芋头墩子', wood_horse: '小木马' };
+  const named = (id) => NAME[id] || (G.Farm.CROPS[id] || {}).name || id;
+  /** 几栏：[[栏名, 标题, () => [[说明, 画布, 底色]…]]…]，看哪一栏才画哪一栏。 */
+  F.gallery = () => {
+    const TWO = [0, 1], FOUR = [0, 1, 2, 3], LOOKS = [['', '平常'], ['spring', '春'], ['summer', '夏'], ['autumn', '秋'], ['snow', '冬']], WALK = ['跑', '跑', '跑', '停下'];
+    /** 几张底边对齐，排成一条。 */
+    const row = (list) => { const c = Px.brush(list.reduce((w, q) => w + q.width + 2, 2), Math.max(...list.map((q) => q.height)) + 4); let x = 2; for (const q of list) { c.put(q, x, c.c.height - 2 - q.height); x += q.width + 2; } return c.c; };
+    /** 一样作物连着种一片，看整不整齐。 */
+    const patch = (id, step) => { const c = Px.brush(64, 56); for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) c.put(F.soil((k * 3 + r) % 4, r > 0), k * 16, 8 + r * 16); for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { const q = F.crop(id, step, (k + r) % 2); c.put(q, k * 16, 24 + r * 16 - q.height); } return c.c; };
+    return [
+      ['farm', '田：土、田埂、荒着的时候', () => [
+        ...FOUR.map((i) => ['干土', F.soil(i, false)]), ...FOUR.map((i) => ['湿土', F.soil(i, true)]), ...[9, 1, 3, 8, 2, 12, 4, 6].map((m) => ['田埂 ' + m, F.edge(m)]),
+        ...LOOKS.map(([q, name]) => ['草 ' + name, row(FOUR.map((v) => F.weed(v, q)))]), ...FOUR.slice(0, 3).map((h) => ['石头 敲了' + h + '下', row(FOUR.slice(0, 3).map((v) => F.rock(v, h)))]), ...FOUR.slice(0, 3).map((h) => ['树桩 敲了' + h + '下', row(TWO.map((v) => F.stump(v, h)))]),
+        ['矮竹篱', row([F.fence('h', 0), F.fence('h', 1), F.fence('v', 0)])], ['田头木牌', F.sign()], ['稻草人', F.scare()], ['挂灯的竹竿', F.pole()],
+        ...LOOKS.map(([q, name]) => ['小树、酒坛 ' + name, row([F.kept('tree', q), F.kept('wine', q)])]),
+      ]],
+      ['crops', '作物：刚下种、冒芽、半大、快熟、熟了', () => [...F.IDS.map((id) => [named(id), row([0, 1, 2, 3, 4].map((q) => F.crop(id, q, 0)))]), ...F.IDS.map((id) => ['一片 ' + named(id), patch(id, 4)])]],
+      ['giants', '大个头', () => Object.keys(GIANT).map((id) => [named(id), F.giant(id)])],
+      ['yard', '水渠、暖棚、鸡舍、石磨、果树、小动物', () => [
+        ...TWO.map((f) => ['水渠', F.canal(f, 3)]), ['暖棚 后头', F.shed('back', 0)], ['暖棚 前头', F.shed('front', 0)], ...[1, 2, 3, 4].map((lv) => ['鸡舍 ' + lv + ' 级', F.coop(lv, 1)]), ...FOUR.slice(0, 3).map((v) => ['鸡', row(FOUR.map((f) => F.hen(v, 'right', f)))]), ['蛋', F.egg()], ['石磨', F.mill(1, 0, false)], ['石磨酒坛', F.mill(2, 1, true)],
+        ...Object.keys(TREE).flatMap((k) => LOOKS.map(([q, name]) => [NAME[k] + ' ' + name, row([F.fruit(k, q, 0), F.fruit(k, q, 1)])])), ...Object.keys(BEAST).flatMap((k) => FOUR.map((f) => [WALK[f], F.critter(k, 'right', f)])),
+      ]],
+      ['fair', '菜王赛', () => F.fairGallery()],
+      ['knots', '老周的半垄、听响的罐子', () => F.knotsGallery()],
+      ['finds', '种子包、旧东西、家具', () => [...Object.keys(MINI).map((id) => [named(id), F.packet(id), 'paper']), ...Object.keys(RELIC).map((id) => [NAME[id], row([F.relic(id), F.relic(id, true)]), 'paper']), ...Object.keys(F.FURN).map((id) => [NAME[id], F.furn(id, F.FURN[id][3] ? 1 : 0), 'cell-room'])]],
+    ];
+  };
 })(globalThis.G = globalThis.G || {});

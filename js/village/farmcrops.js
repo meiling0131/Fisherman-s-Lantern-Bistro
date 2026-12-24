@@ -1,11 +1,10 @@
-// 后添的九样作物，添到 village/farm.js 的名单里，一共二十四样。种子各有来路：石头底下、篱笆桩子、货船、灶台边、豆包埋的、菜王赛。
-// 灶台边的葱姜搁过一夜就发芽。包上的条子在 story/farmlore.js，长相在 art/farmfield.js，图标在 art/farmicons.js。
+// 后添的九样作物，一共二十四样。包上的条子在 story/farmlore.js，长相在 art/farmfield.js（晚到），图标在 art/farmicons.js。
 (function (G) {
   'use strict';
 
   const F = G.Farm;
   const WARM = ['spring', 'summer'], COLD = ['winter', 'spring'];
-  /** 代号、名字、头一回几个钟头、一格几份、哪几季种、种子哪儿来、收了会做什么菜；料的代号跟作物一样。where 种子在哪儿，got 得着的时候说什么。 */
+  /** 每一项见 village/farm.js；料的代号跟作物一样。where 种子在哪儿，got 得着的时候说什么。 */
   const add = (id, name, grow, n, when, from, dish, more) => F.add(id, Object.assign({ name, item: id, grow, n, when, from, dish }, more));
 
   add('garlic', '蒜', 18, 3, ['autumn', 'winter', 'spring'], 2, 'garlic_shrimp');
@@ -18,7 +17,7 @@
   add('peanut', '花生', 22, 3, WARM.concat('autumn'), 'hid', 'vinegar_peanut', { big: 'peanut_bench', where: '豆包那儿。他埋起来了，埋在哪儿他也忘了' });
   add('strawberry', '草莓', 16, 2, COLD, 'fair', 'sugar_berry', { again: 7, times: 5, where: '菜王赛上，摆出来就有份' });
 
-  /** 灶台边剩的葱、姜，过一夜发了芽：拿一份去种，早上说一声。 */
+  /** 灶台边剩的葱、姜过一夜发了芽：拿一份去种。 */
   F.nights.push((s, d) => {
     d.sprout = F.ORDER.filter((id) => F.CROPS[id].from === 'home' && !s.farm.known[id] && s.inv[id] > 0);
     for (const id of d.sprout) { s.inv[id]--; s.farm.known[id] = s.day; }

@@ -29,7 +29,7 @@
   function due(s) {
     if (s.open || G.Events.run || (s.daily.weather === '小雨' && G.Year.season(s) !== 'winter')) return -1;
     const k = COMES.findIndex(([from, to], i) => i >= s.daily.farm.birds && s.clock >= from + G.hash2(s.day, 61 + i) && s.clock < to);
-    return k > 0 && (G.hash2(s.day, 67) > OFTEN || s.daily.farm.hold.length || s.daily.farm.guests) ? -1 : k;      // 有人来摘菜的那天，午后不来
+    return k > 0 && (G.hash2(s.day, 67) > OFTEN || s.daily.farm.hold.length || s.daily.farm.guests) ? -1 : k;      // 有人摘菜的那天，午后不来
   }
   function come(s, k) {
     const cells = G.shuffle(planted(s)), n = Math.min(cells.length, 5 + F.beds(s));

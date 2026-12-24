@@ -25,7 +25,7 @@
   I.get = (name) => cache[name] || (cache[name] = defs[name] ? defs[name]() : Px.make(N, N));
   I.url = (name) => urls[name] || (urls[name] = I.get(name).toDataURL());
   I.names = () => Object.keys(defs);
-  /** 画晚到的，先前空着的那张不算，下回重画。 */
+  /** 画晚到的：空着的那张不算，下回重画。 */
   I.forget = (name) => { delete cache[name]; delete urls[name]; };
   /** 别的文件添图标：fn(b) 在 14 × 14 的画布上画，外头自动描一圈边。名字和已有的重了当场报错。 */
   I.define = (name, fn) => { G.join(defs, { [name]: () => draw(fn) }); };

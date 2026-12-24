@@ -1,5 +1,4 @@
-// 支线「八个结」：她量地的绳子上打了八个结，自己只种到第五个。讲完开第六垄；后三垄底下各埋着一样别人藏的，
-// 老周的私房钱罐子挖出来以后，他在篱笆外头种下半垄萝卜。埋在哪一格见 village/farm.js，画在 art/farmknots.js（晚到）。
+// 支线「八个结」：她量地的绳子打了八个结，自己只种到第五个。讲完开第六垄；后三垄底下各埋着一样别人藏的（见 village/farm.js）。画在 art/farmknots.js（晚到）。
 (function (G) {
   'use strict';
 
@@ -72,7 +71,7 @@
       ['', '日头上来了。他往左边挪了挪，替它挡着。', show('shade')]),
   };
 
-  /** 等着挖下一样：没开到就再收几格，开到了就去翻。 */
+  /** 等着挖下一样：没开到就去收，开到了就去翻。 */
   const next = (s) => {
     const k = THEIRS.findIndex((id) => !s.farm.found[id]), bed = `第${'六七八'[k]}垄`;
     return k < 0 ? '罐子挖着了。天黑以后，在家等着。' : F.beds(s) > 5 + k ? `${bed}底下埋着东西。石头、树桩，都敲开看看。` : `再收 ${F.short(s)} 格，开${bed}。老周一天来问三遍。`;
@@ -89,7 +88,7 @@
 
   const SAY = ['歪的。甜不甜，他说虫知道', '虫在吃。先别吵它', '又多了一个眼，他数过了'];
   F.lays.push((s, add) => { if (past(s, 'field6')) add({ kind: 'farm_zhou', act: 'zhou', id: 'zhou', age: Math.min(3, since(s, 'field6')), tall: 4, x: 47, y: 6, w: 3, h: 1 }); });
-  /** 点一下：长成以后，一天有两根是给她留的。 */
+  /** 点一下：长成以后一天给她两根。 */
   F.uses.zhou = (s, o) => {
     const at = { x: (o.x + o.w / 2) * G.TILE, y: o.y * G.TILE }, d = s.daily.farm, mine = past(s, 'field7') && !d.zhou;
     if (mine) { d.zhou = 1; G.bus.emit('farm:egg', Object.assign({ item: 'radish', n: G.addItem(s, 'radish', 2) }, at)); }

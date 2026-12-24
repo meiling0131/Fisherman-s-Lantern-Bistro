@@ -641,7 +641,7 @@
   // 样子还跟着别的东西变的：鱼缸里养着哪几种金鱼，瓷瓶里插什么花
   const MORE = { tank: (s) => { const k = s ? Object.keys(G.GOLDFISH).filter((q) => s.bazaar.fish[q]) : []; return k.length ? k : ['wild', 'wild']; }, vase: (s) => (s ? G.Decor.flower(s) : '桃花') };
   const NONE = Px.make(1, 1), frame = (o, t) => (ART[o.id] && ART[o.id][3] ? ART[o.id][3](o, t) : 0);
-  /** 这一件的画布。f 是第几帧，r 朝左，s 是这一局（图鉴里没有）；画在晚到的那份里、还没到的，先空着。 */
+  /** 这一件的画布。f 是第几帧，r 朝左，s 是这一局（图鉴里没有）；画还没到的先空着。 */
   A.draw = (id, f, r, s) => {
     if (!ART[id]) return NONE;
     const more = MORE[id] ? MORE[id](s) : '';

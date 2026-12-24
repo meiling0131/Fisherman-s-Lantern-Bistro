@@ -224,22 +224,5 @@
     },
   });
 
-  // ---------- 图鉴 ----------
-  /** [[说明, 画布]…]：每幅画挑几个时候，横的一张、竖的一张。 */
-  const MOMENTS = [
-    ['field', '荒着'], ['field', '看得出垄', 'ridge', 2.4], ['field', '递镰刀', 'ridge sickle', 1.8], ['bowl', '一碗青菜'], ['bowl', '空了', 'empty', 1.4],
-    ['fieldwine', '坐在田埂上'], ['fieldwine', '锄头柄', 'hand', 1.2], ['fieldwine', '竹竿上的灯', 'hand pole', 1.6], ['fieldwine', '两只碗', 'hand pole bowls', 1.2], ['fieldwine', '三个人', 'three', 1.6], ['fieldwine', '开了封', 'three open', 1.6],
-  ];
-  const gallery = () => {
-    const list = [], s = G.state = G.state || G.newState();
-    for (const [W, H] of [[236, 142], [98, 211]]) for (const [pic, cap, names, sec] of MOMENTS) {
-      const v = { id: 'field', pic, s, t: 0, dt: 0, i: 0, lt: 9, who: null, stops: [], mem: {} }, c = Px.make(W, H), g = c.getContext('2d');
-      const draw = (dt) => { v.dt = dt; v.t += dt; v.lt += dt; G.Scenery.draw(g, W, H, v); };
-      draw(0.05);
-      for (const n of (names || '').split(' ').filter(Boolean)) { v.mem[n] = v.t; draw(0.05); draw(sec); }
-      list.push([`${pic} ${cap}`, c]);
-    }
-    return list;
-  };
-  G.FarmLoreArt = { PICS, gallery, MOMENTS, kit: { season, GRASS, GROWN, land, beds, crops, blades, cane, sit, look, put, grow } };      // kit 是给 art/farmknots.js 用的零件
+  G.FarmLoreArt = { PICS, kit: { season, GRASS, GROWN, land, beds, crops, blades, cane, sit, look, put, grow } };      // 给 art/farmknots.js 用，图鉴也在那儿
 })(globalThis.G = globalThis.G || {});

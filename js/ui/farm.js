@@ -25,7 +25,7 @@
     const p = G.player;
     return F.open(s) && !G.Town.at && !G.Home.inside && p.floor !== 2 && F.gap(p.x, p.y) < (here ? OUT : IN);
   }
-  /** 从左往右：照旧、搭着种（会种三样以上才有得搭）、当季会种的、先不种、过了季的（搭了暖棚就还能拿，只种得进棚底下）。 */
+  /** 从左往右：照旧、搭着种（会种三样以上才有）、当季会种的、先不种、过了季的（有暖棚才拿得动）。 */
   function seeds(s) {
     const mine = F.ORDER.filter((id) => s.farm.known[id]), ok = (id) => F.inSeason(s, id), lucky = F.lucky(s), roof = F.roofed(s) > 0;
     const one = (id, icon, name, small, cls) => `<button class="seed ${cls || ''}${s.farm.pick === id ? ' on' : ''}" data-id="${id}" aria-pressed="${s.farm.pick === id}">${ico(icon, 'l')}<b>${name}</b><small>${small}</small>${id && id === lucky ? '<u>宜</u>' : ''}</button>`;
@@ -64,7 +64,7 @@
   const pics = {};
   /** 画布换成图片地址，记着。 */
   const pic = (key, make) => pics[key] || (pics[key] = make().toDataURL());
-  /** 晚到的画还没来，先空着；来了再记。 */
+  /** 晚到的画来了再记。 */
   const late = (name, ...arg) => (A[name] ? A[name](...arg) : G.Px.make(16, 16));
   /** 从宽的里头截一段当插图。 */
   const cut = (c, w, h) => { const k = G.Px.make(w, h); k.getContext('2d').drawImage(c, 0, 0); return k; };
@@ -75,7 +75,7 @@
     shed: () => { const c = G.Px.make(32, 96), g = c.getContext('2d'); for (const k of ['back', 'front']) g.drawImage(A.shed(k, 0), 0, 96 - A.shed(k, 0).height); return c; },
   };
 
-  M.notes = []; M.tags = [];                    // 晚到的文件往种子那一页添的：顶上的告示 fn(s)，一样菜名字后头的标签 fn(s, id)
+  M.notes = []; M.tags = [];                    // 晚到的文件添的：顶上的告示 fn(s)，菜名后头的标签 fn(s, id)
   /** 种子那一页：一样一行，没得着的写在哪儿找。 */
   function seedPage(s) {
     const lucky = F.lucky(s), dishes = (id) => G.RECIPE_ORDER.filter((r) => G.RECIPES[r].needs[F.CROPS[id].item] && G.Cooking.learnt(s, r));
@@ -109,7 +109,7 @@
   }
   /** 旧东西放大看的样子。 */
   const old = (id) => `<img src="${pic('relic:' + id + (A.RELIC[id] ? '' : '-'), () => A.relic(id, true))}" alt="" draggable="false">`;
-  /** 旧东西那一页：没挖着的只说在第几垄；没找着量地的绳子以前，后三样不提。 */
+  /** 旧东西那一页：没挖着的只说在第几垄；没拿到绳子，后三样不提。 */
   function oldPage(s) {
     const bed = (id) => F.bed([...Array(F.N).keys()].find((i) => F.under(i) === id)) + 1;
     return `<div class="relics">${(s.farm.rope ? Object.keys(F.RELICS) : F.HERS).map((id) => (s.farm.found[id]
