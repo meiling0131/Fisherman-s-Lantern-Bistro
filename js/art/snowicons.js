@@ -3,7 +3,7 @@
 (function (G) {
   'use strict';
 
-  const PAL = G.PAL, C = G.Color, I = G.Icons, { lit, dim } = C, { bowl, plate, steam } = I.kit;
+  const PAL = G.PAL, I = G.Icons, { bowl, plate, steam } = I.kit;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', ICE = ['#3f6fa8', '#7ab4dc', '#c4e8f6', '#f4fcff'];      // 冰：深、本、亮、最亮
   const each = (list, fn) => list.forEach((q) => fn(...q));
 

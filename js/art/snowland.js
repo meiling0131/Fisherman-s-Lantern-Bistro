@@ -4,10 +4,12 @@
   'use strict';
 
   const Px = G.Px, PAL = G.PAL, C = G.Color, A = G.TownArt, V = G.OutingArt, K = A.kit;
-  const { lit, dim } = C, { smallPine, puff, glassLamp, slow } = K, memo = Px.memo(), { out } = Px, { hash2, clamp } = G;
+  const { lit, dim } = C, { smallPine, puff, slow } = K, memo = Px.memo(), { out } = Px, { hash2, clamp } = G;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', GOLD = '#ffd65a', RED = '#d8453a';
   const FIR = ['#2f6560', '#3f7f78', '#4a8f82'], SHADE = 'rgba(84,116,168,.32)';
   const each = (list, fn) => list.forEach((q) => fn(...q));
+  /** 地图上这一样都摆在哪几格。 */
+  const sites = (kind) => memo('at:' + kind, () => G.TOWNS.snow.map.things.filter((o) => o.kind === kind).map((o) => [o.x, o.y]));
 
   // ---------- 山 ----------
   // 整面山是一片发蓝的坡，一道道山骨左边迎光、右边背光；滑道、上山的路是压在上头的白带子
@@ -278,7 +280,7 @@
   function woods(b) {
     V.relief(b, BANKS, FACE.map((c, i) => (i === 4 ? '#e9f1f8' : c)), { rim: '#ffffff' });
     // 树底下的影子，落在雪上一团一团的
-    each(TREES, (x, y) => b.ell(x * 16 + 12, y * 16 + 13, 17, 6, 'rgba(96,128,180,.22)').ell(x * 16 + 10, y * 16 + 14, 12, 3.6, 'rgba(84,116,168,.26)').r(x * 16 + 7, y * 16 + 12, 2, 1, PAL.shadow).r(x * 16 - 2, y * 16 + 13, 20, 1, PAL.shadow).r(x * 16 - 3, y * 16 + 14, 22, 1, PAL.shadow).r(x * 16 - 2, y * 16 + 15, 20, 1, PAL.shadow).r(x * 16 + 7, y * 16 + 16, 2, 1, PAL.shadow));
+    each(sites('fir'), (x, y) => b.ell(x * 16 + 12, y * 16 + 13, 17, 6, 'rgba(96,128,180,.22)').ell(x * 16 + 10, y * 16 + 14, 12, 3.6, 'rgba(84,116,168,.26)').r(x * 16 + 7, y * 16 + 12, 2, 1, PAL.shadow).r(x * 16 - 2, y * 16 + 13, 20, 1, PAL.shadow).r(x * 16 - 3, y * 16 + 14, 22, 1, PAL.shadow).r(x * 16 - 2, y * 16 + 15, 20, 1, PAL.shadow).r(x * 16 + 7, y * 16 + 16, 2, 1, PAL.shadow));
     for (let i = 0; i < 90; i++) {                                                                                                     // 掉下来的松针、松塔，埋着半截的枯枝
       const x = 600 + hash2(i, 61) * 524, y = 552 + hash2(i, 63) * 130, k = i % 6;
       if (k < 3) b.r(x, y, 2, 1, '#8fae9c').p(x + 1, y + 1, '#6f9488'); else if (k < 5) b.p(x, y, '#a8703f').p(x + 1, y, '#c98f5a'); else b.line(x, y, x + 7, y - 2, '#8a6248').p(x + 4, y - 3, '#8a6248');
@@ -288,7 +290,6 @@
   }
   const BANKS = [{ up: 7, down: 17, at: [[566, 536, 34], [640, 533, 44], [698, 536, 22]] }, { up: 7, down: 17, at: [[740, 536, 22], [800, 532, 46], [930, 535, 46], [1040, 531, 46], [1140, 534, 40]] }];
   const TRACK = [[718, 552], [724, 600], [760, 626], [800, 632], [838, 640], [880, 628], [916, 594], [968, 606], [1010, 586], [1060, 604], [1108, 590]];
-  const TREES = G.TOWNS.snow.map.things.filter((o) => o.kind === 'fir').map((o) => [o.x, o.y]);
 
   // ---------- 摆着的东西 ----------
   const flagpole = (b, x, y, h, col) => { b.r(x, y, 2, h, WOOD).r(x, y, 1, h, WOODL); for (let i = 0; i < 10; i++) b.r(x + 2 + i, y + 1 + Math.round(i * 0.35), 1, 8 - Math.round(i * 0.7), i % 4 === 3 ? lit(col, 0.35) : col); };
@@ -410,7 +411,7 @@
   // ---------- 冰洞 ----------
   const ICE = ['#1f4a86', '#3468a8', '#5a96cc', '#8cc4e8', '#c4e8f8', '#f4fcff'];
   const block = (b, x, y, w, h) => b.r(x, y, w, h, ICE[3]).r(x, y, w, 3, ICE[4]).r(x, y, 1, h, ICE[5]).r(x + w - 2, y + 2, 2, h - 2, ICE[2]).r(x, y + h - 1, w, 1, ICE[2]).r(x + 3, y + 5, 1, 4, ICE[5]);
-  const DEN = { x: 16, y: 336, w: 512, h: 352 }, LAMPS = G.TOWNS.snow.map.things.filter((o) => o.kind === 'icelamp').map((o) => [o.x * 16 + 8, o.y * 16 + 8]);
+  const DEN = { x: 16, y: 336, w: 512, h: 352 };
   // 洞是几个圆拼起来的，跟地图上走得动的那几格是同一套
   const ROOMS = [[252, 540, 176, 92], [96, 506, 78, 78], [196, 474, 74, 46], [140, 610, 90, 46], [372, 588, 84, 54], [318, 490, 70, 40]];
   /** 一点一点先量好：dn 是往下几个像素到洞里的地（0 就在地上，99 够不着）；up 在墙里是往上几个像素到地，在地上是离上头的墙多远。 */
@@ -454,7 +455,7 @@
       if (n < 9) return ink[n < 2 ? 7 : n < 4 ? 5 : n < 7 ? 3 : 2];
       return hash2(x, y) > 0.985 ? ink[4] : ink[sway(x + y * 0.5, 23, 51) + sway(y - x * 0.3, 17, 52) + grain(x, y) * 0.3 > 1.12 ? 1 : 0];
     });
-    if (b.y + b.h > Y + 60) for (const [x, y] of LAMPS) for (const [rx, ry, a] of [[46, 26, 0.16], [32, 17, 0.22], [18, 9, 0.34]]) b.ell(x, y + 4, rx, ry, `rgba(255,232,178,${a})`);      // 灯照在冰上，暖的一汪
+    if (b.y + b.h > Y + 60) for (const [x, y] of sites('icelamp')) for (const [rx, ry, a] of [[46, 26, 0.16], [32, 17, 0.22], [18, 9, 0.34]]) b.ell(x * 16 + 8, y * 16 + 12, rx, ry, `rgba(255,232,178,${a})`);      // 灯照在冰上，暖的一汪
   }
   /** 松伯刻在冰墙上的鱼：n 是描到第几笔，没描的只剩一点点痕；描齐了自己会亮。 */
   const icefish = (n, f) => memo(`icefish:${n}:${f}`, () => {
@@ -650,7 +651,7 @@
   const GLOOM = { x: 0, y: DEN.y + 12, w: 526, h: 340 }, HOLE = Px.halo([[0, '0,0,0', 0.95], [0.55, '0,0,0', 0.5], [1, '0,0,0', 0]], 2);
   const gloom = () => memo('gloom', () => {
     const c = Px.make(GLOOM.w, GLOOM.h);
-    G.Light.veil(c.getContext('2d'), GLOOM.w, GLOOM.h, GLOOM, 1, G.map.lights.concat(LAMPS.map(([x, y]) => ({ x, y: y - 4, r: 58 }))));
+    G.Light.veil(c.getContext('2d'), GLOOM.w, GLOOM.h, GLOOM, 1, G.map.lights.concat(sites('icelamp').map(([x, y]) => ({ x: x * 16 + 8, y: y * 16 + 4, r: 58 }))));
     return c;
   });
   let murk = null;
