@@ -205,8 +205,11 @@
 
   const HULL = 14, STEEP = 4;          // 船身半长：船头刚伸进去就算在桥底下了；路抬得比这高，船上够不着（像素）
   const arch = (x, y) => G.Map.inBounds(G.map, x, y) && G.map.deck[y * G.map.w + x] === G.TownMap.ARCH;
-  /** 水上这一点（像素）在不在石桥底下。 */
-  O.below = (x, y) => [-HULL, 0, HULL].some((d) => arch(Math.floor((x + d) / TILE), Math.floor(y / TILE)));
+  /** 水上这一点（像素）在不在石桥底下；long 是船身从这儿往上（北）还有多长，有一截在底下就算。 */
+  O.below = (x, y, long = 0) => {
+    for (let r = Math.floor((y - long) / TILE); r <= Math.floor(y / TILE); r++) if ([-HULL, 0, HULL].some((d) => arch(Math.floor((x + d) / TILE), r))) return true;
+    return false;
+  };
   /** 脚下的地抬高多少（像素）：人照自己站的那一点，地图上的东西照它占的那几格正中。坐着船的在水面上，不抬。 */
   O.rise = (a) => {
     const { rise } = G.map;

@@ -108,6 +108,28 @@ for (const id of ids) {
   });
 }
 
+test('石桥底下过长船：船头刚伸进去、船尾还没出来，都压在桥底下，不盖住桥面', () => {
+  const G = run(browser(), files), s = begin(G), env = { state: s, time: 1, frame: 0, look: '' };
+  let crossed = 0;
+  for (const id of ids) {
+    s.towns[id].been = 1; s.clock = 12;
+    if (!G.Town.go(id)) continue;
+    const m = G.map, i = m.deck.indexOf(G.TownMap.ARCH), long = (o) => G.Objects.sprite(o, env).c.height;
+    const boat = m.objects.filter((o) => o.goes === 'water').sort((a, b) => long(b) - long(a))[0];
+    if (i >= 0 && boat) {
+      const x = i % m.w, top = Math.floor(i / m.w); let end = top; while (m.deck[end * m.w + x] === G.TownMap.ARCH) end++;
+      const h = long(boat); boat.x = x + 1; crossed++;
+      for (let foot = top * 16 - 20; foot < end * 16 + h + 20; foot += 3) {
+        boat.y = foot / 16 - boat.h;
+        const { sort } = G.Objects.sprite(boat, env), under = foot - 1 >= top * 16 && foot - h + 15 < end * 16;
+        assert.equal(sort < 0, under, `${id}：船底在 ${foot}，船长 ${h}，桥在 ${top * 16}–${end * 16}`);
+      }
+    }
+    G.Town.back();
+  }
+  assert.ok(crossed || !ids.some((id) => G.TOWNS[id].map.rows.join('').includes('b')));
+});
+
 test('一处的画分几份下：末一份没到，就还不算到', () => {
   const G = run(browser(), files);
   G.LATE = ['js/ui/sand.js', 'js/art/snow.js'];                  // 排着队还没到的，见 index.html 里的 later

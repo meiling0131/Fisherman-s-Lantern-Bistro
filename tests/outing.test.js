@@ -600,11 +600,13 @@ test('船从桥底下撑过去：底下靠不了岸，也上不了桥；桥拱�
   assert.equal(G.Sim.near().label, '上岸', '出了桥洞，挨着岸就上得去');
 });
 
-test('横着走的船，船头刚伸到桥底下就算在底下了', () => {
+test('横着走的船，船头刚伸到桥底下就算在底下了；竖着走的长船，尾巴还没出来也算', () => {
   begin('arch');
   assert.equal(O.below(19.5 * T, 11 * T + 8), true, '半条船在里头');
   assert.equal(O.below(18.5 * T, 11 * T + 8), false);
   assert.equal(O.below(22 * T, 13 * T + 1), false);
+  assert.deepEqual([1, 3 * T].map((long) => O.below(22 * T, 13 * T + 4, long)), [false, true]);
+  assert.deepEqual([O.below(22 * T, 11 * T - 1, 3 * T), O.below(22 * T, 16 * T + 4, 3 * T)], [false, false], '还没到、全出来了');
 });
 
 test('脚下抬高多少照登记的来：人和东西都问它；点在拱起来的桥面上，算点着桥，不是桥后头的水', () => {
