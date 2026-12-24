@@ -74,8 +74,8 @@
     });
     return { x0, y0, w, h, near: (x, y) => { const k = (y - y0) * w + x - x0, i = x < x0 || y < y0 || x >= x0 + w || y >= y0 + h ? -1 : who[k]; if (i < 0) return null; const p = pts[i]; return { u: Math.sqrt(far[k]) * ((x - p.x) * p.nx + (y - p.y) * p.ny < 0 ? -1 : 1), s: i * 2, at: p }; } };
   };
-  /** 画笔的窗和 (x0, y0) 起 w × h 的这一片叠着的那块，逐像素上色；fn 给颜色 [r, g, b] 或 null。 */
-  const patch = (b, x0, y0, w, h, fn) => {
+  /** 从 (x0, y0) 起 w × h 的一片，逐像素上色，只算画笔的窗里看得见的；fn(x, y) 给颜色 [r, g, b, 浓淡] 或 null。land 里大片的画用这个。 */
+  A.patch = (b, x0, y0, w, h, fn) => {
     const l = Math.max(b.x, x0), t = Math.max(b.y, y0), r = Math.min(b.x + b.w, x0 + w), d = Math.min(b.y + b.h, y0 + h);
     if (r > l && d > t) b.put(Px.gen(r - l, d - t, (x, y) => fn(x + l, y + t)), l, t);
   };
@@ -86,7 +86,7 @@
     const [lt, md, rib, edge, shade] = lane.map(C.hex2rgb);
     for (const q of G.TOWNS[id].out.slopes) {
       const f = memo(`lane:${q.id}`, () => A.lane(q.id, q.w, 6));
-      patch(b, f.x0, f.y0, f.w, f.h, (x, y) => {
+      A.patch(b, f.x0, f.y0, f.w, f.h, (x, y) => {
         const n = f.near(x, y);
         if (!n) return null;
         const d = Math.abs(n.u) - q.w;
@@ -105,26 +105,28 @@
     return b.c;
   });
 
-  // ---------- 大块的坡 ----------
-  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], CELL = 32;
+  // ---------- 大块的坡、崖 ----------
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], CELL = 32, LAND = 80;      // 天边画到第 80 行为止，往下才铺着地面
+  const grain = (x, y) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
   /**
    * 一片高低起伏的沙丘、雪坡，画在 land 里：光从左上来，照着坡朝哪边挑颜色，平的地方不画，露着底下的地面。
-   * crests 是几道脊，每道 { at: [[x, y, 高], …], up 迎光那边铺多宽, down 背光那边铺多宽, edge: false 不描脊线 }，叠着的地方谁高算谁的；
-   * cols [暗, …, 平, …, 亮] 单数个，正中那个是平地，写什么都行；o.rim 脊线的颜色，o.wave(x, y, d, tone) 波纹：往暗里拨 -1、往亮里拨 1、不动 0，d 是离脊多远，tone 是眼下多亮。
+   * crests 是几道脊，每道 { at: [[x, y, 高], …], up 迎光那边铺多宽, down 背光那边铺多宽, edge: false 不描脊线 }，叠着的地方谁高算谁的，三十以下的矮坡颜色淡；哪一点想宽些窄些，接着写第四、第五个数盖掉 up、down；
+   * cols [暗, …, 平, …, 亮] 单数个，正中那个是平地的颜色；o.rim 脊线的颜色；o.wave(x, y, d, tone) 波纹：往暗里拨 -1、往亮里拨 1、不动 0，d 是离脊多远，tone 是眼下多亮；
+   * o.sky(x) 山顶露在天边前头，从哪一行起是山，再往上不画。
    */
   A.relief = (b, crests, cols, o) => {
     const ink = cols.map(C.hex2rgb), rim = C.hex2rgb(o.rim), mid = (cols.length - 1) / 2, segs = [];
-    crests.forEach((c, k) => { for (let i = 1; i < c.at.length; i++) { const [ax, ay, ah] = c.at[i - 1], [bx, by, bh] = c.at[i], dx = bx - ax, dy = by - ay; segs.push({ c, k, ax, ay, ah, dx, dy, dh: bh - ah, n: dx * dx + dy * dy, sun: dx * 0.8 - dy * 0.6 }); } });
+    crests.forEach((c, k) => { for (let i = 1; i < c.at.length; i++) { const [ax, ay, ah, au = c.up, ad = c.down] = c.at[i - 1], [bx, by, bh, bu = c.up, bd = c.down] = c.at[i], dx = bx - ax, dy = by - ay; segs.push({ c, k, ax, ay, ah, au, ad, dx, dy, dh: bh - ah, du: bu - au, dd: bd - ad, wide: Math.max(au, ad, bu, bd), n: dx * dx + dy * dy, sun: dx * 0.8 - dy * 0.6 }); } });
     const far = (s, x, y) => { const t = G.clamp(((x - s.ax) * s.dx + (y - s.ay) * s.dy) / s.n, 0, 1); return Math.hypot(x - s.ax - s.dx * t, y - s.ay - s.dy * t); };
     const cells = {};                            // 一小块一小块先挑出够得着的几段，一个点一个点算的时候就快
     const near = (cx, cy) => cells[cx + ',' + cy] || (cells[cx + ',' + cy] = (() => {
       const r = CELL * 0.71, d = segs.map((s) => far(s, (cx + 0.5) * CELL, (cy + 0.5) * CELL)), least = crests.map((_, k) => Math.min(...d.filter((_, i) => segs[i].k === k)));
-      return segs.filter((s, i) => d[i] - r <= least[s.k] + r && d[i] - r < Math.max(s.c.up, s.c.down));
+      return segs.filter((s, i) => d[i] - r <= least[s.k] + r && d[i] - r < s.wide);
     })());
     let at = null, cx = NaN, cy = NaN;
-    patch(b, b.x, b.y, b.w, b.h, (x, y) => {
+    A.patch(b, b.x, b.y, b.w, b.h, (x, y) => {
       if (x >> 5 !== cx || y >> 5 !== cy) at = near(cx = x >> 5, cy = y >> 5);
-      if (!at.length) return null;
+      if (!at.length || (o.sky && y < o.sky(x))) return null;
       const best = [];
       for (const s of at) {
         const t = G.clamp(((x - s.ax) * s.dx + (y - s.ay) * s.dy) / s.n, 0, 1), ex = x - s.ax - s.dx * t, ey = y - s.ay - s.dy * t, d = Math.hypot(ex, ey), was = best[s.k];
@@ -133,16 +135,44 @@
       let top = 0, tone = 0, dist = 0, crest = false;
       for (const q of best) {
         if (!q) continue;
-        const { s, d } = q, lit = (q.ex * s.dy - q.ey * s.dx > 0) === (s.sun > 0), u = d / (lit ? s.c.up : s.c.down);      // 迎光还是背光：看在脊的哪一边
+        const { s, d, t } = q, lit = (q.ex * s.dy - q.ey * s.dx > 0) === (s.sun > 0), u = d / (lit ? s.au + s.du * t : s.ad + s.dd * t), tall = s.ah + s.dh * t;      // 迎光还是背光：看在脊的哪一边
         if (u >= 1) continue;
-        const z = (s.ah + s.dh * q.t) * (1 - u) * (1 - u);
+        const z = tall * (1 - u) * (1 - u);
         if (z <= top) continue;
-        top = z; dist = d; tone = (lit ? 1 : -1) * (1 - u) * (0.45 + 0.55 * Math.abs(s.sun) / Math.sqrt(s.n)); crest = d < 1.4 && s.c.edge !== false;
+        const deep = Math.min(1, tall / 30);
+        top = z; dist = d; tone = (lit ? deep : -deep) * (1 - u) * (0.45 + 0.55 * Math.abs(s.sun) / Math.sqrt(s.n)); crest = d < 1.4 && tall > 20 && s.c.edge !== false;
       }
       if (!top) return null;
-      if (crest) return rim;
-      const k = G.clamp(Math.floor(mid + tone * mid + (o.wave ? o.wave(x, y, dist, tone) : 0) + (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16), 0, cols.length - 1);
-      return k === mid ? null : ink[k];
+      if (crest || (o.sky && y < o.sky(x) + 2 && tone > 0.1)) return rim;
+      const k = G.clamp(Math.floor(mid + tone * mid + (o.wave ? o.wave(x, y, dist, tone) : 0) + grain(x, y)), 0, cols.length - 1);
+      return k === mid && y >= LAND ? null : ink[k];
+    });
+  };
+  /** 一条弯弯的线，0 到 1 之间，cell 是多宽一个弯。 */
+  const sway = (x, cell, seed) => { const i = Math.floor(x / cell), t = x / cell - i, a = G.hash2(i, seed); return a + (G.hash2(i + 1, seed) - a) * t * t * (3 - 2 * t); };
+  /**
+   * 一面朝南的崖，画在 land 里：从 (x0, top) 到 (x1, foot)，一根一根石柱挨着，柱子左边亮右边暗，横着一层一层的岩，脚下压一道影子。
+   * cols [缝, 暗, 半暗, 本, 亮, 顶上的亮边]；o.seed 换个样子，o.lay 一层岩多厚，o.wide 一根柱子多宽。
+   */
+  A.bluff = (b, x0, top, x1, foot, cols, o) => {
+    const ink = cols.map(C.hex2rgb), { seed = 1, lay = 9, wide = 20 } = o || {}, posts = [], of = new Uint16Array(x1 - x0 + 8);
+    for (let x = x0 - 4, i = 0; x < x1 + 4; i++) {
+      const h = (k) => G.hash2(i, seed + k), w = Math.round(wide * (0.4 + h(0) * h(0) * 1.7)), back = h(4) < 0.36 ? 1 : 0;      // back 缩在后头的，暗一档，脚也高一截
+      of.fill(i, x - x0 + 4, x - x0 + 4 + w);
+      posts.push({ x, w, back, t: top + Math.round(h(1) * 9 - 3), f: foot - Math.round(h(2) * 4) - back * 5, off: h(3) * 4 });
+      x += w;
+    }
+    A.patch(b, x0, top - 5, x1 - x0, foot - top + 11, (x, y) => {
+      const bend = Math.round(sway(y + x * 0.2, 15, seed + 9) * 3 - 1.5), q = posts[of[G.clamp(x + bend - x0 + 4, 0, of.length - 1)]], l = x + bend - q.x, r = q.w - 1 - l, e = Math.min(x - x0, x1 - 1 - x);
+      const t = q.t + (l < 2 || r < 2 ? 2 : l < 4 || r < 3 ? 1 : 0) + (e < 9 ? Math.round((9 - e) * (9 - e) * 0.16) : 0);
+      if (y < t) return null;
+      if (y >= q.f) return y < q.f + 6 ? [92, 54, 32, 120 - (y - q.f) * 19] : null;
+      if (y < t + 2) return ink[5];
+      if (l < 1) return ink[0];
+      const v = (y + q.off + sway(x, 80, seed + 4) * 14) / lay, i = Math.floor(v), k = (v - i) * lay, n = G.hash2(i * 3 + q.x, seed), band = (G.hash2(i, seed + 8) - 0.5) * 1.1 + sway(x, 64, seed + 6) * 1.2 - 0.6;
+      let c = y < t + 4 ? 1.3 : l < 3 ? 4 : l < q.w * 0.5 ? 3.1 : l < q.w * 0.74 ? 2.3 : 1.2;
+      if (n > 0.3 && l < q.w * (0.35 + n * 0.75)) c += k < 1 ? -1.3 : k < 2 ? 0.8 : 0;      // 岩层：一道暗、底下一道亮，断断续续
+      return ink[G.clamp(Math.floor(c + band - q.back * 0.8 - (y - t) / (q.f - t) * 0.5 + grain(x, y) * 0.8), 0, 4)];
     });
   };
 

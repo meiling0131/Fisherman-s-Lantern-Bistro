@@ -1,9 +1,11 @@
 // 外镇的地图：把登记里的字符画铺成一张地图，和村子的地图同一种结构，寻路、抓鱼、画面照用。不依赖 DOM。
 // 一个字一格，多大都行。最上面四行、最下面三行、左右两边留给远景，走不进去，顶栏和按钮挡住的也只是风景。
 // 登记里的 map 写在各镇自己的文件里（places/sand.js、places/snow.js），每一项是：
-//   rows 地形；tree 图上的 p 是哪种树；start 下车站的地方；things 房子、摊子、人（flat 的贴着地，不挡路）；visits 支线讲到了才在的人
+//   rows 地形；tree 图上的 p 是哪种树；start 下车站的地方；visits 支线讲到了才在的人
+//   things 房子、摊子、人：w、h 占几格（不写是 1），tall 比占的地高出多少像素；act 点了做什么，stands 站在哪几格够得着
+//     flat 走得上去：不写 tall 是铺在地上的（毯子、梯子），写了是搭在头顶上的（葡萄架），人走到底下会淡下去
+//     open、shut、when 看那一片开没开、故事到没到，见 places/outing.js；seen 是没开的时候也摆着，只是点不着
 //   posts 灯柱；lights 灯 [x, y, 多亮, 往上挪几个像素, 哪一片开了才点]；wander 过路人爱去的地方 [x, y, 哪一片开了才去]；fest 过节在哪块空地摆一件
-//   things 里写了 open、shut、when 的，看那一片开没开、故事到没到，见 places/outing.js
 //   strung 过节的彩串沿着房檐、棚檐拉过去：foot 是那排房子脚下那一行，at 是绳子拐弯的地方（像素）
 (function (G) {
   'use strict';
@@ -50,7 +52,10 @@
       else if (c === 'p') add({ kind: d.tree, x, y, tall: 26, v: Math.floor(G.hash2(x * 3, y * 5) * 3) });
       else if (c === 'r') add({ kind: 'boulder', x, y, tall: 2, v: Math.floor(G.hash2(x, y) * 3) });
     }));
-    for (const t of d.things.filter((q) => G.Outing.shown(state, id, q))) add(Object.assign({}, t, t.act === 'branch' ? { open: !!(state && state.branch[id]) } : {}));
+    for (const t of d.things) {
+      const on = G.Outing.shown(state, id, t);
+      if (on || t.seen) add(Object.assign({}, t, !on ? { act: '' } : t.act === 'branch' ? { open: !!(state && state.branch[id]) } : {}));
+    }
     for (const t of state ? d.visits.filter((q) => G.Side.sight(state)[q.id]) : []) add(Object.assign({ kind: 'folk', act: 'chat' }, t));
     for (const [x, y] of d.posts) add({ kind: 'post', x, y, tall: 18 });
     for (const [x, y, r, dy] of d.lights.filter((p) => G.Outing.shown(state, id, { open: p[4] }))) map.lights.push({ x: x * TILE + 8, y: y * TILE + 8 + dy, r, in: false });

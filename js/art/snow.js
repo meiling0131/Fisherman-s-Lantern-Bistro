@@ -222,6 +222,7 @@
   };
   /** 夜里一道极光。 */
   function aurora(wg, cam, time, k) {
+    if (cam.y > 60) return;
     const w = wg.canvas.width;
     wg.globalCompositeOperation = 'lighter';
     for (let x = 0; x < w; x += 2) {

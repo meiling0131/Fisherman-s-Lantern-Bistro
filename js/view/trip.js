@@ -57,9 +57,8 @@
   }
   /** 夜里的天：星星，还有各处自己的：月牙镇一弯月亮，云顶镇一道极光。 */
   function sky(wg, cam, time, k) {
-    const w = wg.canvas.width, W = G.map.w * TILE, me = A.of(G.Town.at);
-    if (cam.y > SKY) return;
-    for (let i = 0; i < W / 6.05; i++) {                         // 每 544 像素宽的天上撒九十颗
+    const w = wg.canvas.width, me = A.of(G.Town.at), n = cam.y > SKY ? 0 : G.map.w * TILE / 6.05;
+    for (let i = 0; i < n; i++) {                                // 每 544 像素宽的天上撒九十颗
       const x = Math.floor((G.hash2(i, 41) + Math.floor(i / 90)) * 544) - cam.x, y = Math.floor(Math.pow(G.hash2(i, 43), 1.5) * 34) - cam.y;
       if (x < 0 || x >= w || y < 0) continue;
       const a = k * (0.55 + 0.45 * Math.sin(time * (1 + G.hash2(i, 47) * 2) + i));

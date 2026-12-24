@@ -298,14 +298,17 @@
   }
   /** 夜里一弯月牙。 */
   function moon(wg, cam, time, k) {
-    const cx = SUN - cam.x, cy = 17 - cam.y;
-    for (let y = -12; y <= 12; y++) {
-      const o = Math.sqrt(Math.max(0, 144 - y * y)), q = Math.sqrt(Math.max(0, 121 - (y + 3) * (y + 3)));      // 外圈一个圆，里头挖掉一个偏右上的圆
-      const x0 = -o, x1 = Math.min(o, 5 - q);
-      if (o < 1 || x1 <= x0) continue;
-      wg.fillStyle = `rgba(255,240,176,${k.toFixed(3)})`;
-      wg.fillRect(Math.round(cx + x0), cy + y, Math.max(1, Math.round(x1 - x0)), 1);
-    }
+    const arc = (cx, cy, r, a, dip) => {                      // 一弯月牙；dip 是水里的倒影：上下颠倒，跟着水纹晃
+      wg.fillStyle = `rgba(255,240,176,${a.toFixed(3)})`;
+      for (let y = -r; y <= r; y++) {
+        const o = Math.sqrt(Math.max(0, r * r - y * y)), q = Math.sqrt(Math.max(0, (r - 1) * (r - 1) - (y + r / 4) * (y + r / 4)));      // 外圈一个圆，里头挖掉一个偏右上的圆
+        const x0 = -o, x1 = Math.min(o, r * 5 / 12 - q);
+        if (o < 1 || x1 <= x0 || (dip && (y & 3) === 1)) continue;
+        wg.fillRect(Math.round(cx + x0 + (dip ? Math.sin(time * 1.8 + y * 0.9) * 1.6 : 0)), cy + (dip ? -y : y), Math.max(1, Math.round(x1 - x0)), 1);
+      }
+    };
+    arc(SUN - cam.x, 17 - cam.y, 12, k);
+    arc(286 - cam.x, 256 - cam.y, 10, k * 0.8, true);
   }
 
   A.add('sand', {
@@ -340,5 +343,5 @@
       ...[0, 1].map((v) => ['帐篷', tent(v)]), ...[0, 1, 2].map((v) => [v === 2 ? '胡杨' : '棕榈', palm(v)]), ['坛子', jars()],
     ].map((q) => q.concat('sand')),
   });
-  Object.assign(K, { dune, adobe, pavilion, camel, palm, tent, oven });
+  Object.assign(K, { dune, crag, adobe, clay, arch, lattice, peppers, pavilion, camel, palm, tent, oven });
 })(globalThis.G = globalThis.G || {});

@@ -8,8 +8,8 @@
   const TILE = G.TILE;
 
   // 像素级地形分类
-  const GRASS = 0, DIRT = 1, SAND = 2, SHALLOW = 3, DEEP = 4, FLOOR = 5, MAT = 6, FAR = 7, ICE = 8, HOT = 9;      // 后两样在外镇：冻住的湖面、温泉
-  const WATER = (1 << SHALLOW) | (1 << DEEP) | (1 << FAR) | (1 << HOT), LAND = ~WATER;      // 一种地形占一位，好一次问清四邻有哪些
+  const GRASS = 0, DIRT = 1, SAND = 2, SHALLOW = 3, DEEP = 4, FLOOR = 5, MAT = 6, FAR = 7, ICE = 8, HOT = 9, NONE = 15;      // 冻住的湖面、温泉在外镇；NONE 是地图外头
+  const WATER = (1 << SHALLOW) | (1 << DEEP) | (1 << FAR) | (1 << HOT), LAND = 1023 & ~WATER;      // 一种地形占一位，好一次问清四邻有哪些
 
   // 平常的颜色
   const BASE = {
@@ -19,7 +19,8 @@
     more: 0.9, wave: null, bank: null,
   };
   // 四季的地面：没写的颜色照旧。speck 是散在草上的小点（花、落叶）；more 是草上点得多密。
-  // 外镇的写在各镇自己的美术文件里，还有两样：wave 是风吹出来的波纹，bank 是水边的一圈青草。
+  // 外镇的写在各镇自己的美术文件里，还有几样：wave 是风吹出来的波纹，bank 是水边的一圈青草；
+  // parts 是哪几片地换一套颜色：[{ at: [从哪格起 x, y, 几格宽, 几格高], 要换的几样颜色 }]，没写的跟外头一样。
   const LOOKS = {
     spring: { flowers: ['#ffc4d4', '#fff8e8', '#ffd65a', '#f7a2bc'], more: 0.8 },
     summer: { grass: ['#84c653', '#68b045', '#52983e', '#3f7d38'], tuft: '#33702f' },
@@ -59,7 +60,10 @@
    * 返回 (tx, ty, tw, th) => 从那一格起那么多格的地面 { frames: [4 张画布], deck: 画布 }。一块一块铺的，跟一整张铺的一个点都不差。
    */
   Tl.plan = (map, look) => {
-    const P = palette(look), W = map.w * TILE, H = map.h * TILE, rest = map.restaurant, stage = rest.stage, SEA = map.town ? Infinity : COAST;
+    const { parts: some = [], ...base } = typeof look === 'string' ? {} : look, all = palette(typeof look === 'string' ? look : base);
+    const parts = some.map(({ at, ...own }) => ({ at: at.map((v) => v * TILE), P: palette(Object.assign({}, base, own)) }));
+    const paint = (x, y) => { for (const { at: [l, t, w, h], P } of parts) if (x >= l && y >= t && x < l + w && y < t + h) return P; return all; };
+    const rest = map.restaurant, stage = rest.stage, SEA = map.town ? Infinity : COAST;
     const inRest = (tx, ty) => tx >= rest.ox && tx < rest.ox + rest.w && ty >= rest.oy && ty < rest.oy + rest.h;
     // 每一格是哪种地形。四周都一样的整格就是它（even）；离哪条边都远的不用看四邻（calm）
     const kind = map.terrain.map((t, i) => (stage === 'A' && inRest(i % map.w, (i / map.w) | 0) ? MAT : map.town && map.slick[i] ? ICE : map.town && map.hot[i] ? HOT : t));
@@ -73,30 +77,31 @@
       const X0 = tx0 * TILE, Y0 = ty0 * TILE, w = tw * TILE, tall = th * TILE;
 
       // ---- 1. 每个像素属于哪种地形，四边多认一格（岸边要看出去十来个像素）。挨着别样的才拿噪声把边界揉歪 ----
-      const l = Math.max(0, tx0 - 1), t = Math.max(0, ty0 - 1), r = Math.min(map.w, tx0 + tw + 1), d = Math.min(map.h, ty0 + th + 1), cx = l * TILE, cy = t * TILE, cw = (r - l) * TILE, cls = new Uint8Array(cw * (d - t) * TILE);
-      for (let ty = t; ty < d; ty++) for (let tx = l; tx < r; tx++) {
+      const cw = (tw + 2) * TILE, zero = (Y0 - TILE) * cw + X0 - TILE, cls = new Uint8Array(cw * (th + 2) * TILE).fill(NONE);      // (x, y) 是第 y * cw + x - zero 个
+      for (let ty = Math.max(0, ty0 - 1); ty < Math.min(map.h, ty0 + th + 1); ty++) for (let tx = Math.max(0, tx0 - 1); tx < Math.min(map.w, tx0 + tw + 1); tx++) {
         const k = ty * map.w + tx, own = kind[k], x0 = tx * TILE, y0 = ty * TILE, flat = own === DEEP && ty >= SEA ? FAR : own;
         for (let y = y0; y < y0 + TILE; y++) {
-          const i = (y - cy) * cw + x0 - cx;
-          if (even[k]) { cls.fill(flat, i, i + TILE); continue; }
+          const i = y * cw - zero;
+          if (even[k]) { cls.fill(flat, i + x0, i + x0 + TILE); continue; }
           for (let x = x0; x < x0 + TILE; x++) {
             const dy = (dy7(x, y) - 0.5) * 6, wx = G.clamp(Math.floor((x + (dx7(x, y) - 0.5) * 6) / TILE), 0, map.w - 1), wy = G.clamp(Math.floor((y + dy) / TILE), 0, map.h - 1);
             let c = kind[wy * map.w + wx];
             if (c === FLOOR || c === MAT) c = own;
-            cls[i + x - x0] = c === DEEP && y + dy >= SEA * TILE - 3 ? FAR : c;
+            cls[i + x] = c === DEEP && y + dy >= SEA * TILE - 3 ? FAR : c;
           }
         }
       }
-      const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : cls[(y - cy) * cw + x - cx]), bit = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : 1 << cls[(y - cy) * cw + x - cx]);
+      const at = (x, y) => cls[y * cw + x - zero], bit = (x, y) => 1 << cls[y * cw + x - zero];
       /** 上下左右各隔 r 个像素，有哪几种地形。 */
       const near = (x, y, r) => bit(x - r, y) | bit(x + r, y) | bit(x, y - r) | bit(x, y + r);
       /** 泉水边上长草的那一圈，宽宽窄窄。 */
       const green = (x, y) => { const r = 3 + Math.floor(shag(x, y) * 11); for (let q = 2; q <= r; q += 2) if (near(x, y, q) & WATER) return true; return false; };
 
       // ---- 2. 底色（四帧共用）。水里顺手记下哪些点挨着岸 ----
-      const base = new Uint32Array(w * tall), foam = [], shoal = [], tint = { [SHALLOW]: P.shallow, [DEEP]: P.deep, [FAR]: P.far, [HOT]: P.hot };
-      let wet = false;
-      for (let y = Y0, i = 0; y < Y0 + tall; y++) for (let x = X0, j = (y - cy) * cw + X0 - cx; x < X0 + w; x++, i++, j++) {
+      const base = new Uint32Array(w * tall), foam = [], shoal = [], tint = { [SHALLOW]: all.shallow, [DEEP]: all.deep, [FAR]: all.far, [HOT]: all.hot };
+      let wet = false, P = all;
+      for (let y = Y0, i = 0; y < Y0 + tall; y++) for (let x = X0, j = y * cw + X0 - zero; x < X0 + w; x++, i++, j++) {
+        if (parts.length) P = paint(x, y);
         const c = cls[j], h = G.hash2(x, y), one = calm[(y >> 4) * map.w + (x >> 4)] ? 0 : near(x, y, 1), two = one && near(x, y, 2);
         let col;
         if ((1 << c) & WATER) {
@@ -140,6 +145,7 @@
       // ---- 3. 点缀：草丛、小花、石子、贝壳 ----
       const only = (x, y, c, col) => { if (at(x, y) === c && !(near(x, y, 2) & WATER)) base[(y - Y0) * w + x - X0] = col; };      // 一样都不出自己那一格
       for (let ty = ty0; ty < ty0 + th; ty++) for (let tx = tx0; tx < tx0 + tw; tx++) {
+        P = paint(tx * TILE, ty * TILE);
         const h1 = G.hash2(tx * 3 + 1, ty * 5 + 2), h2 = G.hash2(tx * 7 + 3, ty * 11 + 5), h3 = G.hash2(tx * 13 + 7, ty * 17 + 9);
         const x = tx * TILE + 2 + Math.floor(h2 * 12), y = ty * TILE + 3 + Math.floor(h3 * 11), c = at(x, y), dots = (col, ...list) => { for (const [dx, dy] of list) only(x + dx, y + dy, c, col); };
         if (c === GRASS && h1 < 0.55) dots(P.tuft, [0, 0], [-1, -1], [1, -1]);
@@ -155,13 +161,13 @@
         const buf = base.slice();
         for (let y = Y0 + G.wrap(2 - Y0, 3); y < Y0 + tall; y += 3) {      // 每六行两道波纹：上面一道亮，下面一道暗
           const row = (y / 6) | 0, high = y % 6 === 2, step = ((G.hash2(row, 7) * 64) | 0) + f * 3, off = high ? step : step * 2 + 13, gap = high ? 26 : 34;
-          for (let x = X0, i = (y - Y0) * w, j = (y - cy) * cw + X0 - cx; x < X0 + w; x++, i++, j++) {
+          for (let x = X0, i = (y - Y0) * w, j = y * cw + X0 - zero; x < X0 + w; x++, i++, j++) {
             const u = x + off;
             if ((1 << cls[j]) & WATER && u % gap < (high ? 6 : 5) && G.hash2((u / gap) | 0, high ? row : row + 99) < (high ? 0.55 : 0.4)) buf[i] = tint[cls[j]][high ? 0 : 2];
           }
         }
         const own = (i) => tint[at(hx(i), hy(i))][0];
-        for (const i of foam) buf[i] = (G.hash2(hx(i) >> 1, hy(i) >> 1) + f * 0.25) % 1 < 0.6 ? P.foam : own(i);
+        for (const i of foam) buf[i] = (G.hash2(hx(i) >> 1, hy(i) >> 1) + f * 0.25) % 1 < 0.6 ? all.foam : own(i);
         for (const i of shoal) if (((hx(i) >> 2) + (hy(i) >> 2) + f) % 4) buf[i] = own(i);
         const cv = Px.make(w, tall, true), g = cv.getContext('2d');
         g.putImageData(new ImageData(new Uint8ClampedArray(buf.buffer), w, tall), 0, 0);

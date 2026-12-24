@@ -8,7 +8,7 @@
 //   wild    [{ item, each 一处几份, n 一天几处, at { 片: [[x, y], …] } }]
 //   swap    { name 摊子叫什么, area 在哪一片（开的那天就来头一回）, every 隔几天来一回, say 摆摊时的一句话, away 没来时的一句话, offers [{ want { 东西: 几件 }, give { 东西: 几件 } }] }。地图上要有一样 act: 'swap' 的东西
 //   mount   { kind 画成什么, icon 动作键上的图标, name, at [x, y] 早上在哪儿, area, speed 快几成, boat 是船：只在水上走 }
-//   sights  [{ id, name, at [x, y], area, r 离多近算看见（像素）, night 夜里才有, when(s, me), say }]；gift 看全了送哪件家具
+//   sights  [{ id, name, at [x, y], area, r 离多近算看见（像素）, night 夜里才有, when(s, me), say, high 明信片上人站在多高的地方：0 顶上、1 底下，不写是 0.62 }]；gift 看全了送哪件家具
 //   acts    { 名字: { handy(s, o) -> { label, late }, use(s, o), call(s, o) 有事要做时大按钮上写什么，没有是空串 } }。镇上自己的：地图上 act 写这个名字的东西怎么说、怎么用
 // 「东西」可以是料、鱼、菜、小玩意、家具，也可以是 wood、stone、coins；给的里头写菜谱的代号，就是教会她做那道菜。
 // 存档：towns[镇] 里 open { 片: 哪天开的 } said { 话: 哪天说的 } seen { 景: 哪天看的 } bag { 小玩意: 几件 } miss { 稀罕的: 连着几回没挖到 } best { 坡: { n, t } }

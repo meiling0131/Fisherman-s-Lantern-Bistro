@@ -260,7 +260,8 @@
   /** 地图上摆着的：房子、树、摊子……skip 是这会儿不在原处的那一种。 */
   R.objects = (map, env, dt, skip) => {
     for (const o of map.objects) {
-      if (o.kind === skip || G.Lodge.hides(o) || !onScreen(o.x * TILE - 44, o.y * TILE - 64, o.w * TILE + 88, o.h * TILE + 104)) continue;      // 水车、罾网比自己那块地大一圈
+      const up = Math.max(64, (o.tall || 0) + 24);           // 水车、罾网比自己那块地大一圈，塔和杨树高出一大截
+      if (o.kind === skip || G.Lodge.hides(o) || !onScreen(o.x * TILE - 44, o.y * TILE - up, o.w * TILE + 88, o.h * TILE + up + 40)) continue;
       if (o.shake > 0) o.shake = Math.max(0, o.shake - dt);
       const q = G.Objects.sprite(o, env);
       if (!q) continue;

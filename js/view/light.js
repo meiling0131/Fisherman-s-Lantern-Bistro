@@ -21,18 +21,21 @@
 
   const even = (rgb) => Px.halo([[0, rgb, 1], [1, rgb, 0]]);
   const HOLE = Px.halo([[0, '0,0,0', 0.95], [0.55, '0,0,0', 0.5], [1, '0,0,0', 0]], 2), LAMP = even('255,190,90'), AMBER = even('255,196,112'), EMBER = even('255,170,70');
+  /** 往 w × h 的一张上铺一层夜色，灯照到的地方是空的。cam 是左上角在世界里的哪儿。 */
+  L.veil = (g, w, h, cam, alpha, lit) => {
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = `rgba(22,24,66,${alpha})`;
+    g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-out';
+    for (const l of lit) L.shine(g, HOLE(l.r), l.x - cam.x, l.y - cam.y);
+  };
   /** 夜色压下来，灯照到的地方亮着。lit：亮着的灯 [{ x, y, r }]；own：主角身边那一小圈，躺在床上时没有；soft：灯影有多浓。 */
   L.night = (alpha, lit, own = true, soft = 0.32) => {
     lit = lit.filter((l) => onScreen(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2));
     shade = R.sheet(shade);
-    const g = shade.getContext('2d'), p = G.player;
-    g.globalCompositeOperation = 'source-over';
-    g.clearRect(0, 0, R.w, R.h);
-    g.fillStyle = `rgba(22,24,66,${alpha})`;
-    g.fillRect(0, 0, R.w, R.h);
-    g.globalCompositeOperation = 'destination-out';
-    for (const l of lit) L.shine(g, HOLE(l.r), l.x - cam.x, l.y - cam.y);
-    if (own) L.shine(g, HOLE(30), p.x - cam.x, p.y - R.lift(p) - 10 - cam.y);
+    const p = G.player;
+    L.veil(shade.getContext('2d'), R.w, R.h, cam, alpha, own ? lit.concat({ x: p.x, y: p.y - R.lift(p) - 10, r: 30 }) : lit);
     wg.drawImage(shade, 0, 0);
     const glow = (op, reach, art, a) => {
       wg.globalCompositeOperation = op; wg.globalAlpha = Math.min(1, a * alpha / 0.56);

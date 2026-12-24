@@ -169,13 +169,19 @@
     const t = env.time, me = ARTS[G.map.town];
     if (o.kind === 'folk') {
       const px = o.x * TILE + 8, py = o.y * TILE + 8, bob = o.dir && o.dir !== 'down' ? 0 : slow(t * 1.6, o.x);
-      return { c: A.folk(o.id, o.dir || 'down', 0), x: px - S.CHAR_AX, y: py - S.CHAR_AY + bob, sort: py, flat: false, foot: 5 };
+      return { c: A.folk(o.id, o.dir || 'down', 0), x: px - S.CHAR_AX, y: py - S.CHAR_AY + bob, sort: py, foot: 5 };
     }
     const draw = (me && me.sprites[o.kind]) || COMMON[o.kind];
     if (!draw) return null;
     const c = draw(o, t, env), bottom = (o.y + o.h) * TILE;
-    return { c, x: o.x * TILE + Math.round((o.w * TILE - c.width) / 2), y: bottom - c.height + 1, sort: bottom - 1, flat: false, foot: (me && me.foot[o.kind]) || FOOT[o.kind] || 0 };
+    return {
+      c, x: o.x * TILE + Math.round((o.w * TILE - c.width) / 2), y: bottom - c.height + 1, foot: (me && me.foot[o.kind]) || FOOT[o.kind] || 0,
+      sort: o.flat && !o.tall ? 0 : bottom - 1,                                    // 走得上去、又没有高度的，是铺在地上的
+      alpha: o.flat && o.tall > 16 ? roof(o, env.who || G.player) : undefined,        // 走得进去、又高过人的，是搭在头顶上的
+    };
   };
+  /** 搭在头顶上的（葡萄架），人走到底下就淡下去，看得见人。 */
+  const roof = (o, a) => G.clamp(0.4 + Math.hypot(Math.max(o.x * TILE - a.x, 0, a.x - (o.x + o.w) * TILE), Math.max(o.y * TILE - o.tall - a.y, 0, a.y - (o.y + o.h) * TILE)) / 30, 0, 1);
 
   /** 各镇的文件、路上那几秒（ride.js）、大集、游艺、支线的画（story/lore.js）都接着用。各镇把别处也用得上的添进来。 */
   A.kit = { sky, puff, again, wagon, awning, jar, glassLamp, fire, slow };
