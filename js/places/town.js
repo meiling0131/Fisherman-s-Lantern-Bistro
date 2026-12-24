@@ -330,7 +330,7 @@
     return null;
   };
 
-  /** 支线里带给掌勺的那只食盒，是不是该递上去了。 */
+  /** 支线这一步是不是等在掌勺的跟前（比如带给他的那只食盒，该递上去了）。 */
   const gift = () => G.Side.due(G.state, G.TOWNS[T.at].master.id);
   /** 走到跟前的这个人有要紧话说。 */
   const word = (o) => (o.act === 'folk' ? G.Outing.wants(G.state, o.id) : o.act === 'master' ? G.Outing.wants(G.state, G.TOWNS[T.at].master.id) : null);
@@ -343,7 +343,7 @@
       case 'cart': return { label: '回村', late: 2 };
       case 'market': return { label: '市集' };
       case 'chat': return G.Side.handy(o);
-      case 'master': { if (gift()) return { label: '递上食盒' }; const q = T.lesson(s); return q && G.Flavor.total(s, T.at) >= q.star ? { label: '学菜' } : { label: '聊聊', late: 4 }; }
+      case 'master': { if (gift()) return { label: G.Side.verb(gift()) }; const q = T.lesson(s); return q && G.Flavor.total(s, T.at) >= q.star ? { label: '学菜' } : { label: '聊聊', late: 4 }; }
       case 'branch': return s.branch[T.at] ? { label: '分店', late: 3 } : { label: '看铺子', late: 3 };
       case 'folk': { const f = t.folk.find((q) => q.id === o.id); return !f.axis || s.towns[T.at].heard[f.axis] ? { label: '聊聊', late: 4 } : { label: '搭话' }; }
       case 'camel': return { label: '摸摸', late: s.daily.pet ? 5 : 1 };
@@ -357,7 +357,7 @@
     if (o.act === 'camel') return T.pet(G.state, o);
     if (o.act === 'race') return G.bus.emit('ui:open', { panel: 'play', id: o.id });
     if (o.act === 'chat') return G.Side.talk(o);
-    if (o.act === 'master' && gift()) return G.Side.play(gift());      // 食盒先递上去，别的回头再说
+    if (o.act === 'master' && gift()) return G.Side.play(gift());      // 先把这一段讲了，别的回头再说
     if (o.act === 'market') T.trip.browsed = true;
     if (o.act === 'folk') { const dx = p.x - (o.x + 0.5) * TILE, dy = p.y - (o.y + 0.5) * TILE; o.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down'; }
     const say = word(o);

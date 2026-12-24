@@ -1572,7 +1572,7 @@ tale.opening = true;
 const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '换版那一刻': swap, '外镇的画晚到': later, '标题页不存档': peek, '老存档换新版': whatsNew, '支线故事': side, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '收了市去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '灶台只看一类': sieve, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
 
 // 别的段落各自放一个文件：tests/touch-名字.cjs 导出 (kit) => ({ '段名': async ({ p, touch, fingers }) => { … } })，函数上可以挂 indoors、opening
-const KIT = { assert, WIDE, TALL, skip, open, forward, settle, onScreen, says, layout };
+const KIT = { assert, WIDE, TALL, skip, open, forward, settle, onScreen, says, layout, wok };
 for (const f of require('node:fs').readdirSync(__dirname).filter((n) => /^touch-.+\.cjs$/.test(n))) Object.assign(PARTS, require('./' + f)(KIT));
 
 (async () => {

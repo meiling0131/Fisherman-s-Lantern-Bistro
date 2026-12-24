@@ -26,7 +26,7 @@
   // apart：带来新地方的线，离上一处开张隔这么多天才开口，见 room。
   // 一步是这几种之一：
   //   guest 有位客人来吃饭，走了以后说这一段（tell：等到几点再说）| site 等哪座楼盖到 lv 级 | box 等食盒装好 | 其余是一段画面
-  // 画面在哪讲：place 不写是小馆附近，bay 海湾，sea 海上，外镇写它的代号；who 要走到这个人跟前。dock：在船坞边上也讲得了。什么时候：
+  // 画面在哪讲：place 不写是小馆附近，bay 海湾，sea 海上，外镇写它的代号；who 要走到这个人跟前，verb 是掌勺的时候动作键上怎么说（不写是「搭话」）。dock：在船坞边上也讲得了。什么时候：
   //   morning 早上出门时 | dark 天黑以后，一晚最多一段 | market 赶集日 | gap 离上一步几小时 | days 隔几天 | rest 小馆几级 | quick 不用歇 | when 别的
   // home：在外镇的一步，家里还有东西没备齐，先别催她去，见 D.abroad。
   D.ARCS = [
@@ -37,7 +37,7 @@
     {
       id: 'camel', rest: 3,
       steps: [{ id: 'camel1', morning: true }, { id: 'camel2', guest: 'man', gap: 3 }, { id: 'path', site: 'road', lv: 1 }, { id: 'camel3', dark: true, rest: 4 }, { id: 'desert', site: 'road', lv: 2 },
-        { id: 'camel4' }, { id: 'box', box: true }, { id: 'camel5', place: 'sand', who: 'ma' }, { id: 'camel6', quick: true }, { id: 'camel7', place: 'sand', days: 1 }],
+        { id: 'camel4' }, { id: 'box', box: true }, { id: 'camel5', place: 'sand', who: 'ma', verb: '递上食盒' }, { id: 'camel6', quick: true }, { id: 'camel7', place: 'sand', days: 1 }],
     },
     {
       id: 'bench', rest: 3, when: (s) => past(s, 'camel1'),
@@ -143,6 +143,9 @@
   };
   /** 哪几条线的下一段要人到外镇去：[{ place, arc }]。日子、时辰都合适了才算；家里还有东西没备齐的（步子里的 home）不算。 */
   D.abroad = (s) => (off(s) ? [] : D.ARCS.filter((a) => begun(s, a)).map((a) => D.step(s, a.id)).filter((q) => q && G.TOWNS[q.place] && !(q.home && q.home(s)) && can(s, AT[q.id], true)).map((q) => ({ place: q.place, arc: AT[q.id].arc.id })));
+
+  /** 走到掌勺的跟前，这一步动作键上怎么说。 */
+  D.verb = (id) => AT[id].q.verb || '搭话';
   /** 睡前补一段：手上一直有事，没轮上的。返回 true 表示先别睡，放完自己会接着睡。 */
   D.hold = (s, then) => {
     if (D.playing) return true;
