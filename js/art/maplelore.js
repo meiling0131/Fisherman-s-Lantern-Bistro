@@ -3,7 +3,7 @@
 (function (G) {
   'use strict';
 
-  const ID = 'maple', { Px, Sprites: S, TownArt: A, MapleArt: M, hash2, clamp, lerp } = G, { lit, mix } = G.Color;
+  const ID = 'maple', { Px, Sprites: S, TownArt: A, hash2, clamp, lerp } = G, M = G.MapleArt, { lit, mix } = G.Color;
   const { NIGHT, still, part, fade, ridge, stars, moon, glints, night, treeAt, lay, ease, out, cast, since, indoors } = G.Scenery.kit;
   const { WOOD, WOODD, WOODL, PALE, STONE, RED, GOLD, INK, tint } = M.kit, { parasol, streak, shade, LOW, HOT, RIPE } = M, each = (list, fn) => list.forEach((q) => fn(...q));
   const HER = '阿渔', HIM = '阿舟', SAO = '摇船的大嫂', LU = '小橹', SAN = '卖伞的老伯', SHU = '小沙弥无数', SENG = '耳背的老和尚', MAN = '赶路的书生';
@@ -14,6 +14,7 @@
   // 站在桥心往下游看：两岸人家挨着往远处去，河上泊着七条渔船。面板、插图、明信片换个尺寸都用它。
   // q 是怎么摆：{ hz 天边, foot 跟前, x 河心, half 跟前半条河多宽 }
   const FIRES = [[-0.95, 0.95], [0.92, 0.78], [-0.7, 0.55], [0.34, 0.5], [-0.22, 0.34], [0.98, 0.32], [0.3, 0.14]];      // 每盏渔火 [偏左偏右, 有多近]
+  M.VIEW = { w: 208, h: 130, hz: 34, foot: 104, x: 104, half: 104 };                                  // 面板上怎么摆
   const far = (q, s) => q.half * (0.2 + 0.8 * s);
   /** 第 i 盏在画上哪儿，s 是有多近（0 天边，1 跟前）。 */
   M.fire = (q, i) => { const [u, s] = FIRES[i]; return { x: Math.round(q.x + u * far(q, s) * 0.8), y: Math.round(q.hz + 5 + (q.foot - q.hz - 5) * s), s }; };

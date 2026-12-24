@@ -1157,7 +1157,14 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
   .snow-sheet .body { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 8px 14px; }
   .snow-sheet .mural { width: min(56vw, calc((94dvh - 90px) * 1.5)); } .snow-sheet .note { align-self: center; }
 }
-/* 枫桥 */
+/* 枫桥：桥心数渔火 */
+.maple-sheet .mural { width: min(100%, calc((84dvh - 210px) * 1.6)); border-radius: 6px; cursor: pointer; }
+.maple-sheet .note { text-align: center; font-size: 16px; min-height: 3em; }
+.maple-sheet .btns { justify-content: center; min-height: 48px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .maple-sheet .body { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 8px 14px; }
+  .maple-sheet .mural { width: min(56vw, calc((94dvh - 90px) * 1.5)); } .maple-sheet .note { align-self: center; }
+}
 /* 竹溪 */
 /* 京城 */
 
