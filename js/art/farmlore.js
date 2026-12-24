@@ -241,5 +241,5 @@
     }
     return list;
   };
-  G.FarmLoreArt = { PICS, gallery };
+  G.FarmLoreArt = { PICS, gallery, MOMENTS, kit: { season, GRASS, GROWN, land, beds, crops, blades, cane, sit, look, put, grow } };      // kit 是给 art/farmknots.js 用的零件
 })(globalThis.G = globalThis.G || {});

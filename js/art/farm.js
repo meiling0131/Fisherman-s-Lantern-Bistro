@@ -651,7 +651,7 @@
   /** 她那张「柒」字红纸，沾了泥。 */
   const seven = (b, x, y, c) => QI.forEach((row, j) => [...row].forEach((q, i) => { if (q === '#') b.p(x + i, y + j, c); }));
   const MUD = '#8a6040';
-  const RELIC = {
+  const RELIC = F.RELIC = {
     /** 木牌：别踩，有菜。 */
     plaque: [(b) => {
       b.r(6, 9, 2, 5, WOODD).r(6, 9, 1, 5, WOOD).r(0, 1, 14, 9, WOODL).r(0, 1, 14, 1, PALE).r(0, 9, 14, 1, WOODD).clear(0, 1, 1, 1).clear(13, 9, 1, 1).r(9, 1, 1, 3, WOODD).p(8, 3, WOODD);
@@ -713,8 +713,8 @@
     b.r(x + 13, y + 20, 3, 3, WOODD).r(x + 13, y + 22, 3, 1, PALE).r(x + 11, y + 23, 7, 3, PALE).r(x + 11, y + 23, 7, 1, '#fff0d0').r(x + 11, y + 25, 7, 1, '#c99a5c');                        // 断了的那条腿，垫着块新木片
     b.r(x + 1, y + 26, 26, 2, WOODD).r(x + 1, y + 26, 26, 1, WOODL);
   }
-  /** 旧东西：plaque 木牌 spool 线轴 horse 木马 hoe 锄头 wine 那坛酒。小的 16 见方，big 是放大看的 32 见方。 */
-  F.relic = (id, big) => memo(`relic:${id}:${big ? 1 : 0}`, () => { const n = big ? 30 : 14, b = Px.brush(n, n); RELIC[id][big ? 1 : 0](b); return out(b); });
+  /** 旧东西：plaque 木牌 spool 线轴 horse 木马 hoe 锄头 wine 那坛酒，后三垄的画在 art/farmknots.js（晚到，没到先空着）。小的 16 见方，big 是放大看的 32 见方。 */
+  F.relic = (id, big) => !RELIC[id] ? Px.make(16, 16) : memo(`relic:${id}:${big ? 1 : 0}`, () => { const n = big ? 30 : 14, b = Px.brush(n, n); RELIC[id][big ? 1 : 0](b); return out(b); });
 
   // ---------- 图标 ----------
   const I = G.Icons, { plate, bowl, steam } = I.kit;
@@ -758,6 +758,7 @@
     pumpkin_cup: (b) => { b.ell(7, 9.4, 6.8, 4.6, '#c85c1e').ell(6.6, 9.2, 6, 4.2, '#f0862a').r(4, 8, 1, 5, '#c85c1e').r(9, 8, 1, 5, '#c85c1e').ell(3, 9, 1, 1.8, '#ffc878').ell(7, 6.4, 5.6, 2, '#ffd89a').ell(7, 6.4, 4.6, 1.5, '#fff0c8'); b.r(3, 3, 3, 3, '#e2382a').r(3, 3, 1, 3, '#ff8a6a').p(2, 2, '#e2382a').p(5, 2, '#e2382a').r(7, 4, 3, 2, '#fff8ee').r(7, 5, 3, 1, '#d8c4b0').p(8, 4, '#d8c4b0').p(6, 5, SCAL).p(10, 6, SCAL).ell(11.4, 2, 2.4, 1.6, '#f0862a').p(11, 0, '#6f8a3a').p(10, 1, '#ffc878'); },
     // 界面上的
     farm: (b) => { for (let y = 7; y < 14; y++) { const w = 4 + (y - 7) * 0.5; b.r(Math.round(7 - w), y, Math.round(w * 2), 1, y === 7 ? '#a06a48' : '#7a4f38'); } for (const [x0, x1] of [[5, 3], [7, 7], [9, 11]]) b.line(x0, 8, x1, 13, '#4a2d24').line(x0 - 1, 8, x1 - 1, 13, '#a06a48'); b.r(6, 3, 2, 6, '#4c8a3c').r(6, 3, 1, 6, '#8ed05a').ell(3.6, 2.8, 3.4, 2.3, '#4c9a3c').ell(3.2, 2.4, 2.6, 1.5, '#8ed05a').ell(10.4, 2.6, 3.4, 2.4, '#3f8a36').ell(10, 2.2, 2.6, 1.5, '#6cb24a'); },
+    lack: (b) => { b.r(0, 9, 14, 5, '#7a4f38').r(0, 9, 14, 1, '#a87a5a').r(0, 13, 14, 1, '#4a2d24'); [['#e23f2e', '#ff9a7a'], ['#ff8a2e', '#ffd08a'], ['#8a4fc0', '#c89af0']].forEach(([c, l], i) => b.r(1 + i * 5, 2, 3, 3, '#5fae4a').p(2 + i * 5, 1, '#8fd46a').ell(2 + i * 5, 7, 2, 2.4, c).p(1 + i * 5, 6, l)); },
     nosow: (b) => { b.r(0, 5, 14, 9, '#7a4f38'); for (const y of [5, 10]) b.r(0, y, 14, 1, '#a87a5a').r(0, y + 3, 14, 1, '#4a2d24'); b.r(2, 7, 2, 1, '#96664a').r(10, 11, 2, 1, '#96664a'); for (let i = 0; i < 9; i++) b.r(3 + i, 1 + i, 2, 2, '#c22f24').r(11 - i, 1 + i, 2, 2, '#c22f24'); for (let i = 0; i < 8; i++) b.p(3 + i, 1 + i, '#ff8a6a').p(12 - i, 1 + i, '#f0553a'); },
     eggs: (b) => { b.ell(7, 10.4, 7, 3.4, '#8a6430').ell(7, 9.8, 6.4, 2.8, '#c89c44'); for (const [x, y, c] of [[3.8, 6.4, '#e8b484'], [10.2, 6.4, '#f0c494'], [7, 6, '#fff6ea']]) b.ell(x, y, 2.9, 3.7, '#6a4a34').ell(x, y, 2.4, 3.2, dim(c, 0.2)).ell(x - 0.4, y - 0.4, 1.9, 2.6, c).p(x - 1, y - 2, '#ffffff'); b.r(1, 9, 12, 3, '#d8b050').r(2, 12, 10, 1, '#a87c34'); for (let i = 0; i < 12; i++) { const x = 1 + Math.floor(G.hash2(i, 95) * 10), y = 9 + Math.floor(G.hash2(i, 97) * 3); b.line(x, y, x + 2, y + (i % 2 ? 1 : -1), i % 3 ? '#f4dc8a' : '#a87c34'); } },
   };

@@ -859,7 +859,7 @@ test('收过头一茬，天黑了他来尝一口；五样旧东西都挖出来�
   Side().play('field3');
   assert.equal(F.lit(s), true, '竹竿上的灯亮了');
   later(s, 8, 20);
-  assert.equal(Side().due(s), '', '阿舟还没回来');
+  assert.equal(Side().due(s), 'field5', '阿舟还没回来，那坛酒先不开；老周倒翻出了量地的绳子');
   later(s, 25, 20);
   s.tale.home = 24;
   assert.equal(Side().due(s), 'field4');
@@ -956,7 +956,7 @@ test('指名要收一样：箭头指着熟了的那样；大个头在地里，�
 test('旧东西埋在哪儿，话要说对：有压在草底下的，就得提一句草', () => {
   const s = fresh(1);
   F.start(s);
-  const under = new Set(s.farm.land.map((n, i) => (F.RELICS[F.under(i)] ? F.wild(i) : '')).filter(Boolean));
+  const under = new Set(s.farm.land.map((n, i) => (F.HERS.includes(F.under(i)) ? F.wild(i) : '')).filter(Boolean));
   assert.ok(under.has('grass'));
   const hint = G.ERRANDS.find((e) => e.id === 'dig').hint;
   for (const [kind, word] of [['grass', /草/], ['rock', /石头/], ['stump', /树桩/]]) if (under.has(kind)) assert.match(hint, word);

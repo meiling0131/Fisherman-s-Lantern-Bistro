@@ -145,8 +145,8 @@
       ['老周', '……有虫眼了。你放心。']),
   };
 
-  /** 旧东西还差几样。 */
-  const lack = (s) => Object.keys(W.FOUND).length - Object.keys(s.farm.found).length;
+  /** 她的旧东西还差几样。 */
+  const lack = (s) => G.Farm.HERS.filter((k) => !s.farm.found[k]).length;
   L.add({
     scenes: SCENES,
     hints: {

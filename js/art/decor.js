@@ -640,8 +640,10 @@
   // ---------- 摆到屋里 ----------
   // 样子还跟着别的东西变的：鱼缸里养着哪几种金鱼，瓷瓶里插什么花
   const MORE = { tank: (s) => { const k = s ? Object.keys(G.GOLDFISH).filter((q) => s.bazaar.fish[q]) : []; return k.length ? k : ['wild', 'wild']; }, vase: (s) => (s ? G.Decor.flower(s) : '桃花') };
-  /** 这一件的画布。f 是第几帧，r 朝左，s 是这一局（图鉴里没有）。 */
+  const NONE = Px.make(1, 1), frame = (o, t) => (ART[o.id] && ART[o.id][3] ? ART[o.id][3](o, t) : 0);
+  /** 这一件的画布。f 是第几帧，r 朝左，s 是这一局（图鉴里没有）；画在晚到的那份里、还没到的，先空着。 */
   A.draw = (id, f, r, s) => {
+    if (!ART[id]) return NONE;
     const more = MORE[id] ? MORE[id](s) : '';
     return memo(`${id}:${f || 0}:${r ? 1 : 0}:${more}`, () => {
       if (r) return Px.flipX(A.draw(id, f, 0, s));
@@ -658,7 +660,7 @@
   const HANG = A.HANG = -3;                                                    // 墙上的，正中在哪一行
   /** 返回 { c, x, y, sort }，和 Room.sprite 一样。 */
   A.sprite = (o, env) => {
-    const a = ART[o.id], c = A.draw(o.id, a[3] ? a[3](o, env.time) : 0, o.put && o.put.r, env.state);
+    const c = A.draw(o.id, frame(o, env.time), o.put && o.put.r, env.state);
     const x = o.x * TILE + Math.round((o.w * TILE - c.width) / 2), bottom = (o.y + o.h) * TILE;
     if (o.on === 'wall') return { c, x, y: HANG - (o.y ? 0 : G.Home.ROW) - (c.height >> 1), sort: -49 };
     if (o.on === 'rug') return { c, x, y: o.y * TILE + Math.round((o.h * TILE - c.height) / 2), sort: -44 };
@@ -672,7 +674,7 @@
   const SWAY = { rocker: [[-1, 0], [0, 0], [1, 0]], swing: [[0, 0], [0, 1], [0, -3]], wood_horse: [[0, 0], [-1, 0], [1, 0]] };
   /** 坐在 o 上的人画在哪儿：{ x, y 脚底, sort }；躺着的给一张横过来的画布 { c, x, y, sort }。look 是人的样子。 */
   A.seat = (o, time, look) => {
-    const at = SEAT[o.id] || [0, 4], f = ART[o.id][3] ? ART[o.id][3](o, time) : 0, [dx, dy] = (SWAY[o.id] || [])[f] || [0, 0], left = o.put && o.put.r;
+    const at = SEAT[o.id] || [0, 4], [dx, dy] = (SWAY[o.id] || [])[frame(o, time)] || [0, 0], left = o.put && o.put.r;
     const cx = (o.x + o.w / 2) * TILE, bottom = (o.y + o.h) * TILE;
     if (o.id !== 'daybed') return { x: cx + (left ? -at[0] : at[0]) + dx, y: bottom - at[1] + dy, sort: bottom - 0.5 };
     const c = memo(`lie:${left ? 1 : 0}:${JSON.stringify(look)}`, () => {      // 躺下：头靠着枕头，一条薄被从肩膀盖到脚
@@ -695,12 +697,12 @@
     if (on === 'paper') { if (f) A.PAPERS[id](r, 0, 46, 0, 31, 1); else G.Room.LIME(r, 0, 46, 0, 31, 1); } else if (f) A.BOARDS[id](r, 0, 46, 4); else G.Room.PINE(r, 0, 46, 4);
     return out(b);
   });
-  const urls = new WeakMap();
+  const urls = new WeakMap(), flat = (id) => !G.FURNITURE[id] || G.FURNITURE[id].on in { paper: 1, board: 1 };
   /** 原来就有的那件摆设，这会儿的样子。 */
   const fixture = (id, s) => G.Room.sprite(G.FIXTURES[id], { state: s, time: 0, who: '' }).c;
   /** 家具册里那张画：一段图的网址，和它的宽高。 */
   A.pic = (id, s) => {
-    const c = ART[id] ? A.draw(id, 0, 0, s) : G.FIXTURES[id] ? fixture(id, s) : A.swatch(id);
+    const c = ART[id] ? A.draw(id, 0, 0, s) : G.FIXTURES[id] ? fixture(id, s) : flat(id) ? A.swatch(id) : NONE;
     if (!urls.has(c)) urls.set(c, c.toDataURL());
     return { url: urls.get(c), w: c.width, h: c.height };
   };
@@ -709,6 +711,7 @@
     let c = null, m = 0;
     if (ART[id]) { const q = Px.brush(ART[id][0], ART[id][1]); ART[id][2](q, 0, MORE[id] ? MORE[id](null) : ''); c = q.c; }
     else if (G.FIXTURES[id]) { c = fixture(id, G.state || G.newState()); m = 1; }      // 这张已经描过边了，去掉那一圈
+    else if (!flat(id)) return;
     else { const [x, y] = id === 'w_lotus' ? [15, 18] : [6, 6]; b.g.drawImage(A.swatch(id), x, y, 14, 14, 0, 0, 14, 14); return; }
     const w0 = c.width - 2 * m, h0 = c.height - 2 * m, k = Math.min(1, 14 / w0, 14 / h0), w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
     b.g.imageSmoothingEnabled = true; b.g.imageSmoothingQuality = 'high';
@@ -722,7 +725,7 @@
     if (G.FURNITURE[id] && !G.FURNITURE[id].price && !G.Icons.has(id)) G.Icons.define(id, (b) => small(b, id));      // 送的那十件，别的包直接拿名字当图标用
   }
   /** 别的文件画的家具（自家地里种出来的那几件，在 art/farm.js）从这儿登记，写法同 ART。 */
-  A.add = (more) => { G.join(ART, more); };
+  A.add = (more) => { G.join(ART, more); for (const id of Object.keys(more)) { G.Icons.forget(id); G.Icons.forget('fu_' + id); } };
   /** 图鉴页用。 */
   A.gallery = () => Object.keys(G.FURNITURE).map((id) => [G.FURNITURE[id].name, ART[id] ? A.draw(id, ART[id][3] ? 1 : 0) : A.swatch(id)]);
 })(globalThis.G = globalThis.G || {});

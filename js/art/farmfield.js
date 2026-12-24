@@ -1,9 +1,9 @@
-// 后添的九样作物地里的长相，和它们的大个头。开了局才下载：没到的时候先画成刚冒芽的样子，见 art/farm.js 的 F.crop。
+// 后添的九样作物地里的长相，它们的大个头，和三样大个头做的家具。开了局才下载：没到的时候先画成刚冒芽的样子，见 art/farm.js 的 F.crop。
 // 字符画的写法跟 art/farm.js 里那十五样一样：14 宽，最底下一排落在垄上。规则在 village/farmcrops.js，图标在 art/farmicons.js。
 (function (G) {
   'use strict';
 
-  const F = G.FarmArt, Px = G.Px, { lit, dim } = G.Color, { orb, tone, frond, heart, heap, curl } = F.kit;
+  const F = G.FarmArt, Px = G.Px, { lit, dim } = G.Color, { orb, tone, frond, heart, heap, curl } = F.kit, WOOD = G.PAL.wood, WOODD = G.PAL.woodDark;
 
   F.add('garlic', { leaf: '#7fa884', seed: '#f4ead8', more: { q: '#cfe0a0', u: '#a8d070', P: '#c890c8' }, rows: [
     ['....L....L....', '.L..LG..LG..L.', '.LG.LG..LG.LG.', '..LG.LGLG.LG..', '...LGLGGDGD...', '....DGGGD.....', '.....WS.......'],
@@ -106,4 +106,31 @@
     ['...LG...LG....', '..LGGD.LGGD...', '.LGDLGLGDGGD..', 'LGGGDGGGDLGGD.', '.DGDFFLGFFGD..', '.LGFYYFFYYFG..', 'LGGDFFDDFFDGG.', '.DGuuDGDuuGD..', '...uu..Duu....'],
     ['...LG...LG....', '..LGGD.LGGD...', '.LGDLGLGDGGD..', 'LGGGDFFGDLGGD.', '.DGDFYYFDGGD..', '.LGGDFFLGDLGG.', 'LGuuDGGuuDuuGD', '.hRRkGhRRkhRRk', '.RmRkDRmRkRmRk', '.hRRk.RRkkhRRk', '..kk..hRk..kk.', '.......k......'],
   ] });
+
+  // ---------- 三样大个头做的家具 ----------
+  G.DecorArt.add({
+    /** 胡萝卜伞筒：掏空的大胡萝卜立在木座上，插着一把油纸伞。f 是伞抽出来一截。 */
+    carrot_stand: [16, 30, (b, f) => {
+      const T = ['#a8481a', '#d0621c', '#f0802a', '#f8a850', '#ffd09a'], y = f ? -3 : 0;
+      b.r(9, 5 + y, 2, 12, '#8a5a34').r(8, 7 + y, 4, 9, '#3f7fa8').r(8, 7 + y, 1, 9, '#7fb8d8').r(11, 7 + y, 1, 9, '#2a5a80').r(9, 3 + y, 2, 3, WOODD).r(9, 3 + y, 3, 1, WOODD).r(8, 10 + y, 4, 1, '#e8c05a');
+      for (const [x, v, u] of [[4, 6, 1], [5, 4, 4], [6, 7, 7]]) b.line(6, 14, x, v + 3, '#4f9a3c').r(u, v + 3, 2, 3, '#7cc05a');
+      for (let i = 14; i < 28; i++) { const t = (i - 14) / 14, w = 6.4 * (1 - t * 0.5); for (let x = Math.round(8 - w); x < Math.round(8 + w); x++) b.p(x, i, tone(T, -0.8 * (x + 0.5 - 8) / w - t * 0.4)); }
+      b.ell(8, 14, 6.4, 1.8, '#d0621c').ell(8, 14, 5, 1.1, '#7a3414').r(3, 19, 4, 1, '#c85c1e').r(8, 23, 4, 1, '#c85c1e').r(3, 26, 10, 3, WOOD).r(3, 26, 10, 1, '#d7a468').r(3, 28, 10, 1, WOODD);
+    }, (o) => (o.busy ? 1 : 0)],
+    /** 烤红薯炉：铁皮桶，炉膛透着火光，盖子边上码着几个烤好的。 */
+    yam_stove: [18, 25, (b, f) => {
+      const on = f > 0;
+      b.r(2, 9, 14, 13, '#5a5666').r(2, 9, 3, 13, '#8d8a9c').r(13, 9, 3, 13, '#3f3b4a').r(2, 12, 14, 1, '#3f3b4a').r(2, 19, 14, 1, '#3f3b4a').r(3, 22, 2, 2, '#3f3b4a').r(13, 22, 2, 2, '#3f3b4a');
+      b.r(6, 14, 6, 4, '#2f2230').r(7, 15, 4, 3, on ? (f === 2 ? '#ffb04a' : '#ff8a2e') : '#4a3438'); if (on) b.r(8, 16, 2, 2, '#fff0a0');
+      b.ell(9, 9, 7.4, 2.6, '#8d8a9c').ell(9, 8.6, 6, 1.8, '#4a4656'); for (const [x, y] of [[4, 6], [9, 5], [7, 7]]) b.ell(x + 2, y + 1, 2.8, 1.6, '#93344e').ell(x + 1.6, y + 0.6, 2, 1, '#c4546e');
+      b.r(11, 7, 2, 1, '#ffd87a').p(12, 6, '#fff0b0'); if (on) for (const [x, k] of [[5, 0], [10, 1], [13, 0]]) b.r(x + ((f + k) & 1), 1 + k, 1, 2, 'rgba(255,255,255,0.75)').r(x + ((f + k + 1) & 1), 3 + k, 1, 2, 'rgba(255,255,255,0.55)');
+    }, (o, t) => (o.put.off ? 0 : 1 + (Math.floor(t * 3) % 2))],
+    /** 花生长凳：半个壳仰着，里头垫了软垫，正好坐两粒。 */
+    peanut_bench: [32, 17, (b) => {
+      const T = ['#8a6238', '#b08450', '#d0a468', '#e6c088', '#fff0cc'], net = (u, v) => (Math.abs(((u * 3 + 9.5) % 1) - 0.5) < 0.12 || Math.abs(((v * 2 + 9) % 1) - 0.5) < 0.1 ? -0.5 : 0);
+      for (const cx of [9, 23]) orb(b, cx, 8, 9, 8, (u, v, k) => (v < -0.1 ? null : tone(T, k + 0.4 + net(u, v))));
+      b.ell(9, 7, 9, 3.6, '#b08450').ell(23, 7, 9, 3.6, '#b08450').ell(9, 6.6, 7.6, 2.7, '#d8604a').ell(23, 6.6, 7.6, 2.7, '#d8604a').ell(7.6, 5.8, 4, 1.2, '#f0907a').ell(21.6, 5.8, 4, 1.2, '#f0907a');
+      for (const x of [4, 13, 18, 27]) b.r(x, 14, 2, 3, WOODD).r(x, 14, 1, 3, WOOD);
+    }],
+  });
 })(globalThis.G = globalThis.G || {});

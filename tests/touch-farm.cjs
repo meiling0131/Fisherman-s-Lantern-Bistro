@@ -48,7 +48,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     });
     assert.equal(look.on, 'same', '头一格是照旧');
     assert.deepEqual([look.small, look.note, look.page], [0, true, true], '格子要够大，不能把屏幕撑宽');
-    assert.deepEqual(look.ids.slice(0, 5), ['same', 'greens', 'radish', 'bean', 'cress'], '当季的排在前头');
+    assert.deepEqual(look.ids.slice(0, 6), ['same', 'lack', 'greens', 'radish', 'bean', 'cress'], '当季的排在前头');
     assert.deepEqual(look.off, ['napa', 'eggplant', 'melon', 'taro', 'corn', 'chili', 'pumpkin', 'sweetpotato', 'cane'], '过了季的灰着，排在后头');
     assert.ok(look.ids.indexOf('') > look.ids.indexOf('potato') && look.ids.indexOf('') < look.ids.indexOf('napa'), '「先不种」排在当季的后头');
     assert.deepEqual(look.lucky, [look.want], '宜种的那样盖一个红字');
@@ -452,6 +452,72 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     });
     assert.deepEqual(bad, []);
   }
-  told.field = true;
-  return { '地东头的菜王赛': fair, '她的地：老周说的': told, '地里来摘菜的客人': pickers, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade, '田头换东西': barter, '地里来麻雀': birds, '缺料去地里收': fetch };
+  /** 「八个结」：五垄开齐、旧东西挖齐的，不营业的时候老周自己拿出绳子；一句一句点到底，选一句；第六垄当场开了，挖出盒子就会种花生；他那半垄、屋里的罐子都点得着。 */
+  async function knots({ p }) {
+    await p.evaluate(() => {
+      const s = G.state, F = G.Farm;
+      Object.assign(s, { day: 16, clock: 9, draws: 99 }); Object.assign(s.tale, { from: 1, read: 9 });
+      s.flags.wished = s.flags.boat = true; s.flags.told = 99; s.wear.seen = 1; s.quest.index = G.QUESTS.length; s.daily = G.newDaily(16); s.daily.event.st = 'off'; s.daily.weather = '晴天';
+      Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, boat: 1 });
+      for (const a of G.Side.ARCS) if (a.id !== 'field' && a.id !== 'knots') a.when = () => false;
+      F.start(s); s.farm.at = 4; s.farm.total = 700; s.farm.came = 16; s.daily.farm.birds = s.daily.farm.swap = 9; F.prowls = () => false;
+      F.HERS.forEach((id) => { s.farm.found[id] = 9; }); ['greens', 'radish', 'bean', 'cuke'].forEach((id) => { s.farm.known[id] = 4; });
+      for (let i = 0; i < F.N; i++) if (F.free(s, i)) s.farm.land[i] = 0;
+      for (const id of ['field1', 'field2', 'field3']) s.side.seen[id] = 14 * 24;
+      G.map = G.Map.build(s); G.bus.emit('map:changed', {}); G.UI.refresh();
+      G.Actor.place(G.player, 34, 14);
+    });
+    const playing = (id) => p.waitForFunction((q) => G.Side.playing === q && document.querySelector('.scene:not(.out) canvas'), id, { timeout: 9000 });
+    /** 一直点到完，要选就选第 k 个。 */
+    const through = async (k) => {
+      let asked = 0;
+      for (let i = 0; i < 90 && await p.$('.scene:not(.out)'); i++) {
+        await p.waitForTimeout(190);
+        const pick = p.locator('.scene.ask:not(.out) [data-a=pick]');
+        if (await pick.count()) { asked++; await p.waitForTimeout(400); await pick.nth(k).tap(); } else await p.touchscreen.tap(WIDE / 2, TALL * 0.4);
+      }
+      await p.waitForSelector('.scene', { state: 'detached' });
+      return asked;
+    };
+    await playing('field5');
+    assert.equal(await p.evaluate(() => G.Farm.beds(G.state)), 5);
+    assert.equal(await through(1), 1, '选了一回');
+    assert.equal(await p.evaluate(() => G.Farm.beds(G.state)), 6);
+    await p.waitForFunction(() => /第六垄/.test(document.querySelector('.toasts').textContent));
+    // 农事本：写着再收几格开第七垄；旧东西多出三格空的
+    await p.evaluate(() => G.Panels.open('farm', { tab: 'old' }));
+    await p.waitForSelector('.sheet .relic');
+    assert.match(await p.textContent('.sheet'), /再收 \d+ 格开第七垄/);
+    assert.deepEqual([await p.locator('.sheet .relic').count(), await p.locator('.sheet .relic.none').count()], [8, 3]);
+    await p.tap('.sheet .x');
+    await p.waitForSelector('.sheet', { state: 'detached' });
+    // 敲开压着盒子的那块石头：放大给人看，种子栏里多一样花生
+    await p.evaluate(() => { const F = G.Farm, i = [...Array(F.N).keys()].find((k) => F.under(k) === 'box'); G.state.farm.land[i] = 1; F.work(G.state, i); });
+    await p.waitForSelector('.sheet .dug');
+    assert.match(await p.textContent('.sheet'), /谁挖谁是小狗[^]*地里还埋着 2 样/);
+    await p.tap('.sheet [data-a=ok]');
+    await p.waitForSelector('.sheet', { state: 'detached' });
+    await stand(p, 1, 4);
+    await p.waitForFunction(() => !!document.querySelector('.seeds:not([hidden]) .seed[data-id=peanut]'));
+    // 他那半垄：长成了，点一下，歪萝卜给两根；再点，有话说
+    await p.evaluate(() => {
+      const s = G.state;
+      Object.assign(s.side.seen, { field6: 16 * 24, field7: 19 * 24 }); s.farm.found.pipe = s.farm.found.jar = 16;
+      Object.assign(s, { day: 20, clock: 9 }); G.Decor.give(s, 'coin_jar'); G.map = G.Map.build(s); G.bus.emit('map:changed', {});
+      window.said = []; G.bus.on('farm:peek', (e) => window.said.push(e.text));
+      G.Actor.place(G.player, 48, 9);
+    });
+    await settle(p);
+    const had = await p.evaluate(() => G.state.inv.radish || 0), plot = await p.evaluate(() => { const o = G.map.objects.find((q) => q.kind === 'farm_zhou'); return { x: (o.x + 1.5) * 16, y: o.y * 16 + 6 }; });
+    const tap = async () => { const q = await onScreen(p, plot.x, plot.y); await p.touchscreen.tap(q.x, q.y); };
+    await tap();
+    await forward(p, () => window.said.length === 1, 12);
+    assert.equal(await p.evaluate(() => G.state.inv.radish), had + 2);
+    await settle(p);
+    await tap();
+    await forward(p, () => window.said.length === 2, 12);
+    assert.equal(await p.evaluate(() => G.state.inv.radish), had + 2, '一天两根');
+  }
+  told.field = knots.field = true;
+  return { '老周的八个结': knots, '地东头的菜王赛': fair, '她的地：老周说的': told, '地里来摘菜的客人': pickers, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade, '田头换东西': barter, '地里来麻雀': birds, '缺料去地里收': fetch };
 };

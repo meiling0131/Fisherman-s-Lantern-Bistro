@@ -209,7 +209,7 @@
     chef: { name: '厨师', wage: 120, max: 1, desc: '开门前一个钟头来备货，营业时守着灶台，照单做菜' },
     waiter: { name: '服务员', wage: 90, max: 3, desc: '营业时自动上菜，先照顾最着急的' },
     laborer: { name: '杂工', wage: 75, from: 8, to: 20, max: 3, desc: '8–20 点砍柴采石，早上收菜园。小馆级别高，干得快' },
-    farmer: { name: '农人', wage: 90, from: 7, to: 20, max: 2, needs: 'farm', desc: '7–20 点在地里忙：熟了就收，收完照旧种上，干了就浇' },
+    farmer: { name: '农人', wage: 90, from: 7, to: 20, max: 3, needs: 'farm', desc: '7–20 点在地里忙：熟了就收，收完照旧种上，干了就浇' },
     page: { name: '小二', wage: 100, from: 6.5, to: 22, max: 1, needs: 'inn', desc: '早上 6 点半到晚上 10 点在二楼铺床、送热水、送热菜' },
     builder: { name: '工匠', wage: 110, from: 7, to: 20, max: 2, needs: 'yard', desc: '多一位工匠，就能多盖一处。早上 7 点到晚上 8 点去工地敲敲打打，没工地的日子不要工钱' },      // 请几位看工棚几级，见 R.max
   };
@@ -317,6 +317,7 @@
     { id: 'giant', icon: 'farm', text: '拔出一个大个头', hint: '同一样菜种成三格见方，浇透了过夜，说不定长成一个。萝卜、白菜、西瓜、南瓜、芋头、胡萝卜、红薯、花生长得出来。', goal: 1, reward: 600, when: (s) => s.farm.total >= 45, cur: (s) => count(s.farm.bigs) },
     { id: 'pickers', icon: 'farm', text: '招呼 3 拨来摘菜的客人', hint: '开到两垄，隔一两天午后就有人来地里自己摘。拔不动的，过去帮一把，他多给一倍。', goal: 3, reward: 400, when: (s) => G.Farm.beds(s) >= 2, cur: (s) => s.farm.visits },
     { id: 'vegking', icon: 'farm', text: '当一回菜王', hint: '一季一回，在地东头比。攒够九样菜，照老周这回的胃口种。', goal: 1, reward: 600, when: (s) => s.farm.fair.n > 0, cur: (s) => s.farm.fair.wins },
+    { id: 'beds', icon: 'farm', text: '把八垄都开出来', hint: '绳子上打了八个结。收得越多，往东开得越远，农事本里写着还差几格。', goal: 8, reward: 3000, when: (s) => !!s.farm.rope, cur: (s) => G.Farm.beds(s) },
     { id: 'sorts', icon: 'farm', text: '集到 15 样种子', hint: '石头底下、收鱼的货船上，夜里来偷菜的小动物也会落下一包。', goal: 15, reward: 2000, when: (s) => G.Farm.beds(s) >= 4, cur: (s) => count(s.farm.known) },
     { id: 'sorts2', icon: 'farm', text: '把 24 样种子集齐', hint: '灶台边搁一晚的葱姜会发芽，篱笆桩子里有活的，菜王赛上也有。农事本里写着还差的在哪儿。', goal: 24, reward: 4000, when: (s) => count(s.farm.known) >= 15, cur: (s) => count(s.farm.known) },
     // 出海，见 places/sea.js

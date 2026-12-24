@@ -20,19 +20,23 @@
   const COLS = 2;                                  // 一垄两列
   F.BEDS = F.AT.w / COLS;
   F.OPEN = [0, 24, 110, 300, 600];                 // 头五垄她种过：收过几格就开
-  F.FAR = [0, 300, 800];                           // 后三垄：找着量地的绳子那天开一垄，从那天起再收几格又开一垄
+  F.FAR = [0, 700, 2000];                          // 后三垄：找着量地的绳子那天开一垄，从那天起再收几格又开一垄
   F.HARD = { grass: 1, rock: 3, stump: 4 };        // 各要几下
   // 开荒前的样子：, 草  o 石头  T 树桩。树桩就是原来长在这儿的树，见 base/map.js
   const WILD = [',,,o,,,o,,o,,,,,', ',,,,,T,,T,,,,T,o', ',,T,,o,,o,,,o,,,', ',o,,,,o,,,,o,T,,', ',,,oT,,o,o,,,,o,', ',,o,,oT,,T,T,T,,', ',,,,,,,,,,o,,,,,', ',,T,,,o,,T,,o,,o'].join('');
   const KIND = { ',': 'grass', o: 'rock', T: 'stump' };
-  // 底下压着的：她种过的每一垄一样旧东西，几包种子。最后一排的四样埋在 2.2 以后才有的那几行、那几垄
+  // 底下压着的：头五垄一垄一样她的旧东西，后三垄一垄一样别人藏的，几包种子。第二排往后的都在 2.2 以后才有的那几行、那几垄
   const UNDER = {
     96: 'plaque', 67: 'cress', 82: 'napa', 99: 'spool', 37: 'chive', 85: 'cuke', 100: 'horse', 54: 'eggplant', 71: 'melon', 103: 'hoe', 40: 'taro', 73: 'wine',
     3: 'garlic', 21: 'carrot', 118: 'pea', 26: 'cane',
+    59: 'box', 61: 'pipe', 31: 'jar',
   };
   const YIELD = { rock: 2, stump: 3 };             // 敲开一块给几份石头，挖掉一个给几份木头
-  /** 地里挖出来的旧东西，都是她留下的；说法见 story/farmlore.js。 */
-  F.RELICS = { plaque: '木牌', spool: '线轴', horse: '小木马', hoe: '旧锄头', wine: '一坛酒' };
+  /** 地里挖出来的旧东西：头五样是她留下的，后三样是别人藏的。说法见 story/farmlore.js、farmknots.js。 */
+  F.RELICS = { plaque: '木牌', spool: '线轴', horse: '小木马', hoe: '旧锄头', wine: '一坛酒', box: '铁皮盒子', pipe: '烟袋锅', jar: '罐子' };
+  F.HERS = Object.keys(F.RELICS).slice(0, 5);
+  /** 说得出来的里头，还埋着几样：没找着量地的绳子以前，只当是五样。 */
+  F.buried = (s) => (s.farm.rope ? Object.keys(F.RELICS) : F.HERS).filter((k) => !s.farm.found[k]).length;
 
   F.COOP = { x: 26, y: 4, w: 2, h: 2 };
   F.MILL = { x: 26, y: 7, w: 2, h: 1 };
@@ -104,6 +108,8 @@
   const LUCK = 1.5;                                // 宜种的那样，长得快几成
   F.FEAST = 'big_harvest'; F.FEAST_AT = 150;       // 收过这么多格，学会大丰收
   F.HAND_AT = 300;                                 // 收过这么多格，请得到农人
+  /** 第 nth 位农人要收过几格才请得到。 */
+  F.hands = (nth) => (nth > 2 ? 1000 : F.HAND_AT);
 
   const need = (b) => (b.n ? F.CROPS[b.id].again : F.CROPS[b.id].grow);
   /** 长得有多快：宜种那天下的种，水渠接了井水的。 */
@@ -119,8 +125,14 @@
   /** 空着的第 i 格，接着会种什么；先不种、种不了是空串。by 是农人：他只管照旧。 */
   F.seed = (s, i, by) => {
     const f = s.farm, b = f.bed[i], ok = (id) => !!id && F.can(s, id, i);
-    if (!by && f.pick !== 'same') return ok(f.pick) ? f.pick : '';
+    if (!by && f.pick !== 'same' && f.pick !== 'lack') return ok(f.pick) ? f.pick : '';
     return [b && b.was, f.last].find(ok) || F.ORDER.find(ok) || '';
+  };
+  /** 搭着种：这一垄刚种下的是什么，跟着种什么；头一格挑手上加地里（种了一格就算一垄）最少的那样。 */
+  const lack = (s, i) => {
+    const { bed } = s.farm, ok = (id) => F.can(s, id, i), mate = bed.find((b, k) => b && b.id && !b.n && b.age < 1 && F.bed(k) === F.bed(i) && ok(b.id));
+    const have = (id) => (s.inv[F.CROPS[id].item] || 0) + new Set(bed.map((b, k) => (b && b.id === id ? F.bed(k) : -1))).size * COLS * F.AT.h * F.CROPS[id].n;
+    return mate ? mate.id : F.ORDER.filter(ok).map((id) => [have(id), id]).sort((a, b) => a[0] - b[0])[0][1];
   };
   /** 剩下的湿气撑不撑得到熟。 */
   const thirsty = (s, b) => F.lv(s, 'canal') < 2 && b.wet < TOP_UP && b.wet < (need(b) - b.age) / pace(s, b);
@@ -197,6 +209,7 @@
     else if (it && !s.farm.found[it]) {
       s.farm.found[it] = s.day;
       if (it === 'horse') G.Decor.give(s, 'wood_horse');
+      if (it === 'box') F.learn(s, 'peanut', 'hid');
       emit('farm:relic', Object.assign(spot(i), { id: it, n: Object.keys(s.farm.found).length }));
     }
   }
@@ -231,7 +244,7 @@
       if (F.beds(s) > beds) emit('farm:bed', { n: F.beds(s) });
     },
     sow(s, i, by) {
-      const f = s.farm, id = F.seed(s, i, by);
+      const f = s.farm, id = f.pick === 'lack' ? lack(s, i) : F.seed(s, i, by);
       f.bed[i] = { id, age: 0, wet: raining(s) ? RAIN : 0, dry: 0, n: 0 };
       if (id === F.lucky(s)) f.bed[i].fast = 1;
       if (!by) f.last = id;
@@ -588,7 +601,8 @@
     keep(f.fine, (k) => !!G.ITEMS[k]);
     for (const o of [f.best, f.fine]) for (const k of Object.keys(o)) if (!(o[k] > 0)) delete o[k]; else o[k] = Math.min(2, o[k]);
     keep(f.found, (k) => !!F.RELICS[k]);
-    if (f.pick !== 'same' && f.pick !== '' && !crop(f.pick)) f.pick = 'same';
+    if (f.found.box && !f.known.peanut) f.known.peanut = f.found.box;
+    if (!['same', 'lack', ''].includes(f.pick) && !crop(f.pick)) f.pick = 'same';
     if (f.due && !F.WORKS[f.due]) f.due = '';
     G.Swap.clean(s);
     G.VegFair.clean(s);

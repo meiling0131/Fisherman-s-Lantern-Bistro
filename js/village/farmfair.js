@@ -69,7 +69,7 @@
   F.hooks.push(['farm:reap', (e) => { const { crop } = G.state.farm.fair; if (!(e.by && e.by.guest)) crop[e.id] = Math.max(crop[e.id] || 0, e.grade); }]);
 
   // 桌子那天早上摆好，第二天收走；最后一张是她的
-  V.STANDS = [{ x: 45, y: 4 }, { x: 49, y: 4 }, { x: 48, y: 8 }, { x: 47, y: 4 }];
+  V.STANDS = [{ x: 45, y: 4 }, { x: 49, y: 4 }, { x: 49, y: 8 }, { x: 47, y: 4 }];
   F.lays.push((s, add) => { if (V.on(s)) V.STANDS.forEach((c, id) => add(Object.assign({ kind: 'farm_stand', act: 'vegfair', id, w: 2, h: 1, tall: 14 }, c))); });
   /** 走到桌子跟前：正比着就摆；没到时候、比完了，说一声。 */
   F.uses.vegfair = (s, o) => { if (V.busy(s)) emit('veg:open', {}); else emit('farm:peek', { text: G.FarmLore.stand(s, V.over(s)), x: (o.x + 1) * G.TILE, y: o.y * G.TILE }); };

@@ -56,7 +56,7 @@
     {
       id: 'field', rest: 1, free: true, when: (s) => G.Year.nth(s) >= 4, walk: (s) => !!s.farm.found.horse,
       steps: [{ id: 'field1', when: (s) => !s.open }, { id: 'field2', dark: true, when: (s) => s.farm.total > 0 },
-        { id: 'field3', dark: true, when: (s) => Object.keys(G.Farm.RELICS).every((k) => s.farm.found[k]) }, { id: 'field4', dark: true, days: 1, when: (s) => s.tale.home > 0 }],
+        { id: 'field3', dark: true, when: (s) => G.Farm.HERS.every((k) => s.farm.found[k]) }, { id: 'field4', dark: true, days: 1, when: (s) => s.tale.home > 0 }],
     },
   ];
   const AT = {};                   // 步子的名字 -> { arc, i, q }
