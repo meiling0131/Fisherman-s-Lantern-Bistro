@@ -161,7 +161,7 @@
     ],
     mount: { kind: 'dogsled', icon: 'dogsled', cry: 'bark', name: '狗拉雪橇', at: [4, 18], area: 'peak', speed: 1.6 },
     sights: [
-      { id: 'lake', name: '冻住的湖', at: [6, 13], high: 0.4, say: '冻住了，还是一圈一圈的。' },
+      { id: 'lake', name: '冻住的湖', at: [8, 13], high: 0.4, say: '冻住了，还是一圈一圈的。' },
       { id: 'spring', name: '夜里的热汤', at: [25, 15], night: true, high: 0.7, say: '雪落进去，就不见了。' },
       { id: 'crest', name: '雪坡顶上', at: [41, 16], area: 'slope', high: 0.3, say: '往下看一眼，脚先软了。' },
       { id: 'deer', name: '它', at: [52, 39], area: 'pine', r: 60, when: (s) => G.Deer.tame(s), say: '它先看手，再看你。' },

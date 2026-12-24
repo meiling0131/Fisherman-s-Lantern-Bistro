@@ -715,11 +715,36 @@
     return Px.gen(w, h, (x, y) => { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) - r; return d < -5 ? null : d < 0 ? [16, 20, 44, d > -2 ? 170 : 80] : d < 3 ? (x + y < cx + cy ? [240, 200, 110, 255] : [168, 118, 50, 255]) : d < 4 ? [90, 60, 40, 255] : [26, 22, 38, 255]; });
   });
 
-  /** 游记里山顶那两张：她背着身，望着天边。 */
-  const wide = (b, s, x, y) => { const cam = { x, y }; return { cam, her: (px) => { for (let i = 0; i < 116; i++) b.r(i, 70 + Math.round(2 * sway(i, 23, 161)), 1, 8, i % 7 ? '#f4f9fd' : '#ffffff'); return b.put(G.Sprites.char(G.Sprites.her(s)).up[0], px, 47).c; } }; };
+  /** 脚底下的雪板，连着手里两根雪杖：头朝左的一张，背影、正脸各一张。 */
+  const planks = (way) => memo('planks:' + way, () => {
+    const SKI = '#d8453a', TIP = '#f6d9a0', ROD = '#5f7090', ring = (b, x, y) => b.r(x - 1, y, 3, 1, '#2f3b52');
+    if (way === 'side') {
+      const b = Px.brush(30, 15);
+      b.line(17, 3, 27, 11, ROD).line(16, 3, 26, 11, '#9fb0c8'); ring(b, 26, 11);
+      for (const [x, y, col] of [[3, 11, dim(SKI, 0.25)], [1, 13, SKI]]) b.r(x + 2, y, 23, 1, col).r(x + 2, y + 1, 23, 1, dim(col, 0.35)).r(x + 1, y - 1, 2, 1, TIP).p(x, y - 2, TIP).r(x + 10, y - 1, 5, 1, '#2f3b52');
+      return out(b);
+    }
+    const b = Px.brush(22, 22), tip = way === 'up' ? 0 : 19;
+    for (const s of [-1, 1]) {
+      const x = s < 0 ? 7 : 12; b.r(x, 1, 3, 20, SKI).r(x + 2, 1, 1, 20, dim(SKI, 0.3)).r(x, tip + (way === 'up' ? 0 : 1), 3, 2, TIP);
+      b.line(s < 0 ? 4 : 17, 5, s < 0 ? 1 : 20, 15, '#9fb0c8'); ring(b, s < 0 ? 1 : 20, 15);
+    }
+    return out(b);
+  });
+
+  // 游记里自己画的三张：山顶两张，她背着身望着天边；还有它，从手心里吃
+  const her = (s, way) => G.Sprites.char(G.Sprites.her(s))[way][0];
+  const gazing = (b, s) => { for (let x = 0; x < 116; x++) { const y = 69 + Math.round(3 * sway(x, 29, 161)); b.r(x, y, 1, 10, '#f4f9fd').r(x, y, 1, 1, '#ffffff').r(x, y - 1, 1, 1, '#8fb0d8'); } return b.put(her(s, 'up'), 16, 49).c; };
   const cards = {
-    sea: (b, s) => { const { cam, her } = wide(b, s, 834, 64), q = Px.window(cam.x, cam.y, 116, 76); vista(q); b.put(q.c, 0, 0); homeland(b.g, cam, 1.3, 0); return her(14); },
-    aurora: (b, s) => { const { cam, her } = wide(b, s, 834, 44); for (const i of [1, 2]) b.put(patch(i).night, VIEW + i * PART - cam.x, -cam.y); homeland(b.g, cam, 0, 1); aurora(b.g, cam, 3, 1); return her(14); },
+    sea: (b, s) => { const cam = { x: 834, y: 58 }, q = Px.window(cam.x, cam.y, 116, 76); vista(q); b.put(q.c, 0, 0); homeland(b.g, cam, 1.3, 0); return gazing(b, s); },
+    aurora: (b, s) => { const cam = { x: 834, y: 46 }; for (const i of [1, 2]) b.put(patch(i).night, VIEW + i * PART - cam.x, -cam.y); homeland(b.g, cam, 0, 1); aurora(b.g, cam, 3, 1); return gazing(b, s); },
+    deer: (b, s) => {
+      const q = Px.window(724, 600, 116, 76), c = fawn('eat', 'side', 0, 1, 0);
+      b.r(0, 0, 116, 76, '#eef4fa'); woods(q); b.put(q.c, 0, 0);
+      each([[-6, 0, 0], [28, -12, 2], [84, -4, 1]], (x, y, v) => b.put(fir(v), x, y));
+      b.ell(43, 66, 5, 2, SHADE).ell(66, 65, 9, 2, SHADE);
+      return b.put(her(s, 'right'), 35, 44).put(c, 53, 68 - c.height).c;
+    },
   };
 
   const town = A.of('snow').night;                               // 镇子天上那一道淡的
@@ -740,11 +765,12 @@
     },
     foot: { fir: 11 },
     out: {
+      board: planks, stand: true,
       steed: { draw: dogsled, seat: 8, low: (way) => (way === 'down' ? 24 : 3) },
       mound: lump, soil: ['#ffffff', '#c4e8f8', '#8cc4e8'], gems: [['#4a8fc8', '#a9dcf4', '#ffffff'], ['#5f86d0', '#b9ccf6', '#ffffff'], ['#3f9ab0', '#a4e8ec', '#ffffff']],
       lane: ['#ffffff', '#e8f1fa', '#d6e5f3', '#ffffff', '#93b2da'], ridge: ['#ffffff', '#dce9f6', '#86a8d6'], dust: ['#ffffff', '#e6f0fa', '#cfe0f2'], mark: ['rgba(110,142,196,.6)', 'rgba(255,255,255,.7)'],
     },
     gallery: () => [['路牌', signs()], ['雪堆', snowbar(0)], ['雪堆', snowbar(1)], ['雪板', skis(0)], ['雪屋', igloo()], ['红绳', rope()], ['石堆', cairn(0)], ['长凳', snowbench()], ['望筒', scope()], ['石屋', hut()], ...[0, 1, 2].map((v) => ['大松', fir(v)]), ['松枝', boughs(0)], ['松枝', boughs(1)], ['树桩', stump('')], ['树桩', stump('berry')], ['雪堆', drift()], ['冰塞', plug()], ...[0, 1, 2].map((v) => ['冰柱', spires(v)]), ['冰灯', icelamp(0, 0)],
-      ['冰墙上的鱼', icefish(3, 0)], ...['stand', 'look', 'alert', 'graze', 'eat', 'nose'].map((q) => ['小鹿', fawn(q, 'side', 0, 0, 0)]), ...['side', 'down', 'up'].map((w) => ['跟熟了', fawn('walk', w, 1, 1, 0)]), ['叼着角', fawn('stand', 'side', 0, 1, 1)], ...['side', 'down', 'up'].map((w) => ['狗拉雪橇', dogsled(1, w)])],
+      ['冰墙上的鱼', icefish(3, 0)], ...['stand', 'look', 'alert', 'graze', 'eat', 'nose'].map((q) => ['小鹿', fawn(q, 'side', 0, 0, 0)]), ...['side', 'down', 'up'].map((w) => ['跟熟了', fawn('walk', w, 1, 1, 0)]), ['叼着角', fawn('stand', 'side', 0, 1, 1)], ...['side', 'down', 'up'].map((w) => ['狗拉雪橇', dogsled(1, w)]), ...['side', 'down', 'up'].map((w) => ['脚下的雪板', planks(w)])],
   });
 })(globalThis.G = globalThis.G || {});

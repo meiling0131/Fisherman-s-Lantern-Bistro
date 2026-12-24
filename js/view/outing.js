@@ -36,7 +36,7 @@
   const steed = () => (O.ride && A.of(G.Town.at).steed) || null;
   /** 老板娘这会儿是不是坐着，坐多高。 */
   R.perch = () => {
-    if (O.run) return { sit: true, z: 3 };
+    if (O.run) return A.of(G.Town.at).stand ? { z: 2 } : { sit: true, z: 3 };
     return O.ride ? { sit: true, z: steed() ? steed().seat : 4 } : null;
   };
   const way = (dir) => (dir === 'up' || dir === 'down' ? dir : 'side');
@@ -178,7 +178,8 @@
         const tx = cam.x >> 4, ty = cam.y >> 4, g = lay(tx, ty, Math.ceil((cam.x + SHOT.w) / TILE) - tx, Math.ceil((cam.y + SHOT.h) / TILE) - ty);
         for (const c of [g.frames[0], g.deck]) if (c) put(c, tx * TILE, ty * TILE);
         Object.assign(env.who, { x, y });
-        const queue = near.map((o) => G.Objects.sprite(o, env)).filter(Boolean).concat({ sort: y, c: G.Sprites.char(G.Sprites.her(s))[q.face || 'down'][0], x: x - G.Sprites.CHAR_AX, y: y - G.Sprites.CHAR_AY });
+        const her = G.Sprites.char(G.Sprites.her(s))[q.face || 'down'][0], wade = G.Map.isWater(map, ...q.at);      // 站在水里的，下半身看不见
+        const queue = near.map((o) => G.Objects.sprite(o, env)).filter(Boolean).concat({ sort: y, c: wade ? G.Px.brush(16, 19).put(her, 0, 0).c : her, x: x - G.Sprites.CHAR_AX, y: y - G.Sprites.CHAR_AY + (wade ? 3 : 0) });
         for (const o of queue.sort((m, n) => m.sort - n.sort)) { b.g.globalAlpha = o.alpha == null ? 1 : o.alpha; put(o.c, Math.round(o.x), Math.round(o.y)); }
         b.g.globalAlpha = 1;
         if (q.night) {
