@@ -1,4 +1,4 @@
-// 邻镇：坐驿站的车去月牙镇、云顶镇，在镇上问口味、买料、叉当地的鱼、学当地菜。不依赖 DOM。
+// 邻镇：坐驿站的车去外头，在镇上问口味、买料、叉当地的鱼、学当地菜。不依赖 DOM。
 // 人在镇上时，G.map、G.player、G.Sim.ctx 都是镇上的；家里照常过日子：每一帧先在 T.atHome 里把村子的地图换回来跑一遍，
 // 那时候 G.player 是个站在天边的替身，T.muted 为真，家里的事不冒字、不出声。
 // 在外头到手的鱼和料先背在身上（T.pack），家里的厨师拿不到，回村才放进鱼篓。T.pack 也是运行时的，存档时算进鱼篓里。
@@ -10,56 +10,24 @@
   const TILE = G.TILE;
   const T = (G.Town = { at: '', muted: false, crowd: [], trip: null, pack: {} });
 
-  // road 要东山路几级，give 掌勺的要几条鱼才教，goods 市集上的料和价钱，taste 那儿的人爱吃什么味道（0–3）
-  // second 攒够了星，掌勺的再教一道，见 shop/flavor.js
-  // folk 五位镇民：axis 说的是哪一样口味，say 是那句话，more 是问过以后的闲话；hello 是过路人随口说的
-  G.TOWNS = {
-    sand: {
-      name: '月牙镇', land: '大漠', road: 2, fish: 'loach', dish: 'cumin_loach', give: 3, goods: { cumin: 12, chili: 10 },
-      desc: '沙丘围着一弯泉水，市集上全是香料',
-      taste: { salt: 2, sweet: 0, sour: 0, hot: 2, aroma: 3 },
-      master: { name: '麻婶', ask: '泉里的银鳅最嫩。你叉三条来，我教你怎么烤。', done: '火要旺，孜然最后撒，香气就锁住了。', known: '回去多烤几回，手就熟了。' },
-      second: { dish: 'chili_loach', ask: '你把咱们的口味摸透了。来，我压箱底的那锅也教你。', done: '辣椒先下油锅，油红了再放鱼，一锅都是红的。' },
-      folk: [
-        { id: 'sha', name: '赶驼的老沙', axis: 'salt', say: '沙里走一天，汗都出干了。菜得咸一点，人才有力气。', more: ['骆驼认路，比我认得还准。', '起风的时候别急着走，等沙子落了再说。'] },
-        { id: 'niu', name: '卖瓜的阿甜', axis: 'sweet', say: '瓜已经够甜啦。菜里还放糖？那可吃不下。', more: ['敲一敲，声音闷的瓜才熟。', '瓜皮别扔，骆驼爱吃。'] },
-        { id: 'yun', name: '织毯的云娘', axis: 'sour', say: '酸的我们一口都不碰，倒牙。', more: ['一张毯子织三个月，花样是照着月亮画的。', '你这件衣裳的料子真细，是河边织的吧？'] },
-        { id: 'shi', name: '打馕的石哥', axis: 'hot', say: '这儿夜里冷。菜要辣，吃下去浑身热乎，才睡得着。', more: ['馕贴在炉壁上，等它自己鼓起来就好了。', '炉子不能灭，过路的人还要来借火。'] },
-        { id: 'yue', name: '弹琴的阿月', axis: 'aroma', say: '香，越香越好！隔着一座沙丘都闻得见，才叫好菜。', more: ['地上这弯水，天上那弯月，是一对。', '你们那儿的河，夜里也会唱歌吗？'] },
-      ],
-      hello: ['头一回来？先去泉边坐坐。', '太阳落下去就凉快了。', '今天的瓜真甜。', '你身上有河水的味道。'],
-      fest: {
-        solstice: '冬至不吃饺子，我们喝羊肉汤，喝了不怕冷。', eve: '今晚骆驼也披红。来，一起守岁！', newyear: '新年好！这把葡萄干你揣着。', lantern: '灯挂到沙丘顶上去了，一串到天边。',
-        qingming: '风正好，孩子们都在沙丘顶上放风筝。', dragon: '没有河划船，我们赛骆驼！', seven: '今晚泉水里看得见银河。', moon: '月亮落在泉水里，泉水又弯得像月亮。',
-      },
-    },
-    snow: {
-      name: '云顶镇', land: '雪岭', road: 3, fish: 'char', dish: 'butter_char', give: 3, goods: { butter: 14, berry: 10 },
-      desc: '雪山底下的木头镇子，湖面冻得能滑冰',
-      taste: { salt: 2, sweet: 2, sour: 1, hot: 0, aroma: 2 },
-      master: { name: '松伯', ask: '冰窟里的雪鳟，肉最紧。叉三条上来，我教你煎。', done: '酥油先化开，鱼皮朝下，别急着翻。', known: '煎得金黄再翻面，记住了就行。' },
-      second: { dish: 'berry_char', ask: '镇上的人都说你做的菜像自家的。这锅沙棘煲，我只教过我儿子。', done: '沙棘最后放，煮久了就苦。' },
-      folk: [
-        { id: 'shan', name: '凿冰的大山', axis: 'salt', say: '凿一天冰，手脚都没劲。得吃咸的，才缓得过来。', more: ['冰要挑蓝的凿，蓝的最结实。', '夏天把冰埋在木屑里，能留到秋天。'] },
-        { id: 'xue', name: '滑冰的小雪', axis: 'sweet', say: '我喜欢甜的！嘴里甜甜的，就不冷了。', more: ['雪人叫阿胖，是我堆的，不许碰他的帽子。', '从湖这头滑到那头，数到八就到了！'] },
-        { id: 'ji', name: '采沙棘的阿棘', axis: 'sour', say: '放一点点酸就好，开胃。多了可不行，牙受不了。', more: ['沙棘带刺，得一小枝一小枝剪。', '鸟起得比我早，好果子都让它们挑走了。'] },
-        { id: 'po', name: '守温泉的温婆婆', axis: 'hot', say: '辣的可不行，吃一口嗓子疼半天。', more: ['进去泡泡吧，赶路的人都得泡一泡。', '水是山自己烧热的，不用添柴。'] },
-        { id: 'bei', name: '赶雪橇的北叔', axis: 'aroma', say: '要香，闻着香才有胃口。我的狗隔着两里地就知道开饭了。', more: ['雪地上的路，一夜就没了，明天得重新踩。', '山底下的雪，落地就化了吧？我记得是。'] },
-      ],
-      hello: ['鞋底抹点油，就不滑了。', '今晚大概还要下雪。', '进屋烤烤火吧。', '湖上走得了人，冻得结实着呢。'],
-      fest: {
-        solstice: '冬至一过，白天就一天比一天长了。', eve: '雪人也戴上红围巾了。进屋守岁吧！', newyear: '新年好！踩着新雪走，一年都干净。', lantern: '我们的灯是冰做的，亮一晚上就化了。',
-        qingming: '山下花开了吧？这儿雪还厚着呢。', dragon: '湖冻着划不了船，我们赛雪橇！', seven: '山顶离星星近，说话轻一点，织女听得见。', moon: '这儿离月亮近，月饼放一会儿就凉了。',
-      },
-    },
+  // 去得了哪几处，照登记的先后。一处一个文件，用 T.add 登记，每一项是：
+  //   name 叫什么，land 在什么地方，desc 一句话；road 要东山路几级，hours 单程几个钟头，way 路上看见的（go 去，back 回）
+  //   fish 水里是什么鱼，dish 掌勺的教哪道菜、give 要几条鱼才教，goods 市集上的料和价钱，taste 那儿的人爱吃什么味道（0–3）
+  //   master 掌勺的；second 攒够了星，再教一道，见 shop/flavor.js
+  //   folk 五位镇民：axis 说的是哪一样口味，say 是那句话，more 是问过以后的闲话；hello 过路人随口说的；fest 过节那天说的
+  //   notes 从那儿来的客人在客栈留的条子；games 自己的跑道，跟 places/play.js 里的一样写法；map 见 places/townmap.js
+  G.TOWNS = {};
+  T.IDS = [];
+  T.add = (id, def) => {
+    G.TOWNS[id] = def;
+    T.IDS.push(id);
+    for (const k of Object.keys(def.games)) G.Play.add(k, Object.assign({ town: id }, def.games[k]));
   };
-  T.IDS = Object.keys(G.TOWNS);
 
-  const RIDE = 0.5;                    // 单程多久（游戏小时）
   const LAST = 21.5;                   // 几点以后没有车了
   const LATE = 22;                     // 在镇上待到几点，催着回
   const DUE = 17, DUSK = 19.4;         // 他回来那天：几点以后不出门；人在外头的，几点往回赶
-  const STEP = 1 / 15;                 // 路上那半个钟头，家里一步跑多久（秒）
+  const STEP = 1 / 15;                 // 路上那些工夫，家里一步跑多久（秒）
   const SOAK = 3;                      // 在温泉里待够几秒
   const WARM = 1.2, ICE = 1.55, SKY = 1.15;      // 泡过温泉、踩在冰上、坐过观海轮，走路快几成
   const PEOPLE = 5;                    // 街上有几个过路的
@@ -164,7 +132,7 @@
       return { actor: a, seed: s.day * 31 + i * 7 + 1, rest: G.randRange(1, 6) };
     });
     wet = 0;
-    pass(RIDE);
+    pass(G.TOWNS[id].hours);
     G.bus.emit('town:ride', { id, back: false });
     G.bus.emit('town:arrive', { id, first });
     return true;
@@ -174,7 +142,7 @@
     if (T.at === 'sea') return G.Sea.back(how);
     if (!T.at) return false;
     const id = T.at;
-    if (how !== 'night') pass(RIDE);
+    if (how !== 'night') pass(G.TOWNS[id].hours);
     const got = T.land('station', null, 'down');
     if (how !== 'night') G.bus.emit('town:ride', { id, back: true });
     G.bus.emit('town:back', { id, how: how || '', got });
@@ -189,6 +157,8 @@
   }
   /** 人在哪儿，怎么称呼；在村里是空串。 */
   T.name = (id) => (id === 'sea' ? '海上' : id ? G.TOWNS[id].name : '');
+  /** 要先去过那儿才行的事：去过了是空串，没去过说一声。 */
+  T.unseen = (s, id) => (s.towns[id].been ? '' : `先去一趟${G.TOWNS[id].name}`);
   /** 这一趟带上了什么：{ 东西: 几件 }，鱼在前，料在后。 */
   T.haul = () => { const out = {}; for (const it of Object.keys(G.ITEMS)) if (T.pack[it]) out[it] = T.pack[it]; return out; };
 
@@ -275,8 +245,8 @@
   /** 货郎肯不肯捎这样料：在当地买过一回，就搭上线了。 */
   T.traded = (s, item) => T.IDS.some((id) => s.towns[id].trade && G.TOWNS[id].goods[item]);
 
-  /** 这个镇掌勺的是谁，支线里用的名字。 */
-  const cook = () => ({ sand: 'ma', snow: 'song' }[T.at]);
+  /** 支线里带给掌勺的那只食盒，是不是该递上去了。 */
+  const gift = () => G.Side.due(G.state, G.TOWNS[T.at].master.id);
   /** 动作键上怎么说，见 G.Sim 的 handy()。 */
   T.handy = (o) => {
     const s = G.state, t = G.TOWNS[T.at];
@@ -285,7 +255,7 @@
       case 'cart': return { label: '回村', late: 2 };
       case 'market': return { label: '市集' };
       case 'chat': return G.Side.handy(o);
-      case 'master': { if (G.Side.due(s, cook())) return { label: '递上食盒' }; const q = T.lesson(s); return q && G.Flavor.total(s, T.at) >= q.star ? { label: '学菜' } : { label: '聊聊', late: 4 }; }
+      case 'master': { if (gift()) return { label: '递上食盒' }; const q = T.lesson(s); return q && G.Flavor.total(s, T.at) >= q.star ? { label: '学菜' } : { label: '聊聊', late: 4 }; }
       case 'branch': return s.branch[T.at] ? { label: '分店', late: 3 } : { label: '看铺子', late: 3 };
       case 'folk': { const f = t.folk.find((q) => q.id === o.id); return s.towns[T.at].heard[f.axis] ? { label: '聊聊', late: 4 } : { label: '搭话' }; }
       case 'camel': return { label: '摸摸', late: s.daily.pet ? 5 : 1 };
@@ -299,7 +269,7 @@
     if (o.act === 'camel') return T.pet(G.state, o);
     if (o.act === 'race') return G.bus.emit('ui:open', { panel: 'play', id: o.id });
     if (o.act === 'chat') return G.Side.talk(o);
-    if (o.act === 'master' && G.Side.due(G.state, cook())) return G.Side.play(G.Side.due(G.state, cook()));      // 食盒先递上去，别的回头再说
+    if (o.act === 'master' && gift()) return G.Side.play(gift());      // 食盒先递上去，别的回头再说
     if (o.act === 'folk') { const dx = p.x - (o.x + 0.5) * TILE, dy = p.y - (o.y + 0.5) * TILE; o.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down'; }
     G.bus.emit('ui:open', { panel: o.act, id: o.id });
   };
@@ -317,7 +287,7 @@
     const to = (o, label) => ({ x: (o.x + o.w / 2) * TILE, y: o.y * TILE + 8, label, obj: o });
     const find = (act) => G.map.objects.find((o) => o.act === act);
     if (s.clock >= LATE) return to(find('cart'), '天晚了 · 回村');
-    if (G.Side.due(s, cook())) return to(find('master'), `找${t.master.name}`);
+    if (gift()) return to(find('master'), `找${t.master.name}`);
     if (n < t.folk.length) {
       const far = (o) => G.dist(p.x, p.y, o.x * TILE + 8, o.y * TILE + 8);
       const left = G.map.objects.filter((o) => o.act === 'folk' && !s.towns[T.at].heard[t.folk.find((f) => f.id === o.id).axis]);

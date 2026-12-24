@@ -430,7 +430,7 @@
     bus.on('bazaar:line', (e) => play('say', 1, e.who ? 330 : 494));
     bus.on('bazaar:show', () => play('fanfare', 0.8));
     // 邻镇
-    bus.on('town:arrive', (e) => setTimeout(() => play(e.id === 'sand' ? 'sandy' : 'snowy'), 3000));      // 等路上那几秒放完
+    bus.on('town:arrive', (e) => setTimeout(() => play(G.TownArt.of(e.id).song), 3000));      // 等路上那几秒放完
     bus.on('town:hello', () => play('hello', 0.7));
     bus.on('town:heard', (e) => play(e.n === 5 ? 'found' : 'wish'));
     // 一年的故事

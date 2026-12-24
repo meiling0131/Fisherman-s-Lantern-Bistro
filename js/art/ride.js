@@ -1,4 +1,4 @@
-// 路上：坐车去邻镇、坐车回村那几秒的画面，还有驿站面板上两镇的小画。
+// 路上：坐车去邻镇、坐车回村那几秒的画面，还有驿站面板上各镇的小画。
 // 用法：G.RideArt.draw(g, W, H, v)，v.l = { to 去哪个镇, back 是不是往回走 }，别的和 scenery.js 一样。
 (function (G) {
   'use strict';
@@ -60,53 +60,19 @@
   /** 立在 (x, y) 的一样东西，越过右边界的从左边接回来。 */
   const plant = (b, c, x, y) => { for (const q of [x, x - b.w]) b.put(c, Math.round(q - c.width / 2), Math.round(y - c.height + 1)); };
 
-  // 每一处景：天（整屏的一张）、远山（慢慢退）、路和近处（快快退）、眼前（退得最快）
-  const LANDS = {
-    home: (look) => ({
-      sky: (b, hz) => { K.sky(b, b.w, hz + 2, look === 'snow' ? ['#9fc4da', '#c4dbe6', '#e6eff2'] : ['#7cc4de', '#a9dde4', '#d9f0dc', '#f6efc8']); for (const [x, y, r] of [[0.2, 0.3, 13], [0.27, 0.36, 9], [0.7, 0.2, 14], [0.77, 0.26, 9]]) K.puff(b, x * b.w, y * hz, r, '#ffffff', '#dfeef2'); },
-      far: (b, hz) => { hills(b, hz, 24, look === 'snow' ? '#b7cadb' : '#9cc3b4', 1, hz + 8); hills(b, hz + 4, 15, SEASON[look][2], 3.4, hz + 10); },
-      near: (b, hz, gy) => {
-        hills(b, hz + 11, 5, SEASON[look][1], 2, b.h, C.lit(SEASON[look][1], 0.25));
-        for (const [x, v, d] of [[16, 0, 4], [52, 1, 0], [90, 2, 5], [128, 0, 1], [170, 1, 5], [208, 0, 0]]) plant(b, tree(look, v), x, gy - 6 - d);
-        b.r(0, gy - 3, b.w, b.h, SEASON[look][0]);
-        for (let i = 0; i < 90; i++) b.p(Math.floor(G.hash2(i, 61) * b.w), gy - 2 + Math.floor(G.hash2(i, 63) * (b.h - gy)), C.dim(SEASON[look][0], i % 2 ? 0.16 : -0.1));
-        road(b, gy + 1, '#c0905a', '#dcb27a', '#9c6e3f');
-      },
-    }),
-    sand: () => ({
-      sky: (b, hz) => { K.sky(b, b.w, hz + 2, ['#79c3dc', '#a9dbe0', '#dfeccf', '#fbe3b0', '#f9d398']); b.ell(b.w * 0.76, hz * 0.34, 10, 10, '#fff3c4').ell(b.w * 0.76, hz * 0.34, 7, 7, '#fffbe6'); },
-      far: (b, hz) => {
-        const far = ['#f0c98c', '#e7ba7c', '#cf9a64', '#fbe0ac'], mid = ['#f2c97e', '#e9ba6c', '#c98d52', '#ffe7b0'];
-        for (const [x, w, h] of [[30, 60, 24], [120, 74, 30], [200, 60, 22]]) for (const q of [x, x - b.w, x + b.w]) K.dune(b, q, hz + 6, w, h, 0.6, far);
-        for (const [x, w, h] of [[-6, 62, 18], [74, 64, 16], [160, 66, 20], [234, 62, 18]]) K.dune(b, x, hz + 12, w, h, 0.7, mid);
-        b.r(0, hz + 11, b.w, 6, '#eecb84');
-        for (let i = 0; i < 4; i++) { const x = 97 + i * 13, y = Math.round(hz + 1 - 30 * Math.pow(Math.cos((Math.abs(x + 3 - 120) / 74) * Math.PI / 2), 1.3)); b.r(x, y, 7, 3, '#8a5a3c').p(x + 1, y - 1, '#8a5a3c').p(x + 5, y - 1, '#8a5a3c').r(x + 8, y - 3, 1, 4, '#8a5a3c').r(x + 8, y - 4, 3, 1, '#8a5a3c').r(x + 1, y + 3, 1, 3, '#8a5a3c').r(x + 5, y + 3, 1, 3, '#8a5a3c'); }      // 远处一队骆驼
-      },
-      near: (b, hz, gy) => {
-        hills(b, hz + 16, 5, '#efca80', 2, b.h, '#ffe9b4');
-        for (let y = hz + 12; y < b.h; y++) for (let x = 0; x < b.w; x++) if ((y + Math.round(3 * Math.sin(x * Math.PI / 30) + 2 * Math.sin(x * Math.PI / 12))) % 7 === 0 && b.g.getImageData) b.p(x, Math.max(y, hz + 17), 'rgba(196,140,78,0.42)');
-        for (const [x, v] of [[36, 0], [118, 2], [196, 1]]) plant(b, K.palm(v), x, gy - 3);
-        plant(b, K.camel(1, 0), 78, gy - 2);
-        road(b, gy + 1, '#d9ae74', '#f2d19a', '#b58550');
-      },
-    }),
-    snow: () => ({
-      sky: (b, hz) => K.sky(b, b.w, hz + 2, ['#6fb0dc', '#9ccbe8', '#cbe4f2', '#eef6fa']),
-      far: (b, hz) => {
-        const far = ['#eaf3fb', '#c2d5ea', '#a9bdd8', '#8fa6c8'], near = ['#ffffff', '#cfdff0', '#8ea2be', '#6f84a6'];
-        for (const [x, w, h, s] of [[40, 44, 42, 1], [130, 48, 48, 2], [214, 42, 38, 3]]) for (const q of [x, x - b.w, x + b.w]) K.peak(b, q, hz + 8, w, h, s, far);
-        for (const [x, w, h, s] of [[0, 44, 34, 7], [84, 46, 40, 8], [172, 48, 38, 9], [240, 44, 34, 7]]) K.peak(b, x, hz + 13, w, h, s, near);
-        for (let i = 0; i < 14; i++) K.puff(b, (i * 47) % b.w, hz + 4 + G.hash2(i, 9) * 5, 10 + G.hash2(i, 7) * 7, '#ffffff', '#dbe8f3');
-        b.r(0, hz + 11, b.w, 8, '#f1f6fb');
-      },
-      near: (b, hz, gy) => {
-        for (let i = 0; i < 34; i++) K.smallPine(b, i * 7.06 + 3, hz + 18 + G.hash2(i, 5) * 4, 14 + G.hash2(i, 8) * 7, i % 3 ? '#3f7a72' : '#356a66');
-        hills(b, hz + 20, 4, '#f4f8fc', 2, b.h, '#ffffff');
-        for (const [x, v] of [[26, 0], [92, 1], [156, 2], [220, 1]]) plant(b, K.pine(v), x, gy - 3);
-        road(b, gy + 1, '#cfcad6', '#e6e3ec', '#a9a3b4');
-      },
-    }),
-  };
+  // 一处景三张布景：sky(b, hz) 天，整屏一张；far(b, hz) 远山，慢慢退；near(b, hz, gy) 路和近处，快快退。b 是画笔，hz 是天边那条线，gy 是路面。
+  // 外镇那头的写在各镇自己的美术文件里，还有 dust 车轮扬起来的颜色、weather(g, W, H, t, k) 一路上飘的（k 从 0 到 1）
+  const HOME = (look) => ({
+    sky: (b, hz) => { K.sky(b, b.w, hz + 2, look === 'snow' ? ['#9fc4da', '#c4dbe6', '#e6eff2'] : ['#7cc4de', '#a9dde4', '#d9f0dc', '#f6efc8']); for (const [x, y, r] of [[0.2, 0.3, 13], [0.27, 0.36, 9], [0.7, 0.2, 14], [0.77, 0.26, 9]]) K.puff(b, x * b.w, y * hz, r, '#ffffff', '#dfeef2'); },
+    far: (b, hz) => { hills(b, hz, 24, look === 'snow' ? '#b7cadb' : '#9cc3b4', 1, hz + 8); hills(b, hz + 4, 15, SEASON[look][2], 3.4, hz + 10); },
+    near: (b, hz, gy) => {
+      hills(b, hz + 11, 5, SEASON[look][1], 2, b.h, C.lit(SEASON[look][1], 0.25));
+      for (const [x, v, d] of [[16, 0, 4], [52, 1, 0], [90, 2, 5], [128, 0, 1], [170, 1, 5], [208, 0, 0]]) plant(b, tree(look, v), x, gy - 6 - d);
+      b.r(0, gy - 3, b.w, b.h, SEASON[look][0]);
+      for (let i = 0; i < 90; i++) b.p(Math.floor(G.hash2(i, 61) * b.w), gy - 2 + Math.floor(G.hash2(i, 63) * (b.h - gy)), C.dim(SEASON[look][0], i % 2 ? 0.16 : -0.1));
+      road(b, gy + 1, '#c0905a', '#dcb27a', '#9c6e3f');
+    },
+  });
 
   let size = '', kept = {};
   /** 一处景的三张布景，换了尺寸重画。 */
@@ -114,7 +80,7 @@
     if (size !== W + 'x' + H) { size = W + 'x' + H; kept = {}; }
     const key = kind + ':' + look;
     if (kept[key]) return kept[key];
-    const L = LANDS[kind](look), make = (w, fn) => { const b = Px.brush(w, H); fn(b, hz, gy); return b.c; };
+    const L = kind === 'home' ? HOME(look) : A.of(kind).ride, make = (w, fn) => { const b = Px.brush(w, H); fn(b, hz, gy); return b.c; };
     return (kept[key] = { sky: make(W, L.sky), far: make(LONG, L.far), near: make(LONG, L.near) });
   }
   const strip = (g, c, x, W) => { for (let q = -G.wrap(x, LONG); q < W; q += LONG) g.drawImage(c, Math.round(q), 0); };
@@ -152,13 +118,13 @@
     g.fillRect(x + 55, y - 38 + bump, 5, 1);
     g.drawImage(X.lamp(), x + 55, y - 37 + bump + (f > 1 ? 1 : 0));
     // 车轮扬起来的土、风里的沙、落下来的雪
-    const dusty = to === 'snow' && (o.back ? mix < 0.5 : mix > 0.5) ? '245,250,255' : '236,206,150';
+    const there = A.of(to).ride, dusty = (o.back ? mix < 0.5 : mix > 0.5) ? there.dust : '236,206,150', near = o.back ? 1 - mix : mix;
     for (let i = 0; i < 9; i++) {
       const p = (t * 1.5 + i / 9) % 1, r = 1 + Math.floor(p * 4);
       g.fillStyle = `rgba(${dusty},${(0.6 * (1 - p)).toFixed(2)})`;
       g.fillRect(Math.round(x + 6 - p * 26 - G.hash2(i, 4) * 6), Math.round(y - 2 - p * 9 * G.hash2(i, 6)), r + 1, r);
     }
-    weather(g, W, H, t, to, o.back ? 1 - mix : mix);
+    if (near > 0) there.weather(g, W, H, t, near);
     const dark = G.clamp((s.clock - 18.4) / 1.6, 0, 1);
     if (dark) {
       G.Scenery.night(g, W, H, 0.62 * dark, [{ x: x + 58, y: y - 30, r: 46, a: 0.24 }]);
@@ -166,31 +132,19 @@
     }
     g.restore();
   };
-  function weather(g, W, H, t, to, k) {
-    if (k <= 0) return;
-    for (let i = 0; i < 30; i++) {
-      const a = G.hash2(i, 71), c = G.hash2(i, 73);
-      if (to === 'snow') {
-        g.fillStyle = `rgba(255,255,255,${(0.85 * k).toFixed(2)})`;
-        const x = G.wrap(a * W - t * (40 + 30 * c) + 6 * Math.sin(t * 1.4 + i), W), y = (c * H + t * (22 + 16 * a)) % H;
-        g.fillRect(Math.round(x), Math.round(y), i % 4 ? 1 : 2, i % 4 ? 1 : 2);
-      } else if (i < 14) {
-        g.fillStyle = `rgba(255,240,200,${(0.6 * k * (0.5 + 0.5 * Math.sin(t * 2 + i))).toFixed(2)})`;
-        g.fillRect(Math.round(G.wrap(a * W - t * (120 + 60 * c), W)), Math.round(H * 0.3 + c * H * 0.42), 5 + (i % 4) * 4, 1);
-      }
-    }
-  }
+  /** 各镇画自己那头的景接着用。 */
+  V.kit = { hills, road, plant };
 
   // ---------- 驿站面板上的小画 ----------
-  /** 176 × 88：远景前头立着镇上最像样的几样东西。 */
+  /**
+   * 176 × 88：远景前头立着镇上最像样的几样东西。照登记里的 card 来：
+   * from 从远景的哪儿截起，sky 顶上那条天的颜色，under 远景底下垫的，ground 眼前的地，put(at) 摆东西，at(画, 中间在哪, 脚在哪)。
+   */
   V.card = (id) => memo('card:' + id, () => {
-    const W = 176, H = 88, b = Px.brush(W, H), far = A.backdrop(id);
-    b.r(0, 0, W, H, id === 'sand' ? '#e9bd72' : '#f1f6fb').put(far, id === 'sand' ? -150 : -88, 8).r(0, 0, W, 9, id === 'sand' ? '#79c3dc' : '#6fb0dc');
-    const y0 = 78;
-    b.r(0, y0 + 2, W, H - y0 - 2, id === 'sand' ? '#eecb84' : '#e6eff7');
-    const at = (c, x, y) => b.put(c, Math.round(x - c.width / 2), y - c.height);
-    if (id === 'sand') { at(K.adobe(1), 36, 81); at(K.palm(0), 10, 84); at(K.pavilion(), 104, 84); at(K.camel(1, 0), 156, 86); }
-    else { at(K.pine(1), 14, 84); at(K.cabin(0), 60, 82); at(K.pine(0), 106, 82); at(K.snowman(), 130, 85); at(K.pine(2), 160, 86); }
+    const W = 176, H = 88, y0 = 78, b = Px.brush(W, H), far = Px.brush(544, 80), me = A.of(id), q = me.card;
+    me.horizon(far, far.w);
+    b.r(0, 0, W, H, q.under).put(far.c, -q.from, 8).r(0, 0, W, 9, q.sky).r(0, y0 + 2, W, H - y0 - 2, q.ground);
+    q.put((c, x, y) => b.put(c, Math.round(x - c.width / 2), y - c.height));
     return b.c;
   });
 })(globalThis.G = globalThis.G || {});

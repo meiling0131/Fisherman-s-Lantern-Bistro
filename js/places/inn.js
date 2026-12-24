@@ -29,8 +29,6 @@
   const NOTES = {
     happy: ['夜里想喝口热的，热水就到了。', '被窝里有太阳的味道，一觉睡到天亮。', '菜是热的，人也是热的。', '推开窗就是河，舍不得走。', '下回带我娘一起来住。', '给家里写信，头一句就是这间店。', '床软，水热，老板娘好说话。', '楼下那口汤，我在楼上闻着就饿了。'],
     plain: ['一夜好睡。', '窗外有灯，睡得踏实。', '赶路的人，有张床就很好。', '听了一夜的潮声。', '楼梯有点响，不过挺好。', '清早的河面上全是雾，好看。'],
-    sand: ['从沙漠里来，头一回听着水声睡觉。', '月牙镇夜里冷，这儿的被窝真暖。', '窗外那么多水，像做梦一样。', '骆驼要是也能上楼就好了。', '回去要告诉镇上的人，这儿有张好床。'],
-    snow: ['从雪山下来，这儿的风是软的。', '云顶镇这会儿还下着雪，我在这儿开着窗睡。', '早上看见河没有冻住，愣了好一会儿。', '带了一把沙棘给老板娘，放在桌上了。', '楼下的热汤，走之前再喝一碗。'],
   };
 
   const FAR = 1.2, ABROAD = 2;                   // 外地来的多付几成；出远门的人，投宿的比例翻几倍
@@ -184,7 +182,7 @@
 
   function checkout(s, g) {
     const r = s.inn.rooms[g.room], coins = Math.round(I.price(s) * (r.happy ? HAPPY : 1) * (r.town ? FAR : 1) * G.Cats.rent(s));
-    const plain = G.pick(NOTES[r.town || (r.happy ? 'happy' : 'plain')].filter((t) => !s.inn.notes.slice(0, 4).some((n) => n.text === t)));
+    const plain = G.pick((r.town ? G.TOWNS[r.town].notes : NOTES[r.happy ? 'happy' : 'plain']).filter((t) => !s.inn.notes.slice(0, 4).some((n) => n.text === t)));
     const text = G.Cats.note(s, g.room) || plain;      // 有时候写的是猫
     G.addCoins(s, coins, true);
     s.daily.inn += coins;

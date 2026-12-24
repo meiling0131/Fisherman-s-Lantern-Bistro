@@ -10,7 +10,7 @@
 
   // ---------- 彩串 ----------
 
-  const top = (l) => (l.px != null ? { x: l.px, y: l.py, foot: 7 * TILE - 0.5 } : { x: l.x * TILE + 8, y: (l.y + 1) * TILE - 25, foot: (l.y + 1) * TILE - 2 });      // 邻镇的绳子拴在房檐、棚檐上
+  const top = (l) => (l.px != null ? { x: l.px, y: l.py, foot: l.foot } : { x: l.x * TILE + 8, y: (l.y + 1) * TILE - 25, foot: (l.y + 1) * TILE - 2 });      // 邻镇的绳子拴在房檐、棚檐上
   const cords = {};
   /** 两根街灯之间的一根绳：微微垂着。 */
   function cord(a, b) {

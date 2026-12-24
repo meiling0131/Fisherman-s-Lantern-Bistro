@@ -8,7 +8,7 @@
   const TILE = G.TILE;
 
   // 像素级地形分类
-  const GRASS = 0, DIRT = 1, SAND = 2, SHALLOW = 3, DEEP = 4, FLOOR = 5, MAT = 6, FAR = 7, ICE = 8, HOT = 9;      // 后两样在云顶镇：冻住的湖面、温泉
+  const GRASS = 0, DIRT = 1, SAND = 2, SHALLOW = 3, DEEP = 4, FLOOR = 5, MAT = 6, FAR = 7, ICE = 8, HOT = 9;      // 后两样在外镇：冻住的湖面、温泉
   const WATER = (1 << SHALLOW) | (1 << DEEP) | (1 << FAR) | (1 << HOT), LAND = ~WATER;      // 一种地形占一位，好一次问清四邻有哪些
 
   // 平常的颜色
@@ -19,6 +19,7 @@
     more: 0.9, wave: null, bank: null,
   };
   // 四季的地面：没写的颜色照旧。speck 是散在草上的小点（花、落叶）；more 是草上点得多密。
+  // 外镇的写在各镇自己的美术文件里，还有两样：wave 是风吹出来的波纹，bank 是水边的一圈青草。
   const LOOKS = {
     spring: { flowers: ['#ffc4d4', '#fff8e8', '#ffd65a', '#f7a2bc'], more: 0.8 },
     summer: { grass: ['#84c653', '#68b045', '#52983e', '#3f7d38'], tuft: '#33702f' },
@@ -28,23 +29,12 @@
       dirt: ['#eee6dc', '#dccfc0', '#c4b19c', '#9f8a78'], sand: ['#f6f1e2', '#ebe2cc', '#d8cbb0', '#bfae92'], pebble: '#9c8f86',
       shallow: ['#a4dde6', '#80c4d6', '#62a9c6'],
     },
-    // 邻镇：月牙镇的沙丘（wave 是风吹出来的波纹，bank 是泉边的一圈青草）、云顶镇的雪地
-    desert: {
-      grass: ['#f7dc9c', '#eecb84', '#e0b56c', '#c08c4c'], wave: '#d9ab62', tuft: '#c9974e', flowers: ['#b98a4a', '#cfa25a', '#b98a4a', '#e8c987'], more: 0.93,
-      dirt: ['#e6cfa6', '#d9bc8c', '#c0986a', '#96704a'], pebble: '#a8855c', bank: ['#a5c95a', '#86b148', '#5f8f3a'],
-      shallow: ['#a2efe4', '#6fd8d2', '#46bcc4'], deep: ['#2fa3b6', '#2189a2', '#1a6f8a'],
-    },
-    alpine: {
-      grass: ['#ffffff', '#f1f6fb', '#dfe9f3', '#b4c6da'], tuft: '#c2d2e0', flowers: ['#ffffff', '#cddcea', '#ffffff', '#e2ecf5'], more: 0.9,
-      dirt: ['#dcd9dc', '#c9c4ca', '#aba4ae', '#857d8c'], pebble: '#8f8897',
-      shallow: ['#7fc6dc', '#56a7c8', '#3f8ab2'], deep: ['#2f77a4', '#24628f', '#1b4f7a'],
-    },
   };
   const four = new Uint8ClampedArray(4), whole = new Uint32Array(four.buffer);
   /** 颜色写成一个整数，一个点一次写完。 */
   const ink = (hex) => { four.set(C.hex2rgb(hex)); four[3] = 255; return whole[0]; };
   function palette(look) {
-    const q = Object.assign({}, BASE, LOOKS[look]);
+    const q = Object.assign({}, BASE, typeof look === 'string' ? LOOKS[look] : look);
     q.brink = q.bank ? q.bank[2] : C.dim(q.grass[3], 0.25);
     q.gloss = C.mix(q.ice[0], q.ice[1], 0.4);
     for (const k of Object.keys(q)) if (Array.isArray(q[k])) q[k] = q[k].map(ink); else if (typeof q[k] === 'string') q[k] = ink(q[k]);
@@ -62,11 +52,11 @@
     };
   }
   const AROUND = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [dx, dy]));
-  const SEA = 38;                                // 从第几行起是远海
+  const COAST = 38;                              // 村子从第几行起是远海
 
-  /** 生成地面。look 是哪个季节的样子，见 G.Year.look。返回 { frames: [4 张画布], deck: 画布 }。 */
+  /** 生成地面。look 是哪个季节的样子，见 G.Year.look；外镇给的是它自己那套颜色。返回 { frames: [4 张画布], deck: 画布 }。 */
   Tl.build = (map, look) => {
-    const P = palette(look), W = map.w * TILE, H = map.h * TILE, rest = map.restaurant, stage = rest.stage;
+    const P = palette(look), W = map.w * TILE, H = map.h * TILE, rest = map.restaurant, stage = rest.stage, SEA = map.town ? Infinity : COAST;
     const inRest = (tx, ty) => tx >= rest.ox && tx < rest.ox + rest.w && ty >= rest.oy && ty < rest.oy + rest.h;
 
     // ---- 1. 每个像素属于哪种地形。四周都一样的格子整格就是它，挨着别样的才拿噪声把边界揉歪 ----
@@ -151,7 +141,7 @@
     }
 
     // ---- 4. 水面：波纹和岸边的浪花一帧一个样 ----
-    const frames = [0, 1, 2, 3].map((f) => {
+    const far = map.town && G.TownArt.backdrop(map), frames = [0, 1, 2, 3].map((f) => {
       const buf = base.slice();
       for (let y = 2; y < H; y += 3) {                             // 每六行两道波纹：上面一道亮，下面一道暗
         const row = (y / 6) | 0, high = y % 6 === 2, step = ((G.hash2(row, 7) * 64) | 0) + f * 3, off = high ? step : step * 2 + 13, gap = high ? 26 : 34;
@@ -164,7 +154,7 @@
       for (const i of shoal) if ((((i % W) >> 2) + (((i / W) | 0) >> 2) + f) % 4) buf[i] = tint[cls[i]][0];
       const cv = Px.make(W, H, true), g = cv.getContext('2d');
       g.putImageData(new ImageData(new Uint8ClampedArray(buf.buffer), W, H), 0, 0);
-      if (map.town) g.drawImage(G.TownArt.backdrop(map.town), 0, 0);
+      if (far) g.drawImage(far, 0, 0);
       return cv;
     });
 

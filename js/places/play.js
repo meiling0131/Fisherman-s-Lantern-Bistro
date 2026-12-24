@@ -1,4 +1,4 @@
-// 游艺：海湾大集上的套圈、捞金鱼、赛螃蟹，月牙镇的赛骆驼，云顶镇的滑雪橇。
+// 游艺：海湾大集上的套圈、捞金鱼、赛螃蟹；外镇自己的跑道，写在各镇的文件里（月牙镇赛骆驼，云顶镇滑雪橇）。
 // 只管规则：g 是玩着的那一局，画面和手势在 ui/play.js；彩头怎么花在 places/bazaar.js。不依赖 DOM。
 // 场子一律宽 150、高 104，和小窗的画布一样大。
 (function (G) {
@@ -12,10 +12,9 @@
     toss: { name: '套圈', kind: 'toss', how: '按住往后拉，松手抛出去。拉得越远，抛得越远' },
     scoop: { name: '捞金鱼', kind: 'scoop', how: '按住下网，松手起网。纸泡久了、动急了会破' },
     crab: { name: '赛螃蟹', kind: 'run', lanes: 3, how: '点哪条道，就往哪条道跑。躲开石头，吃小虾加速', rivals: ['铁钳', '红将军', '横行霸'] },
-    camel: { name: '赛骆驼', kind: 'run', lanes: 4, town: 'sand', how: '点哪条道，就往哪条道跑。躲开仙人掌，喝口水加速', rivals: ['沙里飞', '大脚板', '月牙儿'] },
-    sled: { name: '滑雪橇', kind: 'run', lanes: 5, town: 'snow', how: '点哪条道，就往哪条道滑。躲开松树，穿过旗门加速', rivals: ['北叔', '小雪', '大山'] },
   };
   P.IDS = Object.keys(G.GAMES);
+  P.add = (id, def) => { G.GAMES[id] = def; P.IDS.push(id); };
 
   // near 拉多远才算数；far 最多拉多远；k 拉一分飞几分；fly 飞多久；hit 离多近算套中；walk 大白鹅一秒走多远
   const TOSS = { rings: 5, near: 4, far: 36, k: 2.4, fly: 0.7, hit: 7, walk: 15 };

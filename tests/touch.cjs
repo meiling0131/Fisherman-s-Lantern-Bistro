@@ -1100,6 +1100,13 @@ async function trip({ p, touch }) {
     for (const town of G.Town.IDS) for (let seed = -100; seed < 500; seed++) { try { G.Sprites.char(G.TownArt.stranger(town, seed)); } catch (e) { bad.push(`${town} ${seed} ${e.message}`); } }
     return bad;
   }), []);
+  // 每处邻镇的地图上，样样东西都有画
+  assert.deepEqual(await p.evaluate(() => {
+    const bad = new Set(), here = G.map, env = { state: G.state, time: 0, frame: 0, look: '' };
+    for (const id of G.Town.IDS) { G.map = G.TownMap.build(id, G.state); for (const o of G.map.objects) if (!G.Objects.sprite(o, env)) bad.add(`${id} ${o.kind}`); }
+    G.map = here;
+    return [...bad];
+  }), []);
 
   // 站在驿站跟前，动作键打开它，挑月牙镇
   await keySays('驿站');

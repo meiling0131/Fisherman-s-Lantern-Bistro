@@ -38,6 +38,7 @@
     bazaar: { sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 places/bazaar.js
   });
 
+  const each = (fn) => Object.fromEntries(G.Town.IDS.map((id) => [id, fn()]));      // 每处邻镇一份
   G.newState = () => ({
     v: G.SAVE_VERSION,
     savedAt: 0,
@@ -101,9 +102,9 @@
     feast: { day: 0, theme: '' },      // 下一场（或刚办过的）鱼宴，见 shop/feast.js
     plaques: {},          // 鱼宴得的匾：主题 -> 1 铜 2 银 3 金
     shop: { wood: 0, stone: 0 },       // 今天已买的限量材料
-    towns: { sand: { been: 0, trade: false, heard: {} }, snow: { been: 0, trade: false, heard: {} } },      // 邻镇：去过几回、货郎捎不捎那边的料、问到了哪几样口味，见 places/town.js
-    flavor: { sand: {}, snow: {} },    // 改良过的菜：镇 -> 菜 -> { star, add }，见 shop/flavor.js
-    branch: { sand: 0, snow: 0 },      // 分店哪天开的，0 没开
+    towns: each(() => ({ been: 0, trade: false, heard: {} })),      // 邻镇：去过几回、货郎捎不捎那边的料、问到了哪几样口味，见 places/town.js
+    flavor: each(() => ({})),          // 改良过的菜：镇 -> 菜 -> { star, add }，见 shop/flavor.js
+    branch: each(() => 0),             // 分店哪天开的，0 没开
     bazaar: { sold: 0, tokens: 0, tray: [], decor: {}, fish: {}, clothes: {}, wear: '', best: {}, shows: {} },      // 大集：自家摊位一共卖了多少、彩头、摊上摆什么、换来的摆设、养的金鱼、衣裳、游艺最好成绩、看过的戏，见 places/bazaar.js
     sea: { got: {}, fed: {}, route: {}, notes: {}, trips: 0, best: { coins: 0, fish: 0 } },      // 出海：灯 -> 这一单每样收了几份、灯 -> 送到过几回、开了哪几条航线、漂流瓶里的条子 -> 哪天捞到、出过几趟、最好的一趟，见 places/sea.js
     stats: {

@@ -1,5 +1,5 @@
 // 邻镇的界面：驿站（挑去哪、口味本）、回村的车、市集、掌勺的、镇民说话；坐车那几秒的画面；镇上的提示。
-// 规则在 places/town.js，画在 art/town.js 和 art/ride.js。
+// 规则在 places/town.js，画在 art/town.js、art/ride.js 和各镇自己的美术文件。
 (function (G) {
   'use strict';
 
@@ -104,7 +104,7 @@
       const s = G.state, t = here(), q = arg.got || G.Town.lesson(s), id = q ? q.dish : t.second.dish, R = G.RECIPES[id];
       const have = G.Town.have(s, t.fish), stars = G.Flavor.total(s, G.Town.at), wait = q && !arg.got && stars < q.star;
       const gift = `${name(Object.keys(R.needs).find((it) => t.goods[it]))} ×${G.Town.LESSON}`;
-      return `${speaker(G.TownArt.MASTER[G.Town.at], t.master.name, arg.got ? q.done : !q || wait ? t.master.known : q.ask)}
+      return `${speaker(t.master.id, t.master.name, arg.got ? q.done : !q || wait ? t.master.known : q.ask)}
         <div class="row${arg.got ? ' focus' : ''}">${ico(id, 'xl')}<div><div class="name">${esc(R.name)} ${P.price(R.price)} <span class="lv leaf">当地菜</span></div>
           ${things(Object.keys(R.needs))}<div class="desc${arg.got ? ' next' : ''}">${arg.got ? `学会了，回灶台就能做。还送你${gift}` : !q ? '两样手艺都会了' : wait ? `攒够 ${q.star} 星才教。回灶台翻到「改良」，照这儿的口味加料` : `学会了还送你${gift}`}</div>
           ${wait ? `<div class="bar green"><i style="width:${Math.round((100 * stars) / q.star)}%"></i></div>` : ''}</div>${wait ? `<div class="acts"><b class="star-n">${ico('star', 's')}${stars}/${q.star}</b></div>` : ''}</div>

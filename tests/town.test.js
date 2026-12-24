@@ -699,8 +699,8 @@ test('云顶镇：冰上滑得快；在温泉里泡一会儿，今天走路都�
   const dash = (x, y) => { G.Actor.place(p, x, y); const from = p.x; G.Sim.steer(1, 0); run(0.3); G.Sim.steer(0, 0); return p.x - from; };
   const slow = dash(8, 8), fast = dash(ice[0].x, ice[0].y);
   assert.ok(fast > slow * 1.3, `冰上 ${fast} 路上 ${slow}`);
-  const pool = map.spots.pool, log = record('town:soak');
-  G.Actor.place(p, pool.x, pool.y);
+  const pool = map.hot.lastIndexOf(1), log = record('town:soak');
+  G.Actor.place(p, pool % map.w, Math.floor(pool / map.w));
   run(5);
   assert.equal(log.length, 1);
   assert.equal(s.daily.soak, 1);

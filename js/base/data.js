@@ -297,7 +297,7 @@
     { id: 'fest', icon: 'lantern', text: '去节庆台过一个节', hint: '逢年过节，广场上搭起台子，玩一回有节礼，还能学会一道节日菜。', goal: 1, reward: 300, when: (s) => s.buildings.restaurant >= 2 && !!(G.Fest.today(s) || G.Fest.next(s)), now: (s) => !!G.Fest.today(s) && !G.Fest.played(s), cur: (s) => count(s.fests) },
     { id: 'skill', icon: 'book', text: '教一个帮手练成熟手', hint: '在“居民”里点“练手艺”。练高一级，干活快一截，带回来的也多。', goal: 1, reward: 300, when: (s) => s.buildings.restaurant >= 3 && s.residents.some((r) => r.job), cur: (s) => s.residents.filter((r) => r.lv >= 2).length },
     { id: 'machines', icon: 'axe', text: '东山上造好两样机器', hint: '伐木风车和采石吊架，造好就自己往箱子里攒木头、石头。', goal: 2, reward: 600, when: at('road', 1), cur: (s) => Math.min(1, s.buildings.lumber) + Math.min(1, s.buildings.quarry) },
-    { id: 'town', icon: 'cart', text: '坐车去一趟邻镇', hint: '村东的驿站，天天有车去月牙镇。镇上能买料、叉鱼、学菜，还能赛骆驼。', goal: 1, reward: 800, when: at('road', 2), cur: (s) => count({ sand: s.towns.sand.been, snow: s.towns.snow.been }) },
+    { id: 'town', icon: 'cart', text: '坐车去一趟邻镇', hint: '村东的驿站，天天有车去月牙镇。镇上能买料、叉鱼、学菜，还能赛骆驼。', goal: 1, reward: 800, when: at('road', 2), cur: (s) => G.Town.IDS.filter((t) => s.towns[t].been > 0).length },
     { id: 'taste', icon: 'spice', text: '改良出一道三星的菜', hint: '在灶台翻到“改良”，给菜加一到三样料。五样味道越接近那边的口味，星越多。', goal: 3, reward: 1000, when: been, cur: (s) => Math.max(0, ...G.Town.IDS.map((t) => Math.max(0, ...Object.values(s.flavor[t]).map((q) => q.star)))) },
     { id: 'goldfish', icon: 'goldfish', text: '捞到 3 种金鱼', hint: '大集 2 级有捞金鱼的木盆。对准了再按，纸泡久了会破。每养一种，店里客人多一点。', goal: 3, reward: 500, when: at('bazaar', 2), cur: (s) => G.Bazaar.kinds(s) },
     { id: 'crab', icon: 'crab', text: '赛螃蟹跑个第一', hint: '大集升到 3 级，沙滩上画了跑道。点哪条道就往哪条道跑，躲石头，吃小虾。', goal: 8, reward: 600, when: at('bazaar', 2), cur: (s) => s.bazaar.best.crab || 0 },

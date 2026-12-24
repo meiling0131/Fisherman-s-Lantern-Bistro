@@ -274,11 +274,10 @@
     fur: { name: '雪岭皮袄', from: 'mart', tags: ['winter', 'snow'], coins: 14000, need: 'snow', desc: '云顶镇的皮子，三九天也暖和', look: { shirtColor: '#b98a5f', pantsColor: '#7a4e36', apron: false, cut: 'coat', fur: '#f4efe6', hat: 'fur', hatColor: '#f4efe6' } },
     bride: { name: '红嫁衣', from: 'mart', tags: ['joy'], coins: 30000, need: 'home', desc: '等他回来，就能穿了', look: { shirtColor: '#d8322c', pantsColor: '#b82226', apron: false, hatColor: '#ffcf4d', cut: 'fairy', trim: '#ffcf4d', sash: '#ffcf4d', print: { kind: 'hem', ink: '#ffcf4d', on: 'skirt' } } },
   };
-  const FAR = { sand: '先去一趟月牙镇', snow: '先去一趟云顶镇', home: '等他回来再裁' };
   /** 这身现在为什么裁不了；裁得了是空串。 */
   Z.whyNot = (s, id) => {
     const need = G.CLOTHES[id].need;
-    return !need || (need === 'home' ? s.tale.home > 0 : s.towns[need].been > 0) ? '' : FAR[need];
+    return !need ? '' : need === 'home' ? (s.tale.home > 0 ? '' : '等他回来再裁') : G.Town.unseen(s, need);
   };
   /** 买一身，买了就换上：ok | have | lock | poor。 */
   Z.dress = (s, id) => {

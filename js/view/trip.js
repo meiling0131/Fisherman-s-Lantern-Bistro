@@ -1,10 +1,10 @@
-// 邻镇会动的画面：街上的过路人、泉眼的热气、炊烟、飘沙、晚霞、星星和极光，还有谁头顶上该冒个气泡。
-// 房子、树、镇民画在 art/town.js；人在哪个镇、问过谁了，看 G.Town。
+// 邻镇会动的画面：街上的过路人、炊烟、温泉的热气、晚霞、星星，还有谁头顶上该冒个气泡。各镇自己的（飘沙、月牙、极光）在它的美术文件里。
+// 房子、树、镇民画在 art/town.js 和各镇的文件里；人在哪个镇、问过谁了，看 G.Town。
 (function (G) {
   'use strict';
 
   const V = (G.Trip = {});
-  const A = G.TownArt, R = G.Render, { TILE, wrap } = G;
+  const A = G.TownArt, R = G.Render, { TILE } = G;
   const SKY = 60;                                // 天占最上面多少像素
 
   function actors(queue) {
@@ -12,7 +12,7 @@
     for (const c of G.Town.crowd) queue(c.actor, c.look || (c.look = A.stranger(G.Town.at, c.seed)));
   }
 
-  // ---------- 冒烟、热气、飘沙 ----------
+  // ---------- 冒烟、热气 ----------
 
   /** 从 (x, y) 往上飘的一缕：n 团，越往上越大越淡。 */
   function plume(wg, cam, time, x, y, n, rise, col, seed) {
@@ -22,11 +22,11 @@
       wg.fillRect(px, py, size, size); wg.fillRect(px + 1, py - 1, Math.max(1, size - 2), size + 2);
     }
   }
-  const CHIMNEYS = { sand: [[190, 82, 18]], snow: [[132, 30, 30], [420, 28, 30]] };      // 馕坑、木屋的烟囱：x, y, 飘多高
-  let pool = null;                               // 温泉的水面有哪些格
+  let pool = { map: null, at: [] };              // 这张地图上，温泉的水面有哪些格
   function steam(wg, cam, time) {
-    if (!pool) { pool = []; G.map.hot.forEach((v, i) => { if (v) pool.push([i % G.map.w, Math.floor(i / G.map.w)]); }); }
-    pool.forEach(([x, y], i) => {
+    const map = G.map;
+    if (pool.map !== map) { pool = { map, at: [] }; map.hot.forEach((v, i) => { if (v) pool.at.push([i % map.w, Math.floor(i / map.w)]); }); }
+    pool.at.forEach(([x, y], i) => {
       if (i % 3) return;
       const t = (time * 0.22 + G.hash2(x, y)) % 1, w = 5 + Math.round(t * 9);
       wg.fillStyle = `rgba(255,255,255,${(0.42 * Math.sin(Math.PI * t)).toFixed(3)})`;
@@ -34,21 +34,12 @@
       wg.fillRect(px, py, w, 3); wg.fillRect(px + 2, py - 2, w - 4, 7);
     });
   }
-  /** 贴着沙丘吹过去的沙。 */
-  function sand(wg, cam, time) {
-    const w = wg.canvas.width, h = wg.canvas.height;
-    for (let i = 0; i < 16; i++) {
-      const gust = 0.5 + 0.5 * Math.sin(time * 0.5 + i * 0.9), len = 5 + i % 4 * 4;
-      const x = Math.floor(wrap(i * 91.7 + time * (46 + i % 5 * 9) - cam.x, w + len) - len), y = Math.floor(wrap(i * 57.3 + Math.sin(time * 1.1 + i) * 5 - cam.y, h));
-      wg.fillStyle = `rgba(255,238,196,${(0.6 * gust).toFixed(3)})`;
-      wg.fillRect(x, y, len, 1);
-    }
-  }
   function overlay(wg, cam, time) {
-    const id = G.Town.at;
-    if (!CHIMNEYS[id]) return;                   // 在村里、在海上，都不归这儿画
-    CHIMNEYS[id].forEach(([x, y, rise], i) => plume(wg, cam, time, x, y, 5, rise, '250,246,240', i * 0.37));
-    if (id === 'snow') steam(wg, cam, time); else sand(wg, cam, time);
+    const me = A.of(G.Town.at);
+    if (!me) return;                             // 在村里、在海上，都不归这儿画
+    me.smoke.forEach(([x, y, rise], i) => plume(wg, cam, time, x, y, 5, rise, '250,246,240', i * 0.37));
+    steam(wg, cam, time);
+    if (me.over) me.over(wg, cam, time);
     dusk(wg, cam, G.state.clock);
   }
 
@@ -64,38 +55,18 @@
       wg.fillRect(0, y, wg.canvas.width, 4);
     }
   }
-  /** 夜里的天：星星；月牙镇一弯月亮，云顶镇一道极光。 */
+  /** 夜里的天：星星，还有各处自己的：月牙镇一弯月亮，云顶镇一道极光。 */
   function sky(wg, cam, time, k) {
-    const w = wg.canvas.width, W = G.map.w * TILE;
+    const w = wg.canvas.width, W = G.map.w * TILE, me = A.of(G.Town.at);
     if (cam.y > SKY) return;
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < W / 6.05; i++) {
       const x = Math.floor(G.hash2(i, 41) * W) - cam.x, y = Math.floor(Math.pow(G.hash2(i, 43), 1.5) * 34) - cam.y;
       if (x < 0 || x >= w || y < 0) continue;
       const a = k * (0.55 + 0.45 * Math.sin(time * (1 + G.hash2(i, 47) * 2) + i));
       wg.fillStyle = `rgba(255,252,232,${a.toFixed(3)})`;
       wg.fillRect(x, y, i % 9 === 0 ? 2 : 1, 1);
     }
-    if (G.Town.at === 'sand') {
-      const cx = 452 - cam.x, cy = 17 - cam.y;
-      for (let y = -12; y <= 12; y++) {
-        const o = Math.sqrt(Math.max(0, 144 - y * y)), q = Math.sqrt(Math.max(0, 121 - (y + 3) * (y + 3)));      // 外圈一个圆，里头挖掉一个偏右上的圆
-        const x0 = -o, x1 = Math.min(o, 5 - q);
-        if (o < 1 || x1 <= x0) continue;
-        wg.fillStyle = `rgba(255,240,176,${k.toFixed(3)})`;
-        wg.fillRect(Math.round(cx + x0), cy + y, Math.max(1, Math.round(x1 - x0)), 1);
-      }
-      return;
-    }
-    wg.globalCompositeOperation = 'lighter';
-    for (let x = 0; x < w; x += 2) {
-      const X = x + cam.x, top = 8 + 7 * Math.sin(X / 58 + time * 0.12) + 4 * Math.sin(X / 23 - time * 0.2), len = 17 + 8 * Math.sin(X / 31 + time * 0.3), a = k * (0.24 + 0.2 * Math.sin(X / 7 + time * 1.1) * Math.sin(X / 90 + time * 0.25));
-      if (a <= 0.02) continue;
-      for (const [u, c, m] of [[0, '150,90,220', 0.5], [0.3, '70,220,190', 0.9], [0.65, '90,240,150', 1]]) {
-        wg.fillStyle = `rgba(${c},${(a * m).toFixed(3)})`;
-        wg.fillRect(x, Math.round(top + len * u) - cam.y, 2, Math.ceil(len * 0.36));
-      }
-    }
-    wg.globalCompositeOperation = 'source-over';
+    if (me.night) me.night(wg, cam, time, k, W);
   }
 
   // ---------- 头顶的气泡 ----------

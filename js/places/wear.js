@@ -135,11 +135,10 @@
 
   /** 衣橱还没到日子：返回一句话。手里已经有衣裳、头饰的，照样换得了。 */
   W.why = (s) => (Object.keys(s.bazaar.clothes).length || Object.keys(s.wear.own).length ? '' : G.Gate.why(s, 'wardrobe'));
-  const WAIT = { cat: '等家里有了猫', home: '等他回来', sand: '先去一趟月牙镇', snow: '先去一趟云顶镇' };
   /** 这一样现在为什么买不了；买得了是空串。 */
   W.whyNot = (s, id) => {
     const need = thing(id).need;
-    return !need || (need === 'cat' ? s.cat.home : need === 'home' ? s.tale.home > 0 : s.towns[need].been > 0) ? '' : WAIT[need];
+    return !need ? '' : need === 'cat' ? (s.cat.home ? '' : '等家里有了猫') : need === 'home' ? (s.tale.home > 0 ? '' : '等他回来') : G.Town.unseen(s, need);
   };
 
   /** 跟阿锦买一身（一样），买了就换上：ok | have 有了 | mart 布庄才有 | gift 不卖 | lock 还不到时候 | poor。 */

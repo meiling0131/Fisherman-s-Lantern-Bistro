@@ -158,14 +158,15 @@
   };
 
   // ---------- 地面 ----------
-  const LAND = { sand: 'desert', snow: 'alpine' };
-  const grounds = {};                         // 铺好的：村子是 ''，两个镇子各一张，来回走不用重铺
+  const grounds = {};                         // 铺好的：村子是 ''，还有最近去的那一处（大的一张十几 MB，去得多了不能都留着）
   /** 一张地图的地面：四张轮着动的水面，还有盖在水上的木板。小馆扩建、换了季节就重铺；栈桥接长了只换木板。 */
   R.ground = (map, look) => {
     const id = map.town || '';
     let g = grounds[id];
-    if (!g || g.stage !== map.restaurant.stage || g.look !== look) g = grounds[id] = G.Tiles.build(map, look);
-    else if (g.pier !== map.pier.level) { g.deck = G.Tiles.deck(map); g.pier = map.pier.level; }
+    if (!g || g.stage !== map.restaurant.stage || g.look !== look) {
+      if (id) for (const k of Object.keys(grounds)) if (k) delete grounds[k];
+      g = grounds[id] = G.Tiles.build(map, look);
+    } else if (g.pier !== map.pier.level) { g.deck = G.Tiles.deck(map); g.pier = map.pier.level; }
     return g;
   };
   /** 把一整张地图大小的底图画到画面上；地图上沿外头，拿最上面几行倒过来补。 */
@@ -298,10 +299,10 @@
 
   /** 村里、镇上。 */
   function ashore(dt) {
-    const s = G.state, town = G.Town.at, home = !town, look = town ? '' : G.Year.look(s), env = R.env(look), W = G.Water, L = G.Light;
+    const s = G.state, away = G.TownArt.of(G.Town.at), home = !away, look = away ? '' : G.Year.look(s), env = R.env(look), W = G.Water, L = G.Light;
     G.Lodge.frame(dt);
     R.follow(dt);
-    const g = R.ground(G.map, LAND[town] || look);
+    const g = R.ground(G.map, away ? away.ground : look);
     lay(g.frames[R.wave()], true);
     if (home) { W.rush(); W.lamps(); G.SeaView.yonder(); }
     W.fish(true);                                             // 水里的鱼在木板下面
@@ -322,7 +323,7 @@
     const dark = L.dark(s.clock), lit = L.lamps(G.map);
     if (dark) L.night(dark, home ? G.Lodge.lights(lit).concat(W.lit) : lit);
     for (const fn of R.signs) fn(wg, cam, R.time);
-    L.drift(look, home ? G.Year.sky(s) : town === 'snow' ? '飘雪' : '', s.clock);
+    L.drift(look, home ? G.Year.sky(s) : away.air || '', s.clock);
     if (home) L.glow(dt);
   }
 
