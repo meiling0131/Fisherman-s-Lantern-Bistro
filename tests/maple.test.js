@@ -426,6 +426,16 @@ test('四段在镇上一段一段讲：一到先去还伞，天黑敲钟，再�
   assert.equal(MAPLE.draw(Object.assign({}, s, { daily: { weather: '晴天' } })), 1);
 });
 
+test('村里没别的事，大按钮催她去讲下一段：还伞一早就催，敲钟、数渔火午场收了才催；他在家就等他下了学', () => {
+  const s = fresh(); Object.assign(s.buildings, { restaurant: 5 }); s.tale.from = 1;
+  const go = (seen, clock, home = 0) => {
+    s.side.seen = Object.fromEntries(STEPS.slice(0, seen).map((id) => [id, 24])); s.tale.home = home; s.day = 9; s.clock = clock;
+    return G.Side.abroad(s).filter((q) => q.arc === 'maple').length;
+  };
+  assert.deepEqual([go(0, 9), go(1, 9), go(2, 9), go(2, 14.5), go(3, 9), go(3, 14.5)], [0, 1, 0, 1, 0, 1]);
+  assert.deepEqual([go(3, 14.5, 1), go(3, 17.2, 1), go(4, 17.2, 1)], [0, 1, 0]);
+});
+
 test('他回来了：第四段等他一块儿来的那一趟；五点以后出发他才跟着', () => {
   const s = wide({ seen: 3, clock: 19.5 });
   s.tale.home = 1;

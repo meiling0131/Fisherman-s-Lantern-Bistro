@@ -12,7 +12,7 @@
       { id: 'maple1', when: (s) => !s.open && s.clock < 17 },
       { id: 'maple2', place: 'maple', who: 'umb' },
       { id: 'maple3', place: 'maple', who: 'bell', dark: true },
-      { id: 'maple4', place: 'maple', who: 'lamps', dark: true, when: (s) => s.clock >= 19 && (!home(s) || aboard(s)) },
+      { id: 'maple4', place: 'maple', who: 'lamps', dark: true, home: (s) => home(s) && s.clock < 17, when: (s) => s.clock >= 19 && (!home(s) || aboard(s)) },      // 等他下学
     ],
     gifts: {
       maple1: () => ({ icon: 'boat', text: '渡口的船，往后也去枫桥' }),

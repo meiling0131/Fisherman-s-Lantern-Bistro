@@ -95,7 +95,7 @@
   }
   function answer(s) { const n = me(s).bag.mpbell; say(RING[n % 4]); earn(s, n % 12 ? { coins: 30, wine: n % 2 } : { coins: 120 }, G.player); }
 
-  // 桥心数渔火（面板在 ui/maple.js）：一晚一回，数过了，第二天小馆多两位客人
+  // 桥心数渔火（面板在 ui/maple.js）：一晚一回，第二天小馆多两位客人
   M.N = 7;
   M.today = (s) => did(s, 'lamps', 0);
   M.times = (s) => me(s).bag.mplamps || 0;
