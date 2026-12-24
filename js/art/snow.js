@@ -247,7 +247,6 @@
     sprites: {
       cabin: (o) => cabin(o.v), smokery: (o, t) => smokery(fire(t)), bazaar: bazaarSnow, pine: (o) => pine(o.v), boulder: (o) => boulder(o.v), iceblocks, snowman, bush, sled: (o, t) => sled(slow(t * 3, 1)), logs: woodpile,
     },
-    foot: { pine: 10, boulder: 8, snowman: 7, bush: 8 },
     horizon, rim,
     shop: {
       house: () => cabin(1), front: [7, 45, 74, 5, 10, 32], door: [53, 23], window: [17, 60], note: 36,

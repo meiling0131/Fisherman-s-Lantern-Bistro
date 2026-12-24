@@ -288,7 +288,7 @@
   function woods(b) {
     V.relief(b, BANKS, FACE.map((c, i) => (i === 4 ? '#e9f1f8' : c)), { rim: '#ffffff' });
     // 树底下的影子，落在雪上一团一团的
-    each(sites('fir'), (x, y) => b.ell(x * 16 + 12, y * 16 + 13, 17, 6, 'rgba(96,128,180,.22)').ell(x * 16 + 10, y * 16 + 14, 12, 3.6, 'rgba(84,116,168,.26)').r(x * 16 + 7, y * 16 + 12, 2, 1, PAL.shadow).r(x * 16 - 2, y * 16 + 13, 20, 1, PAL.shadow).r(x * 16 - 3, y * 16 + 14, 22, 1, PAL.shadow).r(x * 16 - 2, y * 16 + 15, 20, 1, PAL.shadow).r(x * 16 + 7, y * 16 + 16, 2, 1, PAL.shadow));
+    each(sites('fir'), (x, y) => b.ell(x * 16 + 12, y * 16 + 13, 17, 6, 'rgba(96,128,180,.22)').ell(x * 16 + 10, y * 16 + 14, 12, 3.6, 'rgba(84,116,168,.26)'));
     // 掉下来的松针、松塔，埋着半截的枯枝
     for (let i = 0; i < 90; i++) {
       const x = 600 + hash2(i, 61) * 524, y = 552 + hash2(i, 63) * 130, k = i % 6;
@@ -299,6 +299,15 @@
   }
   const BANKS = [{ up: 7, down: 17, at: [[566, 536, 34], [640, 533, 44], [698, 536, 22]] }, { up: 7, down: 17, at: [[740, 536, 22], [800, 532, 46], [930, 535, 46], [1040, 531, 46], [1140, 534, 40]] }];
   const TRACK = [[718, 552], [724, 600], [760, 626], [800, 632], [838, 640], [880, 628], [916, 594], [968, 606], [1010, 586], [1060, 604], [1108, 590]];
+
+  // 一直在那儿的几样（脚下的影子半宽多少）：影子画进地里，不用一帧一帧地贴
+  const STILL = { pine: 10, fir: 11, boulder: 8, bush: 8, snowman: 7 };
+  function shades(b, map) {
+    for (const { kind, x, y, w, h } of map.objects) for (let r = STILL[kind], j = -2; r && j < 3; j++) {
+      const half = Math.round(r * Math.sqrt(1 - j * j / 4.01));
+      if (half) b.r((x + w / 2) * 16 - half, (y + h) * 16 - 2 + j, half * 2, 1, PAL.shadow);
+    }
+  }
 
   // ---------- 摆着的东西 ----------
   const flagpole = (b, x, y, h, col) => { b.r(x, y, 2, h, WOOD).r(x, y, 1, h, WOODL); for (let i = 0; i < 10; i++) b.r(x + 2 + i, y + 1 + Math.round(i * 0.35), 1, 8 - Math.round(i * 0.7), i % 4 === 3 ? lit(col, 0.35) : col); };
@@ -798,7 +807,7 @@
     night: (wg, cam, time, k) => { town(wg, cam, time, k); aurora(wg, cam, time, k); },
     smoke: A.of(ID).smoke.concat([[1094, 128, 26]]),
     sounds: { bark: (_, { tone, noise }) => { for (const d of [0, 0.2]) { tone('sawtooth', 460, 210, 0.09, 0.06, d); noise(0.07, 0.16, 900, 1.2, d); } } },
-    land: (b) => { vista(b); mountain(b); woods(b); grotto(b); },
+    land: (b, W, H, map) => { vista(b); mountain(b); woods(b); grotto(b); shades(b, map); },
     ground: Object.assign({}, A.of(ID).ground, { parts: [
       { at: [0, 21, 33, 22], grass: ['#bfe2f5', '#a6d2ed', '#8cc0e4', '#6a9fd0'], tuft: '#78aede', flowers: ['#ffffff', '#dcf4fc', '#ffffff', '#c4e8f8'], ice: ['#f8feff', '#cdf0fa', '#a2dcf0', '#74bcde'] },
     ] }),
