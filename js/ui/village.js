@@ -50,7 +50,7 @@
       info += `<div class="needs">${P.costHtml(cost)}<span class="need">${ico('sun', 's')}${realTime(cost.hours)}</span></div>`;
       for (const r of can.reasons) {
         if (['restaurant', 'houses', 'served', 'need'].includes(r.code)) info += `<div class="desc warn">${esc(r.text)}</div>`;
-        if (r.code === 'story') info += `<div class="desc wait">${ico('chat', 's')}<span>${G.UI.phrases(r.text)}</span></div>`;
+        if (r.code === 'story' || r.code === 'used') info += `<div class="desc wait">${ico(r.code === 'story' ? 'chat' : 'clock', 's')}<span>${G.UI.phrases(r.text)}</span></div>`;
         if (r.code === 'gate') info += `<div class="desc wait gate">${ico('clock', 's')}<span><b>第 ${G.Gate.day(id, lv + 1)} 天起</b> ${G.UI.phrases(r.text)}</span></div>`;
       }
       act = `<button class="act${lv > 0 && !focus ? '' : ' go'}" data-a="build" data-id="${id}" ${can.ok ? '' : 'disabled'}>${more ? '添一只' : lv > 0 ? '升级' : '建造'}</button>`;

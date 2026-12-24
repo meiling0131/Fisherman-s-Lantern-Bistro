@@ -294,3 +294,25 @@ test('没建菜园时，早上不会凭空成熟', () => {
   B().dailyReset(s);
   assert.equal(s.garden.ripe, false);
 });
+
+// ---------- 用熟了才往上加 ----------
+test('渔船、温泉馆要用过一阵才往上加：头一级不拦，再往上各差几趟、几位，说得清楚，够了就能盖', () => {
+  const uses = { trawler: (s, n) => { s.crew.trips = n; }, bath: (s, n) => { s.bath.guests = n; } }, says = { trawler: /再出 (\d+) 趟海/, bath: /再招呼 (\d+) 位/ };
+  for (const id of Object.keys(uses)) {
+    const s = fresh(), def = G.BUILDINGS[id], why = () => B().canUpgrade(s, id).reasons.find((r) => r.code === 'used');
+    Object.assign(s, { coins: 9e7, wood: 9e5, stone: 9e5 });
+    for (const k of G.BUILDING_IDS) if (k !== id) s.buildings[k] = G.buildingDef(k).max;
+    s.side.free = 1;
+    assert.equal(def.used.length, def.max + 1);
+    assert.equal(why(), undefined, '头一级不拦');
+    for (let lv = 1; lv < def.max; lv++) {
+      s.buildings[id] = lv;
+      assert.ok(def.used[lv + 1] > def.used[lv], `${id} ${lv + 1}`);
+      uses[id](s, def.used[lv + 1] - 1);
+      assert.equal(+why().text.match(says[id])[1], 1);
+      assert.equal(B().start(s, id), false);
+      uses[id](s, def.used[lv + 1]);
+      assert.equal(why(), undefined);
+    }
+  }
+});

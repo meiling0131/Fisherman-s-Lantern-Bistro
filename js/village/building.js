@@ -65,7 +65,9 @@
     return s.buildings.restaurant >= Math.max(def.reqRestaurant || 0, G.HOUSE_IDS.indexOf(id) + 1) && Object.entries(def.needs || {}).every(([dep, n]) => B.level(s, dep) >= n) && !(def.story && G.Side.why(s, id, 1)) && !G.Gate.why(s, id, 1);
   };
 
-  /** 能不能开工。reasons 里每条是 { code, text }；code: max going busy gate restaurant story need houses served coins wood stone */
+  // 用熟了才往上加：楼 -> [用过几回, 还差 n 回怎么说]；各级要几回写在 data.js 的 used
+  const USED = { trawler: [(s) => s.crew.trips, (n) => `再出 ${n} 趟海，老周才肯往上加`], bath: [(s) => s.bath.guests, (n) => `再招呼 ${n} 位客人，才忙得过更大的`] };
+  /** 能不能开工。reasons 里每条是 { code, text }；code: max going busy gate restaurant story need used houses served coins wood stone */
   B.canUpgrade = (s, id) => {
     const reasons = [];
     const no = (code, text) => reasons.push({ code, text });
@@ -83,6 +85,8 @@
     for (const [dep, n] of Object.entries(B.needs(id, lv + 1))) {
       if (B.level(s, dep) < n) no('need', n > 1 ? `要先把${G.buildingName(dep)}升到 ${n} 级` : `要先有${G.buildingName(dep)}`);
     }
+    const [use, left] = USED[id] || [], short = use ? G.BUILDINGS[id].used[lv + 1] - use(s) : 0;
+    if (short > 0) no('used', left(short));
     if (G.HOUSE_IDS.includes(id) && lv === 0 && B.houseCount(s) >= rest) no('houses', `小馆 ${rest} 级只能有 ${rest} 间民居`);
     if (cost.served && s.stats.served < cost.served) no('served', `要累计接待 ${cost.served} 位客人（现在 ${s.stats.served} 位）`);
     if (s.coins < cost.coins) no('coins', `金币还差 ${cost.coins - s.coins}`);
