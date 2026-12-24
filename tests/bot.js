@@ -21,10 +21,11 @@ const PLAN = [
   ['restaurant', 3], ['garden', 1], ['house2', 1], ['stove', 3], ['yard', 1], ['house1', 2], ['storage', 2], ['workshop', 3],
   ['restaurant', 4], ['house3', 1], ['pier', 1], ['stove', 4], ['storage2', 1], ['house2', 2], ['pier', 2], ['house4', 1], ['yard', 2],
   ['restaurant', 5], ['stove', 5], ['workshop', 4], ['storage', 3], ['storage2', 2], ['yard', 3], ['restaurant', 6], ['storage3', 1],
+  ['house5', 1], ['garden', 4], ['bath', 1], ['house3', 2], ['storage2', 3], ['bath', 2], ['house6', 1], ['garden', 5], ['house4', 2], ['storage3', 2], ['bath', 3], ['house5', 2], ['storage', 4], ['garden', 6], ['house6', 2],
 ];
 // 人手照这个先后排；日子没到、位子满了的先跳过，到了日子再从排在后头的人里匀出来
-const JOB_ORDER = ['waiter', 'chef', 'fisher', 'laborer', 'waiter', 'builder', 'fisher', 'laborer', 'waiter', 'fisher', 'laborer', 'builder'];
-const HANDS = JOB_ORDER.slice(0, 6).concat('farmer', JOB_ORDER.slice(6));      // 种地的，工匠后头请一位农人
+const JOB_ORDER = ['waiter', 'chef', 'fisher', 'laborer', 'waiter', 'builder', 'fisher', 'laborer', 'waiter', 'fisher', 'laborer', 'builder', 'bather', 'bather', 'bather'];
+const HANDS = JOB_ORDER.slice(0, 6).concat('farmer', JOB_ORDER.slice(6, 12), 'bather', 'farmer', 'bather', 'farmer', 'bather');      // 种地的，工匠后头请一位农人，人多了再添
 
 function createBot(opts) {
   const o = opts || {};
