@@ -98,6 +98,7 @@
   Rm.yard = ({ x }, s) => { const { wg, cam } = G.Render, look = G.Year.look(s); wg.fillStyle = look === 'snow' ? '#edf3f8' : look === 'autumn' ? '#c5bb55' : '#7fc04f'; wg.fillRect(x * TILE - 8 - cam.x, 32 - cam.y, 290, 270); };
   Rm.posts = () => [];
   Rm.air = () => {};
+  Rm.pets = () => [];
 
   // ---------- 窗 ----------
   const SKIES = {

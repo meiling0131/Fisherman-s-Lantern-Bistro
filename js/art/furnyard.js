@@ -219,6 +219,30 @@
   };
   /** 院子里要排在人前头的：院门的两根柱子。 */
   Rm.posts = ({ x }, s) => [-22, 11].map((dx) => ({ sort: F + 15, c: post(G.Year.look(s) === 'snow', s.clock >= 18), x: x * TILE + DOOR + dx, y: F - 24 }));
+
+  // ---------- 院子里的猫和蝴蝶 ----------
+
+  const WING = [['yy...yy', 'yoykyoy', '.yykyy.', '.oy.yo.'], ['..y.y..', '..yky..', '..yky..', '...k...']], TINT = [['#ffd65a', '#f08a3c'], ['#fff8e8', '#8fc7e8'], ['#f7a2bc', '#c8507a']];
+  const moth = (tint, step) => memo(`moth:${tint}:${step}`, () => Px.map(WING[step], { y: TINT[tint][0], o: TINT[tint][1], k: '#4a3a4c' }));
+  const speck = memo.bind(null, 'speck', () => Px.brush(5, 2).r(1, 0, 3, 2, PAL.shadow).r(0, 0, 5, 1, PAL.shadow).c);
+  /** 这会儿是什么姿势：[姿势, 第几帧, 朝左]，见 art/wear.js 的 G.CatArt。 */
+  const pose = (c, t) => (c.hop ? ['pounce', 1, c.left] : c.actor.moving ? ['walk', Math.floor(c.actor.anim * 9) % 2, c.left] : c.glad > 0 ? ['happy', 0, false]
+    : !c.there || c.hold > 0 ? ['front', 0, false] : c.act === 'sun' ? ['nap', Math.floor(t * 0.8) % 2, false] : c.act === 'groom' && Math.floor(t * 0.4) % 3 ? ['groom', Math.floor(t * 3) % 2, false]
+    : c.act === 'hunt' && c.crouch > 0 ? ['pounce', Math.floor(t * 8) % 2, c.left] : ['front', 0, false]);
+  /** 猫、蝴蝶和它们的影子，排进这一帧。cat、fly 见 places/furnfolk.js。 */
+  Rm.pets = ({ cat, fly }, t) => {
+    const out = [];
+    if (cat) {
+      const a = cat.actor, up = cat.hop ? Math.sin(Math.PI * cat.hop.t) * 9 : 0, c = G.CatArt(...pose(cat, t), cat.coat, cat.kid);
+      out.push({ sort: a.y - 0.2, c: G.WearArt.shade(cat.kid), x: Math.round(a.x) - 6, y: Math.round(a.y) - 1 }, { sort: a.y, c, x: Math.round(a.x - c.width / 2), y: Math.round(a.y - c.height + 2 - up) });
+    }
+    if (fly) {
+      const x = Math.round(fly.x + Math.sin(t * 2.3) * 4), y = Math.round(fly.y - 11 + Math.sin(t * 3.1) * 3);
+      out.push({ sort: fly.y - 0.2, c: speck(), x: x - 2, y: Math.round(fly.y) }, { sort: fly.y + 0.2, c: moth(G.state.day % 3, Math.floor(t * 7) % 2), x: x - 3, y });
+    }
+    return out;
+  };
+
   /** 院子上头飘的：雨、雪、花瓣、萤火虫，只落在院子里。 */
   Rm.air = ({ x }, s) => {
     const { wg, cam } = G.Render, x0 = x * TILE - cam.x;
