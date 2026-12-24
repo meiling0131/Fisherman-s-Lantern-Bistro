@@ -121,7 +121,7 @@ for (const id of G.Town.IDS) {
     const faces = new Set(folk.map((f) => f.name).concat('', G.Story.HER, G.Story.HIM)), ids = out.talks.map((q) => q.id);
     assert.equal(new Set(ids).size, ids.length);
     for (const q of out.talks) {
-      assert.ok(folk.some((f) => f.id === q.who), `${q.id} 找谁说`);
+      assert.ok(folk.some((f) => f.id === q.who) || out.acts[q.who], `${q.id} 找谁说`);
       for (const it of Object.keys(q.ask || {}).concat(Object.keys(q.give || {}))) assert.ok(known(it), `${q.id} 的 ${it}`);
       for (const home of [0, 9]) for (const pick of [0, 1]) {
         const s = fresh(); s.tale.home = home;

@@ -97,6 +97,7 @@ function grown(day = 9, seed) {
 
 /**
  * 机器人：一天去一趟 id，大按钮叫去哪儿就到哪儿、按一下，写着「回村」才回；天黑了把夜里的景也看一眼。鱼直接给，坡上当它一片不落，别的都照真的来。
+ * 大按钮把同一句话又说一遍，就在原地等两秒再看（等小鹿出来吃东西）。
  * 弹出来的面板自己会办的有街坊、掌勺的、市集、换东西；各镇自己的写在 panels 里：{ 面板: (s, 那样东西的 id) => … }。
  * 返回 { trips 每趟大按钮依次写过什么, stuck 点了没动静的那一句（没有是空串） }。
  */
@@ -120,7 +121,7 @@ function roam(id, s, days, panels) {
       if (!at) { stuck = g.label; break; }
       G.Actor.place(p, at.x, at.y);
       G.Sim.navigate(g);
-      for (let t = 0; t < 30 && (!t || p.intent || G.Outing.run || G.Outing.work); t += 1 / 30) G.Sim.update(1 / 30);
+      for (let t = 0; t < 30 && (!t || p.intent || G.Outing.run || G.Outing.work || (same && t < 2)); t += 1 / 30) G.Sim.update(1 / 30);
     }
     s.clock = 20;
     for (const q of G.TOWNS[id].out.sights) { G.Actor.place(G.player, q.at[0], q.at[1]); G.Outing.update(1 / 30, s); if (G.Outing.run) G.Outing.reset(); }

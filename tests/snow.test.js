@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
-const { G, fresh, record } = require('./helpers');
+const { G, fresh, grown, record, roam } = require('./helpers');
 
 const T = 16, O = G.Outing, D = G.Deer, F = G.Carve, SNOW = G.TOWNS.snow, AREAS = ['slope', 'pine', 'cave', 'peak'], HOUR = G.SEC_PER_HOUR;
 
@@ -30,7 +30,7 @@ function press(o) { const at = G.Map.standTile(G.map, o, G.player.x, G.player.y)
 function again(s, days = 1) { G.Town.back(); s.day += days; s.daily.out = {}; s.clock = 12; assert.equal(G.Town.go('snow'), true); }
 const heard = (s) => Object.assign(me(s).heard, { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 });
 /** 镇上的正事都办过了。 */
-function settled(s) { heard(s); s.known.butter_char = 1; me(s).trade = true; for (const t of SNOW.out.talks) if (t.who !== 'deer' && t.who !== 'ice') me(s).said[t.id] = 9; return s; }
+function settled(s) { heard(s); s.known.butter_char = 1; me(s).trade = true; for (const t of SNOW.out.talks) if (!SNOW.out.acts[t.who]) me(s).said[t.id] = 9; return s; }
 function listen(s) {
   const out = [];
   for (let i = 0; i < 16; i++) { const t = SNOW.out.talks.find((q) => O.wants(s, q.who) === q); if (!t) break; out.push(t.id); O.tell(s, t); }
@@ -473,4 +473,15 @@ test('老存档读进来不缺东西；喂到一半、指到一半回了村，�
   s.clock = 12;
   G.Town.go('snow');
   assert.equal(things('wild').filter((o) => /^nose/.test(o.i)).length, 1, '今天指过、没摘的还在');
+});
+
+test('大按钮叫去哪儿就去哪儿，十三趟走到头：四片都开了，小鹿喂熟了，鱼描齐了，话说完了，景看全了', () => {
+  const s = grown(9, 3), m = s.towns.snow, panels = { carve: (q) => { if (F.trace(q)) F.finish(q); }, scope: () => {} };
+  const go = (days) => { const { trips, stuck } = roam('snow', s, days, panels); assert.equal(stuck, '', JSON.stringify(trips.at(-1))); return trips; };
+  const trips = go(11);
+  assert.ok(D.tame(s) && F.whole(s) && G.Cooking.learnt(s, SNOW.dish));
+  for (const list of trips) assert.ok(list.length <= 30, `一趟按了 ${list.length} 下：${list.join('、')}`);
+  m.bag.count = 15; G.addItem(s, 'burbot', 2);      // 机器人白天才来，叉不到江鳕；也不会自己往亮片上拐
+  go(2);
+  assert.deepEqual([SNOW.out.talks.filter((q) => !m.said[q.id]).map((q) => q.id), AREAS.filter((a) => !m.open[a]), SNOW.out.sights.filter((q) => !m.seen[q.id]).map((q) => q.id)], [[], [], []]);
 });

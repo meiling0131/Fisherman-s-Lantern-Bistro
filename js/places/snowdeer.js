@@ -36,7 +36,7 @@
   /** 地图每重摆一遍：它自己，还有今天指过、还没摘的松茸。刚到镇上的时候从头来。 */
   D.dress = (map, s) => {
     if (!me(s).open.pine) return;
-    if (!D.it || G.Town.at !== TOWN) arrive(s);
+    if (!D.it || D.it.s !== s || G.Town.at !== TOWN) arrive(s);
     map.objects.push(D.it.o);
     for (const q of G.Outing.sown(s, TOWN, { pine: NOSE }, HIDDEN, 9)) if (did(s, 'nose', q.i) && !did(s, 'wild', 'nose' + q.i)) map.objects.push(cap(q));
   };
@@ -44,7 +44,7 @@
   const beside = (q) => G.TownMap.at([q.x, q.y], [q.x - 1, q.y], [q.x + 1, q.y], [q.x, q.y + 1]);
   function arrive(s) {
     const p = at(D.tame(s) ? START : HOME[s.day % HOME.length]);
-    D.it = { a: G.Actor.create('deer', p.x, p.y), o: { kind: 'deer', act: 'deer', icon: 'deer', id: 0, w: 1, h: 1, tall: 12, flat: true }, mode: D.tame(s) ? 'follow' : 'graze', pose: 'stand', t: 2, bait: null, spot: null, prints: [], steps: 4 };
+    D.it = { s, a: G.Actor.create('deer', p.x, p.y), o: { kind: 'deer', act: 'deer', icon: 'deer', id: 0, w: 1, h: 1, tall: 12, flat: true }, mode: D.tame(s) ? 'follow' : 'graze', pose: 'stand', t: 2, bait: null, spot: null, prints: [], steps: 4 };
     settle();
   }
   /** 地图上那样东西挪到它脚下。 */
@@ -228,11 +228,11 @@
       use: (s) => feed(s),
       call: (s) => {
         const how = step(s);
-        if (D.it.bait) return D.it.bait.hand ? '' : hidden(G.player) ? '等它出来' : '躲到雪堆后头';
+        if (D.it.bait) return D.it.bait.hand ? '别动，等它过来' : hidden(G.player) ? '等它出来' : '躲到雪堆后头';
         return how === 'hand' || how === 'lay' ? `喂小鹿 ${D.fed(s)}/${NEED}` : how === 'none' && nut() ? '捡松子，喂小鹿' : '';
       },
       lead: (s, o) => {
-        if (D.it.bait) return lead(hidden(G.player) ? G.player : at(BANK[1]), D.acts.stump.call(s, o));      // 藏好了就别再挪
+        if (D.it.bait) return lead(D.it.bait.hand || hidden(G.player) ? G.player : at(BANK[1]), D.acts.stump.call(s, o));      // 藏好了、伸着手，就别再挪
         const q = step(s) === 'none' && nut();
         return q ? lead(at([q.x, q.y]), D.acts.stump.call(s, o), q) : null;
       },
