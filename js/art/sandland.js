@@ -18,7 +18,7 @@
   const SANDS = ['#b9793f', '#c98d4e', '#d5a05c', '#e0b16b', '#eecb84', '#f3d694', '#f9e2a8', '#fdecc0', '#fff4d6'];
   function dunes(b) {
     const wave = (x, y, d, tone) => { const u = d + 4 * Math.sin((x + y) / 23) + 2.5 * Math.sin((x - y) / 11), k = ((u % 9) + 9) % 9; return k < 1 ? -1.1 : k < 2 && tone > 0 ? 0.6 : 0; };
-    b.put(V.relief(544, 64, 596, 372, DUNES, SANDS, { rim: '#fff6dc', wave }), 544, 64);
+    V.relief(b, DUNES, SANDS, { rim: '#fff6dc', wave });
   }
 
   A.add('sand', {

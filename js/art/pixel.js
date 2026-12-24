@@ -133,7 +133,7 @@
     const c = Px.make(w, h, live);
     const g = c.getContext('2d');
     const b = {
-      c, g, w: c.width, h: c.height,
+      c, g, x: 0, y: 0, w: c.width, h: c.height,
       p(x, y, col) { g.fillStyle = col; g.fillRect(x | 0, y | 0, 1, 1); return b; },
       r(x, y, rw, rh, col) { g.fillStyle = col; g.fillRect(x | 0, y | 0, rw | 0, rh | 0); return b; },
       /** 实心椭圆（像素精确）。 */
@@ -178,6 +178,23 @@
       },
     };
     return b;
+  };
+
+  /**
+   * 一扇窗：照着整张大图的坐标画，只留下从 (x, y) 起 w × h 的这一块，窗外头的一笔都不落。
+   * 地图那么大的画（天边、沙山、崖）就这么一块一块地画。算起来费事的，看 b.x b.y b.w b.h 只算窗里的。
+   */
+  Px.window = (x, y, w, h, live) => {
+    const b = Px.brush(w, h, live), { p, r, ell, line, put } = b, out = (x0, y0, x1, y1) => x1 <= x || y1 <= y || x0 >= x + w || y0 >= y + h;
+    b.g.translate(-x, -y);
+    return Object.assign(b, {
+      x, y,
+      p: (px, py, col) => (out(px, py, px + 1, py + 1) ? b : p(px, py, col)),
+      r: (px, py, rw, rh, col) => (out(px, py, px + rw, py + rh) ? b : r(px, py, rw, rh, col)),
+      ell: (cx, cy, rx, ry, col) => (out(cx - rx - 1, cy - ry - 1, cx + rx + 1, cy + ry + 1) ? b : ell(cx, cy, rx, ry, col)),
+      line: (x0, y0, x1, y1, col) => (out(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1) + 1, Math.max(y0, y1) + 1) ? b : line(x0, y0, x1, y1, col)),
+      put: (src, px, py) => (out(px, py, px + src.width, py + src.height) ? b : put(src, px, py)),
+    });
   };
 
   /** 给不透明部分描一圈 1 像素的边，返回大一圈的新画布。corners 为真时连斜角也描。 */

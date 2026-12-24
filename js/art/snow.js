@@ -42,7 +42,7 @@
     const far = ['#eaf3fb', '#c2d5ea', '#a9bdd8', '#8fa6c8'], near = ['#ffffff', '#cfdff0', '#8ea2be', '#6f84a6'];
     again(W, (X) => { for (const [x, w, h, s] of [[26, 46, 40, 1], [118, 50, 46, 2], [222, 44, 38, 3], [326, 54, 48, 4], [430, 46, 40, 5], [520, 50, 44, 6]]) peak(b, X + x, 60, w, h, s, far); });
     again(W, (X) => { for (const [x, w, h, s] of [[-4, 52, 40, 7], [74, 50, 44, 8], [172, 60, 52, 9], [276, 52, 42, 10], [380, 62, 54, 11], [482, 54, 46, 12], [552, 40, 38, 13]]) peak(b, X + x, 66, w, h, s, near); });
-    for (let i = 0; i < Math.round(W / 18.1); i++) { const x = (i * 47) % (W + 40) - 20, r = 11 + G.hash2(i, 7) * 10; puff(b, x, 46 + G.hash2(i, 9) * 8, r, '#ffffff', '#dbe8f3'); }      // 山腰的云
+    again(W, (X) => { for (let i = 0; i < 30; i++) puff(b, X + (i * 47) % 584 - 20, 46 + G.hash2(i, 9) * 8, 11 + G.hash2(i, 7) * 10, '#ffffff', '#dbe8f3'); });      // 山腰的云
     for (let i = 0; i < (W + 18) / 7.6; i++) smallPine(b, i * 7.6 + G.hash2(i, 3) * 4, 66 + G.hash2(i, 5) * 5, 13 + G.hash2(i, 8) * 8, i % 3 ? '#3f7a72' : '#356a66');
     for (let x = 0; x < W; x++) {
       const y0 = Math.round(65 + 2.5 * Math.sin(x / 19) + 1.5 * Math.sin(x / 7)), y1 = Math.round(73 + 2.5 * Math.sin(x / 27 + 1) + 1.5 * Math.sin(x / 9));

@@ -160,16 +160,11 @@
   };
 
   // ---------- 地面 ----------
-  const grounds = {};                         // 铺好的：村子是 ''，还有最近去的那一处（大的一张十几 MB，去得多了不能都留着）
-  /** 一张地图的地面：四张轮着动的水面，还有盖在水上的木板。小馆扩建、换了季节就重铺；栈桥接长了只换木板。 */
+  let village = null;                         // 村子的，整张铺一回；小馆扩建、换了季节就重铺，栈桥接长了只换木板
   R.ground = (map, look) => {
-    const id = map.town || '';
-    let g = grounds[id];
-    if (!g || g.stage !== map.restaurant.stage || g.look !== look) {
-      if (id) for (const k of Object.keys(grounds)) if (k) delete grounds[k];
-      g = grounds[id] = G.Tiles.build(map, look);
-    } else if (g.pier !== map.pier.level) { g.deck = G.Tiles.deck(map); g.pier = map.pier.level; }
-    return g;
+    if (!village || village.stage !== map.restaurant.stage || village.look !== look) village = G.Tiles.build(map, look);
+    else if (village.pier !== map.pier.level) { village.deck = G.Tiles.deck(map, 0, 0, map.w, map.h); village.pier = map.pier.level; }
+    return village;
   };
   /** 把一整张地图大小的底图画到画面上；地图上沿外头，拿最上面几行倒过来补。 */
   function lay(c, mirror) {
@@ -180,6 +175,31 @@
     wg.translate(0, over); wg.scale(1, -1);
     wg.drawImage(c, cam.x, 0, R.w, over, 0, 0, R.w, over);
     wg.restore();
+  }
+
+  const SPAN = 12;                            // 外镇的地图大，这么多格见方一块一块铺，铺过的留着，离开就都丢掉
+  let field = null;                           // { town 哪一处, lay 怎么铺（见 Tiles.plan）, bits: [{ x, y, w, h 从哪一格起、几格, g 铺好的 }] }
+  const block = (q) => (q.g = field.lay(q.x, q.y, q.w, q.h));
+  function blocks() {
+    const map = G.map, bits = [];
+    if (field && field.town === map.town) return field.bits;
+    for (let y = 0; y < map.h; y += SPAN) for (let x = 0; x < map.w; x += SPAN) bits.push({ x, y, w: Math.min(SPAN, map.w - x), h: Math.min(SPAN, map.h - y), g: null });
+    field = { town: map.town, lay: G.Tiles.plan(map, G.TownArt.of(map.town).ground), bits };
+    return bits;
+  }
+  /** 趁空铺一块还没铺的，离画面近的先来。坐车路上就开始铺，到了不用等。 */
+  R.ahead = () => {
+    if (!G.TownArt.of(G.map.town)) return;
+    const gap = (q) => Math.hypot((q.x + q.w / 2) * TILE - cam.x - R.w / 2, (q.y + q.h / 2) * TILE - cam.y - R.h / 2);
+    const next = blocks().filter((q) => !q.g).sort((a, b) => gap(a) - gap(b))[0];
+    if (next) block(next);
+  };
+  /** 画面里看得见的那几块，没铺的当场铺；这一帧用不着赶，就趁空铺一块别处的。 */
+  function around() {
+    const list = blocks().filter((q) => onScreen(q.x * TILE, q.y * TILE, q.w * TILE, q.h * TILE)), lack = list.filter((q) => !q.g);
+    lack.forEach(block);
+    if (!lack.length) R.ahead();
+    return list;
   }
 
   // ---------- 画笔 ----------
@@ -305,11 +325,10 @@
     const s = G.state, away = G.TownArt.of(G.Town.at), home = !away, look = away ? '' : G.Year.look(s), env = R.env(look), W = G.Water, L = G.Light;
     G.Lodge.frame(dt);
     R.follow(dt, away && R.lead ? R.lead(dt) : null);
-    const g = R.ground(G.map, away ? away.ground : look);
-    lay(g.frames[R.wave()], true);
-    if (home) { W.rush(); W.lamps(); G.SeaView.yonder(); }
+    const f = R.wave(), g = home && R.ground(G.map, look), bits = away && around(), put = (q, c) => { if (c) wg.drawImage(c, q.x * TILE - cam.x, q.y * TILE - cam.y); };
+    if (home) { lay(g.frames[f], true); W.rush(); W.lamps(); G.SeaView.yonder(); } else for (const q of bits) put(q, q.g.frames[f]);
     W.fish(true);                                             // 水里的鱼在木板下面
-    lay(g.deck);
+    if (home) lay(g.deck); else for (const q of bits) put(q, q.g.deck);
     W.fish(false);                                            // 沙滩上的排进队里
     for (const fn of R.under) fn(wg, cam, R.time, dt);
     if (home) W.boat(dt);
@@ -342,13 +361,13 @@
     R.resize();
     R.onResize(R.resize);
     if (window.ResizeObserver) new ResizeObserver(R.resize).observe(world.parentElement);
-    Px.onLost(() => { for (const id of Object.keys(grounds)) delete grounds[id]; R.resize(); });      // 地面没留底稿，重新铺
+    Px.onLost(() => { village = field = null; R.resize(); });      // 地面没留底稿，重新铺
     setTimeout(() => R.ground(G.map, G.Year.look(G.state)), 300);                                     // 标题先出来，趁人还没点，把村子的地面铺好
 
     const on = G.Town.hear;
     on('floor', () => { const p = G.player; pan.x = pan.y = 0; glide.x = eye.x - p.x; glide.y = eye.y + Math.round(tilt) - (p.y - lift(p)); });
     for (const evt of ['home:enter', 'home:leave', 'home:wake']) on(evt, settle);
-    on('town:back', () => R.reset(true));
+    on('town:back', () => { field = null; R.reset(true); });
     on('town:arrive', ({ id }) => {
       R.reset(true);
       const t = G.TOWNS[id], { x, y } = R.middle(0.4);

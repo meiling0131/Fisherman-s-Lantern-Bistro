@@ -24,7 +24,7 @@
       G.UI.update(dt);
       G.Save.update(dt);
     } catch (e) { report('update', e); }
-    try { G.Px.tend(dt); if (!G.Scenes.frame(dt)) G.Render.draw(dt); } catch (e) { report('draw', e); }
+    try { G.Px.tend(dt); if (G.Scenes.frame(dt)) G.Render.ahead(); else G.Render.draw(dt); } catch (e) { report('draw', e); }
   }
 
   /** 用给定状态（或新游戏）开局。 */

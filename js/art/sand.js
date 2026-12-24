@@ -44,10 +44,10 @@
     }
     b.r(Math.round(x - w), Math.round(y) + 1, Math.round(w * 2), 1, 'rgba(120,72,40,0.45)');
   }
-  const SUN = (W) => Math.round(W * 0.831);      // 白天的太阳、夜里的月牙都挂在这儿
+  const SUN = 452;                               // 白天的太阳、夜里的月牙都挂在这儿，在泉的东头
   function horizon(b, W) {
     sky(b, W, 60, ['#79c3dc', '#a9dbe0', '#dfeccf', '#fbe3b0', '#f9d398']);
-    b.ell(SUN(W), 17, 9, 9, '#fff3c4').ell(SUN(W), 17, 6.5, 6.5, '#fffbe6');
+    b.ell(SUN, 17, 9, 9, '#fff3c4').ell(SUN, 17, 6.5, 6.5, '#fffbe6');
     again(W, (X) => { for (const [x, y, r] of [[70, 14, 13], [88, 16, 10], [330, 10, 14], [350, 12, 9]]) puff(b, X + x, y, r, '#fffaf0', '#e6eedd'); });
     const far = ['#f0c98c', '#e7ba7c', '#cf9a64', '#fbe0ac'], mid = ['#f2c97e', '#e9ba6c', '#c98d52', '#ffe7b0'];
     again(W, (X) => { for (const [x, w, h, k] of [[40, 90, 28, 0.6], [180, 80, 34, 0.7], [300, 100, 26, 0.5], [430, 90, 32, 0.7], [530, 80, 26, 0.5]]) dune(b, X + x, 62, w, h, k, far); });
@@ -297,8 +297,8 @@
     }
   }
   /** 夜里一弯月牙。 */
-  function moon(wg, cam, time, k, W) {
-    const cx = SUN(W) - cam.x, cy = 17 - cam.y;
+  function moon(wg, cam, time, k) {
+    const cx = SUN - cam.x, cy = 17 - cam.y;
     for (let y = -12; y <= 12; y++) {
       const o = Math.sqrt(Math.max(0, 144 - y * y)), q = Math.sqrt(Math.max(0, 121 - (y + 3) * (y + 3)));      // 外圈一个圆，里头挖掉一个偏右上的圆
       const x0 = -o, x1 = Math.min(o, 5 - q);

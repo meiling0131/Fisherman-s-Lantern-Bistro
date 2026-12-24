@@ -164,19 +164,20 @@
   const SHOT = (V.SHOT = { w: 116, h: 76 });
   /** 一处的几张明信片，从真地图上一次裁齐：{ 景: 图片地址 }。她就站在那儿；夜里的景盖一层夜色。 */
   V.shots = (id, list) => {
-    const s = G.state, art = T.of(id), here = G.Town.at === id, keep = G.map, map = here ? keep : G.TownMap.build(id, s), g = here ? R.ground(map, art.ground) : G.Tiles.build(map, art.ground), env = R.env(''), res = {};
+    const s = G.state, art = T.of(id), here = G.Town.at === id, keep = G.map, map = here ? keep : G.TownMap.build(id, s), lay = G.Tiles.plan(map, art.ground), env = R.env(''), res = {};
     G.map = map;                                                // 房子、灯柱照当前地图认是哪一处的
     try {
       for (const q of list) {
         const b = G.Px.brush(SHOT.w, SHOT.h, true), x = q.at[0] * TILE + 8, y = q.at[1] * TILE + 8, cam = { x: G.clamp(Math.round(x - SHOT.w / 2), 0, map.w * TILE - SHOT.w), y: G.clamp(Math.round(y - SHOT.h * (q.high || 0.62)), 0, map.h * TILE - SHOT.h) };
         const put = (c, px, py) => b.g.drawImage(c, px - cam.x, py - cam.y), near = map.objects.filter((o) => Math.abs((o.x + o.w / 2) * TILE - x) < 130 && Math.abs(o.y * TILE - y) < 130);
-        put(g.frames[0], 0, 0); put(g.deck, 0, 0);
+        const tx = cam.x >> 4, ty = cam.y >> 4, g = lay(tx, ty, Math.ceil((cam.x + SHOT.w) / TILE) - tx, Math.ceil((cam.y + SHOT.h) / TILE) - ty);
+        for (const c of [g.frames[0], g.deck]) if (c) put(c, tx * TILE, ty * TILE);
         if (art.under) art.under(b.g, cam, 0, q.night ? 1 : 0);
         const queue = near.map((o) => G.Objects.sprite(o, env)).filter(Boolean).concat({ sort: y, c: G.Sprites.char(G.Sprites.her(s))[q.face || 'down'][0], x: x - G.Sprites.CHAR_AX, y: y - G.Sprites.CHAR_AY });
         for (const o of queue.sort((m, n) => m.sort - n.sort)) put(o.c, Math.round(o.x), Math.round(o.y));
         if (q.night) {
           b.r(0, 0, SHOT.w, SHOT.h, 'rgba(22,24,66,.5)');
-          if (art.night) art.night(b.g, cam, 0, 1, map.w * TILE);
+          if (art.night) art.night(b.g, cam, 0, 1);
         }
         res[q.id] = b.c.toDataURL();
       }

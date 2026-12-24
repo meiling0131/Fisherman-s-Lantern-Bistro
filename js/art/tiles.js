@@ -54,123 +54,137 @@
   const AROUND = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [dx, dy]));
   const COAST = 38;                              // 村子从第几行起是远海
 
-  /** 生成地面。look 是哪个季节的样子，见 G.Year.look；外镇给的是它自己那套颜色。返回 { frames: [4 张画布], deck: 画布 }。 */
-  Tl.build = (map, look) => {
+  /**
+   * 铺地面的料先备好：哪一格是什么地形、用哪套颜色。look 是哪个季节的样子，见 G.Year.look；外镇给的是它自己那套颜色。
+   * 返回 (tx, ty, tw, th) => 从那一格起那么多格的地面 { frames: [4 张画布], deck: 画布 }。一块一块铺的，跟一整张铺的一个点都不差。
+   */
+  Tl.plan = (map, look) => {
     const P = palette(look), W = map.w * TILE, H = map.h * TILE, rest = map.restaurant, stage = rest.stage, SEA = map.town ? Infinity : COAST;
     const inRest = (tx, ty) => tx >= rest.ox && tx < rest.ox + rest.w && ty >= rest.oy && ty < rest.oy + rest.h;
-
-    // ---- 1. 每个像素属于哪种地形。四周都一样的格子整格就是它，挨着别样的才拿噪声把边界揉歪 ----
+    // 每一格是哪种地形。四周都一样的整格就是它（even）；离哪条边都远的不用看四邻（calm）
     const kind = map.terrain.map((t, i) => (stage === 'A' && inRest(i % map.w, (i / map.w) | 0) ? MAT : map.town && map.slick[i] ? ICE : map.town && map.hot[i] ? HOT : t));
-    const cls = new Uint8Array(W * H), even = new Uint8Array(kind.length), dx7 = noise(7, 0), dy7 = noise(7, 61);
-    const beside = (tx, ty, fn) => AROUND.every(([x, y]) => { x += tx; y += ty; return x < 0 || y < 0 || x >= map.w || y >= map.h || fn(y * map.w + x); });
-    for (let ty = 0, k = 0; ty < map.h; ty++) for (let tx = 0; tx < map.w; tx++, k++) {
-      const own = kind[k], fixed = own === FLOOR || own === MAT, x0 = tx * TILE, y0 = ty * TILE;
-      even[k] = fixed || (!(own === DEEP && ty === SEA - 1) && beside(tx, ty, (i) => kind[i] === own || kind[i] === FLOOR || kind[i] === MAT));
-      const flat = own === DEEP && ty >= SEA ? FAR : own;
-      for (let y = y0; y < y0 + TILE; y++) {
-        if (even[k]) { cls.fill(flat, y * W + x0, y * W + x0 + TILE); continue; }
-        for (let x = x0; x < x0 + TILE; x++) {
-          const dy = (dy7(x, y) - 0.5) * 6, wx = G.clamp(Math.floor((x + (dx7(x, y) - 0.5) * 6) / TILE), 0, map.w - 1), wy = G.clamp(Math.floor((y + dy) / TILE), 0, map.h - 1);
-          let c = kind[wy * map.w + wx];
-          if (c === FLOOR || c === MAT) c = own;
-          cls[y * W + x] = c === DEEP && y + dy >= SEA * TILE - 3 ? FAR : c;
-        }
-      }
-    }
-    const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : cls[y * W + x]), bit = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : 1 << cls[y * W + x]);
-    /** 上下左右各隔 r 个像素，有哪几种地形。 */
-    const near = (x, y, r) => bit(x - r, y) | bit(x + r, y) | bit(x, y - r) | bit(x, y + r);
-    const calm = even.map((e, k) => e && beside(k % map.w, (k / map.w) | 0, (i) => even[i] && kind[i] === kind[k]));      // 这一格离哪条边都远，不用看四邻
-    const shag = noise(11, 19);
-    /** 泉水边上长草的那一圈，宽宽窄窄。 */
-    const green = (x, y) => { const r = 3 + Math.floor(shag(x, y) * 11); for (let q = 2; q <= r; q += 2) if (near(x, y, q) & WATER) return true; return false; };
-
-    // ---- 2. 底色（四帧共用）。水里顺手记下哪些点挨着岸 ----
-    const base = new Uint32Array(W * H), foam = [], shoal = [], tint = { [SHALLOW]: P.shallow, [DEEP]: P.deep, [FAR]: P.far, [HOT]: P.hot };
+    const beside = (k, fn) => { const tx = k % map.w, ty = (k / map.w) | 0; return AROUND.every(([x, y]) => { x += tx; y += ty; return x < 0 || y < 0 || x >= map.w || y >= map.h || fn(y * map.w + x); }); };
+    const even = kind.map((own, k) => own === FLOOR || own === MAT || (!(own === DEEP && ((k / map.w) | 0) === SEA - 1) && beside(k, (i) => kind[i] === own || kind[i] === FLOOR || kind[i] === MAT)));
+    const calm = even.map((e, k) => e && beside(k, (i) => even[i] && kind[i] === kind[k]));
+    const dx7 = noise(7, 0), dy7 = noise(7, 61), shag = noise(11, 19);
     const grass = noise(26, 7), dirt = noise(18, 23), sand = noise(22, 41), ice = noise(21, 31), glint = noise(26, 5), crack = noise(17, 88), earth = noise(20, 77), dune = noise(30, 13);
-    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
-      const c = cls[i], h = G.hash2(x, y), one = calm[(y >> 4) * map.w + (x >> 4)] ? 0 : near(x, y, 1), two = one && near(x, y, 2);
-      let col;
-      if ((1 << c) & WATER) {
-        col = c === SHALLOW && two & (1 << DEEP) ? P.mid : c === DEEP && two & (1 << SHALLOW) ? P.deep[0] : c === DEEP && two & (1 << FAR) ? P.mid2 : tint[c][1];
-        if (one & LAND) foam.push(i); else if (one && near(x, y, 3) & LAND) shoal.push(i);
-      } else if (c === GRASS) {
-        const n = grass(x, y);
-        col = n > 0.64 ? P.grass[0] : n < 0.3 ? P.grass[2] : P.grass[1];
-        if (P.wave) {                                              // 沙纹：一道道弯着的浅沟
-          const u = y + 5 * Math.sin(x / 17 + y / 46) + dune(x, y) * 15, k = ((u % 9) + 9) % 9;
-          if (k < 1) col = P.wave; else if (k < 2) col = P.grass[0];
-        }
-        if (h < 0.03) col = P.grass[2]; else if (h > 0.98) col = P.grass[0];
-        if (P.bank && green(x, y)) col = P.bank[h < 0.22 ? 2 : h < 0.62 ? 1 : 0];
-        if (one & WATER) col = P.brink; else if (two & WATER) col = P.grass[3];
-      } else if (c === DIRT) {
-        col = one & WATER ? P.dirt[3] : h < 0.04 || one & (1 << GRASS) ? P.dirt[2] : dirt(x, y) > 0.6 ? P.dirt[0] : P.dirt[1];
-      } else if (c === SAND) {
-        col = one & WATER ? P.sand[3] : h < 0.03 || one & (1 << GRASS) || (one && (two | near(x, y, 3)) & WATER) ? P.sand[2] : sand(x, y) > 0.58 ? P.sand[0] : P.sand[1];
-      } else if (c === ICE) {
-        const n = ice(x, y), u = x + y + Math.floor(glint(x, y) * 22);
-        col = n > 0.66 ? P.gloss : n < 0.36 ? P.ice[2] : P.ice[1];
-        if (((u % 41) + 41) % 41 < 2 && n > 0.4) col = P.ice[0];                                     // 斜着的反光
-        if (Math.abs(crack(x, y) - 0.5) < 0.013) col = P.ice[3];                                       // 冰裂
-        if (one & WATER) col = P.ice[3]; else if (one && (two | near(x, y, 3)) & WATER) col = P.ice[0];
-        else if (one & (1 << GRASS)) col = P.grass[3]; else if (two & (1 << GRASS)) col = P.ice[2];
-      } else if (c === MAT) {                                      // 露天小摊：夯实的浅色泥地，边上压一圈小石子
-        const ry = y - rest.oy * TILE, rx = x - rest.ox * TILE, n = earth(x, y), edge = Math.min(rx, ry, rest.w * TILE - 1 - rx, rest.h * TILE - 1 - ry), along = rx < 4 || rx > rest.w * TILE - 5 ? ry : rx;
-        if (edge >= 4) col = h < 0.035 || n < 0.3 ? P.earth[2] : n > 0.62 ? P.earth[0] : P.earth[1];
-        else col = edge < 1 || along % 7 > 3 ? P.earth[3] : P.stoneF[edge === 3 ? 2 : along % 14 < 7 ? 0 : 1];
-      } else if (stage === 'C') {                                  // 石板地
-        col = (x & 15) === 0 || (y & 15) === 0 || h < 0.05 ? P.stoneF[2] : P.stoneF[((x >> 4) + (y >> 4)) & 1 ? 0 : 1];
-      } else {                                                     // 木地板
-        const row = y >> 3, u = x + row * 11;
-        col = (y & 7) === 7 || u % 26 === 0 || h < 0.04 ? P.wood[2] : P.wood[G.hash2(Math.floor(u / 26), row) < 0.5 ? 0 : 1];
-      }
-      base[i] = col;
-    }
 
-    // ---- 3. 点缀：草丛、小花、石子、贝壳 ----
-    const only = (x, y, c, col) => { if (at(x, y) === c && !(near(x, y, 2) & WATER)) base[y * W + x] = col; };
-    for (let ty = 0; ty < map.h; ty++) for (let tx = 0; tx < map.w; tx++) {
-      const h1 = G.hash2(tx * 3 + 1, ty * 5 + 2), h2 = G.hash2(tx * 7 + 3, ty * 11 + 5), h3 = G.hash2(tx * 13 + 7, ty * 17 + 9);
-      const x = tx * TILE + 2 + Math.floor(h2 * 12), y = ty * TILE + 3 + Math.floor(h3 * 11), c = at(x, y), dots = (col, ...list) => { for (const [dx, dy] of list) only(x + dx, y + dy, c, col); };
-      if (c === GRASS && h1 < 0.55) dots(P.tuft, [0, 0], [-1, -1], [1, -1]);
-      else if (c === GRASS && h1 > P.more) { dots(P.flowers[Math.floor(h2 * 4)], [0, 0], [1, 0], [0, 1], [1, 1]); dots(P.tuft, [0, 2]); }
-      else if (c === DIRT && h1 < 0.3) { dots(P.pebble, [0, 0], [1, 0]); dots(P.dirt[0], [0, -1]); }
-      else if (c === SAND && h1 < 0.14) { dots(P.shell, [0, 0], [1, 0]); dots(P.sand[3], [0, 1], [1, 1]); }
-      else if (c === SAND && h1 > 0.8) dots(P.sand[2], [0, 0], [2, 1]);
-    }
+    return (tx0, ty0, tw, th) => {
+      const X0 = tx0 * TILE, Y0 = ty0 * TILE, w = tw * TILE, tall = th * TILE;
 
-    // ---- 4. 水面：波纹和岸边的浪花一帧一个样 ----
-    const far = map.town && G.TownArt.backdrop(map), frames = [0, 1, 2, 3].map((f) => {
-      const buf = base.slice();
-      for (let y = 2; y < H; y += 3) {                             // 每六行两道波纹：上面一道亮，下面一道暗
-        const row = (y / 6) | 0, high = y % 6 === 2, step = ((G.hash2(row, 7) * 64) | 0) + f * 3, off = high ? step : step * 2 + 13, gap = high ? 26 : 34;
-        for (let x = 0, i = y * W; x < W; x++, i++) {
-          const u = x + off;
-          if ((1 << cls[i]) & WATER && u % gap < (high ? 6 : 5) && G.hash2((u / gap) | 0, high ? row : row + 99) < (high ? 0.55 : 0.4)) buf[i] = tint[cls[i]][high ? 0 : 2];
+      // ---- 1. 每个像素属于哪种地形，四边多认一格（岸边要看出去十来个像素）。挨着别样的才拿噪声把边界揉歪 ----
+      const l = Math.max(0, tx0 - 1), t = Math.max(0, ty0 - 1), r = Math.min(map.w, tx0 + tw + 1), d = Math.min(map.h, ty0 + th + 1), cx = l * TILE, cy = t * TILE, cw = (r - l) * TILE, cls = new Uint8Array(cw * (d - t) * TILE);
+      for (let ty = t; ty < d; ty++) for (let tx = l; tx < r; tx++) {
+        const k = ty * map.w + tx, own = kind[k], x0 = tx * TILE, y0 = ty * TILE, flat = own === DEEP && ty >= SEA ? FAR : own;
+        for (let y = y0; y < y0 + TILE; y++) {
+          const i = (y - cy) * cw + x0 - cx;
+          if (even[k]) { cls.fill(flat, i, i + TILE); continue; }
+          for (let x = x0; x < x0 + TILE; x++) {
+            const dy = (dy7(x, y) - 0.5) * 6, wx = G.clamp(Math.floor((x + (dx7(x, y) - 0.5) * 6) / TILE), 0, map.w - 1), wy = G.clamp(Math.floor((y + dy) / TILE), 0, map.h - 1);
+            let c = kind[wy * map.w + wx];
+            if (c === FLOOR || c === MAT) c = own;
+            cls[i + x - x0] = c === DEEP && y + dy >= SEA * TILE - 3 ? FAR : c;
+          }
         }
       }
-      for (const i of foam) buf[i] = (G.hash2((i % W) >> 1, ((i / W) | 0) >> 1) + f * 0.25) % 1 < 0.6 ? P.foam : tint[cls[i]][0];
-      for (const i of shoal) if ((((i % W) >> 2) + (((i / W) | 0) >> 2) + f) % 4) buf[i] = tint[cls[i]][0];
-      const cv = Px.make(W, H, true), g = cv.getContext('2d');
-      g.putImageData(new ImageData(new Uint8ClampedArray(buf.buffer), W, H), 0, 0);
-      if (far) g.drawImage(far, 0, 0);
-      return cv;
-    });
+      const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : cls[(y - cy) * cw + x - cx]), bit = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : 1 << cls[(y - cy) * cw + x - cx]);
+      /** 上下左右各隔 r 个像素，有哪几种地形。 */
+      const near = (x, y, r) => bit(x - r, y) | bit(x + r, y) | bit(x, y - r) | bit(x, y + r);
+      /** 泉水边上长草的那一圈，宽宽窄窄。 */
+      const green = (x, y) => { const r = 3 + Math.floor(shag(x, y) * 11); for (let q = 2; q <= r; q += 2) if (near(x, y, q) & WATER) return true; return false; };
 
-    return { frames, deck: Tl.deck(map), stage, pier: map.pier.level, look: look || '' };
+      // ---- 2. 底色（四帧共用）。水里顺手记下哪些点挨着岸 ----
+      const base = new Uint32Array(w * tall), foam = [], shoal = [], tint = { [SHALLOW]: P.shallow, [DEEP]: P.deep, [FAR]: P.far, [HOT]: P.hot };
+      let wet = false;
+      for (let y = Y0, i = 0; y < Y0 + tall; y++) for (let x = X0, j = (y - cy) * cw + X0 - cx; x < X0 + w; x++, i++, j++) {
+        const c = cls[j], h = G.hash2(x, y), one = calm[(y >> 4) * map.w + (x >> 4)] ? 0 : near(x, y, 1), two = one && near(x, y, 2);
+        let col;
+        if ((1 << c) & WATER) {
+          wet = true;
+          col = c === SHALLOW && two & (1 << DEEP) ? P.mid : c === DEEP && two & (1 << SHALLOW) ? P.deep[0] : c === DEEP && two & (1 << FAR) ? P.mid2 : tint[c][1];
+          if (one & LAND) foam.push(i); else if (one && near(x, y, 3) & LAND) shoal.push(i);
+        } else if (c === GRASS) {
+          const n = grass(x, y);
+          col = n > 0.64 ? P.grass[0] : n < 0.3 ? P.grass[2] : P.grass[1];
+          if (P.wave) {                                              // 沙纹：一道道弯着的浅沟
+            const u = y + 5 * Math.sin(x / 17 + y / 46) + dune(x, y) * 15, k = ((u % 9) + 9) % 9;
+            if (k < 1) col = P.wave; else if (k < 2) col = P.grass[0];
+          }
+          if (h < 0.03) col = P.grass[2]; else if (h > 0.98) col = P.grass[0];
+          if (P.bank && green(x, y)) col = P.bank[h < 0.22 ? 2 : h < 0.62 ? 1 : 0];
+          if (one & WATER) col = P.brink; else if (two & WATER) col = P.grass[3];
+        } else if (c === DIRT) {
+          col = one & WATER ? P.dirt[3] : h < 0.04 || one & (1 << GRASS) ? P.dirt[2] : dirt(x, y) > 0.6 ? P.dirt[0] : P.dirt[1];
+        } else if (c === SAND) {
+          col = one & WATER ? P.sand[3] : h < 0.03 || one & (1 << GRASS) || (one && (two | near(x, y, 3)) & WATER) ? P.sand[2] : sand(x, y) > 0.58 ? P.sand[0] : P.sand[1];
+        } else if (c === ICE) {
+          const n = ice(x, y), u = x + y + Math.floor(glint(x, y) * 22);
+          col = n > 0.66 ? P.gloss : n < 0.36 ? P.ice[2] : P.ice[1];
+          if (((u % 41) + 41) % 41 < 2 && n > 0.4) col = P.ice[0];                                     // 斜着的反光
+          if (Math.abs(crack(x, y) - 0.5) < 0.013) col = P.ice[3];                                       // 冰裂
+          if (one & WATER) col = P.ice[3]; else if (one && (two | near(x, y, 3)) & WATER) col = P.ice[0];
+          else if (one & (1 << GRASS)) col = P.grass[3]; else if (two & (1 << GRASS)) col = P.ice[2];
+        } else if (c === MAT) {                                      // 露天小摊：夯实的浅色泥地，边上压一圈小石子
+          const ry = y - rest.oy * TILE, rx = x - rest.ox * TILE, n = earth(x, y), edge = Math.min(rx, ry, rest.w * TILE - 1 - rx, rest.h * TILE - 1 - ry), along = rx < 4 || rx > rest.w * TILE - 5 ? ry : rx;
+          if (edge >= 4) col = h < 0.035 || n < 0.3 ? P.earth[2] : n > 0.62 ? P.earth[0] : P.earth[1];
+          else col = edge < 1 || along % 7 > 3 ? P.earth[3] : P.stoneF[edge === 3 ? 2 : along % 14 < 7 ? 0 : 1];
+        } else if (stage === 'C') {                                  // 石板地
+          col = (x & 15) === 0 || (y & 15) === 0 || h < 0.05 ? P.stoneF[2] : P.stoneF[((x >> 4) + (y >> 4)) & 1 ? 0 : 1];
+        } else {                                                     // 木地板
+          const row = y >> 3, u = x + row * 11;
+          col = (y & 7) === 7 || u % 26 === 0 || h < 0.04 ? P.wood[2] : P.wood[G.hash2(Math.floor(u / 26), row) < 0.5 ? 0 : 1];
+        }
+        base[i] = col;
+      }
+
+      // ---- 3. 点缀：草丛、小花、石子、贝壳 ----
+      const only = (x, y, c, col) => { if (at(x, y) === c && !(near(x, y, 2) & WATER)) base[(y - Y0) * w + x - X0] = col; };      // 一样都不出自己那一格
+      for (let ty = ty0; ty < ty0 + th; ty++) for (let tx = tx0; tx < tx0 + tw; tx++) {
+        const h1 = G.hash2(tx * 3 + 1, ty * 5 + 2), h2 = G.hash2(tx * 7 + 3, ty * 11 + 5), h3 = G.hash2(tx * 13 + 7, ty * 17 + 9);
+        const x = tx * TILE + 2 + Math.floor(h2 * 12), y = ty * TILE + 3 + Math.floor(h3 * 11), c = at(x, y), dots = (col, ...list) => { for (const [dx, dy] of list) only(x + dx, y + dy, c, col); };
+        if (c === GRASS && h1 < 0.55) dots(P.tuft, [0, 0], [-1, -1], [1, -1]);
+        else if (c === GRASS && h1 > P.more) { dots(P.flowers[Math.floor(h2 * 4)], [0, 0], [1, 0], [0, 1], [1, 1]); dots(P.tuft, [0, 2]); }
+        else if (c === DIRT && h1 < 0.3) { dots(P.pebble, [0, 0], [1, 0]); dots(P.dirt[0], [0, -1]); }
+        else if (c === SAND && h1 < 0.14) { dots(P.shell, [0, 0], [1, 0]); dots(P.sand[3], [0, 1], [1, 1]); }
+        else if (c === SAND && h1 > 0.8) dots(P.sand[2], [0, 0], [2, 1]);
+      }
+
+      // ---- 4. 水面：波纹和岸边的浪花一帧一个样；没有水的，四帧用同一张 ----
+      const far = map.town && G.TownArt.backdrop(map, X0, Y0, w, tall), hx = (i) => X0 + (i % w), hy = (i) => Y0 + ((i / w) | 0);
+      const frame = (f) => {
+        const buf = base.slice();
+        for (let y = Y0 + G.wrap(2 - Y0, 3); y < Y0 + tall; y += 3) {      // 每六行两道波纹：上面一道亮，下面一道暗
+          const row = (y / 6) | 0, high = y % 6 === 2, step = ((G.hash2(row, 7) * 64) | 0) + f * 3, off = high ? step : step * 2 + 13, gap = high ? 26 : 34;
+          for (let x = X0, i = (y - Y0) * w, j = (y - cy) * cw + X0 - cx; x < X0 + w; x++, i++, j++) {
+            const u = x + off;
+            if ((1 << cls[j]) & WATER && u % gap < (high ? 6 : 5) && G.hash2((u / gap) | 0, high ? row : row + 99) < (high ? 0.55 : 0.4)) buf[i] = tint[cls[j]][high ? 0 : 2];
+          }
+        }
+        const own = (i) => tint[at(hx(i), hy(i))][0];
+        for (const i of foam) buf[i] = (G.hash2(hx(i) >> 1, hy(i) >> 1) + f * 0.25) % 1 < 0.6 ? P.foam : own(i);
+        for (const i of shoal) if (((hx(i) >> 2) + (hy(i) >> 2) + f) % 4) buf[i] = own(i);
+        const cv = Px.make(w, tall, true), g = cv.getContext('2d');
+        g.putImageData(new ImageData(new Uint8ClampedArray(buf.buffer), w, tall), 0, 0);
+        if (far) g.drawImage(far, 0, 0);
+        return cv;
+      };
+      const still = wet ? null : frame(0);
+      return { frames: [0, 1, 2, 3].map((f) => still || frame(f)), deck: Tl.deck(map, tx0, ty0, tw, th) };
+    };
   };
+  /** 一整张地图的地面，村子用。 */
+  Tl.build = (map, look) => Object.assign(Tl.plan(map, look)(0, 0, map.w, map.h), { stage: map.restaurant.stage, pier: map.pier.level, look: look || '' });
 
-  /** 桥和码头的木板层（画在鱼的上面、人的下面）。 */
-  Tl.deck = (map) => {
-    const W = map.w * TILE, H = map.h * TILE;
-    const b = Px.brush(W, H, true);
+  /** 桥和码头的木板层（画在鱼的上面、人的下面），从 (tx0, ty0) 起 tw × th 格的那一块；那儿没有板是 null。 */
+  Tl.deck = (map, tx0, ty0, tw, th) => {
     const pk = PAL.plank;
     const is = (tx, ty, v) => tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && map.deck[ty * map.w + tx] === v;
-    for (let ty = 0; ty < map.h; ty++) {
-      for (let tx = 0; tx < map.w; tx++) {
+    let b = null;
+    for (let ty = Math.max(0, ty0 - 1); ty < Math.min(map.h, ty0 + th + 1); ty++) {      // 板边、桩子会画出格一点，多看一圈
+      for (let tx = Math.max(0, tx0 - 1); tx < Math.min(map.w, tx0 + tw + 1); tx++) {
         const d = map.deck[ty * map.w + tx];
         if (!d) continue;
+        b = b || Px.window(tx0 * TILE, ty0 * TILE, tw * TILE, th * TILE, true);
         const x = tx * TILE, y = ty * TILE;
         if (d === 1) {                                        // 桥：竖着铺的板
           b.r(x, y, TILE, TILE, pk[1]);
@@ -186,7 +200,7 @@
         }
       }
     }
-    return b.c;
+    return b && b.c;
   };
 
   /** 图鉴用：截几块有代表性的地面。 */

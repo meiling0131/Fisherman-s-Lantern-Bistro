@@ -59,14 +59,14 @@
   function sky(wg, cam, time, k) {
     const w = wg.canvas.width, W = G.map.w * TILE, me = A.of(G.Town.at);
     if (cam.y > SKY) return;
-    for (let i = 0; i < W / 6.05; i++) {
-      const x = Math.floor(G.hash2(i, 41) * W) - cam.x, y = Math.floor(Math.pow(G.hash2(i, 43), 1.5) * 34) - cam.y;
+    for (let i = 0; i < W / 6.05; i++) {                         // 每 544 像素宽的天上撒九十颗
+      const x = Math.floor((G.hash2(i, 41) + Math.floor(i / 90)) * 544) - cam.x, y = Math.floor(Math.pow(G.hash2(i, 43), 1.5) * 34) - cam.y;
       if (x < 0 || x >= w || y < 0) continue;
       const a = k * (0.55 + 0.45 * Math.sin(time * (1 + G.hash2(i, 47) * 2) + i));
       wg.fillStyle = `rgba(255,252,232,${a.toFixed(3)})`;
       wg.fillRect(x, y, i % 9 === 0 ? 2 : 1, 1);
     }
-    if (me.night) me.night(wg, cam, time, k, W);
+    if (me.night) me.night(wg, cam, time, k);
   }
 
   // ---------- 头顶的气泡 ----------

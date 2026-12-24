@@ -74,20 +74,25 @@
     });
     return { x0, y0, w, h, near: (x, y) => { const k = (y - y0) * w + x - x0, i = x < x0 || y < y0 || x >= x0 + w || y >= y0 + h ? -1 : who[k]; if (i < 0) return null; const p = pts[i]; return { u: Math.sqrt(far[k]) * ((x - p.x) * p.nx + (y - p.y) * p.ny < 0 ? -1 : 1), s: i * 2, at: p }; } };
   };
+  /** 画笔的窗和 (x0, y0) 起 w × h 的这一片叠着的那块，逐像素上色；fn 给颜色 [r, g, b] 或 null。 */
+  const patch = (b, x0, y0, w, h, fn) => {
+    const l = Math.max(b.x, x0), t = Math.max(b.y, y0), r = Math.min(b.x + b.w, x0 + w), d = Math.min(b.y + b.h, y0 + h);
+    if (r > l && d > t) b.put(Px.gen(r - l, d - t, (x, y) => fn(x + l, y + t)), l, t);
+  };
   /** 把这一处的坡道铺到底图上：路面压得平平的，隔一截一道浅沟，两边各一道棱。 */
   A.lanes = (b, id) => {
     const { lane } = A.of(id);
     if (!lane) return;
     const [lt, md, rib, edge, shade] = lane.map(C.hex2rgb);
     for (const q of G.TOWNS[id].out.slopes) {
-      const f = A.lane(q.id, q.w, 6);
-      b.put(Px.gen(f.w, f.h, (x, y) => {
-        const n = f.near(x + f.x0, y + f.y0);
+      const f = memo(`lane:${q.id}`, () => A.lane(q.id, q.w, 6));
+      patch(b, f.x0, f.y0, f.w, f.h, (x, y) => {
+        const n = f.near(x, y);
         if (!n) return null;
         const d = Math.abs(n.u) - q.w;
         if (d > 0) return d > 4 ? null : (n.at.ny * n.u < 0) === (d > 2) ? edge : shade;
         return (n.s + Math.round(n.u * n.u / 60)) % 22 < 2 ? rib : Math.abs(Math.abs(n.u) - 9) < 1.5 || G.hash2(x, y) > 0.94 ? lt : md;
-      }), f.x0, f.y0);
+      });
     }
   };
   /** 横在路上的坎：一头高起来，过去就飞。nx、ny 是路右手边的方向，w 是路的半宽。 */
@@ -105,34 +110,34 @@
   /**
    * 一片高低起伏的沙丘、雪坡，画在 land 里：光从左上来，照着坡朝哪边挑颜色，平的地方不画，露着底下的地面。
    * crests 是几道脊，每道 { at: [[x, y, 高], …], up 迎光那边铺多宽, down 背光那边铺多宽, edge: false 不描脊线 }，叠着的地方谁高算谁的；
-   * cols [暗, …, 平, …, 亮] 单数个，正中那个是平地，写什么都行；o.rim 脊线的颜色，o.wave(x, y, d) 波纹：往暗里拨 -1、往亮里拨 1、不动 0，d 是离脊多远。
+   * cols [暗, …, 平, …, 亮] 单数个，正中那个是平地，写什么都行；o.rim 脊线的颜色，o.wave(x, y, d, tone) 波纹：往暗里拨 -1、往亮里拨 1、不动 0，d 是离脊多远，tone 是眼下多亮。
    */
-  A.relief = (x0, y0, w, h, crests, cols, o) => {
+  A.relief = (b, crests, cols, o) => {
     const ink = cols.map(C.hex2rgb), rim = C.hex2rgb(o.rim), mid = (cols.length - 1) / 2, segs = [];
-    crests.forEach((c, k) => { for (let i = 1; i < c.at.length; i++) { const [ax, ay, ah] = c.at[i - 1], [bx, by, bh] = c.at[i], dx = bx - ax, dy = by - ay; segs.push({ c, k, ax, ay, ah, dx, dy, dh: bh - ah, n: dx * dx + dy * dy }); } });
+    crests.forEach((c, k) => { for (let i = 1; i < c.at.length; i++) { const [ax, ay, ah] = c.at[i - 1], [bx, by, bh] = c.at[i], dx = bx - ax, dy = by - ay; segs.push({ c, k, ax, ay, ah, dx, dy, dh: bh - ah, n: dx * dx + dy * dy, sun: dx * 0.8 - dy * 0.6 }); } });
     const far = (s, x, y) => { const t = G.clamp(((x - s.ax) * s.dx + (y - s.ay) * s.dy) / s.n, 0, 1); return Math.hypot(x - s.ax - s.dx * t, y - s.ay - s.dy * t); };
-    const near = [];                             // 一小块一小块先挑出够得着的几段，一个点一个点算的时候就快
-    for (let cy = 0; cy < h; cy += CELL) for (let cx = 0; cx < w; cx += CELL) {
-      const mx = x0 + cx + CELL / 2, my = y0 + cy + CELL / 2, r = CELL * 0.71, d = segs.map((s) => far(s, mx, my)), least = crests.map((_, k) => Math.min(...d.filter((_, i) => segs[i].k === k)));
-      near.push(segs.filter((s, i) => d[i] - r <= least[s.k] + r && d[i] - r < Math.max(s.c.up, s.c.down)));
-    }
-    const wide = Math.ceil(w / CELL);
-    return Px.gen(w, h, (px, py) => {
-      const x = x0 + px, y = y0 + py, best = [];
-      let top = 0, tone = 0, dist = 0, crest = false;
-      for (const s of near[Math.floor(py / CELL) * wide + Math.floor(px / CELL)]) {
+    const cells = {};                            // 一小块一小块先挑出够得着的几段，一个点一个点算的时候就快
+    const near = (cx, cy) => cells[cx + ',' + cy] || (cells[cx + ',' + cy] = (() => {
+      const r = CELL * 0.71, d = segs.map((s) => far(s, (cx + 0.5) * CELL, (cy + 0.5) * CELL)), least = crests.map((_, k) => Math.min(...d.filter((_, i) => segs[i].k === k)));
+      return segs.filter((s, i) => d[i] - r <= least[s.k] + r && d[i] - r < Math.max(s.c.up, s.c.down));
+    })());
+    let at = null, cx = NaN, cy = NaN;
+    patch(b, b.x, b.y, b.w, b.h, (x, y) => {
+      if (x >> 5 !== cx || y >> 5 !== cy) at = near(cx = x >> 5, cy = y >> 5);
+      if (!at.length) return null;
+      const best = [];
+      for (const s of at) {
         const t = G.clamp(((x - s.ax) * s.dx + (y - s.ay) * s.dy) / s.n, 0, 1), ex = x - s.ax - s.dx * t, ey = y - s.ay - s.dy * t, d = Math.hypot(ex, ey), was = best[s.k];
-        if (was !== undefined && d >= was.d) continue;
-        best[s.k] = { d, s, t, ex, ey };
+        if (was === undefined || d < was.d) best[s.k] = { d, s, t, ex, ey };
       }
+      let top = 0, tone = 0, dist = 0, crest = false;
       for (const q of best) {
         if (!q) continue;
-        const { s, d } = q, len = Math.sqrt(s.n), up = q.ex * s.dy - q.ey * s.dx, lit = up < 0 === (s.dy * 0.6 - s.dx * 0.8 < 0), u = d / (lit ? s.c.up : s.c.down);      // 迎光还是背光：看在脊的哪一边
+        const { s, d } = q, lit = (q.ex * s.dy - q.ey * s.dx > 0) === (s.sun > 0), u = d / (lit ? s.c.up : s.c.down);      // 迎光还是背光：看在脊的哪一边
         if (u >= 1) continue;
         const z = (s.ah + s.dh * q.t) * (1 - u) * (1 - u);
         if (z <= top) continue;
-        const face = Math.abs(s.dy * 0.6 - s.dx * 0.8) / len;
-        top = z; dist = d; tone = (lit ? 1 : -1) * (1 - u) * (0.45 + 0.55 * face); crest = d < 1.4 && s.c.edge !== false;
+        top = z; dist = d; tone = (lit ? 1 : -1) * (1 - u) * (0.45 + 0.55 * Math.abs(s.sun) / Math.sqrt(s.n)); crest = d < 1.4 && s.c.edge !== false;
       }
       if (!top) return null;
       if (crest) return rim;

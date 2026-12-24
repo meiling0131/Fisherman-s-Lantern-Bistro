@@ -8,7 +8,7 @@
 //   post 灯柱：lamp 灯的颜色，foot 柱脚的颜色，cap 柱头；cart 回村的车，画在 44×38 上
 //   shop 分店：house 是哪座房子，front 门脸 [棚子左边, 棚子顶, 棚子宽, 棚子高, 铺面左边, 铺面宽]，clerk 伙计；没盘下来时 door 门 [左边, 多高]、window 窗 [左边, 顶]、note 招租的纸在哪
 //   ride 坐车路上，见 art/ride.js；card 驿站里那张小画，见 V.card
-//   smoke 哪几处冒烟 [x, y, 飘多高]；over(wg, cam, time) 一直在飘的，night(wg, cam, time, k, W) 夜里天上的；air 从天上落什么（跟 G.Year.sky 一样的说法）
+//   smoke 哪几处冒烟 [x, y, 飘多高]；over(wg, cam, time) 一直在飘的，night(wg, cam, time, k) 夜里天上的；air 从天上落什么（跟 G.Year.sky 一样的说法）
 //   white 是不是雪地（夜里的灯光往暖里染）；song 到了那儿响哪一声，见 ui/audio.js；gallery 图鉴里摆哪些
 (function (G) {
   'use strict';
@@ -50,6 +50,7 @@
 
   // ---------- 远景 ----------
   const LONG = 544;                              // 一段山画多长，地图更宽就一段一段接下去
+  const SKY = 96;                                // 天和远山只在最上头这么高
   const again = (W, fn) => { for (let x = 0; x < W; x += LONG) fn(x); };
   const sky = (b, w, h, stops) => b.put(Px.bands(w, h, stops, 0.25), 0, 0);
   function puff(b, x, y, r, a, c) { b.ell(x, y, r, r * 0.55, c).ell(x - r * 0.2, y - r * 0.18, r * 0.8, r * 0.4, a); }
@@ -57,10 +58,10 @@
   A.sides = (map, fn) => {
     for (let y = 4; y < map.h - 3; y++) for (const x of [0, map.w - 1]) if (map.far[y * map.w + x]) fn(x, y, x * 5 + y * 3);
   };
-  /** 盖在地面上的一整张远景，跟地图一样大，中间是空的。铺地面的时候才画，不留着。 */
-  A.backdrop = (map) => {
-    const W = map.w * TILE, H = map.h * TILE, b = Px.brush(W, H), me = ARTS[map.town];
-    me.horizon(b, W);
+  /** 盖在地面上的远景和大块的景，只要从 (x, y) 起 w × h 像素的那一块。铺地面的时候才画，不留着。 */
+  A.backdrop = (map, x, y, w, h) => {
+    const W = map.w * TILE, H = map.h * TILE, b = Px.window(x, y, w, h), me = ARTS[map.town];
+    if (y < SKY) me.horizon(b, W);
     if (me.land) me.land(b, W, H, map);
     G.OutingArt.lanes(b, map.town);
     me.rim(b, W, H, map);
