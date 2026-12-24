@@ -3,7 +3,7 @@
 //   node tests/look.cjs sand 图.png                     整张镇子拼成一张（人和字都在里头）
 //   node tests/look.cjs sand 图.png at=30,12            游戏里的样子，她站在第 30 列、第 12 行
 //   node tests/look.cjs sand 图.png show=station        驿站里那张卡；ride、back 是路上那几秒，book 是游记，cards 是一张张明信片，gallery 是登记在图鉴里的每一张
-// 后面还能写：size=1180x710（iPad，手机是 390x844、844x390） day=26 clock=10（夜里写 20.5，中秋写 day=24） open=all（没开的写 open=，只开几片写 open=dune,grape）
+// 后面还能写：size=1180x710（iPad，手机是 390x844、844x390） day=19 clock=10（夜里写 20.5，中秋写 day=24） open=all（没开的写 open=，只开几片写 open=dune,grape）
 //   mate=1 阿舟跟着去  crop=x,y,w,h 只要这一块（像素）  zoom=2 放大  js=… 拍以前在页面里跑一段，s 是存档
 // demo 是 tests/sample 那处样子。页面里报的错会打印出来，没有才算过。
 const { pathToFileURL } = require('node:url');
@@ -11,7 +11,7 @@ const { resolve } = require('node:path');
 const { readFileSync, writeFileSync } = require('node:fs');
 const { chromium } = require('playwright-core');
 
-const [, , id, out, ...rest] = process.argv, o = Object.assign({ size: '1180x710', day: 26, clock: 10, open: 'all', zoom: 1 }, Object.fromEntries(rest.map((q) => [q.slice(0, q.indexOf('=')), q.slice(q.indexOf('=') + 1)])));
+const [, , id, out, ...rest] = process.argv, o = Object.assign({ size: '1180x710', day: 19, clock: 10, open: 'all', zoom: 1 }, Object.fromEntries(rest.map((q) => [q.slice(0, q.indexOf('=')), q.slice(q.indexOf('=') + 1)])));
 const [width, height] = o.size.split('x').map(Number), root = resolve(__dirname, '..');
 
 /** 样样升满、路都通了的一局，人到了那儿；show 写了的先不去。 */
@@ -21,7 +21,7 @@ function begin([id, o]) {
   Object.assign(s.flags, { wished: true, decor: true, hopes: 1, told: s.day }); Object.assign(s.tale, { from: 1, read: 9, home: o.mate ? 9 : 0 }); s.side.free = s.wear.seen = 1;
   for (const k of Object.keys(s.buildings)) s.buildings[k] = G.buildingDef(k).max;
   s.daily = G.newDaily(s.day); Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1 });
-  G.Side.due = () => ''; G.Side.visitor = G.Tale.visitor = () => null;
+  G.Side.due = () => ''; G.Side.visitor = G.Tale.visitor = () => null; G.Tale.due = () => false;      // 支线、他回来的那一晚，都别来打岔
   G.Main.begin(s); if (G.UI.titleShown()) G.UI.enter();
   skip(); if (G.Home.inside) G.Home.leave();
   Object.assign(s.towns[id], { been: 2, seen: o.show === 'book' ? Object.fromEntries(town.out.sights.map((q) => [q.id, s.day])) : {}, open: Object.fromEntries((o.open === 'all' ? Object.keys(town.out.areas) : o.open.split(',').filter(Boolean)).map((a) => [a, s.day])) });
@@ -34,7 +34,8 @@ function begin([id, o]) {
 /** 一屏一屏地画，拼成一整张。 */
 function whole([crop, zoom]) {
   const R = G.Render, p = G.player, W = G.map.w * G.TILE, H = G.map.h * G.TILE, all = G.Px.make(W, H), g = all.getContext('2d'), from = document.getElementById('world'), at = [p.x, p.y];
-  G.Sim.paused = true; G.Folk.queue = () => {};          // 她跟着镜头跑，每一屏都有一个，拼图里就不画她了
+  const { night } = G.Light;
+  G.Sim.paused = true; G.Folk.queue = () => {}; G.Light.night = (dark, lit) => night(dark, lit, false);      // 她跟着镜头跑，每一屏都有一个：拼图里不画她，也不画她提的灯
   for (let i = 0; i < 90; i++) R.draw(0.05);
   for (let y = R.h / 2; y < H + R.h / 2; y += R.h * 0.5) for (let x = R.w / 2; x < W + R.w / 2; x += R.w * 0.6) {
     [p.x, p.y] = [G.clamp(x, 8, W - 8), G.clamp(y, 8, H - 8)];

@@ -395,3 +395,12 @@ node tests/look.cjs <代号> 图.png show=station           # ride back book car
 ```
 
 再加 `js/art/pondicons.js`（五个人、池婆、`stranger`、一条鱼、两道菜的图标）和 `js/art/pond.js`（`ground horizon rim sprites post cart shop ride card gallery`），插进三份 html，跑 `node --test tests/everytown.test.js tests/late.test.js`，哪样没写它会说。
+
+### 12. 把老镇扩大（云顶镇）
+
+- 原来那一块留在左上角，坐标一个不改，往右、往下添：支线里的客人（`visits`）、炊烟、灯、过节的彩串，写的都是坐标。
+- `horizon`、`rim` 是照地图的大小画的，地图变大自己跟着长。左右两列和底下那一行再看一眼：宽度变了，哪儿是松树、哪儿是雪堆也会跟着变（试着扩过一回，右边整列都成了雪堆）。
+- 原来的右边、底边要变成走得通的地，那儿的松树就没了：新的一片要有东西接上，别露出一刀切的边。
+- 老地方不许变样：动手前先拍 `node tests/look.cjs snow 旧.png crop=16,0,512,336`，改完照样再拍一张比，除了走动的人和雪花都该一样。
+- 老玩家早就去过：`talks` 的 `when` 别写成「头一回来」，`been` 已经是几十了。
+- `out` 整段添上就行，没写的自己会补；原来的话、菜、价钱都不动。
