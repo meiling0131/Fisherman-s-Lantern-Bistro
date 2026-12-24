@@ -534,6 +534,9 @@
     if (wild && dry(wild) && G.dist(p.x, p.y, center(wild.x), center(wild.y)) < BY) return count(wild, 'wild', '摘' + O.name(wild.item));
     const slope = G.map.objects.find((o) => o.act === 'slope' && !O.did(s, 'slope', o.id));
     if (slope) return to(slope, `${SLOPES[slope.id].name} · 滑一趟`);
+    const deep = closest((o) => can('wild')(o) && !!o.stands && !G.Map.standTile(G.map, o, p.x, p.y)), gap = (o) => G.dist(p.x, p.y, center(o.x), center(o.y));      // 长在水当中的
+    if (deep && O.ride && O.ride.boat) return count(deep, 'wild', '摘' + O.name(deep.item));                                     // 已经在船上了：水里的先摘完，再靠岸
+    if (deep && steed && [pit, wild].every((o) => !o || gap(steed) < gap(o))) return to(steed, `坐${d.mount.name} · 摘${O.name(deep.item)}`);      // 小船比哪样都近：先坐船去，省得在岸上忙完了再走回来上船
     if (pit) return count(pit, 'dig', d.dig.name);
     if (wild && !dry(wild) && steed) return to(steed, `坐${d.mount.name} · 摘${O.name(wild.item)}`);
     if (wild) return count(wild, 'wild', '摘' + O.name(wild.item));
