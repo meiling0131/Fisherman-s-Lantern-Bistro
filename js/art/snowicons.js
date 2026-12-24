@@ -69,7 +69,20 @@
   I.define('pick', (b) => { b.line(12, 0, 5, 9, WOODL).line(13, 1, 6, 10, WOOD); b.line(1, 5, 6, 10, PAL.iron).line(1, 6, 5, 10, PAL.iron).line(6, 10, 9, 13, PAL.iron).line(5, 10, 8, 13, PAL.iron).p(1, 5, '#e8eef6').line(2, 6, 5, 9, '#c9c4d0'); });
   const DOG = '#6a7080';
   I.define('dogsled', (b) => { b.r(0, 11, 9, 1, WOODD).r(1, 8, 7, 2, '#c8483a').r(1, 8, 7, 1, '#f09a7a').r(1, 5, 1, 4, WOODD).r(2, 10, 1, 1, WOODD).r(6, 10, 1, 1, WOODD).line(8, 9, 10, 8, '#d8455a'); b.r(9, 7, 4, 3, DOG).r(11, 4, 3, 4, DOG).p(11, 3, DOG).p(13, 3, DOG).r(12, 6, 2, 1, '#fff').p(13, 5, '#2a2430').r(9, 10, 1, 3, DOG).r(12, 10, 1, 3, DOG).p(8, 6, '#fff').r(10, 9, 2, 1, '#fff'); });
-  I.define('deer', (b) => { const F = '#c8803e', L = '#e8ac68'; b.r(0, 2, 3, 2, F).r(1, 3, 4, 2, F).r(2, 5, 3, 1, F).r(11, 2, 3, 2, F).r(9, 3, 4, 2, F).r(9, 5, 3, 1, F).r(1, 3, 2, 1, '#f4c8b0').r(11, 3, 2, 1, '#f4c8b0').ell(7, 6, 3.4, 3.8, F).ell(6.4, 4.8, 2, 2, L).ell(7, 10.4, 2, 2.8, '#fbeed8').r(6, 10, 2, 2, '#3a2c34').r(4, 6, 1, 2, '#2a2430').r(9, 6, 1, 2, '#2a2430').p(4, 6, '#fff').p(9, 6, '#fff').p(6, 3, '#fbeed8').p(8, 4, '#fbeed8').p(7, 2, '#fbeed8'); });
+  I.defineMap('deer', [
+    '...d....d...',
+    '..dd....dd..',
+    '...dffffd...',
+    'fpp.flwf.ppf',
+    'fpppfllfpppf',
+    '.fffwllffff.',
+    '..fhellhef..',
+    '..feelleef..',
+    '..ffllllff..',
+    '...fwwwwf...',
+    '....weew....',
+    '.....ww.....',
+  ], { f: '#c8803e', l: '#e8ac68', d: '#9a6a3c', p: '#f4c8b0', w: '#fff3dc', e: '#2a2430', h: '#ffffff' });
   I.define('matsutake_rice', (b) => { bowl(b, '#4f6a58', '#f4e4bc'); b.ell(7, 5.4, 5, 2.6, '#f8ecc8').ell(6, 4.6, 3, 1.3, '#fffaf0'); each([[3, 3], [7, 2], [8, 5]], (x, y) => b.r(x, y, 3, 1, '#a8703f').r(x + 1, y + 1, 1, 2, '#f0dcb4')); b.p(6, 5, '#6fb55a').p(10, 4, '#6fb55a').p(5, 6, '#c08850'); steam(b); });
   I.define('pinenut_fish', (b) => { plate(b, '#dfe8f2'); each([[3, 7], [6, 6], [9, 7], [5, 9], [8, 9]], (x, y) => b.r(x, y, 2, 2, '#fff4e4').p(x + 1, y + 1, '#f0c4b0')); each([[5, 5], [8, 5], [4, 9], [7, 8], [11, 8]], (x, y) => b.p(x, y, '#c08850').p(x, y - 1, '#ecc48a')); each([[6, 8], [10, 6], [3, 9]], (x, y) => b.p(x, y, '#5fae5a')); b.p(9, 9, '#e8643a').p(5, 7, '#e8643a'); });
   I.define('burbot_pot', (b) => { b.ell(7, 10, 6.6, 3.8, '#5a4a52').r(0, 6, 14, 4, '#5a4a52').r(0, 7, 1, 2, '#8a7a84').r(13, 7, 1, 2, '#3f343c').ell(7, 6, 6.2, 2.6, '#7a6a74').ell(7, 6, 5.2, 1.9, '#fbf4e4'); each([[4, 5], [9, 6]], (x, y) => b.ell(x, y, 1.8, 1, '#8a5a34').p(x, y, '#f0dcb4')); b.r(6, 5, 3, 1, '#d8cf9c').p(6, 6, '#5fae5a').p(11, 5, '#5fae5a').p(3, 6, '#5fae5a'); steam(b); });
