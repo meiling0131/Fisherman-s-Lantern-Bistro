@@ -2,7 +2,8 @@
 // 触屏：外镇镇子外头的玩法——有人开口才去得了的一片、坡、挖和补墙、换东西、景和游记。
 // 末了两段拿 tests/sample 那处样子验月牙镇没有的：坐船去、阿舟跟着、小船、话里选一句、画晚到。
 const { resolve } = require('node:path');
-module.exports = ({ assert, WIDE, TALL, skip, forward, settle, onScreen, says, layout }) => {
+module.exports = (kit) => {
+  const { assert, WIDE, TALL, skip, forward, settle, onScreen, says, layout } = kit;
   /** 把样子那一处的几份文件装进页面；眼下这一局的存档里先给它留个位子，免得中间那几帧找不着。 */
   async function sample(p, ...files) {
     await p.evaluate(() => { G.state.towns.demo = G.state.towns.demo || structuredClone(G.state.towns.snow); });
@@ -29,14 +30,15 @@ module.exports = ({ assert, WIDE, TALL, skip, forward, settle, onScreen, says, l
     m.said = Object.fromEntries(t.out.talks.filter((x) => !(q.left || []).includes(x.id)).map((x) => [x.id, 1]));
     s.known[t.dish] = 1;
   }, [id, o]);
-  /** 坐车到月牙镇，路上那几秒跳过。 */
-  async function sand(p, o) {
+  /** 坐车到这一处，路上那几秒跳过。 */
+  async function visit(p, id, o) {
     await quiet(p, o);
-    await been(p, 'sand', o);
-    await p.evaluate(() => { G.Town.go('sand'); });
+    await been(p, id, o);
+    await p.evaluate((q) => { G.Town.go(q); }, id);
     await skip(p);
     await p.waitForFunction(() => !G.Scenes.on() && !G.Sim.paused);
   }
+  const sand = (p, o) => visit(p, 'sand', o);
   /** 一句一句点过去，到放完为止；要选的时候选第 pick 句。返回听到的。 */
   async function chat(p, pick = 0) {
     const heard = [];
@@ -60,6 +62,8 @@ module.exports = ({ assert, WIDE, TALL, skip, forward, settle, onScreen, says, l
   const key = (p, text) => p.waitForFunction((t) => document.querySelector('.act-key').textContent.includes(t), text);
   /** 点一下世界里的这一点。 */
   const poke = async (p, x, y) => { await settle(p); const at = await onScreen(p, x, y); await p.touchscreen.tap(at.x, at.y); };
+
+  Object.assign(kit, { visit, chat, tidy, key, poke });              // 各镇自己的触屏检查也用这几样，跑的时候再从 kit 里拿
 
   /** 大按钮领到老沙跟前，听他说完，鸣沙山就去得了了；口子上拦着的没了，梯子能走。 */
   async function area({ p }) {
