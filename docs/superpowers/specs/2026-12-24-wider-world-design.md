@@ -229,7 +229,7 @@ talks: [{
 | 挖 `dig` | `{ name, n, at: { '': [[x, y]], 片: […] }, loot: [{ it, n, w 多常见, pity, when }] }` | 稀罕的写 `pity`：连着几回没挖到，下一回一定有 |
 | 采 `wild` | `[{ item, each, n, at }]` | 走到跟前自己摘。写在深水里的，大按钮先领她上船，再一处一处撑过去 |
 | 换 `swap` | `{ name, area, every, say, away, offers: [{ want, give }] }` | 地图上要有一样 `act: 'swap'`；`offers` ≥ 3 样，一回摆三样轮着来 |
-| 脚力 `mount` | `{ kind, icon, name, at, area, speed, boat }` | 船写 `boat: true`，早上停在挨着岸的水里；上船、靠岸、点岸上的东西自己撑过去，都是现成的 |
+| 脚力 `mount` | `{ kind, icon, name, at, area, speed, boat }` | 陆上骑的，绕过去骑上更快的时候，大按钮会先领她去骑。船写 `boat: true`，早上停在挨着岸的水里；上船、靠岸、点岸上的东西自己撑过去，都是现成的 |
 | 景 `sights` | `[{ id, name, at, area, r, night, when, say, high }]`，八格 | `name` ≤ 8 字、`say` ≤ 16 字；`r` 离多近算看见，不写是 40 像素，要走得到那么近；`night: true` 夜里才有；`high` 明信片上人站在多高（0 顶上、1 底下，不写 0.62） |
 
 `n`（挖的、采的一天几处）也可以写 `(s) => 几处`，下过雨多几处就这么写。
