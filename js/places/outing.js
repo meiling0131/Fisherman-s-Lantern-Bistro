@@ -257,7 +257,7 @@
     }
     return pond.map;
   };
-  O.pace = () => (O.ride ? O.ride.speed : 1);
+  O.pace = () => (O.ride ? O.ride.speed : (G.player.intent && G.player.intent.pace) || 1);
   /** 坐着船，要去的那样东西却在岸上：先撑到走得过去的那段岸边，下了船再做 then。用不着（没坐船、水上就够得着、岸上也过不去）返回 false。 */
   O.moor = (o, then) => {
     if (!O.ride || !O.ride.boat) return false;
@@ -526,6 +526,8 @@
   O.find = (item) => { const q = G.TOWNS[G.Town.at].goods[item] ? { ok: (o) => o.act === 'market' } : O.yields(G.state, G.Town.at, item); return q ? closest(q.ok) : undefined; };
   /** 有要紧话的人：大按钮先带去找他。 */
   O.calls = (s) => {
+    const wait = Object.keys(def().acts).find((act) => G.Side.due(s, act)), scene = wait && closest((o) => o.act === wait);      // 支线这一步等在自己的哪样东西跟前（步子里 who 写的就是 acts 里的名字）：先办这一件
+    if (scene) return to(scene, called(s, scene));
     for (const t of def().talks) {
       const o = O.wants(s, t.who) === t && G.map.objects.find((q) => (q.act === 'folk' && q.id === t.who) || (q.act === 'master' && G.TOWNS[G.Town.at].master.id === t.who));
       if (o) return to(o, `找${G.Town.called(t.who)}`);
@@ -537,21 +539,21 @@
   O.guide = (s = G.state) => {
     if (O.run) { const e = O.run.L.at(O.run.L.len); return { x: e.x, y: e.y, label: '一路滑到底' }; }
     const d = def(), p = G.player, can = (act) => (o) => o.act === act, dry = (o) => O.ride || !o.stands || !!G.Map.standTile(G.map, o, p.x, p.y);
+    const wilds = (ok) => closest((o) => can('wild')(o) && ok(o) && dry(o)) || closest((o) => can('wild')(o) && ok(o)), afloat = (o, label) => (!dry(o) && steed ? to(steed, `坐${d.mount.name} · 摘${O.name(o.item)}`) : to(o, label));      // 走得到的先摘；长在水当中的，先去上船
     for (const t of d.talks) {
-      const it = ripe(s, t) && short(s, t.ask), o = it && (closest((q) => q.item === it) || (d.dig && d.dig.loot.some((q) => q.it === it) && closest(can('dig')))), label = it && `${O.name(it)} ${O.have(s, it)}/${t.ask[it]}`;
-      if (o) return to(o, label);
+      const it = ripe(s, t) && short(s, t.ask), o = it && (wilds((q) => q.item === it) || (d.dig && d.dig.loot.some((q) => q.it === it) && closest(can('dig')))), label = it && `${O.name(it)} ${O.have(s, it)}/${t.ask[it]}`;
+      if (o) return afloat(o, label);
       const f = it && G.FISH[it] && G.FISH[it].tier <= G.tool(s).tier && G.Fishing.nearest(G.player.x, G.player.y, Infinity, (q) => q.sp === it && !G.Fishing.hidden(q));
       if (f) return { x: f.x, y: f.y, fish: f, label };
     }
-    const pit = closest(can('dig')), wild = closest((o) => can('wild')(o) && dry(o)) || closest(can('wild')), count = (o, kind, name) => { const n = times(s, kind); return to(o, `${name} ${n}/${n + G.map.objects.filter(can(kind)).length}`); };
+    const pit = closest(can('dig')), wild = wilds(() => true), count = (o, kind, name) => { const n = times(s, kind); return to(o, `${name} ${n}/${n + G.map.objects.filter(can(kind)).length}`); };
     const own = closest((o) => !!called(s, o));
     if (own) return (d.acts[own.act].lead && d.acts[own.act].lead(s, own)) || to(own, called(s, own));
     if (wild && dry(wild) && G.dist(p.x, p.y, center(wild.x), center(wild.y)) < BY) return count(wild, 'wild', '摘' + O.name(wild.item));
     const slope = G.map.objects.find((o) => o.act === 'slope' && !O.did(s, 'slope', o.id));
     if (slope) return to(slope, `${SLOPES[slope.id].name} · 滑一趟`);
     if (pit) return count(pit, 'dig', d.dig.name);
-    if (wild && !dry(wild) && steed) return to(steed, `坐${d.mount.name} · 摘${O.name(wild.item)}`);
-    if (wild) return count(wild, 'wild', '摘' + O.name(wild.item));
+    if (wild) return dry(wild) ? count(wild, 'wild', '摘' + O.name(wild.item)) : afloat(wild, '摘' + O.name(wild.item));
     const view = d.sights.find((q) => q.area && visible(s, q));
     if (view) return { x: center(view.at[0]), y: center(view.at[1]), label: `去${d.areas[view.area]}看看` };
     const stall = d.swap && !O.due(s) && O.offers(s).some((q) => !q.done && !q.short) && G.map.objects.find(can('swap'));

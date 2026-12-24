@@ -534,6 +534,17 @@ test('一天几处可以看天；长在深水里的坐着船去摘：大按钮�
   for (const n of [0, 1]) { assert.equal(G.Sim.guide().label, `摘蔬菜 ${n}/2`); G.Sim.navigate(G.Sim.guide()); run(5); }
   assert.deepEqual([things('wild').length, G.Town.pack.veg], [0, 2]);
   assert.doesNotMatch(G.Sim.guide().label, /蔬菜/);
+  // 答应了人要这一样的，也一样：先领去上船，不会叫她走到水当中去
+  G.TOWNS.pond.out.talks = [{ id: 'greens', who: 'a', ask: { veg: 9 }, lines: [['街坊a', '够了。']] }];
+  G.Town.back(); s.day++; s.daily.out = {}; s.clock = 12; s.inv.veg = 0; G.Town.go('pond');
+  assert.equal(G.Sim.guide().label, '坐小船 · 摘蔬菜');
+  G.Sim.navigate(G.Sim.guide());
+  run(12);
+  assert.ok(O.ride && O.ride.boat);
+  assert.equal(G.Sim.guide().label, '蔬菜 0/9');
+  G.Sim.navigate(G.Sim.guide());
+  run(5);
+  assert.equal(G.Town.have(s, 'veg'), 1);
 });
 
 // ---------- 石桥：桥上走人，桥下过船 ----------
@@ -864,4 +875,23 @@ test('镇上自己的玩法给东西：料背在身上，小玩意进匣子，�
   const had = G.Town.have(s, 'cumin'), got = O.earn(s, { cumin: 2, coins: 15 }, { x: 40, y: 50 });
   assert.deepEqual([G.Town.have(s, 'cumin') - had, got.map((q) => q.it + q.n)], [2, ['cumin2', 'coins15']]);
   assert.deepEqual([log.length, log[0].p.x, log[0].p.y, log[0].p.got.length], [1, 40, 50, 2]);
+});
+
+test('手上的活儿自己定走多快：pace 写几成就走几成，放下了照旧', () => {
+  begin();
+  const p = G.player, walked = (it) => { put(6, 8); G.Actor.goTo(p, G.map, 20, 8); p.intent = it; const x = p.x; run(1); return p.x - x; };
+  const whole = walked({ type: 'herd' }), half = walked({ type: 'herd', pace: 0.5 });
+  assert.ok(Math.abs(half / whole - 0.5) < 0.05, `${half} / ${whole}`);
+  assert.equal(p.intent.type, 'herd', '不认得的活儿不去碰它，由那处自己收尾');
+  assert.ok(Math.abs(walked(null) - whole) < 2);
+});
+
+test('支线这一步等在自己的哪样东西跟前，大按钮先领去那儿，问口味都往后排；讲完了照旧', () => {
+  const s = begin('ice'), owl = things('owl')[0];
+  assert.match(G.Sim.guide().label, /问问口味/);
+  G.Side.add({ id: 'owlarc', rest: 1, free: true, when: () => true, steps: [{ id: 'owl1', place: 'ice', who: 'owl' }] });
+  owl.wish = '猫头鹰在等你';
+  assert.deepEqual([G.Sim.guide().label, G.Sim.guide().obj], ['猫头鹰在等你', owl]);
+  s.side.seen.owl1 = 1;
+  assert.match(G.Sim.guide().label, /问问口味/);
 });

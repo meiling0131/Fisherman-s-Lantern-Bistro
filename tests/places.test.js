@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { G, fresh, record, sampleTown } = require('./helpers');
 
-const T = 16, OLD = G.Town.IDS.slice();
+const T = 16, ALL = G.Town.IDS.slice(), OLD = ALL.filter((id) => !G.TOWNS[id].open);      // OLD：不用等故事放行的
 G.Town.add('test', sampleTown());
 
 function begin() {
@@ -17,7 +17,7 @@ function begin() {
 }
 
 test('登记过的排在老地方后头；跑道小游戏一并认得，记着是哪处的', () => {
-  assert.deepEqual(G.Town.IDS, OLD.concat('test'));
+  assert.deepEqual(G.Town.IDS, ALL.concat('test'));
   assert.equal(G.GAMES.hop.town, 'test');
   assert.ok(G.Play.IDS.includes('hop'));
   assert.equal(G.GAMES.camel.town, 'sand');
