@@ -107,6 +107,7 @@
     const timed = [];
     if (play) timed.push({ from, html: row(`${hm(from)}<small>到 ${hm(to)}</small>`, 'mask', `戏台唱《${G.PLAYS[play].name}》${seen ? '。看过了' : '，看完当晚小费多三成'}`, seen || s.clock >= to ? ' past' : s.clock >= from ? ' on' : '') });
     if (id && f.show.length) timed.push({ from: 20, html: row('20:00', 'rocket', '海边放烟花，看过的客人小费多五成', f.shot ? ' past' : '') });
+    if (s.bath.day) G.Bath.HOURS.forEach(([a, b], k) => { const q = s.daily.bath.got[k]; timed.push({ from: a, html: row(`${hm(a)}<small>到 ${hm(b)}</small>`, 'bh_steam', `${s.bath.name}开汤${q.n ? `，来了 ${q.n} 位` : ''}`, s.clock >= b ? ' past' : s.clock >= a ? ' on' : '') }); });
     return [all, timed];
   }
   P.define('plan', {
@@ -175,6 +176,7 @@
       if (sum.mart) tiles += tile('其中大集', `${ico('coin', 's')}+${sum.mart}`, 'plus');
       if (sum.inn) tiles += tile('客栈', `${ico('coin', 's')}+${sum.inn}`, 'plus');
       if (G.state.daily.farm.paid) tiles += tile('来摘菜的', `${ico('coin', 's')}+${G.state.daily.farm.paid}`, 'plus');
+      if (sum.bath) tiles += tile(esc(G.state.bath.name), `${ico('coin', 's')}+${sum.bath}`, 'plus');
       if (sum.sea) tiles += tile('出海', `${ico('coin', 's')}+${sum.sea}`, 'plus');
       if (sum.crew) tiles += tile('渔船', `${ico('coin', 's')}+${sum.crew}`, 'plus');
       if (sum.wages) tiles += tile('发工资', `${ico('coin', 's')}−${sum.wages}`, 'minus');

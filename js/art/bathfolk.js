@@ -168,6 +168,15 @@
     return out(b);
   });
 
+  /** 兑水的闸门轮子，转到第 f 格（四格转八分之一圈）。24 × 24。 */
+  A.wheel = (f) => memo('wheel' + f, () => {
+    const b = Px.brush(24, 24), at = (a, r) => [12 + Math.cos(a) * r, 12 + Math.sin(a) * r], wood = ['#f0c078', '#c98a48', '#8f5a30'];
+    b.ell(12, 12, 11.4, 11.4, LINE).ell(12, 12, 10.4, 10.4, wood[1]).ell(11.4, 11.2, 9.4, 9.2, wood[0]).ell(12, 12, 8.8, 8.8, wood[2]).ell(12, 12, 7.6, 7.6, '#5a3a2c');
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI + (f / 16) * Math.PI, [x, y] = at(a, 8.6), [u, v] = at(a + Math.PI, 8.6); b.line(x, y, u, v, wood[1]); b.line(x, y - 1, u, v - 1, wood[0]); }
+    b.ell(12, 12, 3.6, 3.6, LINE).ell(12, 12, 2.8, 2.8, '#e8b23a').ell(11.4, 11.2, 1.4, 1.2, '#fff0b0');
+    return b.c;
+  });
+
   /** 地上的脚印。 */
   const PAWS = { hedgehog: '#b0855c', rabbit: '#f7b4bc', deer: '#d6985a', monkey: '#ee8a78', badger: '#8d8792', duck: '#f2a03a', panda: '#40384a', fox: '#a9bdd2' };
   A.paw = (id) => memo('paw:' + id, () => {
@@ -178,6 +187,24 @@
     else b.ell(4.5, 5.2, 2.6, 2.2, c).r(1, 2, 2, 2, c).r(3, 0, 1, 2, c).r(5, 0, 1, 2, c).r(6, 2, 2, 2, c);
     return b.c;
   });
+
+  /** 头一回遇见一位夜客：夜里的头泉，凑近了看，池边搁着它留下的 gift。64 × 40，画在 g 上，f 是第几拍。 */
+  A.nook = (g, id, f, look, gift) => {
+    const x0 = -17, y0 = 74, W = 64, H = 40, w = A.water('spring', (f >> 1) % A.FRAMES, ''), c = A.beast(id), px = Math.round(A.SHAPE.spring.x - x0), py = 24, bob = Math.sin(f * 0.26) > 0 ? 1 : 0, item = G.Icons.get(gift);
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = look === 'snow' ? '#e4edf6' : look === 'autumn' ? '#a89c46' : '#6fae48'; g.fillRect(0, 0, W, H);
+    g.drawImage(A.ground(Math.max(1, G.state.buildings.bath), look), -A.PAD.l - x0, -A.PAD.t - y0);
+    g.drawImage(w.c, w.x - x0, w.y - y0);
+    g.drawImage(c, px - (c.width >> 1), py - c.height + bob);
+    g.drawImage(A.ripple((f >> 2) % 3), px - 13, py - 3);
+    if (item) { g.fillStyle = 'rgba(20,16,40,0.3)'; g.fillRect(49, 34, 10, 2); g.drawImage(item, 47, 22); }
+    G.Scenery.kit.night(g, W, H, 0.5, [{ x: px, y: py - 4, r: 34, cool: true }, { x: 54, y: 27, r: 24, a: 0.3 }]);
+    for (let i = 0; i < 9; i++) {                                     // 热气
+      const k = G.wrap(f * 0.018 + i / 9, 1), r = 2 + k * 3.4;
+      g.fillStyle = `rgba(255,255,255,${(0.34 * Math.sin(Math.PI * k)).toFixed(3)})`;
+      g.beginPath(); g.ellipse(px - 15 + G.hash2(i, 5) * 32 + Math.sin(f * 0.09 + i) * 2, py + 2 - k * 24, r * 1.3, r, 0, 0, 7); g.fill();
+    }
+  };
 
   // ---------- 图标 ----------
 

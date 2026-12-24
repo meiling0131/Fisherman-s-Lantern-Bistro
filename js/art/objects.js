@@ -784,6 +784,7 @@
     const key = `${id}:${n}:${O.lush ? 1 : 0}`;
     if (urls[key]) return urls[key];
     if (id === 'trawler' && !G.CrewArt) return G.Icons.url('sloop');      // 画晚到，先拿小图标顶着
+    if (id === 'bath' && !G.BathArt) return G.Icons.get('bh_steam').toDataURL();      // 画是晚到的：没到以前先摆个小图，不留底
     let c;
     if (id === 'restaurant') c = O.sign(true);
     else if (id === 'stove') c = O.stove(Math.min(5, n), 1, 0);
@@ -804,6 +805,7 @@
     else if (id === 'dock') c = G.SeaArt.boat({ lv: Math.min(5, n), ang: 0.4, step: -1, food: 1 }).c;
     else if (id === 'cottage') { c = abode(n, false, ''); if (n > 5 && !O.annex) return c.toDataURL(); }
     else if (id === 'trawler') c = G.CrewArt.show(Math.min(4, n));
+    else if (id === 'bath') c = G.BathArt.gate(Math.min(5, n), '');
     else c = homeFor(id, Math.min(4, n));
     return (urls[key] = c.toDataURL());
   };
