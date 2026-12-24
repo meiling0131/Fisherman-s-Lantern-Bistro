@@ -107,6 +107,7 @@ test('要东西的话：不够就还没有话说，照指路去弄；够了先�
   Object.assign(me(s).heard, { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 });
   Object.assign(s.known, { cumin_loach: 1 });
   me(s).trade = true;
+  put(34, 24);
   const to = G.Sim.guide();
   assert.match(to.label, /1\/2/);
   assert.equal(to.obj.act, 'wild');
@@ -143,6 +144,7 @@ test('镇上自己的东西：怎么说、怎么用都照它写的；有事要�
   const s = beyond(), o = things('wall')[0];
   Object.assign(me(s).heard, { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 });
   s.known.cumin_loach = 1; me(s).trade = true; me(s).said.want = 9; me(s).said.teach = 9;
+  put(34, 18);
   assert.notEqual(G.Sim.guide().label, '补墙');
   me(s).bag.chip = 2;
   assert.equal(G.Sim.guide().label, '补墙');
@@ -411,6 +413,25 @@ test('骑上去走得快，下来就停在那儿，不挡路；挖东西先下�
   assert.ok(O.ride, '挖完又骑上了');
 });
 
+test('路远，绕过去骑上还更快，大按钮就先领去骑上；近的不领，骑着的时候照旧', () => {
+  const s = begin(), far = { x: 38 * T, y: 23 * T, label: '老远' }, close = { x: 9 * T, y: 13 * T, label: '跟前' };
+  put(5, 14);
+  const to = O.lift(far);
+  assert.deepEqual([to.label, to.obj], ['骑上灰灰', things('mount')[0]]);
+  assert.equal(O.lift(close), close);
+  assert.equal(O.lift(Object.assign({ fish: {} }, far)).label, '老远', '叉鱼的不领');
+  s.known.cumin_loach = 1; me(s).trade = true; Object.assign(me(s).heard, { sweet: 1, sour: 1, hot: 1, aroma: 1, salt: 1 }); me(s).said.go = me(s).said.want = me(s).said.teach = 1;
+  O.open(s, 'hill');
+  put(8, 22);
+  assert.equal(G.Sim.guide().label, '骑上灰灰', '指路的一上来就问过它');
+  press(G.Sim.guide().obj);
+  assert.ok(O.ride);
+  assert.equal(O.lift(far), far);
+  O.reset(); G.Town.back(); s.clock = 12;
+  G.Town.go('lake'); put(18, 11);
+  assert.equal(O.lift(far), far, '船要靠岸上下，不替她拿主意');
+});
+
 test('骑着到坡顶：骆驼自己绕下来，在坡底等着', () => {
   beyond();
   press(things('mount')[0]);
@@ -470,6 +491,7 @@ test('外头的时辰走得慢一半，家里跟着慢；路上照旧', () => {
 
 test('大按钮：正经事办完了，带着去新开的一片，再是今天还没滑、没挖的，都做过了才说回村', () => {
   const s = begin(), label = () => G.Sim.guide().label;
+  press(things('mount')[0]);                                                     // 骑着，不然远一点的都先领去骑它
   Object.assign(me(s).heard, { sweet: 1, sour: 1, hot: 1, aroma: 1 });
   s.known.cumin_loach = 1; me(s).trade = true;
   assert.match(label(), /街坊a/);

@@ -460,6 +460,15 @@
     return stall ? to(stall, '换东西') : null;
   };
 
+  const DETOUR = 32;                   // 绕去骑上，少说也得省下这么远（像素）
+  /** 绕过去骑上脚力还更快：大按钮先领去骑上。坐船的不领，靠岸上下由她自己拿主意。 */
+  O.lift = (at) => {
+    const m = def().mount, p = G.player;
+    if (!steed || m.boat || O.run || at.fish) return at;
+    const x = center(steed.x), y = center(steed.y);
+    return G.dist(p.x, p.y, x, y) + G.dist(x, y, at.x, at.y) / m.speed + DETOUR < G.dist(p.x, p.y, at.x, at.y) ? to(steed, `骑上${m.name}`) : at;
+  };
+
   // ---------- 每帧 ----------
 
   /** 正滑着返回 true：走路的那一套这一帧不用跑。 */

@@ -60,7 +60,7 @@
       const s = G.state, t = here(), n = G.Town.news(s), got = G.Town.haul(), ids = Object.keys(got), heard = G.Town.heard(s, G.Town.at), todo = [];
       if (heard < 5) todo.push(`口味问了 ${heard}/5`);
       if (!s.known[t.dish]) todo.push(`${t.master.name}的手艺还没学`);
-      if (!s.towns[G.Town.at].trade) todo.push('市集还没逛');
+      if (!s.towns[G.Town.at].trade) todo.push('市集上还没买过东西');
       return `<div class="kv"><span>家里</span><b>${n.open ? (n.guests ? `开着门，${n.guests} 位客人` : '开着门，等客人来') : '歇着业'}</b></div>
         ${n.earned ? `<div class="kv"><span>出门以后进账</span><b class="plus">${ico('coin', 's')}+${n.earned}</b></div>` : ''}
         <div class="sec">这一趟带上了</div>${ids.length ? `<div class="grid">${ids.map((it) => P.cell(it, got[it])).join('')}</div>` : '<div class="note">还空着手。水里能叉鱼，市集上能买料。</div>'}

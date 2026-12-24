@@ -686,8 +686,12 @@ test('大按钮一步步带路：问口味 → 有话说的人 → 叉鱼 → �
   assert.equal(G.Sim.guide().obj.act, 'master');
   G.Town.learn(s);
   assert.equal(G.Sim.guide().obj.act, 'market');
+  G.Town.use(G.Sim.guide().obj);
+  assert.equal(G.Sim.guide().obj.act, 'slope', '市集逛过了，不买也往下带：外头还有得玩');
+  G.Town.back(); G.Town.go('sand');
+  assert.equal(G.Sim.guide().obj.act, 'market', '一回也没买过，下一趟再领去看看');
   G.Town.buy(s, 'cumin', 1);
-  assert.equal(G.Sim.guide().obj.act, 'slope', '正事办完了，外头还有得玩');
+  assert.equal(G.Sim.guide().obj.act, 'slope');
   s.towns.sand.heard = {};
   s.clock = 22.2;
   assert.equal(G.Sim.guide().obj.act, 'cart');

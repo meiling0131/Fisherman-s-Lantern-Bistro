@@ -291,6 +291,7 @@
     if (o.act === 'race') return G.bus.emit('ui:open', { panel: 'play', id: o.id });
     if (o.act === 'chat') return G.Side.talk(o);
     if (o.act === 'master' && gift()) return G.Side.play(gift());      // 食盒先递上去，别的回头再说
+    if (o.act === 'market') T.trip.browsed = true;
     if (o.act === 'folk') { const dx = p.x - (o.x + 0.5) * TILE, dy = p.y - (o.y + 0.5) * TILE; o.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down'; }
     const say = word(o);
     if (say) return G.Outing.tell(G.state, say);
@@ -305,7 +306,8 @@
   };
 
   /** 镇上该做什么，格式和 Sim.guide() 一样；label 直接写在大按钮上。 */
-  T.guide = () => {
+  T.guide = () => G.Outing.lift(lead());
+  function lead() {
     const s = G.state, p = G.player, t = G.TOWNS[T.at], n = T.heard(s, T.at);
     const to = (o, label) => ({ x: (o.x + o.w / 2) * TILE, y: o.y * TILE + 8, label, obj: o });
     const find = (act) => G.map.objects.find((o) => o.act === act);
@@ -324,10 +326,10 @@
       const f = def.tier <= G.tool(s).tier && G.Fishing.nearest(p.x, p.y, Infinity, (q) => q.sp === t.fish && !G.Fishing.hidden(q));
       if (f) return { x: f.x, y: f.y, fish: f, label: `叉${def.name} ${have}/${t.give}` };
     }
-    if (!s.towns[T.at].trade) return to(find('market'), '逛逛市集');
+    if (!s.towns[T.at].trade && !T.trip.browsed) return to(find('market'), '逛逛市集');      // 看过了没买，这一趟就不再催
     const more = T.lesson(s);
     if (more && G.Flavor.total(s, T.at) >= more.star) return to(find('master'), `找${t.master.name}学菜`);
     if (!G.Flavor.branchWhy(s, T.at)) return to(find('branch'), '盘下铺子，开分店');
     return G.Outing.guide(s) || to(find('cart'), '回村');
-  };
+  }
 })(globalThis.G = globalThis.G || {});

@@ -178,6 +178,7 @@ test('手里有碎片，石窟里有活干，大按钮带过去；补齐一面�
     heard(s); s.known.cumin_loach = 1; me(s).trade = true;
     for (const t of SAND.out.talks) if (t.id !== 'rug') me(s).said[t.id] = 9;
     me(s).bag.shard = 4;
+    put(40, 39);
     assert.equal(G.Sim.guide().label, '补墙上的画');
     assert.equal(G.Sim.guide().obj, cave(0));
     const log = record('ui:open');
@@ -200,6 +201,23 @@ test('手里有碎片，石窟里有活干，大按钮带过去；补齐一面�
     O.tell(s, O.wants(s, 'yun'));
     assert.equal(s.home.own.moonrug, 1);
   } finally { delete G.Days.show; }
+});
+
+test('头一块当场就去补；往后先把今天的宝挖完，再一道去补，省得来回跑', () => {
+  const s = wide(), label = () => G.Sim.guide().label;
+  heard(s); s.known.cumin_loach = 1; me(s).trade = true; s.daily.out['sand:slope:hum'] = 0;
+  for (const t of SAND.out.talks) me(s).said[t.id] = 9;
+  put(40, 30);
+  me(s).bag.shard = 1;
+  assert.equal(label(), '补墙上的画');
+  Q.put(s, 0); me(s).bag.shard = 2;
+  assert.match(label(), /挖宝/);
+  assert.equal(G.Town.handy(things('cave').find((o) => o.id === 0)).label, '补画', '人到了跟前，照样补得成');
+  G.map.objects = G.map.objects.filter((o) => o.act !== 'dig');
+  assert.equal(label(), '补墙上的画');
+  for (const i of [1, 2, 3]) { me(s).bag.shard = 4; Q.put(s, i); }
+  G.Outing.relay(s);
+  assert.equal(label(), '看墙角的字', '补齐了，字当场看');
 });
 
 test('古楼子最后补齐哪一面都学得会', () => {

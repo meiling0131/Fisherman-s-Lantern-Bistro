@@ -131,7 +131,7 @@
     acts: {
       cave: {
         handy: (s, o) => (chore(s, o.id) ? { label: Q.whole(s, o.id) ? '看字' : '补画' } : { label: '看画', late: 3 }),
-        call: (s, o) => chore(s, o.id),
+        call: (s, o) => (Q.loose(s, o.id).length && me(s).bag.wall && G.map.objects.some((q) => q.act === 'dig') ? '' : chore(s, o.id)),      // 头一块当场去补，往后挖完了一道补，省得来回跑
         use: (s, o) => G.bus.emit('ui:open', { panel: 'grotto', id: o.id }),
       },
     },
