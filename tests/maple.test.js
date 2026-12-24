@@ -183,8 +183,8 @@ const middle = () => { const q = left(); return { x: q.reduce((a, d) => a + d.x,
 /** 绕到后头慢慢跟着；冲着鸭子堆一路跑；追着最近的那只。 */
 const WAYS = {
   慢慢赶: () => { const c = middle(), vx = c.x - 6.5, vy = c.y - 33, l = Math.hypot(vx, vy) || 1; push(Math.max(1.5, c.x + vx / l * 2.4), Math.min(40.4, c.y + vy / l * 2.4), 0.6); },
-  一路跑: () => { const c = middle(); push(c.x, c.y, 1); },
-  追一只: () => { const p = G.player, d = left().sort((a, b) => Math.hypot(a.x * T - p.x, a.y * T - p.y) - Math.hypot(b.x * T - p.x, b.y * T - p.y))[0]; push(d.x, d.y, 0.7); },
+  一路跑: () => { const c = middle(); push(c.x, c.y, 1); if (!G.player.steer) WAYS.追一只(1); },      // 到了当中一只也没有，就冲最近的去
+  追一只: (v = 0.7) => { const p = G.player, d = left().sort((a, b) => Math.hypot(a.x * T - p.x, a.y * T - p.y) - Math.hypot(b.x * T - p.x, b.y * T - p.y))[0]; push(d.x, d.y, v); },
 };
 /** 每一帧看着：不出去得了的地方，不叠成一坨。返回挤着的帧数。 */
 function watch() {
@@ -198,9 +198,9 @@ function watch() {
   return tight;
 }
 
-for (const [name, slow] of [['慢慢赶', 45], ['追一只', 75], ['一路跑', 180]]) {
+for (const [name, slow] of [['慢慢赶', 45], ['追一只', 75], ['一路跑', 90]]) {
   test(`赶鸭子（${name}）：怎么赶都赶得完，不卡死、不出圈、不叠成一坨`, () => {
-    for (let seed = 1; seed < 6; seed++) {
+    for (let seed = 1; seed < 17; seed++) {
       const s = begin({ open: ['duck'], seed, day: 8 + seed });
       put(7, 31);
       let tight = 0;
@@ -210,6 +210,20 @@ for (const [name, slow] of [['慢慢赶', 45], ['追一只', 75], ['一路跑', 
     }
   });
 }
+
+test('她站着不动，把鸭子堵在墙角、堵在桥头：不会贴着边一直原地踏步，过几秒就从她身边窜回去', () => {
+  let dashed = 0;
+  for (const [x, y, spots] of [[15.1, 36.4, [[16.6, 38], [16.6, 37.2]]], [7.4, 34.6, [[10.3, 34.4], [4.5, 34.4]]], [6.5, 38.6, [[6, 40.7], [6.8, 40.6]]]]) {
+    begin({ open: ['duck'] });
+    const log = record('duck:dash');
+    G.player.x = x * T; G.player.y = y * T;
+    D.it.flock.forEach((d, i) => { if (spots[i]) { [d.x, d.y] = spots[i]; } else { d.home = true; d.mode = 'home'; } });
+    const was = spots.map(() => ({ x: 0, y: 0, t: 0 }));
+    run(25, () => { watch(); was.forEach((w, i) => { const d = D.it.flock[i]; if (d.home || d.pose !== 'walk' || Math.hypot(d.x - w.x, d.y - w.y) > 0.6) Object.assign(w, { x: d.x, y: d.y, t: 0 }); else assert.ok((w.t += 1 / 30) < 6.5, `第 ${i} 只在 (${d.x.toFixed(1)},${d.y.toFixed(1)}) 原地踏步`); }); });
+    dashed += log.length;
+  }
+  assert.ok(dashed > 0);
+});
 
 test('没人赶就不回家；慢慢走不炸，跑进鸭子堆里才炸开', () => {
   const s = begin({ open: ['duck'] }), log = record('duck:burst');

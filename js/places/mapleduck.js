@@ -67,7 +67,7 @@
     survey();
     const flock = SPOTS.map((spot, i) => {
       const penned = did(s, 'home', i), [x, y] = penned ? spot : HERD[(i + (i ? s.day : 0)) % N || (i ? 1 + (s.day % 3) : 0)];
-      return { i, x, y, vx: 0, vy: 0, f: 0, spot, home: penned, mode: penned ? 'home' : 'idle', t: 0.4 + i * 0.37, pose: 'stand', hop: 0, still: 0, o: null };
+      return { i, x, y, vx: 0, vy: 0, f: 0, spot, home: penned, mode: penned ? 'home' : 'idle', t: 0.4 + i * 0.37, pose: 'stand', hop: 0, still: 0, best: 99, fed: 0, o: null };
     });
     D.it = { flock, turns: 0, turn: 0.5, job: null, goal: null, wait: 0, tiptoe: false, parade: null, quack: 0, was: her(), pace: 0 };
     for (const d of flock) d.o = G.Outing.release({ kind: 'mpduck', act: 'duck', id: d.i, icon: 'duck', goes: 'both', tall: 9, x: d.x - 0.5, y: d.y - 0.5 });
@@ -84,7 +84,7 @@
   // ---------- 一只鸭子怎么走 ----------
 
   const FEAR = 3.4, CLOSE = 1.1, RUSH = 3.7, NERVE = 2.5;     // 离多近它就挪；近到这样、她又走得这么快（格/秒），就炸开；炸过一回，这么久以内不再炸
-  const HEAD = 5.4;                                          // 离家这么近，就是上了桥
+  const HEAD = 5.4, FED = 5;                                 // 离家这么近，就是上了桥；被堵着走不动，这么久就自己窜回去
   const CALM = 0.85, SLOW = 1.5, FILED = 1.8, FAST = 3.9, FLY = 5.6;      // 自己溜达、慢慢赶、排着队过桥、赶得急、炸开，一秒几格
   const ELBOW = 0.62, FILE = 0.82, HUDDLE = 1.7;             // 两只至少隔多远；排队的时候隔多远；她来了，凑到离当中多近才算完
   const RAYS = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos(i * Math.PI / 8), y: Math.sin(i * Math.PI / 8) }));
@@ -246,7 +246,8 @@
       const ox = d.x, oy = d.y;
       steer(d, herd ? choose(d, p, lead, own > HEAD && mid, flock) : flee(d, p), lead && gap(ahead, d) < FILE && (knows || d.near < 0.5) ? speed * 0.4 : speed, dt);
       d.still = d.near > 0.5 && Math.hypot(d.x - ox, d.y - oy) < 0.35 * dt ? d.still + dt : Math.max(0, d.still - dt);
-      if (d.still > 0.7) { d.still = 0; d.mode = 'dash'; d.t = 1.1; quack(d, '嘎！'); G.bus.emit('duck:dash', px(d)); }
+      if (own < d.best - 0.5 || own > d.best + 4) { d.best = own; d.fed = 0; } else d.fed += dt;      // 离家更近了没有；飞远了的重新算
+      if (d.still > 0.7 || (herd && d.fed > FED)) { d.t = d.fed > FED ? 1.6 : 1.1; d.still = d.fed = 0; d.mode = 'dash'; quack(d, '嘎！'); G.bus.emit('duck:dash', px(d)); }
       if (herd && !D.led(s)) turn(d, dt, own);
       if (G.random() < dt * 0.5) quack(d);
     });

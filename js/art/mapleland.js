@@ -31,7 +31,7 @@
     const over = (u, v) => (cell(x + u, y + v) === ':' ? 0 : 3);      // 底下铺的岸线是毛的，土地那边多盖几个像素
     if (cell(x, y) === 'b' && y > 20) { if (land(0, 1)) b.r(px, py + 14, 16, 6, d).r(px, py + 17, 16, 1, top); return; }      // 小石桥的桥墩
     if (pond(x, y) || '~b'.includes(cell(x, y)) || (y > 34 && x < 17)) return;
-    if (land(0, -1) && !(y === 6 && x > 25)) {
+    if (land(0, -1) && !(y === 6 && x > 25) && !(y === 20 && x < 20)) {      // 街后头那条水道、码头的石阶底下不砌墙
       b.r(px, py - over(0, -1) * 2, 16, 11 + over(0, -1) * 2, d).r(px, py - over(0, -1) * 2, 16, 2 + over(0, -1) * 2, top).r(px, py + 2, 16, 1, m).r(px, py + 6, 16, 1, k).r(px, py + 10, 16, 1, '#5b7468');
       for (const [i, r] of [[(x * 5) % 9, 3], [(x * 7 + 4) % 11, 7]]) b.r(px + i, py + r, 1, 3, k).r(px + (i + 9) % 16, py + r, 1, 3, k).r(px + (i + 3) % 14, py + r, 4, 1, m);
       if (hash2(x, y) < 0.4) b.r(px + 4, py + 7, 4, 2, '#7f9a72').p(px + 6, py + 9, '#7f9a72');
