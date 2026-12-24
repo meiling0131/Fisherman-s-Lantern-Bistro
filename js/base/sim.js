@@ -104,7 +104,8 @@
 
   /**
    * 别的模块往村里添的东西（新鲜事、猫一家）登记在这儿，动作键、点击、箭头就都认得：
-   * { near(p) -> { kind, label, target } | null, act(target), pick(x, y) -> 点中了为真, guide(s) -> 指路的目标 | null }，用不着的可以不写。
+   * { near(p) -> { kind, label, target } | null, act(target), pick(x, y) -> 点中了为真, use(o) -> 走到这样东西跟前、归自己办了为真,
+   *   guide(s) -> 指路的目标 | null }，用不着的可以不写。
    */
   S.extras = [];
   /** 头一个答得上来的。 */
@@ -211,6 +212,12 @@
     if (marker) mark(t);
     return 'move';
   }
+  /** 走到 (x, y)，到了再做 then；near 是离这么近（像素）就算到。半路推了摇杆、点了别处，就不做了。 */
+  S.walk = (x, y, then, near) => {
+    const r = moveTo(x, y, true);
+    if (r === 'move') Object.assign(G.player.intent, { x, y, then, near: near || 0 });
+    return r;
+  };
 
   /**
    * 走到够得着 (x,y) 的地方停下；strike 为真时到了自动出手。
@@ -447,7 +454,7 @@
         if (arg && arg.id && G.Cooking.wokMax(s, arg.id)) G.bus.emit('ui:open', { panel: 'wok', id: arg.id });
         else G.bus.emit('ui:open', { panel: 'cook', hint: arg ? arg.hint : '' });
         break;
-      case 'counter': G.bus.emit('ui:open', { panel: 'bag' }); break;
+      case 'counter': if (!extra('use', o)) G.bus.emit('ui:open', { panel: 'bag' }); break;
       case 'home': G.Home.enter(); break;
       case 'sign': S.door(); break;
       case 'shop': G.bus.emit('ui:open', { panel: 'shop' }); break;
@@ -609,7 +616,7 @@
   };
 
   // ---------- 指路 ----------
-  // 指路的目标：{ x, y 世界像素, label 去做什么 }，另外看情况带 obj（地图上的东西）、fish、customer、kind。
+  // 指路的目标：{ x, y 世界像素, label 去做什么 }，另外看情况带 obj（地图上的东西）、fish、customer、kind；go() 是光走到还不够，自己有一套走法的。
 
   const spot = (t, label) => ({ x: center(t.x), y: center(t.y), label });
   const thing = (o, label) => o && { x: (o.x + o.w / 2) * TILE, y: center(o.y), label, obj: o };
@@ -746,6 +753,7 @@
     if (target.kind === 'cook') return S.cook(target.id, target.hint);
     if (target.obj) return S.visit(target.obj);
     if (G.player.serve) return toast('送完餐后再出发吧');
+    if (target.go) return target.go();
     if (target.fish) {
       if (!G.fish.includes(target.fish) || target.fish.out) return toast('鱼游远了');
       if (G.tool(G.state).tier < target.fish.def.tier) return toast('请先升级渔具台', 'warn');
@@ -954,7 +962,11 @@
         p.intent = null;
       }
     } else if (it.type === 'move') {
-      if (r !== 'moving') p.intent = null;
+      const there = it.near > 0 && G.dist(p.x, p.y, it.x, it.y) <= it.near;
+      if (r === 'moving' && !there) return;
+      if (there) G.Actor.stop(p);
+      p.intent = null;
+      if (it.then && r !== 'blocked') it.then();
     } else if (it.type === 'use') {
       if (r === 'moving' || p.moving) return;
       p.intent = null;

@@ -1657,3 +1657,25 @@ test('为盖楼去凑料也算出门：店开着不提，收了市再指', () =>
   s.clock = 15;
   assert.equal(G.Sim.guide().obj.act, 'tree');
 });
+
+test('walk：走到了再办事；离得够近就算到；推了摇杆就不办了', () => {
+  const s = fresh(3); G.Sim.init(s); G.Home.reset();
+  const at = G.map.spots.start, p = G.player, to = { x: (at.x + 5) * G.TILE + 8, y: at.y * G.TILE + 8 };
+  let n = 0;
+  const step = (sec) => { for (let t = 0; t < sec; t += 1 / 30) G.Sim.update(1 / 30); };
+  G.Actor.place(p, at.x, at.y);
+  assert.equal(G.Sim.walk(to.x, to.y, () => n++), 'move');
+  step(0.3); assert.equal(n, 0, '还在路上');
+  step(5); assert.equal(n, 1);
+  assert.deepEqual(G.Actor.tileOf(p), { x: at.x + 5, y: at.y });
+  G.Actor.place(p, at.x, at.y);
+  G.Sim.walk(to.x, to.y, () => { n++; assert.ok(G.dist(p.x, p.y, to.x, to.y) > 12, '没走到人身上去'); }, 20); step(5);
+  assert.equal(n, 2);
+  G.Actor.place(p, at.x, at.y);
+  G.Sim.walk(to.x, to.y, () => n++); step(0.2);
+  G.Sim.steer(0, 1); step(0.1); G.Sim.steer(0, 0); step(5);
+  assert.equal(n, 2, '自己推了摇杆，先前那件不算了');
+  G.Actor.place(p, at.x, at.y);
+  G.Sim.walk(p.x, p.y, () => n++); step(0.2);
+  assert.equal(n, 3, '本来就站在那儿，当场就办');
+});

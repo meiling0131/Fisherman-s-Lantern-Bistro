@@ -597,6 +597,105 @@ test('carry：读档的时候端着的菜回到台上；那道菜还没学会，
   assert.equal(D.guide(s2).label, '装食盒');
 });
 
+const TRIP = { kind: 'carry', goal: 3, dish: DISH, spots: 'houses', secs: 90 };
+/** 点画面上的这个人。 */
+const tap = (q) => G.Sim.tap(q.x, q.y - 6);
+
+test('carry：「带我去」一路送到底：到出餐台自己装上，再一位一位递过去，不用按动作键', () => {
+  const s = began(TRIP);
+  s.dishes[DISH] = 5;
+  G.Sim.navigate(D.guide(s));
+  assert.ok(until(() => ev(s).hold[DISH] === 3, 20), '到了台前就装上三份');
+  assert.equal(s.dishes[DISH], 2);
+  assert.ok(until(() => ev(s).step === 1, 60), '一位一位送完');
+  assert.equal(ev(s).grade, 2, '走得不慢，都还热着');
+});
+
+test('carry：空着手点等着的人，他应一声；先去装上，头一个就送给他', () => {
+  const s = began(TRIP);
+  s.dishes[DISH] = 3;
+  const far = live().sort((a, b) => gap(b) - gap(a))[0], log = record('day:call', 'ui:open');
+  assert.equal(tap(far), 'extra');
+  assert.equal(log.length, 1);
+  assert.ok(log[0].p.say, '点了有回应');
+  assert.equal(log[0].p.dish, DISH, '台上有菜，去装');
+  assert.ok(until(() => ev(s).n === 1, 60));
+  assert.equal(far.st, 'got', '头一份就是给他的');
+  assert.ok(until(() => ev(s).step === 1, 60), '食盒里还有，接着送下一位');
+  assert.equal(log.length, 1, '路上没弹出别的来');
+});
+
+test('carry：台上没菜的时候点等着的人，他应一声，她去灶上；做好了站在灶边就装得上', () => {
+  const s = began(TRIP), log = record('day:call', 'ui:open');
+  tap(live()[0]);
+  assert.equal(log[0].evt, 'day:call');
+  assert.equal(log[0].p.dish, '', '台上还空着');
+  assert.ok(until(() => log.some((q) => q.evt === 'ui:open' && ['cook', 'wok'].includes(q.p.panel)), 30), '走到灶边，翻开菜谱');
+  const at = G.Actor.tileOf(G.player);
+  assert.ok(G.map.objects.find((o) => o.act === 'stove').stands.some((t) => t.x === at.x && t.y === at.y));
+  s.dishes[DISH] = 1;
+  assert.match(G.Sim.near().label, /^装上/, '菜就在手边，不用再找地方');
+  G.Sim.act();
+  assert.equal(ev(s).hold[DISH], 1);
+  assert.doesNotMatch(G.Sim.near().label, /装上/, '装完了，动作键还是灶台，好接着做');
+});
+
+test('carry：点出餐台就是装食盒；台上几样菜凑一趟；没得装了才翻背包', () => {
+  const s = began({ kind: 'carry', goal: 3, spots: 'houses' }), log = record('ui:open'), [a, b] = G.DISH_ORDER.filter((id) => G.Cooking.unlocked(s, id));
+  s.dishes[a] = 1; s.dishes[b] = 4;
+  const c = G.map.objects.find((o) => o.act === 'counter');
+  G.Actor.place(G.player, c.stands[0].x, c.stands[0].y + 4);
+  G.Sim.visit(c);
+  assert.ok(until(() => ev(s).hold[b], 10));
+  assert.deepEqual([ev(s).hold, s.dishes[a], s.dishes[b]], [{ [b]: 3 }, 1, 1], '多的那样先装');
+  assert.equal(log.length, 0, '没翻背包');
+  G.Sim.visit(c); go(2);
+  assert.equal(log.at(-1).p.panel, 'bag', '装满了，再点就是看看背包');
+  const s2 = began({ kind: 'carry', goal: 3, spots: 'houses' });
+  s2.dishes[a] = 1; s2.dishes[b] = 1;
+  G.Sim.navigate(D.guide(s2));
+  assert.ok(until(() => ev(s2).hold[a] === 1 && ev(s2).hold[b] === 1, 20), '两样各一份，一趟都带上');
+});
+
+test('carry：走到出餐台跟前站住，食盒自己装上；店开着的时候不动客人的菜', () => {
+  const s = began(TRIP), c = G.map.restaurant.pickup[0];
+  s.dishes[DISH] = 3;
+  G.Actor.place(G.player, c.x, c.y); go(1);
+  assert.equal(ev(s).hold[DISH], 3);
+  const s2 = began(TRIP, {}, { with: (q) => { q.buildings.house1 = 2; q.residents = ['waiter', 'chef'].map((job, i) => ({ id: 'h' + i, name: '甲乙'[i], house: 'house1', slot: i, job, grade: 0, trait: '' })); } });
+  s2.open = true; s2.dishes[DISH] = 3;
+  assert.ok(G.Sim.staffed(s2), '雇齐了人，开着店也能送');
+  G.Actor.place(G.player, c.x, c.y); go(1);
+  assert.deepEqual(ev(s2).hold, {}, '那是给客人做的');
+  assert.match(G.Sim.near().label, /^装上/, '真要拿，按一下');
+  G.Actor.place(G.player, G.map.restaurant.stoveStand.x, G.map.restaurant.stoveStand.y);
+  assert.doesNotMatch(G.Sim.near().label, /装上/, '站在灶边是要做菜，不抢');
+});
+
+test('carry：半路推一下摇杆、点了别处，这一趟就不走了', () => {
+  for (const stop of [() => { G.Sim.steer(1, 0); go(0.2); G.Sim.steer(0, 0); }, () => G.Sim.tap(G.map.spots.home.x * TILE + 8, (G.map.spots.home.y + 1) * TILE + 8)]) {
+    const s = began(TRIP);
+    s.dishes[DISH] = 3;
+    G.Sim.navigate(D.guide(s)); go(0.5);
+    stop(); go(20);
+    assert.deepEqual(ev(s).hold, {});
+    assert.equal(ev(s).n, 0);
+  }
+});
+
+test('carry：大按钮上写着下一步；事情正做着，点来叫她的人，他把怎么做再说一遍', () => {
+  const s = began(TRIP), next = () => { const g = D.guide(s); return [g.say, g.btn]; };
+  assert.deepEqual(next(), ['还有 3 位等着吃', '先去灶上做']);
+  s.dishes[DISH] = 1;
+  assert.deepEqual(next(), ['还有 3 位等着吃', '装上送过去']);
+  const c = G.map.restaurant.pickup[0]; G.Actor.place(G.player, c.x, c.y); G.Sim.act();
+  assert.deepEqual(next(), ['还有 3 位等着吃', '趁热送过去']);
+  assert.equal(D.guide(s).label, '送饭', '指路条上是「去送饭」');
+  const log = record('day:tip'), f = D.folk;
+  tap(f.a);
+  assert.deepEqual([log.length, log[0].p.who, log[0].p.text], [1, f.name, D.card(s).tip]);
+});
+
 const caught = (sp, o) => G.bus.emit('fish:caught', Object.assign({ sp, n: 1, cm: 12, x: 0, y: 0 }, o));
 test('catch：数条数、数长短、只认一种；能比赛', () => {
   let s = began({ kind: 'catch', goal: 3, sp: 'shrimp' });
@@ -644,6 +743,19 @@ test('play：说完就开；没玩好能再来；玩得漂亮多给', () => {
   G.Sim.act();
   assert.equal(ev(s).step, 1);
   assert.equal(ev(s).grade, 2);
+});
+
+test('play：没玩好，「带我去」、点他本人，走到跟前就再开一局，不用再按一下', () => {
+  for (const how of [(s) => G.Sim.navigate(D.guide(s)), () => tap(D.folk.a)]) {
+    let n = 0;
+    const s = world([make({ task: { kind: 'play', game: 'egg' }, until: 23 })], { play: (game, opts, done) => { n++; done({ grade: n > 1 ? 1 : 0 }); } });
+    assert.ok(until(() => n === 1, 8));
+    G.Actor.place(G.player, G.map.restaurant.door[0].x, G.map.restaurant.door[0].y + 3); go(0.5);
+    assert.deepEqual([D.guide(s).btn, D.guide(s).say], ['再来一局', undefined], '不赶时间，不占着大按钮');
+    how(s);
+    assert.ok(until(() => n === 2, 20), '到了跟前就开');
+    assert.equal(ev(s).step, 1);
+  }
 });
 
 test('wear、place：换好、摆够就成；手头没有合适的不为难人', () => {

@@ -43,7 +43,7 @@
       ${c.st !== 'on' || (!c.rival && c.goal < 2) ? '' : c.rival ? bar('你', c.n, top) + bar(c.rival, c.foe, top, 'foe') : bar(`${c.n}/${c.goal}`, c.n, c.goal, 'solo')}
       ${c.st === 'on' ? `<div class="note${c.hot ? ' warn' : ''}">${c.of > 1 ? `第 ${c.step} 步，共 ${c.of} 步。` : ''}还剩 ${c.left}，没做完也不要紧。</div>` : ''}
       <div class="sec">做成了有</div>${gifts(s, e)}
-      <div class="btns">${at && !at.hush ? `<button class="act go" data-a="go">${c.st === 'wait' ? '过去找' + esc(c.who) : '带我去'}</button>` : '<button class="act alt" data-a="shut">知道了</button>'}</div>`;
+      <div class="btns">${at && !at.hush ? `<button class="act go" data-a="go">${c.st === 'wait' ? '过去找' + esc(c.who) : at.btn || '带我去'}</button>` : '<button class="act alt" data-a="shut">知道了</button>'}</div>`;
   }
   const job = (s, e) => `<div class="day-job"><div class="day-top">${face(e.who)}<div><b>${esc(e.title)}</b><p>${U.phrases((e.task && e.task.tip) || G.Days.brief(s, e))}</p></div></div>${gifts(s, e)}<button class="act go" data-a="take" data-id="${esc(e.id)}">接这件</button></div>`;
 
@@ -116,6 +116,8 @@
       play(/叮|铃|当/.test(e.text) ? 'bell' : 'hello', 0.25 + 0.75 * e.near);
       float(e.x + (Math.random() - 0.5) * 10, e.y - 14 - Math.random() * 6, e.text, { size: 7 + Math.round(4 * e.near), dur: 0.9, color: e.near > 0.66 ? '#ffe27a' : '#fff8e8' });
     },
+    'day:tip': (e) => { play('hello'); U.toast(`${e.who}：${e.text.split('。')[0]}`, 'good'); },
+    'day:call': (e) => { play('hello'); float(e.x, e.y - 30, e.say, { dur: 1.5 }); U.toast(e.dish ? '先去出餐台装上，这就送过来' : '出餐台上还没有菜，先去灶上做'); },
     'day:load': (e) => { play('clink'); U.toast(`装了 ${e.n} 份，趁热送过去`, 'good'); },
     'day:hand': (e) => { play('coin'); float(e.x, e.y - 30, e.say, { dur: 1.5 }); float(e.x, e.y - 18, `+${e.pay}`, { icon: 'coin', color: e.hot ? '#ffe27a' : '#fff8e8', big: e.hot }); },
     'day:cold': () => U.toast('食盒凉了，照样收，只是少了赏钱'),
@@ -139,5 +141,7 @@
     G.DaysArt.init();
     G.Days.play = G.DayPlayUI.open;
     for (const k of Object.keys(EVENTS)) G.bus.on(k, EVENTS[k]);
+    // 有人等着、赶时间的：底下的大按钮写着下一步，点一下就去办
+    U.asks.soon.push((s) => { const at = !G.Town.at && G.Days.guide(s); return at && at.say ? { act: 'day', label: `${at.say} · ${at.btn}`, go: () => lead(G.Days.guide(G.state)) } : null; });
   };
 })(globalThis.G = globalThis.G || {});

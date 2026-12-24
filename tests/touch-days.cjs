@@ -1,6 +1,6 @@
 'use strict';
 // 新鲜事：话一下下点得动、选得了、跳得过；横幅点开能带路；摇杆推过去、动作键按得成；小游戏不玩了还能再来；委托两张挑一张。
-module.exports = ({ assert, forward, settle }) => {
+module.exports = ({ assert, forward, settle, onScreen }) => {
   /** 第 n 天推开门；o：clock 几点、at 站哪一格、all 三十天的都见过了、dishes 台上的菜。 */
   const day = (p, n, o) => p.evaluate(([nth, q]) => {
     const s = G.state, E = G.DayLore.EVENTS;
@@ -101,16 +101,44 @@ module.exports = ({ assert, forward, settle }) => {
     await touch('touchEnd');
   }
 
-  /** 送热的：动作键装食盒，走到跟前自动递过去。 */
+  /** 送热的：刚做好菜、还站在灶边，动作键就能装食盒；走到跟前自动递过去。 */
   async function carry({ p }) {
     await day(p, 17, { dishes: { salt_shrimp: 3 } });
     await begin(p);
-    await p.evaluate(() => { const c = G.map.restaurant.pickup[0]; G.Actor.place(G.player, c.x, c.y); });
+    await p.evaluate(() => { const c = G.map.restaurant.stoveStand; G.Actor.place(G.player, c.x, c.y); });
     await p.waitForFunction(() => /装上/.test(document.querySelector('.act-key').textContent), null, { timeout: 4000 });
     await p.tap('.act-key');
     assert.deepEqual((await ev(p)).hold, { salt_shrimp: 3 });
     const coins = await p.evaluate(() => { const q = G.Days.props.find((x) => x.st === 'wait'); G.Actor.place(G.player, Math.floor(q.x / 16), Math.floor(q.y / 16)); return G.state.coins; });
     await p.waitForFunction((c) => G.state.daily.event.n === 1 && G.state.coins > c, coins, { timeout: 4000 });
+  }
+
+  /** 台上空着，点外头等着的人，他应一声；大按钮、横幅上都写着下一步；台上有了菜，点一下就装上、一位位送完。 */
+  async function deliver({ p }) {
+    await day(p, 17);
+    await begin(p);
+    const toast = (t) => p.waitForFunction((k) => [...document.querySelectorAll('.toast')].some((x) => x.textContent.includes(k)), t, { timeout: 5000 });
+    const at = await p.evaluate(() => { const q = G.Days.props.find((x) => x.st === 'wait'), t = G.Map.nearestWalkable(G.map, Math.floor(q.x / 16), Math.floor(q.y / 16) + 3, 4); G.Actor.place(G.player, t.x, t.y); return { x: q.x, y: q.y - 8 }; });
+    await settle(p);
+    const xy = await onScreen(p, at.x, at.y);
+    await p.touchscreen.tap(xy.x, xy.y);
+    await toast('先去灶上做');
+    assert.equal(await p.evaluate(() => G.player.intent && G.player.intent.obj && G.player.intent.obj.act), 'stove', '人往灶上去了');
+    const big = (t) => p.waitForFunction((k) => document.querySelector('.service').textContent === k, t, { timeout: 4000 });
+    await big('还有 3 位等着吃 · 先去灶上做');
+    await p.evaluate(() => { G.state.dishes.salt_shrimp = 3; });
+    await big('还有 3 位等着吃 · 装上送过去');
+    await p.tap('.ev.day');
+    assert.equal(await p.textContent('.day-card [data-a=go]'), '装上送过去', '按钮上写着点了会怎样');
+    await p.waitForTimeout(300);
+    await p.tap('.day-card [data-a=go]');
+    await forward(p, () => G.state.daily.event.n === 1, 60);
+    await toast('趁热送过去');
+    await p.evaluate(() => { const f = G.Days.folk.a; G.Sim.tap(f.x, f.y - 10); });
+    await toast('出餐台上有菜就行');
+    await big('还有 2 位等着吃 · 趁热送过去');
+    await p.tap('.service');
+    await forward(p, () => G.state.daily.event.step === 1, 60);
   }
 
   async function game({ p }) {
@@ -164,5 +192,5 @@ module.exports = ({ assert, forward, settle }) => {
     assert.deepEqual(await wait(15), ['prep', ''], '又赶走一只，还没停手');
     assert.equal((await wait(10))[1], 'feast', '停手好一会儿了');
   }
-  return { '新鲜事：告示先等等': notice, '新鲜事：听人说话': talk, '新鲜事：横幅带路': strip, '新鲜事：送热的': carry, '新鲜事：小游戏再来一局': game, '新鲜事：挑一张委托': jobs };
+  return { '新鲜事：告示先等等': notice, '新鲜事：听人说话': talk, '新鲜事：横幅带路': strip, '新鲜事：送热的': carry, '新鲜事：一路送到': deliver, '新鲜事：小游戏再来一局': game, '新鲜事：挑一张委托': jobs };
 };
