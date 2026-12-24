@@ -141,14 +141,16 @@
       times(n - 1, (i) => { const k = (i + 1) / n, x = Math.round(x0 + (x1 - x0) * k + Math.sin(time * 1.5 + i * 0.9) * 1.2) - cam.x, Y = at(k) - cam.y; if (on) wg.drawImage(GLOW(15), x - 15, Y - 8); wg.drawImage(bulb(on), x - 5, Y); });
     }
   }
+  /** 一只鸽子；d 朝哪边，up 翅膀在上、平、下。 */
+  const dove = (wg, x, y, i, up, d) => { const px = (dx, dy, w, h) => wg.fillRect(Math.round(x) + dx, Math.round(y) + dy, w, h); wg.fillStyle = i % 3 ? GREY[1] : WHITE; px(-2, 0, 5, 2); px(d > 0 ? 3 : -3, -1, 1, 2); wg.fillStyle = i % 3 ? GREY[3] : SNOW[1]; px(-1, [-3, -1, 1][up], 3, up === 1 ? 1 : 3); };
   function over(wg, cam, time) {
     strings(wg, cam, time, 0);
     const { clock } = G.state;
     if (clock < 6 || clock > 18.4 || !G.Render.onScreen(480, 20, 330, 200)) return;
     times(17, (i) => {
-      const a = time * 0.5 - i * 0.13 - hash2(i, 2) * 0.5, x = 640 + Math.cos(a) * (128 + 26 * hash2(i, 3)) - cam.x, y = 118 + Math.sin(a) * (34 + 16 * hash2(i, 4)) - 16 * hash2(i, 5) - cam.y, up = Math.floor(time * 7 + i * 1.7) % 3, d = Math.sin(a) > 0 ? -1 : 1, px = (dx, dy, w, h) => wg.fillRect(Math.round(x) + dx, Math.round(y) + dy, w, h);
-      wg.fillStyle = SHADE; px(-2, 56, 5, 2);
-      wg.fillStyle = i % 3 ? GREY[1] : WHITE; px(-2, 0, 5, 2); px(d > 0 ? 3 : -3, -1, 1, 2); wg.fillStyle = i % 3 ? GREY[3] : SNOW[1]; px(-1, [-3, -1, 1][up], 3, up === 1 ? 1 : 3);
+      const a = time * 0.5 - i * 0.13 - hash2(i, 2) * 0.5, x = 640 + Math.cos(a) * (128 + 26 * hash2(i, 3)) - cam.x, y = 118 + Math.sin(a) * (34 + 16 * hash2(i, 4)) - 16 * hash2(i, 5) - cam.y;
+      wg.fillStyle = SHADE; wg.fillRect(Math.round(x) - 2, Math.round(y) + 56, 5, 2);
+      dove(wg, x, y, i, Math.floor(time * 7 + i * 1.7) % 3, Math.sin(a) > 0 ? -1 : 1);
     });
   }
   function night(wg, cam, time, k) {
@@ -170,7 +172,12 @@
   const out = (look) => [{ at: [0, 42, 80, 6], grass: FIELD[look], tuft: dim(FIELD[look][3], 0.1), flowers: look === 'spring' ? [WHITE, '#ffd65a', '#f29aa6', '#c8b4f0'] : FIELD[look], more: 0.8 }];
   A.add('capital', {
     parts: Object.assign(me.parts, { far, slabs, house }),
-    cards: { gate: (b, s) => { const q = A.look('capital', s), S = G.Sprites; K.sky(b, 116, 66, SKY()); b.r(0, 60, 116, 16, FIELD[q][1]); road(b, q, 42, 60, 32, 20); return b.put(far(q === 'snow'), 15, -3).put(plant('capitaltree', 0, q), -26, -4).put(plant('capitaltree', 0, q), 84, -4).put(S.char(S.her(s)).up[0], 43, 50).put(S.char(S.ZHOU).up[0], 57, 50).c; } },
+    cards: { gate: (b, s) => { const q = A.look('capital', s), S = G.Sprites; K.sky(b, 116, 66, SKY()); b.r(0, 60, 116, 16, FIELD[q][1]); road(b, q, 42, 60, 32, 20); return b.put(far(q === 'snow'), 15, -3).put(plant('capitaltree', 0, q), -26, -4).put(plant('capitaltree', 0, q), 84, -4).put(S.char(S.her(s)).up[0], 43, 50).put(S.char(S.ZHOU).up[0], 57, 50).c; },
+      sky: (b, s) => {
+        const q = A.look('capital', s), snow = q === 'snow', S = G.Sprites, w = Object.assign(Px.brush(WIDE, 200), { x: 0, y: 0 }), gate = plant('capitalpalace', 0, q);
+        road(w, q, 592, 144, 112, 56, 1); palace(w, snow); b.put(w.c, -582, -92).put(gate, 58 - gate.width / 2, 52 - gate.height).put(S.char(S.her(s)).up[0], 42, 54).put(S.char(S.ZHOU).up[0], 58, 54);
+        times(snow ? 60 : 26, (i) => { const x = hash2(i, 3), y = hash2(3, i), a = i * 0.25; if (snow) b.r(x * 116, y * 76, 1 + i % 2, 1 + i % 2, WHITE); else dove(b.g, 58 + Math.cos(a) * (42 + 14 * x), 25 + Math.sin(a) * (15 + 9 * y), i, i % 3, Math.sin(a) > 0 ? -1 : 1); }); return b.c;
+      } },
     seasons: true, song: 'capitalstreet',
     sounds: { capitalstreet: (_, k) => { k.run([587, 659, 784, 880, 784, 1175], 'triangle', 0.12, 0.34, 0.1); k.tone('sine', 196, 188, 1.3, 0.12, 0.1); each([[0], [0.36], [0.54]], (d) => k.noise(0.06, 0.16, 240, 1.1, d)); } },
     ground: {
