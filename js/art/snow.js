@@ -47,9 +47,13 @@
       const y0 = Math.round(foot + 24 + 4 * Math.sin(x / 41 + 2) + 2 * Math.sin(x / 13));
       for (let y = y0; y < H; y++) b.p(x, y, y < y0 + 3 ? '#ffffff' : (y - y0) < 12 ? '#e6eff7' : '#d3e0ed');
     }
+    const { wild } = A.of('snow');
+    if (wild) wild(b);
     A.sides(map, (x, y, i) => {
       const px = x * TILE + (x ? 9 : 7), py = y * TILE + 15;
-      if (i % 3 === 1) b.ell(px, py - 4, 9, 6.5, '#c6d6e6').ell(px - 1, py - 6, 8.4, 5.5, '#ffffff');
+      if (y > 20 && !x) return;                    // 冰洞上头的雪丘，另外画
+      if (x ? y < 13 : false) return;              // 山顶是望得见远处的，不挡
+      if (x ? y % 3 === 1 : i % 3 === 1) b.ell(px, py - 4, 9, 6.5, '#c6d6e6').ell(px - 1, py - 6, 8.4, 5.5, '#ffffff');
       else smallPine(b, px, py, 22 + (i % 5) * 2, i % 2 ? '#3f7a72' : '#356a66');
     });
   }
