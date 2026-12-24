@@ -615,5 +615,5 @@
     }
     return list;
   };
-  G.SeaLoreArt = { PICS, slip, smallLamp, folded, gallery };
+  G.SeaLoreArt = { PICS, sea, open, wash, slip, smallLamp, folded, gallery };
 })(globalThis.G = globalThis.G || {});

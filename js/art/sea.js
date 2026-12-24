@@ -264,6 +264,8 @@
   }
 
   const BAMBOO = ['#ecd08a', '#d2ac5c', '#a8843e', '#8a6430'];
+  /** 搭船的手法，雇人开的渔船也用，见 art/crew.js。 */
+  A.kit = { solid, span, pole, cord, box, orb, hull, canopy, BAMBOO };
   // 船坞每一级的船：多长、多宽、船身什么颜色
   const RIG = [null,
     { L: 42, B: 7.2, rim: 4.4, bow: 6, stern: 3.4, blunt: 0.16, tail: 0.42, col: ['#c08a54', '#a8703f', '#83512f'], edge: PALE, floor: '#b98958' },
