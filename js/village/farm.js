@@ -131,7 +131,7 @@
     if (!F.free(s, i) || inBig(s, i)) return '';
     if (s.farm.land[i] > 0) return by ? '' : F.wild(i) === 'grass' ? 'cut' : 'hit';      // 开荒留给老板娘自己：底下埋着东西
     const b = s.farm.bed[i];
-    if (b && b.id) return done(b) ? 'reap' : thirsty(s, b) ? 'water' : '';
+    if (b && b.id) return done(b) ? (!(by && by.guest) && s.daily.farm.hold.includes(i) ? '' : 'reap') : thirsty(s, b) ? 'water' : '';      // 留给客人摘的，别人不碰，见 farmpick.js
     return F.seed(s, i, by) ? 'sow' : '';
   };
   const cells = [...Array(F.N).keys()];
@@ -148,7 +148,7 @@
   };
   /** 还有几格有活。 */
   F.left = (s) => cells.filter((i) => F.todo(s, i)).length;
-  const ready = (s, i, item) => F.todo(s, i) === 'reap' && (!item || F.CROPS[s.farm.bed[i].id].item === item);
+  const ready = (s, i, item) => F.todo(s, i, item && G.Pickers.GUEST) === 'reap' && (!item || F.CROPS[s.farm.bed[i].id].item === item);      // 指名要哪一样，留给客人的也算
   /** 熟了几格；给了 item 就只数这一样。 */
   F.ripe = (s, item) => cells.filter((i) => ready(s, i, item)).length;
   /** 地里熟着的 item，收上来至少几份。 */
@@ -201,6 +201,8 @@
     }
   }
   const twice = (s) => (G.Cards.has(s, 'harvest') ? 2 : 1);
+  /** 第 i 格这会儿收，收几份。 */
+  F.yields = (s, i) => { const b = s.farm.bed[i]; return (F.CROPS[b.id].n + (b.dry ? 0 : 1) + (F.blooms(b.id) && F.lv(s, 'bees') ? 1 : 0)) * twice(s); };
   const DO = {
     cut(s, i) { s.farm.land[i] = 0; emit('farm:cut', spot(i)); dig(s, i); },
     hit(s, i) {
@@ -213,12 +215,9 @@
       dig(s, i);
     },
     reap(s, i, by) {
-      const f = s.farm, b = f.bed[i], id = b.id, c = F.CROPS[id], beds = F.beds(s), first = !f.got[id], grade = F.grade(s, i);
-      const n = (c.n + (b.dry ? 0 : 1) + (F.blooms(id) && F.lv(s, 'bees') ? 1 : 0)) * twice(s);
-      G.addItem(s, c.item, n);
-      F.keep(s, id, n, grade);
-      G.Auto.log(s, 'farm', n);
-      if (by) { const got = G.Residents.book(s, by).got; got[c.item] = (got[c.item] || 0) + n; }
+      const f = s.farm, b = f.bed[i], id = b.id, c = F.CROPS[id], beds = F.beds(s), first = !f.got[id], grade = F.grade(s, i), n = F.yields(s, i), sold = !!by && by.guest;
+      if (!sold) { G.addItem(s, c.item, n); F.keep(s, id, n, grade); G.Auto.log(s, 'farm', n); }
+      if (by && !sold) { const got = G.Residents.book(s, by).got; got[c.item] = (got[c.item] || 0) + n; }
       f.got[id] = (f.got[id] || 0) + 1;
       f.total++;
       if (c.again && b.n + 1 < (c.times || F.TIMES)) Object.assign(b, { n: b.n + 1, age: 0, dry: 0 });
@@ -514,7 +513,7 @@
     return true;
   };
   /** 只收 item 这一样：手上够 n 份、或者熟的收完了，就接着办 then。没有熟着的返回假。 */
-  F.fetch = (s, item, n, then) => F.ripe(s, item) > 0 && F.run({ ok: (i) => ready(s, i, item), enough: () => (s.inv[item] || 0) >= n, then });
+  F.fetch = (s, item, n, then) => F.ripe(s, item) > 0 && G.Pickers.spare(s, item) && F.run({ ok: (i) => ready(s, i, item), enough: () => (s.inv[item] || 0) >= n, then });
   /** 只干第 k 垄。那一垄没活返回假。 */
   F.ridge = (s, k) => cells.some((i) => F.bed(i) === k && F.todo(s, i)) && F.run({ bed: k, ok: (i) => F.bed(i) === k });
   function onward(s) {
@@ -532,6 +531,7 @@
     if (!F.open(s)) return;
     const ripe = G.Tale.night ? 0 : F.grow(s, dt / G.SEC_PER_HOUR);      // 他回来那晚钟停着，地里也停着
     if (ripe) emit('farm:ripe', { n: ripe });
+    G.Pickers.update(dt, s, me);
     if (!me) return;
     tend(dt, s);
     F.pickUp(s);
@@ -671,5 +671,5 @@
     },
   };
   /** 开局、换了一天：手上的活、夜里的客人都不带过来。 */
-  F.init = () => { reset(); G.Swap.init(); G.Birds.init(); for (const [evt, fn] of F.hooks) { G.bus.off(evt, fn); G.bus.on(evt, fn); } if (!G.Sim.extras.includes(mod)) G.Sim.extras.push(mod); };
+  F.init = () => { reset(); G.Swap.init(); G.Birds.init(); G.Pickers.init(); for (const [evt, fn] of F.hooks) { G.bus.off(evt, fn); G.bus.on(evt, fn); } if (!G.Sim.extras.includes(mod)) G.Sim.extras.push(mod); };
 })(globalThis.G = globalThis.G || {});

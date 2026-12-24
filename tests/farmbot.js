@@ -1,5 +1,5 @@
 'use strict';
-// 机器人怎么种地：先挑种子，再「一趟干完」；捡蛋、摘果、拔大个头、赶走来偷菜的、赶麻雀、上船买种子、添置；田头有人来换东西，够就换。
+// 机器人怎么种地：先挑种子，再「一趟干完」；捡蛋、摘果、拔大个头、赶走来偷菜的、赶麻雀、上船买种子、添置；田头有人来换东西，够就换；来摘菜的客人拔不动，过去帮一把。
 // 只用界面用得到的那些接口。bot.js 的 createBot({ farm: true }) 用它：不营业、又没有更急的事的时候来问一声。
 const { G } = require('./helpers');
 const T = G.TILE, F = G.Farm;
@@ -32,6 +32,8 @@ function createFarmer() {
     order(s);
     if (F.beast && F.beast.st !== 'flee') { me.why = '赶小动物'; F.chase(); return true; }
     if (G.Birds.chasing() || G.Birds.list.some((b) => b.st !== 'off')) { me.why = '赶麻雀'; if (!G.Birds.chasing()) G.Birds.chase(); return true; }
+    const weak = G.Pickers.stuck()[0];
+    if (weak) { me.why = '帮客人拔'; if (!p.moving) G.Pickers.go(s, weak); return true; }
     const guest = G.Swap.guest;
     if (guest && guest.st === 'wait' && !G.Swap.lack(s)) { me.why = '换东西'; if (!p.moving) { G.Swap.go(s); me.swaps++; } return true; }
     const seed = F.offer(s), boat = seed && s.coins > seed.coins * 3 && G.map.objects.find((o) => o.kind === 'boat');

@@ -18,6 +18,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     F.start(s);
     const n = q.beds || 1;
     s.farm.total = n > 5 ? 5000 : F.OPEN[n - 1] + 1; s.farm.rope = n > 5 ? 5000 - F.FAR[n - 6] : 0;      // 后三垄要先有那根绳子
+    s.farm.came = s.day;                                                                               // 自己来摘菜的客人今天不来，有一段专门测
     Object.assign(s.farm.lv, q.lv || {});
     if (q.known) { s.farm.known = {}; for (const id of q.known) s.farm.known[id] = 1; } else for (const id of F.ORDER) s.farm.known[id] = 1;
     if (q.clear) for (let i = 0; i < F.N; i++) if (F.free(s, i)) s.farm.land[i] = 0;
@@ -356,6 +357,50 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     assert.equal(await p.evaluate(() => G.state.inv.rice || 0) - rice, n * 2, '一只一份，全赶走再翻一番');
     assert.equal(await p.evaluate(() => G.state.farm.bed.filter((b) => b && b.id).length), 48, '菜一棵不少');
   }
+
+  /** 午后来了几位自己摘菜的：横幅说一声，点了走过去；拔不动的，大按钮领着去帮一把，他多给一倍；点别的客人，他应一声；都走了说一共留下多少。 */
+  async function pickers({ p }) {
+    await field(p, { beds: 6, clear: 1, day: 22, clock: 14 });
+    await p.evaluate(() => {
+      const s = G.state;
+      s.farm.came = 0; s.daily.farm.birds = s.daily.farm.swap = 9;
+      for (let i = 0; i < G.Farm.N; i++) if (G.Farm.free(s, i)) s.farm.bed[i] = { id: ['radish', 'tomato', 'greens'][(i % 16 >> 1) % 3], age: 99, wet: 20, dry: 0, n: 0 };
+      G.Actor.place(G.player, 34, 12);
+      window.helped = []; window.chats = 0;
+      G.bus.on('pick:take', (e) => window.helped.push([e.how, e.coins])); G.bus.on('pick:chat', () => window.chats++);
+    });
+    await forward(p, () => G.state.daily.farm.hold.length > 0, 5);
+    assert.equal(await p.isVisible('.ev.farm'), false, '人还没来');
+    await forward(p, () => G.Pickers.list.length === 4 && G.Pickers.list.every((g) => g.age > 1), 20);
+    await p.waitForFunction(() => /来了 4 位摘菜的客人/.test(document.querySelector('.toasts').textContent) && /4 位客人在地里/.test(document.querySelector('.ev.farm').textContent));
+    await p.waitForFunction(() => document.querySelector('.ev.farm').getAnimations().every((a) => a.playState === 'finished'));      // 横幅是从左边滑进来的，停稳了再量
+    assert.deepEqual((await p.evaluate(layout)).bad, [], '横幅不能压住别的');
+    // 点横幅：走到他们跟前
+    await p.tap('.ev.farm');
+    await forward(p, () => G.Pickers.list.some((g) => G.dist(g.a.x, g.a.y, G.player.x, G.player.y) < 40), 20);
+    // 点客人：应一声
+    await p.evaluate(() => { window.walk = G.Pickers.update; G.Pickers.update = () => {}; G.Actor.stop(G.player); G.player.intent = null; });      // 他们先站住：整个停着的时候手指点不动
+    await settle(p);
+    const at = await p.evaluate(() => {
+      const a = G.Render.toWorld(0, 0), b = G.Render.toWorld(100, 100);
+      return G.Pickers.list.filter((q) => q.st !== 'stuck').map(({ a: q }) => ({ x: (q.x - a.x) / (b.x - a.x) * 100, y: (q.y - 9 - a.y) / (b.y - a.y) * 100 })).find((q) => /CANVAS/.test((document.elementFromPoint(q.x, q.y) || {}).tagName));
+    });
+    await p.touchscreen.tap(at.x, at.y);
+    await p.waitForFunction(() => window.chats === 1);
+    await p.evaluate(() => { G.Pickers.update = window.walk; });
+    // 摘不下来的：大按钮领过去，一起使劲，多给一倍
+    await forward(p, () => G.Pickers.stuck().length > 0, 30);
+    await says(p, '去帮一把');
+    await forward(p, () => window.helped.some(([how]) => how === 'help'), 20);
+    const n = await p.evaluate(() => window.helped);
+    assert.ok(n.find(([how]) => how === 'help')[1] > n.find(([how]) => !how)[1], '帮过的那格给得多');
+    const coins = await p.evaluate(() => [G.state.coins, G.state.daily.farm.paid]);
+    await forward(p, () => !G.Pickers.list.length, 60);
+    const end = await p.evaluate(() => [G.state.coins, G.state.daily.farm.paid]);
+    assert.equal(end[0] - coins[0], end[1] - coins[1], '给的钱都进了账');
+    assert.ok(end[1] > 100);
+    await p.waitForFunction(() => /一共留下 \d+ 金币/.test(document.querySelector('.toasts').textContent) && document.querySelector('.ev.farm').hidden !== false);
+  }
   told.field = true;
-  return { '她的地：老周说的': told, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade, '田头换东西': barter, '地里来麻雀': birds, '缺料去地里收': fetch };
+  return { '她的地：老周说的': told, '地里来摘菜的客人': pickers, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade, '田头换东西': barter, '地里来麻雀': birds, '缺料去地里收': fetch };
 };
