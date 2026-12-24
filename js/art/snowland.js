@@ -39,9 +39,9 @@
   function mountain(b) {
     const base = C.hex2rgb(FACE[4]), dots = [C.hex2rgb('#e4eef9'), C.hex2rgb('#c4d7ef')], out = (x, y) => x < faceEdge(y) || y > 496 + 5 * sway(x, 21, 9) || y < (x < 640 ? 176 : 206);
     V.patch(b, 576, 128, 560, 376, (x, y) => (out(x, y) ? null : hash2(x, y) > 0.955 ? dots[x & 1] : base));
+    if (b.x + b.w <= 576 || b.x >= 1136 || b.y + b.h <= 128 || b.y >= 504) return;
     // 山骨、路边都只画在山上：先画到一张小的上，再把山外头的、路上的擦掉
     const q = Px.window(b.x, b.y, b.w, b.h), ink = ['#ffffff', '#f4f9fd', '#8fb0d8', '#6f93c4', '#b2cae8', '#dbe7f4'].map(C.hex2rgb);
-    if (b.x + b.w <= 576 || b.x >= 1136 || b.y + b.h <= 128 || b.y >= 504) return;
     V.relief(q, BONES, FACE, { rim: '#ffffff' });
     const img = q.g.getImageData(0, 0, b.w, b.h), d = img.data;
     for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const x = b.x + (i / 4) % b.w, y = b.y + Math.floor(i / 4 / b.w); if (out(x, y)) d[i + 3] = 0; }
