@@ -47,6 +47,19 @@ module.exports = ({ assert, layout }) => ({
     assert.deepEqual((await rows()).slice(0, 2), ['闲开', '闲']);
     // 点到谁，谁摆在最上头、摊开着
     const id = await p.evaluate(() => { const r = G.state.residents.find((q) => q.job === 'builder'); G.Panels.open('people', { id: r.id }); return r.name; });
+    // 日结：人多了按岗位并成一格，几张脸挨着；人少还是一位一格
+    const night = (n) => p.evaluate((most) => {
+      const s = G.state, on = s.residents.filter((r) => r.job);
+      s.daily.work = {};
+      on.slice(0, most).forEach((r) => { r.shift = r.job; const w = G.Residents.book(s, r); if (r.job === 'fisher') w.got = { crucian: 10, carp: 5 }; else if (r.job === 'waiter') w.serve = 20; else w.hit = 1; });
+      const sum = { day: s.day, grade: '', earned: 0, tips: 0, served: 0, lost: 0, best: '', perfect: 0, combo: 0, caught: 0, big: {}, stars: 1 };
+      G.Panels.open('summary', sum);
+      return [...document.querySelectorAll('.sheet .crew > div')].map((d) => d.textContent.trim() + d.querySelectorAll('.face').length);
+    }, n);
+    const many = await night(99);
+    assert.ok(many.length <= 9 && many.includes('渔夫抓鱼 453') && many.includes('服务员上菜 603'), many.join(' | '));
+    assert.equal((await night(5)).length, 5);
+    await p.evaluate(() => { G.Panels.close(); });
     // 建造面板：盖到顶的沉到底下，还能动手的都在上头
     await p.evaluate(() => { const b = G.state.buildings; b.house3 = 2; b.garden = b.pier = 3; G.Panels.open('build', { id: 'house3' }); });
     const can = await p.evaluate(() => [...document.querySelectorAll('.sheet .row.build')].map((r) => (/满级/.test(r.textContent) ? 1 : 0)));

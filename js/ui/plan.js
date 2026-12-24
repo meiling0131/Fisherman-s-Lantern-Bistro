@@ -127,16 +127,20 @@
   });
 
   // ---------- 日结 ----------
-  /** 这个人今天的成绩，一句话。没干活返回空串。 */
-  function brief(s, r) {
-    const w = G.Residents.work(s, r), out = [], fish = Object.keys(w.got).filter((it) => G.ITEMS[it] && G.ITEMS[it].kind === 'fish').reduce((n, it) => n + w.got[it], 0);
+  /** 这几个人今天一共干了什么，一句话。都没干活返回空串。 */
+  function brief(s, crew) {
+    const work = crew.map((r) => G.Residents.work(s, r)), all = (of) => work.reduce((n, w) => n + of(w), 0), out = [];
+    const fish = all((w) => Object.keys(w.got).reduce((n, it) => n + (G.ITEMS[it] && G.ITEMS[it].kind === 'fish' ? w.got[it] : 0), 0));
     if (fish) out.push(`抓鱼 ${fish}`);
-    for (const [it, name] of [['wood', '木头'], ['stone', '石头'], ['veg', '青菜']]) if (w.got[it]) out.push(`${name} ${w.got[it]}`);
-    if (G.sum(w.cook)) out.push(`做菜 ${G.sum(w.cook)}`);
-    if (w.serve) out.push(`上菜 ${w.serve}`);
-    if (w.room) out.push(`客房 ${w.room} 趟`);
-    if (w.hit) out.push(`工地敲了 ${w.hit} 下`);
+    for (const [it, name] of [['wood', '木头'], ['stone', '石头'], ['veg', '青菜']]) { const n = all((w) => w.got[it] || 0); if (n) out.push(`${name} ${n}`); }
+    for (const [of, name, unit] of [[(w) => G.sum(w.cook), '做菜', ''], [(w) => w.serve, '上菜', ''], [(w) => w.room, '客房', ' 趟'], [(w) => w.hit, '工地敲了', ' 下']]) { const n = all(of); if (n) out.push(`${name} ${n}${unit}`); }
     return out.map((t) => `<em>${t}</em>`).join(' ');
+  }
+  /** 帮手们今天：人少一位一格；多了按岗位并成一格，几张脸挨着。 */
+  function crewHtml(s) {
+    const did = s.residents.filter((r) => brief(s, [r])), job = (r) => r.shift || r.job;
+    const cells = did.length <= 8 ? did.map((r) => [r.name, [r]]) : G.JOB_ORDER.map((id) => [G.JOBS[id].name, did.filter((r) => job(r) === id)]).concat([['别的', did.filter((r) => !G.JOBS[job(r)])]]);
+    return cells.filter((q) => q[1].length).map(([name, crew]) => `<div><div class="faces">${crew.map((r) => `<img class="face" src="${P.face(r)}" alt="" draggable="false">`).join('')}</div><span>${esc(name)}<b>${brief(s, crew)}</b></span></div>`).join('');
   }
   const PARTS = { guests: ['招待', 40], skill: ['掌勺', 20], combo: ['连上', 20], earned: ['收入', 20] };
   P.define('summary', {
@@ -173,8 +177,8 @@
       if (sum.wages) tiles += tile('发工资', `${ico('coin', 's')}−${sum.wages}`, 'minus');
       if (sum.fix) tiles += tile('修机器', `${ico('coin', 's')}−${sum.fix}`, 'minus');
       right += `<div class="tiles">${tiles}</div>`;
-      const crew = G.state.residents.map((r) => [r, brief(G.state, r)]).filter((q) => q[1]);
-      if (crew.length) left += `<div class="sec">帮手们今天</div><div class="crew">${crew.map(([r, text]) => `<div><img class="face" src="${P.face(r)}" alt="" draggable="false"><span>${esc(r.name)}<b>${text}</b></span></div>`).join('')}</div>`;
+      const crew = crewHtml(G.state);
+      if (crew) left += `<div class="sec">帮手们今天</div><div class="crew">${crew}</div>`;
       if (sum.quit && sum.quit.length) right += `<div class="note">工资不够，${esc(sum.quit.join('、'))}明天不来上班了。</div>`;
       if (sum.built) right += `<div class="note">夜里，${esc(sum.built)}完工了。</div>`;
       return `<div class="duo"><div>${left}</div><div>${right}</div></div>

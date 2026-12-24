@@ -321,6 +321,7 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .crew { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; }
 .crew > div { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; font-size: 13px; line-height: 1.25; }
 .crew .face { width: 24px; height: 36px; }
+.crew .faces { display: flex; } .crew .faces .face + .face { margin-left: -9px; }
 .crew b { display: block; font-weight: normal; color: #3f6e34; }
 .crew em { font-style: normal; white-space: nowrap; margin-right: 4px; }
 .chip { position: relative; }
