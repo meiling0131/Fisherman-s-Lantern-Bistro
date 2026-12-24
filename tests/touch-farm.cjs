@@ -226,7 +226,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
   async function trade({ p }) {
     // 船上每天一包种子，买了就会
     await field(p, { beds: 1, clear: 1, clock: 10, known: ['greens'] });
-    await p.evaluate(() => { const s = G.state; s.buildings.restaurant = Math.max(2, s.buildings.restaurant); s.buildings.pier = 1; G.map = G.Map.build(s); G.Boat.here = () => true; if (!s.daily.boat.list || !s.daily.boat.list.length) s.daily.boat = { list: [], swaps: 0 }; G.Panels.open('boat'); });
+    await p.evaluate(() => { const s = G.state; s.buildings.restaurant = Math.max(2, s.buildings.restaurant); s.buildings.pier = 1; G.Quests.now = () => null; G.map = G.Map.build(s); G.Boat.here = () => true; if (!s.daily.boat.list || !s.daily.boat.list.length) s.daily.boat = { list: [], swaps: 0 }; G.Panels.open('boat'); });
     const id = await p.evaluate(() => G.Farm.offer(G.state).id), coins = await p.evaluate(() => G.state.coins);
     await p.tap('.sheet [data-a=seed]');
     assert.deepEqual(await p.evaluate((q) => [!!G.state.farm.known[q], G.Farm.offer(G.state)], id), [true, null]);

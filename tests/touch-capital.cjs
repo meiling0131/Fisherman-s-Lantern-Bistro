@@ -12,6 +12,7 @@ module.exports = (kit) => {
   /** 小窗不出屏、不用往下翻；按钮够大，字不出框，谁也不压谁。菜单自己会滚，另算。 */
   async function roomy(p, why) {
     await p.waitForTimeout(350);
+    await p.waitForFunction(() => { const q = document.querySelector('.sheet'); return !!q && !q.getAnimations().length; });      // 等它弹到位：弹的时候比真的小一圈
     const bad = await p.evaluate(() => {
       const q = document.querySelector('.sheet'), s = q.getBoundingClientRect(), body = q.querySelector('.body'), out = [], seen = [];
       if (s.left < -1 || s.top < -1 || s.right > innerWidth + 1 || s.bottom > innerHeight + 1) out.push('小窗出了屏幕');
