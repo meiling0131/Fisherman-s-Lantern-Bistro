@@ -1,8 +1,8 @@
-// 枫桥街上会动的：货船、青蛙、伞、桥洞的回声、扫叶子、敲钟、数渔火。街上的话（G.Maple.talks）在 art/maplebook.js，跟着画晚到。
+// 枫桥街上会动的：货船、青蛙、伞、桥洞的回声、扫叶子、敲钟、数渔火。街上的话（M.talks）在 art/maplebook.js，晚到。
 (function (G) {
   'use strict';
 
-  const ID = 'maple', { TILE } = G, { did, mark, earn, release, step, recall } = G.Outing, DARK = 18, NIGHT = 19;      // 几点以后敲得了钟；几点以后数得着渔火
+  const ID = 'maple', { TILE } = G, { did, mark, earn, release, step, recall } = G.Outing, DARK = 18, NIGHT = 19;      // 几点以后敲得了钟、数得着渔火
   const M = (G.Maple = { talks: {}, wet: (s) => ['小雨', '飘雪'].includes(G.Year.sky(s)) });
   const me = (s) => s.towns[ID], past = (s, n) => G.Side.past(s, ID + n), mid = (o) => ({ x: (o.x + 0.5) * TILE, y: (o.y + 0.5) * TILE });
   const say = (text, x = G.player.x / TILE - 0.5, y = G.player.y / TILE - 0.5) => G.bus.emit('town:hello', Object.assign({ text }, mid({ x, y })));
@@ -58,7 +58,7 @@
     who.forEach((a, i) => {
       if (shades.has(a)) return;
       const o = release({ kind: 'mpshade', goes: 'both', who: a, v: a === G.player ? 7 : i % 7, tall: 20 });
-      Object.defineProperties(o, { x: { get: () => a.x / TILE - 0.5 }, y: { get: () => a.y / TILE - 0.5 } });      // 跟着人走，一帧也不落后
+      Object.defineProperties(o, { x: { get: () => a.x / TILE - 0.5 }, y: { get: () => a.y / TILE - 0.5 } });      // 跟着人走
       shades.set(a, o);
     });
   }
@@ -125,7 +125,7 @@
     },
     sweep: { handy: (s, o) => (did(s, 'sweep', o.id) ? null : { label: '扫叶子' }), use: sweep, call: (s, o) => (did(s, 'sweep', o.id) ? '' : `帮小沙弥扫院子 ${swept(s)}/3`), mark: () => '' },
     kid: { handy: () => ({ label: '逗逗他', late: 5 }), use: (s, o) => { G.bus.emit('maple:kid', mid(o)); say(G.pick(['小橹把伞翻过来，坐进去：「开船！」', '他拿手指头蘸水，在石板上画了一条船', '「嘎！」他学得比鸭子还像']), o.x, o.y); } },
-    frog: { handy: () => ({ label: '逗逗', late: 6 }), use: (s, o) => { say(G.pick(['呱。', '它鼓着腮帮子，不理你', '呱——呱。']), o.x, o.y); leap(frogs.find((q) => q.o === o)); } },
+    frog: { handy: () => ({ label: '逗逗', late: 6 }), use: (s, o) => { const f = frogs.find((q) => q.o === o); if (f) { say(G.pick(['呱。', '它鼓着腮帮子，不理你', '呱——呱。']), o.x, o.y); leap(f); } } },      // 它也许先跳了
     /** 跟船家招招手：一天头一回，他扔过来一样东西。 */
     hail: {
       handy: (s) => ({ label: '招招手', late: did(s, 'hail', 0) ? 6 : 3 }),

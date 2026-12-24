@@ -145,6 +145,8 @@ test('荷叶上蹲着青蛙：走近了扑通一声，过一会儿换一片叶�
   G.player.x = (f.x + 1.4) * T; G.player.y = (f.y + 0.5) * T; G.player.moving = true;
   O.update(1 / 30, G.state);
   assert.equal(log.length, 1);
+  O.use(f);                                                    // 点了它再走过去，半路上它先跳走了
+  assert.equal(log.length, 1);
   G.player.moving = false; put(19, 18);
   run(16);
   assert.equal(things('frog').length, 4, '又冒出来了');
