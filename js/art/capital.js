@@ -299,7 +299,7 @@
   // ---------- 登记 ----------
   const snowy = (env) => env.look === 'snow', dark = (env) => G.Capital.dark(env.state);
   A.add('capital', {
-    parts: { flying, gable, post, beam, bracket, lamp, lattice, board, write, bricks, tower, wheel, shade, GILT, GREY, JADE, SNOW, RED, BRICK },
+    parts: { flying, gable, post, beam, bracket, lamp, lattice, board, write, bricks, tower, wheel, shade, goldfish, steam, GILT, GREY, JADE, SNOW, RED, BRICK },
     sprites: {
       branch: (o, t, e) => { const c = A.COMMON.branch(o, t); return snowy(e) ? c.white || (c.white = Px.brush(c.width, c.height).put(c, 0, 0).put(flying(86, 38, 0.76, 6, GREY, true), 1, 1).c) : c; },      // 分店：雪天换上落了雪的瓦
       capitalgate: (o, t, e) => gate(snowy(e)), capitalarch: (o, t, e) => arch(snowy(e)), capitalinn: (o, t, e) => inn(snowy(e), slow(t, 0)), capitalhost: (o, t) => host(slow(t * 1.6, 3)), capitalmarket: (o, t, e) => market(snowy(e), slow(t * 1.6, 1)),

@@ -187,7 +187,7 @@
   const FIELD = { spring: ['#a8cc74', '#8fba5e', '#78a24c', '#5c8240'], summer: ['#8cc25c', '#72ad4a', '#5a943e', '#437634'], autumn: ['#dcc878', '#ccb562', '#b39c50', '#8c7840'], snow: ['#fbfdff', '#edf3f8', '#d9e4ee', '#b3c4d4'] };
   const out = (look) => [{ at: [0, 42, 80, 6], grass: FIELD[look], tuft: dim(FIELD[look][3], 0.1), flowers: look === 'spring' ? ['#ffffff', '#ffd65a', '#f29aa6', '#c8b4f0'] : FIELD[look], more: 0.8 }];
   A.add('capital', {
-    parts: Object.assign(me.parts, { far, slabs, panes }),
+    parts: Object.assign(me.parts, { far, slabs, house }),
     cards: { gate: (b, s) => { const q = A.look('capital', s), S = G.Sprites; K.sky(b, 116, 66, ['#84adc8', '#a6c6d5', '#f2e6cc']); b.r(0, 60, 116, 16, FIELD[q][1]); road(b, q, 42, 60, 32, 20); return b.put(far(q === 'snow'), 15, -3).put(plant('capitaltree', 0, q), -26, -4).put(plant('capitaltree', 0, q), 84, -4).put(S.char(S.her(s)).up[0], 43, 50).put(S.char(S.ZHOU).up[0], 57, 50).c; } },
     seasons: true, song: 'capitalstreet',
     sounds: { capitalstreet: (_, k) => { k.run([587, 659, 784, 880, 784, 1175], 'triangle', 0.12, 0.34, 0.1); k.tone('sine', 196, 188, 1.3, 0.12, 0.1); each([[0], [0.36], [0.54]], (d) => k.noise(0.06, 0.16, 240, 1.1, d)); } },

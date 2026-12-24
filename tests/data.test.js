@@ -7,7 +7,7 @@ const ZONES = ['river_shallow', 'river_deep', 'sea_shallow', 'sea_deep', 'sea_fa
 
 test('村里的菜谱 81 道（16 道天生会做，12 道要试出来，8 道时令菜，6 道节日菜，22 道节气菜，17 道地里来的），7 道海上学来的，各镇的另算；档位在 1–5，材料都是已知物品', () => {
   assert.equal(G.RECIPE_ORDER.filter((id) => !G.RECIPES[id].town).length, 81);
-  const kind = (k) => G.RECIPE_ORDER.filter((id) => G.RECIPES[id][k]).length;
+  const kind = (k) => G.RECIPE_ORDER.filter((id) => G.RECIPES[id][k] && !G.RECIPES[id].town).length;
   assert.deepEqual([kind('hidden'), kind('season'), kind('fest'), kind('farm')], [12 + 6, 8, 6, 17]);
   const from = (id) => G.RECIPE_ORDER.filter((r) => G.RECIPES[r].town === id).length;
   assert.equal(from('sea'), 7);
