@@ -144,6 +144,17 @@
   /** 哪几条线的下一段要人到外镇去：[{ place, arc }]。日子、时辰都合适了才算；家里还有东西没备齐的（步子里的 home）不算。 */
   D.abroad = (s) => (off(s) ? [] : D.ARCS.filter((a) => begun(s, a)).map((a) => D.step(s, a.id)).filter((q) => q && G.TOWNS[q.place] && !(q.home && q.home(s)) && can(s, AT[q.id], true)).map((q) => ({ place: q.place, arc: AT[q.id].arc.id })));
 
+  const LAST = 21;                 // 天黑的那段，等到这个钟点还讲不成就不是差钟点
+  /** 人在外镇，那儿的下一段别的都合适、只差天黑：{ who 在哪样东西跟前讲, at 几点讲得成 }；不是这么回事是 null。 */
+  D.dusk = (s) => {
+    const q = off(s) || !G.Town.at ? null : D.ARCS.map((a) => D.step(s, a.id)).find((x) => x && x.dark && x.place === G.Town.at), { clock } = s;
+    if (!q || can(s, AT[q.id])) return null;
+    try {
+      for (s.clock = DARK; s.clock <= LAST; s.clock++) if (can(s, AT[q.id])) return { who: q.who, at: s.clock };
+      return null;
+    } finally { s.clock = clock; }
+  };
+
   /** 走到掌勺的跟前，这一步动作键上怎么说。 */
   D.verb = (id) => AT[id].q.verb || '搭话';
   /** 睡前补一段：手上一直有事，没轮上的。返回 true 表示先别睡，放完自己会接着睡。 */

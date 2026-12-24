@@ -490,6 +490,7 @@
     bus.on('out:dug', (e) => play(e.all ? 'found' : 'good'));
     bus.on('out:ride', () => { const { boat, cry } = G.TOWNS[G.Town.at].out.mount; play(boat ? 'splash' : cry || 'camel', 0.7); });
     bus.on('out:flag', () => play('dash', 0.5));
+    bus.on('out:linger', () => play('lit'));
     bus.on('out:shout', () => play('say', 1, 620));
     // 一年的故事
     const PITCH = { [G.Story.HER]: 620, [G.Story.HIM]: 370, 老周: 240, 老人: 215, 老何: 215, 小满: 395, 麻婶: 540, 书生: 430, 阿岭: 460, 松伯: 200, 北叔: 228,

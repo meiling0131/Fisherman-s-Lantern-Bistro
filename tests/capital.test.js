@@ -173,6 +173,25 @@ test('店里没人照应，大按钮不劝她一坐坐到天黑，误了生意�
   } finally { G.Sim.staffed = was; }
 });
 
+test('故事的下一段就在这儿、只差天黑：别的都忙完了，大按钮领她过去坐下等，一坐到天黑就讲，不催她先回村', () => {
+  const s = wide(), was = G.Sim.staffed, lamp = things('capitallamp')[0];
+  delete s.side.seen.capital5;
+  for (const q of TOWN.out.sights) me(s).seen[q.id] = 9;
+  G.map.objects = [lamp];                                                   // 别的都看过了，茶摊也不在
+  try {
+    G.Sim.staffed = () => false; s.clock = 9;
+    assert.deepEqual([G.Side.dusk(s), O.guide(s)], [{ who: 'capitallamp', at: 18 }, null], '午市还没开，店里没人，不劝');
+    assert.equal(s.clock, 9, '只是问问，钟点没动');
+    assert.notEqual(O.handy(lamp).label, '坐下等天黑');
+    s.clock = 15;
+    assert.deepEqual([O.guide(s).label, O.guide(s).obj, O.handy(lamp).label], ['坐下等天黑', lamp, '坐下等天黑']);
+    const log = record('out:linger');
+    press(lamp);
+    assert.ok(s.clock >= 18 && s.clock < 18.2, `${s.clock}`);
+    assert.deepEqual([log.length, G.Side.past(s, 'capital5'), G.Side.dusk(s)], [1, true, null]);
+  } finally { G.Sim.staffed = was; }
+});
+
 // ---------- 贡院 ----------
 
 test('号舍的墙：十二处一处一处看，捡着一支秃笔、一只鸽哨；看全了自己也刻一样，只刻一回', () => {

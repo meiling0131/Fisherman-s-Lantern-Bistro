@@ -244,11 +244,10 @@
     if (hands) P.open('wok', { id, to }); else to(0);
   };
 
-  // 一路冒的话，歇到掌灯，小馆后墙的匾
+  // 一路冒的话，小馆后墙的匾
   G.bus.on('capital:say', ({ spot, n, who, x, y }) => {
     const list = B.banter[spot], text = list[n % list.length][who], half = text.length * 4 + 6;
     R.float(clamp(x, R.cam.x + half, R.cam.x + R.w - half), y - 30, text, { color: who ? '#ffe2b8' : '#d4ecff', dur: 2.6, size: 8 }); play('say', 0.6, who ? 620 : 300);
   });
-  G.bus.on('capital:rest', () => { G.Fx.sweep(true); play('lit'); R.float(G.player.x, G.player.y - 34, '掌灯了', { color: GOLD, dur: 2, big: true }); });
   R.things.push((add) => { const r = G.map.restaurant; if (!G.Town.at && bag().plaque && r.stage !== 'A') add(r.oy * TILE + 1, T.plaque(), (r.ox + r.w - 3) * TILE - 14, r.oy * TILE - 20); });
 })(globalThis.G = globalThis.G || {});

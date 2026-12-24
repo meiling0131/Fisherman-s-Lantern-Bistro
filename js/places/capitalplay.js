@@ -116,7 +116,7 @@
   /** 劝不劝她留到天黑：店里有人照应才劝；没人照应，得是专为看城墙上那盏灯来的，午市也过了。 */
   K.stays = (s) => G.Sim.staffed(s) || (s.clock >= 14 && G.Side.at(s, 'capital5'));
   /** 坐下喝碗茶，歇到掌灯，家里照常过。 */
-  K.rest = (s) => { G.Town.atHome(() => { while (s.clock < DARK + 0.1) G.Sim.tick(1 / 15, false); }); G.bus.emit('capital:rest', {}); };
+  K.rest = (s) => O.linger(s, DARK);
 
   // 头一回走进哪一片，两个人说一段；下一趟换一段
   const SPOTS = { gate: [37, 41, 7, 4], road: [36, 28, 9, 5], street: [1, 22, 30, 6], square: [28, 9, 24, 5], inn: [10, 15, 10, 6], night: [4, 30, 29, 4], river: [55, 22, 5, 6], bridge: [49, 29, 6, 5], exam: [62, 10, 16, 11], wall: [2, 36, 33, 2] };
