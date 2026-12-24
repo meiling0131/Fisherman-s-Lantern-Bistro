@@ -116,6 +116,25 @@ test('清早上船、解缆，下午靠岸，一篓一篓送回去，正好在�
   assert.equal(s.crew.trips, 1);
 });
 
+test('卸货：一篓一篓先从船上提到沙滩，船空了再往仓库送；走到一半存档，一条也不少', () => {
+  const s = bay(4, 3, { skill: 3 }), d = () => G.state.daily.crew, pile = () => G.sum(d().goods) - d().ship;
+  run(900, () => d().on === 2);
+  const all = d().all, fish = G.fishCount(s);
+  assert.ok(all > 20);
+  assert.ok(d().ship >= all - C.basket(d()) && pile() === 0, '刚靠岸，头一位手上一篓，别的都还在船上');
+  run(60, () => d().ship < all / 2);
+  assert.equal(G.fishCount(s), fish, '船没空，先不往仓库送');
+  const mid = G.deserialize(G.serialize(s));                                       // 有的在船上，有的在沙滩上，有的在手上
+  let peak = 0;
+  const took = run(120, () => { peak = Math.max(peak, pile()); return d().on === 3; });
+  assert.ok(peak > all / 2, `沙滩上堆起来过：${peak} / ${all}`);
+  assert.ok(took > 4 && took < 40, String(took));
+  assert.equal(G.fishCount(s), fish + all);
+  G.bus.clear(); G.Sim.init(mid); G.Home.leave();
+  run(120, () => d().on === 3);
+  assert.equal(G.fishCount(mid), fish + all, '接着搬，一条不少');
+});
+
 test('天天都在收了午市以后、开晚市以前回来；风大的日子晚一点', () => {
   const s = bay(2, 2);
   let rough = 0;
@@ -167,6 +186,7 @@ test('早早睡下：这一趟的东西和钱一样不少；天亮了船在原�
     assert.equal(s.daily.crew.on, 3, String(h));
     assert.ok(G.fishCount(s) > fish && s.daily.crew.coins > 0, String(h));
     assert.equal(G.Sim.summary.crew, s.daily.crew.coins);
+    assert.equal(G.Sim.summary.earned, 0, '跟自己出海一样，不算进小馆的营业收入');
     assert.ok(hands(s).every((r) => !R.bag(r)));
     G.Sim.nextDay(); G.Home.leave();
     assert.equal(s.daily.crew.on, 0);
@@ -692,13 +712,13 @@ test('存档：老的补得齐，坏的收拾得干净，空白档还是空白�
   assert.equal(G.isBlank(G.deserialize(G.serialize(fresh()))), true);
   const bad = JSON.parse(G.serialize(s));
   bad.crew = { job: '发呆', sea: '天上', want: { 猪: 1, lobster: 1 }, off: { sardine: 1, 牛: 1 }, keep: -3, trips: 2.5, found: 99, log: [3, null, { d: 4, job: 'fish', id: 'x', who: ['甲'], got: {}, coins: 2 }], ask: { id: '没有这回事' }, seen: [], tale: 7, name: 5 };
-  bad.daily.crew = { on: 7, who: [999, s.residents[0].id], job: 1, goods: { 猪: 2, lobster: 3 }, coins: 'x', at: null };
+  bad.daily.crew = { on: 7, who: [999, s.residents[0].id], job: 1, goods: { 猪: 2, lobster: 3 }, ship: 99, coins: 'x', at: null };
   bad.residents[0].sea = { k: '会飞', n: 'x' };
   const q = G.deserialize(JSON.stringify(bad));
   assert.equal(q.crew.job, 'fish'); assert.equal(q.crew.sea, 'near');
   assert.deepEqual(q.crew.want, { lobster: 1 }); assert.deepEqual(q.crew.off, { sardine: 1 });
   assert.ok(C.KEEP.includes(q.crew.keep)); assert.equal(q.crew.found, C.FINDS.length); assert.equal(q.crew.log.length, 1); assert.equal(q.crew.ask, null);
-  assert.deepEqual(q.daily.crew.who, [s.residents[0].id]); assert.equal(q.daily.crew.on, 3);
+  assert.deepEqual(q.daily.crew.who, [s.residents[0].id]); assert.equal(q.daily.crew.on, 3); assert.equal(q.daily.crew.ship, 3);
   G.bus.clear(); G.Sim.init(q); G.Home.leave(); until(18);
   sleep(q); until(17);
   assert.equal(q.daily.crew.on, 3);

@@ -550,7 +550,7 @@
     if (b.trawler) {
       block(map, TRAWLER);
       add(map, Object.assign({ kind: 'jetty', level: b.trawler }, JETTY), false);
-      if (G.Crew.phase(state).st === 'moor') add(map, Object.assign({ kind: 'trawler', act: 'build', id: 'trawler', level: b.trawler, tall: 40 }, TRAWLER));
+      if (G.Crew.phase(state).st === 'moor') { add(map, Object.assign({ kind: 'trawler', act: 'build', id: 'trawler', level: b.trawler, tall: 40 }, TRAWLER)); light(map, TRAWLER.x, TRAWLER.y, 34, -2); }      // 船头挂着灯
       light(map, JETTY.x, JETTY.y + JETTY.h - 1, 40, -14);
     }
 
