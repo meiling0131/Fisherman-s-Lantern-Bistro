@@ -1,6 +1,7 @@
 'use strict';
 // 外镇的画晚到：标题出来以后才下载，路上断了也不碍着村里过日子。一处的画是 js/art/<代号>*.js 和 js/ui/<代号>.js；
 // js/art/<代号>icons.js 不算，那是在自家村子里也看得见的（小图标、家具、那边来的人），跟着头一批来。
+// 登记过的每一处都查，连 tests/sample 里那份样子也照它该在的位置排进来一起查。添一处新地方不用改这一份。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
@@ -10,6 +11,7 @@ const { resolve } = require('node:path');
 
 const read = (f) => readFileSync(resolve(__dirname, '..', f), 'utf8');
 const files = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((f) => f !== 'js/main.js');
+for (const [after, f] of [['js/places/snow.js', 'js/places/demo.js'], ['js/art/snowicons.js', 'js/art/demoicons.js'], [files[files.length - 1], 'js/art/demo.js']]) files.splice(files.indexOf(after) + 1, 0, 'tests/sample/' + f);
 
 /** 假的浏览器：画布什么都答应，读像素给一片透明；元素什么都有。 */
 function browser() {
@@ -23,8 +25,8 @@ function browser() {
 }
 const run = (box, list) => { for (const f of list) vm.runInContext(read(f), box, { filename: f }); return box.G; };
 /** 先不带外镇的画，把别的都装起来。 */
-const ids = run(browser(), files.filter((f) => /^js\/(core|base|shop|village|places|story)/.test(f))).Town.IDS;
-const own = (id) => files.filter((f) => new RegExp(`^js/(art/${id}\\w*|ui/${id})\\.js$`).test(f) && f !== `js/art/${id}icons.js`), late = new Set(ids.flatMap(own));
+const { TOWNS, Town: { IDS: ids } } = run(browser(), files.filter((f) => /\bjs\/(core|base|shop|village|places|story)/.test(f)));
+const own = (id) => files.filter((f) => new RegExp(`\\bjs/(art/${id}\\w*|ui/${id})\\.js$`).test(f) && !f.endsWith(`/${id}icons.js`)), late = new Set(ids.flatMap(own));
 const early = files.filter((f) => !late.has(f));
 
 function begin(G) {
@@ -54,7 +56,7 @@ function play(G, s, id) {
 }
 
 test('每一处都有自己的画，都排在别的文件后头，只有 main.js 比它们晚', () => {
-  for (const id of ids) assert.ok(own(id).includes(`js/art/${id}.js`), id);
+  for (const id of ids) assert.ok(own(id).some((f) => f.endsWith(`js/art/${id}.js`)), id);
   assert.deepEqual(files.slice(files.length - late.size), files.filter((f) => late.has(f)));
 });
 
@@ -75,7 +77,7 @@ test('外镇的画一份也没到：别的文件都装得进来，村里样样�
 });
 
 for (const id of ids) {
-  test(`${G0(id)}的画自己一份就够：不等别处的，补装上去进镇样样画得出来`, () => {
+  test(`${TOWNS[id].name}的画自己一份就够：不等别处的，补装上去进镇样样画得出来`, () => {
     const G = run(browser(), early.concat(own(id))), s = begin(G);
     assert.equal(G.TownArt.ready(id), true);
     s.towns[id].open = Object.fromEntries(Object.keys(G.TOWNS[id].out.areas).map((a) => [a, 1]));
@@ -84,11 +86,9 @@ for (const id of ids) {
     assert.ok(G.TownArt.of(id).gallery().length > 3);
     assert.ok(G.RideArt.card(id) && G.TownArt.backdrop(G.map, 0, 0, 160, 160));
   });
-  test(`${G0(id)}那份跟着头一批来的，压好了不过 6KB`, () => {
-    const f = `js/art/${id}icons.js`, code = read(f).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trim()).join('\n');
-    assert.ok(files.includes(f));
+  test(`${TOWNS[id].name}那份跟着头一批来的，压好了不过 6KB`, () => {
+    const f = files.find((q) => q.endsWith(`js/art/${id}icons.js`)), code = read(f).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trim()).join('\n');
     const size = gzipSync(code, { level: 9 }).length;
     assert.ok(size <= 6144, `${f} 压好了还有 ${size} 字节`);
   });
 }
-function G0(id) { return { sand: '月牙镇', snow: '云顶镇' }[id] || id; }

@@ -14,7 +14,7 @@
     crab: { name: '赛螃蟹', kind: 'run', lanes: 3, how: '点哪条道，就往哪条道跑。躲开石头，吃小虾加速', rivals: ['铁钳', '红将军', '横行霸'] },
   };
   P.IDS = Object.keys(G.GAMES);
-  P.add = (id, def) => { G.GAMES[id] = def; P.IDS.push(id); };
+  P.add = (id, def) => { G.join(G.GAMES, { [id]: def }); P.IDS.push(id); };
 
   // near 拉多远才算数；far 最多拉多远；k 拉一分飞几分；fly 飞多久；hit 离多近算套中；walk 大白鹅一秒走多远
   const TOSS = { rings: 5, near: 4, far: 36, k: 2.4, fly: 0.7, hit: 7, walk: 15 };

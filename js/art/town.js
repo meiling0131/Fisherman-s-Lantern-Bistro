@@ -26,7 +26,7 @@
   A.add = (id, def) => {
     const me = ARTS[id] || {}, list = (q) => (q.gallery ? q.gallery() : []);
     ARTS[id] = Object.assign({}, me, def, { sprites: Object.assign({}, me.sprites, def.sprites), foot: Object.assign({}, me.foot, def.foot), gallery: () => list(me).concat(list(def)) });
-    Object.assign(LOOKS, def.folk); Object.assign(PROPS, def.props);
+    G.join(LOOKS, def.folk); G.join(PROPS, def.props);
   };
   /** 这一处的画；在村里、在海上没有。 */
   A.of = (id) => ARTS[id];

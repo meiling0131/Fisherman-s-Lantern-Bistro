@@ -7,14 +7,14 @@
   const A = G.TownArt, R = G.Render, { TILE } = G;
   const SKY = 60;                                // 天占最上面多少像素
 
-  const BEHIND = { left: [10, 0], right: [-10, 0], up: [0, 8], down: [0, -7] };      // 坐在船上，阿舟在她背后（像素）
+  const SEAT = { left: [10, 0], right: [-10, 0], up: [0, -7], down: [0, -7] };      // 两个人坐在船上，阿舟离她多远（像素）；竖着划时他总在远的那头，不挡着她
   function actors(queue) {
     if (!G.Town.at) return;
     for (const c of G.Town.crowd) queue(c.actor, c.look || (c.look = A.stranger(G.Town.at, c.seed)));
     const m = G.Town.mate, p = G.player;
     if (!m) return;
     if (!m.aboard) return queue(m.actor, G.Sprites.ZHOU);
-    const [x, y] = BEHIND[p.dir];
+    const [x, y] = SEAT[p.dir];
     queue(Object.assign({}, m.actor, { x: p.x + x, y: p.y + y, dir: p.dir, moving: false }), G.Sprites.ZHOU, R.perch());
   }
 

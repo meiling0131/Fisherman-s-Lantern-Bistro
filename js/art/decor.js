@@ -722,7 +722,7 @@
     if (G.FURNITURE[id] && !G.FURNITURE[id].price && !G.Icons.has(id)) G.Icons.define(id, (b) => small(b, id));      // 送的那十件，别的包直接拿名字当图标用
   }
   /** 别的文件画的家具（自家地里种出来的那几件，在 art/farm.js）从这儿登记，写法同 ART。 */
-  A.add = (more) => { Object.assign(ART, more); };
+  A.add = (more) => { G.join(ART, more); };
   /** 图鉴页用。 */
   A.gallery = () => Object.keys(G.FURNITURE).map((id) => [G.FURNITURE[id].name, ART[id] ? A.draw(id, ART[id][3] ? 1 : 0) : A.swatch(id)]);
 })(globalThis.G = globalThis.G || {});

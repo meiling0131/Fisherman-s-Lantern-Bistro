@@ -85,4 +85,49 @@ function sampleTown(more) {
   }, q, { map });
 }
 
-module.exports = { G, fresh, record, asciiMap, schooled, sampleTown };
+/** 样样升满、路都通了的一局，第 day 天中午，人在村里，没有别的事缠着。 */
+function grown(day = 9, seed) {
+  const s = fresh(seed);
+  Object.assign(s.buildings, { restaurant: 5, stove: 5, workshop: 3, storage: 3, road: 3 });
+  s.day = day; s.tale.from = 1; s.side.free = 1; s.coins = 5000;
+  G.Sim.init(s);
+  s.clock = 12;
+  return s;
+}
+
+/**
+ * 机器人：一天去一趟 id，大按钮叫去哪儿就到哪儿、按一下，写着「回村」才回；天黑了把夜里的景也看一眼。鱼直接给，坡上当它一片不落，别的都照真的来。
+ * 弹出来的面板自己会办的有街坊、掌勺的、市集、换东西；各镇自己的写在 panels 里：{ 面板: (s, 那样东西的 id) => … }。
+ * 返回 { trips 每趟大按钮依次写过什么, stuck 点了没动静的那一句（没有是空串） }。
+ */
+function roam(id, s, days, panels) {
+  const trips = [], due = { folk: (q, who) => G.Town.talk(q, who), master: (q) => G.Town.learn(q), market: (q) => G.Town.buy(q, Object.keys(G.TOWNS[id].goods)[0], 1), swap: (q) => { const o = G.Outing.offers(q).find((x) => !x.done && !x.short); if (o) G.Outing.trade(q, o.i); }, ...panels };
+  const open = G.bus.on('ui:open', (e) => { if (due[e.panel]) due[e.panel](s, e.id); }), end = G.bus.on('out:end', (e) => { s.towns[id].best[e.id] = { n: e.all, t: e.t }; });
+  let stuck = '';
+  for (let day = 0; day < days && !stuck; day++, s.day++) {
+    s.daily.out = {}; s.clock = 12; G.customers.length = 0;
+    if (!G.Town.go(id)) { stuck = G.Town.why(s, id); break; }
+    const said = [];
+    trips.push(said);
+    for (let i = 0, same = 0; i < 200; i++) {
+      const g = G.Town.guide(), p = G.player;
+      if (g.obj && g.obj.act === 'cart') break;
+      same = g.label === said[said.length - 1] ? same + 1 : 0;
+      if (same > 9) { stuck = g.label; break; }
+      said.push(g.label);
+      if (g.fish) { G.addItem(s, g.fish.sp, 1); continue; }
+      const at = g.obj ? G.Map.standTile(G.map, g.obj, p.x, p.y) : { x: Math.floor(g.x / G.TILE), y: Math.floor(g.y / G.TILE) };
+      if (!at) { stuck = g.label; break; }
+      G.Actor.place(p, at.x, at.y);
+      G.Sim.navigate(g);
+      for (let t = 0; t < 30 && (!t || p.intent || G.Outing.run || G.Outing.work); t += 1 / 30) G.Sim.update(1 / 30);
+    }
+    s.clock = 20;
+    for (const q of G.TOWNS[id].out.sights) { G.Actor.place(G.player, q.at[0], q.at[1]); G.Outing.update(1 / 30, s); if (G.Outing.run) G.Outing.reset(); }
+    G.Town.back();
+  }
+  G.bus.off('ui:open', open); G.bus.off('out:end', end);
+  return { trips, stuck };
+}
+
+module.exports = { G, fresh, record, asciiMap, schooled, sampleTown, grown, roam };
