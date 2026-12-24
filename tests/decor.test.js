@@ -522,6 +522,44 @@ test('扩建以后，原来摆的都还在', () => {
   }
 });
 
+// ---------- 存一回读一回，一件不挪 ----------
+
+/** 存一回读一回，摆着的、挪过的、门洞都得一字不差。 */
+function same(s, what) {
+  const at = (q) => JSON.stringify([q.home.put, q.home.fix, q.home.gate]);
+  assert.equal(at(G.deserialize(G.serialize(s))), at(s), what);
+}
+
+test('添的那样摆上了也走不到，就先不摆：存一回读一回，围着它的一件不少', () => {
+  const s = start({ lv: 5, cot: 3, day: 9 });      // 宫灯该在 (1, 7)：四面和斜角都占上
+  assert.equal(D().move(s, 'wardrobe', 9, 7), true);
+  for (const [x, y] of [[1, 6], [2, 6], [2, 7], [2, 8], [1, 8]]) assert.equal(set(s, 'stool', x, y), true);
+  s.buildings.restaurant = 6;
+  assert.deepEqual(D().plan(s).spare, ['palace']);
+  same(s, '围起来的那格');
+});
+
+test('照真玩的来：进了屋随便摆、转、挪、收，半路上小馆小屋都升级，什么时候存都一件不挪', () => {
+  const ids = Object.keys(G.FURNITURE).filter((id) => G.FURNITURE[id].w), fix = Object.keys(G.FIXTURES);
+  for (let k = 0; k < 7; k++) {
+    const s = start({ day: 9, cot: k + 1, lv: Math.min(6, k + 1) }), at = () => G.BUILDINGS.cottage.size[s.buildings.cottage], any = () => [G.randInt(1, at()[0] - 2), G.randInt(0, at()[1] - 2), G.randInt(0, 4)];
+    G.setSeed(k * 77 + 5);
+    H().enter();
+    for (let i = 0; i < 160; i++) {
+      const id = G.pick(ids), one = () => G.randInt(0, s.home.put.length - 1);
+      if (!set(s, id, ...any())) s.home.own[id]--;
+      if (s.home.put.length) D().turn(s, one());
+      if (s.home.put.length && i % 3 === 0) D().move(s, one(), ...any());
+      if (i % 4 === 0) D().move(s, G.pick(fix), ...any());
+      if (s.home.put.length > 5 && i % 9 === 0) D().take(s, one());
+      H().refresh();
+      if (i % 50 === 49) { s.buildings.cottage = Math.min(7, s.buildings.cottage + 1); s.buildings.restaurant = Math.min(6, s.buildings.restaurant + 1); H().leave(); H().enter(); }
+      if (i % 10 === 9) same(s, `第 ${k} 组第 ${i} 步，小屋 ${s.buildings.cottage} 级、小馆 ${s.buildings.restaurant} 级`);
+    }
+    H().leave();
+  }
+});
+
 // ---------- 坏存档 ----------
 
 test('坏数据读进来：不认识的、摆在墙里的、叠在一起的，自己收回手里', () => {
