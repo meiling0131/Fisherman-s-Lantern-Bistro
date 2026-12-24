@@ -1,5 +1,7 @@
 // 外镇的美术里大家公用的：镇民和过路人、灯柱、车、分店的门脸、村里的驿站，还有怎么把各镇的画摆到地图上。
-// 各镇自己的房子、树、摊子写在自己的文件里（art/sand.js、art/snow.js），用 A.add 登记；画得多就分两个文件写，后一回 A.add 接着往里添。每一项是：
+// 各镇自己的房子、树、摊子写在自己的文件里（art/sand.js、art/snow.js），用 A.add 登记；画得多就分几个文件写，后一回 A.add 接着往里添。
+// 镇子的画标题出来以后才下载，所以别的文件装载的时候不许来取，用到时再问 A.of、A.ready；在自家村子里也看得见的（folk props stranger，小图标，家具）另放 art/<代号>icons.js，跟着头一批来。
+// 每一项是：
 //   ground 地面的颜色，写法跟 tiles.js 的 LOOKS 一样
 //   folk 镇民和掌勺的长相，代号别跟别处的重；props 正对着人时手上拿的，画在 16×24 上；stranger(k, n, shirt) 过路人、住客的打扮，k、n 都是 0–4
 //   sprites 地图上的东西怎么画：{ kind: (o, t) => 画布 }，o 是那样东西，t 是几秒；foot 脚下的影子半宽多少
@@ -22,12 +24,14 @@
   const ARTS = {};
   const LOOKS = (A.LOOKS = {}), PROPS = {};
   A.add = (id, def) => {
-    const me = ARTS[id];
-    ARTS[id] = me ? Object.assign({}, me, def, { sprites: Object.assign({}, me.sprites, def.sprites), foot: Object.assign({}, me.foot, def.foot), gallery: () => me.gallery().concat(def.gallery ? def.gallery() : []) }) : def;
+    const me = ARTS[id] || {}, list = (q) => (q.gallery ? q.gallery() : []);
+    ARTS[id] = Object.assign({}, me, def, { sprites: Object.assign({}, me.sprites, def.sprites), foot: Object.assign({}, me.foot, def.foot), gallery: () => list(me).concat(list(def)) });
     Object.assign(LOOKS, def.folk); Object.assign(PROPS, def.props);
   };
   /** 这一处的画；在村里、在海上没有。 */
   A.of = (id) => ARTS[id];
+  /** 镇子本身的画到了没有；没到先别去。 */
+  A.ready = (id) => !!ARTS[id].horizon;
 
   // ---------- 镇民 ----------
   /** 那边来的过路人、住客：衣裳照常，头上是当地的打扮。 */
@@ -97,6 +101,21 @@
     wheel(b, x + 9, y + 28, 6, turn); wheel(b, x + 27, y + 28, 6, turn);
     b.line(x + 2, y + 24, x - 4, y + 26, WOODD);
   }
+  /** 骆驼：v 0 卧着、1 站着，f 嚼两下。支线里老沙的骆驼会到村里来，所以放在公用的这一份。 */
+  const camel = (v, f) => memo(`camel:${v}:${f}`, () => {
+    const W = 42, H = v ? 38 : 30, b = Px.brush(W, H), fur = '#d29a5a', lt = '#efc084', dk = '#a8703c', y0 = v ? 0 : 1;
+    if (v) for (const [x, c] of [[17, dk], [32, dk], [14, fur], [35, fur]]) b.r(x, 25, 3, 12, c).r(x - 1, 36, 5, 2, '#7a4c2c').r(x, 25, 1, 11, c === fur ? lt : fur);
+    else b.ell(16, 26, 8, 3, dk).ell(33, 26, 7, 3, dk).r(10, 26, 8, 3, fur).r(9, 27, 5, 2, '#7a4c2c');
+    b.ell(26, 20 + y0, 14, 8, fur).ell(24, 17 + y0, 11, 5, lt).ell(28, 25 + y0, 11, 3, dk);
+    b.ell(20, 12 + y0, 5, 6, fur).ell(19, 10 + y0, 3, 3.6, lt).ell(32, 12 + y0, 5, 6, fur).ell(31, 10 + y0, 3, 3.6, lt).r(18, 6 + y0, 4, 2, dk).r(30, 6 + y0, 4, 2, dk);      // 两座驼峰
+    b.r(23, 11 + y0, 7, 14, '#d2453a').r(23, 13 + y0, 7, 2, '#f2c84a').r(23, 19 + y0, 7, 2, '#3f9f9a').r(23, 23 + y0, 7, 2, '#f2c84a'); for (let i = 0; i < 4; i++) b.r(23 + i * 2, 25 + y0, 1, 3, '#f2c84a');      // 鞍毯
+    b.line(12, 21 + y0, 8, 9 + y0, fur).line(13, 21 + y0, 9, 9 + y0, fur).line(14, 20 + y0, 10, 8 + y0, fur).line(15, 21 + y0, 11, 10 + y0, dk).line(12, 20 + y0, 8, 8 + y0, lt).ell(14, 21 + y0, 4, 4, fur);
+    const h = f ? 1 : 0;
+    b.ell(7, 6 + y0 + h, 5, 3.6, fur).ell(3.5, 7.5 + y0 + h, 3.4, 2.6, lt).r(9, 1 + y0 + h, 2, 3, dk).r(1, 9 + y0 + h, 4, 1, f ? dk : fur).p(6, 5 + y0 + h, PAL.line).p(6, 4 + y0 + h, dk).p(1, 7 + y0 + h, dk);
+    b.r(10, 5 + y0 + h, 2, 6, '#d2453a').p(10, 11 + y0 + h, GOLD).p(11, 11 + y0 + h, GOLD).r(4, 5 + y0 + h, 1, 5, '#d2453a');
+    if (v) b.line(39, 18, 41, 24, dk).p(41, 25, '#7a4c2c');
+    return out(b);
+  });
   const cart = (id) => memo('cart:' + id, () => { const b = Px.brush(44, 38); ARTS[id].cart(b); return out(b); });
 
   // ---------- 分店 ----------
@@ -161,7 +180,7 @@
     cart: () => cart(G.map.town),
     post: () => post(G.map.town),
     track: (o, t) => G.BazaarArt.track(slow(t * 2, 0)),
-    camel: (o, t) => A.kit.camel(o.id, slow(t * 2, o.id * 2)),      // 支线里，老沙的骆驼会到村里来
+    camel: (o, t) => camel(o.id, slow(t * 2, o.id * 2)),
   });
   const FOOT = { post: 4, camel: 14 };           // 脚下影子的半宽
   /** 地图上的东西对应哪张画。返回 { c, x, y, sort, flat }；不认识返回 null。 */
@@ -184,7 +203,7 @@
   const roof = (o, a) => G.clamp(0.4 + Math.hypot(Math.max(o.x * TILE - a.x, 0, a.x - (o.x + o.w) * TILE), Math.max(o.y * TILE - o.tall - a.y, 0, a.y - (o.y + o.h) * TILE)) / 30, 0, 1);
 
   /** 各镇的文件、路上那几秒（ride.js）、大集、游艺、支线的画（story/lore.js）都接着用。各镇把别处也用得上的添进来。 */
-  A.kit = { sky, puff, again, wagon, awning, jar, glassLamp, fire, slow };
+  A.kit = { sky, puff, again, wagon, camel, awning, jar, glassLamp, fire, slow };
 
   /** 图鉴用。 */
   A.gallery = () => {

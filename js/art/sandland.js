@@ -356,10 +356,6 @@
   A.add('sand', {
     land: (b) => { dunes(b); cliffs(b); vineyard(b); },
     ground: Object.assign({}, A.of('sand').ground, { parts: [{ at: [1, 24, 29, 19], grass: ['#cfe07e', '#b4cf62', '#98b84e', '#6f983e'], wave: null, tuft: '#5f8f3e', flowers: ['#fff8e8', '#ffd65a', '#f6f0a8', '#e88a8a'], more: 0.92 }] }),
-    folk: {
-      ye: { skin: 2, hair: 4, style: 'short', shirtColor: '#8a9a5a', pantsColor: '#5f6f3f', cut: 'robe', hat: 'straw', beard: true },
-      kang: { skin: 3, hair: 1, style: 'short', shirtColor: '#3f5f8a', pantsColor: '#2f4668', cut: 'robe', hat: 'turban', hatColor: '#c8483a', beard: true },
-    },
     sprites: {
       reeds: (o, t) => reeds(o.v, slow(t * 1.4, o.x)), drift, ladder, sleds: (o, t) => sleds(slow(t * 2, 0)), ash, campfire: (o, t) => campfire(fire(t)), caravan, pack: (o, t) => pack(slow(t * 2, o.id)), beacon, grille: (o) => grille(o.v), cave: (o, t, env) => cave(o.id, env.state.towns.sand.open.cave ? slow(t * 3, o.id) : 2),
       fence: (o) => fence(o.v), karez: (o, t) => karez(fire(t / 2)), farmhouse, drying, arbor, vines: (o) => vines(o.v), poplar: (o) => poplar((o.x + o.y) % 3), moony: () => moony(0, 'side'),

@@ -11,8 +11,8 @@
 
   // ---------- 人 ----------
   Object.assign(A.LOOKS, { man: Object.assign({}, S.CAST[524], { hat: 'turban', hatColor: '#f4e8cc', apron: true }), ling: S.CAST[904], he: S.CAST[903] });
-  const WHO = { 老周: S.OLD_ZHOU, 老人: S.CAST[903], 老何: S.CAST[903], 小满: S.CAST[524], 麻婶: A.LOOKS.ma, 书生: S.CAST[77], 阿岭: S.CAST[904], 松伯: A.LOOKS.song, 北叔: A.LOOKS.bei };
-  const HER = G.Story.HER, { look, put } = cast((who) => WHO[who]);
+  const WHO = { 老周: S.OLD_ZHOU, 老人: S.CAST[903], 老何: S.CAST[903], 小满: S.CAST[524], 书生: S.CAST[77], 阿岭: S.CAST[904] }, AWAY = { 麻婶: 'ma', 松伯: 'song', 北叔: 'bei' };      // 外镇的人，长相写在各镇自己的文件里
+  const HER = G.Story.HER, { look, put } = cast((who) => WHO[who] || A.LOOKS[AWAY[who]]);
 
   /** 坐着的人，朝外，18 × 25。how：'' 醒着，nap 睡着了，quilt 裹着被子睡着，soup 捧着碗睡着。 */
   const seated = (who, how) => part('sit:' + JSON.stringify(who) + how, () => {
@@ -420,7 +420,7 @@
       g.drawImage(jar(old), cx + (talk ? -3 : 4), gy - 14);
       if (tip) { g.fillStyle = '#a8e6f0'; for (let k = 0; k < 6; k++) g.fillRect(cx + 19 + (k >> 1), gy - 6 + k * 2, 1, 2); }
       const snowy = m.home == null ? 0 : m.near == null ? ease(since(v, 'home') / 0.9) : 1 - ease(since(v, 'near') / 0.7);      // 说起雪岭，天边现出山来
-      if (snowy > 0) { g.globalAlpha = snowy * 0.9; g.drawImage(still('farPeaks', W, H, (b) => { for (let i = 0; i < Math.ceil(W / 46) + 1; i++) T.peak(b, i * 48 - 8, hz + 1, 34, 26 + (i % 3) * 8, i + 2, ['#fff4ee', '#e0c4d4', '#b89ab8', '#9a82a8']); return b.c; }), 0, 0); g.globalAlpha = 1; }
+      if (snowy > 0 && T.peak) { g.globalAlpha = snowy * 0.9; g.drawImage(still('farPeaks', W, H, (b) => { for (let i = 0; i < Math.ceil(W / 46) + 1; i++) T.peak(b, i * 48 - 8, hz + 1, 34, 26 + (i % 3) * 8, i + 2, ['#fff4ee', '#e0c4d4', '#b89ab8', '#9a82a8']); return b.c; }), 0, 0); g.globalAlpha = 1; }
       night(g, W, H, 0.12, [{ x: W * 0.72, y: hz, r: 60, a: 0.2 }]);
     },
 

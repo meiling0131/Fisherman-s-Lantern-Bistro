@@ -4,20 +4,11 @@
   'use strict';
 
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, A = G.TownArt, K = A.kit;
-  const { sky, puff, again, wagon, awning, jar, glassLamp, fire } = K, { hills, road, plant } = G.RideArt.kit;
+  const { sky, puff, again, wagon, camel, awning, jar, glassLamp, fire } = K, { hills, road, plant } = G.RideArt.kit;
   const TILE = G.TILE, lit = C.lit, dim = C.dim;
   const memo = Px.memo(), { out } = Px;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', GOLD = '#ffd65a';
   const CLAY = '#e2b981', CLAYL = '#f3d6a4', CLAYD = '#c4935d', CLAYDD = '#96683f';
-
-  const LOOKS = {
-    sha: { skin: 2, hair: 4, style: 'short', shirtColor: '#c98a4a', pantsColor: '#a56c38', cut: 'robe', hat: 'turban', hatColor: '#f4e8cc', beard: true },
-    niu: { skin: 1, hair: 0, style: 'long', shirtColor: '#6fb55a', pantsColor: '#e8c24a', cut: 'dress', hat: 'straw', apron: true },
-    yun: { skin: 1, hair: 1, style: 'long', shirtColor: '#a8508a', pantsColor: '#6a4fa0', cut: 'dress', hat: 'veil', hatColor: '#f0a83c' },
-    shi: { skin: 3, hair: 1, style: 'short', shirtColor: '#f0dcb4', pants: 1, hat: 'turban', hatColor: '#d2503e', apron: true },
-    yue: { skin: 0, hair: 1, style: 'long', shirtColor: '#4aa3a0', pantsColor: '#f2f4e4', cut: 'dress', hat: 'veil', hatColor: '#7fd6cc' },
-    ma: { skin: 2, hair: 4, style: 'bun', shirtColor: '#d8604a', pantsColor: '#8a3a34', cut: 'dress', hat: 'veil', hatColor: '#c94f48', apron: true },
-  };
 
   // ---------- 远景 ----------
   /** 一座沙丘：左边迎着光，右边背着光，中间一道弯弯的脊。 */
@@ -140,7 +131,7 @@
   const oven = (f) => memo('oven:' + f, () => {
     const W = 68, H = 58, b = Px.brush(W, H);
     b.r(4, 18, 60, 24, '#7a4a44');
-    b.put(S.char(LOOKS.ma).down[0], 34, 20);
+    b.put(S.char(A.LOOKS.ma).down[0], 34, 20);
     for (const x of [1, 64]) b.r(x, 14, 3, 43, WOOD).r(x, 14, 1, 43, WOODL);
     awning(b, 0, 3, 68, 13, '#e08a3a', '#fff3dc');
     b.ell(16, 44, 14, 14, CLAY).ell(12, 38, 7, 6, CLAYL).r(2, 46, 28, 11, CLAY).r(23, 40, 7, 17, CLAYD).r(2, 55, 28, 2, CLAYDD);      // 馕坑
@@ -182,21 +173,6 @@
   });
 
   /** 骆驼：v 0 卧着，1 站着；f 是嚼东西的两帧。头朝左。 */
-  const camel = (v, f) => memo(`camel:${v}:${f}`, () => {
-    const W = 42, H = v ? 38 : 30, b = Px.brush(W, H), fur = '#d29a5a', lt = '#efc084', dk = '#a8703c', y0 = v ? 0 : 1;
-    if (v) for (const [x, c] of [[17, dk], [32, dk], [14, fur], [35, fur]]) b.r(x, 25, 3, 12, c).r(x - 1, 36, 5, 2, '#7a4c2c').r(x, 25, 1, 11, c === fur ? lt : fur);
-    else b.ell(16, 26, 8, 3, dk).ell(33, 26, 7, 3, dk).r(10, 26, 8, 3, fur).r(9, 27, 5, 2, '#7a4c2c');
-    b.ell(26, 20 + y0, 14, 8, fur).ell(24, 17 + y0, 11, 5, lt).ell(28, 25 + y0, 11, 3, dk);
-    b.ell(20, 12 + y0, 5, 6, fur).ell(19, 10 + y0, 3, 3.6, lt).ell(32, 12 + y0, 5, 6, fur).ell(31, 10 + y0, 3, 3.6, lt).r(18, 6 + y0, 4, 2, dk).r(30, 6 + y0, 4, 2, dk);      // 两座驼峰
-    b.r(23, 11 + y0, 7, 14, '#d2453a').r(23, 13 + y0, 7, 2, '#f2c84a').r(23, 19 + y0, 7, 2, '#3f9f9a').r(23, 23 + y0, 7, 2, '#f2c84a'); for (let i = 0; i < 4; i++) b.r(23 + i * 2, 25 + y0, 1, 3, '#f2c84a');      // 鞍毯
-    b.line(12, 21 + y0, 8, 9 + y0, fur).line(13, 21 + y0, 9, 9 + y0, fur).line(14, 20 + y0, 10, 8 + y0, fur).line(15, 21 + y0, 11, 10 + y0, dk).line(12, 20 + y0, 8, 8 + y0, lt).ell(14, 21 + y0, 4, 4, fur);
-    const h = f ? 1 : 0;
-    b.ell(7, 6 + y0 + h, 5, 3.6, fur).ell(3.5, 7.5 + y0 + h, 3.4, 2.6, lt).r(9, 1 + y0 + h, 2, 3, dk).r(1, 9 + y0 + h, 4, 1, f ? dk : fur).p(6, 5 + y0 + h, PAL.line).p(6, 4 + y0 + h, dk).p(1, 7 + y0 + h, dk);
-    b.r(10, 5 + y0 + h, 2, 6, '#d2453a').p(10, 11 + y0 + h, GOLD).p(11, 11 + y0 + h, GOLD).r(4, 5 + y0 + h, 1, 5, '#d2453a');
-    if (v) b.line(39, 18, 41, 24, dk).p(41, 25, '#7a4c2c');
-    return out(b);
-  });
-
   const melons = () => memo('melons', () => {
     const b = Px.brush(34, 20);
     b.r(0, 12, 34, 8, '#d8b070').r(0, 12, 34, 1, '#f0d8a0'); for (let i = 0; i < 34; i += 4) b.r(i, 13, 1, 7, '#b88a4c');
@@ -317,12 +293,6 @@
       dirt: ['#e6cfa6', '#d9bc8c', '#c0986a', '#96704a'], pebble: '#a8855c', bank: ['#a5c95a', '#86b148', '#5f8f3a'],
       shallow: ['#a2efe4', '#6fd8d2', '#46bcc4'], deep: ['#2fa3b6', '#2189a2', '#1a6f8a'],
     },
-    folk: LOOKS,
-    props: {
-      yue: (b) => b.line(4, 19, 12, 13, WOODD).ell(5.5, 18.5, 3, 2.6, '#c9803a').ell(5.5, 18.5, 1, 1, WOODD).line(6, 17, 12, 12, WOOD).r(12, 11, 2, 2, WOODD),
-      niu: (b) => b.ell(8, 17.5, 3.6, 2, '#4f9a4a').ell(8, 17, 2.8, 1.3, '#ff9a4a').p(7, 17, WOODD).p(9, 17, WOODD),
-    },
-    stranger: (k, n, shirt) => ({ hat: k < 3 ? 'turban' : 'veil', hatColor: ['#f4e8cc', '#e2a03c', '#c8553d', '#5fb0a8', '#8b6fc0'][n], cut: k < 3 ? 'robe' : 'dress', pantsColor: dim(PAL.cloth[shirt], 0.18) }),
     sprites: {
       adobe: (o) => adobe(o.v), oven: (o, t) => oven(fire(t)), bazaar: bazaarSand, pavilion, melons, rugs, naan, tent: (o) => tent(o.v), jars, palm: (o) => palm(o.v),
     },
@@ -343,5 +313,5 @@
       ...[0, 1].map((v) => ['帐篷', tent(v)]), ...[0, 1, 2].map((v) => [v === 2 ? '胡杨' : '棕榈', palm(v)]), ['坛子', jars()],
     ].map((q) => q.concat('sand')),
   });
-  Object.assign(K, { dune, crag, adobe, clay, arch, lattice, peppers, pavilion, camel, palm, tent, oven });
+  Object.assign(K, { dune, crag, adobe, clay, arch, lattice, peppers, pavilion, palm, tent, oven });
 })(globalThis.G = globalThis.G || {});

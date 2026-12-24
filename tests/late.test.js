@@ -1,0 +1,94 @@
+'use strict';
+// 外镇的画晚到：标题出来以后才下载，路上断了也不碍着村里过日子。一处的画是 js/art/<代号>*.js 和 js/ui/<代号>.js；
+// js/art/<代号>icons.js 不算，那是在自家村子里也看得见的（小图标、家具、那边来的人），跟着头一批来。
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const { gzipSync } = require('node:zlib');
+const { readFileSync } = require('node:fs');
+const { resolve } = require('node:path');
+
+const read = (f) => readFileSync(resolve(__dirname, '..', f), 'utf8');
+const files = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((f) => f !== 'js/main.js');
+
+/** 假的浏览器：画布什么都答应，读像素给一片透明；元素什么都有。 */
+function browser() {
+  const pixels = (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }), shade = () => ({ addColorStop() {} });
+  const g = new Proxy({ getImageData: pixels, createImageData: (w, h) => pixels(0, 0, w, h), createRadialGradient: shade, createLinearGradient: shade, measureText: () => ({ width: 9 }) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: () => true });
+  const el = () => ({ width: 1, height: 1, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, getContext: () => g, addEventListener() {}, appendChild() {}, append() {}, setAttribute() {}, remove() {}, toDataURL: () => 'data:,', querySelector: () => el(), querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) });
+  const doc = { createElement: el, getElementById: el, querySelector: el, querySelectorAll: () => [], addEventListener() {}, body: el(), head: el(), documentElement: el() };
+  const box = { document: doc, console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, performance, navigator: { userAgent: '' }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, location: { href: '', search: '', hash: '' }, CanvasRenderingContext2D: class { drawImage() {} }, devicePixelRatio: 1, innerWidth: 1180, innerHeight: 710 };
+  box.window = box;
+  return vm.createContext(box);
+}
+const run = (box, list) => { for (const f of list) vm.runInContext(read(f), box, { filename: f }); return box.G; };
+/** 先不带外镇的画，把别的都装起来。 */
+const ids = run(browser(), files.filter((f) => /^js\/(core|base|shop|village|places|story)/.test(f))).Town.IDS;
+const own = (id) => files.filter((f) => new RegExp(`^js/(art/${id}\\w*|ui/${id})\\.js$`).test(f) && f !== `js/art/${id}icons.js`), late = new Set(ids.flatMap(own));
+const early = files.filter((f) => !late.has(f));
+
+function begin(G) {
+  const s = G.newState();
+  Object.assign(s.buildings, { restaurant: 5, stove: 5, workshop: 3, storage: 3, road: 3 });
+  s.day = 12; s.tale.from = 1; s.side.free = 1; s.coins = 5000; s.clock = 12;
+  G.Sim.init(s);
+  s.clock = 12;
+  return s;
+}
+/** 这张地图上样样东西都画一遍；返回画不出来的。 */
+function lacking(G, s) {
+  const bad = new Set(), env = { state: s, time: 1, frame: 0, look: '' };
+  for (const o of G.map.objects) if (!G.Objects.sprite(o, env)) bad.add(o.kind);
+  return [...bad];
+}
+
+/** 一幕故事，一句一句画过去。 */
+function play(G, s, id) {
+  const canvas = G.Px.make(200, 150), v = { id, s, mem: {}, stops: [] };
+  for (const l of G.Story.scene(id, s)) {
+    if (l.pic !== v.pic) Object.assign(v, { pic: l.pic, t: 0, i: -1, mem: {} });
+    Object.assign(v, { i: v.i + 1, lt: 0, dt: 0.1, l, who: l.who });
+    for (const name of l.show || []) v.mem[name] = v.t;
+    for (let k = 0; k < 3; k++) { v.t += 0.9; v.lt += 0.9; G.Scenery.draw(canvas.getContext('2d'), 200, 150, v); }
+  }
+}
+
+test('每一处都有自己的画，都排在别的文件后头，只有 main.js 比它们晚', () => {
+  for (const id of ids) assert.ok(own(id).includes(`js/art/${id}.js`), id);
+  assert.deepEqual(files.slice(files.length - late.size), files.filter((f) => late.has(f)));
+});
+
+test('外镇的画一份也没到：别的文件都装得进来，村里样样画得出来，那边来的客人、小图标、家具也都有', () => {
+  const G = run(browser(), early), s = begin(G), all = run(browser(), files);
+  assert.ok(G.UI && G.Panels && G.Render && G.OutingUI);
+  assert.deepEqual(lacking(G, s), lacking(all, begin(all)));
+  for (const it of [...Object.keys(G.ITEMS), ...Object.keys(G.RECIPES)]) assert.ok(G.Icons.has(it), it);
+  for (const id of ids) {
+    const { curios, gift, talks, swap } = G.TOWNS[id].out;
+    for (const it of Object.keys(curios)) assert.ok(G.Icons.has(it), it);
+    for (const it of [gift, ...talks.concat(swap ? swap.offers : []).flatMap((q) => Object.keys(q.give || {}))]) if (G.FURNITURE[it]) assert.ok(G.Icons.has('fu_' + it), it);
+    for (let seed = -20; seed < 60; seed++) assert.ok(G.Sprites.char(G.TownArt.stranger(id, seed)));
+    assert.equal(G.TownArt.ready(id), false);
+    assert.ok(G.RideArt.card(id), '驿站里先挂一张空的');
+  }
+  for (const step of G.Side.ARCS.flatMap((a) => a.steps)) if (!G.TOWNS[step.place] && !step.site && !step.box) play(G, s, step.id);      // 在自家村子里放的那几幕
+});
+
+for (const id of ids) {
+  test(`${G0(id)}的画自己一份就够：不等别处的，补装上去进镇样样画得出来`, () => {
+    const G = run(browser(), early.concat(own(id))), s = begin(G);
+    assert.equal(G.TownArt.ready(id), true);
+    s.towns[id].open = Object.fromEntries(Object.keys(G.TOWNS[id].out.areas).map((a) => [a, 1]));
+    assert.equal(G.Town.go(id), true, G.Town.why(s, id));
+    assert.deepEqual(lacking(G, s), []);
+    assert.ok(G.TownArt.of(id).gallery().length > 3);
+    assert.ok(G.RideArt.card(id) && G.TownArt.backdrop(G.map, 0, 0, 160, 160));
+  });
+  test(`${G0(id)}那份跟着头一批来的，压好了不过 6KB`, () => {
+    const f = `js/art/${id}icons.js`, code = read(f).split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trim()).join('\n');
+    assert.ok(files.includes(f));
+    const size = gzipSync(code, { level: 9 }).length;
+    assert.ok(size <= 6144, `${f} 压好了还有 ${size} 字节`);
+  });
+}
+function G0(id) { return { sand: '月牙镇', snow: '云顶镇' }[id] || id; }

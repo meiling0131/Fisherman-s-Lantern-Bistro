@@ -9,15 +9,6 @@
   const memo = Px.memo(), { out } = Px;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', GOLD = '#ffd65a';
 
-  const LOOKS = {
-    shan: { skin: 2, hair: 1, style: 'short', shirtColor: '#5a7fa8', pantsColor: '#3f4f6a', hat: 'fur', hatColor: '#7a5a44', beard: true },
-    xue: { skin: 0, hair: 0, style: 'long', shirtColor: '#f2d45c', pantsColor: '#e2634a', cut: 'dress', hat: 'fur', hatColor: '#d8455a' },
-    ji: { skin: 1, hair: 2, style: 'long', shirtColor: '#e08a3a', pants: 1, hat: 'fur', hatColor: '#9a6a3a' },
-    po: { skin: 1, hair: 4, style: 'bun', shirtColor: '#8b6fc0', pantsColor: '#5f4a8a', cut: 'dress', apron: true },
-    bei: { skin: 2, hair: 3, style: 'short', shirtColor: '#4f8f7a', pantsColor: '#3a6a5a', cut: 'robe', hat: 'fur', hatColor: '#5a4a44', beard: true },
-    song: { skin: 1, hair: 4, style: 'short', shirtColor: '#b98952', pantsColor: '#6a4a34', hat: 'fur', hatColor: '#4f6a58', beard: true, apron: true },
-  };
-
   // ---------- 远景 ----------
   function peak(b, cx, base, w, h, seed, cols) {                 // 一座雪山：左亮右暗，雪线参差
     const [snow, snowD, rock, rockD] = cols;
@@ -126,7 +117,7 @@
     b.r(4, 18, 60, 26, '#5a4048');
     b.r(4, 21, 60, 1, WOODL);
     [8, 15, 48, 55].forEach((x, i) => b.r(x + 1, 21, 1, 3, '#d8c8b0').ell(x + 1.5, 29, 2.4, 5, i % 2 ? '#c87a4a' : '#d8906a').r(x, 34, 3, 2, '#a85f3a').p(x, 26, PAL.line));      // 挂着熏的鱼
-    b.put(S.char(LOOKS.song).down[0], 26, 22);
+    b.put(S.char(A.LOOKS.song).down[0], 26, 22);
     for (const x of [1, 64]) b.r(x, 15, 3, 44, WOOD).r(x, 15, 1, 44, WOODL);
     snowTop(b, 34, 13, 24, 0.84, '#7a5a44', '#96705a');
     b.r(0, 16, W, 2, '#6a4c3a'); icicles(b, 2, 18, 64, 9);
@@ -242,13 +233,6 @@
       dirt: ['#dcd9dc', '#c9c4ca', '#aba4ae', '#857d8c'], pebble: '#8f8897',
       shallow: ['#7fc6dc', '#56a7c8', '#3f8ab2'], deep: ['#2f77a4', '#24628f', '#1b4f7a'],
     },
-    folk: LOOKS,
-    props: {
-      shan: (b) => b.line(14, 10, 14, 21, WOOD).line(11, 10, 15, 9, PAL.iron).line(11, 11, 12, 11, PAL.iron),
-      bei: (b) => b.line(14, 9, 14, 20, WOOD).line(14, 9, 11, 5, WOODD),
-      ji: (b) => b.r(5, 17, 6, 4, WOODL).r(5, 17, 6, 1, PALE).ell(8, 16.5, 2.6, 1.4, '#ff9a2e').p(7, 16, '#ffd08a'),
-    },
-    stranger: (k, n) => ({ hat: 'fur', hatColor: ['#7a5a44', '#5a4a44', '#9a6a3a', '#4f6a58', '#8a4a4a'][n] }),
     sprites: {
       cabin: (o) => cabin(o.v), smokery: (o, t) => smokery(fire(t)), bazaar: bazaarSnow, pine: (o) => pine(o.v), boulder: (o) => boulder(o.v), iceblocks, snowman, bush, sled: (o, t) => sled(slow(t * 3, 1)), logs: woodpile,
     },

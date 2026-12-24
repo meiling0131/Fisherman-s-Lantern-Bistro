@@ -140,8 +140,9 @@
    * 176 × 88：远景前头立着镇上最像样的几样东西。照登记里的 card 来：
    * from 从远景的哪儿截起，sky 顶上那条天的颜色，under 远景底下垫的，ground 眼前的地，put(at) 摆东西，at(画, 中间在哪, 脚在哪)。
    */
-  V.card = (id) => memo('card:' + id, () => {
+  V.card = (id) => memo('card:' + id + (A.ready(id) ? '' : ':late'), () => {
     const W = 176, H = 88, y0 = 78, b = Px.brush(W, H), far = Px.brush(544, 80), me = A.of(id), q = me.card;
+    if (!A.ready(id)) return b.r(0, 0, W, H, '#dfe3d2').r(0, 58, W, 30, '#c9cdb4').c;      // 画还没到
     me.horizon(far, far.w);
     b.r(0, 0, W, H, q.under).put(far.c, -q.from, 8).r(0, 0, W, 9, q.sky).r(0, y0 + 2, W, H - y0 - 2, q.ground);
     q.put((c, x, y) => b.put(c, Math.round(x - c.width / 2), y - c.height));
