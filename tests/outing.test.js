@@ -135,7 +135,7 @@ test('给的可以是手艺：当场学会；开的那一片不是去得了的�
   O.tell(s, O.wants(s, 'c'));
   G.Days.show = undefined;
   assert.deepEqual([s.known.chili_loach, G.Town.pack.loach, said.open], [1, undefined, '灰灰认你了']);
-  assert.deepEqual(said.gifts, [{ icon: 'chili_loach', name: '红油银鳅锅', n: 1 }]);
+  assert.deepEqual(said.gifts, [{ it: 'chili_loach', icon: 'chili_loach', name: '红油银鳅锅', n: 1 }]);
   assert.deepEqual(log.map((e) => e.p.id), ['chili_loach']);
   assert.ok(O.isOpen(s, 'ride'));
 });
@@ -764,4 +764,11 @@ test('有事的那样东西说了去哪儿，大按钮就领去那儿；跟前�
   assert.match(G.Sim.guide().label, /凿冰/);
   put(27, 20);
   assert.match(G.Sim.guide().label, /摘/);
+});
+
+test('镇上自己的玩法给东西：料背在身上，小玩意进匣子，给了几件、打哪儿冒出来都说得清；满了的不算', () => {
+  const s = begin(), log = record('out:earn');
+  const had = G.Town.have(s, 'cumin'), got = O.earn(s, { cumin: 2, coins: 15 }, { x: 40, y: 50 });
+  assert.deepEqual([G.Town.have(s, 'cumin') - had, got.map((q) => q.it + q.n)], [2, ['cumin2', 'coins15']]);
+  assert.deepEqual([log.length, log[0].p.x, log[0].p.y, log[0].p.got.length], [1, 40, 50, 2]);
 });

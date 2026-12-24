@@ -316,11 +316,11 @@
   };
   /** 货郎肯不肯捎这样料：在当地买过一回，就搭上线了。 */
   T.traded = (s, item) => T.IDS.some((id) => s.towns[id].trade && G.TOWNS[id].goods[item]);
-  /** 这样东西要去哪个镇弄：{ id, how 叉、买、摘 }；镇上没有的是 null，人在村里、货郎今天就有的也是 null。 */
+  /** 这样东西要去哪个镇弄：{ id, how 叉、买、摘、挖，或者那儿自己的说法 }，人在的那一处先说；哪儿都没有是 null，人在村里、货郎今天就有的也是 null。 */
   T.from = (s, item) => {
     if (!T.at && G.Building.shopList(s).includes(item)) return null;
-    for (const id of T.list(s)) {
-      const t = G.TOWNS[id], how = G.FISH[item] ? (G.FISH[item].town === id ? '叉' : '') : t.goods[item] ? '买' : t.out.wild.some((q) => q.item === item) ? '摘' : '';
+    for (const id of T.list(s).sort((a, b) => (b === T.at) - (a === T.at))) {
+      const own = G.Outing.yields(s, id, item), how = G.FISH[item] ? (G.FISH[item].town === id ? '叉' : '') : G.TOWNS[id].goods[item] ? '买' : own ? own.how : '';
       if (how) return { id, how };
     }
     return null;

@@ -238,3 +238,26 @@ test('这儿才有的料、鱼、菜写在它自己的登记里：货郎、菜�
   s.inv.minnow = s.inv.maple = 2;
   assert.equal(G.Lab.test(s, ['minnow', 'maple']).id, 'maple_minnow');
 });
+
+test('缺的料去哪儿弄：买、摘、挖、镇上自己玩出来的都说得出；那一片没开就先不提；几处都有的，先说人在的这一处', () => {
+  const food = { items: Object.fromEntries(['testroot', 'testnut', 'testduck', 'testboth'].map((id) => [id, { name: id, kind: 'side' }])) };
+  extra('marsh', { name: '有塘的地方', food, goods: { testboth: 5, sugar: 5 }, out: {
+    areas: { pond: '塘', pen: '棚' }, dig: { name: '挖', n: 1, at: { pond: [[5, 20]] }, loot: [{ it: 'testroot', w: 1 }] },
+    wild: [{ item: 'testnut', each: 1, n: 2, at: { '': [[9, 20], [30, 20]] } }], makes: { testduck: { how: '赶', act: 'flock', area: 'pen' } },
+    acts: { flock: { handy: () => ({ label: '赶鸭子' }), use() {} } },
+  } }, () => extra('dune', { name: '另一处', goods: { testboth: 5, sugar: 5 } }, () => {
+    const s = begin(), how = (it) => { const f = G.Town.from(s, it); return f && f.id + f.how; };
+    s.towns.marsh.been = s.towns.dune.been = 1;
+    assert.deepEqual(['testboth', 'testnut', 'testroot', 'testduck'].map(how), ['marsh买', 'marsh摘', null, null]);
+    s.towns.marsh.open = { pond: 1, pen: 1 };
+    assert.deepEqual(['testroot', 'testduck'].map(how), ['marsh挖', 'marsh赶']);
+    G.Town.go('dune');
+    assert.equal(how('testboth'), 'dune买');
+    G.Town.back(); s.clock = 12; G.Town.go('marsh');
+    const at = (it) => { const o = G.Outing.find(it); return o && (o.item || o.act); };
+    assert.deepEqual(['testboth', 'testnut', 'testroot', 'testduck'].map(at), ['market', 'testnut', 'dig', undefined]);
+    const near = G.map.objects.filter((o) => o.item === 'testnut').sort((a, b) => a.x - b.x);
+    G.Actor.place(G.player, 32, 20);
+    assert.equal(G.Outing.find('testnut'), near[1], '哪个近去哪个');
+  }));
+});

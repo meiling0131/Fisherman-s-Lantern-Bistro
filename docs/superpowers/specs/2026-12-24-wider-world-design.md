@@ -127,16 +127,28 @@
 | `js/places/<代号>.js` | 规则、地图、所有的话、料鱼菜家具 | 头一批 |
 | `js/story/<代号>lore.js` | 故事怎么走到那儿（一条支线） | 头一批 |
 | `js/art/<代号>icons.js` | 在自家村子里也看得见的：图标、家具的画、人的长相。压好不过 6KB | 头一批 |
-| `js/art/<代号>.js`，画得多再分 `<代号>land.js`、`<代号>lore.js`…… | 到了那儿才看得见的 | 标题出来以后 |
+| `js/art/<代号>.js`，画得多再分 `<代号>land.js`、`<代号>lore.js`…… | 到了那儿才看得见的 | 标题出来以后，一份跟一份地来 |
 | `js/ui/<代号>.js` | 有自己的面板才要 | 标题出来以后 |
 | `tests/<代号>.test.js`、`tests/touch-<代号>.cjs` | 自己的测试 | 不下载 |
 
 **要动的公用文件只有四个**，都给每一处留了自己的一行，写在那行底下就不会互相打架：
 
-- `index.html`：搜 `<!-- 枫桥 -->` 这样的字，有四处（规则、故事、图标、画）；`gallery.html`、`cover.html` 也各有四处，跟着添同样的几行（`js/ui/<代号>.js` 只进 `index.html`，写在画后头）。头上的版次不用动，上线的人统一改。
+- `index.html`：搜 `<!-- 枫桥 -->` 这样的字，有四处（规则、故事、图标、画）。画那一处在 `js/main.js` 后头，写成 `<script type="late" src="js/art/<代号>.js"></script>`：浏览器不理它，开了局再由页头那段脚本一份一份去要；`js/ui/<代号>.js` 也写在这儿，排在画后头。前头三处照平常写。`gallery.html`、`cover.html` 也各有四处，画照平常写，不要 `type="late"`，也不要 `js/ui/`。头上的版次不用动，上线的人统一改。
 - `css/ui.css`：找「外镇自己的面板」。类名前头带上那处的名字（`.feng-…`），别用 `.big`、`.off` 这种光秃秃的，准撞。
 
 别的公用文件用不着改。真觉得缺个口子，先在 `js/places/outing.js` 里找找，多半有。
+
+**四季。** 画里写 `seasons: true`，这一处就跟自家村子一样有四季：地面、远景、路上、驿站的小画、明信片都照那一季的来，花瓣、落叶、萤火虫、雪自己会飘，下雨自己会下、水面自己起圈，灯光在雪地里自己往暖里染。要自己写的是：
+
+- `ground.looks { spring | summer | autumn | snow: { 换掉的几样颜色 } }`，`ground.parts` 里、`out` 里也能写 `looks`；没写的那一季照本来的。
+- `snow { kind: 几 }`：冬天哪样东西顶上积雪、几个像素厚（房子 2、树 3）。灯柱、车船、分店自己会积。
+- `horizon rim land` 和 `ride` 的 `sky far near` 末尾多收一个 `look`；`card` 写成 `(look) => ({ … })`；`sprites` 里问 `env.look`（枫树秋天红、荷叶冬天枯）。
+
+规则里问季节用 `G.Year.look(s)`、`G.Year.season(s)`，问天用 `G.Year.sky(s)`（晴天、小雨、飘雪……）。哪一天是哪一季：`look.cjs` 里 `day=2` 秋（霜降）、`day=5` 雪（大雪）、`day=13` 春（清明）、`day=19` 夏（小暑），下雨写 `"js=s.daily.weather='小雨'"`。
+
+**能带回家种的种子。** 规则里 `G.Farm.add('<代号>…', { name, item, grow, again, n, when, from: 'gift', where: '茶山的姐姐给的', note: '种子包上的一句话', dish })`，字段照 `js/village/farm.js` 里 `F.CROPS` 前头那几行；`<代号>icons.js` 里 `G.FarmArt.add('<代号>…', { leaf, seed, more, rows, sprout })`，照 `js/art/farm.js` 里的字符画。得着的时候叫 `G.Farm.learn(s, 代号, 'gift')`；没得着以前，农事本里不提它。
+
+**五处合起来的账**已经写在 `js/shop/flavor.js`：外地客人合起来不过四成半，各处匀着来；名声传开，头两处各多一成客人，往后一处半成；分店头两间一颗星 200，后开的一半。各处自己不用管。
 
 ### 2. 规则：`G.Town.add('<代号>', { … })`
 
@@ -228,6 +240,7 @@ talks: [{
 | 坡 `slopes` | `[{ id, name, area, path: [[像素 x, y], …], w 半宽, gem 亮片叫什么, mix: ['line','hop','wave','gate','fly'], prize: { 东西: 几件 } }]` | `path` 从坡顶到坡底，头尾站得住人；坡顶摆一样 `act: 'slope', id` 的东西；滑一趟四五秒正好；`mix` 头一段天天一样，后头的每天换次序。`mix` 里还有 `flag`（旗门，从当中穿过去快一截）、`soar`（飞得久的坡才够得着的一串）。手感不一样的写 `feel: { push, slow, fast, side, ease, hop: { t, h }, fly: { t, h } }`，只写要改的那几项；`shout: (r) => 话` 滑着的时候喊一声，`after: (s, r) => 话` 滑到底说一句 |
 | 挖 `dig` | `{ name, n, at: { '': [[x, y]], 片: […] }, loot: [{ it, n, w 多常见, pity, when }], verb, icon }` | 稀罕的写 `pity`：连着几回没挖到，下一回一定有。不是拿铲子挖的，`verb` 写动作键上的字（「凿」），`icon` 写手里拿什么 |
 | 采 `wild` | `[{ item, each, n, at }]` | 走到跟前自己摘。写在深水里的，大按钮先领她上船，再一处一处撑过去 |
+| 自己玩出来的料 `makes` | `{ 料: { how 怎么弄，一个字, act 去点哪样东西, area } }` | 赶鸭子得的鸭子、割蜂巢得的蜜，写在这儿；灶台上缺了这样料，按钮自己会写「去赶鸭子」，坐车过去、领到跟前。买得到、挖得到、摘得到的不用写 |
 | 换 `swap` | `{ name, area, every, say, away, offers: [{ want, give }] }` | 地图上要有一样 `act: 'swap'`；`offers` ≥ 3 样，一回摆三样轮着来 |
 | 脚力 `mount` | `{ kind, icon, name, at, area, speed, boat, cry }` | `cry` 骑上去响哪一声，不写是骆驼。陆上骑的，绕过去骑上更快的时候，大按钮会先领她去骑。船写 `boat: true`，早上停在挨着岸的水里；上船、靠岸、点岸上的东西自己撑过去，都是现成的 |
 | 景 `sights` | `[{ id, name, at, area, r, night, when, say, high }]`，八格 | `name` ≤ 8 字、`say` ≤ 16 字；`r` 离多近算看见，不写是 40 像素，要走得到那么近；`night: true` 夜里才有；`high` 明信片上人站在多高（0 顶上、1 底下，不写 0.62） |
@@ -241,11 +254,12 @@ talks: [{
 - 会自己动的：`enter(s)` 一到那儿叫一次，`tick(dt, s)` 每帧叫一次（说话、开着面板的时候世界停着，不叫）。
 - 会走的小家伙：`enter` 里 `duck = G.Outing.release({ kind, act, x, y, goes: 'land' | 'water' | 'both' })`；`tick` 里 `G.Outing.step(duck, x, y, 一秒几格, dt)` 往一处走（到了、动不了返回真），或者 `G.Outing.follow(duck, G.player, 隔几步, 一秒几格, dt)` 踩着脚印跟。它就是地图上带小数坐标的一样东西：点得到、动作键够得着、大按钮领得过去；离开那儿就没了，要记的（喂过几回）写进存档。半路要收回去的，`G.Outing.recall(duck)`。
 - 站到某处眼睛该往天上看的：`eye: (s) => ({ x, y })`，镜头偏过去几个像素，人还留在画面里；不偏给 `null`。
+- 给东西：`G.Outing.earn(s, { 料: 几份, coins: 几文 }, { x, y })`，在那一点冒一行字、飞进鱼篓，返回真到手的。一天一回的，先问 `G.Outing.did(s, '什么', 第几处)`，做完 `G.Outing.mark(s, '什么', 第几处)`，隔天自己清掉。
 - 跟画面说话：`G.bus.emit('town:hello', { x, y, text })` 头上冒一句话；`G.bus.emit('town:sound', { name, x, y })` 响一声。规则文件里只许发事件，不许碰画面。
 
 **大按钮的先后**：天晚了回村 → 有要紧话的人 → 问口味 → 叉鱼学菜 → 逛市集 → 第二道菜 → 盘铺子 → 答应了人的东西 → 自己的 `call` → 坡 → 挖 → 采 → 写了 `area` 的景 → 换东西 → 回村。没写 `area` 的景、夜里的景，留给她自己逛见。
 
-**存档**：`s.towns[代号]` 里 `been` 去过几回、`heard` 问到的口味、`open` 哪天开的、`said` 哪天说的（二选一也在里头）、`seen`、`bag` 小玩意、`best`。自己要记的也写在这儿，读的时候 `|| 0`，老存档就不会坏。今天做过的写 `s.daily.out['<代号>:什么:第几处'] = 1`，隔天自己清掉。挖的、采的也记在这儿，键是 `'<代号>:dig:' + o.i`、`'<代号>:wild:' + o.i`（`o` 是地图上那一样）：熊猫抢走一棵笋，记上一笔再叫 `G.Outing.relay(s)`，那一处今天就没了。
+**存档**：`s.towns[代号]` 里 `been` 去过几回、`heard` 问到的口味、`open` 哪天开的、`said` 哪天说的（二选一也在里头）、`seen`、`bag` 小玩意、`best`。自己要记的也写在这儿，读的时候 `|| 0`，老存档就不会坏。今天做过的用 `did`、`mark`（记在 `s.daily.out['<代号>:什么:第几处']`）。挖的、采的也记在这儿，键是 `'<代号>:dig:' + o.i`、`'<代号>:wild:' + o.i`（`o` 是地图上那一样）：熊猫抢走一棵笋，记上一笔再叫 `G.Outing.relay(s)`，那一处今天就没了。
 
 ### 5. 故事：`js/story/<代号>lore.js`
 

@@ -13,9 +13,10 @@
     for (let i = 0; i < n; i++) { const h = 9 + Math.floor(G.hash2(i, seed) * 8), k = x + i * 2; b.r(k, y - h, 1, h, i % 2 ? GRASS[1] : GRASS[2]).ell(k + 0.5, y - h, 1.2, 2.6, i % 3 ? '#fff6e0' : '#e8d8b0'); }
   }
   /** 最上头四行（64 像素）的天和远山，底边盖过第五行一点，接得上草地。 */
-  function horizon(b, W) {
+  function horizon(b, W, look) {                           // look 是哪一季：登记里写了 seasons 才有，雪天山是白的
+    const [hill, foot] = look === 'snow' ? ['#e4edf2', '#edf3f8'] : ['#a8c4b0', GRASS[1]];
     sky(b, W, 56, ['#8fc8e0', '#b8dfe8', '#dff0e4', '#f6f2d8']);
-    A.kit.again(W, (X) => { for (let x = 0; x < 544; x++) { const h = Math.round(14 + 6 * Math.sin(x / 43) + 4 * Math.sin(x / 17)); b.r(X + x, 56 - h, 1, h + 14, '#a8c4b0').r(X + x, 56, 1, 14, GRASS[1]); } });
+    A.kit.again(W, (X) => { for (let x = 0; x < 544; x++) { const h = Math.round(14 + 6 * Math.sin(x / 43) + 4 * Math.sin(x / 17)); b.r(X + x, 56 - h, 1, h + 14, hill).r(X + x, 56, 1, 14, foot); } });
     for (let i = 0; i < W / 22; i++) reeds(b, i * 22 + G.hash2(i, 5) * 8, 68 + G.hash2(i, 7) * 3, 6, i);
   }
   /** 底下三行和左右两列：走不进去，长满芦苇。 */
@@ -24,15 +25,16 @@
     A.sides(map, (x, y, i) => reeds(b, x * TILE + 3, y * TILE + 15, 5, i));
   }
   /** 地上大块的景：把 # 的格子画成土坡。b 只是一小块窗，画在外头的自己会剪掉。 */
-  function land(b, W, H, map) {
+  function land(b, W, H, map, look) {
+    const [top, body, dark] = look === 'snow' ? ['#ffffff', '#edf3f8', '#c6d6e6'] : ['#d0e48a', GRASS[1], GRASS[2]];
     const wall = (x, y) => map.blocked[y * map.w + x] && !map.far[y * map.w + x] && G.TOWNS.demo.map.rows[y][x] === '#';
     for (let y = 4; y < map.h - 3; y++) for (let x = 1; x < map.w - 1; x++) {
       if (!wall(x, y)) continue;
       const X = x * TILE, Y = y * TILE;
-      b.r(X, Y, TILE, TILE, GRASS[y % 2]).r(X + 3 + (x * 5) % 8, Y + 5, 3, 1, GRASS[0]).r(X + (x * 7) % 9, Y + 11, 4, 1, GRASS[2]);
-      if (!wall(x, y - 1)) b.r(X, Y, TILE, 2, '#d0e48a');
+      b.r(X, Y, TILE, TILE, body).r(X + 3 + (x * 5) % 8, Y + 5, 3, 1, top).r(X + (x * 7) % 9, Y + 11, 4, 1, dark);
+      if (!wall(x, y - 1)) b.r(X, Y, TILE, 2, top);
       if (!wall(x, y + 1)) b.r(X, Y + 10, TILE, 6, '#8a6a44').r(X, Y + 10, TILE, 1, '#5f7a3a').r(X, Y + 15, TILE, 1, WOODD);
-      if (!wall(x + 1, y)) b.r(X + 13, Y, 3, TILE, GRASS[2]);
+      if (!wall(x + 1, y)) b.r(X + 13, Y, 3, TILE, dark);
     }
   }
 
@@ -83,15 +85,20 @@
   A.add('demo', {
     sounds: { quack: (_, k) => k.tone('square', 520, 380, 0.09, 0.06), reeds: (_, k) => k.run([659, 587, 523, 587, 784], 'sine', 0.18, 0.7, 0.08) },      // 自己的声；公用的那些名字见 ui/audio.js 的 SFX
     song: 'reeds',                                         // 到了那儿响哪一声
+    seasons: true, snow: { hut: 2, awning: 2, willow: 3, mats: 1 },      // 跟村里一样有四季：下雨下雪都跟着，冬天这几样顶上积几个像素的雪。一年到头一个样的地方不写
     ground: {
       grass: ['#a4cc6c', '#93bd5c', '#7fa84c', '#668a3e'], tuft: '#6f9444', flowers: ['#fff6e0', '#f2d06a', '#fff6e0', '#e8a0b0'], more: 0.5,
       dirt: ['#dcc498', '#c8ac7c', '#ac8e60', '#8a7048'], pebble: '#9a8058',
       shallow: ['#a0dcd0', '#6fbcb4', '#4f9c9a'], deep: ['#3f8a90', '#33747e', '#285e6a'],
+      looks: {                                             // 哪一季换掉哪几样，没写的照上头
+        autumn: { grass: ['#d8cc78', '#c9bc66', '#b4a656', '#8d8444'], tuft: '#a8964a' },
+        snow: { grass: ['#fbfdff', '#edf3f8', '#d9e4ee', '#b3c4d4'], tuft: '#a3b4c0', flowers: ['#ffffff'], dirt: ['#eee6dc', '#dccfc0', '#c4b19c', '#9f8a78'], pebble: '#9c8f86' },
+      },
     },
     horizon, rim, land,
     sprites: { hut, awning, willow: (o) => willow(o.v), mat, rope, mats, gong, duck: (o) => duck(o.side, Math.floor(o.gone * 4) % 2) },
     foot: { willow: 9, gong: 6, duck: 5 },                          // 脚下的影子半宽几像素，不写就没有
-    out: { gems: [['#c8a83a', '#fff0a0', '#ffffff']], lane: ['#c8e08a', '#b4d072', '#9cba5c', '#e0f0a8', '#6f9444'], dust: ['#fff6e0', '#d0e48a', '#ffffff'] },      // 外头玩法换个颜色，别的照公用的
+    out: { gems: [['#c8a83a', '#fff0a0', '#ffffff']], lane: ['#c8e08a', '#b4d072', '#9cba5c', '#e0f0a8', '#6f9444'], dust: ['#fff6e0', '#d0e48a', '#ffffff'], looks: { snow: { lane: ['#f4f9fc', '#e4eef5', '#d2e0ea', '#ffffff', '#b3c4d4'] } } },      // 外头玩法换个颜色，别的照公用的；冬天坡也是白的
     shop: { house: hut, front: [6, 16, 56, 5, 10, 48], door: [27, 21], window: [10, 30], note: 44, clerk: { skin: 1, hair: 1, style: 'bun', shirtColor: '#5fa88a', pants: 1, apron: true } },
     post: { lamp: '#ffd27a', foot: '#8a9a5a', cap: (b) => b.r(5, 4, 5, 2, WOODD) },
     cart: (b) => { b.ell(22, 27, 20, 8, WOOD).r(2, 18, 40, 8, WOODL).r(2, 18, 40, 1, '#f0cc90').r(6, 21, 32, 3, WOODD); for (let x = 12; x < 32; x++) { const h = Math.round(13 * Math.sqrt(1 - ((x - 21.5) / 10.5) ** 2)); b.r(x, 21 - h, 1, h, x % 5 ? '#6a6072' : '#8d8494'); } b.r(38, 4, 1, 16, WOODD); glassLamp(b, 38, 7, '#ff9a5a'); },

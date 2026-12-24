@@ -168,6 +168,8 @@
     ],
   };
   F.IDS = Object.keys(CROP);
+  /** 别处带回来的种子，画写在那一处的 <代号>icons.js 里，来这儿登记：leaf 叶子本色，seed 种子本色，more 字符画里另用的颜色，rows 半大、快熟、熟了三幅，sprout 冒芽那幅（不写是两片嫩叶）。写法照上头几张表。 */
+  F.add = (id, { leaf, seed, more = {}, rows, sprout }) => { G.join(CROP, { [id]: rows }); Object.assign(LEAF, { [id]: leaf }); Object.assign(SEED, { [id]: seed }); Object.assign(MORE, { [id]: more }); if (sprout) SPROUT[id] = sprout; F.IDS.push(id); };
   /** 远远看过去是什么颜色：[叶子, 果子]。 */
   F.tint = (id) => [LEAF[id], MORE[id].R || MORE[id].Y || '#fffaea'];
   F.crop = (id, step, v) => memo(`crop:${id}:${step}:${v ? 1 : 0}`, () => {
@@ -799,6 +801,7 @@
 
   // ---------- 图鉴 ----------
   const NAME = { greens: '青菜', radish: '萝卜', bean: '豆子', cress: '荠菜', napa: '白菜', chive: '韭菜', cuke: '黄瓜', eggplant: '茄子', melon: '西瓜', taro: '芋头', tomato: '番茄', chili: '辣椒', corn: '玉米', potato: '土豆', pumpkin: '南瓜', persimmon: '柿子', pear: '梨', plum: '青梅', toon: '香椿', plaque: '木牌', spool: '风筝线轴', horse: '小木马', hoe: '旧锄头', wine: '一坛酒', radish_pillow: '萝卜抱枕', melon_stool: '西瓜凳', pumpkin_lamp: '南瓜灯', napa_cushion: '白菜坐垫', taro_stool: '芋头墩子', wood_horse: '小木马' };
+  const named = (id) => NAME[id] || G.Farm.CROPS[id].name;
   /** 几栏：[[栏名, 标题, () => [[说明, 画布, 底色]…]]…]，看哪一栏才画哪一栏。 */
   F.gallery = () => {
     const TWO = [0, 1], FOUR = [0, 1, 2, 3], LV = [1, 2, 3], LOOKS = [['', '平常'], ['spring', '春'], ['summer', '夏'], ['autumn', '秋'], ['snow', '冬']], WALK = ['跑', '跑', '跑', '停下'];
@@ -813,13 +816,13 @@
         ['矮竹篱', row([F.fence('h', 0), F.fence('h', 1), F.fence('v', 0)])], ['田头木牌', F.sign()], ['稻草人', F.scare()], ['挂灯的竹竿', F.pole()],
         ...LOOKS.map(([q, name]) => ['小树、酒坛 ' + name, row([F.kept('tree', q), F.kept('wine', q)])]),
       ]],
-      ['crops', '十五样作物：刚下种、冒芽、半大、快熟、熟了', () => [...F.IDS.map((id) => [NAME[id], row([0, 1, 2, 3, 4].map((q) => F.crop(id, q, 0)))]), ...F.IDS.map((id) => ['一片 ' + NAME[id], patch(id, 4)])]],
+      ['crops', '十五样作物：刚下种、冒芽、半大、快熟、熟了', () => [...F.IDS.map((id) => [named(id), row([0, 1, 2, 3, 4].map((q) => F.crop(id, q, 0)))]), ...F.IDS.map((id) => ['一片 ' + named(id), patch(id, 4)])]],
       ['giants', '大个头', () => Object.keys(GIANT).map((id) => [NAME[id], F.giant(id)])],
       ['yard', '水渠、暖棚、鸡舍、石磨、果树、小动物', () => [
         ...TWO.map((f) => ['水渠', F.canal(f)]), ['暖棚 后头', F.shed('back', 0)], ['暖棚 前头', F.shed('front', 0)], ...LV.map((lv) => ['鸡舍 ' + lv + ' 级', F.coop(lv, 1)]), ...FOUR.slice(0, 3).map((v) => ['鸡', row(FOUR.map((f) => F.hen(v, 'right', f)))]), ['蛋', F.egg()], ['石磨', F.mill(1, 0, false)], ['石磨酒坛', F.mill(2, 1, true)],
         ...Object.keys(TREE).flatMap((k) => LOOKS.map(([q, name]) => [NAME[k] + ' ' + name, row([F.fruit(k, q, 0), F.fruit(k, q, 1)])])), ...Object.keys(BEAST).flatMap((k) => FOUR.map((f) => [WALK[f], F.critter(k, 'right', f)])),
       ]],
-      ['finds', '种子包、旧东西、家具', () => [...F.IDS.map((id) => [NAME[id], F.packet(id), 'paper']), ...Object.keys(RELIC).map((id) => [NAME[id], row([F.relic(id), F.relic(id, true)]), 'paper']), ...Object.keys(F.FURN).map((id) => [NAME[id], F.furn(id, F.FURN[id][3] ? 1 : 0), 'cell-room'])]],
+      ['finds', '种子包、旧东西、家具', () => [...Object.keys(MINI).map((id) => [NAME[id], F.packet(id), 'paper']), ...Object.keys(RELIC).map((id) => [NAME[id], row([F.relic(id), F.relic(id, true)]), 'paper']), ...Object.keys(F.FURN).map((id) => [NAME[id], F.furn(id, F.FURN[id][3] ? 1 : 0), 'cell-room'])]],
     ];
   };
 })(globalThis.G = globalThis.G || {});

@@ -39,7 +39,7 @@ function begin(G) {
 }
 /** 这张地图上样样东西都画一遍；返回画不出来的。 */
 function lacking(G, s) {
-  const bad = new Set(), env = { state: s, time: 1, frame: 0, look: '' };
+  const bad = new Set(), env = { state: s, time: 1, frame: 0, look: G.Town.at ? G.TownArt.look(G.Town.at, s) : '' };
   for (const o of G.map.objects) if (!G.Objects.sprite(o, env)) bad.add(o.kind);
   return [...bad];
 }
@@ -94,6 +94,7 @@ for (const id of ids) {
     G.Trip.init(); G.OutingView.init(); G.Render.init();
     const frames = () => { for (const clock of [12, 18.6, 21]) { s.clock = clock; G.Render.draw(0.05); } for (const back of [false, true]) G.RideArt.draw(G.Px.make(240, 150).getContext('2d'), 240, 150, { t: 2, s, l: { to: id, back } }); };
     frames();
+    if (art.seasons) for (const term of ['大雪', '清明', '小暑', '霜降']) { Object.assign(s, { day: G.Year.TERMS.indexOf(term) + 1 }); s.daily.weather = '小雨'; assert.deepEqual(lacking(G, s), []); frames(); assert.ok(G.RideArt.card(id)); }
     for (const k of ['smoke', 'over', 'night', 'air', 'white', 'song', 'sounds', 'cards', 'out']) delete art[k];
     delete art.ride.weather;
     frames();
@@ -131,4 +132,24 @@ test('外镇自己的声写在它的画里：规则喊一声 town:sound 就响�
   assert.ok(ring('gong') > 0, '公用的也叫得响');
   assert.equal(ring(G.TownArt.of('demo').song), 5);
   for (const who of ['撑船的阿苏', G.Story.HER]) { const was = rung; G.bus.emit('scene:line', { who }); assert.ok(rung > was, `${who} 说话没声`); }
+});
+
+test('有四季的地方：地面、远景、树跟着节气换样子，下雨下雪也跟着村里；没写四季的照旧', () => {
+  const G = run(browser(), files), s = begin(G), A = G.TownArt, was = A.of('demo').ground, asked = [];
+  const day = (term) => { s.day = G.Year.TERMS.indexOf(term) + 1; };
+  day('大雪'); assert.deepEqual([A.look('demo', s), A.look('sand', s)], ['snow', '']);
+  A.add('demo', { seasons: true, ground: Object.assign({}, was, { looks: { snow: { deep: ['#111111', '#222222', '#333333'] } }, parts: [{ at: [0, 0, 4, 4], tuft: '#444444', looks: { snow: { tuft: '#555555' } } }] }) });
+  day('小暑'); assert.equal(A.look('demo', s), 'summer');
+  assert.deepEqual([A.ground('demo', 'snow').deep[0], A.ground('demo', 'summer').deep, A.ground('demo', 'snow').parts[0].tuft, A.ground('demo', '').parts[0].tuft], ['#111111', was.deep, '#555555', '#444444']);
+  assert.equal(A.ground('demo', 'snow').looks, undefined);
+  day('大雪'); const white = G.OutingArt.of('demo').lane; day('小暑'); assert.notDeepEqual(white, G.OutingArt.of('demo').lane, '坡也换颜色');
+  const me = A.of('demo');
+  for (const k of ['horizon', 'rim', 'land']) { const fn = me[k]; me[k] = (...a) => { asked.push(k + ':' + a[a.length - 1]); return fn(...a); }; }
+  const sky = me.ride.sky; me.ride.sky = (...a) => { asked.push('ride:' + a[2]); return sky(...a); };
+  s.towns.demo.been = 1; s.clock = 12; day('大雪'); s.daily.weather = '小雨'; G.Town.go('demo');
+  G.Render.init(); G.Render.draw(0.05); G.RideArt.card('demo'); G.RideArt.draw(G.Px.make(240, 150).getContext('2d'), 240, 150, { t: 2, s, l: { to: 'demo' } });
+  assert.deepEqual([...new Set(asked)].sort(), ['horizon:snow', 'land:snow', 'ride:snow', 'rim:snow']);
+  assert.deepEqual([A.sky('demo', s), A.sky('snow', s), A.sky('sand', s)], ['飘雪', '飘雪', '']);
+  day('小暑'); s.daily.weather = '小雨';
+  assert.equal(A.sky('demo', s), '小雨');
 });

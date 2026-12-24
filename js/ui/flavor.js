@@ -50,7 +50,7 @@
     let words = '', more = '';
     if (r) {
       words = r.line;
-      more = r.goal ? `<span class="fl-goal-hit">攒够 ${r.goal.at} 星：${esc(r.goal.text(t))}</span>`
+      more = r.goal ? `<span class="fl-goal-hit">攒够 ${r.goal.at} 星：${esc(r.goal.text(t, s))}</span>`
         : r.top && r.star < 3 ? `<span>这道菜底子就这样，在${t.name}最多 ${F.best(me.town, me.dish).star} 星</span>`
         : r.was && r.star <= r.was ? '<span>没比上回好，还照原来的方子做</span>' : '';
     } else words = full ? (mine === 3 ? '这道跟家里一个味，不用再改啦。' : '这道就这样挺好，换一道试试。') : me.add.length ? '闻着有点意思，端来我尝尝。' : '你们这儿的菜，吃着总觉得差点什么。';
@@ -58,7 +58,7 @@
         <div>${r ? stars(r.star) : `<b>${t.name}来的客人</b>`}<p>${G.UI.phrases(words)}</p>${more}</div></div>
       ${lack ? '<button class="act alt wide" data-a="fl-source">缺主料，去找食材</button>' : `<button class="act go wide" data-a="fl-try" ${why ? 'disabled' : ''}>${me.add.length && why ? esc(why) : '请人尝尝'}</button>`}
       <div class="fl-next">${next ? `<div class="bar"><i style="width:${Math.round((100 * n) / next.at)}%"></i></div><span>再得 ${next.left} 星，${esc(next.text)}</span>`
-        : `<span>${s.branch[me.town] ? `多一颗星，分店一天多挣 ${F.BRANCH.per}` : `${t.name}的人都认得你了，去镇上开分店吧`}</span>`}</div>`;
+        : `<span>${s.branch[me.town] ? `多一颗星，分店一天多挣 ${F.per(s, me.town)}` : `${t.name}的人都认得你了，去镇上开分店吧`}</span>`}</div>`;
   }
 
   function render(s) {
@@ -108,14 +108,14 @@
         <div class="kv"><span>${t.name}的星</span><b>${ico('star', 's')}${n}</b></div>
         <div class="kv"><span>一天能挣</span><b class="plus">${ico('coin', 's')}+${F.income(s, id)}</b></div>
         <div class="sec">每天早上还捎来</div>${gets}
-        <div class="note">菜越合这儿的口味，分店生意越好：多一颗星，一天多挣 ${B.per}。</div>
+        <div class="note">菜越合这儿的口味，分店生意越好：多一颗星，一天多挣 ${F.per(s, id)}。</div>
         <div class="btns"><button class="act go wide" data-a="ok">好好干</button></div>`;
       const why = F.branchWhy(s, id), ready = n >= B.star;
       return `<div class="note center">门上贴着招租的纸。盘下来，就是渔火小馆在${t.name}的分店。</div>
         <div class="kv"><span>镇上的人认这块招牌</span><b class="${ready ? 'plus' : ''}">${ico('star', 's')}${n}/${B.star}</b></div>
         <div class="bar green"><i style="width:${Math.min(100, Math.round((100 * n) / B.star))}%"></i></div>
         ${ready ? '' : `<div class="note">回灶台翻到「改良」，照${t.name}的口味加料，请人尝，攒星。</div>`}
-        <div class="sec">开了以后，每天早上 <small>一颗星 ${B.per} 金币</small></div><div class="kv"><span>送来的账</span><b class="plus">${ico('coin', 's')}+${Math.max(n, B.star) * B.per}</b></div>${gets}
+        <div class="sec">开了以后，每天早上 <small>一颗星 ${F.per(s, id)} 金币</small></div><div class="kv"><span>送来的账</span><b class="plus">${ico('coin', 's')}+${Math.max(n, B.star) * F.per(s, id)}</b></div>${gets}
         <div class="sec">盘下来要</div><div class="needs">${P.costHtml(B.cost)}</div>
         <div class="btns"><button class="act alt" data-a="ok">再想想</button><button class="act go" data-a="open" ${why ? 'disabled' : ''}>盘下来${why ? ` <small>${ready ? why : `还差 ${B.star - n} 星`}</small>` : ''}</button></div>`;
     },

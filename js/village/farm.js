@@ -55,7 +55,7 @@
 
   // ---------- 作物 ----------
   // grow 头一回要几个钟头（一直不干），again 割了又长要几个钟头；n 一格几份；when 哪几季下得了种
-  // from 种子哪儿来：jar 她的罐子 | 数字 第几垄的石头底下 | boat 货船。dish 头一回收到就会的菜；big 长得出大个头，头一回送这件家具
+  // from 种子哪儿来：jar 她的罐子 | 数字 第几垄的石头底下 | boat 货船 | gift 别处的人给的。dish 头一回收到就会的菜；big 长得出大个头，头一回送这件家具
 
   const ALL = ['autumn', 'winter', 'spring', 'summer'];
   F.CROPS = {
@@ -76,6 +76,10 @@
     pumpkin: { name: '南瓜', item: 'pumpkin', grow: 32, n: 4, when: ['summer', 'autumn'], from: 'boat', dish: 'pumpkin_congee', big: 'pumpkin_lamp' },
   };
   F.ORDER = Object.keys(F.CROPS);
+  /** 别处带回来的种子，写在那一处自己的文件里，来这儿登记：from 写 'gift'，where 说是谁给的，note 是种子包上那句话。得着的时候叫 F.learn(s, id, 'gift')；画在 FarmArt.add。 */
+  F.add = (id, c) => { G.join(F.CROPS, { [id]: c }); F.ORDER.push(id); };
+  /** 册子里提不提：别处的人给的，没得着以前哪儿也不提。 */
+  F.told = (s, id) => F.CROPS[id].from !== 'gift' || !!s.farm.known[id];
   F.TIMES = 3;                                     // 割了又长的，一共收几回
   F.SOAK = 14;                                     // 浇一次管几个钟头
   const RAIN = 24, SLOW = 0.5;                     // 下一天雨管一天；干着长得慢几成

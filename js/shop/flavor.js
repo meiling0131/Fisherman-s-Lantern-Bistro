@@ -7,7 +7,7 @@
   const F = (G.Flavor = {});
   const AXES = Object.keys(G.TASTES);
   const PIPS = 5;                      // 一样味道最重到几
-  const SHARE = 0.05, MORE = 0.005, FULL = 15;      // 一个镇的人占来客几成：起头、每颗星多多少、算到几颗星
+  const SHARE = 0.05, MORE = 0.005, FULL = 15, MOST = 0.45;      // 一个镇的人占来客几成：起头、每颗星多多少、算到几颗星；几处合起来最多几成
   F.MAX = 3;                           // 最多加几样料
   F.TIP = 0.2;                         // 吃得惯：一颗星多付几成
 
@@ -124,20 +124,21 @@
   // ---------- 攒星 ----------
 
   F.GOALS = [
-    { at: 3, crowd: 0.1, text: () => '名声传开，店里多一成客人' },
+    { at: 3, text: (t, s) => `名声传开，店里多${famed(s) < 2 ? '一' : '半'}成客人` },
     { at: 8, text: (t) => `${t.master.name}再教你一道当地菜` },
     { at: 15, text: () => '能在镇上盘下铺子，开分店' },
   ];
   /** 下一道槛：{ at, left 还差几颗, text }；都过了是 null。 */
   F.next = (s, town) => {
     const n = F.total(s, town), g = F.GOALS.find((q) => n < q.at);
-    return g ? { at: g.at, left: g.at - n, text: g.text(G.TOWNS[town]) } : null;
+    return g ? { at: g.at, left: g.at - n, text: g.text(G.TOWNS[town], s) } : null;
   };
 
   // ---------- 外地客人 ----------
 
   /** 来客里有几成是那个镇的。 */
-  F.share = (s, town) => (s.towns[town].been ? SHARE + MORE * Math.min(FULL, F.total(s, town)) + G.Outing.fame(s, town) : 0);
+  F.share = (s, town) => (s.towns[town].been ? pull(s, town) * Math.min(1, MOST / G.sum(F.towns(s).map((id) => pull(s, id)))) : 0);
+  const pull = (s, town) => SHARE + MORE * Math.min(FULL, F.total(s, town)) + G.Outing.fame(s, town);
   /** 这位客人打哪儿来：本地的是空串。times 是比例乘几倍（出远门的人更要住店）。 */
   F.visitor = (s, times) => {
     const ids = F.towns(s);
@@ -146,14 +147,16 @@
     for (const id of ids) { const p = F.share(s, id); if (r < p) return id; r -= p; }
     return '';
   };
-  /** 客流翻几倍：每个镇攒够头一道槛，多一成。 */
-  F.crowd = (s) => G.Town.IDS.reduce((k, id) => k + (F.total(s, id) >= F.GOALS[0].at ? F.GOALS[0].crowd : 0), 1);
+  /** 名声传开了几处：攒够头一道槛的。头两处各多一成客人，往后一处半成。 */
+  const famed = (s) => G.Town.IDS.filter((id) => F.total(s, id) >= F.GOALS[0].at).length;
+  /** 客流翻几倍。 */
+  F.crowd = (s) => { const n = famed(s); return 1 + 0.1 * Math.min(2, n) + 0.05 * Math.max(0, n - 2); };
   /** 外地客人吃这道菜，另外多付多少。 */
   F.extra = (s, town, id, price) => Math.round(price * F.TIP * F.stars(s, town, id));
 
   // ---------- 分店 ----------
 
-  // per 一颗星一天多少钱，fish、goods 每天捎回来几条当地的鱼、每样料几份
+  // per 一颗星一天多少钱，头两间照这个数，后开的几间一半；fish、goods 每天捎回来几条当地的鱼、每样料几份
   F.BRANCH = { star: 15, cost: { coins: 30000, wood: 150, stone: 150 }, per: 200, fish: 6, goods: 5 };
   F.branchWhy = (s, town) => {
     const B = F.BRANCH;
@@ -171,8 +174,10 @@
     G.bus.emit('branch:open', { town });
     return true;
   };
+  /** 这间分店一颗星一天多少钱，看它是第几间开的；没开的，按现在开算。 */
+  F.per = (s, town) => { const at = s.branch[town] || Infinity, older = G.Town.IDS.filter((id) => s.branch[id] && (s.branch[id] < at || (s.branch[id] === at && G.Town.IDS.indexOf(id) < G.Town.IDS.indexOf(town)))); return F.BRANCH.per / (older.length < 2 ? 1 : 2); };
   /** 分店一天挣多少：菜越合口味，生意越好。 */
-  F.income = (s, town) => (s.branch[town] ? F.total(s, town) * F.BRANCH.per : 0);
+  F.income = (s, town) => (s.branch[town] ? F.total(s, town) * F.per(s, town) : 0);
   /** 每天早上：分店送来昨天的账，还捎些当地的鱼和料。换日子的时候调一次。 */
   F.morning = (s) => {
     for (const town of G.Town.IDS) {
