@@ -25,6 +25,7 @@
     line: LINE,
     warm: WARM,
     white: '#fff8e8',
+    gold: '#ffd342',
     shadow: 'rgba(40, 24, 50, 0.28)',
 
     // 地面

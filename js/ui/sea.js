@@ -13,7 +13,7 @@
 
   const TO = '→↘↓↙←↖↑↗', FROM = ['西', '西北', '北', '东北', '东', '东南', '南', '西南'];      // 往哪边吹、是什么风，一一对着
   /** 今天的风：{ name 东北风, arrow 往哪边吹 }。 */
-  V.wind = (s) => { const i = ((Math.round(Z.wind(s).ang / (Math.PI / 4)) % 8) + 8) % 8; return { name: FROM[i] + '风', arrow: TO[i] }; };
+  V.wind = (s) => { const i = G.wrap(Math.round(Z.wind(s).ang / (Math.PI / 4)), 8); return { name: FROM[i] + '风', arrow: TO[i] }; };
   /** 去这盏灯：{ far 几格, secs 大约开几秒, wind 1 顺风 -1 顶风 0 都不算 }。人在海上从船算起，在家从船坞算起。 */
   V.leg = (s, id) => {
     const l = M.light(id), q = Z.trip ? { x: G.player.x / G.TILE, y: G.player.y / G.TILE } : M.START, dx = l.x - q.x, dy = l.y - q.y, far = Math.hypot(dx, dy);

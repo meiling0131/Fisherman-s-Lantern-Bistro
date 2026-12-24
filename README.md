@@ -198,7 +198,7 @@ node tests/touch.cjs
 | `js/village/` | 村里的事：盖房、帮手、机器和运输线、鱼笼、抓鱼、大鱼、货船、时令料、任务、锦囊、抽签、节日 |
 | `js/places/` | 去处：小屋和家具、衣橱、二楼客栈、猫、海湾大集和游艺、邻镇、外海 |
 | `js/story/` | 故事。`story.js`、`lore.js`、`sealore.js`、`daylore.js` 只是话；`tale.js`、`side.js`、`days.js`、`dayplay.js` 是怎么往下讲 |
-| `js/view/` | 把村子、小馆、邻镇、外海画到画布上 |
+| `js/view/` | 画到画布上。`render.js` 是底子：镜头、地面、谁挡着谁；`folk.js` 是人和气泡，`light.js` 是天色，`water.js` 是水里，`fx.js` 是飘的字和溅的水；剩下的一处一份：小馆 `lodge.js`、小屋、外海、邻镇 `trip.js`、工地 `works.js`、换季 `dress.js` |
 | `js/ui/` | 顶栏、面板、小窗、摇杆、声音、存档 |
 | `js/art/` | 所有像素画，都是用代码画出来的，没有图片素材。画布一律用 `pixel.js` 里的 `Px.make` 建：小图放内存、留底稿，画面被浏览器清空了会自己画回来；每帧都重画的才放显卡（第三个参数写 `true`） |
 | `tests/` | 单元测试和通关机器人 |

@@ -397,7 +397,7 @@
     set('route', !!target, (v) => { el.route.hidden = !v; });
     if (target) {
       const dx = target.x - p.x, dy = target.y - p.y;
-      const arrow = '→↘↓↙←↖↑↗'[(Math.round(Math.atan2(dy, dx) * 4 / Math.PI) + 8) % 8];
+      const arrow = '→↘↓↙←↖↑↗'[G.wrap(Math.round(Math.atan2(dy, dx) * 4 / Math.PI), 8)];
       const n = Math.ceil(Math.hypot(dx, dy) / G.TILE);
       const verb = G.Town.at ? '' : target.fish && G.tool(s).hand ? '抓' : '去';
       set('route', `${arrow} ${verb}${target.label} ${n}格`, v => { el.route.textContent = v; });

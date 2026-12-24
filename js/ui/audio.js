@@ -345,9 +345,7 @@
   const stove = () => { const q = G.map.restaurant.stoveStand; return at({ x: q.x * G.TILE, y: q.y * G.TILE }); };
 
   /** 手机震一下（设置里能关，不支持的设备没反应）。 */
-  function buzz(pattern) {
-    try { if (G.state.settings.haptics && navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* 忽略 */ }
-  }
+  const buzz = (A.buzz = (pattern) => { try { if (G.state.settings.haptics && navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* 忽略 */ } });
 
   A.init = () => {
     const play = A.play;
@@ -365,7 +363,7 @@
     for (const name of Object.keys(ON)) for (const evt of ON[name].split(' ')) bus.on(evt, () => play(name));
     bus.on('strike', (e) => play(e.hand ? 'grab' : 'throw'));
     bus.on('splash', (e) => { if (!e.hand) play(e.water ? 'splash' : 'thud', 0.8); });
-    bus.on('fish:caught', (e) => play(e.big ? 'big' : G.FISH[e.sp].tier === 3 ? 'fanfare' : 'catch'));
+    bus.on('fish:caught', (e) => { play(e.big ? 'big' : G.FISH[e.sp].tier === 3 ? 'fanfare' : 'catch'); buzz(18); });
     bus.on('fish:escaped', (e) => play(e.big ? 'snap' : 'miss'));
     bus.on('coins', (e) => play('coin', at(e)));
     bus.on('stove:queued', () => play('sizzle', stove()));
@@ -467,7 +465,8 @@
     bus.on('sea:go', () => { play('cast'); A.tune('sea'); if (!surf) { surf = { row: 0 }; sail(); } });
     bus.on('sea:home', (e) => play(e.coins || e.fish ? 'ashore' : 'oar'));
     bus.on('sea:dash', () => play('dash', 0.8));
-    bus.on('sea:catch', (e) => play(e.big ? 'big' : 'net', 1, e.n));
+    bus.on('sea:catch', (e) => { play(e.big ? 'big' : 'net', 1, e.n); buzz(14); });
+    bus.on('sea:bump', () => buzz(30));
     bus.on('sea:sell', () => { play('coin'); setTimeout(() => play('good', 0.8), 160); });
     bus.on('sea:say', (e) => play('say', 1, VOICE[e.id]));
     bus.on('sea:fed', (e) => { play('coin'); if (!e.story) setTimeout(() => play(e.done ? 'reward' : 'good'), 200); });

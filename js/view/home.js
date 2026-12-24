@@ -1,0 +1,51 @@
+// 小屋里头的一帧：四面墙和地板、摆着的东西、坐着躺着的人、窗里照进来的光。屋子和家具长什么样在 art/room.js、art/decor.js，摆在哪归 places/home.js 和 places/decor.js。
+(function (G) {
+  'use strict';
+
+  const V = (G.HomeView = {});
+  const R = G.Render, { wg, cam, list } = R, S = G.Sprites, Rm = G.Room, TILE = G.TILE;
+  const ZED = ['111', '001', '010', '100', '111'];
+
+  /** 站着的照常；坐着的跟着椅子走，躺着的横过来。 */
+  function seated(a, look, on) {
+    if (!on) return R.queue(a, look);
+    const q = G.DecorArt.seat(on, R.time, look);
+    list.push(q.c ? q : { sort: q.sort, y: q.y, actor: { x: q.x, y: q.y, dir: 'down', moving: false }, look, opts: { up: true } });
+  }
+  /** 睡着了，枕头边冒呼噜。 */
+  function snore() {
+    const bed = G.Home.map.objects.find((o) => o.kind === 'bed');
+    for (let i = 0; i < 3; i++) {
+      const k = (R.time * 0.45 + i / 3) % 1, x = R.sx(bed.x * TILE + 22 + k * 9 + Math.sin(k * 7) * 2), y = R.sy(bed.y * TILE + 4 - k * 22);
+      wg.fillStyle = `rgba(255,248,232,${k < 0.15 ? k / 0.15 : 1 - k})`;
+      ZED.forEach((row, j) => [...row].forEach((c, n) => { if (c === '1') wg.fillRect(x + n, y + j, 1, 1); }));
+    }
+  }
+
+  V.draw = (dt) => {
+    const s = G.state, H = G.Home, fit = !!R.pad, guest = !fit && H.guest;      // fit：正在布置，人都先躲开，点着大灯
+    const abed = H.waking > 0 || H.asleep, who = !abed ? '' : H.asleep || H.waking > 0.8 ? 'asleep' : 'awake';
+    const box = Rm.box(H.map), { paper = s.home.wall, board = s.home.floor } = (fit && R.trying) || {};      // 正试着哪张墙纸、哪种地板
+    R.follow(dt);
+    const left = box.x - cam.x, roof = box.y - cam.y, right = left + box.w, foot = roof + box.h;
+    wg.drawImage(Rm.shell(H.map, paper, board), left, roof);
+    for (const o of H.map.objects) if (o.kind === 'furn') o.busy = !fit && (H.seat === o || !!guest && guest.on === o);      // 有人坐着的摇椅、秋千一直晃
+    const env = { state: s, time: R.time, who }, things = H.map.objects.filter((o) => o.kind !== 'guest' && !o.held).map((o) => Rm.sprite(o, env));
+    R.paint(things.filter((q) => q.sort < 0));                // 挂墙上的、铺地上的
+    Rm.beam(wg, cam.x, cam.y, s, H.map);
+    for (const fn of R.rooms) fn(wg, cam, R.time, false);
+    list.push(...things.filter((q) => q.sort >= 0));
+    if (!abed && !fit) seated(G.player, S.her(s), H.seat);
+    if (guest) seated(guest.actor, S.jobLook(S.look(guest.actor.seed), guest.actor.job), guest.on);
+    R.paint(list);
+    for (const fn of R.rooms) fn(wg, cam, R.time, true);
+    G.Fx.draw(dt);
+    // 天刚亮的时候一点点亮起来；天黑以后靠油灯和炉火
+    const dawn = H.waking > 0 ? 0.5 * Math.min(1, H.waking / 1.2) : 0, dark = fit ? 0 : H.asleep ? 0.6 : Math.max(dawn, s.clock >= 18 ? G.Light.dark(s.clock) * 0.8 : 0);
+    if (dark > 0.01) G.Light.night(dark, abed ? [] : H.map.lights, !abed);
+    wg.fillStyle = '#241b2c';                                 // 墙外面一片黑，灯光也漏不出去
+    wg.fillRect(0, 0, R.w, roof); wg.fillRect(0, foot, R.w, R.h);
+    wg.fillRect(0, 0, left, R.h); wg.fillRect(right, 0, R.w, R.h);
+    if (who === 'asleep') snore();
+  };
+})(globalThis.G = globalThis.G || {});

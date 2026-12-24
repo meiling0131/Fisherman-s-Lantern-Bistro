@@ -1186,7 +1186,7 @@ async function trip({ p, touch }) {
   // 客人点了才用；用到最后一条，说一声下了哪道锅
   await p.evaluate(() => { const s = G.state; s.inv.loach = 1; s.inv.cumin = 5; G.Cooking.enqueue(s, 'cumin_loach', 1); });
   await p.waitForFunction(() => /最后一条银鳅下锅了，做的是孜然烤鳅/.test(document.querySelector('.toasts').textContent));
-  assert.equal(await p.evaluate(() => G.Sim.paused), false);
+  assert.equal(await p.evaluate(() => G.Sim.paused && `停着，开着的是：${[...document.querySelectorAll('.scene, .sheet, .talk')].map((e) => e.textContent).join('｜')}`), false);
   assert.ok(await p.evaluate(() => Math.hypot(G.player.x - 62.5 * 16, G.player.y - 21.5 * 16) < 40), '该站在驿站跟前');
   assert.deepEqual((await settled()).bad, []);
 

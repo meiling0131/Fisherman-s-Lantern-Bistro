@@ -4,7 +4,7 @@
   'use strict';
 
   const V = (G.Trip = {});
-  const A = G.TownArt, TILE = G.TILE;
+  const A = G.TownArt, R = G.Render, { TILE, wrap } = G;
   const SKY = 60;                                // 天占最上面多少像素
 
   function actors(queue) {
@@ -34,7 +34,6 @@
       wg.fillRect(px, py, w, 3); wg.fillRect(px + 2, py - 2, w - 4, 7);
     });
   }
-  const wrap = (v, n) => ((v % n) + n) % n;
   /** 贴着沙丘吹过去的沙。 */
   function sand(wg, cam, time) {
     const w = wg.canvas.width, h = wg.canvas.height;
@@ -102,7 +101,7 @@
   // ---------- 头顶的气泡 ----------
 
   function signs(wg, cam, time) {
-    const id = G.Town.at, s = G.state, R = G.Render;
+    const id = G.Town.at, s = G.state;
     if (!G.TOWNS[id]) return;
     const dark = G.clamp((s.clock - 18.6) / 1.4, 0, 1);
     if (dark > 0) sky(wg, cam, time, dark);
@@ -116,7 +115,6 @@
   }
 
   V.init = () => {
-    const R = G.Render;
     R.actors.push(actors);
     R.overlays.push(overlay);
     R.signs.push(signs);

@@ -161,6 +161,12 @@
 <script src="js/art/sea.js"></script>
 <script src="js/art/days.js"></script>
 <script src="js/view/render.js"></script>
+<script src="js/view/fx.js"></script>
+<script src="js/view/folk.js"></script>
+<script src="js/view/light.js"></script>
+<script src="js/view/water.js"></script>
+<script src="js/view/sea.js"></script>
+<script src="js/view/home.js"></script>
 <script src="js/view/works.js"></script>
 <script src="js/view/lodge.js"></script>
 <script src="js/ui/input.js"></script>
@@ -176,7 +182,7 @@
     s.clock = OPT.clock - OPT.run / G.SEC_PER_HOUR;
     for (const h of G.Story.HOPES) if (h.id !== 'tower') s.tale.hopes[h.id] = 20;
     G.Sim.init(s);
-    G.Render.init(document.getElementById('world'), document.getElementById('fx'));
+    G.Render.init();
     G.Home.inside = false;
     const jobs = ['waiter', 'chef', 'fisher'];
     s.residents.forEach((r, i) => { if (jobs[i]) G.Residents.assign(s, r.id, jobs[i]); });
@@ -210,7 +216,7 @@
     document.getElementById('cover').hidden = !OPT.title;
     window.__info = {
       customers: G.customers.length, residents: s.residents.map((r) => r.job),
-      view: G.Render.view(), clock: s.clock,
+      view: { w: G.Render.w, h: G.Render.h, scale: G.Render.scale }, clock: s.clock,
     };
     document.title = 'ready ' + JSON.stringify(window.__info);
   });

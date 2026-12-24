@@ -72,7 +72,7 @@
     if (!pan || G.Sim.paused) return;
     if (G.player.steer) { pan = null; G.Render.letGo(); return; }          // 自己推摇杆了，镜头马上还给她
     pan.t += dt;
-    const k = ease(pan.t), z = G.Render.view().scale;
+    const k = ease(pan.t), z = G.Render.scale;
     if (pan.t < PAN.stay) { G.Render.look(-pan.dx * (k - pan.k) * z, -pan.dy * (k - pan.k) * z); pan.k = k; return; }
     G.Render.letGo(); G.Render.back(); pan = null;
   }

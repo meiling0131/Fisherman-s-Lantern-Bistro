@@ -7,7 +7,7 @@
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, I = G.Icons, TILE = G.TILE;
   const memo = Px.memo(), { out } = Px;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', RED = '#e2483a', GOLD = '#f2c84a', PAPER = '#fff8e8';
-  const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
+  const pick = (list, i) => list[G.wrap(i, list.length)];
 
   // ---------- 小东西 ----------
   // 每样 (b, i 第几样, f 第几帧, k 清掉了几成)：画在 size 那么大的画布上，外头统一描边。脚底是画布的下沿

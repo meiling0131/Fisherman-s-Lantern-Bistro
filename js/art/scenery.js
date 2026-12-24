@@ -8,9 +8,8 @@
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, X = G.Extras, O = G.Objects;
   const V = (G.Scenery = {});
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', LINE = PAL.line;
-  const { out } = Px;
+  const { out } = Px, { wrap } = G;
   const ease = (k) => { const q = G.clamp(k, 0, 1); return q * q * (3 - 2 * q); };
-  const wrap = (v, n) => ((v % n) + n) % n;
 
   // ---------- 底图：画一次就存着，换了尺寸重画 ----------
   let size = '', kept = {};

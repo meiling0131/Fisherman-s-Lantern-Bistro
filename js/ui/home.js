@@ -51,7 +51,7 @@
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', (e) => { pinch = null; if (finger && e.pointerId === finger.id) { finger = null; if (held && held.i != null) letGo(); } });
     root.addEventListener('click', click);
-    root.addEventListener('wheel', (e) => { if (e.target.closest('.deco-ui')) return; e.preventDefault(); G.Render.near(G.Render.near().k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), e.clientX, e.clientY); }, { passive: false });
+    root.addEventListener('wheel', (e) => { if (e.target.closest('.deco-ui')) return; e.preventDefault(); G.Render.near(G.Render.pad.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), e.clientX, e.clientY); }, { passive: false });
     el.list.addEventListener('touchmove', (e) => { const t = e.touches[0]; if (finger && (!finger.cell || pulls(finger, t.clientX, t.clientY)) && e.cancelable) e.preventDefault(); }, { passive: false });      // 往屋里拖的时候，册子别跟着滑
     el.list.addEventListener('wheel', (e) => { if (!upright()) el.list.scrollLeft += e.deltaY; }, { passive: true });
     hud.appendChild(root);
@@ -199,7 +199,7 @@
   }
   /** 从册子里拿一件，先找个空地方比着。 */
   function grab(id) {
-    const s = G.state, f = def(id), v = G.Render.near();
+    const s = G.state, f = def(id), v = G.Render.pad;
     if (!D.left(s, id)) {
       if (!f.price) { choose(s.home.put.findIndex((q) => q.id === id)); return false; }      // 送的只有这一件，已经摆着：指给看
       if (D.wait(s)) { G.UI.toast(D.wait(s)); return false; }
@@ -323,7 +323,7 @@
   const field = () => { const r = root.getBoundingClientRect(); return [r.left + pad.l, r.top + pad.t, r.right - pad.r, r.bottom - pad.b]; };
   /** 凑近了看的时候，手里这件比在画面外头：挪过去看。 */
   function reveal() {
-    const f = def(held.id), v = G.Render.near(), at = G.Render.toWorld(0, 0), k = G.Render.view().scale, [l, t, r, b] = field();
+    const f = def(held.id), v = G.Render.pad, at = G.Render.toWorld(0, 0), k = G.Render.scale, [l, t, r, b] = field();
     if (v.k <= 1) return;
     const x = ((held.x + f.w / 2) * TILE - at.x) * k, y = (middle(Object.assign({}, f, held)) - at.y) * k;
     if (x < l || x > r || y < t || y > b) G.Render.look((l + r) / 2 - x, (t + b) / 2 - y);
@@ -363,7 +363,7 @@
     if (!c && e.target.closest('.deco-ui')) return;
     if (finger) {                                                // 又来一根手指：手里没拖着东西就是捏合
       if (pinch || c || finger.cell || (finger.moved && held)) return;
-      pinch = { at: { [finger.id]: { x: finger.nx, y: finger.ny }, [e.pointerId]: { x: e.clientX, y: e.clientY } }, d: Math.max(30, Math.hypot(e.clientX - finger.nx, e.clientY - finger.ny)), k: G.Render.near().k };
+      pinch = { at: { [finger.id]: { x: finger.nx, y: finger.ny }, [e.pointerId]: { x: e.clientX, y: e.clientY } }, d: Math.max(30, Math.hypot(e.clientX - finger.nx, e.clientY - finger.ny)), k: G.Render.pad.k };
       finger = null;
       return;
     }
@@ -418,7 +418,7 @@
   /** 拿着东西拖到边上：镜头往那边走，整间屋都看得见的时候不动。 */
   function glide(dt) {
     const f = finger, [l, t, r, b] = field(), go = (v, a, z) => (v < a + EDGE ? 1 : v > z - EDGE ? -1 : 0) * GLIDE * dt, dx = go(f.nx, l, r), dy = go(f.ny, t, b);
-    if ((!dx && !dy) || G.Render.near().k <= 1) return;
+    if ((!dx && !dy) || G.Render.pad.k <= 1) return;
     G.Render.look(dx, dy);
     track();
   }
@@ -497,7 +497,7 @@
   }
   function hush() { if (words) { words.node.remove(); words = null; } }
   function place() {
-    const g = G.Home.guest, cam = G.Render.cam, { scale } = G.Render.view(), box = words.node.parentElement.getBoundingClientRect(), half = words.node.offsetWidth / 2 + 8;
+    const g = G.Home.guest, cam = G.Render.cam, { scale } = G.Render, box = words.node.parentElement.getBoundingClientRect(), half = words.node.offsetWidth / 2 + 8;
     const x = ((g.on ? (g.on.x + g.on.w / 2) * TILE : g.actor.x) - cam.x) * scale, y = ((g.on ? (g.on.y + g.on.h) * TILE - 6 : g.actor.y) - 24 - cam.y) * scale;
     words.node.style.transform = `translate(${Math.round(G.clamp(x, half, box.width - half))}px, ${Math.round(y)}px) translate(-50%, -100%)`;
   }

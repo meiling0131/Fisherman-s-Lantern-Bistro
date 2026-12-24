@@ -513,7 +513,7 @@
 
   S.ANGLES = 16;
   const swim = (size) => (sp, ang, frame) => {
-    const n = S.ANGLES, i = ((Math.round(ang / (Math.PI * 2 / n)) % n) + n) % n;
+    const n = S.ANGLES, i = G.wrap(Math.round(ang / (Math.PI * 2 / n)), n);
     return memo(`fish${size}:${sp}:${i}:${frame ? 1 : 0}`, () => fishTop(sp, i * Math.PI * 2 / n, frame ? 1 : 0, size));
   };
   /** 水里游的鱼：ang 弧度，frame 0/1。返回正方形画布，中心对齐鱼的位置。Giant 是大个头，大一圈。 */

@@ -117,7 +117,7 @@
     const L = LANDS[kind](look), make = (w, fn) => { const b = Px.brush(w, H); fn(b, hz, gy); return b.c; };
     return (kept[key] = { sky: make(W, L.sky), far: make(LONG, L.far), near: make(LONG, L.near) });
   }
-  const strip = (g, c, x, W) => { for (let q = -(((x % LONG) + LONG) % LONG); q < W; q += LONG) g.drawImage(c, Math.round(q), 0); };
+  const strip = (g, c, x, W) => { for (let q = -G.wrap(x, LONG); q < W; q += LONG) g.drawImage(c, Math.round(q), 0); };
   function view(g, l, W, run) { g.drawImage(l.sky, 0, 0); strip(g, l.far, run * 0.12, W); strip(g, l.near, run, W); }
 
   let blend = null;
@@ -172,11 +172,11 @@
       const a = G.hash2(i, 71), c = G.hash2(i, 73);
       if (to === 'snow') {
         g.fillStyle = `rgba(255,255,255,${(0.85 * k).toFixed(2)})`;
-        const x = (((a * W - t * (40 + 30 * c) + 6 * Math.sin(t * 1.4 + i)) % W) + W) % W, y = (c * H + t * (22 + 16 * a)) % H;
+        const x = G.wrap(a * W - t * (40 + 30 * c) + 6 * Math.sin(t * 1.4 + i), W), y = (c * H + t * (22 + 16 * a)) % H;
         g.fillRect(Math.round(x), Math.round(y), i % 4 ? 1 : 2, i % 4 ? 1 : 2);
       } else if (i < 14) {
         g.fillStyle = `rgba(255,240,200,${(0.6 * k * (0.5 + 0.5 * Math.sin(t * 2 + i))).toFixed(2)})`;
-        g.fillRect(Math.round((((a * W - t * (120 + 60 * c)) % W) + W) % W), Math.round(H * 0.3 + c * H * 0.42), 5 + (i % 4) * 4, 1);
+        g.fillRect(Math.round(G.wrap(a * W - t * (120 + 60 * c), W)), Math.round(H * 0.3 + c * H * 0.42), 5 + (i % 4) * 4, 1);
       }
     }
   }

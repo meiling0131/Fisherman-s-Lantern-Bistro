@@ -281,7 +281,7 @@
    * 返回 { c, ax, ay 船心, lamp 船灯在画布哪儿, fire 炉子在哪儿 }
    */
   A.boat = (o) => {
-    const n = A.HEADINGS, i = ((Math.round(o.ang / (Math.PI * 2 / n)) % n) + n) % n;
+    const n = A.HEADINGS, i = G.wrap(Math.round(o.ang / (Math.PI * 2 / n)), n);
     const key = ['boat', o.lv, i, o.step, o.food || 0, (o.furl ? 1 : 0) + (o.front ? 2 : 0), o.her ? JSON.stringify(o.her) : '', o.mate ? JSON.stringify(o.mate) : ''].join(':');
     return memo(key, () => {
       const ang = i * Math.PI * 2 / n, lv = o.lv, q = RIG[lv], face = facing(ang);
@@ -728,7 +728,7 @@
     return c;
   };
   /** 屏幕边上指方向的光点：一滴灯火，尖头朝着 ang。home 是家的，lit 是点着的。 */
-  A.pointer = (ang, home, lit) => { const n = ((Math.round(ang / (Math.PI / 12)) % 24) + 24) % 24; return memo(`pointer:${n}:${home ? 1 : 0}:${lit ? 1 : 0}`, () => {
+  A.pointer = (ang, home, lit) => { const n = G.wrap(Math.round(ang / (Math.PI / 12)), 24); return memo(`pointer:${n}:${home ? 1 : 0}:${lit ? 1 : 0}`, () => {
     const a = n * Math.PI / 12, cos = Math.cos(a), sin = Math.sin(a), R = home ? 4.1 : 3.5, cols = (home ? ['#fffdf0', '#ffe894', '#f2b93a'] : lit ? ['#fff2c8', '#ffb45a', '#ee6a30'] : ['#fff6e4', '#f2d2a4', '#c89a6a']).map((q) => C.hex2rgb(q));
     return out(Px.gen(21, 21, (x, y) => {
       const dx = x - 10, dy = y - 10, u = dx * cos + dy * sin, v = Math.abs(-dx * sin + dy * cos), r = Math.hypot(dx, dy);

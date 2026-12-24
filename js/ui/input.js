@@ -50,7 +50,7 @@
   }
   function grab(f, x, y) {
     f.role = 'stick'; f.cx = x; f.cy = y;
-    if (G.state.settings.haptics && navigator.vibrate) navigator.vibrate(6);
+    G.Audio.buzz(6);
   }
   /** 推到哪了：长度 0–1。手指拖出圈，圆心跟着走。 */
   function push(f) {

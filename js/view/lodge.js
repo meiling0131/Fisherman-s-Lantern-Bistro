@@ -1,10 +1,10 @@
-// 小馆这栋楼怎么露出来：人在外头看见整栋楼，进门就掀开屋顶看一楼，上了楼看二楼。
+// 小馆这栋楼怎么露出来：人在外头看见整栋楼，进门就掀开屋顶看一楼，上了楼看二楼；过节、办鱼宴时的打扮也在这儿。
 // 人算在哪一层、点得到什么是规则，在 G.Sim.where / G.Sim.pick；这里只管画，还有隔着屋顶、楼板时，店里、楼上有事怎么让人知道。
 (function (G) {
   'use strict';
 
   const L = (G.Lodge = {});
-  const Ho = G.House, S = G.Sprites, TILE = G.TILE, LIFT = G.Inn.LIFT, PAL = G.PAL;
+  const R = G.Render, { wg, sx, sy } = R, Ho = G.House, S = G.Sprites, TILE = G.TILE, LIFT = G.Inn.LIFT, PAL = G.PAL;
   const BASE = 335;                              // 整栋楼按墙脚排前后
   const FADE = 0.25;                             // 掀开、盖上要几秒
   const THIN = 0.4;                              // 人走到楼背后，楼变得多透
@@ -117,46 +117,37 @@
   // ---------- 盖在上头的：炊烟、小牌子、气泡 ----------
 
   let puff = 0;
-  function smoke(wg, cam, time, k) {
+  function smoke(k) {
     const q = Ho.smoke(floors());
     for (let i = 0; i < 5; i++) {
-      const t = (time * 0.32 + i / 5) % 1, size = 2 + Math.floor(t * 5), x = q.x + 5 + Math.sin(time * 0.9 + t * 5) * 3 * t + t * 9, y = q.y - t * 30;
+      const t = (R.time * 0.32 + i / 5) % 1, size = 2 + Math.floor(t * 5), x = sx(q.x + 5 + Math.sin(R.time * 0.9 + t * 5) * 3 * t + t * 9 - size / 2), y = sy(q.y - t * 30 - size);
       wg.fillStyle = `rgba(250,246,240,${(0.7 * (1 - t) * k * puff).toFixed(3)})`;
-      wg.fillRect(Math.round(x - size / 2) - cam.x, Math.round(y - size) - cam.y, size, size);
-      wg.fillRect(Math.round(x - size / 2) - cam.x + 1, Math.round(y - size) - cam.y - 1, Math.max(1, size - 2), size + 2);
+      wg.fillRect(x, y, size, size); wg.fillRect(x + 1, y - 1, Math.max(1, size - 2), size + 2);
     }
   }
-  /** 气泡角上的数。 */
-  function badge(wg, x, y, n) {
-    const text = String(n), w = text.length * 4 + 3;
-    wg.fillStyle = PAL.line; wg.fillRect(x - w, y, w, 9);
-    wg.fillStyle = '#c8553d'; wg.fillRect(x - w + 1, y + 1, w - 2, 7);
-    G.Room.digits({ p: (px, py, col) => { wg.fillStyle = col; wg.fillRect(px, py, 1, 1); } }, text, x - w + 2, y + 2, '#fff8e8');
-  }
   /** 店里有人等着：做好了的金底、催得急的红条。 */
-  function news(wg, cam, time, x, y) {
-    const R = G.Render, q = G.Restaurant.brief(), cat = G.Events.cat && G.Events.cat.state === 'wait' && !G.Sim.seen(G.Events.cat.actor);
+  function news(x, y) {
+    const q = G.Restaurant.brief(), cat = G.Events.cat && G.Events.cat.state === 'wait' && !G.Sim.seen(G.Events.cat.actor);
     if (!q && !cat) return false;
-    const bob = Math.floor(time * (q && (q.ready || q.left < 0.4) ? 4 : 2)) % 2, left = x - cam.x, top = y - cam.y - bob;
-    if (cat) { wg.drawImage(R.bubble(false), left + (q ? 14 : -11), top); wg.drawImage(G.Icons.get('cat'), left + (q ? 17 : -8), top + 1); }
+    const left = sx(x), top = sy(y) - Math.floor(R.time * (q && (q.ready || q.left < 0.4) ? 4 : 2)) % 2;
+    if (cat) R.bubble(left + (q ? 25 : 0), top, false, 'cat');
     if (!q) return true;
-    wg.drawImage(R.bubble(q.ready), left - 11, top);
-    wg.drawImage(G.Icons.get(q.icon === 'soup' ? 'pot' : q.icon), left - 8, top + 1);
-    if (q.n > 1) badge(wg, left + 13, top - 3, q.n);
+    R.bubble(left, top, q.ready, q.icon === 'soup' ? 'pot' : q.icon);
+    if (q.n > 1) R.badge(left + 13, top - 3, q.n);
     R.bar(left - 8, top + 17, 16, q.left);
     return true;
   }
   const ICON = { water: 'kettle', dish: 'tray', bed: 'bed' };
-  function overlay(wg, cam, time, dt) {
+  function overlay(_, cam, time, dt) {
     if (G.map.restaurant.stage === 'A' || at !== 'out') return;
     const s = G.state;
     puff = G.clamp(puff + (s.stove.slots.some(Boolean) || s.pot.n ? dt : -dt) * 0.8, 0, 1);
-    if (puff > 0) smoke(wg, cam, time, L.out * thin);
+    if (puff > 0) smoke(L.out * thin);
   }
   /** 小牌子和气泡画在夜色上头，天黑了也看得清。 */
-  function signs(wg, cam, time) {
+  function signs() {
     if (G.map.restaurant.stage === 'A' || at === 'one') return;
-    const s = G.state, R = G.Render, door = at === 'out' ? news(wg, cam, time, DOOR.x, DOOR.y - 26) : (news(wg, cam, time, STAIRS.x, STAIRS.y - 14), false);
+    const s = G.state, door = at === 'out' ? news(DOOR.x, DOOR.y - 26) : (news(STAIRS.x, STAIRS.y - 14), false);
     for (const job of G.Inn.todo(s)) {
       if (at === 'out' && job.kind === 'bed') continue;                                // 铺床不急，在外头不催
       const r = G.Inn.ROOMS[job.room], w = Ho.windowOf(job.room);
@@ -166,8 +157,52 @@
     }
   }
 
+  // ---------- 打扮 ----------
+
+  const EAVE = 305, TOP_EAVE = 264;              // 一楼、二楼的屋檐在哪一行（像素）
+  const FLAGS = ['#e2483a', '#ffd342', '#56be9c', '#5a9ad8'], TRIM = { red: '#ed6951', jade: '#56be9c' };
+  /** 鱼宴当天拉两串三角彩旗，两张画轮着飘；还没有墙的时候，挂在三根竹竿上。 */
+  function bunting(r, y) {
+    const w = (r.w * TILE - 4) / 2, poles = r.stage === 'A', wave = Math.floor(R.time * 3) % 2;
+    wg.drawImage(R.stamp(`bunting:${w}:${poles}:${wave}`, w * 2 + 4, 29, (b) => {
+      if (poles) for (let i = 0; i < 3; i++) b.r(i * w, 0, 4, 28, PAL.line).r(1 + i * w, 1, 2, 26, '#c9b45a');
+      for (let side = 0; side < 2; side++) for (let i = 0, last = null; i <= w; i++) {
+        const k = i / w, top = 3 + Math.round(4 * k * (1 - k) * 11), x = 1 + side * w + i, from = last == null ? top : Math.min(top, last), n = Math.floor(i / 8), q = i % 8;
+        b.r(x, from, 1, Math.max(top, last || 0) - from + 1, PAL.line);
+        last = top;
+        if (q < 6) b.r(x, top + 1, 1, [2, 5, 7, 6, 4, 1][q] + (q > 1 && q < 5 ? (wave + n) % 2 : 0), FLAGS[(n + side) % FLAGS.length]);
+      }
+    }), sx(r.ox * TILE + 1), sy(y) - 3);
+  }
+  /** 过节那天挂一串红灯笼；还没有墙的时候挂在竹竿上。 */
+  function garland(r, y) {
+    const x0 = r.ox * TILE + 2, w = r.w * TILE - 4, n = Math.round(w / 24), id = G.Fest.dress(G.state);
+    for (let i = 0; i < n; i++) {
+      const x = sx(x0 + (i + 0.5) * w / n), c = id ? G.FestArt.hang(id, i) : G.Extras.lamp();
+      if (r.stage === 'A') { wg.fillStyle = PAL.line; wg.fillRect(x - 1, sy(y) - 2, 3, 28); wg.fillStyle = '#c9b45a'; wg.fillRect(x, sy(y) - 1, 1, 26); }
+      wg.drawImage(c, x - (c.width >> 1) + Math.round(Math.sin(R.time * 1.6 + i)), sy(y));
+    }
+  }
+  /** 灯笼、彩旗、门边的旗、灶上的热气，画在人和东西上头。掀开屋顶时挂在后墙上，盖着的时候挂在屋檐下。 */
+  L.trim = (env) => {
+    const s = env.state, r = G.map.restaurant, wall = r.oy * TILE, inside = at === 'one', level = s.buildings.restaurant;
+    if (G.Year.fest(s) || G.Fest.dress(s)) garland(r, inside ? wall - 27 : at === 'out' && s.buildings.inn ? TOP_EAVE : EAVE);
+    if (inside) for (const side of [-1, 1]) {                 // 门边挂旗，等级越高越长，配色跟着玩家选的街灯
+      const x = sx((r.door[0].x + 1 + side * 1.5) * TILE), y = sy(r.door[0].y * TILE);
+      wg.fillStyle = PAL.line; wg.fillRect(x, y - 8, 2, 18); wg.fillRect(x - 4, y - 8, 10, 3);
+      wg.fillStyle = TRIM[s.lantern] || '#ffca50'; wg.fillRect(x - 3, y - 6, 8, 6 + level);
+      wg.fillStyle = '#ab4532'; for (let i = 0; i < level; i++) wg.fillRect(x - 2 + i % 3 * 2, y - 4 + Math.floor(i / 3) * 3, 1, 2);
+    }
+    if (G.Feast.phase(s) === 'day') bunting(r, inside ? wall - 25 : EAVE - 2);
+    if (env.busy && inside) for (let i = 0; i < 3; i++) {
+      const k = (R.time * 10 + i * 6) % 18;
+      wg.fillStyle = `rgba(255,250,223,${0.9 - k / 20})`;
+      wg.fillRect(sx(r.ox * TILE + 10 + i * 5 + Math.sin(k / 3) * 2), sy(wall - 8 - k), 2, 4);
+    }
+  };
+
   L.init = () => {
-    const R = G.Render, bus = { on: G.Town.hear };
+    const bus = { on: G.Town.hear };
     R.things.push(things);
     R.actors.push(actors);
     R.overlays.push(overlay);

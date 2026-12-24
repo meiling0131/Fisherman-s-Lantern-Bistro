@@ -117,9 +117,9 @@
   function glow(wg, cam, time) {
     const s = G.state, lv = Z.level(s), k = s.clock < 6.5 ? 1 : G.clamp((s.clock - 17.6) / 0.8, 0, 1);
     if (G.Town.at || !lv || k <= 0) return;
-    const v = G.Render.view(), bulb = (x, y, col, on) => {
+    const bulb = (x, y, col, on) => {
       const px = Math.round(x - cam.x), py = Math.round(y - cam.y);
-      if (px < -12 || py < -12 || px > v.w + 12 || py > v.h + 12) return;
+      if (!G.Render.onScreen(x - 8, y - 8, 16, 16)) return;
       wg.globalCompositeOperation = 'lighter';
       wg.globalAlpha = k * (on ? 0.75 : 0.4);
       wg.drawImage(A.halo(col), px - 8, py - 8);

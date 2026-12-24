@@ -27,7 +27,7 @@ module.exports = ({ assert, forward, says, onScreen }) => {
   /** 整间屋都看得见，没被家具册和上头那条压住；能按的都够大。 */
   async function whole(p) {
     const seen = await p.evaluate(() => {
-      const b = G.Room.box(G.Home.map), v = G.Render.view().scale, c = G.Render.cam, at = (q) => document.querySelector(q).getBoundingClientRect();
+      const b = G.Room.box(G.Home.map), v = G.Render.scale, c = G.Render.cam, at = (q) => document.querySelector(q).getBoundingClientRect();
       const small = [...document.querySelectorAll('.deco button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.width < 39.5 || r.height < 39.5); }).map((e) => e.textContent);
       const book = at('.deco-book'), tall = book.height > book.width;      // 手机横着拿，家具册竖在右边
       const room = { left: (b.x - c.x) * v, top: (b.y - c.y) * v, right: (b.x + b.w - c.x) * v, bottom: (b.y + b.h - c.y) * v };
@@ -127,7 +127,7 @@ module.exports = ({ assert, forward, says, onScreen }) => {
 
   async function rearrange({ p, touch, fingers }) {
     await calm(p, { cottage: 5, restaurant: 6 });
-    const fix = () => p.evaluate(() => G.state.home.fix), look = () => p.evaluate(() => Object.assign({ cx: G.Render.cam.x, cy: G.Render.cam.y }, G.Render.near()));
+    const fix = () => p.evaluate(() => G.state.home.fix), look = () => p.evaluate(() => Object.assign({ cx: G.Render.cam.x, cy: G.Render.cam.y }, G.Render.pad));
     /** 墙上第 x 格的正中在屏幕上哪里；up 是上排。 */
     const wall = (x, up) => onScreen(p, (x + 0.5) * 16, up ? -35 : -3);
     await p.evaluate(() => { G.state.flags.decor = true; });
@@ -180,7 +180,7 @@ module.exports = ({ assert, forward, says, onScreen }) => {
     assert.ok(v2.cx > v1.cx + 8 && v2.cy < v1.cy - 5, '拖着看到了别处');
     assert.deepEqual(await fix(), before);
     // 拿着东西停在边上，镜头自己往那边走
-    const plant = await p.evaluate(() => { const o = G.Home.map.objects.find((q) => q.act === 'plant'), v = G.Render.near(); v.x = (o.x + 2) * 16; v.y = o.y * 16; return [o.x, o.y]; });
+    const plant = await p.evaluate(() => { const o = G.Home.map.objects.find((q) => q.act === 'plant'), v = G.Render.pad; v.x = (o.x + 2) * 16; v.y = o.y * 16; return [o.x, o.y]; });
     await p.waitForTimeout(100);
     const edge = await p.evaluate(() => { const r = document.querySelector('.deco-book').getBoundingClientRect(), s = document.querySelector('.deco-card.sets').getBoundingClientRect(); return r.height > r.width ? r.left : s.width ? s.left : innerWidth; });
     const from = await cell(p, plant[0], plant[1]), v3 = await look();
@@ -203,7 +203,7 @@ module.exports = ({ assert, forward, says, onScreen }) => {
   /** 屋子比画面大：走到墙边看得到墙头，拖着画面能看别处，动作键上写着回到身边。 */
   async function roomy({ p, touch }) {
     await calm(p, { cottage: 5 });
-    const frame = () => p.evaluate(() => { const c = G.Render.cam, v = G.Render.view(), b = G.Room.box(G.Home.map); return { up: (b.y - c.y) * v.scale, right: (b.x + b.w - c.x) * v.scale - innerWidth, x: c.x }; });
+    const frame = () => p.evaluate(() => { const c = G.Render.cam, v = G.Render, b = G.Room.box(G.Home.map); return { up: (b.y - c.y) * v.scale, right: (b.x + b.w - c.x) * v.scale - innerWidth, x: c.x }; });
     await p.evaluate(() => { G.Actor.place(G.player, 9, 2); });
     await p.waitForTimeout(300);
     assert.ok((await frame()).up >= 0, '站在后墙跟前，看得到墙头');

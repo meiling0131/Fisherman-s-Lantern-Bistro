@@ -402,17 +402,17 @@
   };
 
   /** 收一只笼就全收：去走得最近的那只，不为对岸的绕过桥。 */
-  function nearTrap() {
+  S.nearTrap = () => {
     const p = G.player, west = (x, y) => x < G.Map.riverCenter(y), at = G.Actor.tileOf(p);
     const far = (o) => apart(o) + (west(o.x, o.y) === west(at.x, at.y) ? 0 : 30 * TILE);
     return G.map.objects.filter((o) => o.act === 'trap').sort((a, b) => far(a) - far(b))[0];
-  }
+  };
 
   /** 走到互动对象旁边，到了再互动。arg 原样带到互动的时候。 */
   function use(o, arg) {
     const p = G.player, floor = o.floor || 1;
     if ((p.floor === 2) !== (floor === 2)) return onFloor(floor, () => use(o, arg));
-    if (o.act === 'trap') o = nearTrap();
+    if (o.act === 'trap') o = S.nearTrap();
     if (o.act === 'counter') {
       const waiting = G.Restaurant.waiting();
       if (waiting.length) return serve(waiting[0]);
@@ -734,7 +734,7 @@
     const say = (s.open ? '' : `${G.Hours.at(next.at)}开门，`) + (n ? `料只够做 ${n} 份` : s.open ? '料用完了' : '还没备料');
     // 没接上运输线的笼子、机器，攒了鱼就去收，挑近的
     const p = G.player, least = n && s.open ? SOON_HAUL : 1, boxes = [];
-    if (!G.Auto.linked(s, 'trap') && G.Trap.count(s) >= least) boxes.push(thing(nearTrap(), '收鱼笼'));
+    if (!G.Auto.linked(s, 'trap') && G.Trap.count(s) >= least) boxes.push(thing(S.nearTrap(), '收鱼笼'));
     for (const [id, label] of [['wheel', '收水车'], ['net', '收渔网']]) {
       if (s.buildings[id] && !G.Auto.linked(s, id) && G.Auto.count(s, id) >= least) boxes.push(thing(G.map.objects.find((o) => o.act === 'build' && o.id === id), label));
     }

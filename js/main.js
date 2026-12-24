@@ -52,7 +52,7 @@
     G.Lodge.init();
     G.Dress.init();
     G.Trip.init();
-    G.Render.init(document.getElementById('world'), document.getElementById('fx'));
+    G.Render.init();
     G.Input.init(document.getElementById('stage'), document.getElementById('hud'));
     G.Audio.init();
     G.Input.onFirstTouch = G.Audio.unlock;
