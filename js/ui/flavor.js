@@ -12,7 +12,7 @@
 
   let me = null;                       // 这一页的样子：{ town, dish, add, res, seed, order }，关了灶台再开还记得
   const faces = {};
-  const face = (town, seed) => faces[town + seed] || (faces[town + seed] = G.Sprites.char(G.TownArt.stranger(town, seed)).down[0].toDataURL());
+  const face = (town, seed) => { const k = town + seed + G.TownArt.here(town); return faces[k] || (faces[k] = G.Sprites.char(G.TownArt.stranger(town, seed)).down[0].toDataURL()); };
 
   /** 菜怎么排：料齐、还能更好的在前。开这一页的时候排一次，免得点着点着位置变了。 */
   function sorted(s, town) {

@@ -158,6 +158,23 @@
       win.removeEventListener('error', trouble);
       win.removeEventListener('online', again);
       if (box) box.parentNode.removeChild(box);
+      later();
+    }
+    /** 开了局，再下外镇的画，一个跟一个；断了、读不懂，隔一会儿再要，要到为止。到齐了说一声 late:in。 */
+    function later() {
+      var list = doc.querySelectorAll('script[type="late"]'), i = 0, junk = false, el;
+      function next() {
+        if (i === list.length) return win.G.bus.emit('late:in', {});
+        el = doc.createElement('script');
+        el.src = fresh(list[i].src);
+        el.onload = function () { if (junk) return miss(); i++; tries = 0; next(); };
+        el.onerror = miss;
+        doc.body.appendChild(el);
+      }
+      function miss() { junk = false; setTimeout(next, WAIT[Math.min(tries++, WAIT.length - 1)]); }
+      win.addEventListener('error', function (e) { if (e.filename === el.src && e.error && e.error.name === 'SyntaxError') junk = true; });
+      tries = 0;
+      next();
     }
 
     /** 盖在最上面的一张纸条。样式也可能没到，所以样子都写在这里。 */
@@ -293,10 +310,6 @@
 <script src="js/art/sea.js"></script>
 <script src="js/art/days.js"></script>
 <script src="js/art/dayplay.js"></script>
-<script src="js/art/sand.js"></script>
-<script src="js/art/sandland.js"></script>
-<script src="js/art/sandlore.js"></script>
-<script src="js/art/snow.js"></script>
 <script src="js/view/render.js"></script>
 <script src="js/view/fx.js"></script>
 <script src="js/view/folk.js"></script>
@@ -329,7 +342,6 @@
 <script src="js/ui/fest.js"></script>
 <script src="js/ui/town.js"></script>
 <script src="js/ui/outing.js"></script>
-<script src="js/ui/sand.js"></script>
 <script src="js/ui/flavor.js"></script>
 <script src="js/ui/bazaar.js"></script>
 <script src="js/ui/play.js"></script>
@@ -347,5 +359,12 @@
 <script src="js/ui/news.js"></script>
 <script src="js/ui/save.js"></script>
 <script src="js/main.js"></script>
+
+<!-- 外镇的画：浏览器不理 type="late"，开了局再悄悄下载，见最上头的 later -->
+<script type="late" src="js/art/sand.js"></script>
+<script type="late" src="js/art/sandland.js"></script>
+<script type="late" src="js/art/sandlore.js"></script>
+<script type="late" src="js/art/snow.js"></script>
+<script type="late" src="js/ui/sand.js"></script>
 </body>
 </html>

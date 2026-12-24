@@ -44,7 +44,7 @@
   /** 翻开游记：在外头翻到这一处，在家翻到头一页。 */
   V.open = (id) => { const pages = O.pages(G.state); if (pages.length) P.open('journal', { id: (pages.find((p) => p.id === (id || G.Town.at)) || pages[0]).id }); };
   /** 驿站、回村的车上那个按钮；还没有可看的是空串。 */
-  V.button = (id) => { const page = O.pages(G.state).find((p) => p.id === id); return page ? `<button class="act alt" data-a="journal" data-id="${id}">${ico('journal', 's')}游记 ${page.n}/${page.list.length}</button>` : ''; };
+  V.button = (id) => { const page = G.TownArt.here(id) && O.pages(G.state).find((p) => p.id === id); return page ? `<button class="act alt" data-a="journal" data-id="${id}">${ico('journal', 's')}游记 ${page.n}/${page.list.length}</button>` : ''; };
 
   // ---------- 明信片 ----------
   const STAY = 4.2;                                              // 弹出来几秒自己收（秒）

@@ -9,6 +9,7 @@ const { resolve } = require('node:path');
 const { chromium } = require('playwright-core');
 
 const PAGE = pathToFileURL(resolve(__dirname, '../index.html')).href;
+const LATE = [...readFileSync(resolve(__dirname, '../index.html'), 'utf8').matchAll(/<script type="late" src="([^"]+)"/g)].map((m) => m[1]);      // 外镇的画，开了局才下载
 const [WIDE, TALL] = (process.env.TOUCH_SIZE || '390x844').split('x').map(Number);      // 换成平板的大小跑：TOUCH_SIZE=1180x710 node tests/touch.cjs 大集
 const PHONE = { viewport: { width: WIDE, height: TALL }, isMobile: true, hasTouch: true };
 
@@ -564,7 +565,7 @@ async function missing({ p }) {
     const opened = async (when) => {
       await until(`${when}，出标题`, () => q.locator('[data-a=start]').isVisible());
       await until(`${when}，提示收起来`, async () => !await box.count());
-      assert.deepEqual(await q.evaluate(() => ran), LIST, `${when}，脚本没有照着先后各跑一遍`);
+      assert.deepEqual(await q.evaluate((late) => ran.filter((f) => !late.includes(f)), LATE), LIST, `${when}，脚本没有照着先后各跑一遍`);
       const look = await q.evaluate(() => { const w = document.querySelector('#world').getBoundingClientRect(); return { hud: getComputedStyle(document.querySelector('#hud')).position, wide: w.width >= innerWidth, tall: w.height >= innerHeight }; });
       assert.deepEqual(look, { hud: 'absolute', wide: true, tall: true }, `${when}，样子不对`);
       await q.locator('[data-a=start]').tap();
@@ -638,9 +639,11 @@ async function swap({ p }) {
   let now = 'old';
   const site = await flaky((f, n) => (typeof now === 'function' ? now(f, n) : now)), q = await p.context().browser().newPage(PHONE);
   const ready = () => q.waitForFunction(() => document.querySelector('[data-a=start]') && !document.querySelector('#boot'), null, { timeout: 15000 });
-  const seen = () => q.evaluate(() => ({ ran, build: G.BUILD, stale: getComputedStyle(document.documentElement).getPropertyValue('--stale').trim() }));
+  const seen = () => q.evaluate((late) => ({ ran: ran.filter((f) => !late.includes(f.replace('旧 ', ''))), build: G.BUILD, stale: getComputedStyle(document.documentElement).getPropertyValue('--stale').trim() }), LATE);
+  const lateIn = () => q.waitForFunction((n) => ran.filter((f) => /^(旧 )?js\/(art|ui)\/(sand|snow)/.test(f)).length >= n, LATE.length);
   await q.goto(site.url);
   await ready();
+  await lateIn();
   assert.deepEqual(await seen(), { ran: LIST.map((f) => '旧 ' + f), build: '上一版', stale: '1' }, '上一版自己是一整套，该照常开');
 
   now = 0;                                        // 站上换成新的，马上刷新
@@ -649,6 +652,8 @@ async function swap({ p }) {
   await ready();
   assert.match((await q.evaluate(() => said)).join(), /网站刚更新过.*进度不会丢/s, '换的时候该说一声');
   assert.deepEqual(await seen(), { ran: ['旧 js/core.js', ...LIST], build, stale: '' }, '该整套换成新的，旧样式也撤掉');
+  await lateIn();
+  assert.deepEqual(await q.evaluate((late) => late.filter((f) => !ran.includes(f) || ran.includes('旧 ' + f)), LATE), [], '晚到的画也得是新的');
   await q.tap('[data-a=start]');
   assert.equal(await q.evaluate(() => G.Scenes.on()), true, '点开始没反应');
 
@@ -665,6 +670,39 @@ async function swap({ p }) {
   await q.reload();
   await ready();
   assert.equal((await seen()).build, '上一版');
+  await q.close();
+  site.close();
+}
+
+/** 外镇的画晚到：标题不等它们；没到的时候车还在套，断过自己补，到了面板上马上看得见、马上能走。 */
+async function later({ p }) {
+  let fate = 'hold';
+  const site = await flaky((f) => (LATE.includes(f) ? fate : 0)), q = await p.context().browser().newPage(PHONE), errors = [];
+  q.on('pageerror', (e) => errors.push(e.message));
+  await q.goto(site.url, { waitUntil: 'commit' });
+  await q.tap('[data-a=start]');
+  await skip(q);
+  await q.evaluate(() => {
+    const s = G.state;
+    G.Home.leave();
+    for (const a of G.Side.ARCS) a.when = () => false;      // 支线别在路上开口
+    Object.assign(s, { day: 9, clock: 8, daily: G.newDaily(9) });
+    s.buildings.road = 3; s.tale.from = 1; s.towns.sand.been = 2; s.towns.snow.been = 1;
+    G.Panels.open('station');
+  });
+  assert.equal(await q.evaluate(() => G.TownArt.here('sand')), false);
+  assert.match(await q.textContent('.dest:has-text("月牙镇")'), /车夫在套车/);
+  assert.equal(await q.locator('[data-a=go][data-id=sand]').isDisabled(), true, '画没到，先不让走');
+  assert.equal(await q.evaluate(() => !!G.TownArt.stranger('sand', 7) && G.Town.at), '', '那边来的客人照样进得了店');
+  await q.waitForTimeout(200);
+  assert.equal(site.asked[LATE[1]], undefined, '一个跟一个地下');
+  fate = 0;
+  site.release(LATE[0], 503);                     // 头一个断了：过一会儿自己再要
+  await q.waitForFunction(() => G.TownArt.here('sand') && G.TownArt.here('snow'), null, { timeout: 15000 });
+  assert.equal(site.asked[LATE[0]], 2);
+  await q.tap('[data-a=go][data-id=sand]:not([disabled])');
+  assert.equal(await q.evaluate(() => G.Town.at), 'sand');
+  assert.deepEqual(errors, []);
   await q.close();
   site.close();
 }
@@ -1474,7 +1512,7 @@ async function evening({ p }) {
 
 firstOrder.indoors = true;
 tale.opening = true;
-const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '换版那一刻': swap, '标题页不存档': peek, '老存档换新版': whatsNew, '支线故事': side, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '收了市去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
+const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '换版那一刻': swap, '外镇的画晚到': later, '标题页不存档': peek, '老存档换新版': whatsNew, '支线故事': side, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '收了市去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
 
 // 别的段落各自放一个文件：tests/touch-名字.cjs 导出 (kit) => ({ '段名': async ({ p, touch, fingers }) => { … } })，函数上可以挂 indoors、opening
 const KIT = { assert, WIDE, TALL, skip, open, forward, settle, onScreen, says, layout };

@@ -28,9 +28,9 @@
     render: () => {
       const s = G.state;
       return `<div class="trips">${G.Town.IDS.map((id) => {
-        const t = G.TOWNS[id], me = s.towns[id], shut = s.buildings.road < t.road, why = G.Town.why(s, id);
+        const t = G.TOWNS[id], me = s.towns[id], shut = s.buildings.road < t.road, here = G.TownArt.here(id), why = G.Town.why(s, id) || (here ? '' : '车夫在套车，稍等一下');
         return `<div class="dest${shut ? ' shut' : ''}">
-          <img class="view" src="${url('card:' + id, () => G.RideArt.card(id))}" alt="" draggable="false">
+          <img class="view" src="${here ? url('card:' + id, () => G.RideArt.card(id)) : url('card', () => G.Px.make(176, 88))}" alt="" draggable="false">
           <div class="where"><b>${t.name}</b><span class="lv${me.been ? '' : ' off'}">${me.been ? `去过 ${me.been} 回` : '没去过'}</span>${me.been ? `<span class="star-n">${ico('star', 's')}${G.Flavor.total(s, id)}</span>` : ''}${s.branch[id] ? '<span class="lv leaf">开着分店</span>' : ''}</div>
           <p>${t.desc}</p>
           ${things(goodsOf(t).concat([t.dish, t.second.dish].filter((q) => s.known[q])))}
@@ -154,6 +154,7 @@
   V.init = () => {
     const on = G.Town.hear, toast = G.UI.toast;
     later = null;
+    G.bus.on('late:in', () => { if (P.current() === 'station') P.redraw(); });      // 外镇的画到了，车也套好了
     on('town:ride', (e) => { later = []; G.Scenes.play('ride', stopped, e); });
     on('town:arrive', ({ id, first }) => { if (first) tell(`头一回来${G.TOWNS[id].name}。跟镇民聊聊，就知道外地客人爱吃什么`, 'good'); });
     on('town:back', ({ id, how, got }) => {

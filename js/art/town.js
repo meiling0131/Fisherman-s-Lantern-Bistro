@@ -28,12 +28,14 @@
   };
   /** 这一处的画；在村里、在海上没有。 */
   A.of = (id) => ARTS[id];
+  /** 画到了没有：外镇的画开了局才下载，见 index.html 里的 later。 */
+  A.here = (id) => !!ARTS[id];
 
   // ---------- 镇民 ----------
   /** 那边来的过路人、住客：衣裳照常，头上是当地的打扮。 */
   A.stranger = (town, seed) => {
     const base = Object.assign({}, S.plain(Math.abs(seed % 97) + 5));
-    return Object.assign(base, ARTS[town].stranger(Math.abs(seed) % 5, Math.abs(seed >> 3) % 5, base.shirt));
+    return !A.here(town) ? base : Object.assign(base, ARTS[town].stranger(Math.abs(seed) % 5, Math.abs(seed >> 3) % 5, base.shirt));
   };
   /** 镇民一帧：dir 朝哪边，step 0–2 走路的帧。 */
   A.folk = (id, dir, step) => memo(`folk:${id}:${dir}:${step}`, () => {
