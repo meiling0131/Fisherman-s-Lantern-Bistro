@@ -164,6 +164,14 @@ test('新添三套，凑得齐；一套里的几件都买得到', () => {
   }
 });
 
+test('成套那一栏里的每一件，家具册里都翻得到：厢房没接，院子那几套先不列', () => {
+  for (let cot = 1; cot <= G.BUILDINGS.cottage.max; cot++) {
+    const s = start({ cot }), tabs = D().tabs(s).map(([id]) => id);
+    for (const q of D().sets(s)) for (const id of q.ids) assert.ok(tabs.includes(F[id].tab), `${cot} 级：${q.name} ${F[id].name}`);
+    assert.equal(D().sets(s).some((q) => q.id === 'yard'), cot >= 6, `${cot} 级`);
+  }
+});
+
 /** 温馨度凑到 n 点以上：从便宜的买起，先摆屋里，再摆院子。返回花了多少。 */
 function furnish(s, n) {
   let cost = 0;
