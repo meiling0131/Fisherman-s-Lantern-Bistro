@@ -1090,6 +1090,7 @@ async function trip({ p, touch }) {
     s.inv.crucian = 30;
     for (const h of G.Story.HOPES) s.tale.hopes[h.id] = 1;
     G.Tale.visitor = G.Side.visitor = () => null;                                 // 故事里的客人不来：一回村就弹出他的话，后头点不着
+    for (const t of G.TOWNS.sand.out.talks) s.towns.sand.said[t.id] = 1;          // 镇子外头的事另有一份，见 touch-out.cjs
     G.Residents.sync(s);
     s.residents[0].job = 'chef'; s.residents[1].job = 'waiter';
     G.Map.refresh(G.map, s);
@@ -1261,6 +1262,7 @@ async function flavor({ p }) {
     const s = G.state;
     let n = 0;
     for (const id of G.RECIPE_ORDER) if (!s.flavor.sand[id] && !G.RECIPES[id].town && n < 4) { s.flavor.sand[id] = { star: 3, add: ['cumin'] }; n++; }
+    for (const t of G.TOWNS.sand.out.talks) s.towns.sand.said[t.id] = 1;          // 镇子外头的事另有一份，见 touch-out.cjs
     G.Town.go('sand');
   });
   await p.tap('.scene:not(.out) [data-a=skip]');

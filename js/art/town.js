@@ -192,9 +192,9 @@
     }
     const draw = (me && me.sprites[o.kind]) || COMMON[o.kind];
     if (!draw) return null;
-    const c = draw(o, t, env), bottom = (o.y + o.h) * TILE;
+    const c = draw(o, t, env), bottom = Math.round((o.y + o.h) * TILE);
     return {
-      c, x: o.x * TILE + Math.round((o.w * TILE - c.width) / 2), y: bottom - c.height + 1, foot: (me && me.foot[o.kind]) || FOOT[o.kind] || 0,
+      c, x: Math.round(o.x * TILE + (o.w * TILE - c.width) / 2), y: bottom - c.height + 1, foot: (me && me.foot[o.kind]) || FOOT[o.kind] || 0,
       sort: o.flat && !o.tall ? 0 : bottom - 1,                                    // 走得上去、又没有高度的，是铺在地上的
       alpha: o.flat && o.tall > 16 ? roof(o, env.who || G.player) : undefined,        // 走得进去、又高过人的，是搭在头顶上的
     };

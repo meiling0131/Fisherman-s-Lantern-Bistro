@@ -4,8 +4,10 @@
 (function (G) {
   'use strict';
 
-  const at = G.TownMap.at, SU = '撑船的阿苏', LAN = '编席的兰姑';
+  const O = G.Outing, at = G.TownMap.at, SU = '撑船的阿苏', LAN = '编席的兰姑';
   const NAMES = [['su', SU, 'salt'], ['lan', LAN, 'sweet'], ['ge', '放鸭的小葛', 'sour'], ['bo', '割苇的伯伯', 'hot'], ['ying', '采菱的阿莺', 'aroma']];
+
+  let duck = null, goal = null;                                    // 荡边一只鸭子：自己走走停停，喂过一口就跟着她
 
   G.Decor.add('wall', 'wall', 'reedbroom', '芦花帚', 1, 1, 22, 0, 4, '扫过的地方都是软的', { use: 'look', label: '看看', say: ['落下来一朵芦花'] });
 
@@ -89,7 +91,15 @@
       swap: { name: '编席的摊子', area: '', every: 2, say: '后天还来。', away: '席子收走了。', offers: [{ want: { caltrop: 2 }, give: { lotus: 2 } }, { want: { wood: 4 }, give: { sugar: 3 } }, { want: { reed_grill: 1 }, give: { coins: 130 } }] },
       mount: { kind: 'skiff', icon: 'boat', name: '小船', at: [13, 14], speed: 1.3, boat: true },
       sights: [{ id: 'reeds', name: '一荡芦花', at: [17, 13], say: '白的是花，亮的是水。' }, { id: 'hill', name: '草坡顶上', at: [36, 5], area: 'slope', say: '看得见来时的那条船。' }],
-      acts: { gong: { handy: () => ({ label: '敲一下' }), use: (s, o) => G.bus.emit('town:hello', { x: o.x * 16 + 8, y: o.y * 16, text: '当——' }) } },
+      acts: {
+        gong: { handy: () => ({ label: '敲一下' }), use: (s, o) => G.bus.emit('town:hello', { x: o.x * 16 + 8, y: o.y * 16, text: '当——' }) },
+        duck: { handy: () => ({ label: '喂一口', late: 3 }), use: (s, o) => { o.fed = true; G.bus.emit('town:hello', { x: o.x * 16 + 8, y: o.y * 16, text: '嘎！' }); } },
+      },
+      enter: () => { duck = O.release({ kind: 'duck', act: 'duck', x: 11, y: 19 }); goal = { x: 11, y: 19, wait: 2 }; },
+      tick: (dt) => {
+        if (duck.fed) return O.follow(duck, G.player, 2, 4.5, dt);
+        if (O.step(duck, goal.x, goal.y, 1.2, dt) && (goal.wait -= dt) < 0) goal = { x: G.randRange(7, 21), y: G.randRange(18, 20), wait: G.randRange(1, 4) };
+      },
     },
   });
 })(globalThis.G = globalThis.G || {});

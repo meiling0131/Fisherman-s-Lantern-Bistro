@@ -515,6 +515,76 @@ test('水中间下不了船：动作键不写上岸，挖、采也不会把人�
   assert.equal(G.Sim.near().label, '上岸');
 });
 
+// ---------- 会走的小家伙、自家的玩法 ----------
+
+const YARD = { duck: null, goal: null, fed: 0, entered: 0, ticks: 0 };
+G.Town.add('yard', sampleTown({ name: '有鸭子的地方', games: {}, map: { rows: sampleTown().map.rows.map((r, y) => (y >= 17 && y <= 20 ? r.slice(0, 12) + '#' + r.slice(13) : r)) }, out: {
+  enter: () => { YARD.entered++; YARD.duck = O.release({ kind: 'duck', act: 'duck', x: 6, y: 21 }); },
+  tick: (dt) => { YARD.ticks++; if (YARD.goal === 'her') O.follow(YARD.duck, G.player, 2, 6, dt); else if (YARD.goal) O.step(YARD.duck, ...YARD.goal, 4, dt); },
+  acts: { duck: { handy: () => ({ label: '喂一口' }), use: () => { YARD.fed++; }, call: () => (YARD.fed ? '' : '喂鸭子') } },
+} }));
+/** 到了有鸭子的地方。 */
+function yard(goal) { Object.assign(YARD, { goal: null, fed: 0, entered: 0, ticks: 0 }); const s = begin('yard'); YARD.goal = goal || null; return s; }
+
+test('自家的玩法：一到就放出来，每帧叫一次；回了村就都没了，也不再叫', () => {
+  const s = yard();
+  assert.equal(YARD.entered, 1);
+  assert.ok(G.map.objects.includes(YARD.duck));
+  run(0.5);
+  assert.equal(YARD.ticks, 30);
+  O.relay(s);
+  assert.ok(G.map.objects.includes(YARD.duck), '地图重摆一遍，还是那一只');
+  G.Town.back();
+  run(0.5);
+  assert.equal(YARD.ticks, 30);
+  assert.ok(!G.map.objects.some((o) => o.kind === 'duck'));
+});
+
+test('会走的小家伙：一格一格的坐标带着小数走，走不了的地方蹭着边过去；到了、动不了说一声', () => {
+  yard([9, 21]);
+  const d = YARD.duck;
+  run(0.5);
+  assert.ok(d.x > 7.9 && d.x < 8.1 && d.side === 1 && d.gone > 1.9, `一秒四格，走到 ${d.x}`);
+  run(1);
+  assert.ok(Math.abs(d.x - 9) < 1e-3 && Math.abs(d.y - 21) < 1e-3, `停在 ${d.x},${d.y}`);
+  assert.equal(O.step(d, 9, 21, 4, 0.1), true);
+  YARD.goal = [14, 18];                                                              // 中间隔着一道墙（第 12 列，17 到 20 行）
+  for (let i = 0; i < 300; i++) { G.Sim.update(1 / 60); assert.ok(G.Map.walkable(G.map, Math.floor(d.x + 0.5), Math.floor(d.y + 0.5)), `进了墙里 ${d.x},${d.y}`); }
+  assert.ok(d.x < 12);
+  assert.equal(O.step(d, 14, d.y, 4, 1 / 60), true, '顶着墙，动不了');
+  assert.equal(d.side, 1);
+});
+
+test('跟着她走：踩着她的脚印，她绕得过去的地方它也绕得过去，隔开几步，不挤在她脚底下', () => {
+  yard();
+  put(9, 18); run(0.1);
+  Object.assign(YARD.duck, { x: 8, y: 18 });
+  YARD.goal = 'her';
+  for (const [x, y, t] of [[0, 1, 1.2], [1, 0, 1.6], [0, -1, 1.2]]) { G.Sim.steer(x, y); run(t); }      // 往下、往右、再往上：绕过墙角
+  G.Sim.steer(0, 0); run(1);
+  const at = G.player, d = YARD.duck, far = G.dist(at.x, at.y, d.x * T + 8, d.y * T + 8);
+  assert.ok(at.x > 13 * T && d.x > 12, `她 ${at.x / T}，它 ${d.x}`);
+  assert.ok(far > 10 && far < 40, `隔着 ${far}`);
+});
+
+test('会走的也点得到、动作键够得着，大按钮领得过去', () => {
+  yard();
+  assert.equal(G.Sim.guide().label, '问问口味 0/5');
+  const s = G.state, m = s.towns.yard;
+  Object.assign(m, { heard: { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 }, trade: true }); s.known.cumin_loach = 1;
+  YARD.duck.x = 8.4; YARD.duck.y = 20.7;
+  assert.equal(G.Sim.guide().label, '喂鸭子');
+  G.Sim.navigate(G.Sim.guide());
+  run(5);
+  assert.equal(YARD.fed, 1);
+  put(9, 21); run(0.05);
+  assert.equal(G.Sim.near().label, '喂一口');
+  put(4, 21); run(0.05);
+  G.Sim.tap(8.9 * T, 21.2 * T);
+  run(4);
+  assert.equal(YARD.fed, 2);
+});
+
 test('话里能让她选一句：选了哪句记在这一处的 said 里，后头的话看得见；没有界面就当选了头一句', () => {
   const s = begin(), show = G.Days.show, said = [];
   const talk = (id, lines) => ({ id, who: 'a', lines });

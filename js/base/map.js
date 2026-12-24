@@ -165,8 +165,9 @@
     let cands = (obj.stands || []).filter((t) => M.walkable(map, t.x, t.y));
     if (!cands.length) {
       cands = [];
-      for (let x = obj.x; x < obj.x + obj.w; x++) { cands.push({ x, y: obj.y - 1 }, { x, y: obj.y + obj.h }); }
-      for (let y = obj.y; y < obj.y + obj.h; y++) { cands.push({ x: obj.x - 1, y }, { x: obj.x + obj.w, y }); }
+      const X = Math.round(obj.x), Y = Math.round(obj.y);                  // 会走的，坐标带着小数
+      for (let x = X; x < X + obj.w; x++) { cands.push({ x, y: Y - 1 }, { x, y: Y + obj.h }); }
+      for (let y = Y; y < Y + obj.h; y++) { cands.push({ x: X - 1, y }, { x: X + obj.w, y }); }
       cands = cands.filter((t) => M.walkable(map, t.x, t.y));
     }
     let best = null, bestD = Infinity;

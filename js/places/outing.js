@@ -10,6 +10,7 @@
 //   mount   { kind 画成什么, icon 动作键上的图标, name, at [x, y] 早上在哪儿, area, speed 快几成, boat 是船：只在水上走 }
 //   sights  [{ id, name, at [x, y], area, r 离多近算看见（像素）, night 夜里才有, when(s, me), say, high 明信片上人站在多高的地方：0 顶上、1 底下，不写是 0.62 }]；gift 看全了送哪件家具
 //   acts    { 名字: { handy(s, o) -> { label, late }, use(s, o), call(s, o) 有事要做时大按钮上写什么，没有是空串 } }。镇上自己的：地图上 act 写这个名字的东西怎么说、怎么用
+//   enter(s)、tick(dt, s)  镇上自己的玩法：一到那儿叫一次；人在那儿每帧叫一次（说话、开着面板的时候世界停着，不叫）。会走的小家伙用 O.release、O.step、O.follow
 // 「东西」可以是料、鱼、菜、小玩意、家具，也可以是 wood、stone、coins；给的里头写菜谱的代号，就是教会她做那道菜。
 // 存档：towns[镇] 里 open { 片: 哪天开的 } said { 话: 哪天说的 } seen { 景: 哪天看的 } bag { 小玩意: 几件 } miss { 稀罕的: 连着几回没挖到 } best { 坡: { n, t } }
 //   今天做过的在 daily.out，键是「镇:哪一样:第几处」：slope 记得过几份，别的记 1
@@ -20,7 +21,7 @@
   /** run 正滑着的那一趟；work 正挖着的那一处；ride 骑着的脚力。都是运行时的，不进存档。 */
   const O = (G.Outing = { run: null, work: null, ride: null });
 
-  const NONE = { areas: {}, curios: {}, talks: [], slopes: [], dig: null, wild: [], swap: null, mount: null, sights: [], gift: '', acts: {} };
+  const NONE = { areas: {}, curios: {}, talks: [], slopes: [], dig: null, wild: [], swap: null, mount: null, sights: [], gift: '', acts: {}, enter: null, tick: null };
   const SLOPES = {};                   // 各处的坡，按 id 收着
   /** 登记一处的时候，补上没写的。 */
   O.fit = (out) => { const d = Object.assign({}, NONE, out); for (const q of d.slopes) SLOPES[q.id] = q; return d; };
@@ -34,9 +35,9 @@
   const quiet = () => { const p = G.player; G.Actor.stop(p); p.intent = p.queued = p.act = null; };
   const drop = (o) => { G.map.objects = G.map.objects.filter((q) => q !== o); };
 
-  let steed = null;                    // 停在地上的脚力，是地图上的一样东西
+  let steed = null, loose = [];        // 停在地上的脚力、放出来的小家伙，都是地图上的一样东西
   /** 换了一局、离开一处：手上的都放下。 */
-  O.reset = () => { if (G.player) G.player.z = 0; O.run = O.work = O.ride = steed = null; };
+  O.reset = () => { if (G.player) G.player.z = 0; O.run = O.work = O.ride = steed = null; loose = []; };
 
   // ---------- 东西 ----------
 
@@ -72,12 +73,12 @@
   /** 地图上这一样眼下有没有。 */
   O.shown = (s, id, t) => { const m = s ? s.towns[id] : { open: {} }; return (!t.open || !!m.open[t.open]) && !m.open[t.shut] && (!t.when || (!!s && !!t.when(s, m))); };
   /** 地图重摆一遍（还是那一张）：开了新的一片、添了撤了东西的时候。 */
-  O.relay = (s) => { Object.assign(G.map, G.TownMap.build(G.Town.at, s)); if (steed) G.map.objects.push(steed); };
+  O.relay = (s) => { Object.assign(G.map, G.TownMap.build(G.Town.at, s)); G.map.objects.push(...loose); if (steed) G.map.objects.push(steed); };
   O.open = (s, area) => {
     if (O.isOpen(s, area)) return;
     me(s).open[area] = s.day;
     O.relay(s);
-    if (def().mount && def().mount.area === area) O.arrive(s);
+    if (def().mount && def().mount.area === area) stable(s);
     G.bus.emit('out:open', { id: G.Town.at, area, name: def().areas[area] });
   };
 
@@ -249,6 +250,27 @@
     return !!at && G.Sim.walk(center(at.x), center(at.y), () => { if (alight()) then(); }) === 'move';
   };
 
+  // ---------- 会走的小家伙 ----------
+  // 鸭子、小鹿、熊猫：也是地图上的一样东西，kind、act、tall 照写，样子照登记，点得到、动作键够得着、大按钮领得过去；只是 x、y（格）带着小数，不挡路
+
+  /** 放一只出来，写在 enter 里；离开那儿就没了。goes 走哪儿：land 陆上（不写就是）、water 水里、both 都行。画的时候用得上：side 脸朝哪边（-1 左、1 右），gone 一共走了几格。 */
+  O.release = (o) => { const q = Object.assign({ w: 1, h: 1, tall: 8, goes: 'land', side: 1, gone: 0, prints: [] }, o); loose.push(q); G.map.objects.push(q); return q; };
+  function shift(o, x, y) { if (Math.abs(x - o.x) > 1e-3) o.side = x < o.x ? -1 : 1; o.gone += Math.hypot(x - o.x, y - o.y); o.x = x; o.y = y; }
+  /** 往 (x, y) 挪一步，speed 一秒几格；正面走不了就蹭着边走。到了、动不了返回 true。 */
+  O.step = (o, x, y, speed, dt) => {
+    const fits = ([a, b]) => { const tx = Math.floor(a + 0.5), ty = Math.floor(b + 0.5); return G.Map.isWater(G.map, tx, ty) ? o.goes !== 'land' : o.goes !== 'water' && G.Map.walkable(G.map, tx, ty); };
+    const dx = x - o.x, dy = y - o.y, k = Math.min(1, speed * dt / (Math.hypot(dx, dy) || 1)), nx = o.x + dx * k, ny = o.y + dy * k;
+    const to = [[nx, ny], [nx, o.y], [o.x, ny]].find((q) => Math.hypot(q[0] - o.x, q[1] - o.y) > 1e-3 && fits(q));
+    if (to) shift(o, ...to);
+    return !to || k === 1;
+  };
+  /** 踩着 lead（人，或者另一只）的脚印走，隔开 gap 步：他过得去的地方它都过得去。跟上了返回 true。 */
+  O.follow = (o, lead, gap, speed, dt) => {
+    const feet = (q) => ({ x: center(q.x), y: center(q.y) }), at = feet(o), moved = G.Town.tail(at, o.prints, lead.prints ? feet(lead) : lead, gap, speed * TILE, dt);
+    shift(o, (at.x - 8) / TILE, (at.y - 8) / TILE);
+    return !moved;
+  };
+
   // ---------- 坡 ----------
 
   const STEP = 2;                                // 弯线上隔几像素一个点
@@ -413,8 +435,10 @@
 
   // ---------- 动作键、大按钮 ----------
 
-  /** 刚到：脚力在老地方等着。 */
-  O.arrive = (s) => { const m = def().mount; if (m && O.isOpen(s, m.area)) park(center(m.at[0]), center(m.at[1])); };
+  /** 脚力在老地方等着。 */
+  const stable = (s) => { const m = def().mount; if (m && O.isOpen(s, m.area)) park(center(m.at[0]), center(m.at[1])); };
+  /** 刚到，地图已经铺好了。 */
+  O.arrive = (s) => { stable(s); if (def().enter) def().enter(s); };
   /** 不冲着哪样东西，自己手上的事：滑着的时候跳；骑着的时候下来（船要靠着岸）。 */
   O.near = () => {
     if (O.run) return { kind: 'thing', label: '跳', target: { act: 'slope', icon: 'up', id: O.run.q.id } };
@@ -500,7 +524,8 @@
 
   /** 正滑着返回 true：走路的那一套这一帧不用跑。 */
   O.update = (dt, s) => {
-    const p = G.player;
+    const p = G.player, { tick } = def();
+    if (tick) tick(dt, s);
     if (O.run) { glide(dt); return true; }
     if (O.work) toil(s, dt);
     if (brink(s, p)) return true;

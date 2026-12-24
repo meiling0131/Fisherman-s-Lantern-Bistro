@@ -152,6 +152,23 @@ for (const id of G.Town.IDS) {
     assert.ok(t.mateSays(s).length >= 2);
   });
 
+  test(`${t.name}：到了那儿待上一分钟，自家的玩法转得动；会走的小家伙不进墙、不出图，站着的地方跟它走哪儿对得上`, () => {
+    const s = grown(9, 5);
+    if (!G.Town.known(s, id)) s.towns[id].been = 1;
+    for (const a of Object.keys(areas)) s.towns[id].open[a] = 1;
+    assert.ok(G.Town.go(id), G.Town.why(s, id));
+    const loose = G.map.objects.filter((o) => o.goes);
+    for (let i = 0; i < 1800; i++) {
+      if (i % 300 === 0) G.Sim.steer(...[[1, 0], [0, 1], [-1, 0], [0, -1]][(i / 300) % 4]);
+      G.Sim.update(1 / 30);
+      for (const o of loose) {
+        const x = Math.floor(o.x + 0.5), y = Math.floor(o.y + 0.5), wet = M.isWater(G.map, x, y);
+        assert.ok(M.inBounds(G.map, x, y) && (wet ? o.goes !== 'land' : M.walkable(G.map, x, y) && o.goes !== 'water'), `${o.kind} 走到 (${o.x.toFixed(2)},${o.y.toFixed(2)}) 去了`);
+      }
+    }
+    G.Town.back();
+  });
+
   const mine = Object.values(out.acts).some((q) => q.call);
   test(`${t.name}：大按钮一路领着走得通`, () => {
     if (mine) {      // 有自己的面板，得自己告诉机器人怎么办
