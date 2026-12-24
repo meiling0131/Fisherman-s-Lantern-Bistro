@@ -51,10 +51,10 @@
   /** 有几间民居，正盖着的也算。 */
   B.houseCount = (s) => G.HOUSE_IDS.filter((id) => s.buildings[id] > 0 || B.site(s, id)).length;
 
-  /** 把 id 升到 toLevel 要小馆几级（小馆自己不受限）。 */
+  /** 把 id 升到 toLevel 要小馆几级（小馆自己不受限）。没另写的，升到几级就要几级，到小馆的顶为止。 */
   B.needRestaurant = (id, toLevel) => {
     const def = G.buildingDef(id);
-    return id === 'restaurant' ? 0 : def.req ? def.req[toLevel] : Math.max(toLevel, def.reqRestaurant || 0);
+    return id === 'restaurant' ? 0 : def.req ? def.req[toLevel] : Math.min(G.BUILDINGS.restaurant.max, Math.max(toLevel, def.reqRestaurant || 0));
   };
 
   /** 盖它之前要先有什么：{ 建筑: 几级 }。 */

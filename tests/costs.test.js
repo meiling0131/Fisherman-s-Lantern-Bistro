@@ -84,3 +84,11 @@ test('先发工钱，再修机器', () => {
 test('建造面板说得出每天要多少保养费', () => {
   for (const id of G.Auto.IDS) for (let lv = 1; lv <= 5; lv++) assert.match(G.buildingEffect(id, lv), new RegExp(`保养一天 ${G.Auto.KEEP[lv]} 金币`));
 });
+
+test('每座楼每一级都够得着：要的小馆、要先有的楼，都不超过它们自己的顶', () => {
+  const B = G.Building, top = (id) => G.buildingDef(id).max;
+  for (const id of G.BUILDING_IDS) for (let lv = 1; lv <= top(id); lv++) {
+    assert.ok(B.needRestaurant(id, lv) <= top('restaurant'), `${G.buildingName(id)} ${lv} 级要小馆 ${B.needRestaurant(id, lv)} 级`);
+    for (const [dep, n] of Object.entries(B.needs(id, lv))) assert.ok(n <= top(dep), `${G.buildingName(id)} ${lv} 级要${G.buildingName(dep)} ${n} 级`);
+  }
+});
