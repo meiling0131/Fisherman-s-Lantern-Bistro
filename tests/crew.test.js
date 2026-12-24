@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { G, fresh, record } = require('./helpers');
+require('../js/art/crewbook.js');      // 日记那一册，晚到的
 
 const C = G.Crew, R = G.Residents;
 /**
@@ -371,22 +372,22 @@ test('改差事：没出海当天就算，出了海算明天的', () => {
   assert.equal(C.sail(s, { job: '发呆' }), false);
 });
 
-test('日记：没装上册子也照样记带回来什么；只留最近十二条', () => {
-  const s = bay(1, 1), pages = C.PAGES.splice(0);
+test('日记：话还没下到，也照样记带回来什么；只留最近十二条', () => {
+  const s = bay(1, 1), { write } = C;
+  C.write = null;
   try {
     for (let i = 0; i < 15; i++) { trip(s); s.day++; s.daily = G.newDaily(s.day); }
     assert.equal(s.crew.log.length, 12);
     const e = s.crew.log[s.crew.log.length - 1];
     assert.equal(e.d, s.day - 1);
     assert.equal(e.id, '');
-    assert.ok(C.read(e).length > 0, '总有一句话说');
+    assert.ok(C.read(e)[0].length > 4, '总有一句话说');
     assert.ok(e.coins >= 0 && e.got && e.who.length === 1);
-  } finally { C.PAGES.push(...pages); }
+  } finally { C.write = write; }
 });
 
 // ---------- 日记写的话 ----------
 
-require('../js/art/crewbook.js');      // 晚到的那一册
 const own = () => C.PAGES.filter((p) => !p.reply && !p.find), LETTER = { a: 1, b: 2, c: 3 };
 
 test('日记册：平常的一百多页，探到的一样一页；一句不长，没有两句一样的，话里的人都在船上', () => {
@@ -486,8 +487,9 @@ test('日记：昨天问的话，今天照她挑的写；碰上探到新东西�
   assert.equal(s.crew.log[2].luck, undefined);
   // 话还没下到的时候：问过的先留着
   s.crew.ask = { id: q.id, pick: 0 };
-  const pages = C.PAGES.splice(0);
-  try { night(); trip(s); assert.equal(s.crew.log[3].id, ''); assert.deepEqual(s.crew.ask, { id: q.id, pick: 0 }); } finally { C.PAGES.push(...pages); }
+  const { write } = C;
+  C.write = null;
+  try { night(); trip(s); assert.equal(s.crew.log[3].id, ''); assert.deepEqual(s.crew.ask, { id: q.id, pick: 0 }); } finally { C.write = write; }
   night(); trip(s);
   assert.equal(s.crew.log[4].id, q.ask.then[0]);
 });
@@ -547,13 +549,16 @@ test('头一趟：船工上了船先不走，等她来码头说一声；她不�
   assert.equal(C.phase(s).st, 'moor');
   assert.match(R.status(s, hands(s)[0]), /等你/);
   at(24, 22); assert.equal(G.Side.due(s), '', '得到码头上去送');
-  at(41, 30); assert.equal(G.Side.due(s), 'crew3');
+  for (const [x, y] of [[40, 31], [41, 31], [41, 33], [42, 31], [43, 30], [43, 32]]) {
+    assert.ok(G.Map.walkable(G.map, x, y), `${x},${y}`);
+    at(x, y); assert.equal(G.Side.due(s), 'crew3', `船跟前哪一边都算送到了：${x},${y}`);
+  }
   G.Side.play('crew3');
   run(1);
   assert.equal(C.phase(s).st, 'leave', '话说完就解缆');
   assert.equal(G.Side.due(s), '', '船还没回来');
   until(16.6);
-  at(41, 30);
+  at(42, 31);
   assert.equal(G.Side.due(s), 'crew4', '头一趟回来，老周来看船底');
   // 不去送
   const full = trip(bay(1, 1)), t = bay(1, 1, { fresh: true });
@@ -628,6 +633,52 @@ test('树和石头一格不挪', () => {
   s.buildings.trawler = 4; s.buildings.dock = 5;
   const b = G.Map.build(s);
   assert.deepEqual(a.trees, b.trees); assert.deepEqual(a.rocks, b.rocks);
+});
+
+// ---------- 点船、见识 ----------
+
+test('点渔船：没船是去造，有船就翻开派差事那页；走到跟前，动作键上写着渔船', () => {
+  const s = bay(0, 0), log = record('ui:open'), at = () => G.map.objects.filter((o) => o.act === 'build' && o.id === 'trawler');
+  const go = (o) => { log.length = 0; G.Sim.visit(o); run(60, () => log.length); return log.length ? log[0].p : null; };
+  assert.equal(at().length, 1, '还没船，只有沙滩上那块空地');
+  assert.deepEqual(go(at()[0]), { panel: 'build', id: 'trawler' });
+  s.buildings.trawler = 1; G.Map.refresh(G.map, s);
+  assert.equal(at().length, 2, '船造好了，场子和船都点得着');
+  for (const o of at()) assert.equal(go(o).panel, 'crew');
+  G.player.x = 41.5 * G.TILE; G.player.y = 32.5 * G.TILE;                     // 站在栈桥上
+  G.fish.length = 0;                                                          // 圈里有鱼的话，先是叉鱼
+  assert.equal((G.Sim.near() || {}).label, '渔船');
+  log.length = 0; G.Sim.act(); run(30, () => log.length);
+  assert.equal(log[0].p.panel, 'crew');
+});
+
+test('见识：造船、出海、拼海图三件接着来；派下去了、只等着的时候不催', () => {
+  const s = bay(0, 0, { day: 1 }), ids = () => G.Quests.errands(s).map((e) => e.def.id), def = (id) => G.ERRANDS.find((e) => e.id === id);
+  for (const e of G.ERRANDS) if (!['trawler', 'voyage', 'seamap'].includes(e.id)) s.quest.side[e.id] = 2;
+  assert.deepEqual(ids(), ['trawler']);
+  s.coins = 9e5; s.wood = s.stone = 9999;
+  assert.equal(G.Quests.now(s).def.id, 'trawler');
+  assert.equal(G.Sim.guide().obj.id, 'trawler');
+  s.side.seen = Object.fromEntries(Object.entries(s.side.seen).filter(([k]) => !k.startsWith('crew')));
+  s.quest.side = {}; assert.equal(ids().includes('trawler'), false, '老周还没开口，不提');
+  for (const id of ['crew1', 'crew2', 'crew3', 'crew4', 'crew5']) s.side.seen[id] = 24;
+  for (const e of G.ERRANDS) if (!['trawler', 'voyage', 'seamap'].includes(e.id)) s.quest.side[e.id] = 2;
+  s.buildings.trawler = 1; G.Map.refresh(G.map, s); G.Quests.update(s);
+  assert.equal(G.Quests.claimSide(s, 'trawler') > 0, true);
+  assert.deepEqual(ids(), ['voyage']);
+  assert.equal(def('voyage').now(s), true, '还没请人，有事可做');
+  assert.equal(G.Sim.guide().obj.id, 'trawler');
+  R.assign(s, s.residents[0].id, 'sailor');
+  assert.equal(def('voyage').now(s), false, '人请好了，等着就行');
+  for (let i = 0; i < 3; i++) { trip(s); s.day++; s.daily = G.newDaily(s.day); }
+  G.Quests.update(s);
+  assert.ok(G.Quests.claimSide(s, 'voyage') > 0);
+  s.buildings.trawler = 2;
+  assert.deepEqual(ids(), ['seamap']);
+  assert.equal(def('seamap').goal, C.CHART, '拼齐那一样是第几样，就要几');
+  assert.equal(def('seamap').now(s), true, '没派去探路');
+  C.sail(s, { job: 'scout' });
+  assert.equal(def('seamap').now(s), false);
 });
 
 // ---------- 存档 ----------

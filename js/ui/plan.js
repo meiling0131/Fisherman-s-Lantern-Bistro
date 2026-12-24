@@ -136,6 +136,7 @@
     if (w.serve) out.push(`上菜 ${w.serve}`);
     if (w.room) out.push(`客房 ${w.room} 趟`);
     if (w.hit) out.push(`工地敲了 ${w.hit} 下`);
+    if (s.daily.crew.who.includes(r.id)) out.push('出海一趟');
     return out.map((t) => `<em>${t}</em>`).join(' ');
   }
   const PARTS = { guests: ['招待', 40], skill: ['掌勺', 20], combo: ['连上', 20], earned: ['收入', 20] };
@@ -170,6 +171,7 @@
       if (sum.mart) tiles += tile('其中大集', `${ico('coin', 's')}+${sum.mart}`, 'plus');
       if (sum.inn) tiles += tile('客栈', `${ico('coin', 's')}+${sum.inn}`, 'plus');
       if (sum.sea) tiles += tile('出海', `${ico('coin', 's')}+${sum.sea}`, 'plus');
+      if (sum.crew) tiles += tile('渔船', `${ico('coin', 's')}+${sum.crew}`, 'plus');
       if (sum.wages) tiles += tile('发工资', `${ico('coin', 's')}−${sum.wages}`, 'minus');
       if (sum.fix) tiles += tile('修机器', `${ico('coin', 's')}−${sum.fix}`, 'minus');
       right += `<div class="tiles">${tiles}</div>`;

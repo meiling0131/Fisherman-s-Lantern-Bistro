@@ -332,6 +332,9 @@
     { id: 'bottle', icon: 'bottle', text: '捞起 5 只漂流瓶', hint: '海上漂着的瓶子，开过去就捞起来了。里头都有一张条子。', goal: 5, reward: 800, when: past('light1'), cur: (s) => count(s.sea.notes) },
     { id: 'route', icon: 'sloop', text: '开通一条定期航线', hint: '送到过的灯，能在船坞开一条航线。每天早上自己把金币和海货带回来。', goal: 1, reward: 1200, when: past('light1'), cur: (s) => count(s.sea.route) },
     { id: 'haul', icon: 'croaker', text: '一趟捞上 20 条鱼', hint: '看见水底下一片影子就追上去，追着追着它们就累了。', goal: 20, reward: 1500, when: past('light2'), cur: (s) => s.sea.best.fish },
+    { id: 'trawler', icon: 'trawler', text: '造一条渔船，雇人开', hint: '在“建造”的“村子”里。造好了请船工上船，一天跑一趟，傍晚把鱼和钱带回来。', goal: 1, reward: 1000, when: told('trawler', 1, 5), cur: (s) => s.buildings.trawler },
+    { id: 'voyage', icon: 'net', text: '叫船工出海 3 趟', hint: '在“居民”里请一位船工。天一亮就走，下午四点多回来，还带一页航海日记。', goal: 3, reward: 1500, when: at('trawler', 1), now: (s) => !G.Crew.hands(s).length, cur: (s) => s.crew.trips },
+    { id: 'seamap', icon: 'chart', text: '把外头的海图拼齐', hint: '点渔船，派他们去探路，一趟多半有一样新的。船越大，走得越远。', goal: 11, reward: 5000, when: at('trawler', 2), now: (s) => s.crew.job !== 'scout', cur: (s) => s.crew.found },
     { id: 'fame', icon: 'chat', text: '摊位名气升到 3 级', hint: '自家摊位卖得越多，名气越大，来的买主越多，要的货也越多。', goal: 3, reward: 3000, when: (s) => s.bazaar.sold >= 300, cur: (s) => G.Bazaar.fame(s) },
     { id: 'abroad', icon: 'heart', text: '让 10 位外地客人吃得惯', hint: '去过外镇，那边的人就会来吃饭。端给他改良过的菜，合口味才算吃得惯。', goal: 10, reward: 2000, when: (s) => been(s) && s.stats.abroad > 0, cur: (s) => s.stats.abroad },
   ];

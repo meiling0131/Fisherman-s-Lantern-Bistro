@@ -12,7 +12,7 @@
   const home = (id) => { const d = G.FISH[id], t = G.TOWNS[d.town]; return t ? `${t.name}的${t.water}${d.zones.includes('pool') ? '' : '深处'}` : d.zones.map((z) => WHERE[z]).join('、') || G.SeaLore.WHERE[id]; };
   const STAPLE = { veg: 1, rice: 1, spice: 1 };              // 常年要用的配菜，手上没有也列着
   // 今天的东西从哪来（state.daily.log 的来源）
-  const FROM = { hand: ['basket', '自己抓'], fisher: ['spear', '渔夫'], trap: ['trap', '鱼笼'], wheel: ['wheel', '水车'], net: ['net', '起网机'], laborer: ['axe', '杂工'], lumber: ['lumber', '伐木风车'], quarry: ['quarry', '采石吊架'], garden: ['veg', '菜园'], farm: ['farm', '自家地里'], wild: ['leaf', '路边捡'], bazaar: ['market', '大集买的'], sea: ['sloop', '出海'] };
+  const FROM = { hand: ['basket', '自己抓'], fisher: ['spear', '渔夫'], trap: ['trap', '鱼笼'], wheel: ['wheel', '水车'], crew: ['trawler', '渔船'], net: ['net', '起网机'], laborer: ['axe', '杂工'], lumber: ['lumber', '伐木风车'], quarry: ['quarry', '采石吊架'], garden: ['veg', '菜园'], farm: ['farm', '自家地里'], wild: ['leaf', '路边捡'], bazaar: ['market', '大集买的'], sea: ['sloop', '出海'] };
   /** 今天进账：谁带回来多少，一样一条，长短照件数。 */
   function sources(s) {
     const log = s.daily.log, ids = Object.keys(FROM).filter((k) => log[k]).sort((a, b) => log[b] - log[a]);
@@ -31,6 +31,7 @@
       let h = !G.Town.at ? '' : `<div class="sec">${sea ? '船上的 <small>返航' : '背在身上的 <small>回村'}就放进鱼篓</small></div>${mine.length ? `<div class="grid">${mine.map((id) => cell(id, pack[id])).join('')}</div>` : `<div class="note">${sea ? '还空着。追上鱼群、捞起漂箱，都收在这儿。' : '还空着手。水里能叉鱼，市集上能买料。'}</div>`}`;
       h += `<div class="sec">${G.Town.at ? '家里的' : ''}鱼篓 <small>${G.fishCount(s)}/${G.fishCap(s)}${roomier(s)}</small></div>`;
       h += fish.length ? `<div class="grid">${fish.map((id) => cell(id, s.inv[id])).join('')}</div>` : '<div class="note">空空的。走到水边，点圈里的鱼就能抓。</div>';
+      if (G.Crew.hands(s).length && G.fishCount(s) > G.fishCap(s) * 0.7) h += line('trawler', '堆得有点多', '叫渔船拉到外头去卖，比收货摊贵三成', '<button class="act alt" data-a="open" data-id="crew">去派船</button>');
       h += sources(s);
       h += '<div class="sec">配菜 <small>货郎那里买，菜园长蔬菜，时令料在村里捡</small></div><div class="grid">';
       for (const id of Object.keys(G.ITEMS)) if (G.ITEMS[id].kind === 'side' && (STAPLE[id] || s.inv[id] > 0)) h += cell(id, s.inv[id] || 0, (s.inv[id] || 0) > 0 ? '' : 'dim');

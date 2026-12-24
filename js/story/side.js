@@ -17,6 +17,7 @@
   const NEAR = 13, EDGE = 4;       // 在小馆周围几格之内，才算在家；离自家的地几格之内也算
   const BAY = { x: 42, y: 26 };    // 海湾：这一格往东往南
   const DOCK = { x: 38.5, y: 28.5, r: 5 };      // 船坞边上：离这儿几格以内（出海回来就站在那儿）
+  const JETTY = { x: 41.5, y: 31.5, r: 3 };     // 造了渔船，栈桥跟前也算，哪怕已经踩进海湾
   const GONE = 11;                 // 小满回家以后，骆驼早上来，几点回去
   const POST = 2;                  // 家里的事，几天以后才写得进家书
   const SPICE = 5, WOOD = 6, FISH = 2, BUTTER = 2;      // 每天早上驮来几份料、门口几根柴；赶集日捎来几条鱼、几份酥油
@@ -117,8 +118,10 @@
     if (G.Town.at) return G.Town.at;
     if (G.Home.inside || p.floor === 2) return 'in';
     const x = p.x / TILE, y = p.y / TILE, r = map.restaurant;
+    const by = (q) => Math.hypot(x - q.x, y - q.y) <= q.r;
+    if (G.state.buildings.trawler && by(JETTY)) return 'dock';
     if (x >= BAY.x && y >= BAY.y) return 'bay';
-    return Math.hypot(x - r.ox - r.w / 2, y - r.oy - r.h) <= NEAR || (G.Farm.open(G.state) && G.Farm.gap(p.x, p.y) < EDGE * TILE) ? 'home' : Math.hypot(x - DOCK.x, y - DOCK.y) <= DOCK.r ? 'dock' : 'out';
+    return Math.hypot(x - r.ox - r.w / 2, y - r.oy - r.h) <= NEAR || (G.Farm.open(G.state) && G.Farm.gap(p.x, p.y) < EDGE * TILE) ? 'home' : by(DOCK) ? 'dock' : 'out';
   }
   const off = (s) => !s.tale.from || !!G.Tale.night || G.Tale.due(s);       // 他回来那天，支线让一让
 
