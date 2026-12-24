@@ -148,5 +148,24 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     assert.ok(await p.evaluate((c) => G.state.coins > c + 3000, was[1]), '钱带回来了');
   }
 
-  return { '渔船：头一趟，去送、去接、念头一页': first, '渔船：派差事': jobs, '渔船：念日记、拿主意': diary, '渔船：鱼篓满了拉去卖': sell };
+  /** 她自己也出了海：海图上看得见自家的渔船；点它，船自己开过去，喊一声、扔两条鱼过来。 */
+  async function meet({ p, touch }) {
+    await bay(p, 3, 3, { trips: 9, clock: 7 });
+    await p.evaluate(() => { const s = G.state; s.sea.trips = 3; G.Crew.cast(s); s.clock = 9.5; G.Panels.open('sea'); });
+    assert.equal(await p.locator('.sea-chart .me').count(), 1);
+    await p.tap('.sea-foot [data-a=go]');
+    await p.waitForFunction(() => G.Town.at === 'sea');
+    const at = await p.evaluate(() => { const q = G.Crew.spot(G.state); G.Sea.trip.wait = 1e9; Object.assign(G.player, { x: (q.x - 4.5) * 16, y: (q.y + 4.5) * 16, vx: 0, vy: 0 }); return { x: q.x * 16, y: q.y * 16 }; });
+    await settle(p);
+    assert.equal(await p.evaluate(() => G.state.daily.crew.met), 0);
+    await poke(p, touch, at.x, at.y);
+    await forward(p, () => G.state.daily.crew.met, 20);
+    assert.equal(await p.evaluate(() => G.sum(G.Sea.trip.got)), 2);
+    await p.evaluate(() => { for (let t = 0; t < 6; t += 1 / 60) G.Sim.update(1 / 60); });
+    const off = await p.evaluate(() => { const q = G.Crew.spot(G.state); return Math.hypot(G.player.x / 16 - q.x, G.player.y / 16 - q.y); });
+    assert.ok(off > 1.3 && off < 8, `挨着停下，不钻到船底下：${off.toFixed(1)}`);
+  }
+  meet.field = true;
+
+  return { '渔船：头一趟，去送、去接、念头一页': first, '渔船：海上碰面': meet, '渔船：派差事': jobs, '渔船：念日记、拿主意': diary, '渔船：鱼篓满了拉去卖': sell };
 };

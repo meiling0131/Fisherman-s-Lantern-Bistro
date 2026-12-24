@@ -11,6 +11,8 @@
   /** 每盏灯的船（塔）多高，气泡和话冒在它上头。 */
   V.MAST = { zheng: 60, luo: 50, qian: 112, mo: 64, cai: 76, feng: 126 };
 
+  V.things = [];                              // 海上要按前后排的别的船：fn(add(sort, 画, x, y, 晃), dt)，画的格式同 art/sea.js 的船
+
   // ---------- 镜头 ----------
   const lead = { x: 0, y: 0 };                // 往船头多看多少
   let jolt = 0;                               // 磕了礁石，还要晃几秒
@@ -224,6 +226,7 @@
       add(q.y, b, q.x, q.y, bob);
       if (lit && b.lamps) for (const e of b.lamps) lamps.push({ x: q.x + e.x, y: q.y + e.y, r: 40, foot: q.y + 9 });
     }
+    for (const fn of V.things) fn(add, dt);
     // 她的船
     const lv = s.buildings.dock, going = Math.hypot(p.vx, p.vy) > 12 && !G.Fight.cur, row = going ? Math.floor(T * (t.dash > 0 ? 9 : lv >= 3 && !p.steer ? 2.4 : 5)) % 4 : -1, bob = going ? 0 : Math.round(Math.sin(T * 1.7) * 1.1);
     const q = A.boat({ lv, ang: t.ang, step: row, her: S.her(s), mate: t.first ? S.OLD_ZHOU : null, food: Math.min(3, Math.ceil(G.Sea.loaded() / G.Sea.room(s) * 3)) }), mine = (e, r, foot) => lamps.push({ x: p.x + e.x - q.ax, y: p.y + e.y - q.ay + bob, r, own: true, foot });

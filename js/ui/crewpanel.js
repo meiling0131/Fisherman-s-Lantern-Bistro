@@ -59,9 +59,9 @@
     },
     sell(s) {
       const rest = C.spare(s), h = C.hold(s), ids = Object.keys(s.inv).filter((id) => rest[id] || (s.crew.off[id] && s.inv[id] > 0)).sort((a, b) => (h.list[b] || 0) - (h.list[a] || 0) || s.inv[b] - s.inv[a]);
-      const why = !ids.length || h.n < 8 ? '多出来的还不够一船。明早先去打鱼，攒够了再卖。' : h.full === 'hold' ? (C.level(s) < G.BUILDINGS.trawler.max ? '舱装满了。船大一级，装得更多。' : '舱装满了，剩下的后天接着拉。') : h.full === 'coins' ? '外头的买主，一天就买得下这么多。' : '';
+      const when = C.going(s) ? '今天' : '明早', why = !ids.length || h.n < 8 ? `多出来的还不够一船。${when}先去打鱼，攒够了再卖。` : h.full === 'hold' ? (C.level(s) < G.BUILDINGS.trawler.max ? '舱装满了。船大一级，装得更多。' : '舱装满了，剩下的下一趟接着拉。') : h.full === 'coins' ? '外头的买主，一天就买得下这么多。' : '';
       return `<div class="sec">每样在家留几条 <small>鱼宴、订桌、货船要的，另外留着</small></div>${P.seg('keep', C.KEEP.map((n) => [n, `${n} 条`]), s.crew.keep)}
-        ${ids.length ? `<div class="sec">明早装船 <small>${h.n} 条，约卖 ${about(h.coins)} 金币。点一下，那样就不卖</small></div>
+        ${ids.length ? `<div class="sec">${when}装船 <small>${h.n} 条，约卖 ${about(h.coins)} 金币。点一下，那样就不卖</small></div>
         <div class="grid">${ids.map((id) => `<button class="cell${s.crew.off[id] ? ' dim' : h.list[id] ? ' on' : ''}" data-a="skip" data-id="${id}" aria-pressed="${!s.crew.off[id]}">${ico(id, 'l')}<span class="n">${s.inv[id]}</span><span>${esc(name(id))}</span><small>${s.crew.off[id] ? '不卖' : h.list[id] ? `卖 ${h.list[id]}` : '先不装'}</small></button>`).join('')}</div>` : ''}
         ${why ? `<div class="note">${say(why)}</div>` : ''}`;
     },
