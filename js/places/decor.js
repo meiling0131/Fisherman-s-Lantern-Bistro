@@ -15,7 +15,7 @@
   /** 查一样东西：家具，或者原来的摆设（G.FIXTURES，见 places/home.js）。 */
   const def = (D.def = (id) => F[id] || G.FIXTURES[id]);
   G.FURN_TABS = [['home', '家常'], ['play', '好玩的'], ['glow', '灯火花草'], ['rug', '铺的'], ['wall', '墙上'], ['paper', '墙纸'], ['board', '地板']];
-  const add = (tab, on, id, name, w, h, tall, price, cosy, text, more) => { F[id] = Object.assign({ name, tab, on, w, h, tall, price, cosy, text }, more); };
+  const add = (tab, on, id, name, w, h, tall, price, cosy, text, more) => G.join(F, { [id]: Object.assign({ name, tab, on, w, h, tall, price, cosy, text }, more) });
   D.add = add;                                 // 各镇送的几样，写在各镇自己的文件里
   const floor = (tab, ...a) => add(tab, 'floor', ...a);
   const have = (s, it) => s.inv[it] || 0;

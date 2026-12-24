@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { G, fresh, record } = require('./helpers');
 
 const T = 16, HOUR = G.SEC_PER_HOUR, AWAY = HOUR / G.Town.SLOW;      // AWAY 外头的一个钟头
-const IDS = ['sand', 'snow'];
+const IDS = Object.keys(G.TOWNS);          // 每一处的地图、话、料齐不齐，在 everytown.test.js 里查
 
 /** 路都通了的一局，中午十二点，站在驿站跟前。 */
 function begin(levels, seed) {
@@ -32,72 +32,6 @@ function staff(s) {
 }
 const thing = (act, id) => G.map.objects.find((o) => o.act === act && (id == null || o.id === id));
 function reachable(map, x, y) { const a = map.spots.start; return !!G.Path.find(map, a.x, a.y, x, y); }
-/** 外头每一片都开了、驼队今天也在的一份存档。 */
-function wide(id) { const s = fresh(); s.day = 9; for (const a of Object.keys(G.TOWNS[id].out.areas || {})) s.towns[id].open[a] = 9; return s; }
-
-// ---------- 数据 ----------
-
-test('每个镇子有自己的鱼、料、当地菜，五位镇民把五种味道说全', () => {
-  assert.deepEqual(Object.keys(G.TOWNS), IDS);
-  const daily = ['veg', 'rice', 'spice', 'wood', 'stone'];
-  for (const id of IDS) {
-    const t = G.TOWNS[id];
-    assert.equal(G.FISH[t.fish].town, id);
-    assert.equal(G.ITEMS[t.fish].kind, 'fish');
-    assert.ok(Object.keys(t.goods).length >= 2);
-    for (const it of Object.keys(t.goods)) { assert.equal(G.ITEMS[it].kind, 'side'); assert.ok(!daily.includes(it)); }
-    assert.equal(G.RECIPES[t.dish].town, id);
-    assert.ok(G.RECIPES[t.dish].needs[t.fish], '当地菜用当地鱼');
-    assert.deepEqual(G.Town.tasters(id).map((f) => f.axis).sort(), Object.keys(G.TASTES).sort());
-    for (const k of Object.keys(G.TASTES)) assert.ok(t.taste[k] >= 0 && t.taste[k] <= 3, `${id} ${k}`);
-    for (const f of t.folk) assert.ok(f.name && (f.say || !f.axis) && f.more.length >= 2);
-  }
-  assert.notDeepEqual(G.TOWNS.sand.taste, G.TOWNS.snow.taste);
-});
-
-// ---------- 地图 ----------
-
-for (const id of IDS) {
-  test(`${id}：从车站走得到每样东西、每位镇民跟前`, () => {
-    const map = G.TownMap.build(id, wide(id));
-    const { start } = map.spots;
-    assert.ok(G.Map.walkable(map, start.x, start.y));
-    for (const o of map.objects) {
-      if (!o.act) continue;
-      const at = G.Map.standTile(map, o, start.x * T + 8, start.y * T + 8);
-      assert.ok(at && reachable(map, at.x, at.y), `${o.act} ${o.id || ''} (${o.x},${o.y})`);
-    }
-    for (const act of ['cart', 'market', 'master']) assert.equal(map.objects.filter((o) => o.act === act).length, 1, act);
-    assert.deepEqual(map.objects.filter((o) => o.act === 'folk').map((o) => o.id).sort(), G.TOWNS[id].folk.map((f) => f.id).sort());
-    for (const p of map.spots.wander) assert.ok(reachable(map, p.x, p.y), `闲逛的点 (${p.x},${p.y})`);
-    assert.ok(map.lights.length >= 4);
-  });
-  test(`${id}：水里有地方养鱼，站在岸边叉得到`, () => {
-    const map = G.TownMap.build(id, fresh()), wet = G.FISH[G.TOWNS[id].fish].zones.flatMap((z) => map.zoneTiles[z]);
-    assert.ok(wet.length >= 12);
-    const near = wet.filter((i) => {
-      const x = i % map.w, y = Math.floor(i / map.w);
-      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (Math.hypot(dx, dy) <= 3 && G.Map.walkable(map, x + dx, y + dy) && reachable(map, x + dx, y + dy)) return true;
-      return false;
-    });
-    assert.ok(near.length >= wet.length * 0.8);
-  });
-}
-
-test('东西不叠在一起，也不压在水面上', () => {
-  for (const id of IDS) {
-    const map = G.TownMap.build(id, fresh()), seen = new Map();
-    for (const o of map.objects) {
-      if (o.flat) continue;
-      for (let y = o.y; y < o.y + (o.h || 1); y++) for (let x = o.x; x < o.x + (o.w || 1); x++) {
-        const k = x + ',' + y;
-        assert.ok(!seen.has(k), `${id} (${k}) ${o.kind} 压着 ${seen.get(k)}`);
-        assert.ok(!G.Map.isWater(map, x, y), `${id} (${k}) ${o.kind} 在水里`);
-        seen.set(k, o.kind);
-      }
-    }
-  }
-});
 
 // ---------- 驿站 ----------
 
@@ -564,25 +498,7 @@ test('当地的鱼村里抓不到：渔夫不带、货船不要、鱼宴不点',
 
 // ---------- 过节、听动静 ----------
 
-test('过节那几天镇上也打扮：空地上摆一件，占着地方但不挡路，灯也多几盏；平日那块空着', () => {
-  const s = begin();
-  for (const id of IDS) {
-    s.day = 26;
-    const plain = G.TownMap.build(id, s);
-    s.day = 24;
-    const dressed = G.TownMap.build(id, s), f = dressed.decor.fest;
-    for (let x = f.x; x < f.x + f.w; x++) for (let y = f.y; y < f.y + f.h; y++) {
-      assert.ok(G.Map.walkable(plain, x, y), `${id} 平日 (${x},${y}) 走得过去`);
-      assert.ok(!G.Map.walkable(dressed, x, y), `${id} 过节 (${x},${y}) 摆着东西`);
-    }
-    assert.ok(dressed.lights.length > plain.lights.length);
-    for (const o of dressed.objects) if (o.act) { const at = G.Map.standTile(dressed, o, 0, 0); assert.ok(at && reachable(dressed, at.x, at.y), `${id} ${o.act} ${o.id || ''}`); }
-    for (const p of dressed.spots.wander) assert.ok(reachable(dressed, p.x, p.y), `${id} 闲逛的点 (${p.x},${p.y})`);
-  }
-});
-
-test('过节那天过路的人说的是过节的话，每个节、每个镇都有一句', () => {
-  for (const id of IDS) for (const f of Object.keys(G.FESTS)) assert.ok(G.TOWNS[id].fest[f], `${id} ${f}`);
+test('过节那天过路的人说的是过节的话', () => {
   const s = begin();
   s.day = 24;
   assert.equal(G.Fest.today(s), 'moon');

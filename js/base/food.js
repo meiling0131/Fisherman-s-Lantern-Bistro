@@ -240,11 +240,11 @@
    *   recipes { 代号: 写法同 G.RECIPES，taste 是味道特别的菜自己写的底味 }
    */
   G.addFood = (town, { fish, items, recipes }) => {
-    for (const id of Object.keys(fish || {})) { G.ITEMS[id] = { name: fish[id].name, kind: 'fish' }; G.FISH[id] = Object.assign({ town }, fish[id]); }
+    for (const id of Object.keys(fish || {})) { G.join(G.ITEMS, { [id]: { name: fish[id].name, kind: 'fish' } }); G.FISH[id] = Object.assign({ town }, fish[id]); }
+    G.join(G.ITEMS, items);
     for (const id of Object.keys(items || {})) {
-      G.ITEMS[id] = items[id];
       if (items[id].shop) { G.SHOP[id] = items[id].shop; G.SHOP_ORDER.splice(G.SHOP_ORDER.indexOf('wood'), 0, id); }      // 木头、石头摆在最后
     }
-    for (const id of Object.keys(recipes || {})) { G.RECIPES[id] = Object.assign({ town }, recipes[id]); G.DISH_ORDER.push(id); G.RECIPE_ORDER.push(id); }
+    for (const id of Object.keys(recipes || {})) { G.join(G.RECIPES, { [id]: Object.assign({ town }, recipes[id]) }); G.DISH_ORDER.push(id); G.RECIPE_ORDER.push(id); }
   };
 })(globalThis.G = globalThis.G || {});

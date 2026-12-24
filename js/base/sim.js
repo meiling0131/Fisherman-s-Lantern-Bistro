@@ -825,7 +825,8 @@
     let water = G.Map.isWater(map, tileX(x), tileX(y));
     const fish = G.Fishing.nearest(x, y, SNAP_FISH, (q) => !G.Fishing.onLand(q) && !G.Fishing.hidden(q));
     if (fish && (!water || tool.hand)) { wx = fish.x; wy = fish.y; water = true; }
-    if (water) {
+    const { ride } = G.Outing;
+    if (water && !(ride && ride.boat && !fish)) {                     // 坐着船、点的地方没有鱼：那是要撑过去
       if (G.Fishing.inRange(p, wx, wy, tool)) return strikeAt(wx, wy);
       return fish ? approach(fish.x, fish.y, tool.hand, fish) : approach(wx, wy, false);
     }

@@ -1,8 +1,8 @@
 'use strict';
-// 月牙镇扩大以后：老地方一样没挪，沙山、石窟、葡萄沟、营地一趟开一片；挖碎片补墙，教菜，换东西。
+// 月牙镇扩大以后：老地方一样没挪，沙山、石窟、葡萄沟、营地一趟开一片；挖碎片补墙，教菜，换东西。每一处都要守的在 everytown.test.js。
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { G, fresh, record } = require('./helpers');
+const { G, fresh, record, grown, roam } = require('./helpers');
 
 const T = 16, O = G.Outing, Q = G.Grotto, SAND = G.TOWNS.sand, AREAS = ['dune', 'cave', 'vine', 'camp', 'ride'];
 
@@ -56,22 +56,6 @@ test('四片都锁着的时候走不进去，营地的路一直通着；开了�
   for (const k of Object.keys(spots)) assert.equal(reach(...spots[k]), true, k);
   assert.deepEqual(['slope', 'cave', 'wild', 'swap', 'mount', 'dig'].map((a) => things(a).length), [1, 3, 5, 1, 1, 4]);
   assert.equal(things('gate').length, 0);
-});
-
-test('开全了：样样东西走得到跟前，东西不叠着，过路人、要挖的、野生的都站得住人', () => {
-  const s = wide(), map = G.map, taken = new Map();
-  for (const o of map.objects) {
-    if (o.act) { const at = G.Map.standTile(map, o, 56, 184); assert.ok(at && reach(at.x, at.y), `${o.act} ${o.id || ''} (${o.x},${o.y})`); }
-    if (o.flat) continue;
-    for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) { const k = `${x},${y}`; assert.ok(!taken.has(k), `${k} ${o.kind} 压着 ${taken.get(k)}`); taken.set(k, o.kind); assert.ok(!G.Map.isWater(map, x, y), `${o.kind} 在水里`); }
-  }
-  const { dig, wild, sights, mount } = SAND.out, spots = Object.values(dig.at).concat(...wild.map((q) => Object.values(q.at))).flat();
-  for (const [x, y] of spots.concat(sights.map((q) => q.at), [mount.at], map.spots.wander.map((p) => [p.x, p.y]))) assert.ok(reach(x, y) && !G.Map.isWater(map, x, y), `(${x},${y})`);
-  assert.deepEqual(map.objects.filter((o) => o.act === 'folk').map((o) => o.id).sort(), SAND.folk.map((f) => f.id).sort());
-  assert.ok(map.lights.length > 20);
-  assert.equal(new Set(sights.map((q) => q.id)).size, 8);
-  s.day = 10;
-  assert.ok(!G.TownMap.build('sand', s).objects.some((o) => o.id === 'kang'), '驼队走了，康掌柜也走了');
 });
 
 test('坡从山顶滑到平地，路上有五色的亮片；坡底走得回来', () => {
@@ -227,28 +211,19 @@ test('古楼子最后补齐哪一面都学得会', () => {
   assert.equal(s.known.gulouzi, 1);
 });
 
-// ---------- 吃的、话 ----------
+// ---------- 从头到尾 ----------
 
-test('五道黑、葡萄和三道菜：料弄得到，外地人当自家菜，写得出味道', () => {
-  const daily = ['rice', 'spice'];
-  for (const id of ['raisin_rice', 'willow_perch', 'gulouzi']) {
-    const r = G.RECIPES[id];
-    assert.ok(r.town === 'sand' && G.RECIPE_ORDER.includes(id), id);
-    for (const it of Object.keys(r.needs)) assert.ok(SAND.goods[it] || daily.includes(it) || G.FISH[it] || SAND.out.wild.some((q) => q.item === it), `${id} 的 ${it}`);
-    assert.ok(G.sum(Object.values(G.Flavor.base(id))) >= 3, id);
-    assert.equal(G.Flavor.stars(fresh(), 'sand', id), 3);
-  }
-  assert.deepEqual([G.FISH.perch.town, G.FISH.perch.zones], ['sand', ['pool_deep']]);
+test('大按钮一路领着走十二趟：一步不卡，四片都开了，三面墙补齐了，话说完了，景集满了，家具得了', () => {
+  const s = grown(9, 3), m = me(s), grotto = (q, w) => { for (const i of Q.loose(q, w)) Q.put(q, i); if (Q.whole(q, w)) Q.finish(q, w); };
+  const { stuck, trips } = roam('sand', s, 12, { grotto });
+  assert.equal(stuck, '');
+  assert.deepEqual([AREAS.filter((a) => !m.open[a]), SAND.out.talks.filter((t) => !m.said[t.id]).map((t) => t.id), SAND.out.sights.filter((q) => !m.seen[q.id]).map((q) => q.id)], [[], [], []]);
+  assert.deepEqual(['cumin_loach', 'raisin_rice', 'willow_perch', 'gulouzi'].filter((r) => !s.known[r]), []);
+  assert.deepEqual(['sandjar', 'moonrug', 'springview'].filter((f) => !s.home.own[f]), []);
+  assert.ok(Math.max(...trips.map((t) => t.length)) < 40, '一趟里大按钮要按几下');
 });
 
-test('话都短：一句不超过两行，谁说的都有脸', () => {
-  const names = new Set(SAND.folk.concat(SAND.master).map((f) => f.name).concat('', G.Story.HER));
-  const flat = (s, lines) => lines.flatMap((l) => (typeof l === 'function' ? flat(s, l(s)) : [l]));
-  const all = SAND.out.talks.concat(Q.WALLS);
-  for (const home of [0, 9]) {
-    const s = fresh(); s.tale.home = home;
-    for (const t of all) for (const [who, text] of flat(s, t.lines)) { assert.ok(names.has(who), `${who} 没有脸`); assert.ok(text.length <= 30, text); }
-  }
-  for (const q of SAND.out.sights) assert.ok(q.say.length <= 16 && q.name.length <= 8, q.name);
-  for (const o of SAND.map.things) if (o.act === 'gate') assert.ok(o.say && o.say.length <= 14, o.say);
+test('五道黑只在深的地方；三道新菜外地人当自家菜', () => {
+  assert.deepEqual([G.FISH.perch.town, G.FISH.perch.zones], ['sand', ['pool_deep']]);
+  for (const id of ['raisin_rice', 'willow_perch', 'gulouzi']) assert.equal(G.Flavor.stars(fresh(), 'sand', id), 3);
 });

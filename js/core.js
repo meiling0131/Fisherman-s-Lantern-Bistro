@@ -17,6 +17,12 @@
   G.sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);      // { 鲫鱼: 3, 虾: 2 } 一共几条
   G.dist = (ax, ay, bx, by) => Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));      // 每帧要算几千回，比 Math.hypot 快好几倍
 
+  /** 往一张总表里添几样。名字撞上先来的就报错：后来的悄悄盖掉先来的，要到玩的时候才看得出放错了。 */
+  G.join = (table, more) => {
+    for (const k of Object.keys(more || {})) if (table[k]) throw new Error(`名字撞上了：${k}`);
+    return Object.assign(table, more);
+  };
+
   // ---- 随机数（mulberry32） ----
   /** 一副自己的骰子：同一个 seed 掷出来的总是同一串。 */
   G.dice = (seed) => () => {

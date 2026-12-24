@@ -21,7 +21,7 @@
   G.TOWNS = {};
   T.IDS = [];
   T.add = (id, def) => {
-    G.TOWNS[id] = def;
+    G.join(G.TOWNS, { [id]: def });
     def.by = def.by || 'cart';
     def.out = G.Outing.fit(def.out);
     if (def.food) G.addFood(id, def.food);
@@ -218,7 +218,7 @@
 
   const PRINT = 8, STEPS = 5;          // 隔多远留一个脚印（像素）；她身后留几个不踩（c.steps 可以另说）
   function join(at) {
-    const t = G.Map.nearestWalkable(G.map, at.x - 2, at.y, 3) || at;
+    const t = G.Map.nearestWalkable(G.map, at.x - 1, at.y, 3) || at;
     T.mate = { actor: G.Actor.create('resident', t.x * TILE + 8, t.y * TILE + 8), prints: [], aboard: false, n: 0 };
     G.Tale.zhou = null;                // 一个人不能在两处；回了家照样去门口点灯
   }

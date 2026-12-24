@@ -327,6 +327,11 @@ test('挖到什么：料背在身上，小玩意进匣子；稀罕的连着几�
   assert.equal(me(s).bag.bell, 1, '碎片齐了才有铃铛');
   assert.equal(G.Town.pack.chip, undefined);
   assert.equal(O.have(s, 'chip'), 3);
+  OUT.talks.push({ id: 'hang', who: 'a', ask: { bell: 1 }, lines: [] });
+  try {
+    me(s).bag.bell = 0; me(s).said.hang = 9;
+    for (let i = 0; i < 12; i++) assert.equal(dig().it, 'cumin', '答应了人、交出去的也算有过，不会再挖到一个');
+  } finally { OUT.talks.pop(); }
 });
 
 // ---------- 采 ----------
@@ -479,10 +484,20 @@ test('坐着船点岸上的东西：自己撑到最近的岸边，下了船走�
   run(14);
   assert.ok(!O.ride && dry());
   assert.ok(G.dist(G.player.x, G.player.y, 40 * T + 8, 20 * T + 8) < 4);
+});
+
+test('坐着船点水面：没有鱼就撑过去，点着鱼才出手', () => {
   adrift();
-  G.Sim.tap(24 * T + 8, 12 * T + 8);
+  G.fish.length = 0;
+  G.Sim.tap(25 * T + 8, 10 * T + 8);
   run(3);
-  assert.ok(O.ride, '点的是水面，还在船上');
+  assert.ok(O.ride && G.dist(G.player.x, G.player.y, 25 * T + 8, 10 * T + 8) < 4, '近处的水面也过得去，不是叉一下');
+  adrift();
+  const sp = G.TOWNS.lake.fish, x = G.player.x + 20, y = G.player.y;
+  G.fish.length = 0;
+  G.Fishing.add(sp, x, y);
+  G.Sim.tap(x, y);
+  assert.ok(G.spears.length || G.player.swing > 0, '叉它');
 });
 
 test('水中间下不了船：动作键不写上岸，挖、采也不会把人留在水里；一路上开了新的一片，船还是船', () => {
