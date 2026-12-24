@@ -68,6 +68,7 @@ module.exports = (kit) => {
   async function boat({ p }) {
     await kit.visit(p, 'maple', { open: ALL, seen: SEEN });
     await put(p, 16, 14);
+    await p.evaluate(() => { const o = G.map.objects.find((q) => q.kind === 'mpbarge'); Object.assign(o, { y: 24, dir: 1 }); });      // 货船先挪远点：它正从桥下过的话，点着的是它
     await kit.poke(p, 21.5 * 16, 14 * 16 - 34);                      // 桥面画高了 34 像素：点着画的那儿就行
     await forward(p, () => !G.player.moving && G.player.x > 20 * 16, 10);
     assert.deepEqual(await p.evaluate(() => [Math.floor(G.player.y / 16), Math.round(G.Outing.rise(G.player)), G.Outing.below(G.player.x, G.player.y)]), [14, 34, true]);
