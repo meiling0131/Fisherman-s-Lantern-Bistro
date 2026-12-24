@@ -423,7 +423,7 @@ test('白天湖里只有雪鳟；天黑以后江鳕才出来，只在深的地�
   assert.ok(G.fish.filter((f) => f.sp === 'burbot').every((f) => zone(f) === 'pool_deep'));
 });
 
-test('四样料、三道菜：料弄得到，镇上人当自家菜，都是人教的', () => {
+test('三道菜：料弄得到，镇上人当自家菜，都是人教的；香菇就是家里那一样，市集常年有', () => {
   const daily = ['rice', 'veg'], taught = SNOW.out.talks.flatMap((t) => Object.keys(t.give || {}));
   for (const id of ['matsutake_rice', 'pinenut_fish', 'burbot_pot']) {
     const r = G.RECIPES[id];
@@ -432,7 +432,9 @@ test('四样料、三道菜：料弄得到，镇上人当自家菜，都是人�
     assert.ok(G.sum(Object.values(G.Flavor.base(id))) >= 3, id);
     assert.equal(G.Flavor.stars(fresh(), 'snow', id), 3);
   }
-  assert.deepEqual(['shiitake', 'matsutake', 'pinenut'].map((it) => [G.ITEMS[it].kind, G.worth(it) > 0]), [['side', true], ['side', true], ['side', true]]);
+  assert.deepEqual(['matsutake', 'pinenut'].map((it) => [G.ITEMS[it].kind, G.worth(it) > 0]), [['side', true], ['side', true]]);
+  assert.deepEqual([SNOW.goods.mushroom, Object.keys(G.ITEMS).filter((it) => /香菇/.test(G.ITEMS[it].name))], [6, ['mushroom']], '背包里不许有两样香菇');
+  assert.deepEqual(G.Flavor.base('burbot_pot'), { salt: 1, sweet: 1, sour: 0, hot: 0, aroma: 1 }, '香菇的香写在菜里');
 });
 
 test('话都短：一句不超过两行，谁说的都有脸；选的那几句不跟哪段话同名', () => {

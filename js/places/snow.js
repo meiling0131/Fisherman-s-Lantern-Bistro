@@ -194,22 +194,21 @@
   };
 
   G.Town.add('snow', {
-    name: '云顶镇', land: '雪岭', road: 3, hours: 0.5, water: '冰湖里', fish: 'char', dish: 'butter_char', give: 3, goods: { butter: 14, berry: 10, shiitake: 6 },
+    name: '云顶镇', land: '雪岭', road: 3, hours: 0.5, water: '冰湖里', fish: 'char', dish: 'butter_char', give: 3, goods: { butter: 14, berry: 10, mushroom: 6 },
     desc: '雪山底下的木头镇子，湖面冻得能滑冰',
     taste: { salt: 2, sweet: 2, sour: 1, hot: 0, aroma: 2 },
     master: { id: 'song', name: SONG, ask: '冰窟里的雪鳟，肉最紧。叉三条上来，我教你煎。', done: '酥油先化开，鱼皮朝下，别急着翻。', known: '煎得金黄再翻面，记住了就行。' },
     second: { dish: 'berry_char', ask: '镇上的人都说你做的菜像自家的。这锅沙棘煲，我只教过我儿子。', done: '沙棘最后放，煮久了就苦。' },
-    // 夜里才出来的江鳕，松林里的松茸、松子，市集上的干香菇，还有三道从玩里学来的菜
+    // 夜里才出来的江鳕，松林里的松茸、松子，还有三道从玩里学来的菜
     food: {
       fish: { burbot: { name: '江鳕', zones: ['pool_deep'], tier: 2, hand: 0, cruise: 0.7, flee: 3, alert: 2.2, from: 18.5, to: 24, count: 3, len: 15, cm: 50 } },
       items: {
-        shiitake: { name: '干香菇', kind: 'side', shop: 9, taste: { aroma: 1 } },
         matsutake: { name: '松茸', kind: 'side', worth: 23, taste: { aroma: 2 } }, pinenut: { name: '松子', kind: 'side', worth: 9, taste: { aroma: 1 } },      // 货郎不卖，自己去松林里找
       },
       recipes: {
         matsutake_rice: { name: '松茸饭', tier: 4, needs: { rice: 1, matsutake: 2 }, time: 13, price: 205, style: 'stew' },
         pinenut_fish: { name: '松子鱼米', tier: 4, needs: { char: 1, pinenut: 2 }, time: 11, price: 200, style: 'toss' },
-        burbot_pot: { name: '江鳕香菇锅', tier: 5, needs: { burbot: 1, shiitake: 1, veg: 1 }, time: 15, price: 290, style: 'stew' },
+        burbot_pot: { name: '江鳕香菇锅', tier: 5, needs: { burbot: 1, mushroom: 1, veg: 1 }, time: 15, price: 290, style: 'stew', taste: { salt: 1, sweet: 1, aroma: 1 } },
       },
     },
     folk: [
