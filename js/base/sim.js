@@ -498,6 +498,7 @@
         if (o.id === 'garden' && G.Building.harvestGarden(s) > 0) break;      // 菜熟了就直接收
         if (holds(o.id)) { if (!G.Auto.collect(s, o.id)) toast(FULL_BAG, 'warn'); break; }      // 机器的箱子里有东西，先搬空
         if (o.id === 'dock' && afloat(s)) { G.bus.emit('ui:open', { panel: 'sea' }); break; }      // 船下过水了，点它就是要出海
+        if (o.id === 'trawler' && s.buildings.trawler) { G.bus.emit('ui:open', { panel: 'crew' }); break; }      // 雇人开的那条：派差事、翻日记
         G.bus.emit('ui:open', { panel: 'build', id: o.id });
         break;
       default: if (!extra('use', o) && G.Town.at) G.Town.use(o);
@@ -707,6 +708,7 @@
     if (id === 'gong') return Object.assign(thing(plot('bazaar'), '去赶集'), { away: true });
     if (['till', 'crop', 'dig', 'giant', 'sorts'].includes(id)) return Object.assign((id === 'giant' && G.Farm.giant(s)) || G.Farm.spot(s), { away: true });
     if (['sail', 'lights', 'bottle', 'route', 'haul'].includes(id)) return plot('dock') ? Object.assign(thing(plot('dock'), '去船坞'), { away: true }) : null;
+    if (id === 'voyage' || id === 'seamap') return plot('trawler') ? Object.assign(thing(plot('trawler'), '渔船'), { away: true }) : null;
     if (id === 'shrimp' && !s.side.box) return dish('spicy_shrimp');
     if (['town', 'branch', 'journal', 'places', 'shrimp', 'visit', 'jar'].includes(id)) return find('station') ? Object.assign(thing(find('station'), '驿站'), { away: true }) : null;
     return id === 'garden' && s.garden.ripe ? thing(plot('garden'), '菜园') : null;

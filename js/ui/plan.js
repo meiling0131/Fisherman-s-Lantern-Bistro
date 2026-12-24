@@ -133,7 +133,8 @@
     const fish = all((w) => Object.keys(w.got).reduce((n, it) => n + (G.ITEMS[it] && G.ITEMS[it].kind === 'fish' ? w.got[it] : 0), 0));
     if (fish) out.push(`抓鱼 ${fish}`);
     for (const [it, name] of [['wood', '木头'], ['stone', '石头'], ['veg', '青菜']]) { const n = all((w) => w.got[it] || 0); if (n) out.push(`${name} ${n}`); }
-    for (const [of, name, unit] of [[(w) => G.sum(w.cook), '做菜', ''], [(w) => w.serve, '上菜', ''], [(w) => w.room, '客房', ' 趟'], [(w) => w.hit, '工地敲了', ' 下']]) { const n = all(of); if (n) out.push(`${name} ${n}${unit}`); }
+    for (const [of, name, unit] of [[(w) => G.sum(w.cook), '做菜', ''], [(w) => w.serve, '上菜', ''], [(w) => w.room, '客房', ' 趟'], [(w) => w.bath, '照看泡汤的', ' 位'], [(w) => w.hit, '工地敲了', ' 下']]) { const n = all(of); if (n) out.push(`${name} ${n}${unit}`); }
+    if (crew.some((r) => s.daily.crew.who.includes(r.id))) out.push('出海一趟');
     return out.map((t) => `<em>${t}</em>`).join(' ');
   }
   /** 帮手们今天：人少一位一格；多了按岗位并成一格，几张脸挨着。 */
@@ -175,6 +176,7 @@
       if (sum.inn) tiles += tile('客栈', `${ico('coin', 's')}+${sum.inn}`, 'plus');
       if (G.state.daily.farm.paid) tiles += tile('来摘菜的', `${ico('coin', 's')}+${G.state.daily.farm.paid}`, 'plus');
       if (sum.sea) tiles += tile('出海', `${ico('coin', 's')}+${sum.sea}`, 'plus');
+      if (sum.crew) tiles += tile('渔船', `${ico('coin', 's')}+${sum.crew}`, 'plus');
       if (sum.wages) tiles += tile('发工资', `${ico('coin', 's')}−${sum.wages}`, 'minus');
       if (sum.fix) tiles += tile('修机器', `${ico('coin', 's')}−${sum.fix}`, 'minus');
       right += `<div class="tiles">${tiles}</div>`;

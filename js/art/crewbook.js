@@ -1,25 +1,77 @@
-// 航海日记写的话：船工一天记一页，回来念给她听。盖了渔船才用得着，所以晚到；哪天写哪一页，见 village/crew.js 的 write。
-// 只有文字。老周旧事、海上那几位的脾气，接的是 story/sealore.js 和 story/crewlore.js，别写岔了；阿舟的事一个字不提。
-//
-// 一页：{ id, say 一两句话, 再加上什么时候才写得了 }。
-//   job 差事 | sea 哪片海 | season 地上什么样 | rain | rough 起大风 | hands 至少几个人 | alone 就一个人 | gift 船上有这样本事的人 | fest 过节 | when(存档) | due 今天非写这页不可
-//   arc、step 连着的故事第几段 | find 探到这样东西那天写的 | ask 问她一句 | reply 她拿了主意，第二天写的 | luck 顺带多挣几个钱
-// 话里 {a} {b} {c} 是船上的人，{eye} {loud} {bold} {deft} 是有这样本事的那位。名字分不出男女，别写「他」「她」。
+// 航海日记：船工一天记一页，回来念给她听。盖了渔船才用得着，所以晚到；一装进来就接到 village/crew.js 的靠岸结账上。
+// 上半截是规矩：今天写哪一页、怎么念、问她的那一句。下半截全是写好的话，不依赖 DOM。
+// 老周旧事、海上那几位的脾气，接的是 story/sealore.js 和 story/crewlore.js，别写岔了；阿舟的事一个字不提。
 (function (G) {
   'use strict';
 
+  const C = G.Crew;
+  // 一页：{ id, say 一两句话, 再加上什么时候才写得了 }。
+  //   job 差事 | sea 哪片海 | season 地上什么样 | rain | rough 起大风 | hands 至少几个人 | alone 就一个人 | gift 船上有这样本事的人 | fest 过节 | when(存档) | due 今天非写这页不可
+  //   arc、step 连着的故事第几段 | find 探到这样东西那天写的 | ask 问她一句 | reply 她拿了主意，第二天写的 | luck 顺带多挣几个钱
+  // 话里 {a} {b} {c} 是船上的人，{eye} {loud} {bold} {deft} 是有这样本事的那位。名字分不出男女，别写「他」「她」。
+  const PAGES = C.PAGES = [], tell = (list) => { PAGES.push(...list); };
+
+  // ---------- 写哪一页 ----------
+
+  const REST = 2;                              // 连着的故事，两段之间至少隔几趟
+  const page = (id) => PAGES.find((p) => p.id === id);
+  /** 这一页今天写得了吗。x 是今天的光景。 */
+  function suits(s, p, x) {
+    const at = s.crew.tale[p.arc] || { n: 0, t: -99 };
+    return (!p.job || p.job === x.job) && (!p.sea || p.sea.includes(x.sea)) && (!p.season || p.season === x.season) && (p.rain == null || p.rain === x.rain) && (p.rough == null || p.rough === x.rough)
+      && (!p.fest || p.fest === x.fest) && (!p.hands || x.who.length >= p.hands) && (!p.alone || x.who.length === 1) && (!p.gift || x.gifts.includes(p.gift)) && (!p.when || p.when(s))
+      && (!p.arc || (at.n === p.step - 1 && s.crew.trips - at.t > REST));
+  }
+  /** 平常的一天：头一趟、过节的写 due 的那页；其余先写没写过的，连着的故事占六成、最多两条一起讲，隔几天问一回话。都写过了，挑最久没提的。 */
+  function choose(s, x) {
+    const { seen, tale } = s.crew, open = PAGES.filter((q) => !q.find && !q.reply && suits(s, q, x)), fresh = open.filter((q) => !seen[q.id]), plain = fresh.filter((q) => !q.arc);
+    const going = Object.keys(tale).filter((k) => PAGES.some((q) => q.arc === k && q.step > tale[k].n)).length, told = fresh.filter((q) => q.arc && (q.step > 1 || going < 2)), dice = G.random();
+    return G.pick(plain.filter((q) => q.due)) || (dice < 0.6 && G.pick(told)) || (dice > 0.8 && G.pick(plain.filter((q) => q.ask))) || G.pick(plain) || G.pick(told)
+      || open.filter((q) => !q.arc && !q.ask).sort((a, b) => seen[a.id] - seen[b.id])[0];
+  }
+  /** 给这一趟写日记：往 e 里填 id（有彩头的再填 luck）。探到新东西的先写那一样，昨天问过话的接着说。顺手记下看过没有、故事讲到第几段、又问了什么。 */
+  C.write = (s, e, who) => {
+    const c = s.crew, x = { job: e.job, sea: e.sea, season: G.Year.look(s), fest: (G.Year.fest(s) || {}).id, rain: s.daily.weather === '小雨', rough: !!e.rough, who, gifts: e.gift };
+    const found = e.find && PAGES.find((q) => q.find === e.find), was = c.ask, asked = !found && was && page(was.id);
+    if (!found) c.ask = null;                  // 碰上探到新东西，回话往后挪一天
+    const p = found || (asked && page(asked.ask.then[was.pick < 0 ? 2 : was.pick])) || choose(s, x);
+    e.id = p.id;
+    if (p.luck) e.luck = p.luck;
+    c.seen[p.id] = c.trips;
+    if (p.arc) c.tale[p.arc] = { n: p.step, t: c.trips };
+    if (p.ask) c.ask = { id: p.id, pick: -1 };
+  };
+
+  // ---------- 念、问 ----------
+
+  const PLAIN = { fish: '下了几网，起了几网。', sell: '一条一条过秤，一文一文数。', scout: '往外走了走，又走了回来。' };      // 那天话还没下到，没写
+  /** 这一趟的日记念出来是什么：几句话。 */
+  C.read = (e) => {
+    const p = page(e.id), at = { a: 0, b: 1, c: 2 }, name = (k) => e.who[k in at ? at[k] : (e.gift || []).indexOf(k)] || e.who[0] || '';
+    return (p ? p.say : [PLAIN[e.job]]).map((t) => t.replace(/\{(\w+)\}/g, (m, k) => name(k)));
+  };
+  /** 等她拿主意的那一问：{ id, text, picks: [按钮上写的], pick 挑了哪样，没挑是 -1 }；没有是 null。 */
+  C.asking = (s) => {
+    const p = s.crew.ask && page(s.crew.ask.id);
+    return p ? { id: p.id, text: p.ask.text, picks: p.ask.picks, pick: s.crew.ask.pick } : null;
+  };
+  /** 拿主意：明天照着做。 */
+  C.answer = (s, i) => { const q = C.asking(s); if (!q || !q.picks[i]) return false; s.crew.ask.pick = i; return true; };
+
+  // ---------- 下头都是话 ----------
+
   const past = (id) => (s) => G.Side.past(s, id);
   /** 一组话。编号是组名加第几条，存档里记着谁看过了，所以新写的只往末尾添。头一项是对象的，是那一页自己的条件。 */
-  const group = (name, all, list, more) => G.Crew.tell(list.map((p, i) => Object.assign({ id: name + (i + 1) }, all, more && more(i), typeof p[0] === 'string' ? { say: p } : Object.assign({}, p[0], { say: p.slice(1) }))));
+  const group = (name, all, list, more) => tell(list.map((p, i) => Object.assign({ id: name + (i + 1) }, all, more && more(i), typeof p[0] === 'string' ? { say: p } : Object.assign({}, p[0], { say: p.slice(1) }))));
   const arc = (name, all, list) => group(name, Object.assign({ arc: name }, all), list, (i) => ({ step: i + 1 }));
   /** 问她一句：挑头一样、挑第二样、没挑，第二天各有一页。挑了的多挣几个钱。 */
-  const reply = (name, luck, list) => G.Crew.tell(list.map((say, i) => Object.assign({ id: name + '_' + i, reply: true, say }, i < 2 && { luck: luck[i] })));
+  const reply = (name, luck, list) => tell(list.map((say, i) => Object.assign({ id: name + '_' + i, reply: true, say }, i < 2 && { luck: luck[i] })));
   const then = (name) => [0, 1, 2].map((i) => name + '_' + i);
-  const ask = (name, all, say, text, picks, luck, list) => { G.Crew.tell([Object.assign({ id: name, say, ask: { text, picks, then: then(name) } }, all)]); reply(name, luck, list); };
+  const ask = (name, all, say, text, picks, luck, list) => { tell([Object.assign({ id: name, say, ask: { text, picks, then: then(name) } }, all)]); reply(name, luck, list); };
 
   // ---------- 平常日子 ----------
 
-  G.Crew.tell([{ id: 'first', due: true, when: (s) => s.crew.trips === 1, say: ['头一页，不知道写什么。先写：今天出海了。', '开出去老远，回头一看，岸上还站着人。'] }]);
+  tell([{ id: 'first', due: true, when: (s) => s.crew.trips === 1, say: ['头一页，不知道写什么。先写：今天出海了。', '开出去老远，回头一看，岸上还站着人。'] }]);
 
   group('day', {}, [
     ['今天太平，没什么可写。', '「太平」两个字，写得比昨天大。'],
@@ -216,7 +268,7 @@
     qingming: ['清明，过乱礁的时候，往水里倒了一碗酒。', '没说是给谁的。'], dragon: ['端午，有条龙舟划反了，一路划到外海。', '追上去，给指了指岸。'],
     seven: ['七夕，{a}把甲板擦得能照见人。', '照见了，叹了口气。'], moon: ['中秋，月亮起得早，跟船并排走。', '它往天上去，我们回家。'],
   };
-  G.Crew.tell(Object.keys(FEST).map((k) => ({ id: 'fest_' + k, fest: k, due: true, say: FEST[k] })));
+  tell(Object.keys(FEST).map((k) => ({ id: 'fest_' + k, fest: k, due: true, say: FEST[k] })));
 
   // ---------- 连着的故事 ----------
 
@@ -276,7 +328,7 @@
     ['缆绳底下压着一包饼，还热着，没留名字。', '绳结打得那么死，一看就是老周。'],
     ['舱门里头钉了块新木牌，四个字，墨还没干。', '老周说，旧的那块在小馆里，不能没有。'],
   ]);
-  G.Crew.tell([{ id: 'row', when: (s) => (s.crew.tale.gull || {}).n > 2 && (s.crew.tale.hen || {}).n > 1, say: ['点名和母鸡为船头那个位子吵了一架。', '点名输了。'] }]);
+  tell([{ id: 'row', when: (s) => (s.crew.tale.gull || {}).n > 2 && (s.crew.tale.hen || {}).n > 1, say: ['点名和母鸡为船头那个位子吵了一架。', '点名输了。'] }]);
 
   // ---------- 请她拿主意 ----------
 
@@ -338,5 +390,5 @@
     seed2: ['又路过那座没人的小岛。菜还认得我们。', '自己结了一包籽，搁在石头上，晾好了的。'],
     lamp: ['走到了图外头。那儿也有一盏灯，有人招手。', '说从那儿往这边看，最亮的一盏，是咱们家。'],
   };
-  G.Crew.tell(Object.keys(FOUND).map((k) => ({ id: 'find_' + k, find: k, say: FOUND[k] })));
+  tell(Object.keys(FOUND).map((k) => ({ id: 'find_' + k, find: k, say: FOUND[k] })));
 })(globalThis.G = globalThis.G || {});

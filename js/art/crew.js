@@ -180,6 +180,34 @@
   /** 面板里的小图：帆扯满了，斜着开。 */
   A.show = (lv) => A.ship({ lv, ang: 0.4, hoist: 1, load: 2 }).c;
 
+  const VW = 197, VH = 112;                    // 面板顶上那幅多大
+  /** 面板顶上那幅：out 出去了，张着帆在外头；停着就靠在栈桥边上。crew 船上的人，load 舱里几篓，rain 下着雨，snow 岸上积着雪。 */
+  A.scene = (o) => memo(`scene:${[o.lv, o.out ? 1 : 0, (o.crew || []).map((q) => q.id || q.shirt).join('.'), o.load || 0, o.rain ? 1 : 0, o.snow ? 1 : 0].join(':')}`, () => {
+    const b = Px.brush(VW, VH), g = b.c.getContext('2d'), h = (i, n) => G.hash2(i, 60 + n), deep = o.out ? ['#2f7fae', '#358ab6', '#3b95bd', '#43a0c3'] : ['#6cc6d2', '#58bacd', '#48aac6', '#3f9cbf'];
+    deep.forEach((q, i) => b.r(0, i * 28, VW, 28, q));
+    for (let i = 0; i < 3; i++) for (let x = 0; x < VW; x += 3) if (h(x + i * 200, 1) > 0.45) b.r(x, 27 + i * 28 + (x % 2), 3, 1, deep[i]);      // 深浅两层水，接缝打散
+    const put = (q, x, y) => g.drawImage(q.c, Math.round(x - q.ax), Math.round(y - q.ay));
+    if (o.out) {
+      b.ell(28, 17, 19, 5, '#ecd8a0').ell(26, 13, 14, 6, '#5f9a45').ell(22, 11, 7, 5, '#7fc04f').r(10, 21, 38, 1, 'rgba(240,253,255,0.6)');      // 远处一座小岛
+      for (const [x, y] of [[150, 14], [163, 20]]) b.r(x, y, 3, 1, '#ffffff').r(x + 4, y, 3, 1, '#ffffff').p(x + 3, y + 1, '#ffffff').p(x, y - 1, '#ffffff').p(x + 6, y - 1, '#ffffff');
+    } else {
+      b.r(0, 0, VW, 15, o.snow ? '#eef4fa' : '#f2dca8').r(0, 13, VW, 3, o.snow ? '#ccd9e8' : '#e2c488');
+      for (let x = 0; x < VW; x += 4) b.r(x, 16 + Math.round(Math.sin(x / 11) * 1.4), 4, 2, 'rgba(240,253,255,0.85)');
+      for (let i = 0; i < 26; i++) b.p(Math.floor(h(i, 2) * VW), Math.floor(h(i, 3) * 12), (i % 3) === 0 ? '#ffffff' : o.snow ? '#d8e3ee' : '#dcc08a');
+    }
+    for (let i = 0; i < 46; i++) { const y = 22 + Math.floor(h(i, 4) * (VH - 24)), w = 3 + Math.floor(h(i, 5) * 8); b.r(Math.floor(h(i, 6) * VW), y, w, 1, `rgba(240,253,255,${(0.16 + 0.3 * h(i, 7)).toFixed(2)})`); }
+    if (o.out) {
+      const { L } = A.size(o.lv), x = VW / 2 + 6, y = 78, ca = Math.cos(0.4), sa = Math.sin(0.4);
+      for (let i = 0; i < 24; i++) for (const q of [-1, 1]) { const d = L * 0.4 + i * 4, off = 4 + i * 0.9; b.r(Math.round(x - ca * d - sa * off * q), Math.round(y - sa * d + ca * off * q * 0.8), i < 12 ? 3 : 2, 1, `rgba(240,253,255,${(0.8 * (1 - i / 24)).toFixed(2)})`); }
+      put(A.ship({ lv: o.lv, ang: 0.4, hoist: 1, crew: o.crew, load: o.load }), x, y);
+    } else {
+      g.drawImage(jetty(o.lv, o.snow), 0, 14, 26, 46, VW / 2 - 12, 6, 26, 46);
+      put(A.ship({ lv: o.lv, ang: Math.PI, crew: o.crew, load: o.load }), VW / 2 + 6, 56 + A.size(o.lv).B);
+    }
+    if (o.rain) for (let i = 0; i < 60; i++) { const x = Math.floor(h(i, 8) * VW), y = Math.floor(h(i, 9) * VH); b.r(x, y, 1, 4, 'rgba(226,240,255,0.55)'); }
+    return b.c;
+  });
+
   /** 图鉴用。 */
   A.gallery = () => {
     const list = [], men = [3, 8, 14].map((n) => S.jobLook(S.look(n), 'sailor'));

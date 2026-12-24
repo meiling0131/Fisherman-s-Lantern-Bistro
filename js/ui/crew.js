@@ -65,4 +65,57 @@
   /** 每帧：该备的画备一备。 */
   const tick = () => { const s = G.state; if (s && C.level(s) && !G.Sim.paused) ahead(s); };
   R.signs.push(tick);
+
+  // ---------- 听得见 ----------
+  // 她在村里哪儿都听得见一声号子，离得远就小声些；人在外镇，回来的消息捎过去
+  const FAR = 30 * TILE;
+  const play = (name, x, y, vol) => G.Audio.play(name, (vol || 1) * clamp(1.15 - G.dist(x, y, G.player.x, G.player.y) / FAR, 0.2, 1));
+  const BERTH = { x: 42.2 * TILE, y: 35 * TILE };
+  function call(text) {
+    R.float(BERTH.x, BERTH.y - 34, text, { color: '#fff3d6', dur: 2.6, big: true });
+    play('shanty', BERTH.x, BERTH.y);
+  }
+  /** 带回来什么，一句话。 */
+  function brought(e, all) {
+    const f = e.find && C.FINDS.find((q) => q.id === e.find), got = [e.sold ? `${e.sold} 条都卖了` : '', all ? `带回 ${all} 条鱼` : '', f ? `带回${f.name}` : ''].filter(Boolean);
+    return `渔船回来了，${got.length ? `${got.join('，')}，` : ''}挣了 ${e.coins} 金币`;
+  }
+  const { hear } = G.Town, { on } = G.bus, toast = G.UI.toast;
+  hear('crew:aboard', (e) => { R.burst(e.x, e.y + 6, 7, ['#e9fbff', '#a9dcea'], 30, 110, 0.5); play('hop', e.x, e.y, 0.5); });
+  hear('crew:cast', (e) => { call('嘿——哟！'); if (e.first) toast('渔船出海了，下午四点多回来'); });
+  hear('crew:back', () => call('回来喽——！'));
+  on('crew:back', (e) => toast(brought(e.entry, e.all), 'good'));
+  hear('crew:lift', (e) => { const n = G.npcs.find((q) => q.res === e.resident); if (n && R.sees(n.actor.x, n.actor.y)) play('crate', n.actor.x, n.actor.y, 0.3); });
+  on('crew:grow', (e) => toast(`${e.resident.name}「${C.GIFTS[C.gift(G.state, e.resident)].name}」，又长一颗星`, 'good'));
+  on('decor:use', (e) => { if (e.id === 'seabell') G.Audio.play('toll', 0.7); });
+
+  // ---------- 点得着 ----------
+  const P = G.Panels, { fresh } = G.CrewUI, diary = () => P.open('crewlog');
+  G.Sim.extras.push({
+    /** 正开着的船；刚回来的船工，点他就把日记念给她听。 */
+    pick(x, y) {
+      const s = G.state, n = fresh(s) && s.daily.crew.on > 1 && G.Residents.pick(x, y);
+      if (n && s.daily.crew.who.includes(n.res.id)) { diary(); return true; }
+      if (!at || Math.hypot(x - at.x, (y - at.y) * 1.3) > A.size(C.level(s)).L * 0.6) return false;
+      P.open('crew');
+      return true;
+    },
+  });
+
+  // 老周刚把本子拿出来：头一页当场就念
+  on('side:step', (e) => { if (e.id === 'crew4') setTimeout(() => { if (fresh(G.state) && !P.isOpen() && !G.Scenes.on()) diary(); }, 700); });
+
+  // ---------- 大按钮 ----------
+  const asks = G.UI.asks, told = {}, daily = (s, key) => told[key] !== s.day && !G.Hours.due(s);      // 一天提一回的
+  const pier = () => { const q = C.GANG[0]; G.Sim.navigate({ x: (q.x + 0.5) * TILE, y: (q.y + 0.5) * TILE }); };
+  asks.soon.push((s) => (C.aboard() && C.waits(s) ? { act: 'crew-off', label: '船工上了船，等你一句话 · 去送送', go: pier } : null));
+  asks.later.push((s) => {
+    const d = s.daily.crew;
+    if (!C.level(s)) return null;
+    if (d.on > 1 && !G.Side.past(s, 'crew4') && s.clock < 17) return { act: 'crew-in', label: '渔船靠岸了 · 去接一接', go: pier };
+    if (fresh(s)) return { act: 'crew-log', label: d.on > 1 ? '渔船回来了 · 念航海日记' : '昨天的航海日记 · 念一念', go: diary };
+    if (!C.hands(s).length && G.Residents.openings(s).includes('sailor') && daily(s, 'hire')) return { act: 'crew-hire', label: '渔船还没人开 · 请位船工', go: () => { told.hire = s.day; P.open('people'); } };
+    if (C.hands(s).length && s.crew.job !== 'sell' && G.fishCount(s) >= G.fishCap(s) && daily(s, 'sell')) return { act: 'crew-sell', label: '鱼篓满了 · 叫渔船拉去卖', go: () => { told.sell = s.day; C.sail(s, { job: 'sell' }); P.open('crew', { tab: 'job' }); } };
+    return null;
+  });
 })(globalThis.G = globalThis.G || {});

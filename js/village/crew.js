@@ -1,9 +1,9 @@
 // 渔船：雇来的船工一天开一趟，清早解缆、下午靠岸，打鱼、卖货、探路三样挑一样。她自己那条船和定期航线在 places/sea.js，两不相干。不依赖 DOM。
 // 出处：《潜水员戴夫》的派遣：人派出去，隔一阵带东西回来（https://gamepressure.com/dave-the-diver/how-to-use-the-dispatch-command/z410d78）。
 // state.crew = { job 天天干哪样, sea 去哪片海, want { 点名要的鱼: 1 }, off { 不卖的: 1 }, keep 卖货时每样留几条, name 新渔场叫什么, trips 出过几趟, n { 哪样差事: 几趟 },
-//   found 探到第几样了, seen { 日记哪一页: 第几趟写的 }, tale { 连着的故事: 讲到第几段 }, log [最近十二趟，见 C.land], ask null | { id 问的是哪一页, pick 挑了第几样，-1 还没挑 } }
+//   found 探到第几样了, seen { 日记哪一页: 第几趟写的 }, tale { 连着的故事: 讲到第几段 }, log [最近十二趟，见 C.land；read 是念过了], ask null | { id 问的是哪一页, pick 挑了第几样，-1 还没挑 } }
 // state.daily.crew = { on 0 停着 | 1 在外头 | 2 靠了岸，东西还没搬完 | 3 办完了, who [船上的人], job, sea, at 几点解的缆, load { 装去卖的 }, due 说好的价钱,
-//   goods { 还堆在沙滩上的 }, all 带回来几件, coins, find 探到什么, read 日记念过没有 }
+//   goods { 还堆在沙滩上的 }, all 带回来几件, coins, find 探到什么 }
 // 船工的本事记在居民身上，换了岗也还在：r.sea = { k 哪一样, n 出过几趟 }。
 (function (G) {
   'use strict';
@@ -275,9 +275,8 @@
     }
     who.forEach((r, i) => { const n = seat(r, false); if (n) { G.Actor.place(n.actor, GANG[i % 3].x, GANG[i % 3].y); n.actor.dir = 'up'; } });
     const e = { d: s.day, job: d.job, sea: d.sea, who: who.map((r) => r.name), gift: who.map((r) => C.gift(s, r)), got: Object.assign({}, d.goods), sold: G.sum(d.load), coins: d.coins, find: d.find, seed: extra.seed || '', rough: C.rough(s) ? 1 : 0, id: '' };
-    e.id = write(s, e, who);
-    const { luck } = page(e.id) || {};
-    if (luck) { e.luck = luck; e.coins = d.coins += luck; }
+    if (C.write) C.write(s, e, who);             // 日记写哪一页，见 art/crewbook.js：盖了船才下来，没下到就只记带回来什么
+    if (e.luck) e.coins = d.coins += e.luck;
     G.addCoins(s, d.coins, true);
     s.crew.log = s.crew.log.concat(e).slice(-LOG);
     if (!d.all) d.on = 3;
@@ -379,56 +378,6 @@
     if (d.on === 0 && s.clock < NOON) return '往船边走';
     return d.on && d.who.includes(r.id) ? '今天这趟跑完了，歇着呢' : '明天一早出海';
   };
-
-  // ---------- 航海日记 ----------
-  // 话是盖了船以后才下来的，见 art/crewbook.js；没下到的时候，日记只记带回来什么。
-
-  C.PAGES = [];
-  C.tell = (list) => { C.PAGES.push(...list); };
-  const REST = 2;                                // 连着的故事，两段之间至少隔几趟
-  const page = (id) => C.PAGES.find((p) => p.id === id);
-  /** 这一页今天写得了吗。x 是今天的光景。 */
-  function suits(s, p, x) {
-    const at = s.crew.tale[p.arc] || { n: 0, t: -99 };
-    return (!p.job || p.job === x.job) && (!p.sea || p.sea.includes(x.sea)) && (!p.season || p.season === x.season) && (p.rain == null || p.rain === x.rain) && (p.rough == null || p.rough === x.rough)
-      && (!p.fest || p.fest === x.fest) && (!p.hands || x.who.length >= p.hands) && (!p.alone || x.who.length === 1) && (!p.gift || x.gifts.includes(p.gift)) && (!p.when || p.when(s, x))
-      && (!p.arc || (at.n === p.step - 1 && s.crew.trips - at.t > REST));
-  }
-  /**
-   * 今天写哪一页：探到新东西的写那一样；昨天问过话的接着说；头一趟、过节的写 due 的那页；其余先写没写过的，连着的故事占六成，最多两条一起讲，隔几天问一回话。
-   * 都写过了，挑最久没提的。
-   * 顺手把看过没有、故事到第几段、又问了什么都记下。
-   */
-  function write(s, e, who) {
-    if (!C.PAGES.length) return '';
-    const c = s.crew, x = { job: e.job, sea: e.sea, season: G.Year.look(s), fest: (G.Year.fest(s) || {}).id, rain: s.daily.weather === '小雨', rough: !!e.rough, who, gifts: who.map((r) => C.gift(s, r)) };
-    const found = e.find && C.PAGES.find((q) => q.find === e.find), asked = !found && c.ask && page(c.ask.id);
-    let p = found || (asked && page(asked.ask.then[c.ask.pick < 0 ? 2 : c.ask.pick]));
-    if (!found) c.ask = null;                    // 碰上探到新东西，回话往后挪一天
-    if (!p) {
-      const open = C.PAGES.filter((q) => !q.find && !q.reply && suits(s, q, x)), fresh = open.filter((q) => !c.seen[q.id]), plain = fresh.filter((q) => !q.arc);
-      const going = Object.keys(c.tale).filter((k) => C.PAGES.some((q) => q.arc === k && q.step > c.tale[k].n)).length, told = fresh.filter((q) => q.arc && (q.step > 1 || going < 2)), dice = G.random();
-      p = G.pick(plain.filter((q) => q.due)) || (dice < 0.6 && G.pick(told)) || (dice > 0.8 && G.pick(plain.filter((q) => q.ask))) || G.pick(plain) || G.pick(told) || open.filter((q) => !q.arc && !q.ask).sort((a, b) => c.seen[a.id] - c.seen[b.id])[0];
-    }
-    if (!p) return '';
-    c.seen[p.id] = c.trips;
-    if (p.arc) c.tale[p.arc] = { n: p.step, t: c.trips };
-    if (p.ask) c.ask = { id: p.id, pick: -1 };
-    return p.id;
-  }
-  const ALONE = { fish: '下了几网，起了几网。', sell: '一条一条过秤，一文一文数。', scout: '往外走了走，又走了回来。' };
-  /** 这一趟的日记念出来是什么：几句话。{a} {b} {c} 是船上的人，{eye} 这些是有那样本事的那位。 */
-  C.read = (e) => {
-    const p = page(e.id), at = { a: 0, b: 1, c: 2 }, name = (k) => e.who[k in at ? at[k] : (e.gift || []).indexOf(k)] || e.who[0] || '';
-    return (p ? p.say : [ALONE[e.job]]).map((t) => t.replace(/\{(\w+)\}/g, (m, k) => name(k)));
-  };
-  /** 等她拿主意的那一问：{ id, text, picks: [按钮上写的], pick }；没有是 null。 */
-  C.asking = (s) => {
-    const p = s.crew.ask && page(s.crew.ask.id);
-    return p ? { id: p.id, text: p.ask.text, picks: p.ask.picks, pick: s.crew.ask.pick } : null;
-  };
-  /** 拿主意：明天照着做。 */
-  C.answer = (s, i) => { const q = C.asking(s); if (!q || !q.picks[i]) return false; s.crew.ask.pick = i; return true; };
 
   // ---------- 存档 ----------
 
