@@ -9,7 +9,7 @@ for (const [, file] of fs.readFileSync(path.join(root, 'index.html'), 'utf8').ma
 const G = globalThis.G || {};
 
 /** 自家村子里盖起来才用得上、开了局才下载的，一样一行（外镇的另算，照镇的代号认）。 */
-const LATER = [/^js\/(places|art|view|ui)\/bath(?!icons)\w+\.js$/];
+const LATER = [/^js\/(places|art|view|ui)\/bath(?!icons)\w+\.js$/, /^js\/(art|ui)\/crew(?!icons)\w*\.js$/, /^js\/art\/(farmfield|farmyard|furnside|furnyard)\.js$/];
 
 /** 固定随机种子并返回一份开局状态。 */
 function fresh(seed) {

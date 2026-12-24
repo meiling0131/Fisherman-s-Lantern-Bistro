@@ -18,10 +18,9 @@ test('每个脚本都叫到了，只叫一回，开局的 main.js 在头一批�
   assert.equal(listed.at(-1), 'js/main.js');
 });
 
-test('外镇的画晚到：地方多了，头一回打开也不变慢；料和菜的图标、规则和话跟着头一批。自家村里晚到的也只能是画和界面', () => {
-  const { G } = require('./helpers'), town = new RegExp(`^js/(art|ui)/(${G.Town.IDS.join('|')})(?!icons\\.)\\w*\\.js$`), far = late.filter((f) => town.test(f));
-  assert.deepEqual(far.slice().sort(), files.filter((f) => town.test(f)).sort());
-  for (const f of late) assert.match(f, /^js\/(art|ui)\/\w+(?<!icons)\.js$/);
+test('外镇的画、自家村里盖起来才用得上的晚到：地方多了，头一回打开也不变慢；料和菜的图标、外镇的规则和话跟着头一批', () => {
+  const { G, LATER } = require('./helpers'), towns = new RegExp(`^js/(art|ui)/(${G.Town.IDS.join('|')})(?!icons\\.)\\w*\\.js$`), far = late.filter((f) => towns.test(f));
+  assert.deepEqual(late.slice().sort(), files.filter((f) => [towns, ...LATER].some((re) => re.test(f))).sort());
   assert.ok(late.length && page.indexOf('<script type="late"') > page.indexOf('src="js/main.js"'), '写在 main.js 后头');
   assert.deepEqual(late.slice(late.length - far.length), far, '自家晚到的写在外镇前头');
 });
