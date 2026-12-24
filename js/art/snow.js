@@ -4,7 +4,7 @@
   'use strict';
 
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, A = G.TownArt, K = A.kit, O = G.Objects.kit;
-  const { sky, puff, again, jar, glassLamp, fire, slow } = K, { hills, road, plant } = G.RideArt.kit;
+  const { sky, puff, jar, glassLamp, fire, slow } = K, { hills, road, plant } = G.RideArt.kit;
   const TILE = G.TILE, lit = C.lit, dim = C.dim;
   const memo = Px.memo(), { out } = Px;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', GOLD = '#ffd65a';
@@ -28,14 +28,20 @@
       b.r(Math.round(x - half), yy, Math.round(half * 2), 1, tier < 2 ? '#f4f9fd' : leaf).r(Math.round(x + half * 0.35), yy, Math.round(half * 0.65), 1, tier < 2 ? '#c8d8e8' : dim(leaf, 0.3));
     }
   }
-  function horizon(b, W) {
-    sky(b, W, 56, ['#6fb0dc', '#9ccbe8', '#cbe4f2', '#eef6fa']);
+  const TOWN = 544;                              // 镇子有多宽；再往东的天和山在 art/snowland.js
+  /** 天边的山，xs 是每 544 像素重一遍的那几遍里要画的。 */
+  function range(b, xs) {
+    sky(b, xs.length * TOWN, 56, ['#6fb0dc', '#9ccbe8', '#cbe4f2', '#eef6fa']);
     const far = ['#eaf3fb', '#c2d5ea', '#a9bdd8', '#8fa6c8'], near = ['#ffffff', '#cfdff0', '#8ea2be', '#6f84a6'];
-    again(W, (X) => { for (const [x, w, h, s] of [[26, 46, 40, 1], [118, 50, 46, 2], [222, 44, 38, 3], [326, 54, 48, 4], [430, 46, 40, 5], [520, 50, 44, 6]]) peak(b, X + x, 60, w, h, s, far); });
-    again(W, (X) => { for (const [x, w, h, s] of [[-4, 52, 40, 7], [74, 50, 44, 8], [172, 60, 52, 9], [276, 52, 42, 10], [380, 62, 54, 11], [482, 54, 46, 12], [552, 40, 38, 13]]) peak(b, X + x, 66, w, h, s, near); });
-    again(W, (X) => { for (let i = 0; i < 30; i++) puff(b, X + (i * 47) % 584 - 20, 46 + G.hash2(i, 9) * 8, 11 + G.hash2(i, 7) * 10, '#ffffff', '#dbe8f3'); });      // 山腰的云
-    for (let i = 0; i < (W + 18) / 7.6; i++) smallPine(b, i * 7.6 + G.hash2(i, 3) * 4, 66 + G.hash2(i, 5) * 5, 13 + G.hash2(i, 8) * 8, i % 3 ? '#3f7a72' : '#356a66');
-    for (let x = 0; x < W; x++) {
+    for (const X of xs) for (const [x, w, h, s] of [[26, 46, 40, 1], [118, 50, 46, 2], [222, 44, 38, 3], [326, 54, 48, 4], [430, 46, 40, 5], [520, 50, 44, 6]]) peak(b, X + x, 60, w, h, s, far);
+    for (const X of xs) for (const [x, w, h, s] of [[-4, 52, 40, 7], [74, 50, 44, 8], [172, 60, 52, 9], [276, 52, 42, 10], [380, 62, 54, 11], [482, 54, 46, 12], [552, 40, 38, 13]]) peak(b, X + x, 66, w, h, s, near);
+    for (const X of xs) for (let i = 0; i < 30; i++) puff(b, X + (i * 47) % 584 - 20, 46 + G.hash2(i, 9) * 8, 11 + G.hash2(i, 7) * 10, '#ffffff', '#dbe8f3');      // 山腰的云
+  }
+  function horizon(b) {
+    if (b.x + b.w > TOWN) range(b, [0, TOWN]);
+    if (b.x < TOWN) { b.g.save(); b.g.beginPath(); b.g.rect(b.x, 0, TOWN - 12 - b.x, 80); b.g.clip(); range(b, [0]); b.g.restore(); }      // 镇上的天跟从前一个点不差
+    for (let i = 0; i < 84; i++) smallPine(b, i * 7.6 + G.hash2(i, 3) * 4, 66 + G.hash2(i, 5) * 5, 13 + G.hash2(i, 8) * 8, i % 3 ? '#3f7a72' : '#356a66');
+    for (let x = 0; x < 640; x++) {
       const y0 = Math.round(65 + 2.5 * Math.sin(x / 19) + 1.5 * Math.sin(x / 7)), y1 = Math.round(73 + 2.5 * Math.sin(x / 27 + 1) + 1.5 * Math.sin(x / 9));
       b.r(x, y0, 1, y1 - y0, '#f1f6fb').p(x, y0, '#ffffff').r(x, y1 - 1, 1, 1, '#cddbe9');
     }
@@ -220,8 +226,8 @@
     if (cam.y > 60) return;
     const w = wg.canvas.width;
     wg.globalCompositeOperation = 'lighter';
-    for (let x = 0; x < w; x += 2) {
-      const X = x + cam.x, top = 8 + 7 * Math.sin(X / 58 + time * 0.12) + 4 * Math.sin(X / 23 - time * 0.2), len = 17 + 8 * Math.sin(X / 31 + time * 0.3), a = k * (0.24 + 0.2 * Math.sin(X / 7 + time * 1.1) * Math.sin(X / 90 + time * 0.25));
+    for (let x = 0; x < w && x + cam.x < TOWN + 48; x += 2) {
+      const X = x + cam.x, top = 8 + 7 * Math.sin(X / 58 + time * 0.12) + 4 * Math.sin(X / 23 - time * 0.2), len = 17 + 8 * Math.sin(X / 31 + time * 0.3), a = k * (0.24 + 0.2 * Math.sin(X / 7 + time * 1.1) * Math.sin(X / 90 + time * 0.25)) * Math.min(1, (TOWN + 48 - X) / 64);
       if (a <= 0.02) continue;
       for (const [u, c, m] of [[0, '150,90,220', 0.5], [0.3, '70,220,190', 0.9], [0.65, '90,240,150', 1]]) {
         wg.fillStyle = `rgba(${c},${(a * m).toFixed(3)})`;

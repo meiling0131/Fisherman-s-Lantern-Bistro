@@ -52,7 +52,7 @@
       add(p.y - 0.1, c, Math.round(p.x) - (c.width >> 1), Math.round(p.y - z) - c.height + (w === 'side' ? 3 : 5));
     } else if (O.ride) {
       const q = steed(), step = p.moving ? 1 + Math.floor(p.anim * 7) % 4 : 0, c = q ? q.draw(step, way(p.dir)) : A.skiff(way(p.dir)), f = (q || way(p.dir) === 'side') && flip ? right(c) : c;
-      add(p.y - 0.1, f, Math.round(p.x) - (f.width >> 1), Math.round(p.y) - f.height + (O.ride.boat ? 6 : 3));
+      add(p.y - 0.1, f, Math.round(p.x) - (f.width >> 1), Math.round(p.y) - f.height + (O.ride.boat ? 6 : q && q.low ? q.low(way(p.dir)) : 3));
     }
     if (O.work) shovel(add, p);
   }

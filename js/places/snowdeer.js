@@ -50,7 +50,7 @@
   /** 地图上那样东西挪到它脚下。 */
   function settle() {
     const { a, o } = D.it, t = tile(a);
-    o.x = (a.x - 8) / TILE; o.y = (a.y - 8) / TILE;
+    o.x = Math.round(a.x - 8) / TILE; o.y = Math.round(a.y - 8) / TILE;
     if (!o.stands || o.stands[0].x !== t.x || o.stands[0].y !== t.y) o.stands = beside(t).concat({ x: t.x, y: t.y - 1 });
   }
 

@@ -5,7 +5,7 @@
 //   flag(side, done, f) 旗门的一根旗杆，side 0 是左手边那根，done 是穿过去了，f 是飘的两帧
 //   board(way) 人底下坐的，way 是 side（头朝左）、up、down；dust [色, …] 往后扬起来的；mark [暗, 亮] 滑过去留下的印子
 //   lane [亮, 本, 纹, 边, 影] 坡道铺成什么颜色；自己在 land 里画的写 null
-//   steed 骑着的脚力：{ draw(step, way) 头朝左，step 0 站着、1–4 迈步, seat 人坐多高（像素） }
+//   steed 骑着的脚力：{ draw(step, way) 头朝左，step 0 站着、1–4 迈步, seat 人坐多高（像素）, low(way) 画的底边比人的脚低多少，不写是 3 }
 (function (G) {
   'use strict';
 

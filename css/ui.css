@@ -1145,6 +1145,15 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
   .grotto-sheet .seg { grid-column: 2; flex-direction: column; } .grotto-sheet .note { text-align: left; }
 }
 
+/* ---------- 冰上的鱼、望筒 ---------- */
+.ice-sheet .mural { width: min(100%, calc((84dvh - 210px) * 1.6)); border-radius: 6px; }
+.ice-sheet .note { text-align: center; font-size: 16px; min-height: 1.5em; }
+.ice-sheet .btns { justify-content: center; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .ice-sheet .body { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 8px 14px; }
+  .ice-sheet .mural { width: min(56vw, calc((94dvh - 90px) * 1.5)); } .ice-sheet .note { align-self: center; }
+}
+
 /* ---------- 改良菜 ---------- */
 .star-n { display: inline-flex; align-items: center; gap: 2px; font: normal 16px/1.2 var(--font-display); color: var(--wood-dark); white-space: nowrap; }
 .dest .lv.leaf { background: var(--leaf); }

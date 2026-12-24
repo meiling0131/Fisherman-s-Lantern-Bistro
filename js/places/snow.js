@@ -111,7 +111,7 @@
         [PO, '这把梳子……我掉进湖里的。'], [HER, '哪年？'], [PO, '头发还梳得动的那年。'], ['', '她拿袖子擦了擦，插在鬓边。'], [PO, '拿几个蛋去。泉眼边上煮的，芯子是软的。'],
       ] },
       { id: 'cloud', who: 'lan', when: (s, m) => m.open.peak, lines: [
-        [LAN, '来得正好，帮我看看。'], [LAN, '南边那一线云。我记了九年，从来不散。'], { ask: 'sea', opts: ['那是海。', '嗯，是云。'] },
+        [LAN, '来得正好，帮我看看。'], [LAN, '天边那一线云。我记了九年，从来不散。'], { ask: 'sea', opts: ['那是海。', '嗯，是云。'] },
         { on: 0, lines: [[LAN, '……海。'], ['', '他把本子翻回头一页，一页一页地改。'], [LAN, '难怪它从来不下雨。']] },
         { on: 1, lines: [['', '他记了一笔：又一天，没散。'], [HER, '……（忍住了）']] },
         [LAN, '夜里你也来。天上的事，比云好看。'],
@@ -175,7 +175,7 @@
       carve: {
         handy: (s) => (F.whole(s) ? { label: '看鱼', late: 3 } : F.today(s) ? { label: '看看', late: 4 } : { label: '描一笔' }),
         call: (s) => (F.whole(s) ? (me(s).said.carve ? '' : '看冰上的鱼') : F.today(s) || G.map.objects.some((o) => o.act === 'dig') ? '' : `描冰上的鱼 ${F.done(s)}/${F.STROKES.length}`),      // 先把今天的冰凿完，再一道去描，省得来回跑
-        use: () => G.bus.emit('ui:open', { panel: 'carve' }),
+        use: (s) => { if (!F.whole(s) || !F.finish(s)) G.bus.emit('ui:open', { panel: 'carve' }); },      // 描齐了还没听他讲的，先讲
       },
       scope: { handy: () => ({ label: '望一望', late: 2 }), use: () => G.bus.emit('ui:open', { panel: 'scope' }) },
     }, G.Deer.acts),
