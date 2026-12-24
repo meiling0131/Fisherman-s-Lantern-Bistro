@@ -5,7 +5,6 @@
 
   const L = (G.Lore = {});
 
-  L.TITLE = '十年前那场雨';
   // 来吃饭的人：name 是还没说自己是谁的时候怎么叫，hello 是坐下时头顶那句
   L.GUESTS = {
     he: { name: '老人', seed: 903, hello: '门口那盏灯，谁扎的？' },

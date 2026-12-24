@@ -762,6 +762,14 @@ async function whatsNew({ p }) {
   assert.match(await q.textContent('.row.build.focus'), /小屋/);
   await q.tap('.sheet .x');
   await q.waitForSelector('.row.news', { timeout: 5000 });
+  const passed = await q.evaluate(() => G.VERSIONS.slice(1).filter((v) => v.news > G.state.news).map((v) => v.v));      // 好久没来：跳过去的几版也列着，点开就看
+  assert.ok(passed.length > 1);
+  assert.deepEqual(await q.locator('.sheet .row.ver .num').allTextContents(), passed);
+  await q.tap('.sheet .row.ver');
+  await q.waitForSelector('.ver-body');
+  assert.equal(await q.textContent('.row.ver.on .num'), passed[0]);
+  await q.tap('.sheet .x');
+  await q.waitForSelector('.row.news', { timeout: 5000 });
   await q.tap('.sheet [data-a=older]');
   await q.tap('.row.ver:has-text("山海之间")');
   assert.match(await q.textContent('.ver-body'), /海湾大集/, '从前的更新翻不开');
@@ -779,6 +787,7 @@ async function whatsNew({ p }) {
   await q.evaluate(() => G.Panels.open('settings'));
   await q.tap('.sheet [data-a=versions]');
   await q.waitForSelector('.row.news', { timeout: 5000 });
+  assert.equal(await q.locator('.sheet .row.ver').count(), 0, '都说过了，没有漏下的');
   await q.close();
 }
 
@@ -876,6 +885,9 @@ async function side({ p }) {
   await skip(p);
   await told('能多抽一次锦囊了');
   await told('支线「一桌人」讲完了');
+  await p.evaluate(() => { G.state.side.seen.field1 = 100; G.Panels.open('quest'); });      // 任务里正在讲的排在前头，讲完的收到最底下
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.sheet .sec, .row.side .name')].map((q) => q.firstChild.textContent.trim())),
+    ['支线', '她的地', '讲完的故事', '逢三', '认路的骆驼', '门口的长凳', '一罐海水', '一桌人']);
   await begin(9, 13, 'Object.assign(s.buildings, { restaurant: 5, bazaar: 1, road: 2 }); Object.assign(s.side.seen, { tags1: 50, tags2: 53, camel1: 78, camel2: 84, camel3: 90, camel4: 130 });');
   await p.evaluate(() => { G.state.dishes.spicy_shrimp = 1; });
   await told('装进食盒了');
@@ -1295,8 +1307,18 @@ async function flavor({ p }) {
   });
   const body = () => p.textContent('.sheet .body'), stars = () => p.evaluate(() => G.Flavor.total(G.state, 'sand'));
 
-  // 页签上有红点，翻过去：没去过的镇点不了，没加料不能尝
+  // 五处都去过、星数到了两位，一排名字还是各占各的一块
   assert.ok(await p.isVisible('.filters [data-a=flavor] .hot'));
+  await p.evaluate(() => { const F = G.Flavor, five = () => ['sand', 'snow', 'sand', 'snow', 'sand']; window.kept = [G.Town.list, F.towns, F.total]; G.Town.list = F.towns = five; F.total = () => 48; });
+  await p.tap('.filters [data-a=flavor]');
+  assert.deepEqual(await p.evaluate(() => {
+    const range = document.createRange();
+    [G.Town.list, G.Flavor.towns, G.Flavor.total] = window.kept;
+    return [...document.querySelectorAll('.fl-towns button')].filter((b) => { range.selectNodeContents(b); const q = range.getBoundingClientRect(), k = b.getBoundingClientRect(); return q.left < k.left || q.right > k.right || q.bottom > k.bottom; }).map((b) => b.textContent);
+  }), []);
+  await p.tap('.filters [data-a=known]');
+
+  // 页签上有红点，翻过去：没去过的镇点不了，没加料不能尝
   await p.tap('.filters [data-a=flavor]');
   assert.ok(await p.isDisabled('.fl-towns [data-id=snow]'));
   assert.ok(await p.isDisabled('[data-a=fl-try]'));

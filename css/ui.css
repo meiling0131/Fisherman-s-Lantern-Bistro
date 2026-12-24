@@ -1168,6 +1168,7 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
 .fl-towns button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .fl-towns button b { display: inline-flex; align-items: center; gap: 1px; font-weight: normal; }
 .fl-towns button small { font-size: 12px; opacity: 0.75; }
+@media (max-width: 559px) { .fl-towns button { flex-direction: column; gap: 1px; padding: 5px 0; line-height: 1.2; } }      /* 五处排一排，名字和星数上下摆 */
 .fl-stars { display: inline-flex; line-height: 0; }
 .fl-dishes { padding: 2px 2px 5px; }
 .fl-dishes .cell { width: 76px; min-height: 80px; }
