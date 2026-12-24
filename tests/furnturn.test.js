@@ -147,6 +147,7 @@ test('坐上去，脸朝着家具朝的那边', () => {
 
 test('随便摆、随便转、随便挪：床、桌、门一直走得到，没有两件叠在一起', () => {
   G.setSeed(11);
+  const faces = new Set();
   for (let cot = 1; cot <= G.BUILDINGS.cottage.max; cot++) {
     const s = start(cot, Math.min(6, cot + 1)), [w, h] = G.BUILDINGS.cottage.size[cot], ids = FLOOR(), fix = TURNS().filter((k) => X[k]);
     H.enter();                                    // 人在屋里才摆得了家具；一进屋，月洞门开在哪儿就定下来了
@@ -159,7 +160,7 @@ test('随便摆、随便转、随便挪：床、桌、门一直走得到，没�
       if (i % 5 === 0) D.turn(s, G.pick(fix));
       if (i % 7 === 0) D.move(s, G.pick(fix), G.randInt(1, w - 2), G.randInt(2, h - 2), G.randInt(0, 3));
     }
-    assert.ok(s.home.put.some((q) => q.r === 1) && s.home.put.some((q) => q.r === 2), '各个朝向都有');
+    for (const q of s.home.put) faces.add(q.r || 0);
     H.enter();
     const me = G.Actor.tileOf(G.player), taken = new Set();
     for (const o of H.map.objects) {
@@ -172,6 +173,7 @@ test('随便摆、随便转、随便挪：床、桌、门一直走得到，没�
     assert.deepEqual(back.home.fix, s.home.fix);
     H.leave();
   }
+  assert.ok([0, 1, 2, 3].every((r) => faces.has(r)), '四面都摆出来过');
 });
 
 test('老存档：只会左右对翻的那四件，读进来还是从前那个样子、那个地方', () => {
