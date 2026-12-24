@@ -12,6 +12,7 @@
   const AGAIN = 2;                 // 没招待好，隔多久再来（游戏小时）
   const GAP = 1.5;                 // 在家讲的两段之间，至少歇多久
   const DAWN = 8, DARK = 18;       // 早上的几点以前，天黑的几点以后
+  const SET = 14;                  // 天黑的那段在外镇：午场收了动身，正好赶上
   const PATIENT = 2;               // 前头那条线等了几天还没开头，后头的就不等它了
   const NEAR = 13;                 // 在小馆周围几格之内，才算在家
   const BAY = { x: 42, y: 26 };    // 海湾：这一格往东往南
@@ -27,6 +28,7 @@
   //   guest 有位客人来吃饭，走了以后说这一段（tell：等到几点再说）| site 等哪座楼盖到 lv 级 | box 等食盒装好 | 其余是一段画面
   // 画面在哪讲：place 不写是小馆附近，bay 海湾，sea 海上，外镇写它的代号；who 要走到这个人跟前。dock：在船坞边上也讲得了。什么时候：
   //   morning 早上出门时 | dark 天黑以后，一晚最多一段 | market 赶集日 | gap 离上一步几小时 | days 隔几天 | rest 小馆几级 | quick 不用歇 | when 别的
+  // home：在外镇的一步，家里还有东西没备齐，先别催她去，见 D.abroad。
   D.ARCS = [
     {
       id: 'tags', rest: 2, when: (s) => s.day > 1,
@@ -100,12 +102,12 @@
   const last = (s) => Math.max(0, ...Object.keys(AT).filter((id) => drawn(AT[id].q)).map((id) => s.side.seen[id] || 0));
   const darkToday = (s) => Object.keys(AT).some((id) => AT[id].q.dark && dayOf(s.side.seen[id] || 0) === s.day);
 
-  /** 这一步除了地方，别的都合适了没有。 */
-  function can(s, { arc, i, q }) {
+  /** 这一步除了地方，别的都合适了没有。there：人还没到那儿，那边的事（when）先不问。 */
+  function can(s, { arc, i, q }, there) {
     if (!begun(s, arc) && (!ready(s, arc) || behind(s, arc) || opened(s, arc))) return false;
     const prev = i ? s.side.seen[arc.steps[i - 1].id] || 0 : 0, from = q.from && waited(s, arc) >= PATIENT ? NOON : q.from || (q.guest ? NOON : 0);
-    return s.buildings.restaurant >= (q.rest || 0) && (!q.after || past(s, q.after)) && (!q.when || q.when(s))
-      && s.clock >= from && (!q.morning || s.clock < DAWN) && (!q.dark || (s.clock >= DARK && !darkToday(s))) && (!q.market || G.Bazaar.market(s))
+    return s.buildings.restaurant >= (q.rest || 0) && (!q.after || past(s, q.after)) && (there || !q.when || q.when(s))
+      && s.clock >= from && (!q.morning || s.clock < DAWN) && (!q.dark || (s.clock >= (there ? SET : DARK) && !darkToday(s))) && (!q.market || G.Bazaar.market(s))
       && now(s) - prev >= (q.gap || 0) && s.day - dayOf(prev) >= (q.days || 0)
       && (q.guest || q.place || q.morning || q.quick || now(s) - last(s) >= GAP);
   }
@@ -139,6 +141,8 @@
     const q = waiting(s).find((x) => fits(x, at, who));
     return q ? q.id : '';
   };
+  /** 哪几条线的下一段要人到外镇去：[{ place, arc }]。日子、时辰都合适了才算；家里还有东西没备齐的（步子里的 home）不算。 */
+  D.abroad = (s) => (off(s) ? [] : D.ARCS.filter((a) => begun(s, a)).map((a) => D.step(s, a.id)).filter((q) => q && G.TOWNS[q.place] && !(q.home && q.home(s)) && can(s, AT[q.id], true)).map((q) => ({ place: q.place, arc: AT[q.id].arc.id })));
   /** 睡前补一段：手上一直有事，没轮上的。返回 true 表示先别睡，放完自己会接着睡。 */
   D.hold = (s, then) => {
     if (D.playing) return true;

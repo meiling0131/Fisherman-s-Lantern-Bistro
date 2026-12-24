@@ -146,6 +146,12 @@ module.exports = (kit) => {
     assert.equal(await p.evaluate(() => G.Grotto.told(G.state, 0)), true);
     await p.waitForFunction(() => !G.Sim.paused);
     await says(p, '挖宝 1/4');
+    // 大按钮指着的那一处刚刚没了（顺手先挖了），紧接着按：去下一处，不是「先回村」
+    for (const key of ['.service', '.route']) {
+      const [off, said] = await p.evaluate((q) => { const o = G.UI.target.obj; G.map.objects = G.map.objects.filter((x) => x !== o); G.Sim.cancel(); document.querySelector(q).click(); return [!!G.player.intent, document.querySelector('.toasts').textContent]; }, key);
+      assert.equal(off, true, `${key} 按了没动`);
+      assert.doesNotMatch(said, /回村/);
+    }
   }
 
   /** 驼队今天在：大按钮领过去，够的那样换得成，不够的灰着，一样一天换一回；换来的背在身上。 */
@@ -283,5 +289,19 @@ module.exports = (kit) => {
     await tidy(p, '回到村里');
   }
 
-  return { '外头：打开一片': area, '外头：滑坡': slope, '外头：挖和补墙': wall, '外头：换东西': trade, '外头：景和游记': sights, '外头：坐船去的地方': ferry, '外头：小船': skiff };
+  /** 故事的下一段在外镇：村里闲下来，大按钮领去坐车，单子上已经选好那一处；关了今天就不再提，隔天再说。 */
+  async function call({ p }) {
+    await quiet(p, { clock: 8 });
+    await p.evaluate(() => { const s = G.state; s.tale.from = 11; for (const q of G.Side.ARCS.find((a) => a.id === 'camel').steps) if (q.id !== 'camel7') s.side.seen[q.id] = 24 * 10; });
+    await says(p, '去月牙镇');
+    await p.waitForFunction(() => G.Panels.current() === 'station');
+    assert.equal(await p.evaluate(() => { const b = document.querySelector('.sheet [data-a=go][data-id=sand]'); return !!b && !b.disabled; }), true);
+    await p.tap('.sheet .x');
+    await p.waitForFunction(() => !G.Panels.isOpen() && !/去月牙镇/.test(document.querySelector('.service').textContent));
+    await p.evaluate(() => { const s = G.state; s.day++; });
+    await says(p, '去月牙镇');
+    await p.waitForFunction(() => G.Panels.current() === 'station');
+  }
+
+  return { '外头：故事在那边等着': call, '外头：打开一片': area, '外头：滑坡': slope, '外头：挖和补墙': wall, '外头：换东西': trade, '外头：景和游记': sights, '外头：坐船去的地方': ferry, '外头：小船': skiff };
 };

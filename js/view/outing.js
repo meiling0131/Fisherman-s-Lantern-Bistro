@@ -85,7 +85,7 @@
         const c = art.flag(d < 0 ? 0 : 1, it.off, Math.floor(env.time * 6 + i) % 2), px = x + at.nx * d * O.POLE, py = y + at.ny * d * O.POLE;
         add(py, c, Math.round(px) - 2, Math.round(py) + 1 - c.height);
       } else if (it.kind === 'gem') {
-        const c = A.gem(art.gems[i % art.gems.length], Math.floor(env.time * 5 + i * 1.3) % 4);
+        const c = art.gem(art.gems[i % art.gems.length], Math.floor(env.time * 5 + i * 1.3) % 4);
         add(y + 1, c, Math.round(x) - 5, Math.round(y - it.z - 8 + Math.sin(env.time * 3 + i) * 1.2));
       } else if (it.kind === 'rock') { const c = art.rock(i % 3); add(y + 3, c, Math.round(x) - (c.width >> 1), Math.round(y) + 4 - c.height); }
     });

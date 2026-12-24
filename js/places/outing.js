@@ -5,6 +5,7 @@
 //   talks   [{ id, who 跟谁说（也可以写 acts 里的一样：不是人，到了跟前它自己拿 O.wants、O.tell 开讲）, when(s, me), ask { 东西: 几件 }, lines 一句一句 [谁, 话]，也认得 story/daylore.js 里的二选一，选了哪句记在 said 里, give { 东西: 几件 }, open 开哪一片, news 开了以后怎么说（不写就是「某某去得了了」）, then(s, me) }]。一条只说一回，排在前头的先说
 //   slopes  [{ id, name, area, path 从坡顶到坡底的拐点（像素），头尾要站得住人, w 路的半宽, gem 亮片叫什么, mix 路上依次摆什么（见 BITS）, prize { 东西: 几件 } 一份给多少 }]
 //             feel 手感，只写跟 FEEL 不一样的那几项；shout(r) 滑着的时候喊一声什么，没有是空串；after(s, r) 滑到底说句什么
+//             go 不是滑的（撑筏、坐车）怎么说：[动作键上, 大按钮上, 路上]，不写是 GO
 //   dig     { name, n 一天几处（也可以写 (s) => 几处，比如下过雨多几处）, at { 片: [[x, y], …] }（不分片的写空串）, loot [{ it, n, w 多常见, pity 连着几回没有就一定有, when(s, me) }], verb 动作键上怎么说（不写是「挖」）, icon 拿什么挖（不写是铲子）}
 //   wild    [{ item, each 一处几份, n 一天几处, at { 片: [[x, y], …] } }]
 //   makes   { 料: { how 怎么弄，一个字（赶、割）, act 地图上去点哪样东西, area 哪一片 } }。镇上自己的玩法出的料写在这儿，灶台上缺了，才说得出去哪儿弄、领得过去
@@ -12,6 +13,7 @@
 //   mount   { kind 画成什么, icon 动作键上的图标, cry 骑上去响哪一声（公用的，或者那处的画里自己写的；不写是骆驼）, name, at [x, y] 早上在哪儿, area, speed 快几成, boat 是船：只在水上走 }
 //   sights  [{ id, name, at [x, y], area, r 离多近算看见（像素）, night 夜里才有, when(s, me), say, high 明信片上人站在多高的地方：0 顶上、1 底下，不写是 0.62 }]；gift 看全了送哪件家具
 //   acts    { 名字: { handy(s, o) -> { label, late }, use(s, o), call(s, o) 有事要做时大按钮上写什么，没有是空串, lead(s, o) 要领去的不是它跟前，写去哪儿 { x, y, label, obj }，没有是 null, mark(s, o) 头顶冒什么图标，没有是空串，不写就是有事要做时冒一句话 } }。镇上自己的：地图上 act 写这个名字的东西怎么说、怎么用
+//   fame(s, me)  那边来的客人再多几成（0.05 是半成），比如故事讲完了以后；看全了景的另算
 //   enter(s)、tick(dt, s)  镇上自己的玩法：一到那儿叫一次；人在那儿每帧叫一次（说话、开着面板的时候世界停着，不叫）。会走的小家伙用 O.release、O.step、O.follow，O.recall 收回去
 //   eye(s)  站在这儿眼睛往哪儿偏 { x, y } 几个像素，不偏是 null
 // 「东西」可以是料、鱼、菜、小玩意、家具，也可以是 wood、stone、coins；给的里头写菜谱的代号，就是教会她做那道菜。
@@ -24,8 +26,9 @@
   /** run 正滑着的那一趟；work 正挖着的那一处；ride 骑着的脚力。都是运行时的，不进存档。 */
   const O = (G.Outing = { run: null, work: null, ride: null });
 
-  const NONE = { areas: {}, curios: {}, talks: [], slopes: [], dig: null, wild: [], makes: {}, swap: null, mount: null, sights: [], gift: '', acts: {}, enter: null, tick: null, eye: null };
+  const NONE = { areas: {}, curios: {}, talks: [], slopes: [], dig: null, wild: [], makes: {}, swap: null, mount: null, sights: [], gift: '', acts: {}, fame: () => 0, enter: null, tick: null, eye: null };
   const SLOPES = {};                   // 各处的坡，按 id 收着
+  const GO = ['滑下去', '滑一趟', '一路滑到底'], says = (q, i) => (q.go || GO)[i];
   /** 登记一处的时候，补上没写的。 */
   O.fit = (out) => { const d = Object.assign({}, NONE, out); for (const q of d.slopes) { q.feel = Object.assign({}, FEEL, q.feel); SLOPES[q.id] = q; } return d; };
 
@@ -452,7 +455,7 @@
   const SEEN = 40, NIGHT = 19;         // 离多近算看见（像素）；几点以后算夜里
   const FAME = 0.03;                   // 看全了，那边来的客人多几成
   O.full = (s, id) => { const { sights } = G.TOWNS[id].out; return sights.length > 0 && sights.every((q) => s.towns[id].seen[q.id]); };
-  O.fame = (s, id) => (O.full(s, id) ? FAME : 0);
+  O.fame = (s, id) => (O.full(s, id) ? FAME : 0) + G.TOWNS[id].out.fame(s, s.towns[id]);
   const visible = (s, q) => O.isOpen(s, q.area) && !me(s).seen[q.id] && (!q.night || s.clock >= NIGHT) && (!q.when || !!q.when(s, me(s)));
   function gaze(s, p) {
     const d = def(), id = G.Town.at, q = d.sights.find((o) => G.dist(p.x, p.y, center(o.at[0]), center(o.at[1])) < (o.r || SEEN) && visible(s, o));
@@ -485,7 +488,7 @@
     if (own) return own.handy(s, o);
     switch (o.act) {
       case 'gate': return { label: '看看', late: 4 };
-      case 'slope': return { label: '滑下去' };
+      case 'slope': return { label: says(SLOPES[o.id], 0) };
       case 'dig': return { label: def().dig.verb || '挖' };
       case 'wild': return { label: '摘' };
       case 'swap': return O.due(s) ? { label: '看看', late: 4 } : { label: '换东西' };
@@ -538,7 +541,7 @@
   const BY = 120;                      // 能摘的离这么近，先摘了再走，省得回头再来（像素）
   /** 镇上的正事都办完了，外头还有什么：答应人的、今天没滑没挖没摘的、没去看过的、换得起的。没有是 null。 */
   O.guide = (s = G.state) => {
-    if (O.run) { const e = O.run.L.at(O.run.L.len); return { x: e.x, y: e.y, label: '一路滑到底' }; }
+    if (O.run) { const e = O.run.L.at(O.run.L.len); return { x: e.x, y: e.y, label: says(O.run.q, 2) }; }
     const d = def(), p = G.player, can = (act) => (o) => o.act === act, dry = (o) => O.ride || !o.stands || !!G.Map.standTile(G.map, o, p.x, p.y);
     const wilds = (ok) => closest((o) => can('wild')(o) && ok(o) && dry(o)) || closest((o) => can('wild')(o) && ok(o)), afloat = (o, label) => (!dry(o) && steed ? to(steed, `坐${d.mount.name} · 摘${O.name(o.item)}`) : to(o, label));      // 走得到的先摘；长在水当中的，先去上船
     for (const t of d.talks) {
@@ -555,7 +558,7 @@
     if (deep && O.ride && O.ride.boat) return count(deep, 'wild', '摘' + O.name(deep.item));                                     // 已经在船上了：水里的先摘完，再靠岸
     if (deep && steed && [pit, wild].every((o) => !o || gap(steed) < gap(o))) return to(steed, `坐${d.mount.name} · 摘${O.name(deep.item)}`);      // 小船比哪样都近：先坐船去，省得在岸上忙完了再走回来上船
     const slope = G.map.objects.find((o) => o.act === 'slope' && !O.did(s, 'slope', o.id));
-    if (slope) return to(slope, `${SLOPES[slope.id].name} · 滑一趟`);
+    if (slope) return to(slope, `${SLOPES[slope.id].name} · ${says(SLOPES[slope.id], 1)}`);
     if (pit) return count(pit, 'dig', d.dig.name);
     if (wild) return dry(wild) ? count(wild, 'wild', '摘' + O.name(wild.item)) : afloat(wild, '摘' + O.name(wild.item));
     const view = d.sights.find((q) => q.area && visible(s, q));

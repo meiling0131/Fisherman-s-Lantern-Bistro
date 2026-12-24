@@ -52,7 +52,7 @@
     el.route = q('.route');
     el.service = q('.service');
     U.basket = () => el.fishChip.getBoundingClientRect();
-    el.route.onclick = () => { G.Sim.navigate(U.target); sync(); };
+    el.route.onclick = () => { G.Sim.navigate(G.Sim.guide()); sync(); };      // 按下那一刻现算：条子上写的那样，她顺手可能刚做完
     el.service.onclick = () => { if (big.go) big.go(); sync(); };
     el.tickets = q('.tickets');
     el.tickets.addEventListener('click', (e) => { const b = e.target.closest('.slip'); if (b) { tick(); onTicket(b.dataset.key); } });

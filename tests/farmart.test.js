@@ -20,10 +20,10 @@ for (const [, f] of readFileSync(resolve(root, 'index.html'), 'utf8').matchAll(/
   if (f === 'js/art/farm.js') before = G.Icons.names();
   require(resolve(root, f));
 }
-const F = G.FarmArt, size = (c) => [c.width, c.height], words = (s) => s.split(' ');
+const F = G.FarmArt, size = (c) => [c.width, c.height], words = (s) => s.split(' '), OWN = F.IDS.filter((id) => G.Farm.CROPS[id].from !== 'gift');      // OWN：自家的，别处的人给的不算
 
 test('十五样作物，五步都有，两种样子，都是一格宽', () => {
-  assert.deepEqual(F.IDS.slice().sort(), words('greens radish bean cress napa chive cuke eggplant melon taro tomato chili corn potato pumpkin').sort());
+  assert.deepEqual(OWN.slice().sort(), words('greens radish bean cress napa chive cuke eggplant melon taro tomato chili corn potato pumpkin').sort());
   for (const id of F.IDS) for (const step of [0, 1, 2, 3, 4]) for (const v of [0, 1]) {
     const [w, h] = size(F.crop(id, step, v));
     assert.ok(w === 16 && h >= 8 && h <= 32, `${id} 第 ${step} 步是 ${w}×${h}`);
@@ -48,7 +48,7 @@ test('地里的东西：尺寸跟摆的时候说好的一样', () => {
 });
 
 test('种子包、旧东西、图标、家具：名单齐全，图标没有跟原来的重名', () => {
-  for (const id of F.IDS) assert.deepEqual(size(F.packet(id)), [16, 16]);
+  for (const id of OWN) assert.deepEqual(size(F.packet(id)), [16, 16]);
   for (const id of words('plaque spool horse hoe wine')) assert.deepEqual([size(F.relic(id)), size(F.relic(id, true))], [[16, 16], [32, 32]]);
   const icons = words('napa chive cuke tomato eggplant corn pumpkin potato smashed_cuke salt_bean roast_corn pumpkin_congee tomato_egg chive_shrimp napa_shrimp braised_eggplant tiger_chili sour_potato chive_box tomato_fish catfish_eggplant three_treasures chop_head big_harvest pumpkin_cup farm same nosow eggs');
   assert.deepEqual(F.ICONS.slice().sort(), icons.sort());

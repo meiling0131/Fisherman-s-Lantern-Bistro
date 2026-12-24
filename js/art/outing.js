@@ -1,7 +1,7 @@
 // 外头玩法的画：要挖的土堆、坡上的亮片、石头和坎、坐的板子、小船，坡道怎么铺在地上。规则在 places/outing.js，动起来的在 view/outing.js。
 // 各处自己的样子写在 TownArt.add 的 out 里，没写的用这儿的：
 //   mound(v) 要挖的那一处，v 是 0 或 1；soil [色, …] 挖的时候溅起来的
-//   gems [[暗, 本, 亮], …] 坡上的亮片，一片挨一片换着颜色；rock(v) 坡上的石头，v 是 0–2；ridge [亮, 本, 暗] 横在路上的坎
+//   gems [[暗, 本, 亮], …] 坡上的亮片，一片挨一片换着颜色；gem([暗, 本, 亮], f) 换个样子画，11×11，f 0–3，不写是圆圆的一颗；rock(v) 坡上的石头，v 是 0–2；ridge [亮, 本, 暗] 横在路上的坎
 //   flag(side, done, f) 旗门的一根旗杆，side 0 是左手边那根，done 是穿过去了，f 是飘的两帧
 //   board(way) 人底下的，way 是 side（头朝左）、up、down；stand 人站着滑，不写是坐着；dust [色, …] 往后扬起来的；mark [暗, 亮] 滑过去留下的印子
 //   lane [亮, 本, 纹, 边, 影] 坡道铺成什么颜色；自己在 land 里画的写 null
@@ -60,7 +60,7 @@
   });
 
   const PLAIN = {
-    mound, flag, soil: ['#d9b078', '#b98a54', '#8a6038'], gems: [['#c98f2e', '#ffd65a', '#fff6c8']], rock, ridge: ['#f4dcae', '#d9b078', '#a87c4a'],
+    mound, flag, gem: A.gem, soil: ['#d9b078', '#b98a54', '#8a6038'], gems: [['#c98f2e', '#ffd65a', '#fff6c8']], rock, ridge: ['#f4dcae', '#d9b078', '#a87c4a'],
     board, dust: ['#f4e6c4', '#e2c48c', '#fff6dc'], mark: ['rgba(120,84,44,.5)', 'rgba(255,248,220,.6)'], lane: ['#f0d8a4', '#e6c88c', '#d8b674', '#fff0c8', '#a87c4a'], steed: null, stand: false,
   };
   const looks = {};
