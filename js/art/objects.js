@@ -713,6 +713,7 @@
         else if (o.level === 0) { c = memo(`lot:${w}:${h}`, () => lot(w - 2, h - 2)); flat = true; }
         else if (G.Auto.IDS.includes(o.id)) c = machine(o, env);
         else if (o.id === 'garden') c = memo(`garden:${o.level}:${st.garden.ripe ? 1 : 0}`, () => garden(o.level, st.garden.ripe));
+        else if (o.id === 'trawler') { if (!O.more.trawler) return null; c = O.more.trawler(o, env); }      // 渔船卸货的场子，画晚到
         else if (o.id === 'workshop') c = memo('workshop:' + o.level, () => workshop(o.level));
         else if (G.STORE_IDS.includes(o.id)) c = store(o.id, o.level);
         else if (o.id === 'yard') c = memo('yard:' + o.level, () => yard(o.level));
@@ -722,6 +723,7 @@
       default:
         if (!O.more[o.kind]) return G.TownArt.sprite(o, env);
         if (!(c = O.more[o.kind](o, env))) return null;
+        flat = !!c.flat;
     }
     if (white) c = c.snow || (c.snow = snowed(c, o.kind === 'tree' ? 3 : 2));
     const bottom = (o.y + o.h) * TILE;
@@ -737,6 +739,7 @@
     const n = Math.max(1, lv || 0);
     const key = id + ':' + n;
     if (urls[key]) return urls[key];
+    if (id === 'trawler' && !G.CrewArt) return G.Icons.url('sloop');      // 画晚到，先拿小图标顶着
     let c;
     if (id === 'restaurant') c = O.sign(true);
     else if (id === 'stove') c = O.stove(Math.min(5, n), 1, 0);
@@ -756,6 +759,7 @@
     else if (id === 'bazaar') c = G.BazaarArt.arch(Math.min(5, n), 0);
     else if (id === 'dock') c = G.SeaArt.boat({ lv: Math.min(5, n), ang: 0.4, step: -1, food: 1 }).c;
     else if (id === 'cottage') c = cottage(Math.min(5, n));
+    else if (id === 'trawler') c = G.CrewArt.show(Math.min(4, n));
     else c = homeFor(id, Math.min(3, n));
     return (urls[key] = c.toDataURL());
   };

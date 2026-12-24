@@ -241,5 +241,5 @@
     }
     return list;
   };
-  G.FarmLoreArt = { PICS, gallery };
+  G.FarmLoreArt = { PICS, seated, gallery };
 })(globalThis.G = globalThis.G || {});

@@ -18,9 +18,9 @@ test('每个脚本都叫到了，只叫一回，开局的 main.js 在头一批�
   assert.equal(listed.at(-1), 'js/main.js');
 });
 
-test('外镇的画晚到：地方多了，头一回打开也不变慢；料和菜的图标、规则和话跟着头一批', () => {
+test('外镇的画、雇人开的渔船晚到：地方多了，头一回打开也不变慢；料和菜的图标、规则和话跟着头一批', () => {
   const { G } = require('./helpers'), ids = G.Town.IDS.join('|');
-  assert.deepEqual(late.slice().sort(), files.filter((f) => new RegExp(`^js/(art|ui)/(${ids})(?!icons\\.)\\w*\\.js$`).test(f)).sort());
+  assert.deepEqual(late.slice().sort(), files.filter((f) => new RegExp(`^js/(art|ui)/(${ids}|crew)(?!icons\\.)\\w*\\.js$`).test(f)).sort());
   assert.ok(late.length && page.indexOf('<script type="late"') > page.indexOf('src="js/main.js"'), '写在 main.js 后头');
 });
 
