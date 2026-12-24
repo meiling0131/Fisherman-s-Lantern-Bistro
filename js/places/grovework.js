@@ -16,53 +16,19 @@
   W.snowy = (s) => G.Year.look(s) === 'snow';
 
   // ---------- 炒茶 ----------
-  // 一口锅两段火。旺火：叶子一趴下就粘锅，手要快，抖得它跳起来，水汽才散；水汽散了，撤柴。小火：手要慢，压着推过去，叶子才成形；一急就碎。
-  // 没有时候管着：手一停，火也等她。手法不对的时候才慢慢糊。一趟是 { stage 0 旺火 1 小火, wet 水汽还剩几成, shape 成形几成, burn 糊了几成, v 手有多快, auto 青姑替着看火, done }，不进存档
+  // 手在锅里怎么划算对，在 ui/grovefry.js；这儿只管用几把鲜叶、起锅得几罐
   const F = (G.TeaFry = {});
   F.NEED = 3;                          // 一锅几把鲜叶
   F.TINS = { fine: 3, ok: 2, burnt: 1 };      // 炒得好、一般、糊了，各得几罐
   F.TIP = 18;                          // 糊了的那锅，有人掏钱喝
-  F.DRY = 0.35;                        // 水汽剩这么多，就撤柴
-  const QUICK = 150, LAZY = 80;        // 旺火上，手这么快（锅里的像素/秒）才抖得起来，慢过这个就趴下了
-  const SLOW = [14, 118], HASTY = 190; // 小火上，快慢在这两个数中间才压得住，快过那个就碎
-  const TOSS = 0.12, PRESS = 0.15, SPOIL = 0.1;      // 一秒散掉几成水汽、压成几成形、弄糊几成
-  const FEEL = 0.12;                   // 手的快慢，摊在这么久里看（秒）
   F.GOOD = 0.14; F.BAD = 0.55;         // 糊得比这个少是炒得好，比这个多就是糊了
-  const HELP = 0.3;                    // 青姑替着看火：不好不坏
-
-  F.start = () => ({ stage: 0, wet: 1, shape: 0, burn: 0, v: 0, t: 0, auto: false, done: false });
-  /** 这一下手法怎么样：good 对了 | lazy 旺火上慢了 | hasty 小火上急了 | '' 不好不坏。 */
-  F.touch = (r) => (r.stage ? (r.v > HASTY ? 'hasty' : r.v > SLOW[0] && r.v < SLOW[1] ? 'good' : '') : r.v > QUICK ? 'good' : r.v < LAZY ? 'lazy' : '');
-  function turn(r) {
-    if (!r.stage && r.wet <= F.DRY) { r.stage = 1; r.v = 0; } else if (r.stage && r.shape >= 1) { r.shape = 1; r.done = true; }
-  }
-  /** 手在锅里按着，这一帧划了 d 个像素，用了 dt 秒。 */
-  F.rub = (r, d, dt) => {
-    if (r.done) return;
-    r.t += dt;
-    r.v += (d / dt - r.v) * (r.v ? Math.min(1, dt / FEEL) : 1);
-    const how = F.touch(r);
-    if (how === 'good') { if (r.stage) r.shape += PRESS * dt; else r.wet -= TOSS * dt; } else if (how) r.burn = Math.min(1, r.burn + SPOIL * dt);
-    turn(r);
-  };
-  /** 手离了锅：火也等着，什么都不变。 */
-  F.rest = (r) => { r.v = 0; };
-  /** 「慢慢炒」：她把着手，一段一段自己走完。 */
-  F.drift = (r, dt) => {
-    if (r.done) return;
-    r.t += dt; r.v = r.stage ? 60 : 240;
-    if (r.stage) r.shape += 2 * PRESS * dt; else r.wet -= 2 * TOSS * dt;
-    r.burn = Math.max(r.burn, HELP);
-    turn(r);
-  };
-  const grade = (burn) => (burn < F.GOOD ? 'fine' : burn < F.BAD ? 'ok' : 'burnt');
-  F.how = (r) => grade(r.burn);
+  F.how = (burn) => (burn < F.GOOD ? 'fine' : burn < F.BAD ? 'ok' : 'burnt');
   F.buds = (s) => me(s).bag.grovebud || 0;
   F.ready = (s) => F.buds(s) >= F.NEED;
   /** 起锅：burn 糊了几成。鲜叶这时候才用掉，半路走开不少一片。返回 { how, n 几罐 }；叶子不够是 null。 */
   F.finish = (s, burn) => {
     if (!F.ready(s)) return null;
-    const { bag } = me(s), how = grade(burn), p = G.player;
+    const { bag } = me(s), how = F.how(burn), p = G.player;
     bag.grovebud -= F.NEED;
     bag.fry = (bag.fry || 0) + 1;
     if (how === 'fine') bag.fine = (bag.fine || 0) + 1;

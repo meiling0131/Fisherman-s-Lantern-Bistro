@@ -40,6 +40,7 @@ function again(s, days = 1) { G.Town.back(); s.day += days; s.daily = G.newDaily
 // ---------- 炒茶 ----------
 
 const F = G.TeaFry;
+require('../js/ui/grovefry.js');      // 手感那一份跟着画晚到，也不碰浏览器
 /** 照这样的快慢划 sec 秒：v 是一秒划过几个像素。 */
 const rub = (r, v, sec, dt = 1 / 60) => { for (let t = 0; t < sec && !r.done; t += dt) F.rub(r, v * dt, dt); return r; };
 
@@ -56,13 +57,15 @@ test('炒茶：旺火要抖得快，水汽抖掉了才撤柴；小火要压得�
   while (!r.done && t < 20) { rub(r, 60, 0.2); t += 0.2; }
   assert.ok(t > 4 && t < 10, `小火这一段 ${t.toFixed(1)} 秒`);
   assert.ok(r.wet <= wet && r.shape >= 1);
-  assert.equal(F.how(r), 'fine');
+  assert.equal(F.how(r.burn), 'fine');
 });
 
 test('炒茶：趴着不动要粘锅，小火上抖得急要碎；手一停就什么都不变，不赶人', () => {
   const lazy = rub(F.start(), 20, 3), hasty = F.start();
   assert.ok(lazy.burn > 0.2 && lazy.wet > 0.9, '旺火上慢吞吞的，糊了，汽也没出来');
   while (!hasty.stage) rub(hasty, 260, 0.2);
+  rub(hasty, 320, 1.2);
+  assert.equal(hasty.burn, 0, '刚撤了柴，手还没慢下来，不算');
   rub(hasty, 320, 3);
   assert.ok(hasty.burn > 0.2 && hasty.shape < 0.1);
   const was = JSON.stringify([hasty.stage, hasty.wet, hasty.shape, hasty.burn]);
@@ -89,7 +92,7 @@ test('炒茶：不想动手就「慢慢炒」，青姑替着看火，得两罐�
   let t = 0;
   while (!r.done && t < 30) { F.drift(r, 1 / 60); t += 1 / 60; }
   assert.ok(r.done && t < 9, `${t.toFixed(1)} 秒`);
-  assert.equal(F.how(r), 'ok');
+  assert.equal(F.how(r.burn), 'ok');
 });
 
 // ---------- 蜂场 ----------
