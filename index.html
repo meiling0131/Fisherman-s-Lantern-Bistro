@@ -263,6 +263,7 @@
 <script src="js/village/quests.js"></script>
 <script src="js/village/events.js"></script>
 <script src="js/places/decor.js"></script>
+<script src="js/places/furnmore.js"></script>
 <script src="js/places/home.js"></script>
 <script src="js/places/inn.js"></script>
 <script src="js/places/cats.js"></script>
@@ -408,22 +409,26 @@
 <script src="js/ui/save.js"></script>
 <script src="js/main.js"></script>
 
-<!-- 小屋里晚一步到的画：家具转过去的样子。没到以前拿正面顶着 -->
+<!-- 晚一步到的：浏览器不理 type="late"，开了局再悄悄下载，见最上头的 later。别的文件装载时都不找它们，没到的时候一切照常。
+     自家村子里、盖起来才用得上的在前头，外镇的在后头，一处一段 -->
+<!-- 小屋：家具转过去的样子、小院、后添的家具。没到以前拿正面顶着 -->
 <script type="late" src="js/art/furnside.js"></script>
+<script type="late" src="js/art/furnmore.js"></script>
+<script type="late" src="js/art/furnout.js"></script>
 <script type="late" src="js/art/furnyard.js"></script>
 
-<!-- 自家地里后添的，也是开了局再下载，没到的时候先拿别的画顶着 -->
+<!-- 自家的地：后开的几垄、后添的三样、来摘菜的客人 -->
 <script type="late" src="js/art/farmfield.js"></script>
 <script type="late" src="js/art/farmyard.js"></script>
 <script type="late" src="js/ui/farmpick.js"></script>
 
-<!-- 雇人开的渔船：盖了船才看得见，跟外镇的画一样晚到 -->
+<!-- 雇人开的渔船 -->
 <script type="late" src="js/art/crew.js"></script>
 <script type="late" src="js/art/crewlore.js"></script>
 <script type="late" src="js/art/crewbook.js"></script>
 <script type="late" src="js/ui/crew.js"></script>
-<!-- 外镇的画：浏览器不理 type="late"，开了局再悄悄下载，见最上头的 later。别的文件装载时都不找它们。一处一段，写在自己那行底下 -->
-<!-- 自家村子里，盖起来才用得上的：温泉馆 -->
+
+<!-- 温泉馆 -->
 <script type="late" src="js/places/bathwater.js"></script>
 <script type="late" src="js/places/bathguest.js"></script>
 <script type="late" src="js/places/bathnight.js"></script>
@@ -431,6 +436,7 @@
 <script type="late" src="js/art/bathfolk.js"></script>
 <script type="late" src="js/view/bathview.js"></script>
 <script type="late" src="js/view/bathshow.js"></script>
+
 <!-- 月牙镇 -->
 <script type="late" src="js/art/sand.js"></script>
 <script type="late" src="js/art/sandland.js"></script>

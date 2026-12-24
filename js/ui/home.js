@@ -39,7 +39,7 @@
     G.Home.up(); G.Actor.stop(G.player);
     G.player.intent = G.player.steer = null;
     G.Sim.paused = true;
-    if (mine(s)) tab = 'mine'; else if (tab === 'mine') tab = 'home';
+    if (mine(s)) tab = 'mine'; else if (!D.tabs(s).some(([id]) => id === tab)) tab = 'home';
     root = G.UI.node(`<div class="deco">
       <div class="deco-top deco-ui"><button class="deco-sum" data-a="more"></button><span class="chip coin">${ico('coin')}<b></b></span><button class="act go deco-done" data-a="done">做好了</button><div class="deco-rooms"></div></div>
       <div class="deco-side"><div class="deco-card cosy deco-ui"></div><div class="deco-card sets deco-ui"></div></div>
@@ -146,27 +146,27 @@
   }
   function tabs(s) {
     const n = mine(s);
-    el.tabs.innerHTML = [['mine', '手里的']].concat(G.FURN_TABS).map(([id, name]) => `<button data-a="tab" data-id="${id}" class="${id === tab ? 'selected' : ''}">${name}${id === 'mine' && n ? `<em>${n}</em>` : ''}</button>`).join('');
+    el.tabs.innerHTML = [['mine', '手里的']].concat(D.tabs(s)).map(([id, name]) => `<button data-a="tab" data-id="${id}" class="${id === tab ? 'selected' : ''}">${name}${id === 'mine' && n ? `<em>${n}</em>` : ''}</button>`).join('');
     const on = el.tabs.querySelector('.selected'), left = on.offsetLeft - el.tabs.offsetLeft;
     if (left < el.tabs.scrollLeft || left + on.offsetWidth > el.tabs.scrollLeft + el.tabs.clientWidth) el.tabs.scrollLeft = left - 60;
   }
   function list(s) {
-    const rows = D.shelf(s, tab), wait = D.wait(s), keep = [el.list.scrollLeft, el.list.scrollTop];
-    el.list.innerHTML = (wait && tab !== 'mine' ? `<div class="deco-note">${ico('clock')}<span>${G.UI.phrases(wait)}</span></div>` : '')
+    const rows = D.shelf(s, tab), later = rows.find((q) => q.wait), wait = later && D.hold(s, later.id), keep = [el.list.scrollLeft, el.list.scrollTop];
+    el.list.innerHTML = (wait ? `<div class="deco-note">${ico('clock')}<span>${G.UI.phrases(wait)}</span></div>` : '')
       + (rows.length ? rows.map((q) => cell(s, q)).join('') : '<div class="deco-note"><span>手里没有闲着的。收起来的、别人送的，都会放在这儿</span></div>');
     el.list.scrollLeft = keep[0]; el.list.scrollTop = keep[1];
     mark();
   }
   /** 册子里的一格：画、名字，底下一行写价钱、手里几件，还是差多少。 */
   function cell(s, q) {
-    const f = def(q.id), pic = G.DecorArt.pic(q.id || tab, s), fit = (w, h) => Math.floor(Math.min(w / pic.w, h / pic.h) * 2) / 2, k = Math.min(2.5, Math.max(1, fit(40, 56), fit(80, 45)));      // 高的瘦一点，宽的矮一点，别压着角上的字
+    const f = def(q.id), pic = G.DecorArt.pic(q.id || tab, s), fit = (w, h) => Math.min(w / pic.w, h / pic.h), most = Math.max(fit(40, 56), fit(80, 45)), k = most < 1 ? Math.max(fit(40, 50), fit(80, 45)) : Math.min(2.5, Math.floor(most * 2) / 2);      // 高的瘦一点，宽的矮一点，别压着角上的字；又高又宽的缩小
     const flat = !f || !f.w;
     const foot = flat && q.placed ? '<span class="have">用着</span>' : flat && !q.price ? '<span class="have">换上</span>'
       : q.left ? `<span class="have">有 ${q.left} 件</span>` : !q.price ? '<span>摆着呢</span>'
       : q.wait ? `<span>${ico('coin', 's')}${q.price}</span>` : q.short ? `<span class="lack">差 ${q.short}</span>` : `<span>${ico('coin', 's')}${q.price}</span>`;
     return `<button class="deco-cell${q.wait || (q.short && !q.left) ? ' dim' : ''}" data-id="${q.id}" aria-label="${f ? f.name : '原来的'}">
       <i class="up">${f && f.cosy ? `${ico('heart', 's')}${f.cosy}` : ''}</i>${!flat && q.placed ? `<i class="out">摆 ${q.placed}</i>` : ''}
-      <span class="look"><img src="${pic.url}" width="${pic.w * k}" height="${pic.h * k}" alt="" draggable="false"></span><b>${f ? f.name : tab === 'paper' ? '白灰墙' : '松木板'}</b>${foot}</button>`;
+      <span class="look"><img src="${pic.url}" width="${Math.round(pic.w * k)}" height="${Math.round(pic.h * k)}" ${k < 1 ? 'class="shrunk" ' : ''}alt="" draggable="false"></span><b>${f ? f.name : tab === 'paper' ? '白灰墙' : '松木板'}</b>${foot}</button>`;
   }
   /** 手里拿着的、试着的、点中的那一格描一圈。 */
   function mark() {
@@ -234,7 +234,7 @@
     const s = G.state, f = def(id), v = G.Render.pad;
     if (!D.left(s, id)) {
       if (!f.price) { choose(s.home.put.findIndex((q) => q.id === id)); return false; }      // 送的只有这一件，已经摆着：指给看
-      if (D.wait(s)) { G.UI.toast(D.wait(s)); return false; }
+      if (D.hold(s, id)) { G.UI.toast(D.hold(s, id)); return false; }
     }
     const near = v.k > 1 ? { x: v.x / TILE, y: v.y / TILE } : undefined, stand = (r) => D.spot(s, id, near, null, r);      // 凑近看着哪儿，就先比在哪儿
     let r = 0, at = stand(0);
@@ -293,7 +293,7 @@
     const s = G.state, h = held, i = h.i;
     if (h.why) { say(h.why); if (i != null) { letGo(); pick = i; bar(); mark(); } return; }
     if (i != null) { D.move(s, i, h.x, h.y, h.r); done(i); return; }
-    if (!D.left(s, h.id) && !D.buy(s, h.id)) { say(D.wait(s) || `还差 ${F[h.id].price - s.coins} 金币`); return; }
+    if (!D.left(s, h.id) && !D.buy(s, h.id)) { say(D.hold(s, h.id) || `还差 ${F[h.id].price - s.coins} 金币`); return; }
     D.put(s, h.id, h.x, h.y, h.r);
     done(G.FIXTURES[h.id] ? h.id : s.home.put.length - 1);
   }
@@ -578,18 +578,21 @@
     brazier: [SPARK, 10, 34, 20], stovelet: [SPARK, 8, 30, 20], lantern: [SHINE, 8, 24, 10], runlamp: [SHINE, 8, 24, 10], ship_model: [SHINE, 5, 18, 10], censer: [SMOKE, 6, 12, -24],
     tank: [WATER, 8, 30, 70], pond: [WATER, 14, 38, 70], orchid: [WATER, 6, 16, 70], bamboo_pot: [LEAF, 5, 20, 24], bonsai: [LEAF, 5, 20, 50], ricejar: [FLOUR, 8, 22, 50], vat: [['#8a4a2c', '#c07a3c'], 5, 16, 50],
     mill: [FLOUR, 8, 24, 40], teatable: [SMOKE, 5, 10, -24], snowman: [FLOUR, 8, 24, 40], firefly_jar: [['#e8f58a', '#b8e05a'], 9, 22, -16], globe: [SHINE, 12, 40, 0], loom: [['#6fa8c0', '#d4eef6'], 4, 16, 30],
+    puppet: [SHINE, 8, 24, 10], string_lights: [SHINE, 14, 34, 10], pails: [WATER, 10, 30, 70], desk: [['#3a3648', '#5b5866'], 4, 18, 60], henhouse: [['#fff6e6', '#e0a868'], 9, 26, 16], arbor: [LEAF, 6, 18, 24], treasure: [SHINE, 4, 16, 10],
   };
   const TUNE = { guqin: ['♪', '♫', '♪'], cage: ['♪', '♪'] };      // 飘出来的音符，一个接一个
   // 碰一下响什么。没写的：能点灯的看点着还是熄了，挂墙上的沙沙一声，别的轻轻一磕
   const NOISE = {
     guqin: 'zither', cage: 'bird', chess: 'piece', loom: 'loom', mill: 'mill', globe: 'stars', firefly_jar: 'stars', tank: 'splash', pond: 'splash', orchid: 'drip', teatable: 'pour', bonsai: 'clink',
     stool: 'creak', bench: 'creak', rocker: 'creak', swing: 'creak', daybed: 'creak', couch: 'sheet', ricejar: 'thud', vat: 'bubble', snowman: 'pop',
+    pails: 'pour', clothesline: 'sheet', pinwheel: 'whoosh', stone_table: 'thud', henhouse: 'flutter', hammock: 'creak', arbor: 'creak', kang: 'sheet', eight_table: 'creak', desk: 'order', rodrack: 'reel', treasure: 'clink',
   };
   const notes = [];                    // 还没飘的：{ x, y, text, wait }
   function react(e) {
     const p = e.lit === false ? [SMOKE, 6, 10, -24] : PUFF[e.id];
     if (p) G.Render.burst(e.x, e.y + 6, p[1], p[0], p[2], p[3], 0.9);
     sound(NOISE[e.id] || (e.lit != null ? (e.lit ? 'lit' : 'snuff') : F[e.id].on === 'wall' ? 'paper' : 'piece'), e.id === 'tank' || e.id === 'pond' ? 0.5 : 1, e.n);
+    if (e.got) G.Render.float(e.x, e.y - 4, `${G.ITEMS[e.got.item].name} +${e.got.n}`, { size: 10, color: '#ffe9a0', dur: 1.4 });
     (TUNE[e.id] || []).forEach((text, i) => notes.push({ x: e.x - 8 + 9 * i, y: e.y - 2 - 3 * (i % 2), text, wait: 0.32 * i }));
   }
 

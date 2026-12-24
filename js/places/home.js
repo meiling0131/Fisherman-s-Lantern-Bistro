@@ -322,11 +322,12 @@
     const lit = f.use === 'flip' ? G.Decor.flip(s, o.i) : null, n = lit === null ? o.n : lit ? 0 : 1;      // 点着说头一句，熄了说第二句
     o.n++; o.t = 0;
     if (lit !== null) light(H.map, s);
-    G.bus.emit('decor:use', { id: o.id, use: f.use, how: f.how || '', n: o.n, lit, x: (o.x + o.w / 2) * TILE, y: hung(o) ? o.span[0] + 14 : (o.y + o.h) * TILE - 8 - o.tall });
+    const got = G.Decor.daily(s, o.id);
+    G.bus.emit('decor:use', { id: o.id, use: f.use, how: f.how || '', n: o.n, lit, got, x: (o.x + o.w / 2) * TILE, y: hung(o) ? o.span[0] + 14 : (o.y + o.h) * TILE - 8 - o.tall });
     const nap = f.use === 'rest' && !!G.Sim.rest;
     if (nap) G.Sim.rest();                                                            // 歇到开门。歇不了（没到时候、店里有客人）它自己说为什么，人就只是躺一躺
     if (f.use === 'sit' || f.use === 'rest') { H.seat = o; p.dir = G.Decor.face(o); }
-    const text = !nap && G.Decor.line(s, o.id, n);
+    const text = !nap && (got ? f.given : G.Decor.line(s, o.id, n));
     if (text) G.bus.emit('toast', { text, kind: 'info' });
   }
 

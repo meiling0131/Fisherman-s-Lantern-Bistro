@@ -588,5 +588,6 @@
     }],
   };
 
+  Object.assign(A.kit, { face, deck, panel, grain });       // 后头那几件家具也这么画
   A.sides(V);
 })(globalThis.G = globalThis.G || {});
