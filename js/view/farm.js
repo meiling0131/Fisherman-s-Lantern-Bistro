@@ -16,6 +16,7 @@
   let dirt = [], crops = [], drawn = '';       // 每格上回画的什么样；上回是哪个季节、多宽
   let next = 0;                                // 几时再看一眼
   let ripe = 0, most = '';                     // 熟了几格，最多的是哪样
+  let choice = [];                             // 熟了、成色又好的：[第几格, 成色]
   let stir = null, tread = -1;                 // 人刚走进去的那一格，叶子晃一晃：{ i, until }；踩着的是第几格
 
   const DIRS = [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]];
@@ -51,12 +52,12 @@
     if (env.time >= next || env.time < next - LOOK) {
       next = env.time + LOOK;
       const n = {}, turned = [];
-      ripe = 0;
+      ripe = 0; choice = [];
       for (let i = 0; i < F.N; i++) {
         if (F.bed(i) * BED >= wide) continue;
         const b = f.bed[i], step = F.stage(s, i), wild = f.land[i] > 0;
         const d = wild || !F.free(s, i) ? '.' : rain || (b && b.wet > 0) ? 'w' : 'd', q = wild ? (F.wild(i) === 'grass' ? 'grass' : '') : step < 0 ? '' : b.id + ' ' + step;
-        if (step === 4) { ripe++; n[b.id] = (n[b.id] || 0) + 1; }
+        if (step === 4) { const k = F.grade(s, i); ripe++; n[b.id] = (n[b.id] || 0) + 1; if (k) choice.push([i, k]); }
         if (dirt[i] !== d) { if ((dirt[i] || '.') === '.' || d === '.') for (const k of [i - COLS, i - 1, i + 1, i + COLS]) turned.push(k); dirt[i] = d; turned.push(i); }      // 翻开一格，挨着的田埂也要改
         if (crops[i] !== q) { crops[i] = q; if (!stir || stir.i !== i) paintCrop(i, env.look); }
       }
@@ -71,17 +72,29 @@
     if (c) add(at.y * TILE + FEET + 0.1, c, at.x * TILE + (Math.floor(env.time * 14) % 2 ? 1 : -1), (at.y + 1) * TILE - c.height);
   }
 
+  const GLEAM = 5, SHINE = [null, ['#ffffff', '#e8f4ff'], ['#ffe27a', '#fff6c8']];      // 同时闪几下；好的闪白，顶好的闪金
+  const star = Px.memo(), gleam = (k, f) => star(k + ':' + f, () => { const b = Px.brush(7, 7), [c, w] = SHINE[k]; return b.r(3, 3 - f, 1, 1 + 2 * f, c).r(3 - f, 3, 1 + 2 * f, 1, c).p(3, 3, w).c; });
+  /** 成色好的，一闪一闪。 */
+  function glint(add, env) {
+    if (choice.length) for (let k = 0; k < GLEAM; k++) {
+      const t = env.time * 1.1 + k / GLEAM, slot = Math.floor(t), u = (t - slot) * 2, [i, grade] = choice[Math.floor(G.hash2(slot * 5 + k, 31) * choice.length)];
+      if (u >= 1 || crops[i] == null || !/ 4$/.test(crops[i])) continue;
+      const c = F.at(i), x = c.x * TILE + 3 + Math.floor(G.hash2(slot, k + 7) * 7), y = c.y * TILE - 1 + Math.floor(G.hash2(k, slot + 3) * 8);
+      add(c.y * TILE + FEET + 0.2, gleam(grade, u < 0.3 || u > 0.7 ? 1 : 2), x - 3, y - 3);
+    }
+  }
+
   // ---------- 收上来的 ----------
   let pops = [];                               // 刚收的那几棵往上一提就没了：{ c 画, x, y, from 几时起, dur }
   function popping(add, env) {
     pops = pops.filter((q) => env.time - q.from < q.dur);
     for (const { c, x, y, from, dur } of pops) { const u = (env.time - from) / dur; add(y + 1, c, x, Math.round(y - c.height - 15 * Math.sin(u * 1.6)), 1 - u * u); }
   }
-  let pile = {};                               // 一下收了好几格：同一帧里一样的攒着，只冒一个字、只飞一个图标。东西 -> { n 几份, k 几格, x, y 加起来, by }
+  let pile = {};                               // 一下收了好几格：同一帧里一样的攒着，只冒一个字、只飞一个图标。东西 -> { n 几份, k 几格, x, y、成色都加起来, by }
   function tally() {
-    for (const [key, { n, k, x, y, by }] of Object.entries(pile)) {
-      const item = key.split(' ')[0], at = [x / k, y / k];
-      R.float(at[0], at[1] - 12, '+' + n, { icon: item, color: '#fff6c8', dur: k > 2 ? 1.2 : 0.9, big: k > 2 });
+    for (const [key, { n, k, x, y, by, grade }] of Object.entries(pile)) {
+      const item = key.split(' ')[0], at = [x / k, y / k], g = Math.round(grade / k);
+      R.float(at[0], at[1] - 12, `+${n}${g ? ' ' + F.GRADES[g] : ''}`, { icon: item, color: g > 1 ? G.PAL.gold : '#fff6c8', dur: k > 2 ? 1.2 : 0.9, big: k > 2 });
       if (!by) G.Fx.bag(item, ...at);
     }
     pile = {};
@@ -108,6 +121,19 @@
       add(q.y, c, Math.round(q.x - c.width / 2), Math.round(q.y - c.height + 1));
     }
     if (eggs > 0) LAID.slice(0, Math.ceil(eggs / 3)).forEach(([x, y]) => add((F.COOP.y + 2) * TILE + y, A.egg(), F.COOP.x * TILE + x, (F.COOP.y + 2) * TILE - 6 + y));
+  }
+
+  // ---------- 蜜蜂：白天从蜂箱飞到开花的那几格，再飞回来 ----------
+  const HIVE = { x: (F.YARD.bees.x + 1) * TILE, y: F.YARD.bees.y * TILE + 4 };
+  function bees(add, env) {
+    const s = env.state, lv = F.lv(s, 'bees');
+    if (!lv || !A.bee || s.clock < 7 || s.clock > 18 || env.look === 'snow' || s.daily.weather === '小雨') return;
+    for (let k = 0; k < 3 + lv * 2; k++) {
+      const t = env.time / 9 + k * 0.37, trip = Math.floor(t), u = t - trip, w = Math.min(1, 1.6 * Math.sin(u * Math.PI)), i = Math.floor(G.hash2(trip * 3 + k, 19) * F.beds(s) * 2) + F.AT.w * Math.floor(G.hash2(k, trip) * ROWS);
+      const c = F.at(i), there = k > 1 && /^(\S+) [234]$/.test(crops[i] || '') && F.blooms(crops[i].split(' ')[0]);      // 头两只守着蜂箱打转
+      const x = there ? G.lerp(HIVE.x, c.x * TILE + 8, w) : HIVE.x + Math.sin(env.time * 1.7 + k * 2) * 15, y = (there ? G.lerp(HIVE.y, c.y * TILE + 2, w) : HIVE.y - 6) + Math.sin(env.time * 5 + k * 3) * 3;
+      add(y + 24, A.bee(Math.floor(env.time * 14 + k) & 1), Math.round(x - 2), Math.round(y - 6));
+    }
   }
 
   // ---------- 拔大个头：拔一下，来一个帮手，一个拽着一个 ----------
@@ -152,6 +178,8 @@
     rows.forEach((c, r) => add(Y + r * TILE + FEET, c, X, Y + r * TILE - HEAD));
     swaying(add, env);
     popping(add, env);
+    glint(add, env);
+    bees(add, env);
     const beds = F.beds(s), left = X + beds * BED, edge = X + F.reach(s) * BED;
     if (edge > left) {                          // 下一垄拿矮篱笆围着：上下两道横的，左右两道竖的
       for (const [y, sort] of [[Y + 3, Y - 1], [Y + H + 3, Y + H + 2]]) for (const k of [0, 1]) { const c = capped(A.fence('h', k), env); add(sort, c, left + k * TILE, y - c.height); }
@@ -203,7 +231,12 @@
     farm_big: (o, { state: s }) => (s.farm.big ? A.giant(s.farm.big.id) : null),
     farm_sign: () => A.sign(),
     farm_coop: (o, { state: s, time }) => A.coop(F.lv(s, 'coop'), Math.floor(time * 0.7) % 3 === 0 ? 1 : 0),
-    farm_mill: (o, { state: s, time }) => A.mill(F.lv(s, 'mill'), Math.floor(time * 4) % 4, s.clock < 10),
+    farm_mill: (o, { state: s, time }) => A.mill(Math.min(2, F.lv(s, 'mill')), Math.floor(time * 4) % 4, s.clock < 10),
+    farm_well: (o, { time }) => A.well && A.well(Math.floor(time * 0.8) & 1),
+    farm_sail: (o, { time }) => A.windmill && A.windmill(Math.floor(time * 5) % 4),
+    farm_compost: (o, { state: s, time }) => A.compost && A.compost(F.lv(s, 'compost'), Math.floor(time * 1.5) & 1),
+    farm_bees: (o, { state: s }) => A.hive && A.hive(F.lv(s, 'bees')),
+    farm_dry: (o, { state: s }) => A.racks && A.racks(F.lv(s, 'dry'), s.daily.farm.dried && s.daily.farm.dried.item),
     fruit: (o, { state: s, look }) => A.fruit(o.item, look, F.fruits(s).some((t) => t.tree === o.id && t.ripe)),
   });
 
@@ -233,10 +266,13 @@
       if (!seen(e)) return;
       const own = A.PULLED[e.id];
       if (pops.length < 40) pops.push({ c: A.pulled(e.id, e.i & 1), x: e.x - 8, y: e.y + 8, from: R.time, dur: own ? 0.75 : 0.32 });
-      const key = `${e.item} ${e.by ? e.by.id : ''}`, q = pile[key] || (pile[key] = { n: 0, k: 0, x: 0, y: 0, by: e.by });
-      q.n += e.n; q.k++; q.x += e.x; q.y += e.y;
+      const key = `${e.item} ${e.by ? e.by.id : ''}`, q = pile[key] || (pile[key] = { n: 0, k: 0, x: 0, y: 0, grade: 0, by: e.by });
+      q.n += e.n; q.k++; q.x += e.x; q.y += e.y; q.grade += e.grade;
       R.burst(e.x, e.y, 4, LEAFY, 30, 130, 0.4);
     });
+    let praised = -9;                          // 客人夸菜鲜，隔一会儿冒一句
+    on('farm:savour', (e) => { if (R.time - praised < 2 && R.time >= praised) return; praised = R.time; R.float(e.x, e.y - 36, `${e.grade > 1 ? '这菜真鲜' : '菜挺鲜'} +${e.n}`, { icon: 'veg', color: '#d8f5b0', dur: 1.8 }); });
+    on('farm:peek', (e) => R.float(e.x, e.y - 26, e.text, { color: '#fff3d6', dur: 2.6 }));
     on('farm:sow', (e) => { if (seen(e)) R.burst(e.x, e.y + 4, 3, DIRT, 18, 90, 0.3); });
     on('farm:water', (e) => { if (seen(e)) R.burst(e.x, e.y - 2, 5, DROPS, 28, 130, 0.35); });
     on('farm:relic', (e) => { R.float(e.x, e.y - 14, F.RELICS[e.id], { color: G.PAL.gold, big: true, dur: 2 }); R.burst(e.x, e.y - 4, 14, JOY, 46, 80, 0.9); });

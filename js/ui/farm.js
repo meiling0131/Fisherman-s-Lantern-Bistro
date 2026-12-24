@@ -64,35 +64,43 @@
   const pics = {};
   /** 画布换成图片地址，记着。 */
   const pic = (key, make) => pics[key] || (pics[key] = make().toDataURL());
+  /** 晚到的画还没来，先空着；来了再记。 */
+  const late = (name, ...arg) => (A[name] ? A[name](...arg) : G.Px.make(16, 16));
   /** 从宽的里头截一段当插图。 */
   const cut = (c, w, h) => { const k = G.Px.make(w, h); k.getContext('2d').drawImage(c, 0, 0); return k; };
   const TREES = ['persimmon', 'pear', 'plum', 'toon'];
   const PICTURE = {
-    tool: () => A.relic('hoe', true), coop: (n) => A.coop(n, 0), canal: () => cut(A.canal(0, 2), 48, 20), graft: (n) => A.fruit(TREES[n - 1], 'summer', true), mill: (n) => A.mill(n, 0, true),
+    tool: () => A.relic('hoe', true), coop: (n) => A.coop(n, 0), canal: () => cut(A.canal(0, 2), 48, 20), graft: (n) => A.fruit(TREES[(n - 1) % TREES.length], 'summer', true), mill: (n) => (n > 2 ? late('windmill', 1) : A.mill(n, 0, true)),
+    compost: (n) => late('compost', n, 0), bees: (n) => late('hive', n), dry: (n) => late('racks', n, 'chili'),
     shed: () => { const c = G.Px.make(32, 96), g = c.getContext('2d'); for (const k of ['back', 'front']) g.drawImage(A.shed(k, 0), 0, 96 - A.shed(k, 0).height); return c; },
   };
 
   /** 种子那一页：一样一行，没得着的写在哪儿找。 */
   function seedPage(s) {
     const lucky = F.lucky(s), dishes = (id) => G.RECIPE_ORDER.filter((r) => G.RECIPES[r].needs[F.CROPS[id].item] && G.Cooking.learnt(s, r));
-    return F.ORDER.filter((id) => F.told(s, id)).map((id) => {
+    const rule = `成色看四样：${F.CARES.join('、')}。占两样是「好」，三样往上「顶好」。客人吃着鲜，多给钱。`;
+    return `<div class="note">${U.phrases(rule)}</div>` + F.ORDER.filter((id) => F.told(s, id)).map((id) => {
       const c = F.CROPS[id], n = W.NOTES[id] || { text: c.note }, got = s.farm.got[id] || 0;
       if (!s.farm.known[id]) return `<div class="row crop none" data-id="${id}">${ico('ask', 'xl')}<div><div class="name">还没找着</div><div class="desc">${U.phrases(where(id))}</div></div><span></span></div>`;
       const ok = F.inSeason(s, id), use = dishes(id), on = s.farm.pick === id, can = ok || F.roofed(s) > 0;
+      const best = s.farm.best[id] ? `<span class="lv best">收过${F.GRADES[s.farm.best[id]]}的</span>` : '';
       const tag = id === lucky ? '<span class="lv red">今天宜种</span>' : ok ? '' : `<span class="lv off">${when(id)}才种</span>`;
-      return `<div class="row crop" data-id="${id}">${ico(c.item, 'xl')}<div><div class="name">${c.name} ${tag}</div>
+      return `<div class="row crop" data-id="${id}">${ico(c.item, 'xl')}<div><div class="name">${c.name} ${tag}${best}</div>
         <p class="hand${n.mine ? ' mine' : ''}">${U.phrases(n.text)}</p>
         <div class="desc">${U.phrases(`${c.grow} 小时熟，一格 ${c.n} 份${c.again ? `，割了隔 ${c.again} 小时再长` : ''}${got ? `。收过 ${got} 格` : ''}`)}</div>
         ${use.length ? `<div class="needs">${use.map((r) => `<span class="need">${ico(r, 's')}${esc(G.RECIPES[r].name)}</span>`).join('')}</div>` : ''}</div>
         <div class="acts"><button class="act${on ? '' : ' go'}" data-a="pick" data-id="${id}" ${on || !can ? 'disabled' : ''}>${on ? '拿着呢' : '种这个'}</button></div></div>`;
     }).join('');
   }
-  /** 添置那一页。 */
+  /** 能停着的：石磨做什么、晒场晒不晒。 */
+  const SWITCH = (s, id) => (!F.lv(s, id) ? [] : id === 'mill' ? F.MILLS.filter((m) => F.lv(s, 'mill') >= m[2]).map(([from, to]) => [to, `${G.ITEMS[from].name}做${G.ITEMS[to].name}`]) : id === 'dry' ? [['dry', `多出 ${F.SPARE} 份的菜，拿去晒`]] : []);
+  /** 添置那一页：到头了的排在后头。 */
   function workPage(s) {
-    return P.wallet() + `<div class="note">${U.phrases('今天定下，明早装好。一回装一样。')}</div>` + Object.keys(F.WORKS).map((id) => {
+    const top = (id) => (F.next(s, id) ? 0 : 1);
+    return P.wallet() + `<div class="note">${U.phrases('今天定下，明早装好。一回装一样。')}</div>` + Object.keys(F.WORKS).sort((a, b) => top(a) - top(b)).map((id) => {
       const w = F.WORKS[id], lv = F.lv(s, id), next = F.next(s, id), why = F.why(s, id), base = w.start || 0, now = lv > base ? w.levels[lv - base - 1].text : '';
-      const mill = id === 'mill' && lv ? F.MILLS.map(([from, to]) => `<div class="gearline"><span>${G.ITEMS[from].name}做${G.ITEMS[to].name}</span>${P.seg('mill', [[to + ':1', '做'], [to + ':0', '停']], `${to}:${s.farm.off[to] ? 0 : 1}`)}</div>`).join('') : '';
-      return `<div class="row build work" data-id="${id}"><img class="pic" src="${pic(id + (next ? lv + 1 : lv), () => PICTURE[id](Math.max(1, lv - base + (next ? 1 : 0))))}" alt="" draggable="false">
+      const mill = SWITCH(s, id).map(([to, name]) => `<div class="gearline"><span>${name}</span>${P.seg('mill', [[to + ':1', '做'], [to + ':0', '停']], `${to}:${s.farm.off[to] ? 0 : 1}`)}</div>`).join('');
+      return `<div class="row build work" data-id="${id}"><img class="pic" src="${pic(id + (next ? lv + 1 : lv) + (A.racks ? '' : '-'), () => PICTURE[id](Math.max(1, lv - base + (next ? 1 : 0))))}" alt="" draggable="false">
         <div><div class="name">${w.name} <span class="lv${lv > base ? '' : ' off'}">${lv > base ? lv - base + ' 级' : '还没有'}</span></div>
         ${now ? `<div class="desc">现在：${now}</div>` : ''}${next ? `<div class="desc next">${now ? '再添' : '添了'}：${next.text}</div><div class="needs">${P.costHtml(next)}</div>` : ''}${mill}</div>
         <div class="acts">${next ? `<button class="act${why ? '' : ' go'}" data-a="build" data-id="${id}" ${why ? 'disabled' : ''}>${why || '添上'}</button>` : '<span class="maxed">到头了</span>'}</div></div>`;
@@ -198,6 +206,7 @@
     tell('farm:big', (e) => `大${F.CROPS[e.id].name}拔出来了，今天来看热闹的客人多一成半${e.gift ? `。${G.FURNITURE[e.gift].name}放进小屋的柜子里了` : ''}`);
     tell('home:wake', () => { const s = G.state, id = s.daily.farm.built, w = F.WORKS[id]; return id && `${w.name}装好了：${w.levels[F.lv(s, id) - (w.start || 0) - 1].text}`; });
     tell('home:wake', () => { const list = G.state.daily.farm.sprout || []; return list.length && `灶台边的${list.map((id) => F.CROPS[id].name).join('和')}发了芽，会种了`; });
+    tell('home:wake', () => { const d = G.state.daily.farm.dried; return d && `晒场晒了 ${d.n} 份${P.itemName(d.item)}，货郎收走了，给 ${d.coins} 金币`; });
     const goods = (id, n) => ` ${n} 份${P.itemName(id)}`;
     on('swap:come', (e) => U.toast(`${e.name}到田头来了，想用${goods(e.give, e.m)}换${goods(e.want, e.n)}`, 'good'));
     on('swap:ask', (e) => U.toast(`${e.name}要${goods(e.want, e.n)}，还差 ${e.lack} 份`));
