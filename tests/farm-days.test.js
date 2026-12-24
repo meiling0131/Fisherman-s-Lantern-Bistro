@@ -31,7 +31,7 @@ else {
     assert.ok(low >= 0);
     assert.equal(F.beds(s), F.BEDS);
     assert.equal(Object.keys(f.found).length, Object.keys(F.RELICS).length);
-    assert.equal(Object.keys(f.known).length, F.ORDER.length);
+    assert.equal(Object.keys(f.known).length, F.ORDER.filter((id) => F.CROPS[id].from !== 'gift').length);
     for (const id of Object.keys(F.WORKS)) assert.equal(F.next(s, id), null, id);
     assert.ok(Object.keys(f.bigs).length >= 1, '拔出过大个头');
   });

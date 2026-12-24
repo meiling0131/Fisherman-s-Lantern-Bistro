@@ -1028,7 +1028,7 @@ test('见识里写给人看的数，跟规则对得上', () => {
   assert.equal(crop.goal, F.OPEN[2]);
   assert.match(crop.text, new RegExp(`收 ${F.OPEN[2]} 格`));
   assert.match(crop.hint, new RegExp(`收满 ${F.OPEN[1]} 格开第二垄，${F.OPEN[2]} 格开第三垄`));
-  assert.equal(goal('sorts').goal, F.ORDER.length);
+  assert.equal(goal('sorts').goal, F.ORDER.filter((id) => F.CROPS[id].from !== 'gift').length, '别处的人给的不算在里头');
   const s = field();
   s.farm.total = F.OPEN[3] - 1;
   assert.equal(goal('sorts').when(s), false);

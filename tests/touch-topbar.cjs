@@ -28,5 +28,33 @@ module.exports = ({ assert }) => {
       assert.deepEqual(bad, [], `${width}x${height}`);
     }
   }
-  return { '顶栏': topbar };
+  /** 任务条和指路条：放得下就在一行，放不下分两行。做完了等着领奖的、指路的话最长的时候，任务的字也最多折三行，不会一字一行。 */
+  async function mission({ p }) {
+    await p.evaluate(() => { const s = G.state; Object.assign(s, { day: 12, clock: 10, draws: 99, lots: 0 }); s.daily.event.st = 'off'; s.flags.told = 99; });
+    for (const [width, height] of SIZES) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(160);
+      const bad = await p.evaluate(() => {
+        const { guide } = G.Sim, { now } = G.Quests, long = (l) => [...new Set(l)].sort((a, b) => b.length - a.length).slice(0, 3), out = [];
+        const says = long(G.Town.IDS.flatMap((id) => { const t = G.TOWNS[id], { slopes, wild, mount } = t.out; return [`找${t.master.name}学菜`, ...t.folk.map((f) => `找${f.name}`), ...slopes.map((q) => `${q.name} · 滑一趟`), ...(mount && mount.boat ? wild.map((q) => `坐${mount.name} · 摘${G.Outing.name(q.item)}`) : [])]; }));
+        const jobs = long(G.QUESTS.map((q) => q.text)).map((text) => G.QUESTS.find((q) => q.text === text));
+        const brief = G.QUESTS.reduce((a, b) => (b.text.length < a.text.length ? b : a));
+        for (const label of ['回村', ...says]) for (const def of label === '回村' ? [brief] : jobs) for (const done of [true, false]) {
+          G.Sim.guide = () => ({ x: G.player.x + 190, y: G.player.y + 90, label });
+          G.Quests.now = () => ({ def, cur: done ? def.goal : 0, goal: def.goal, done });
+          G.UI.refresh();
+          const [text, quest, route] = ['.q-text', '.quest', '.route'].map((q) => document.querySelector('.mission ' + q)), a = quest.getBoundingClientRect(), b = route.getBoundingClientRect();
+          const lines = Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight));
+          if (label === '回村' && (lines > 1 || Math.abs(a.top - b.top) > 3 || a.width > 210)) out.push(`「${def.text}」和「回村」放得下，却没在一行里挨着`);
+          if (lines > 3) out.push(`「${def.text}」和「${label}」挤在一起，折成 ${lines} 行`);
+          if (Math.max(a.right, b.right) > innerWidth) out.push(`「${label}」出了屏幕`);
+          if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) out.push(`「${label}」压住任务条`);
+        }
+        Object.assign(G.Sim, { guide }); Object.assign(G.Quests, { now }); G.UI.refresh();
+        return out;
+      });
+      assert.deepEqual(bad, [], `${width}x${height}`);
+    }
+  }
+  return { '顶栏': topbar, '任务条': mission };
 };

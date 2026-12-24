@@ -65,7 +65,7 @@
   // 从上往下问，头一条答得上来的算数
   const RULES = [
     () => G.Sim.resting && say('rest', '歇着 · 点一下就起来', () => G.Sim.wake()),
-    () => (G.Home.inside || G.Town.at) && say('room', U.target.label, () => G.Sim.navigate(U.target)),
+    () => (G.Home.inside || G.Town.at) && say('room', U.target.label, () => G.Sim.navigate(G.Sim.guide())),
     () => G.Tale.night && G.Tale.night.stage === 'boat' && say('skiff', '他到渡口了 · 去接他', () => visit((o) => o.kind === 'skiff')),
     guest,
     () => G.Tale.night && HUSH,

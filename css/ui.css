@@ -501,12 +501,13 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 }
 
 /* 任务说明和可直接执行的动作分开，避免误领或误走。 */
-.mission { gap: 3px; pointer-events: none !important; }
+.mission { flex-wrap: wrap; gap: 3px; pointer-events: none !important; }
 .mission button, .service {
   pointer-events: auto; min-height: 40px; border: 2px solid var(--wood-dark);
   border-radius: 6px; box-shadow: 0 2px var(--wood-dark); padding: 4px 8px;
 }
-.mission .quest { display: flex; gap: 5px; align-items: center; background: var(--paper); min-width: 0; text-align: left; }
+/* 最窄收到 15 个字宽，再放不下，指路条就换到下一行；字少的按字多宽 */
+.mission .quest { display: flex; flex: 1 1 15em; max-width: max-content; gap: 5px; align-items: center; background: var(--paper); min-width: 0; text-align: left; }
 .mission .quest.none, [hidden] { display: none !important; }
 .route, .service { background: #426442; color: #fff5d5; font-weight: bold; white-space: nowrap; text-wrap-style: balance; }
 /* 两边各让出一个灯笼的位置 */
@@ -1158,7 +1159,16 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
   .snow-sheet .mural { width: min(56vw, calc((94dvh - 90px) * 1.5)); } .snow-sheet .note { align-self: center; }
 }
 /* 枫桥 */
-/* 竹溪 */
+/* 竹溪：炒茶、割蜜、替她挑一样还礼 */
+.grove-sheet .mural { width: min(100%, calc((84dvh - 210px) * 1.5)); border-radius: 6px; }
+.grove-sheet .note { text-align: center; font-size: 16px; min-height: 1.5em; }
+.grove-sheet .btns { justify-content: center; }
+.grove-gift .desc.grove-note { font-size: 14px; color: var(--ink); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .grove-sheet .body:has(.mural) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 8px 14px; }
+  .grove-sheet .mural { width: min(54vw, calc((94dvh - 84px) * 1.45)); } .grove-sheet .mural + .note { align-self: center; }
+  .grove-sheet .btns { flex-direction: column; margin-top: 0; }
+}
 /* 京城：几块小窗（掌勺小窗的架子），话前头是谁说的，画面上冒的字 */
 .cap .wok-tip { min-height: 74px; }
 .cap .wok-tip b { font-size: 20px; line-height: 1.35; }
