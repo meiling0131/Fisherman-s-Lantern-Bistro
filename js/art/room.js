@@ -311,7 +311,7 @@
     if (o.kind === 'furn') return G.DecorArt.sprite(o, env);
     const s = env.state, slow = Math.floor(env.time * 1.6) % 2, quick = Math.floor(env.time * 6) % 2;
     const sky = o.kind === 'window' ? Rm.sky(s) : '', wet = s.daily.weather === '小雨', fest = G.Year.fest(s);
-    const c = {
+    const c = (o.r && G.DecorArt.turned(o.kind, o.r, o.kind === 'bed' ? (env.who || '') + S.her(s).shirtColor : o.kind === 'table' ? Rm.note(s) : s.wear.seen ? 1 : 0, { who: env.who || '', look: S.her(s), note: Rm.note(s), fresh: !s.wear.seen })) || {      // 转过去的，画在 art/furnside.js
       trophy: () => { const f = G.Home.biggest(s); return trophy(f ? f.sp : ''); },
       calendar: () => calendar(s.day),
       window: () => windowArt(sky, wet, sky === 'day' && !wet ? Math.floor(env.time * 0.5) % 5 : wet ? Math.floor(env.time * (G.Year.look(s) === 'snow' ? 3 : 8)) % 3 : slow, G.Year.look(s), !!fest && fest.clear),
@@ -327,6 +327,9 @@
     if (o.kind === 'rug') return { c, x, y: o.y * TILE + Math.round((o.h * TILE - c.height) / 2), sort: -45 };
     return { c, x, y: bottom - c.height + 1, sort: flat ? -40 : bottom - 1 };
   };
+
+  // 布置的时候，影子边上那个圆钮：转一圈的箭头
+  G.Icons.defineMap('turn', ['....hhhhh....h', '..hhhhhhhhh.hO', '.hhhh...hhhhOO', '.hhh.....hhOOO', 'hhh.....hhOOOO', 'hh.....hOOOOOO', 'OO............', 'OO..........OO', 'OOO........OOO', '.OO........OO.', '.OOO......OOO.', '..OOOO..OOOO..', '...dddddddd...', '.....dddd.....'], { h: '#ffb060', O: '#e8803a', d: '#c0562a' });
 
   /** 图鉴用。 */
   Rm.gallery = () => [

@@ -640,25 +640,49 @@
   // ---------- 摆到屋里 ----------
   // 样子还跟着别的东西变的：鱼缸里养着哪几种金鱼，瓷瓶里插什么花
   const MORE = { tank: (s) => { const k = s ? Object.keys(G.GOLDFISH).filter((q) => s.bazaar.fish[q]) : []; return k.length ? k : ['wild', 'wild']; }, vase: (s) => (s ? G.Decor.flower(s) : '桃花') };
-  /** 这一件的画布。f 是第几帧，r 朝左，s 是这一局（图鉴里没有）。 */
-  A.draw = (id, f, r, s) => {
-    const more = MORE[id] ? MORE[id](s) : '';
-    return memo(`${id}:${f || 0}:${r ? 1 : 0}:${more}`, () => {
-      if (r) return Px.flipX(A.draw(id, f, 0, s));
-      const [w, h, fn, , late] = ART[id], b = Px.brush(w, h);
-      fn(b, f || 0, more);
-      if (FLAT[id]) return b.c;
-      const c = out(b);
-      if (!late) return c;
-      const top = Px.brush(w, h), all = Px.brush(c.width, c.height);           // 热气和烟不描边，最后再画
-      late(top, f || 0);
-      return all.put(c, 0, 0).put(top.c, 1, 1).c;
-    });
+  // 侧面、背面：{ 家具 -> { l 朝左, r 朝右, b 背过去, sit 人坐在哪儿 } }，一张画写成 [宽, 高, 画法(画笔, 第几帧, more), 热气]。
+  // 画在 art/furnside.js，开局以后才下来，没到以前拿正面顶着。没写 r 的照着 l 对翻，没写 b 的照着正面对翻。
+  const VIEW = {};
+  A.sides = (more) => { G.join(VIEW, more); };
+  /** 左右对翻着落笔：画法照朝左的写，画出来朝右。画法里问 b.flip，亮的那一边就还在左手。 */
+  const mirror = (b) => {
+    const W = b.w, q = { c: b.c, g: b.g, w: W, h: b.h, flip: true };
+    q.r = (x, y, w, h, col) => { b.r(W - (x | 0) - (w | 0), y, w, h, col); return q; };
+    q.p = (x, y, col) => { b.p(W - 1 - (x | 0), y, col); return q; };
+    q.ell = (cx, cy, rx, ry, col) => { b.ell(W - cx, cy, rx, ry, col); return q; };
+    q.line = (x0, y0, x1, y1, col) => { b.line(W - 1 - (x0 | 0), y0, W - 1 - (x1 | 0), y1, col); return q; };
+    q.put = (src, x, y) => { b.put(Px.flipX(src), W - x - src.width, y); return q; };
+    return q;
   };
+  const aside = (id) => !!(G.FURNITURE[id] || {}).aside;
+  /** 朝着 r 照哪张画：[那张画, 怎么翻（1 落笔的时候就翻着，2 画完了整张翻过来）]；还没下到的是 null。 */
+  function look(id, r) {
+    const v = VIEW[id];
+    if (r === 4 || (r === 2 && (aside(id) || (v && !v.b)))) return ART[id] && [ART[id], 2];
+    return v ? { 1: [v.l], 2: [v.b], 3: v.r ? [v.r] : [v.l, 1] }[r] : null;
+  }
+  /** 照画法画出来、描上边。热气和烟不描边，最后再画。 */
+  function ink([w, h, fn, , late], flat, f, more, flip) {
+    const pen = (b) => (flip ? mirror(b) : b), b = Px.brush(w, h);
+    fn(pen(b), f, more);
+    if (flat) return b.c;
+    const c = out(b);
+    if (!late) return c;
+    const top = Px.brush(w, h), all = Px.brush(c.width, c.height);
+    late(pen(top), f);
+    return all.put(c, 0, 0).put(top.c, 1, 1).c;
+  }
+  /** 这一件的画布。f 是第几帧，r 朝哪边，s 是这一局（图鉴里没有）。 */
+  A.draw = (id, f = 0, r, s) => {
+    const more = MORE[id] ? MORE[id](s) : '', v = r ? look(id, r) : null, k = v ? r : 0;
+    return memo(`${id}:${f}:${k}:${more}`, () => (!k ? ink(ART[id], FLAT[id], f, more) : v[1] === 2 ? Px.flipX(A.draw(id, f, 0, s)) : ink(v[0], FLAT[id], f, more, v[1])));
+  };
+  /** 原来就有的摆设（床、小桌……）转过去的样子：key、more 说这会儿是什么情形；没有这张画是 null，照旧画正面。 */
+  A.turned = (kind, r, key, more) => { const v = r ? look(kind, r) : null; return v && v[0] ? memo(`${kind}:${key}:${r}`, () => ink(v[0], false, 0, more, v[1])) : null; };
   const HANG = A.HANG = -3;                                                    // 墙上的，正中在哪一行
   /** 返回 { c, x, y, sort }，和 Room.sprite 一样。 */
   A.sprite = (o, env) => {
-    const a = ART[o.id], c = A.draw(o.id, a[3] ? a[3](o, env.time) : 0, o.put && o.put.r, env.state);
+    const a = ART[o.id], c = A.draw(o.id, a[3] ? a[3](o, env.time) : 0, o.r, env.state);
     const x = o.x * TILE + Math.round((o.w * TILE - c.width) / 2), bottom = (o.y + o.h) * TILE;
     if (o.on === 'wall') return { c, x, y: HANG - (o.y ? 0 : G.Home.ROW) - (c.height >> 1), sort: -49 };
     if (o.on === 'rug') return { c, x, y: o.y * TILE + Math.round((o.h * TILE - c.height) / 2), sort: -44 };
@@ -670,11 +694,29 @@
   // 离家具正中往右几像素、脚离底边多高；摇椅、秋千再跟着帧数挪一点
   const SEAT = { stool: [0, 3], bench: [-7, 3], rocker: [0, 6], swing: [0, 7], couch: [6, 5], melon_stool: [0, 5], taro_stool: [0, 5], napa_cushion: [0, 3], radish_pillow: [-1, 3], wood_horse: [-1, 7] };
   const SWAY = { rocker: [[-1, 0], [0, 0], [1, 0]], swing: [[0, 0], [0, 1], [0, -3]], wood_horse: [[0, 0], [-1, 0], [1, 0]] };
-  /** 坐在 o 上的人画在哪儿：{ x, y 脚底, sort }；躺着的给一张横过来的画布 { c, x, y, sort }。look 是人的样子。 */
+  /**
+   * 坐在 o 上的人画在哪儿：{ x, y 脚底, sort, dir 脸朝哪边, over 挡在人前头的那一截 }；躺着的给一张画布 { c, x, y, sort, over }。look 是人的样子。
+   * 转过来的坐哪儿写在 VIEW 的 sit 里：[往右几像素, 脚离底边多高, 底下多高一截挡在人前头, 摇起来一帧帧往哪儿挪]。
+   */
   A.seat = (o, time, look) => {
-    const at = SEAT[o.id] || [0, 4], f = ART[o.id][3] ? ART[o.id][3](o, time) : 0, [dx, dy] = (SWAY[o.id] || [])[f] || [0, 0], left = o.put && o.put.r;
-    const cx = (o.x + o.w / 2) * TILE, bottom = (o.y + o.h) * TILE;
-    if (o.id !== 'daybed') return { x: cx + (left ? -at[0] : at[0]) + dx, y: bottom - at[1] + dy, sort: bottom - 0.5 };
+    const r = o.r || 0, f = ART[o.id][3] ? ART[o.id][3](o, time) : 0, dir = G.Decor.face(o), cx = (o.x + o.w / 2) * TILE, bottom = (o.y + o.h) * TILE;
+    const sit = r % 4 && (VIEW[o.id] || {}).sit, at = sit && (sit[' lbr'[r]] || (r === 3 && sit.l && [-sit.l[0], ...sit.l.slice(1)]));
+    const hide = (n) => {                                                     // n 是底下多高一截；写成一张画的，照着画
+      const c = memo(`over:${o.id}:${f}:${r}`, () => {
+        if (Array.isArray(n)) return ink(n, false, f, '', r === 3 && !sit.r);
+        const all = A.draw(o.id, f, r, G.state), b = Px.brush(all.width, Math.min(n, all.height));
+        b.g.drawImage(all, 0, b.h - all.height);
+        return b.c;
+      });
+      return { c, x: o.x * TILE + Math.round((o.w * TILE - c.width) / 2), y: bottom - c.height + 1, sort: bottom - 0.4 };
+    };
+    if (at && o.id !== 'daybed') {
+      const [dx, dy] = (at[3] || SWAY[o.id] || [])[f] || [0, 0];
+      return { x: cx + at[0] + (r === 3 && !sit.r ? -dx : dx), y: bottom - at[1] + dy, sort: bottom - 0.5, dir, over: at[2] ? hide(at[2]) : null };
+    }
+    const seat = SEAT[o.id] || [0, 4], [dx, dy] = (SWAY[o.id] || [])[f] || [0, 0], left = r === 4 || r === 2;
+    if (o.id !== 'daybed') return { x: cx + (left ? -seat[0] : seat[0]) + dx, y: bottom - seat[1] + dy, sort: bottom - 0.5, dir };
+    if (at) return { c: memo(`lie:v${r}:${JSON.stringify(look)}`, () => VIEW.daybed.lie(look, r)), x: o.x * TILE - 4, y: bottom - at[1], sort: bottom - 0.5, over: at[2] ? hide(at[2]) : null };
     const c = memo(`lie:${left ? 1 : 0}:${JSON.stringify(look)}`, () => {      // 躺下：头靠着枕头，一条薄被从肩膀盖到脚
       const b = Px.brush(32, 24), all = Px.brush(40, 34);
       for (let i = 2; i < 31; i++) {
@@ -723,6 +765,8 @@
   }
   /** 别的文件画的家具（自家地里种出来的那几件，在 art/farm.js）从这儿登记，写法同 ART。 */
   A.add = (more) => { G.join(ART, more); };
+  /** 画家具用的几样小工具，别的文件里的家具也拿这些。 */
+  A.kit = { plank, legs, jar, bloom, steam, folding, SEASON, LIT: { WOODL, HI, GOLD, RED, BAM, BAML, BAMD, ROSE, ROSEL, ROSED } };
   /** 图鉴页用。 */
   A.gallery = () => Object.keys(G.FURNITURE).map((id) => [G.FURNITURE[id].name, ART[id] ? A.draw(id, ART[id][3] ? 1 : 0) : A.swatch(id)]);
 })(globalThis.G = globalThis.G || {});

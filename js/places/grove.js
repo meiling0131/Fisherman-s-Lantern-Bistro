@@ -35,7 +35,7 @@
   K.ready = (s) => !!K.of(s) && s.day > bag(s, 'picked') && K.list(s).every((q) => q.have >= q.need);
   const bring = K.LIST.map((q) => ({ id: q.id, who: 'qinggu', ask: q.ask.crop ? null : q.ask, when: (s) => K.on(s) && K.of(s) === q && K.ready(s), lines: [[QING, '背后藏的什么？'], [HER, '还礼的。'], [QING, '……进来说。外头风大。']] }));
 
-  G.Decor.add('play', 'floor', 'grovebear', '竹编小熊猫', 1, 1, 8, 0, 8, '齐爷编的，坐在墙角啃竹子', { use: 'look', label: '看看', say: ['它抱着一截竹子。昨天好像不是这么抱的', '给它换了根新的。它没谢'] });
+  G.Decor.add('play', 'floor', 'grovebear', '竹编小熊猫', 1, 1, 8, 0, 8, '齐爷编的，坐在墙角啃竹子', { turn: 4, use: 'look', label: '看看', say: ['它抱着一截竹子。昨天好像不是这么抱的', '给它换了根新的。它没谢'] });
   G.Decor.add('home', 'floor', 'grovejar', '第十罐茶', 1, 1, 10, 0, 8, '阿渔炒的，青姑封的。贴着今年的年份', { use: 'look', label: '闻一闻', say: ['开了一条缝。茶山上的风，还在里头', (s) => (s.tale.home ? '少了一撮。问谁谁不认' : '这一罐不动，等他回来')] });
   G.Decor.add('wall', 'wall', 'grovefog', '雾图', 1, 1, 26, 0, 5, '一张白纸，画的是雾', { use: 'look', label: '看看', say: ['今天雾散了一点。……没有', '客人都问，纸挂反了没有'] });
   G.Decor.add('play', 'wall', 'grovechime', '竹风铃', 1, 1, 22, 0, 4, '篾是拿牙咬出来的', { use: 'tune', label: '拨一下', say: ['叮叮咚咚，像有人踩着竹桥过来了', '响完了，还晃着'] });

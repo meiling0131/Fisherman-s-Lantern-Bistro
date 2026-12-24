@@ -220,10 +220,9 @@ test('转个向：能转的才转，记在存档里', () => {
   const s = start();
   set(s, 'rocker', 5, 5);
   set(s, 'orchid', 3, 6);
+  for (const r of [1, 2, 3]) { assert.equal(D().turn(s, 0), true); assert.equal(s.home.put[0].r, r); }
   assert.equal(D().turn(s, 0), true);
-  assert.equal(s.home.put[0].r, 1);
-  assert.equal(D().turn(s, 0), true);
-  assert.ok(!s.home.put[0].r);
+  assert.ok(!s.home.put[0].r, '转一圈又是正的。细的在 tests/furnturn.test.js');
   assert.equal(D().turn(s, 1), false);
 });
 
