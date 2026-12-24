@@ -380,13 +380,13 @@ test('存档：读得回来；旧存档补上空的；坏掉的条目收拾干�
   const back = G.deserialize(G.serialize(s));
   assert.deepEqual(plain(back.flavor.sand), { grilled_fish: { star: 2, add: ['soy', 'cumin'] } });
   assert.equal(back.branch.sand, 7);
-  const old = plain(G.newState());
+  const old = plain(G.newState()), none = Object.fromEntries(G.Town.IDS.map((id) => [id, {}]));
   delete old.flavor; delete old.branch;
-  assert.deepEqual(plain(G.deserialize(JSON.stringify(old)).flavor), { sand: {}, snow: {} });
+  assert.deepEqual(plain(G.deserialize(JSON.stringify(old)).flavor), none);
   const bad = plain(G.newState());
   bad.flavor = { sand: { grilled_fish: { star: 99, add: 'x' }, nothing: { star: 3, add: [] }, clam_soup: null, carp_soup: { star: 1.5, add: ['soy', 'rock'] } }, snow: 4 };
   const ok = G.deserialize(JSON.stringify(bad));
-  assert.deepEqual(plain(ok.flavor), { sand: { grilled_fish: { star: 3, add: [] }, carp_soup: { star: 1, add: ['soy'] } }, snow: {} });
+  assert.deepEqual(plain(ok.flavor), { ...none, sand: { grilled_fish: { star: 3, add: [] }, carp_soup: { star: 1, add: ['soy'] } } });
   assert.ok(G.isBlank(G.newState()));
   assert.equal(G.isBlank(s), false);
 });

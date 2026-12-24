@@ -1158,7 +1158,16 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
   .snow-sheet .mural { width: min(56vw, calc((94dvh - 90px) * 1.5)); } .snow-sheet .note { align-self: center; }
 }
 /* 枫桥 */
-/* 竹溪 */
+/* 竹溪：炒茶、割蜜、替她挑一样还礼 */
+.grove-sheet .mural { width: min(100%, calc((84dvh - 210px) * 1.5)); border-radius: 6px; }
+.grove-sheet .note { text-align: center; font-size: 16px; min-height: 1.5em; }
+.grove-sheet .btns { justify-content: center; }
+.grove-gift .desc.grove-note { font-size: 14px; color: var(--ink); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .grove-sheet .body:has(.mural) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 8px 14px; }
+  .grove-sheet .mural { width: min(54vw, calc((94dvh - 84px) * 1.45)); } .grove-sheet .mural + .note { align-self: center; }
+  .grove-sheet .btns { flex-direction: column; margin-top: 0; }
+}
 /* 京城 */
 
 /* ---------- 改良菜 ---------- */
