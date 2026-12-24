@@ -225,20 +225,22 @@ talks: [{
 
 | 玩法 | 怎么填 | 要留神的 |
 |---|---|---|
-| 坡 `slopes` | `[{ id, name, area, path: [[像素 x, y], …], w 半宽, gem 亮片叫什么, mix: ['line','hop','wave','gate','fly'], prize: { 东西: 几件 } }]` | `path` 从坡顶到坡底，头尾站得住人；坡顶摆一样 `act: 'slope', id` 的东西；滑一趟四五秒正好；`mix` 头一段天天一样，后头的每天换次序 |
-| 挖 `dig` | `{ name, n, at: { '': [[x, y]], 片: […] }, loot: [{ it, n, w 多常见, pity, when }] }` | 稀罕的写 `pity`：连着几回没挖到，下一回一定有 |
+| 坡 `slopes` | `[{ id, name, area, path: [[像素 x, y], …], w 半宽, gem 亮片叫什么, mix: ['line','hop','wave','gate','fly'], prize: { 东西: 几件 } }]` | `path` 从坡顶到坡底，头尾站得住人；坡顶摆一样 `act: 'slope', id` 的东西；滑一趟四五秒正好；`mix` 头一段天天一样，后头的每天换次序。`mix` 里还有 `flag`（旗门，从当中穿过去快一截）、`soar`（飞得久的坡才够得着的一串）。手感不一样的写 `feel: { push, slow, fast, side, ease, hop: { t, h }, fly: { t, h } }`，只写要改的那几项；`shout: (r) => 话` 滑着的时候喊一声，`after: (s, r) => 话` 滑到底说一句 |
+| 挖 `dig` | `{ name, n, at: { '': [[x, y]], 片: […] }, loot: [{ it, n, w 多常见, pity, when }], verb, icon }` | 稀罕的写 `pity`：连着几回没挖到，下一回一定有。不是拿铲子挖的，`verb` 写动作键上的字（「凿」），`icon` 写手里拿什么 |
 | 采 `wild` | `[{ item, each, n, at }]` | 走到跟前自己摘。写在深水里的，大按钮先领她上船，再一处一处撑过去 |
 | 换 `swap` | `{ name, area, every, say, away, offers: [{ want, give }] }` | 地图上要有一样 `act: 'swap'`；`offers` ≥ 3 样，一回摆三样轮着来 |
-| 脚力 `mount` | `{ kind, icon, name, at, area, speed, boat }` | 陆上骑的，绕过去骑上更快的时候，大按钮会先领她去骑。船写 `boat: true`，早上停在挨着岸的水里；上船、靠岸、点岸上的东西自己撑过去，都是现成的 |
+| 脚力 `mount` | `{ kind, icon, name, at, area, speed, boat, cry }` | `cry` 骑上去响哪一声，不写是骆驼。陆上骑的，绕过去骑上更快的时候，大按钮会先领她去骑。船写 `boat: true`，早上停在挨着岸的水里；上船、靠岸、点岸上的东西自己撑过去，都是现成的 |
 | 景 `sights` | `[{ id, name, at, area, r, night, when, say, high }]`，八格 | `name` ≤ 8 字、`say` ≤ 16 字；`r` 离多近算看见，不写是 40 像素，要走得到那么近；`night: true` 夜里才有；`high` 明信片上人站在多高（0 顶上、1 底下，不写 0.62） |
 
 `n`（挖的、采的一天几处）也可以写 `(s) => 几处`，下过雨多几处就这么写。
 
 **自己的玩法。**
 
-- 点一下有动静的：地图上那样东西的 `act` 随便起个名，写在 `acts` 里：`{ handy: (s, o) => ({ label, late }), use: (s, o) => {}, call: (s, o) => '' }`。`label` 是动作键上的字，几样东西都够得着时，`late` 大的让着小的（不写是 0，最先）；`call` 有事要做时返回大按钮上的字，做完了返回空串——**写了 `call`，大按钮才会领人来，也就必须一路办得完**。
+- 点一下有动静的：地图上那样东西的 `act` 随便起个名，写在 `acts` 里：`{ handy: (s, o) => ({ label, late }), use: (s, o) => {}, call: (s, o) => '' }`。`label` 是动作键上的字，几样东西都够得着时，`late` 大的让着小的（不写是 0，最先）；`call` 有事要做时返回大按钮上的字，做完了返回空串——**写了 `call`，大按钮才会领人来，也就必须一路办得完**。要领去的不是它跟前，再写 `lead: (s, o) => ({ x, y, label, obj })`（喂小鹿要躲到雪堆后头去）；头顶不想冒那句话，写 `mark: (s, o) => 图标名字`，空串就是不冒。
+- 不是人也能开讲：`talks` 的 `who` 可以写 `acts` 里的一样，`use` 里先问 `const t = G.Outing.wants(s, 'act 的名字')`，有就 `G.Outing.tell(s, t)`（云顶镇的小鹿、冰墙都是这么开口的）。
 - 会自己动的：`enter(s)` 一到那儿叫一次，`tick(dt, s)` 每帧叫一次（说话、开着面板的时候世界停着，不叫）。
-- 会走的小家伙：`enter` 里 `duck = G.Outing.release({ kind, act, x, y, goes: 'land' | 'water' | 'both' })`；`tick` 里 `G.Outing.step(duck, x, y, 一秒几格, dt)` 往一处走（到了、动不了返回真），或者 `G.Outing.follow(duck, G.player, 隔几步, 一秒几格, dt)` 踩着脚印跟。它就是地图上带小数坐标的一样东西：点得到、动作键够得着、大按钮领得过去；离开那儿就没了，要记的（喂过几回）写进存档。
+- 会走的小家伙：`enter` 里 `duck = G.Outing.release({ kind, act, x, y, goes: 'land' | 'water' | 'both' })`；`tick` 里 `G.Outing.step(duck, x, y, 一秒几格, dt)` 往一处走（到了、动不了返回真），或者 `G.Outing.follow(duck, G.player, 隔几步, 一秒几格, dt)` 踩着脚印跟。它就是地图上带小数坐标的一样东西：点得到、动作键够得着、大按钮领得过去；离开那儿就没了，要记的（喂过几回）写进存档。半路要收回去的，`G.Outing.recall(duck)`。
+- 站到某处眼睛该往天上看的：`eye: (s) => ({ x, y })`，镜头偏过去几个像素，人还留在画面里；不偏给 `null`。
 - 跟画面说话：`G.bus.emit('town:hello', { x, y, text })` 头上冒一句话；`G.bus.emit('town:sound', { name, x, y })` 响一声。规则文件里只许发事件，不许碰画面。
 
 **大按钮的先后**：天晚了回村 → 有要紧话的人 → 问口味 → 叉鱼学菜 → 逛市集 → 第二道菜 → 盘铺子 → 答应了人的东西 → 自己的 `call` → 坡 → 挖 → 采 → 写了 `area` 的景 → 换东西 → 回村。没写 `area` 的景、夜里的景，留给她自己逛见。
@@ -289,9 +291,9 @@ G.Lore.add({
 | `shop { house, front, door, window, note, clerk }` | 分店：`house()` 是哪座房子；`front: [棚左, 棚顶, 棚宽, 棚高, 铺面左, 铺面宽]`；没盘下来时 `door: [门左, 门高]`、`window: [窗左, 窗顶]` 钉上板，`note` 招租的纸贴在左起几像素；`clerk` 伙计的长相 |
 | `ride { sky(b, hz), far(b, hz), near(b, hz, gy), weather(g, W, H, t, k), dust }` | 路上那几秒，布景 240 像素一条，左右两边要接得上；`far` 的山脚要画到 `near` 盖得住的地方。坐船的 `near` 里用 `river(b, gy - 2, [亮, 本, 暗])`，不用写 `dust`；坐车的写三个数 `dust: '236,206,150'`。`weather` 没有就不写 |
 | `card { from, sky, under, ground, put(at) }` | 驿站那张小画，176 × 88：`horizon` 从左起 `from` 像素截一段当背景，`sky` 是顶上那条天的颜色，`under` 垫在远景底下，`ground` 眼前的地；`at(画, 中间在哪, 脚在哪)`，脚写 82–86 |
-| `out { gems, lane, dust, board, mound, … }` | 外头玩法换个样子，不写用公用的，见 `js/art/outing.js` |
+| `out { gems, lane, dust, board, mound, flag, … }` | 外头玩法换个样子，不写用公用的，见 `js/art/outing.js`。人站着滑写 `stand: true`；脚力 `steed` 的底边比人的脚低的写 `low: (way) => 几像素` |
 | `cards { 景: (b, s) => 画布 }` | 不从地图上裁、自己画的明信片，116 × 76 |
-| `smoke` `over` `night` `air` `white` | 炊烟；一直飘着的；夜里天上的；从天上落什么；是不是雪地。都可以不写 |
+| `smoke` `over` `under` `night` `air` `heaven` `white` | 炊烟；一直飘着的；铺在人脚底下的；夜里天上的；从天上落什么，有的地方不落就写 `air: (人) => …`；顶上那片天只到多宽（像素），再往右的星星、晚霞自己画；是不是雪地。都可以不写 |
 | `sounds` `song` | 自己的声：`{ quack: (_, k) => k.tone('square', 520, 380, 0.09, 0.06) }`；到了那儿响哪一声。公用的名字见 `js/ui/audio.js` 的 `SFX` |
 | `gallery: () => [[名字, 画布]]` | 图鉴里摆哪些，画了什么就写什么 |
 

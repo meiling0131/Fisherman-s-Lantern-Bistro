@@ -225,8 +225,8 @@
     g.globalCompositeOperation = 'destination-in'; g.fillStyle = side; g.fillRect(0, 0, 520, 150);
     return c;
   });
-  // 帘子飘得慢，一秒画八张就够：画在一张比画面宽一点的上头，每帧只贴一次
-  const PACE = 8, SPARE = 24, TALL = 104;
+  // 帘子飘得慢，一秒画六张就够：画在一张比画面宽一点的上头，每帧只贴一次
+  const PACE = 6, SPARE = 24, TALL = 104;
   let veil = null;
   function curtains(W, camX, time) {
     const beat = Math.floor(time * PACE);
@@ -278,7 +278,7 @@
   function woods(b) {
     V.relief(b, BANKS, FACE.map((c, i) => (i === 4 ? '#e9f1f8' : c)), { rim: '#ffffff' });
     // 树底下的影子，落在雪上一团一团的
-    each(TREES, (x, y) => b.ell(x * 16 + 12, y * 16 + 13, 17, 6, 'rgba(96,128,180,.22)').ell(x * 16 + 10, y * 16 + 14, 12, 3.6, 'rgba(84,116,168,.26)'));
+    each(TREES, (x, y) => b.ell(x * 16 + 12, y * 16 + 13, 17, 6, 'rgba(96,128,180,.22)').ell(x * 16 + 10, y * 16 + 14, 12, 3.6, 'rgba(84,116,168,.26)').r(x * 16 + 7, y * 16 + 12, 2, 1, PAL.shadow).r(x * 16 - 2, y * 16 + 13, 20, 1, PAL.shadow).r(x * 16 - 3, y * 16 + 14, 22, 1, PAL.shadow).r(x * 16 - 2, y * 16 + 15, 20, 1, PAL.shadow).r(x * 16 + 7, y * 16 + 16, 2, 1, PAL.shadow));
     for (let i = 0; i < 90; i++) {                                                                                                     // 掉下来的松针、松塔，埋着半截的枯枝
       const x = 600 + hash2(i, 61) * 524, y = 552 + hash2(i, 63) * 130, k = i % 6;
       if (k < 3) b.r(x, y, 2, 1, '#8fae9c').p(x + 1, y + 1, '#6f9488'); else if (k < 5) b.p(x, y, '#a8703f').p(x + 1, y, '#c98f5a'); else b.line(x, y, x + 7, y - 2, '#8a6248').p(x + 4, y - 3, '#8a6248');
@@ -643,15 +643,25 @@
   });
   let lift = 0, clock = 0;                                       // 雪丘掀开了几成；上一帧是几秒
   const inside = (p) => p.x < 524 && p.y > 340;
-  /** 洞里比外头暗：一层深蓝，灯和人那儿是亮的。天黑了整张画面都暗，就不用这一层了。 */
+  /**
+   * 洞里比外头暗：一层深蓝，灯照着的地方是空的。这一层跟着地图不动，先画好；每帧只再挖开她身边那一圈。
+   * 天黑了整张画面都暗，就不用这一层了。
+   */
+  const GLOOM = { x: 0, y: DEN.y + 12, w: 526, h: 340 }, HOLE = Px.halo([[0, '0,0,0', 0.95], [0.55, '0,0,0', 0.5], [1, '0,0,0', 0]], 2);
+  const gloom = () => memo('gloom', () => {
+    const c = Px.make(GLOOM.w, GLOOM.h);
+    G.Light.veil(c.getContext('2d'), GLOOM.w, GLOOM.h, GLOOM, 1, G.map.lights.concat(LAMPS.map(([x, y]) => ({ x, y: y - 4, r: 58 }))));
+    return c;
+  });
   let murk = null;
   function dim2(wg, cam) {
-    const { R: { sheet }, L } = { R: G.Render, L: G.Light }, a = 0.4 * lift - L.dark(G.state.clock), p = G.player;
+    const R = G.Render, a = 0.4 * lift - G.Light.dark(G.state.clock), p = G.player;
     if (a <= 0) return;
-    murk = sheet(murk);
-    L.veil(murk.getContext('2d'), murk.width, murk.height, cam, a, L.lamps(G.map).concat(LAMPS.map(([x, y]) => ({ x, y: y - 4, r: 58 })), { x: p.x, y: p.y - 10, r: 34 }));
-    const x0 = Math.max(0, DEN.x - 16 - cam.x), y0 = Math.max(0, DEN.y + 12 - cam.y), w = Math.min(murk.width, 526 - cam.x) - x0, h = Math.min(murk.height, 688 - cam.y) - y0;
-    if (w > 0 && h > 0) wg.drawImage(murk, x0, y0, w, h, x0, y0, w, h);
+    murk = R.sheet(murk);
+    const g = murk.getContext('2d');
+    g.clearRect(0, 0, murk.width, murk.height); g.drawImage(gloom(), GLOOM.x - cam.x, GLOOM.y - cam.y);
+    g.globalCompositeOperation = 'destination-out'; G.Light.shine(g, HOLE(34), p.x - cam.x, p.y - 10 - cam.y); g.globalCompositeOperation = 'source-over';
+    wg.globalAlpha = a; wg.drawImage(murk, 0, 0); wg.globalAlpha = 1;
   }
   function over(wg, cam, time) {
     const dt = clamp(time - clock, 0, 0.1), W = wg.canvas.width, H = wg.canvas.height;
@@ -780,7 +790,6 @@
       fir: (o) => fir((o.x * 3 + o.y) % 3), boughs: (o) => boughs(o.v), stump: () => stump((G.Deer.it && G.Deer.it.bait && !G.Deer.it.bait.hand && G.Deer.it.bait.it) || ''), drift,
       dogsled: () => right(dogsled(0, 'side')), icefish: (o, t, env) => icefish(G.Carve.done(env.state), slow(t * 2, 1)), deer, plug, spires: (o) => spires(o.v), icelamp: (o, t) => icelamp(o.v, slow(t * 2, o.v)),
     },
-    foot: { fir: 11 },
     out: {
       board: planks, stand: true,
       steed: { draw: dogsled, seat: 8, low: (way) => (way === 'down' ? 24 : 3) },
