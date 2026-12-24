@@ -181,3 +181,9 @@ test('慢煮大锅鱼汤：占一个位置，煮好一次出 3 份', () => {
   assert.deepEqual(log.map((e) => e.p), [{ id: 'big_soup', n: 3 }]);
 });
 
+test('菜分五类，一道只归一类：别处学来的、自己种的、时令的，剩下的看主料是河里的还是海里的', () => {
+  const { KINDS, kind } = G.Cooking, of = (k) => G.RECIPE_ORDER.filter((id) => kind(id) === k);
+  assert.deepEqual(['grilled_fish', 'clam_soup', 'harbor_pot', 'seven_pot', 'roast_corn', 'dumplings', 'osmanthus_crab', 'butter_char'].map((id) => KINDS[kind(id)]), ['河里', '海里', '海里', '海里', '地里', '时令', '时令', '外镇']);
+  for (const id of G.RECIPE_ORDER) assert.ok(KINDS[kind(id)], G.RECIPES[id].name);
+  for (const k of Object.keys(KINDS)) assert.ok(of(k).length >= 8, `${KINDS[k]} 只有 ${of(k).length} 道`);
+});

@@ -534,6 +534,9 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .filters { display: flex; margin: 8px 0; padding: 3px; background: var(--paper-2); border-radius: 8px; }
 .filters button { flex: 1; border: 0; background: none; min-height: 39px; border-radius: 6px; }
 .filters .selected { color: var(--paper); background: var(--wood-dark); }
+.kinds { display: flex; gap: 5px; margin: 6px 0; }
+.kinds button { flex: 1; min-height: 40px; padding: 0; border: 2px solid var(--paper-2); border-radius: 6px; background: none; color: var(--ink-soft); }
+.kinds [aria-pressed=true] { border-color: var(--wood); background: var(--paper-2); color: var(--ink); }
 .feedback { color: #456133; font-size: 13px; min-height: 22px; }
 .food .acts { flex-direction: column; }
 .food .act { font-size: 14px; padding: 4px 7px; min-width: 78px; }

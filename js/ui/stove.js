@@ -71,6 +71,14 @@
     }).join('');
   };
 
+  const MANY = 30;                                     // 单子上过了这么多道，才分类翻
+  /** 单子太长，上头一排「只看」：有哪几类就出哪几个。 */
+  function kinds(ids) {
+    const { KINDS, kind } = G.Cooking, has = Object.keys(KINDS).filter((k) => ids.some((id) => kind(id) === k));
+    return ids.length > MANY ? `<div class="kinds" role="group" aria-label="只看一类">${['', ...has].map((k) => `<button data-a="only" data-id="${k}" aria-pressed="${k === P.cur.only}">${KINDS[k] || '全部'}</button>`).join('')}</div>` : '';
+  }
+  const only = (ids) => (P.cur.only ? ids.filter((id) => G.Cooking.kind(id) === P.cur.only) : ids);
+
   /** 今天大家都爱点的菜。 */
   const likeTag = (s, id) => (G.Crowd.likes(s, id) ? '<span class="lv red">今天爱点</span>' : '');
   /** 会做的菜：有人点的排最前，再是合随口点那几位的、鱼宴的主题菜、别的料齐的，最后是缺料的。 */
@@ -78,8 +86,8 @@
     const { n: want, fit } = asked(s), hot = P.cur.hint;
     const rank = (id) => (!G.Cooking.wokMax(s, id) ? (want[id] ? 4 : 5) : hot ? (G.Orders.match(hot, id) ? 0 : 3) : want[id] ? 0 : fit[id] ? 1 : G.Terms.off(s, id) === 0 ? 1.5 : G.Feast.hot(s, id) ? 2 : 3);
     const ids = G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id)).sort((a, b) => rank(a) - rank(b));
-    let h = '';
-    for (const id of ids) {
+    let h = kinds(ids);
+    for (const id of only(ids)) {
       const n = G.Cooking.wokMax(s, id) * G.serves(id);
       const badge = seasonTag(id) + (want[id] ? `<span class="lv gold">${want[id]} 桌点了</span>` : fit[id] ? `<span class="lv gold">「${fit[id]}」配得上</span>` : '') + (G.Orders.on(s, id) ? '' : '<span class="lv off">没上架</span>') + (G.serves(id) > 1 ? `<span class="lv">一份料出 ${G.serves(id)} 份</span>` : '') + (G.Feast.hot(s, id) ? '<span class="lv red">鱼宴 双倍价</span>' : '') + likeTag(s, id) + (s.daily.special === id ? '<span class="lv">今日推荐</span>' : '') + staleBadge(s, id) + noviceBadge(s, id) + craftBadge(s, id);
       h += `<div class="row food${want[id] || fit[id] ? ' asked' : ''}">${ico(id, 'l')}<div>
@@ -96,8 +104,8 @@
     const ids = G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id)), on = G.Orders.menu(s), now = G.Orders.list(s).length;
     const T = G.STALE, school = schooling(s);
     let h = `<div class="note">客人只点上架的菜。撤下便宜的，鱼就留着做贵的；可点得到的菜每多一种，客人多一成。<br>同一道菜一天卖过 ${T.free} 份就吃腻了：往后每多一份便宜 ${pct(T.step)}，最多便宜 ${pct(T.max)}，第二天就好。${school ? '<br>厨师只会你教过的：亲手做一锅完美的，或者做过两锅，他就学会了。' : ''}</div>
-      <div class="wallet"><span>上架 ${on.length}/${ids.length} 道</span><span>有料的 ${now} 种</span><span>招客 +${Math.max(0, Math.round((G.Restaurant.appeal(s) - 1) * 100))}%</span>${school ? `<span>厨师会 ${ids.filter((id) => G.Craft.taught(s, id)).length} 道</span>` : ''}</div>`;
-    for (const id of ids) {
+      <div class="wallet"><span>上架 ${on.length}/${ids.length} 道</span><span>有料的 ${now} 种</span><span>招客 +${Math.max(0, Math.round((G.Restaurant.appeal(s) - 1) * 100))}%</span>${school ? `<span>厨师会 ${ids.filter((id) => G.Craft.taught(s, id)).length} 道</span>` : ''}</div>${kinds(ids)}`;
+    for (const id of only(ids)) {
       const up = on.includes(id);
       h += `<div class="row food${up ? '' : ' off'}">${ico(id, 'l')}<div>
         <div class="name">${esc(G.RECIPES[id].name)} ${price(G.menuPrice(s, id))} ${seasonTag(id)}${likeTag(s, id)}${s.daily.special === id ? '<span class="lv">今日推荐</span>' : ''}${staleBadge(s, id)}${noviceBadge(s, id)}</div>
@@ -117,8 +125,8 @@
 
   function book(s) {
     const all = G.RECIPE_ORDER.filter((id) => !G.Town.unheard(s, G.RECIPES[id])), known = all.filter((id) => G.Cooking.learnt(s, id));
-    let h = `<div class="note">学会了 ${known.length}/${all.length} 道。打问号的菜要自己试出来，或者听熟客讲；过节的菜在节庆台上学，邻镇的菜去镇上学，海上的菜给那几盏灯送饭，他们会教；自己种的菜，收到了就想得出做法。</div>`;
-    for (const id of all) {
+    let h = `<div class="note">学会了 ${known.length}/${all.length} 道。打问号的菜要自己试出来，或者听熟客讲；过节的菜在节庆台上学，邻镇的菜去镇上学，海上的菜给那几盏灯送饭，他们会教；自己种的菜，收到了就想得出做法。</div>${kinds(all)}`;
+    for (const id of only(all)) {
       const r = G.RECIPES[id], got = known.includes(id), can = G.Cooking.unlocked(s, id), low = got && stoveLevelFor(r.tier) > s.buildings.stove;
       h += `<div class="row food${can ? '' : ' locked'}">${ico(got ? id : 'ask', 'l')}<div>
         <div class="name">${got ? esc(r.name) + ' ' + price(G.menuPrice(s, id)) : '？？？'} ${seasonTag(id)}</div>
@@ -192,6 +200,7 @@
     render: (arg) => {
       P.cur.tab = (arg && arg.tab) || 'known';
       P.cur.hint = (arg && arg.hint) || '';
+      P.cur.only = '';
       P.cur.pending = -1;
       P.cur.mix = [];
       G.FlavorUI.reset();
@@ -210,6 +219,8 @@
         say(+d.n ? `老汤锅给每桌备 ${d.n} 碗汤` : '老汤锅歇火了，不会自己煮汤');
       } else if (a === 'shelf') {
         if (!G.Orders.toggle(s, d.id)) G.UI.toast('菜单上总得留一道', 'warn');
+      } else if (a === 'only') {
+        P.cur.only = d.id;
       } else if (a === 'special') {
         G.Cooking.recommend(s, d.id);
         say(`今日推荐 · ${itemName(d.id)}，售价 +20%`);

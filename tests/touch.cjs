@@ -1259,6 +1259,27 @@ async function trip({ p, touch }) {
   assert.ok((await p.textContent('.sheet .body')).includes('孜然'), '菜单上没有当地菜');
 }
 
+/** 会的菜过了三十道，灶台上能只看一类；没有的那类不出按钮，换到菜单还是那一类，关了再开又是全部。菜少的时候没有这一排。 */
+async function sieve({ p }) {
+  const names = () => p.$$eval('.recipes .food .name', (l) => l.map((e) => e.firstChild.textContent.trim())), chips = () => p.$$eval('.kinds button', (l) => l.map((e) => e.textContent));
+  await p.evaluate(() => { const s = G.state; s.day = 10; s.buildings.stove = 5; G.Panels.open('cook'); });
+  const few = await names();
+  assert.ok(few.length <= 30);
+  assert.deepEqual(await chips(), []);
+  await p.evaluate(() => { G.Panels.close(); for (const id of G.RECIPE_ORDER) if (!G.TOWNS[G.RECIPES[id].town]) { G.state.known[id] = 1; G.state.terms[id] = 1; } G.Panels.open('cook'); });
+  assert.deepEqual(await chips(), ['全部', '河里', '海里', '地里', '时令']);
+  const all = await names();
+  await p.tap('.kinds [data-id=farm]');
+  const farm = await names();
+  assert.ok(farm.length > 8 && farm.length < all.length / 2 && farm.includes('烤玉米') && !farm.includes('烤小鱼'), farm.join(' '));
+  await p.tap('.filters [data-a=menu]');
+  assert.deepEqual([(await names()).sort(), await p.getAttribute('.kinds [data-id=farm]', 'aria-pressed')], [farm.sort(), 'true']);
+  assert.deepEqual(await p.$$eval('.kinds button', (l) => l.filter((e) => { const r = e.getBoundingClientRect(); return r.height < 38 || r.width < 38 || r.left < 0 || r.right > innerWidth; }).length), 0, '按钮够大，不出屏幕');
+  await p.tap('.kinds [data-id=""]');
+  assert.equal((await names()).length, all.length);
+  await p.tap('.sheet .x');
+}
+
 /** 改良菜：在灶台加料、请人尝，攒够星跟掌勺的学第二道、盘下分店，第二天早上收账。 */
 async function flavor({ p }) {
   await p.evaluate(() => {
@@ -1526,7 +1547,7 @@ async function evening({ p }) {
 
 firstOrder.indoors = true;
 tale.opening = true;
-const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '换版那一刻': swap, '外镇的画晚到': later, '标题页不存档': peek, '老存档换新版': whatsNew, '支线故事': side, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '收了市去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
+const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '换版那一刻': swap, '外镇的画晚到': later, '标题页不存档': peek, '老存档换新版': whatsNew, '支线故事': side, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '收了市去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '灶台只看一类': sieve, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
 
 // 别的段落各自放一个文件：tests/touch-名字.cjs 导出 (kit) => ({ '段名': async ({ p, touch, fingers }) => { … } })，函数上可以挂 indoors、opening
 const KIT = { assert, WIDE, TALL, skip, open, forward, settle, onScreen, says, layout };
