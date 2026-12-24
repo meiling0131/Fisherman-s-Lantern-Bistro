@@ -369,6 +369,26 @@ test('一天描一笔；描齐了松伯来讲一段，教一道菜，给一盏�
   assert.deepEqual([s.known.pinenut_fish, s.home.own.fishlamp], [1, 1]);
 });
 
+test('描齐那天松伯站到冰墙跟前，说完了还在那儿看；点他一下有回应；她走远了他才回去', () => {
+  const s = wide(), here = () => things('elder')[0], log = record('town:hello');
+  me(s).bag.carve = F.STROKES.length;
+  put(5, 27);
+  assert.equal(here(), undefined);
+  assert.equal(F.finish(s), true);
+  assert.deepEqual([here().kind, here().id, here().dir], ['folk', 'song', 'up']);
+  assert.ok(G.Map.walkable(G.map, here().x, here().y) && G.dist(here().x, here().y, 5, 27) < 4);
+  run(20);
+  O.relay(s);
+  assert.ok(here(), '还在那儿看着');
+  O.use(here());
+  assert.ok(log.length && log[0].p.text, '点他一下有回应');
+  assert.doesNotMatch(G.Sim.guide().label, /松伯/, '不用再叫人去找他');
+  put(33, 34); run(0.5);
+  assert.equal(here(), undefined);
+  O.relay(s);
+  assert.equal(here(), undefined, '回去了就是回去了');
+});
+
 test('冰凿完了，大按钮才领去描鱼；描过了今天就不再提', () => {
   const s = settled(wide());
   s.daily.out['snow:slope:piste'] = 0; s.daily.out['snow:deer:0'] = 1;

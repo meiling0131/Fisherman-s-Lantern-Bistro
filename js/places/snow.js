@@ -32,8 +32,16 @@
     G.bus.emit('carve:stroke', { n: F.done(s), all: F.STROKES.length });
     return true;
   };
+  let elder = null;                    // 描齐那天松伯站在墙跟前，说完了还在那儿看，她走远了他才回去
   /** 描齐了头一回：松伯进来了。说了返回 true。 */
-  F.finish = (s) => { const t = G.Outing.wants(s, 'carve'); if (t) G.Outing.tell(s, t); return !!t; };
+  F.finish = (s) => {
+    const t = G.Outing.wants(s, 'carve');
+    if (!t) return false;
+    elder = G.Outing.release({ kind: 'folk', act: 'elder', id: 'song', icon: 'chat', dir: 'up', x: 7, y: 28, tall: 20 });
+    G.Outing.tell(s, t);
+    return true;
+  };
+  const leave = () => { if (elder && G.dist(elder.x, elder.y, G.player.x / G.TILE, G.player.y / G.TILE) > 17) { G.Outing.recall(elder); elder = null; } };
 
   // ---------- 送的几样 ----------
   G.Decor.add('play', 'floor', 'snowglobe', '云顶雪球', 1, 1, 10, 0, 8, '一整座镇子，都在里头', { use: 'move', label: '摇一摇', say: ['下雪了。里头的人都没打伞', '雪落完了，山顶那盏灯还亮着'] });
@@ -177,9 +185,10 @@
         call: (s) => (F.whole(s) ? (me(s).said.carve ? '' : '看冰上的鱼') : F.today(s) || G.map.objects.some((o) => o.act === 'dig') ? '' : `描冰上的鱼 ${F.done(s)}/${F.STROKES.length}`),      // 先把今天的冰凿完，再一道去描，省得来回跑
         use: (s) => { if (!F.whole(s) || !F.finish(s)) G.bus.emit('ui:open', { panel: 'carve' }); },      // 描齐了还没听他讲的，先讲
       },
+      elder: { handy: () => ({ label: '看看', late: 5 }), use: (s, o) => G.bus.emit('town:hello', { x: (o.x + 0.5) * G.TILE, y: (o.y + 0.5) * G.TILE, text: G.pick(['他没回头，手贴在冰上', '他拿拇指量了量：还是一拃']) }) },
       scope: { handy: () => ({ label: '望一望', late: 2 }), use: () => G.bus.emit('ui:open', { panel: 'scope' }) },
     }, G.Deer.acts),
-    enter: (s) => G.Deer.enter(s), tick: (dt, s) => G.Deer.tick(dt, s),
+    enter: (s) => { elder = null; G.Deer.enter(s); }, tick: (dt, s) => { leave(); G.Deer.tick(dt, s); },
     /** 山顶上，眼睛往天上抬，后头那一片才看得全；躲着等小鹿的时候往树桩那边偏。 */
     eye: (s) => { const { x, y } = G.player; return x > 632 && y < 208 && me(s).open.peak ? { x: 0, y: -72 } : G.Deer.eye(s); },
   };
