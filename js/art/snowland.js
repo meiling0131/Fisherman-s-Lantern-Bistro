@@ -216,33 +216,50 @@
     g.fillStyle = q; g.fillRect(0, 0, 1, 64);
     return c;
   });
-  const glow = () => memo('glow', () => { const c = Px.make(1, 150), g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 150); for (const [at, a] of [[0, 0], [0.25, 0.8], [0.55, 1], [1, 0]]) q.addColorStop(at, `rgba(110,236,190,${a})`); g.fillStyle = q; g.fillRect(0, 0, 1, 150); return c; });
+  /** 云海、雪地上淡淡映着的一层，往西慢慢没了。 */
+  const glow = () => memo('glow', () => {
+    const c = Px.make(520, 150), g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 150), side = g.createLinearGradient(0, 0, 104, 0);
+    for (const [at, a] of [[0, 0], [0.25, 0.8], [0.55, 1], [1, 0]]) q.addColorStop(at, `rgba(110,236,190,${a})`);
+    g.fillStyle = q; g.fillRect(0, 0, 520, 150);
+    side.addColorStop(0, 'rgba(0,0,0,0)'); side.addColorStop(1, 'rgba(0,0,0,1)');
+    g.globalCompositeOperation = 'destination-in'; g.fillStyle = side; g.fillRect(0, 0, 520, 150);
+    return c;
+  });
+  // 帘子飘得慢，一秒画八张就够：画在一张比画面宽一点的上头，每帧只贴一次
+  const PACE = 8, SPARE = 24, TALL = 104;
+  let veil = null;
+  function curtains(W, camX, time) {
+    const beat = Math.floor(time * PACE);
+    if (!veil || veil.W !== W) { const c = Px.make(W + SPARE * 2, TALL, true); veil = { W, c, g: c.getContext('2d'), x: 0, beat: -1 }; }
+    if (veil.beat === beat && Math.abs(camX - SPARE - veil.x) <= SPARE) return veil;
+    const { g, c } = veil, left = (veil.x = camX - SPARE), right = left + c.width, now = beat / PACE;
+    veil.beat = beat;
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, c.width, TALL); g.globalCompositeOperation = 'lighter';
+    each([[0, 66, 56, 1, 0.42], [1, 46, 42, -0.7, 0.3], [2, 90, 64, 0.6, 0.34]], (n, base, tall, way, power) => {
+      const cloth = strand(n), at = (u) => Math.round(u + 15 * Math.sin(u / 41 + now * 0.1 * way + n) + 6 * Math.sin(u / 17 - now * 0.16 + n * 2));
+      for (let u = Math.floor((left - 24) / 2) * 2, x = at(u), next; u < right + 24; u += 2, x = next) {
+        const wide = Math.max(1, Math.abs((next = at(u + 2)) - x)), l = Math.min(x, next);
+        if (l < 604 || l > 1150) continue;
+        const foot = base + 10 * Math.sin(u / 73 + now * 0.06 * way + n * 1.7) + 4 * Math.sin(u / 27 - now * 0.11), h = tall * (0.74 + 0.26 * Math.sin(u / 33 + now * 0.17 + n)), end = Math.min(foot, roofline[l]), y = foot - h;
+        const a = power * clamp((l - 604) / 60, 0, 1) * (0.66 + 0.34 * Math.sin(u / 9 + now * 0.45 * way + 2 * Math.sin(u / 47))) * (0.3 + 0.7 * Math.pow(Math.sin(u / 170 + now * 0.035 * way + n), 2)) * Math.min(1.5, 2.2 / wide);
+        if (end - y < 2 || a < 0.02) continue;
+        g.globalAlpha = Math.min(1, a);
+        g.drawImage(cloth, 0, 0, 1, 64 * (end - y) / h, l - left, Math.round(y), wide, Math.round(end) - Math.round(y));
+      }
+    });
+    return veil;
+  }
+  const STARS = Array.from({ length: 110 }, (_, i) => ({ i, x: 604 + Math.floor(hash2(i, 141) * 548), y: Math.floor(Math.pow(hash2(i, 143), 1.35) * 92), v: 0.8 + hash2(i, 147) * 1.8 }));
   function aurora(wg, cam, time, k) {
     const W = wg.canvas.width;
     if (cam.y > 180 || cam.x + W < 600) return;
-    for (let i = 0; i < 110; i++) {                                                                            // 星星，山挡着的不画
-      const x = 604 + Math.floor(hash2(i, 141) * 548), y = Math.floor(Math.pow(hash2(i, 143), 1.35) * 92), a = k * (0.5 + 0.5 * Math.sin(time * (0.8 + hash2(i, 147) * 1.8) + i));
-      if (y >= roofline[x] - 1 || a < 0.05) continue;
-      wg.fillStyle = `rgba(${i % 5 ? '255,252,236' : '190,220,255'},${a.toFixed(3)})`; wg.fillRect(x - cam.x, y - cam.y, i % 11 ? 1 : 2, 1);
-      if (i % 11 === 0) wg.fillRect(x - cam.x, y - cam.y + 1, 2, 1);
+    for (const { i, x, y, v } of STARS) {                                                                      // 星星，山挡着的不画
+      if (x < cam.x || x > cam.x + W || y < cam.y || y >= roofline[x] - 1) continue;
+      wg.globalAlpha = k * (0.5 + 0.5 * Math.sin(time * v + i)); wg.fillStyle = i % 5 ? '#fffcec' : '#bedcff'; wg.fillRect(x - cam.x, y - cam.y, i % 11 ? 1 : 2, i % 11 ? 1 : 2);
     }
     wg.globalCompositeOperation = 'lighter';
-    each([[0, 66, 56, 1, 0.42], [1, 46, 42, -0.7, 0.3], [2, 90, 64, 0.6, 0.34]], (n, base, tall, way, power) => {
-      const c = strand(n), at = (u) => Math.round(u + 15 * Math.sin(u / 41 + time * 0.1 * way + n) + 6 * Math.sin(u / 17 - time * 0.16 + n * 2));
-      for (let u = Math.floor((cam.x - 40) / 2) * 2, x = at(u), next; u < cam.x + W + 40; u += 2, x = next) {
-        const wide = Math.max(1, Math.abs((next = at(u + 2)) - x)), l = Math.min(x, next);
-        if (l < 604 || l > 1150) continue;
-        const foot = base + 10 * Math.sin(u / 73 + time * 0.06 * way + n * 1.7) + 4 * Math.sin(u / 27 - time * 0.11), h = tall * (0.74 + 0.26 * Math.sin(u / 33 + time * 0.17 + n)), end = Math.min(foot, roofline[l]), y = foot - h;
-        const a = k * power * clamp((l - 604) / 60, 0, 1) * (0.66 + 0.34 * Math.sin(u / 9 + time * 0.45 * way + 2 * Math.sin(u / 47))) * (0.3 + 0.7 * Math.pow(Math.sin(u / 170 + time * 0.035 * way + n), 2)) * Math.min(1.5, 2.2 / wide);
-        if (end - y < 2 || a < 0.02) continue;
-        wg.globalAlpha = Math.min(1, a);
-        wg.drawImage(c, 0, 0, 1, 64 * (end - y) / h, l - cam.x, Math.round(y) - cam.y, wide, Math.round(end) - Math.round(y));
-      }
-    });
-    for (let i = 0; i < 13; i++) {                                                                             // 云海和雪地上淡淡映着一层，往西慢慢没了
-      const x = 632 + i * 8 - cam.x, w = i < 12 ? 8 : 432;
-      if (x < W && x + w > 0) { wg.globalAlpha = k * (0.09 + 0.03 * Math.sin(time * 0.4)) * (i + 1) / 13; wg.drawImage(glow(), x, 112 - cam.y, w, 150); }
-    }
+    if (cam.y < TALL) { const q = curtains(W, cam.x, time); wg.globalAlpha = k; wg.drawImage(q.c, q.x - cam.x, -cam.y); }
+    wg.globalAlpha = k * (0.09 + 0.03 * Math.sin(time * 0.4)); wg.drawImage(glow(), 632 - cam.x, 112 - cam.y);
     const turnto = Math.max(0, Math.sin(time * 1.3)), lamps = [[HOME + 2, 107, 5, 0.75]].concat(lit3() ? [[HOME + 10, 100, 4 + 3 * turnto, 0.3 + 0.6 * turnto]] : []);
     for (const [x, y, r, a] of lamps) { wg.globalAlpha = k * a; G.Light.shine(wg, EMBER(r), x - cam.x, y - cam.y); }
     wg.globalAlpha = 1; wg.globalCompositeOperation = 'source-over';

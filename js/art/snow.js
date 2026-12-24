@@ -221,20 +221,21 @@
       }
     },
   };
-  /** 夜里一道极光。 */
+  /** 夜里一道极光：紫、青、绿三截，一样颜色一趟画完。透明度按千分、再按 255 份取整，跟写在颜色字串里的一样。 */
+  const BANDS = [[0, 'rgb(150,90,220)', 0.5], [0.3, 'rgb(70,220,190)', 0.9], [0.65, 'rgb(90,240,150)', 1]];
   function aurora(wg, cam, time, k) {
-    if (cam.y > 60) return;
-    const w = wg.canvas.width;
-    wg.globalCompositeOperation = 'lighter';
-    for (let x = 0; x < w && x + cam.x < TOWN + 48; x += 2) {
+    const w = Math.min(wg.canvas.width, TOWN + 48 - cam.x), rays = [];
+    if (cam.y > 60 || w <= 0) return;
+    for (let x = 0; x < w; x += 2) {
       const X = x + cam.x, top = 8 + 7 * Math.sin(X / 58 + time * 0.12) + 4 * Math.sin(X / 23 - time * 0.2), len = 17 + 8 * Math.sin(X / 31 + time * 0.3), a = k * (0.24 + 0.2 * Math.sin(X / 7 + time * 1.1) * Math.sin(X / 90 + time * 0.25)) * Math.min(1, (TOWN + 48 - X) / 64);
-      if (a <= 0.02) continue;
-      for (const [u, c, m] of [[0, '150,90,220', 0.5], [0.3, '70,220,190', 0.9], [0.65, '90,240,150', 1]]) {
-        wg.fillStyle = `rgba(${c},${(a * m).toFixed(3)})`;
-        wg.fillRect(x, Math.round(top + len * u) - cam.y, 2, Math.ceil(len * 0.36));
-      }
+      if (a > 0.02) rays.push(x, top, len, a);
     }
-    wg.globalCompositeOperation = 'source-over';
+    wg.globalCompositeOperation = 'lighter';
+    for (const [u, c, m] of BANDS) {
+      wg.fillStyle = c;
+      for (let i = 0; i < rays.length; i += 4) { wg.globalAlpha = Math.round(Math.round(rays[i + 3] * m * 1000) * 0.255) / 255; wg.fillRect(rays[i], Math.round(rays[i + 1] + rays[i + 2] * u) - cam.y, 2, Math.ceil(rays[i + 2] * 0.36)); }
+    }
+    wg.globalAlpha = 1; wg.globalCompositeOperation = 'source-over';
   }
 
   A.add('snow', {

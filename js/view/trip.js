@@ -33,7 +33,7 @@
     const map = G.map;
     if (pool.map !== map) { pool = { map, at: [] }; map.hot.forEach((v, i) => { if (v) pool.at.push([i % map.w, Math.floor(i / map.w)]); }); }
     pool.at.forEach(([x, y], i) => {
-      if (i % 3) return;
+      if (i % 3 || !R.onScreen(x * TILE - 6, y * TILE - 16, 30, 34)) return;
       const t = (time * 0.22 + G.hash2(x, y)) % 1, w = 5 + Math.round(t * 9);
       wg.fillStyle = `rgba(255,255,255,${(0.42 * Math.sin(Math.PI * t)).toFixed(3)})`;
       const px = Math.round(x * TILE + 8 + Math.sin(time * 0.7 + i) * 5 - w / 2) - cam.x, py = Math.round(y * TILE + 8 - t * 20) - cam.y;
@@ -45,7 +45,7 @@
   function overlay(wg, cam, time) {
     const me = A.of(G.Town.at);
     if (!me) return;                             // 在村里、在海上，都不归这儿画
-    me.smoke?.forEach(([x, y, rise], i) => plume(wg, cam, time, x, y, 5, rise, '250,246,240', i * 0.37));
+    me.smoke?.forEach(([x, y, rise], i) => { if (R.onScreen(x - 8, y - rise - 10, 26, rise + 14)) plume(wg, cam, time, x, y, 5, rise, '250,246,240', i * 0.37); });
     steam(wg, cam, time);
     if (me.over) me.over(wg, cam, time);
     dusk(wg, cam, G.state.clock, me);
