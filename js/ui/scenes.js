@@ -8,7 +8,7 @@
   const GUARD = 160;               // 连着两下点得太近，第二下不算（毫秒）
   const THINK = 350;               // 两句话摆出来，过这么久才点得动，免得手快替自己选了（毫秒）
   const VEIL = 0.5;                // 每换一幅，从黑里亮起来要多久（秒）
-  const CUES = { sail: [0.3, 'oar'], door: [1, 'lit'], ferry: [0.3, 'oar'], ride: [0.1, 'cart'] };      // 画到第几秒，该出个声
+  const CUES = { sail: [0.3, 'oar'], door: [1, 'lit'], ferry: [0.3, 'oar'], ride: [0.1, 'cart'], row: [0.1, 'oar'] };      // 画到第几秒，该出个声
   let layer = null;
   let cur = null;                  // 正在放的：{ id, lines, i 第几句, stops, view 给 scenery 的参数, shown 出了几个字, done, … }
   let back = null;                 // 标题页的背景：{ canvas, g, view }

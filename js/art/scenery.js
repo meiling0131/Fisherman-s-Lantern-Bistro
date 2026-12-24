@@ -127,12 +127,12 @@
     g.drawImage(c, Math.round(x) - (c.width >> 1), Math.round(y) - (c.height >> 1));
   };
 
-  /** 侧面看的乌篷船，船头朝左，64 × 46。who 站在船头，lamp 是船头挂着灯。人先画，船帮盖住脚。 */
-  const boat = (who, lamp, step, right) => part(`boat:${who}:${lamp ? 1 : 0}:${step}:${right ? 1 : 0}`, () => {
+  /** 侧面看的乌篷船，船头朝左，64 × 46。who 站在船头（'zhou' 是阿舟，别的名字是船老大，也可以直接给长相），lamp 是船头挂着灯，his 是阿舟撑船。人先画，船帮盖住脚。 */
+  const boat = (who, lamp, step, right, his) => part(`boat:${who.style ? JSON.stringify(who) : who}:${lamp ? 1 : 0}:${step}:${right ? 1 : 0}:${his ? 1 : 0}`, () => {
     const b = Px.brush(68, 48);
     b.line(58, 3 + step * 2, 49 + step, 45, '#c9b45a');
-    b.put(S.char(S.BOATMAN).left[0], 47, 9);
-    if (who) b.put(S.char(who === 'zhou' ? S.ZHOU : S.BOATMAN).left[0], 9, 11);
+    b.put(S.char(his ? S.ZHOU : S.BOATMAN).left[0], 47, 9);
+    if (who) b.put(S.char(who === 'zhou' ? S.ZHOU : who.style ? who : S.BOATMAN).left[0], 9, 11);
     const h = Px.brush(66, 32);
     for (let x = 22; x < 48; x++) {                                       // 乌篷
       const d = (x - 34.5) / 13, up = Math.round(14 * Math.sqrt(Math.max(0, 1 - d * d)));
@@ -642,11 +642,11 @@
     tower(g, x, y, t, s) { return putShop(g, Math.max(6, s.buildings.restaurant), x, y); },
   };
   /** 坐车去邻镇（ride.js）。 */
-  PICS.ride = (g, W, H, v) => G.RideArt.draw(g, W, H, v);
+  PICS.ride = PICS.row = (g, W, H, v) => G.RideArt.draw(g, W, H, v);      // 坐车、坐船去外镇
   V.night = night;
   V.STOPS = Object.keys(STOPS);
   /** 别的文件接着添画、添路上的停处时用的零件（story/lore.js）。 */
-  V.kit = { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, hop, held, bank, treeAt, shop, pole, stand, beam, lay, ease, wrap, out, cast, go, since, indoors };
+  V.kit = { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, hop, held, bank, treeAt, shop, pole, stand, beam, lay, ease, wrap, out, cast, go, since, indoors, boat };
   /** 添几幅画、回家路上的几处停处。名字不许跟别的文件撞上：后来的会把先来的盖掉，那一幕就放错了画。 */
   V.add = (pics, stops) => {
     for (const name of Object.keys(pics)) if (PICS[name]) throw new Error(`画的名字撞上了：${name}`);

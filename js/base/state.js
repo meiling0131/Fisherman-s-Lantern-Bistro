@@ -105,7 +105,7 @@
     feast: { day: 0, theme: '' },      // 下一场（或刚办过的）鱼宴，见 shop/feast.js
     plaques: {},          // 鱼宴得的匾：主题 -> 1 铜 2 银 3 金
     shop: { wood: 0, stone: 0 },       // 今天已买的限量材料
-    towns: each(() => ({ been: 0, trade: false, heard: {}, open: {}, said: {}, seen: {}, bag: {}, miss: {}, best: {} })),      // 邻镇：去过几回、货郎捎不捎那边的料、问到了哪几样口味，见 places/town.js；后头几样见 places/outing.js
+    towns: each(() => ({ been: 0, last: 0, trade: false, heard: {}, open: {}, said: {}, seen: {}, bag: {}, miss: {}, best: {} })),      // 邻镇：去过几回、货郎捎不捎那边的料、问到了哪几样口味，见 places/town.js；后头几样见 places/outing.js
     flavor: each(() => ({})),          // 改良过的菜：镇 -> 菜 -> { star, add }，见 shop/flavor.js
     branch: each(() => 0),             // 分店哪天开的，0 没开
     bazaar: { sold: 0, tokens: 0, tray: [], decor: {}, fish: {}, clothes: {}, wear: '', best: {}, shows: {} },      // 大集：自家摊位一共卖了多少、彩头、摊上摆什么、换来的摆设、养的金鱼、衣裳、游艺最好成绩、看过的戏，见 places/bazaar.js

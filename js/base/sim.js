@@ -206,6 +206,7 @@
   const mark = (t) => G.bus.emit('tap:move', { x: center(t.x), y: center(t.y) - (G.player.floor === 2 ? G.Inn.LIFT : 0) });
 
   function moveTo(x, y, marker) {
+    if (marker && G.Outing.moor({ x: tileX(x), y: tileX(y), w: 1, h: 1, stands: [{ x: tileX(x), y: tileX(y) }] }, () => moveTo(x, y, marker))) return 'move';
     const map = here(), p = G.player;
     const t = nearestWalkableTo(x, y, 8);
     if (!t || !G.Actor.goTo(p, map, t.x, t.y)) {
@@ -353,7 +354,7 @@
     if (S.paused || S.dayOver) return 'none';
     if (G.Home.inside) return G.Home.visit(o);
     if (G.Outing.run) return G.Outing.act();
-    if (G.Town.at && !G.map.objects.includes(o)) { toast(atSea() ? '先返航，再去忙这件' : '先坐车回村，再去忙这件'); return 'none'; }
+    if (G.Town.at && !G.map.objects.includes(o)) { toast(atSea() ? '先返航，再去忙这件' : `先${G.Town.by(G.Town.at).go}回村，再去忙这件`); return 'none'; }
     if (o.depleted) { toast('今天采完了，明天再来'); return 'none'; }
     if (!G.player.serve) return use(o, arg);
     if (o.act === 'counter') {
@@ -423,6 +424,7 @@
       const waiting = G.Restaurant.waiting();
       if (waiting.length) return serve(waiting[0]);
     }
+    if (G.Outing.moor(o, () => use(o, arg))) return 'use';      // 人在船上，它在岸上：先靠岸
     const stand = G.Map.standTile(here(), o, p.x, p.y);
     if (!stand || !G.Actor.goTo(p, here(), stand.x, stand.y)) { toast('过不去', 'warn'); return 'blocked'; }
     const gather = o.act === 'tree' || o.act === 'rock';
@@ -471,7 +473,8 @@
         if (!G.Trap.haul(s)) toast(G.Trap.count(s) ? FULL_BAG : '笼里还没进鱼，过一会儿再来', 'warn');
         break;
       case 'boat':
-        if (G.Boat.here(s)) G.bus.emit('ui:open', { panel: 'boat' });
+        if (o.kind === 'dock' && G.Town.ferry(s)) G.bus.emit('ui:open', { panel: 'station', by: 'boat' });      // 渡口的牌子：有坐船去的地方，就管出门
+        else if (G.Boat.here(s)) G.bus.emit('ui:open', { panel: 'boat' });
         else toast(G.Boat.next(s));
         break;
       case 'skiff': G.Tale.meet(s); break;
@@ -538,7 +541,7 @@
       case 'shop': return { label: '货郎' };
       case 'fair': return { label: o.ready ? G.FESTS[o.id].play : '节庆台', late: G.Fest.played(s) ? 6 : 0 };
       case 'trap': return G.Trap.count(s) ? { label: '收鱼' } : null;
-      case 'boat': return G.Boat.here(s) ? { label: '货船' } : null;
+      case 'boat': return o.kind === 'dock' && G.Town.ferry(s) ? { label: '渡口', late: G.Boat.here(s) ? 5 : 0 } : G.Boat.here(s) ? { label: '货船' } : null;
       case 'skiff': return { label: '接他' };
       case 'feast': return { label: '告示牌', late: 4 };
       case 'stairs': return { label: '上楼', late: 6 };

@@ -207,7 +207,7 @@
   }
   /** 傍晚从村口走来，18 点把门口的灯点上。 */
   function evening(dt, s) {
-    if (s.clock < OUT) return;
+    if (s.clock < OUT || G.Town.mate) return;      // 跟着她出门去了
     const lit = !!s.daily.fired.zhou;
     if (!T.zhou) {
       T.zhou = { actor: post(lit ? POST : G.map.spots.spawn[0]) };

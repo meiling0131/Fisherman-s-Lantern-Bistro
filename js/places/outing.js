@@ -2,7 +2,7 @@
 // 画在 view/outing.js，换东西、游记的面板在 ui/outing.js。out 里的每一项都可以不写：
 //   areas   { 代号: 名字 }。地图上写了 open: 代号 的东西、灯、闲逛的点，这一片开了才有；写了 shut: 代号 的开了就没有（拦路的，say 是点它时说的）
 //   curios  { 代号: { name, all 一共几件 } }。小玩意，记在 towns[镇].bag，不进鱼篓；代号就是图标的名字
-//   talks   [{ id, who 跟谁说, when(s, me), ask { 东西: 几件 }, lines 写法见 story/daylore.js, give { 东西: 几件 }, open 开哪一片, news 开了以后怎么说（不写就是「某某去得了了」）, then(s, me) }]。一条只说一回，排在前头的先说
+//   talks   [{ id, who 跟谁说, when(s, me), ask { 东西: 几件 }, lines 一句一句 [谁, 话]，也认得 story/daylore.js 里的二选一，选了哪句记在 said 里, give { 东西: 几件 }, open 开哪一片, news 开了以后怎么说（不写就是「某某去得了了」）, then(s, me) }]。一条只说一回，排在前头的先说
 //   slopes  [{ id, name, area, path 从坡顶到坡底的拐点（像素），头尾要站得住人, w 路的半宽, gem 亮片叫什么, mix 路上依次摆什么（见 BITS）, prize { 东西: 几件 } 一份给多少 }]
 //   dig     { name, n 一天几处, at { 片: [[x, y], …] }（不分片的写空串）, loot [{ it, n, w 多常见, pity 连着几回没有就一定有, when(s, me) }] }
 //   wild    [{ item, each 一处几份, n 一天几处, at { 片: [[x, y], …] } }]
@@ -25,9 +25,11 @@
   /** 登记一处的时候，补上没写的。 */
   O.fit = (out) => { const d = Object.assign({}, NONE, out); for (const q of d.slopes) SLOPES[q.id] = q; return d; };
 
-  const def = () => (G.TOWNS[G.Town.at] || { out: NONE }).out;
-  const me = (s) => s.towns[G.Town.at];
-  const today = (kind, id) => `${G.Town.at}:${kind}:${id}`;
+  let about = '';                      // 正说着哪一处；空串就是人在的那一处
+  const here = () => about || G.Town.at;
+  const def = () => (G.TOWNS[here()] || { out: NONE }).out;
+  const me = (s) => s.towns[here()];
+  const today = (kind, id) => `${here()}:${kind}:${id}`;
   const center = (t) => t * TILE + 8;
   const quiet = () => { const p = G.player; G.Actor.stop(p); p.intent = p.queued = p.act = null; };
   const drop = (o) => { G.map.objects = G.map.objects.filter((q) => q !== o); };
@@ -88,7 +90,7 @@
     me(s).said[t.id] = s.day;
     if (t.then) t.then(s, me(s));
     const gifts = gains(s, t.give), done = () => { if (t.open) O.open(s, t.open); };
-    if (G.Days.show) G.Days.show(t.lines, done, { gifts, open: t.open && !O.isOpen(s, t.open) ? t.news || `${def().areas[t.open]}去得了了` : '' }); else done();
+    if (G.Days.show) G.Days.show(t.lines, done, { gifts, pick: me(s).said, open: t.open && !O.isOpen(s, t.open) ? t.news || `${def().areas[t.open]}去得了了` : '' }); else done();
   };
 
   // ---------- 每天长出来的 ----------
@@ -116,7 +118,7 @@
   function dig(o) {
     if (O.work && O.work.o === o) return;
     const back = !!O.ride;
-    if (back) alight();
+    if (back && !alight()) return;
     O.work = { o, t: FIRST, n: 0, back };
   }
   function toil(s, dt) {
@@ -162,10 +164,10 @@
   /** 摆摊的来过几天了：从那一片开的那天数起。 */
   const since = (s, id) => s.day - (s.towns[id].open[G.TOWNS[id].out.swap.area] || 0);
   /** 还有几天来；今天在是 0。地图上写 when 的也来问，那时候人还没到，得说是哪一处。 */
-  O.due = (s, id = G.Town.at) => { const n = G.TOWNS[id].out.swap.every; return (n - (since(s, id) % n)) % n; };
+  O.due = (s, id = here()) => { const n = G.TOWNS[id].out.swap.every; return (n - (since(s, id) % n)) % n; };
   /** 今天换什么：[{ i, want, give, short 缺哪一样, done 今天换过了 }]，一回一回轮着摆。 */
   O.offers = (s) => {
-    const { every, offers } = def().swap, turn = Math.floor(since(s, G.Town.at) / every) * SHOWN;
+    const { every, offers } = def().swap, turn = Math.floor(since(s, here()) / every) * SHOWN;
     return offers.map((q, i) => ({ i, want: q.want, give: q.give, short: short(s, q.want), done: O.did(s, 'swap', i), k: (((i - turn) % offers.length) + offers.length) % offers.length }))
       .filter((q) => q.k < SHOWN).sort((a, b) => a.k - b.k);
   };
@@ -176,6 +178,16 @@
     s.daily.out[today('swap', i)] = 1;
     G.bus.emit('out:trade', { got: gains(s, q.give) });
     return true;
+  };
+
+  /** 人不在那儿的时候，那儿有没有新鲜事：有人有话说（东西也凑得够），换东西的今天在。没有是空串。 */
+  O.news = (s, id) => {
+    if (!s.towns[id].been) return '';
+    about = id;
+    try {
+      const d = def(), q = d.swap;
+      return d.talks.some((t) => ripe(s, t) && !short(s, t.ask)) ? '有人找你' : q && O.isOpen(s, q.area) && !O.due(s) && O.offers(s).some((o) => !o.done) ? `${q.name}来了` : '';
+    } finally { about = ''; }
   };
 
   // ---------- 脚力 ----------
@@ -201,13 +213,15 @@
     steed = null;
     G.bus.emit('out:ride', { on: true, x: G.player.x, y: G.player.y });
   }
-  /** 下来：脚力停在原地，人往前站一步；坐船的上岸。 */
+  /** 下来：脚力停在原地，人往前站一步；坐船的上岸，水中间下不来，返回 false。 */
   function alight() {
-    const p = G.player, to = O.ride.boat ? shore() : around(Math.floor(p.x / TILE), Math.floor(p.y / TILE) + 1)[0];
+    const p = G.player, { boat } = O.ride, to = boat ? shore() : around(Math.floor(p.x / TILE), Math.floor(p.y / TILE) + 1)[0];
+    if (boat && !to) return false;
     O.ride = null;
     park(p.x, p.y);
     if (to) G.Actor.place(p, to.x, to.y);
     G.bus.emit('out:ride', { on: false, x: p.x, y: p.y });
+    return true;
   }
   let pond = { of: null, map: null };
   /** 脚下走的是哪张地图：坐着船的时候水是路，岸是墙（桥底下过得去）。 */
@@ -221,6 +235,19 @@
     return pond.map;
   };
   O.pace = () => (O.ride ? O.ride.speed : 1);
+  /** 坐着船，要去的那样东西却在岸上：先撑到走得过去的那段岸边，下了船再做 then。用不着（没坐船、水上就够得着、岸上也过不去）返回 false。 */
+  O.moor = (o, then) => {
+    if (!O.ride || !O.ride.boat) return false;
+    const map = G.map, sea = O.ground(), p = G.player, me = G.Actor.tileOf(p), to = !G.Map.standTile(sea, o, p.x, p.y) && G.Map.standTile(map, o, p.x, p.y);
+    if (!to) return false;
+    const far = (q) => Math.hypot(q.x - to.x, q.y - to.y), banks = [];
+    sea.blocked.forEach((v, i) => {
+      const x = i % map.w, y = (i / map.w) | 0, land = !v && around(x, y).find((q) => Math.abs(q.x - x) + Math.abs(q.y - y) === 1);
+      if (land) banks.push({ x, y, land });
+    });
+    const at = banks.sort((a, b) => far(a) - far(b)).find((b) => G.Path.find(map, b.land.x, b.land.y, to.x, to.y) && G.Path.find(sea, me.x, me.y, b.x, b.y));
+    return !!at && G.Sim.walk(center(at.x), center(at.y), () => { if (alight()) then(); }) === 'move';
+  };
 
   // ---------- 坡 ----------
 

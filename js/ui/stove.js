@@ -116,9 +116,9 @@
   const clueHtml = (s, id) => G.Lab.clue(s, id).map((it) => (it ? `<span class="need">${ico(it, 's')}${esc(itemName(it))}</span>` : `<span class="need">${ico('ask', 's')}</span>`)).join('');
 
   function book(s) {
-    const known = G.RECIPE_ORDER.filter((id) => G.Cooking.learnt(s, id));
-    let h = `<div class="note">学会了 ${known.length}/${G.RECIPE_ORDER.length} 道。打问号的菜要自己试出来，或者听熟客讲；过节的菜在节庆台上学，邻镇的菜去镇上学，海上的菜给那几盏灯送饭，他们会教；自己种的菜，收到了就想得出做法。</div>`;
-    for (const id of G.RECIPE_ORDER) {
+    const all = G.RECIPE_ORDER.filter((id) => !G.Town.unheard(s, G.RECIPES[id])), known = all.filter((id) => G.Cooking.learnt(s, id));
+    let h = `<div class="note">学会了 ${known.length}/${all.length} 道。打问号的菜要自己试出来，或者听熟客讲；过节的菜在节庆台上学，邻镇的菜去镇上学，海上的菜给那几盏灯送饭，他们会教；自己种的菜，收到了就想得出做法。</div>`;
+    for (const id of all) {
       const r = G.RECIPES[id], got = known.includes(id), can = G.Cooking.unlocked(s, id), low = got && stoveLevelFor(r.tier) > s.buildings.stove;
       h += `<div class="row food${can ? '' : ' locked'}">${ico(got ? id : 'ask', 'l')}<div>
         <div class="name">${got ? esc(r.name) + ' ' + price(G.menuPrice(s, id)) : '？？？'} ${seasonTag(id)}</div>
@@ -262,12 +262,12 @@
     }
     if (G.Town.at) {
       P.close();
-      if (!from || from.id !== G.Town.at) return G.UI.toast(from ? `${itemName(it)}要去${G.TOWNS[from.id].name}找` : '先坐车回村再去找');
+      if (!from || from.id !== G.Town.at) return G.UI.toast(from ? `${itemName(it)}要去${G.TOWNS[from.id].name}找` : `先${G.Town.by(G.Town.at).go}回村再去找`);
       if (from.how === '买') return go('market');
       if (from.how === '摘') { const o = G.map.objects.find((q) => q.item === it); return o ? G.Sim.visit(o) : G.UI.toast(`${itemName(it)}今天摘完了，明天再来`); }
     } else if (from) {                                 // 邻镇才有的：去驿站坐车
       P.close();
-      G.UI.toast(`${itemName(it)}要去${G.TOWNS[from.id].name}${from.how}，先到驿站坐车`);
+      G.UI.toast(`${itemName(it)}要去${G.TOWNS[from.id].name}${from.how}，先到驿站${G.Town.by(from.id).go}`);
       return go('station');
     }
     const box = G.Auto.IDS.find((id) => s.buildings[id] && G.Auto.box(s, id)[it]);

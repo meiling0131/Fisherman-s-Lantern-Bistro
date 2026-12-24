@@ -104,3 +104,110 @@ test('衣裳要先去过哪儿，说的是那处的名字', () => {
   s.towns.sand.been = 1;
   assert.equal(G.Bazaar.whyNot(s, 'desert'), '');
 });
+
+// ---------- 故事放行的、坐船去的、有人陪着去的 ----------
+
+/** 临时添一处，做完撤掉。 */
+function extra(id, more, fn) { G.Town.add(id, sampleTown(Object.assign({ games: {} }, more))); try { fn(); } finally { G.Town.IDS.pop(); delete G.TOWNS[id]; } }
+
+test('写了 open 的，故事放行以前哪儿也不提：去不了、不列、那儿的料鱼菜也不说；放行了才冒出来，去过的一直算', () => {
+  extra('hid', { name: '藏着的地方', goods: { pear: 9 }, open: (s) => s.tale.home > 0 }, () => {
+    const s = begin();
+    assert.deepEqual(G.Town.list(s), OLD.concat('test'));
+    assert.match(G.Town.why(s, 'hid'), /没听/);
+    s.buildings.road = 0;
+    assert.match(G.Town.why(s, 'hid'), /没听/, '排在修路前头');
+    s.buildings.road = 3;
+    assert.equal(G.Town.go('hid'), false);
+    assert.equal(G.Town.from(s, 'pear'), null);
+    assert.equal(G.Town.unheard(s, { town: 'hid' }), true);
+    assert.deepEqual([{ town: 'sand' }, { town: 'sea' }, {}].map((d) => G.Town.unheard(s, d)), [false, false, false]);
+    s.tale.home = 8;
+    assert.deepEqual(G.Town.list(s).slice(-1), ['hid']);
+    assert.deepEqual(G.Town.from(s, 'pear'), { id: 'hid', how: '买' });
+    assert.equal(G.Town.go('hid'), true);
+    G.Town.back();
+    s.tale.home = 0;
+    assert.equal(G.Town.known(s, 'hid'), true, '去过了，故事怎么变都还在');
+  });
+});
+
+test('坐船去的：话里说船，渡口也出发得了，回来停在渡口；坐车的照旧停在驿站', () => {
+  extra('isle', { name: '水边', road: 0, by: 'boat' }, () => {
+    const s = begin(), sign = () => G.map.objects.find((o) => o.kind === 'dock'), ship = () => G.map.objects.find((o) => o.kind === 'boat'), open = record('ui:open'), near = (o) => G.Map.standTile(G.map, o, G.player.x, G.player.y);
+    assert.deepEqual([G.Town.by('isle').go, G.Town.by('sand').go, G.TOWNS.sand.by], ['坐船', '坐车', 'cart']);
+    s.clock = 21.6;
+    assert.match(G.Town.why(s, 'isle'), /船家睡了/);
+    assert.match(G.Town.why(s, 'sand'), /车夫睡了/);
+    s.clock = 12;
+    const at = near(sign());
+    G.Actor.place(G.player, at.x, at.y);
+    G.Sim.visit(sign());
+    for (let i = 0; i < 30; i++) G.Sim.update(1 / 30);
+    assert.deepEqual(open.map((e) => [e.p.panel, e.p.by]), [['station', 'boat']]);
+    if (ship()) { G.Sim.visit(ship()); for (let i = 0; i < 90; i++) G.Sim.update(1 / 30); assert.equal(open[1].p.panel, 'boat', '货船还是货船'); }
+    G.Town.go('isle');
+    G.Town.back();
+    assert.ok(G.dist(G.player.x, G.player.y, sign().x * T + 8, sign().y * T + 8) < 30, '停在渡口');
+    G.customers.length = 0;
+    assert.equal(G.Town.go('sand'), true, G.Town.why(s, 'sand'));
+    G.Town.back();
+    const st = G.map.objects.find((o) => o.act === 'station');
+    assert.ok(G.dist(G.player.x, G.player.y, st.stands[0].x * T + 8, st.stands[0].y * T + 8) < 2);
+  });
+  const s = begin(), open = record('ui:open');
+  assert.equal(G.Town.ferry(s), false, '没有坐船去的地方，渡口的牌子照旧只说货船');
+  G.Sim.visit(G.map.objects.find((o) => o.kind === 'dock'));
+  for (let i = 0; i < 900 && G.player.intent; i++) G.Sim.update(1 / 30);
+  assert.ok(!open.some((e) => e.p.panel === 'station'));
+});
+
+test('写了 mate 的，阿舟跟着去：隔两三格走她走过的路，她停他也停；点他说他自己的话；人不在家，就不在门口点灯', () => {
+  let with_ = true;
+  extra('pair', { mate: (s) => with_ && s.tale.home > 0, mateSays: () => ['走慢点，等等我。', '这儿真好。'] }, () => {
+    const s = begin(), hello = record('town:hello'), p = G.player, gap = () => G.dist(p.x, p.y, G.Town.mate.actor.x, G.Town.mate.actor.y);
+    s.tale.home = 7; s.clock = 18; s.daily.fired.zhou = 0;
+    for (let i = 0; i < 10; i++) G.Tale.update(1 / 30, s);
+    assert.ok(G.Tale.zhou);
+    G.Town.go('pair');
+    assert.ok(G.Town.mate && G.Tale.zhou === null, '一个人不能在两处');
+    G.Sim.steer(1, 0);
+    let far = 0;
+    for (let i = 0; i < 240; i++) { G.Sim.update(1 / 60); if (i > 90) far = Math.max(far, gap()); }
+    assert.ok(far < 64, `走着的时候隔着 ${far.toFixed(0)}`);
+    G.Sim.steer(0, 0);
+    for (let i = 0; i < 120; i++) G.Sim.update(1 / 60);
+    assert.ok(gap() > 24 && gap() < 56, `停下来隔着 ${gap().toFixed(0)}`);
+    assert.equal(G.Town.mate.actor.moving, false);
+    const t = G.Actor.tileOf(G.Town.mate.actor);
+    assert.ok(G.Map.walkable(G.map, t.x, t.y));
+    for (let i = 0; i < 3; i++) assert.equal(G.Sim.tap(G.Town.mate.actor.x, G.Town.mate.actor.y - 8), 'chat');
+    assert.deepEqual(hello.map((e) => e.p.text), ['走慢点，等等我。', '这儿真好。', '走慢点，等等我。']);
+    assert.ok(!s.daily.fired.zhou, '人在外头，家门口那盏灯还没点');
+    G.Town.back();
+    assert.equal(G.Town.mate, null);
+    for (let i = 0; i < 900; i++) G.Tale.update(1 / 30, s);
+    assert.ok(G.Tale.zhou && s.daily.fired.zhou, '回了家，照样去点灯');
+    with_ = false;
+    G.Town.go('pair');
+    assert.equal(G.Town.mate, null, '没到时候，一个人去');
+  });
+});
+
+test('驿站排先后：有新鲜事的在前头，再是最近去的，都没有就照登记的次序', () => {
+  const s = begin();
+  assert.deepEqual(G.Town.order(s), OLD.concat('test'));
+  G.Town.go('snow'); G.Town.back();
+  assert.deepEqual(G.Town.order(s)[0], 'snow');
+  assert.equal(s.towns.snow.last, 9);
+  extra('busy', { name: '有事的地方', out: { talks: [{ id: 'hey', who: 'a', when: (q, me) => me.been > 0, ask: { veg: 2 }, lines: [['街坊a', '来了。']] }] } }, () => {
+    const q = begin();
+    q.towns.snow.last = 8;
+    assert.equal(G.Outing.news(q, 'busy'), '');
+    q.towns.busy.been = 1;
+    assert.equal(G.Outing.news(q, 'busy'), '', '东西还没凑够，不算');
+    q.inv.veg = 5;
+    assert.equal(G.Outing.news(q, 'busy'), '有人找你');
+    assert.deepEqual(G.Town.order(q).slice(0, 2), ['busy', 'snow']);
+  });
+});

@@ -13,7 +13,7 @@
 
   T.on = () => !!cur;
 
-  /** 一句句放出来，放完（或者跳过）做 done。lines 的样子见 story/daylore.js。opts：gifts 末了摆出来的礼，open 当天放开了什么。 */
+  /** 一句句放出来，放完（或者跳过）做 done。lines 的样子见 story/daylore.js。opts：gifts 末了摆出来的礼，open 当天放开了什么，pick 选了哪句记在哪儿。 */
   T.play = (lines, done, opts) => {
     T.stop();
     const s = G.state;
@@ -21,7 +21,7 @@
       <canvas width="16" height="${BUST.h}" aria-hidden="true"></canvas><b></b><p></p>
       <button class="talk-skip" data-a="skip">跳过</button><i class="next"></i></div></div>`);
     const q = (sel) => node.querySelector(sel);
-    cur = { s, script: G.Days.script(s, lines), done, opts: opts || {}, node, face: q('canvas'), who: q('b'), p: q('p'), more: q('.next'), reveal: null, text: '', shown: 0, t: 0, last: 0, look: null, gift: false };
+    cur = { s, script: G.Days.script(s, lines, opts && opts.pick), done, opts: opts || {}, node, face: q('canvas'), who: q('b'), p: q('p'), more: q('.next'), reveal: null, text: '', shown: 0, t: 0, last: 0, look: null, gift: false };
     const stray = G.UI.stray(node);
     node.addEventListener('click', (e) => {
       if (!cur || cur.node !== node || stray(e)) return;

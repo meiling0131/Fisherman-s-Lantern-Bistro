@@ -7,9 +7,15 @@
   const A = G.TownArt, R = G.Render, { TILE } = G;
   const SKY = 60;                                // 天占最上面多少像素
 
+  const BEHIND = { left: [10, 0], right: [-10, 0], up: [0, 8], down: [0, -7] };      // 坐在船上，阿舟在她背后（像素）
   function actors(queue) {
     if (!G.Town.at) return;
     for (const c of G.Town.crowd) queue(c.actor, c.look || (c.look = A.stranger(G.Town.at, c.seed)));
+    const m = G.Town.mate, p = G.player;
+    if (!m) return;
+    if (!m.aboard) return queue(m.actor, G.Sprites.ZHOU);
+    const [x, y] = BEHIND[p.dir];
+    queue(Object.assign({}, m.actor, { x: p.x + x, y: p.y + y, dir: p.dir, moving: false }), G.Sprites.ZHOU, R.perch());
   }
 
   // ---------- 冒烟、热气 ----------
@@ -80,7 +86,7 @@
       const x = (o.x + (o.w || 1) / 2) * TILE;
       if (o.act === 'folk' && !G.Outing.wants(s, o.id) && t.folk.some((f) => f.id === o.id && f.axis && !heard[f.axis])) R.remind(x, o.y * TILE - 34, 'chat');
       else if (o.act === 'master' && can) R.remind(x, o.y * TILE - 40, t.dish, true);
-      else if (o.act === 'cart' && s.clock >= G.Town.LATE) R.remind(x, o.y * TILE - 26, 'cart', true);
+      else if (o.act === 'cart' && s.clock >= G.Town.LATE) R.remind(x, o.y * TILE - 26, o.icon || 'cart', true);
     }
   }
 

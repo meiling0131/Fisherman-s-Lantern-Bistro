@@ -200,7 +200,7 @@
   const lamps = (s) => Object.keys(s.tale.hopes).length;
 
   const SCENES = {
-    ride: (s, o) => { const list = G.TOWNS[o.id].way[o.back ? 'back' : 'go']; return [say('ride', '', list[(s.towns[o.id].been + 1) % list.length], { to: o.id, back: !!o.back, hold: 2.9 })]; },
+    ride: (s, o) => { const t = G.TOWNS[o.id], list = t.way[o.back ? 'back' : 'go']; return [say(t.by === 'boat' ? 'row' : 'ride', '', list[(s.towns[o.id].been + 1) % list.length], { to: o.id, back: !!o.back, mate: !!o.mate, hold: 2.9 })]; },
     prologue: (s) => [
       say('dock', '', '寒露，天还没亮。'),
       say('dock', '', '阿渔和阿舟，从小在这条河边一块儿长大。'),

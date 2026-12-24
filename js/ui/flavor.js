@@ -66,7 +66,7 @@
     if (!me || !towns.includes(me.town) || !F.dishes(s, me.town).includes(me.dish)) pickTown(s, me && towns.includes(me.town) ? me.town : towns[towns.length - 1]);
     if (me.order.length !== F.dishes(s, me.town).length || me.order.some((id) => !G.Cooking.unlocked(s, id))) me.order = sorted(s, me.town);
     const t = G.TOWNS[me.town];
-    return `<div class="seg fl-towns">${G.Town.IDS.map((id) => `<button data-a="fl-town" data-id="${id}" class="${id === me.town ? 'selected' : ''}" ${towns.includes(id) ? '' : 'disabled'}>${G.TOWNS[id].name}${towns.includes(id) ? ` <b>${ico('star', 's')}${F.total(s, id)}</b>` : ' <small>没去过</small>'}</button>`).join('')}</div>
+    return `<div class="seg fl-towns">${G.Town.list(s).map((id) => `<button data-a="fl-town" data-id="${id}" class="${id === me.town ? 'selected' : ''}" ${towns.includes(id) ? '' : 'disabled'}>${G.TOWNS[id].name}${towns.includes(id) ? ` <b>${ico('star', 's')}${F.total(s, id)}</b>` : ' <small>没去过</small>'}</button>`).join('')}</div>
       <div class="strip fl-dishes">${me.order.map((id) => `<button class="cell${id === me.dish ? ' on' : G.hasItems(s, G.RECIPES[id].needs) ? '' : ' dim'}" data-a="fl-dish" data-id="${id}">${ico(id, 'l')}<span>${esc(name(id))}</span>${stars(F.stars(s, me.town, id))}</button>`).join('')}</div>
       <div class="fl-page">
         <div class="fl-dish"><div class="fl-title"><b>${esc(G.RECIPES[me.dish].name)}</b>${stars(F.stars(s, me.town, me.dish))}</div>${bars(s)}</div>

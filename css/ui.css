@@ -1069,8 +1069,9 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
 .dest .lv.off { background: #b9a58a; }
 .dest p { margin: 3px 0 4px; font-size: 14px; line-height: 1.45; }
 .dest .sec { margin: 10px 0 4px; }
-.dest > .act { margin-top: 10px; }
-.dest > .needs + .act, .dest > .tastes + .act { margin-top: auto; }
+.tr-go { display: flex; gap: 8px; margin-top: 10px; }
+.dest > .needs + .tr-go, .dest > .tastes + .tr-go { margin-top: auto; }
+.act[data-a=journal] { display: flex; align-items: center; justify-content: center; gap: 6px; } .tr-go .act[data-a=journal] { flex: none; }
 .dest > .needs { padding-bottom: 10px; }
 .tastes { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
 .taste { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 3px 3px; border-radius: 6px; color: #fff8e8; background: var(--c); font-size: 13px; line-height: 1.2; }
@@ -1080,6 +1081,26 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
 .jot { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0 4px; font: normal 16px/1.3 var(--font-display); color: #3f6e34; }
 .jot .taste { animation: stamp 0.35s ease-out; }
 @media (min-width: 620px) { .trips { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dest .lv.hot, .tr-stop .hot { background: var(--lantern); }
+.note.ship { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+/* 不是正好两处就摆一整张大的；三处以上，上头再添一排小的挑地方 */
+.trips.tr-big { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.tr-stops { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.tr-stop { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 44px; padding: 0 0 4px; background: #fff3d6; border: 2px solid #e2cfa4; border-radius: 8px; overflow: hidden; }
+.tr-stop img { width: 100%; height: clamp(40px, 9vh, 68px); object-fit: cover; object-position: 50% 100%; image-rendering: pixelated; }
+.tr-stop b { font: normal clamp(14px, 2.4vw, 17px)/1.4 var(--font-display); color: var(--wood-dark); white-space: nowrap; }
+.tr-stop i { position: absolute; top: 3px; right: 3px; padding: 0 5px; border-radius: 3px; font: 12px/1.5 var(--font-body); color: #fff3d6; background: #8d7c66; }
+.tr-stop.on { border-color: var(--wood-dark); background: var(--gold); }
+@media (min-width: 620px) {
+  .tr-big .dest { display: grid; grid-template-columns: 40% minmax(0, 1fr); column-gap: 14px; align-content: start; padding: 10px 12px 12px; }
+  .tr-big .dest .view { grid-row: 1 / span 12; width: 100%; height: 100%; min-height: 168px; margin: 0; border: 2px solid var(--gold); border-radius: 8px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .tr-big .dest { padding: 8px 10px 9px; } .tr-big .dest .sec { margin: 4px 0 2px; } .tr-big .dest > .needs { padding-bottom: 2px; }
+  .trips.tr-many { grid-template-columns: 184px minmax(0, 1fr); }
+  .tr-stops { grid-auto-flow: row; grid-auto-rows: 1fr; }
+  .tr-stop { flex-direction: row; gap: 7px; padding: 0 5px 0 0; } .tr-stop img { width: 44px; height: 100%; } .tr-stop i { position: static; margin-left: auto; }
+}
 
 /* ---------- 外头：换东西、游记、明信片 ---------- */
 .row.trade { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; }

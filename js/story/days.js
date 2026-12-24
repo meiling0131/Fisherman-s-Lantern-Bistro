@@ -194,10 +194,10 @@
 
   /**
    * 把一段剧本走成一句一句：next() -> { who, text } | { ask, opts } | null；问到二选一时先 choose(0 | 1) 再往下走。peek() 先看一眼下一句。
-   * 选过的记在 s.days.pick；没问过的当选了头一个。
+   * 选过的记在 s.days.pick，外镇的话记在它自己那儿（into）；没问过的当选了头一个。
    */
-  D.script = (s, lines) => {
-    const pick = s.days.pick, q = [];
+  D.script = (s, lines, into) => {
+    const pick = into || s.days.pick, q = [];
     let last = '', ahead;
     const line = (x) => Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string' && x.length === 2;
     const put = (x) => { if (Array.isArray(x) && !line(x)) q.unshift(...x); else if (x) q.unshift(x); };

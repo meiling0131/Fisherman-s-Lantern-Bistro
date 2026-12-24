@@ -97,7 +97,7 @@
   F.needs = (id, add) => { const o = Object.assign({}, G.RECIPES[id].needs); for (const it of add) o[it] = (o[it] || 0) + 1; return o; };
   /** 为什么还不能请人尝；能的话是空串。 */
   F.why = (s, town, id, add) => {
-    if (!s.towns[town].been) return `先坐车去一趟${G.TOWNS[town].name}`;
+    if (!s.towns[town].been) return `先${G.Town.by(town).go}去一趟${G.TOWNS[town].name}`;
     if (G.RECIPES[id].town === town) return '人家自己的菜，不用改';
     if (!G.Cooking.unlocked(s, id)) return '这道菜现在做不了';
     if (!add.length) return '挑一样料加进去';

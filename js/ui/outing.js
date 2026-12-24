@@ -27,12 +27,14 @@
     if (kept.key !== key) kept = { key, shots: G.OutingView.shots(page.id, seen) };
     return kept.shots;
   };
+  /** 翻得开的几页：画还没下载到的先不翻。 */
+  const book = () => O.pages(G.state).filter((p) => G.TownArt.ready(p.id));
   P.define('journal', {
     title: '游记',
-    sub: (arg) => { const q = O.pages(G.state).find((p) => p.id === arg.id); return `${q.name} ${q.n}/${q.list.length}`; },
+    sub: (arg) => { const q = book().find((p) => p.id === arg.id); return `${q.name} ${q.n}/${q.list.length}`; },
     cls: 'journal-sheet',
     render: (arg) => {
-      const pages = O.pages(G.state), page = pages.find((p) => p.id === arg.id), pics = shots(page), { gift } = G.TOWNS[arg.id].out;
+      const pages = book(), page = pages.find((p) => p.id === arg.id), pics = shots(page), { gift } = G.TOWNS[arg.id].out;
       return `${pages.length > 1 ? P.seg('turn', pages.map((p) => [p.id, p.name]), arg.id) : ''}
         <div class="shots">${page.list.map((q) => (q.seen
           ? `<figure class="shot"><img src="${pics[q.id]}" alt="" draggable="false"><figcaption><b>${esc(q.name)}</b><small>第 ${q.seen} 天</small><p>${G.UI.phrases(q.say)}</p></figcaption></figure>`
@@ -42,9 +44,9 @@
     on: (a, d, arg) => { if (a === 'turn') { arg.id = d.v; P.redraw(); } },
   });
   /** 翻开游记：在外头翻到这一处，在家翻到头一页。 */
-  V.open = (id) => { const pages = O.pages(G.state); if (pages.length) P.open('journal', { id: (pages.find((p) => p.id === (id || G.Town.at)) || pages[0]).id }); };
+  V.open = (id) => { const pages = book(); if (pages.length) P.open('journal', { id: (pages.find((p) => p.id === (id || G.Town.at)) || pages[0]).id }); };
   /** 驿站、回村的车上那个按钮；还没有可看的是空串。 */
-  V.button = (id) => { const page = O.pages(G.state).find((p) => p.id === id); return page ? `<button class="act alt" data-a="journal" data-id="${id}">${ico('journal', 's')}游记 ${page.n}/${page.list.length}</button>` : ''; };
+  V.button = (id) => { const page = book().find((p) => p.id === id); return page ? `<button class="act alt" data-a="journal" data-id="${id}">${ico('journal', 's')}游记 ${page.n}/${page.list.length}</button>` : ''; };
 
   // ---------- 明信片 ----------
   const STAY = 4.2;                                              // 弹出来几秒自己收（秒）

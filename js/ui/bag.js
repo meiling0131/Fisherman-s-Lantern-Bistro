@@ -58,7 +58,7 @@
       return h;
     }],
     fish: ['鱼册', (s) => {
-      const ids = Object.keys(G.FISH), met = ids.filter((id) => s.stats.caught[id]);
+      const ids = Object.keys(G.FISH).filter((id) => !G.Town.unheard(s, G.FISH[id])), met = ids.filter((id) => s.stats.caught[id]);
       let h = `<div class="note">抓到过 ${met.length}/${ids.length} 种。闪着光的是大个头，抓住了要拉一会儿，一条顶三条。</div><div class="fishbook">`;
       for (const id of ids) {
         const d = G.FISH[id], n = s.stats.caught[id] || 0;

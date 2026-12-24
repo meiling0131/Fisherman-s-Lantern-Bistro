@@ -43,7 +43,7 @@ G.Town.add('test', sampleTown({
     ],
   },
 }));
-G.Town.add('lake', sampleTown({ name: '有船的地方', games: {}, out: { mount: { kind: 'skiff', name: '小船', at: [21, 11], speed: 1.2, boat: true } } }));
+G.Town.add('lake', sampleTown({ name: '有船的地方', games: {}, out: { dig: { name: '挖宝', n: 1, at: { '': [[5, 20]] }, loot: [{ it: 'cumin', w: 1 }] }, mount: { kind: 'skiff', name: '小船', at: [21, 11], speed: 1.2, boat: true } } }));
 
 function begin(id, seed) {
   const s = fresh(seed);
@@ -458,6 +458,65 @@ test('船：站在岸边上得去，只在水上走，靠着岸才下得来', ()
   assert.equal(O.ride, null);
   assert.equal(G.map.terrain[Math.floor(G.player.y / T) * G.map.w + Math.floor(G.player.x / T)], G.T.GRASS);
   assert.ok(reach(Math.floor(G.player.x / T), Math.floor(G.player.y / T)));
+});
+
+/** 坐着船，到了水中间。 */
+function adrift() { const s = begin('lake'); press(things('mount')[0]); G.Actor.place(G.player, 23, 11); assert.ok(O.ride && O.ride.boat); return s; }
+const dry = () => { const t = G.Actor.tileOf(G.player); return G.Map.walkable(G.map, t.x, t.y) && !G.Map.isWater(G.map, t.x, t.y); };
+
+test('坐着船点岸上的东西：自己撑到最近的岸边，下了船走过去；大按钮领路也一样；点岸上的空地就是要上去走走', () => {
+  adrift();
+  const log = record('ui:open'), stall = things('market')[0];
+  assert.equal(G.Sim.visit(stall), 'use');
+  run(12);
+  assert.deepEqual(log.map((e) => e.p.panel), ['market']);
+  assert.ok(!O.ride && dry());
+  const boat = things('mount')[0];
+  assert.ok(boat && G.map.terrain[boat.y * G.map.w + boat.x] >= G.T.SHALLOW, '船停在水上');
+  assert.ok(reach(...Object.values(G.Map.standTile(G.map, boat, G.player.x, G.player.y))), '回头还上得了船');
+  adrift();
+  G.Sim.navigate({ x: 40 * T + 8, y: 20 * T + 8, label: '去那边看看' });
+  run(14);
+  assert.ok(!O.ride && dry());
+  assert.ok(G.dist(G.player.x, G.player.y, 40 * T + 8, 20 * T + 8) < 4);
+  adrift();
+  G.Sim.tap(24 * T + 8, 12 * T + 8);
+  run(3);
+  assert.ok(O.ride, '点的是水面，还在船上');
+});
+
+test('水中间下不了船：动作键不写上岸，挖、采也不会把人留在水里；一路上开了新的一片，船还是船', () => {
+  const s = adrift(), wet = () => { const t = G.Actor.tileOf(G.player); return G.Map.isWater(G.map, t.x, t.y); };
+  const n = G.Sim.near();
+  assert.ok(!n || n.label !== '上岸', n && n.label);
+  G.map.objects.push({ kind: 'dig', act: 'dig', i: 9, x: 23, y: 10, w: 1, h: 1, flat: true, stands: [{ x: 23, y: 11 }] });
+  O.use(G.map.objects[G.map.objects.length - 1]);
+  run(3);
+  assert.ok(O.ride || !wet(), '要么还在船上，要么站在岸上');
+  adrift();
+  O.relay(G.state);
+  G.Sim.steer(1, 0); run(5); G.Sim.steer(0, 0);
+  assert.equal(Math.floor(G.player.x / T), 26);
+  assert.equal(G.Sim.near().label, '上岸');
+});
+
+test('话里能让她选一句：选了哪句记在这一处的 said 里，后头的话看得见；没有界面就当选了头一句', () => {
+  const s = begin(), show = G.Days.show, said = [];
+  const talk = (id, lines) => ({ id, who: 'a', lines });
+  const pick = (i) => { G.Days.show = (lines, done, opts) => { const c = G.Days.script(s, lines, opts.pick); for (let l; (l = c.next());) if (l.ask) c.choose(i); else said.push(l.text); done(); }; };
+  const LINES = [['街坊a', '唱一个？'], { ask: 'sing', opts: ['唱', '下回'] }, { on: 0, lines: [['', '唱了。']] }, { on: 1, lines: [['', '没唱。']] }];
+  try {
+    pick(1);
+    O.tell(s, talk('one', LINES));
+    assert.deepEqual(said, ['唱一个？', '没唱。']);
+    assert.equal(me(s).said.sing, 1);
+    assert.deepEqual(s.days.pick, {}, '不跟村里选过的话混在一起');
+    O.tell(s, talk('two', [{ k: 'sing', on: 1, lines: [['街坊a', '上回说好的。']] }, (q) => (q.towns.test.said.sing === 1 ? [['', '她记着。']] : [])]));
+    assert.deepEqual(said.slice(2), ['上回说好的。', '她记着。']);
+    G.Days.show = null;
+    O.tell(s, talk('three', LINES));
+    assert.ok(me(s).said.three);
+  } finally { G.Days.show = show; }
 });
 
 // ---------- 景 ----------

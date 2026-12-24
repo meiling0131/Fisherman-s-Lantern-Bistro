@@ -2,16 +2,18 @@
 // 人在镇上时，G.map、G.player、G.Sim.ctx 都是镇上的；家里照常过日子：每一帧先在 T.atHome 里把村子的地图换回来跑一遍，
 // 那时候 G.player 是个站在天边的替身，T.muted 为真，家里的事不冒字、不出声。
 // 在外头到手的鱼和料先背在身上（T.pack），家里的厨师拿不到，回村才放进鱼篓。T.pack 也是运行时的，存档时算进鱼篓里。
-// state.towns = { 镇: { been 去过几回, trade 买过东西（货郎以后肯捎）, heard: { 问到了的那几样味道: 1 }, 别的见 places/outing.js } }
+// state.towns = { 镇: { been 去过几回, last 最近一回是哪天去的, trade 买过东西（货郎以后肯捎）, heard: { 问到了的那几样味道: 1 }, 别的见 places/outing.js } }
 // 人在哪个镇是运行时的 T.at，不进存档：读档回来人在村里。
 (function (G) {
   'use strict';
 
   const TILE = G.TILE;
-  const T = (G.Town = { at: '', muted: false, crowd: [], trip: null, pack: {} });
+  const T = (G.Town = { at: '', muted: false, crowd: [], mate: null, trip: null, pack: {} });
 
   // 去得了哪几处，照登记的先后。一处一个文件，用 T.add 登记，每一项是：
   //   name 叫什么，land 在什么地方，desc 一句话；road 要东山路几级，hours 单程几个钟头，way 路上看见的（go 去，back 回）
+  //   open(s) 故事讲到了没有，不写就是一直有：没讲到的，驿站不列，别处也都不提；by 'boat' 是坐船去的，渡口也出发得了，不写是坐车
+  //   mate(s) 阿舟这一趟跟不跟着去（要写上他回来了没有），mateSays(s) 点到他时轮着说的几句；这两样不写就是一个人去
   //   water 那儿的水叫什么，fish 水里是什么鱼（掌勺的要的那种），dish 掌勺的教哪道菜、give 要几条鱼才教，goods 市集上的料和价钱，taste 那儿的人爱吃什么味道（0–3）
   //   master 掌勺的；second 攒够了星，再教一道，见 shop/flavor.js
   //   folk 镇民：五位各说一样口味（axis），say 是那句话，more 是问过以后的闲话；别的人不写 axis，只有 more。hello 过路人随口说的；fest 过节那天说的
@@ -20,10 +22,26 @@
   T.IDS = [];
   T.add = (id, def) => {
     G.TOWNS[id] = def;
+    def.by = def.by || 'cart';
     def.out = G.Outing.fit(def.out);
     T.IDS.push(id);
     for (const k of Object.keys(def.games)) G.Play.add(k, Object.assign({ town: id }, def.games[k]));
   };
+
+  // ---------- 有哪几处 ----------
+
+  /** 听说过这地方没有：故事放行了才有；去过的一直算。 */
+  T.known = (s, id) => !G.TOWNS[id].open || s.towns[id].been > 0 || !!G.TOWNS[id].open(s);
+  T.list = (s) => T.IDS.filter((id) => T.known(s, id));
+  /** 这条鱼、这道菜是还没听说过的地方的：册子里先别列。 */
+  T.unheard = (s, def) => !!G.TOWNS[def.town] && !T.known(s, def.town);
+  /** 驿站里的先后：有新鲜事的，再是最近去的，再照登记的次序。 */
+  T.order = (s) => T.list(s).map((id, i) => ({ id, i, k: (G.Outing.news(s, id) ? 1e6 : 0) + s.towns[id].last })).sort((a, b) => b.k - a.k || a.i - b.i).map((q) => q.id);
+  const BY = { cart: { go: '坐车', on: '上车', who: '车夫' }, boat: { go: '坐船', on: '上船', who: '船家' } };
+  /** 去那儿坐什么，话里怎么说：{ go 坐车, on 上车, who 车夫 }。 */
+  T.by = (id) => BY[G.TOWNS[id].by];
+  /** 有没有坐船去的地方：有的话，村里渡口的牌子也管出门。 */
+  T.ferry = (s) => T.list(s).some((id) => G.TOWNS[id].by === 'boat');
 
   const LAST = 21.5;                   // 几点以后没有车了
   const LATE = 22;                     // 在镇上待到几点，催着回
@@ -41,7 +59,7 @@
   /** 只听跟前的动静：人在镇上时，家里的事不算。画面、声音、提示都从这儿订。 */
   T.hear = (evt, fn) => G.bus.on(evt, (e) => { if (!T.muted) fn(e); });
 
-  T.init = () => { T.at = ''; T.muted = false; T.crowd = []; T.trip = null; T.pack = {}; home = null; wet = 0; G.Outing.reset(); };
+  T.init = () => { T.at = ''; T.muted = false; T.crowd = []; T.mate = null; T.trip = null; T.pack = {}; home = null; wet = 0; G.Outing.reset(); };
 
   // ---------- 背在身上的 ----------
 
@@ -86,9 +104,10 @@
   /** 现在为什么去不了；去得了是空串。 */
   T.why = (s, id) => {
     const t = G.TOWNS[id];
+    if (!T.known(s, id)) return '还没听人说起过这地方';
     if (s.buildings.road < t.road) return G.Side.why(s, 'road', t.road) || `去${t.land}的路还没通，先把东山路修到 ${t.road} 级`;
     if (G.Tale.night || (G.Tale.due(s) && s.clock >= DUE)) return '他今晚就到了，哪儿也不去';
-    if (s.clock >= LAST) return '太晚了，车夫睡了，明天再去';
+    if (s.clock >= LAST) return `太晚了，${T.by(id).who}睡了，明天再去`;
     if (G.Sim.hosting()) return '店里还有客人，招呼完再走';
     return '';
   };
@@ -115,7 +134,7 @@
     const o = home.map.objects.find((q) => q.act === act && (id == null || q.id === id));
     G.map = home.map;
     G.Sim.ctx = { state: s, map: G.map, player: p };
-    T.at = ''; T.crowd = []; home = null;
+    T.at = ''; T.crowd = []; T.mate = null; home = null;
     T.unload(s);
     T.pack = {};
     put(p, o.stands[0], dir);
@@ -127,6 +146,7 @@
     if (T.at || !G.TOWNS[id] || T.why(s, id)) return false;
     const t = s.towns[id], first = !t.been;
     t.been++;
+    t.last = s.day;
     const map = G.TownMap.build(id, s);
     T.leave(id, map, map.spots.start, 'right');
     G.Fishing.init(G.map, s);
@@ -136,9 +156,10 @@
       const a = G.Actor.create('resident', at.x * TILE + 8, at.y * TILE + 8);
       return { actor: a, seed: s.day * 31 + i * 7 + 1, rest: G.randRange(1, 6) };
     });
+    if (G.TOWNS[id].mate && G.TOWNS[id].mate(s)) join(map.spots.start);
     wet = 0;
     pass(G.TOWNS[id].hours);
-    G.bus.emit('town:ride', { id, back: false });
+    G.bus.emit('town:ride', { id, back: false, mate: !!T.mate });
     G.bus.emit('town:arrive', { id, first });
     return true;
   };
@@ -146,10 +167,10 @@
   T.back = (how) => {
     if (T.at === 'sea') return G.Sea.back(how);
     if (!T.at) return false;
-    const id = T.at;
+    const id = T.at, mate = !!T.mate;
     if (how !== 'night') pass(G.TOWNS[id].hours);
-    const got = T.land('station', null, 'down');
-    if (how !== 'night') G.bus.emit('town:ride', { id, back: true });
+    const got = G.TOWNS[id].by === 'boat' ? T.land('boat', null, 'right') : T.land('station', null, 'down');
+    if (how !== 'night') G.bus.emit('town:ride', { id, back: true, mate });
     G.bus.emit('town:back', { id, how: how || '', got });
     T.trip = null;
     return true;
@@ -175,6 +196,7 @@
 
   T.update = (dt, s) => {
     for (const c of T.crowd) stroll(c, dt);
+    if (T.mate) follow(T.mate, dt);
     const p = G.player;
     wet = G.map.hot[under(p)] ? wet + dt : 0;
     if (wet >= SOAK && !s.daily.soak) { s.daily.soak = 1; G.bus.emit('town:soak', { x: p.x, y: p.y }); }
@@ -189,8 +211,43 @@
     const far = (q) => Math.hypot(q.x * TILE - a.x, q.y * TILE - a.y), to = G.pick(G.map.spots.wander.slice().sort((q, r) => far(q) - far(r)).slice(0, STROLL));
     G.Actor.goTo(a, G.map, to.x + G.randInt(-1, 1), to.y, { avoidWater: true });
   }
-  /** 点到过路的人：说句话。没点到返回 false。 */
+
+  // ---------- 一起去的人 ----------
+  // 阿舟踩着她的脚印走，隔开 STEPS 个，所以她去得了的地方他都去得了，也不用另外找路；她坐上船，他也在船上
+
+  const PRINT = 8, STEPS = 5;          // 隔多远留一个脚印（像素）；她身后留几个不踩
+  function join(at) {
+    const t = G.Map.nearestWalkable(G.map, at.x - 2, at.y, 3) || at;
+    T.mate = { actor: G.Actor.create('resident', t.x * TILE + 8, t.y * TILE + 8), prints: [], aboard: false, n: 0 };
+    G.Tale.zhou = null;                // 一个人不能在两处；回了家照样去门口点灯
+  }
+  function follow(c, dt) {
+    const a = c.actor, p = G.player, list = c.prints, last = list[list.length - 1] || a, far = G.dist(last.x, last.y, p.x, p.y), was = c.aboard;
+    c.aboard = !!(G.Outing.ride && G.Outing.ride.boat);
+    if (c.aboard) { list.length = 0; return; }
+    if (was) { a.x = p.x; a.y = p.y; }
+    else if (far >= PRINT) list.push({ x: p.x, y: p.y });
+    let left = list.length > STEPS ? G.Actor.SPEED.player * p.boost * dt * (1 + (list.length - STEPS) * 0.12) : 0;      // 落得越远，追得越快
+    a.moving = left > 0;
+    if (!a.moving) { a.still += dt; return; }
+    a.anim += dt; a.still = 0;
+    while (left > 0 && list.length > STEPS) {
+      const q = list[0], d = G.dist(a.x, a.y, q.x, q.y), k = d > left ? left / d : 1;
+      if (d > 0.5) G.Actor.face(a, q.x, q.y);
+      a.x += (q.x - a.x) * k; a.y += (q.y - a.y) * k;
+      if (k === 1) list.shift();
+      left -= d;
+    }
+  }
+  /** 点到一起去的人、过路的人：说句话。没点到返回 false。 */
   T.greet = (x, y) => {
+    const m = T.mate;
+    if (m && !m.aboard && G.Actor.hit(m.actor, x, y)) {
+      const says = G.TOWNS[T.at].mateSays(G.state);
+      G.Actor.face(m.actor, G.player.x, G.player.y);
+      G.bus.emit('town:hello', { x: m.actor.x, y: m.actor.y, text: says[m.n++ % says.length] });
+      return true;
+    }
     const c = T.crowd.find((q) => G.Actor.hit(q.actor, x, y));
     if (!c) return false;
     const t = G.TOWNS[T.at], day = t.fest[G.Fest.today(G.state)];
@@ -256,7 +313,7 @@
   /** 这样东西要去哪个镇弄：{ id, how 叉、买、摘 }；镇上没有的是 null，人在村里、货郎今天就有的也是 null。 */
   T.from = (s, item) => {
     if (!T.at && G.Building.shopList(s).includes(item)) return null;
-    for (const id of T.IDS) {
+    for (const id of T.list(s)) {
       const t = G.TOWNS[id], how = G.FISH[item] ? (G.FISH[item].town === id ? '叉' : '') : t.goods[item] ? '买' : t.out.wild.some((q) => q.item === item) ? '摘' : '';
       if (how) return { id, how };
     }
