@@ -291,6 +291,7 @@
     sandy: () => { run([E5, 698, 831, A5, 831, 698, E5], 'triangle', 0.13, 0.34, 0.12); noise(0.9, 0.05, 2600, 0.5, 0.1); },
     snowy: () => { run([G6, E6, C6, D6, G5], 'sine', 0.16, 0.8, 0.08); noise(0.9, 0.03, 5200, 0.5, 0.1); },
     camel: () => { tone('sawtooth', 130, 92, 0.5, 0.06); noise(0.5, 0.12, 260, 1.2); },
+    bark: () => { for (const d of [0, 0.2]) { tone('sawtooth', 460, 210, 0.09, 0.06, d); noise(0.07, 0.16, 900, 1.2, d); } },
     warm: () => { noise(0.8, 0.1, 900, 0.6); run([C5, E5, G5], 'sine', 0.16, 0.7, 0.1); },
     // 过节：大鼓、烟花升空、炸开、拆红包；捡起时令料
     drum: () => { tone('sine', 150, 62, 0.26, 0.34); noise(0.07, 0.3, 210, 1.1); },
@@ -485,7 +486,9 @@
     bus.on('out:bump', () => { play('hit0'); buzz(30); });
     bus.on('out:end', (e) => play(['land', 'chime', 'good', 'perfect'][e.grade]));
     bus.on('out:dug', (e) => play(e.all ? 'found' : 'good'));
-    bus.on('out:ride', () => play(G.TOWNS[G.Town.at].out.mount.boat ? 'splash' : 'camel', 0.7));
+    bus.on('out:ride', () => { const { boat, cry } = G.TOWNS[G.Town.at].out.mount; play(boat ? 'splash' : cry || 'camel', 0.7); });
+    bus.on('out:flag', () => play('dash', 0.5));
+    bus.on('out:shout', () => play('say', 1, 620));
     // 一年的故事
     const PITCH = { [G.Story.HER]: 620, [G.Story.HIM]: 370, 老周: 240, 老人: 215, 老何: 215, 小满: 395, 麻婶: 540, 书生: 430, 阿岭: 460, 松伯: 200, 北叔: 228,
       郑伯: 225, 郑婆: 480, 阿螺: 560, 钱管事: 330, 墨先生: 290, 海上飞: 205, 冯伯: 188 };

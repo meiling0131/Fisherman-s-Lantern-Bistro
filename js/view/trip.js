@@ -40,30 +40,34 @@
       wg.fillRect(px, py, w, 3); wg.fillRect(px + 2, py - 2, w - 4, 7);
     });
   }
+  /** 铺在人脚底下、夜色还没压下来的：冰里游着的影子，夜里的远景。 */
+  function under(wg, cam, time) { const me = A.of(G.Town.at); if (me && me.under) me.under(wg, cam, time); }
   function overlay(wg, cam, time) {
     const me = A.of(G.Town.at);
     if (!me) return;                             // 在村里、在海上，都不归这儿画
     me.smoke.forEach(([x, y, rise], i) => plume(wg, cam, time, x, y, 5, rise, '250,246,240', i * 0.37));
     steam(wg, cam, time);
     if (me.over) me.over(wg, cam, time);
-    dusk(wg, cam, G.state.clock);
+    dusk(wg, cam, G.state.clock, me);
   }
 
   // ---------- 天上 ----------
 
-  /** 傍晚天边烧起来，入夜褪掉。 */
-  function dusk(wg, cam, clock) {
-    const k = G.clamp(1 - Math.abs(clock - 18.6) / 1.4, 0, 1), h = SKY - cam.y;
-    if (!k || h <= 0) return;
+  /** 晚霞这会儿有多浓，0 到 1。 */
+  V.dusk = (clock) => G.clamp(1 - Math.abs(clock - 18.6) / 1.4, 0, 1);
+  /** 傍晚天边烧起来，入夜褪掉。天只画到 me.heaven 那么宽的，右边是那一处自己画的。 */
+  function dusk(wg, cam, clock, me) {
+    const k = V.dusk(clock), h = SKY - cam.y, w = Math.min(wg.canvas.width, (me.heaven || Infinity) - cam.x);
+    if (!k || h <= 0 || w <= 0) return;
     for (let y = 0; y < h; y += 4) {
       const u = (y + cam.y) / SKY;
       wg.fillStyle = `rgba(${u < 0.45 ? '226,96,120' : '255,150,70'},${(k * (0.16 + 0.4 * u)).toFixed(3)})`;
-      wg.fillRect(0, y, wg.canvas.width, 4);
+      wg.fillRect(0, y, w, 4);
     }
   }
   /** 夜里的天：星星，还有各处自己的：月牙镇一弯月亮，云顶镇一道极光。 */
   function sky(wg, cam, time, k) {
-    const w = wg.canvas.width, me = A.of(G.Town.at), n = cam.y > SKY ? 0 : G.map.w * TILE / 6.05;
+    const w = wg.canvas.width, me = A.of(G.Town.at), n = cam.y > SKY ? 0 : Math.min(G.map.w * TILE, me.heaven || Infinity) / 6.05;
     for (let i = 0; i < n; i++) {                                // 每 544 像素宽的天上撒九十颗
       const x = Math.floor((G.hash2(i, 41) + Math.floor(i / 90)) * 544) - cam.x, y = Math.floor(Math.pow(G.hash2(i, 43), 1.5) * 34) - cam.y;
       if (x < 0 || x >= w || y < 0) continue;
@@ -92,6 +96,7 @@
 
   V.init = () => {
     R.actors.push(actors);
+    R.under.push(under);
     R.overlays.push(overlay);
     R.signs.push(signs);
   };

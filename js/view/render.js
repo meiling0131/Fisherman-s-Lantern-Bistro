@@ -347,7 +347,7 @@
     const dark = L.dark(s.clock), lit = L.lamps(G.map);
     if (dark) L.night(dark, home ? G.Lodge.lights(lit).concat(W.lit) : lit);
     for (const fn of R.signs) fn(wg, cam, R.time);
-    L.drift(look, home ? G.Year.sky(s) : away.air || '', s.clock);
+    L.drift(look, home ? G.Year.sky(s) : (typeof away.air === 'function' ? away.air(G.player) : away.air) || '', s.clock);
     if (home) L.glow(dt);
   }
 

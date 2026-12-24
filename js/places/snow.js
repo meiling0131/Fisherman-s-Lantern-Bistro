@@ -159,7 +159,7 @@
       { item: 'matsutake', each: 1, n: 2, at: { pine: [[42, 36], [48, 35], [57, 40], [63, 36], [66, 41]] } },
       { item: 'pinenut', each: 2, n: 3, at: { pine: [[38, 36], [46, 36], [52, 36], [55, 42], [59, 35], [61, 41], [64, 34], [67, 37], [70, 38], [41, 41]] } },
     ],
-    mount: { kind: 'dogsled', icon: 'dogsled', name: '狗拉雪橇', at: [4, 18], area: 'peak', speed: 1.6 },
+    mount: { kind: 'dogsled', icon: 'dogsled', cry: 'bark', name: '狗拉雪橇', at: [4, 18], area: 'peak', speed: 1.6 },
     sights: [
       { id: 'lake', name: '冻住的湖', at: [6, 13], high: 0.4, say: '冻住了，还是一圈一圈的。' },
       { id: 'spring', name: '夜里的热汤', at: [25, 15], night: true, high: 0.7, say: '雪落进去，就不见了。' },

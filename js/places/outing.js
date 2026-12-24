@@ -8,7 +8,7 @@
 //   dig     { name, n 一天几处, at { 片: [[x, y], …] }（不分片的写空串）, loot [{ it, n, w 多常见, pity 连着几回没有就一定有, when(s, me) }], verb 动作键上怎么说（不写是「挖」）, icon 拿什么挖（不写是铲子）}
 //   wild    [{ item, each 一处几份, n 一天几处, at { 片: [[x, y], …] } }]
 //   swap    { name 摊子叫什么, area 在哪一片（开的那天就来头一回）, every 隔几天来一回, say 摆摊时的一句话, away 没来时的一句话, offers [{ want { 东西: 几件 }, give { 东西: 几件 } }] }。地图上要有一样 act: 'swap' 的东西
-//   mount   { kind 画成什么, icon 动作键上的图标, name, at [x, y] 早上在哪儿, area, speed 快几成, boat 是船：只在水上走 }
+//   mount   { kind 画成什么, icon 动作键上的图标, cry 骑上去叫一声用哪个音（不写是骆驼）, name, at [x, y] 早上在哪儿, area, speed 快几成, boat 是船：只在水上走 }
 //   sights  [{ id, name, at [x, y], area, r 离多近算看见（像素）, night 夜里才有, when(s, me), say, high 明信片上人站在多高的地方：0 顶上、1 底下，不写是 0.62 }]；gift 看全了送哪件家具
 //   acts    { 名字: { handy(s, o) -> { label, late }, use(s, o), call(s, o) 有事要做时大按钮上写什么，没有是空串, lead(s, o) 要领去的不是它跟前，写去哪儿 { x, y, label, obj }，没有是 null, mark(s, o) 头顶冒什么图标，没有是空串，不写就是有事要做时冒一句话 } }。镇上自己的：地图上 act 写这个名字的东西怎么说、怎么用
 //   dress(map, s) 地图每重摆一遍，把自己会动的东西摆回去；tick(dt, s) 它们每一帧怎么动；eye(s) 站在这儿眼睛往哪儿偏 { x, y } 几个像素，不偏是 null
@@ -260,7 +260,7 @@
   const CHAIN = 5, LINKS = 8;                    // 连着捡，一片快多少，算到第几片
   const LEAN = 30;                               // 往前压、往后仰差多少
   const OUTWARD = 0.05;                          // 拐弯时往外甩
-  const POLE = 15, KICK = 45;                    // 旗门当中多宽算穿过去（半宽），穿过去快多少
+  const POLE = (O.POLE = 15), KICK = 45;         // 旗门当中多宽算穿过去（半宽），穿过去快多少
   const GEM = { s: 10, u: 13, z: 11 }, ROCK = { s: 8, u: 10, z: 7 };      // 离人多近算捡到、算撞上
   const BUMPED = 0.35;                           // 撞上石头，剩几成快慢
   const TAIL = 130, HALT = 40;                   // 离坡底多远开始收，收到多慢

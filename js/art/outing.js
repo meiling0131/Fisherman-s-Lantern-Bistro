@@ -2,6 +2,7 @@
 // 各处自己的样子写在 TownArt.add 的 out 里，没写的用这儿的：
 //   mound(v) 要挖的那一处，v 是 0 或 1；soil [色, …] 挖的时候溅起来的
 //   gems [[暗, 本, 亮], …] 坡上的亮片，一片挨一片换着颜色；rock(v) 坡上的石头，v 是 0–2；ridge [亮, 本, 暗] 横在路上的坎
+//   flag(side, done, f) 旗门的一根旗杆，side 0 是左手边那根，done 是穿过去了，f 是飘的两帧
 //   board(way) 人底下坐的，way 是 side（头朝左）、up、down；dust [色, …] 往后扬起来的；mark [暗, 亮] 滑过去留下的印子
 //   lane [亮, 本, 纹, 边, 影] 坡道铺成什么颜色；自己在 land 里画的写 null
 //   steed 骑着的脚力：{ draw(step, way) 头朝左，step 0 站着、1–4 迈步, seat 人坐多高（像素） }
@@ -51,8 +52,15 @@
     return out(b);
   });
 
+  const flag = (side, done, f) => memo(`flag:${side}:${done ? 1 : 0}:${f}`, () => {
+    const b = Px.brush(13, 24), [md, lt] = done ? ['#ffd65a', '#fff6c8'] : side ? ['#3f78c8', '#8ab8f0'] : ['#d8453a', '#f28a72'];
+    b.r(1, 0, 2, 23, '#f4ead2').r(1, 0, 1, 23, '#ffffff').r(1, 8, 2, 3, md).r(1, 16, 2, 3, md);
+    for (let i = 0; i < 9; i++) b.r(3 + i, 1 + Math.round(i * 0.3 + Math.sin(i / 1.6 + f * 2.4) * 0.9), 1, 7 - Math.round(i * 0.55), i % 4 === 3 ? lt : md);
+    return out(b);
+  });
+
   const PLAIN = {
-    mound, soil: ['#d9b078', '#b98a54', '#8a6038'], gems: [['#c98f2e', '#ffd65a', '#fff6c8']], rock, ridge: ['#f4dcae', '#d9b078', '#a87c4a'],
+    mound, flag, soil: ['#d9b078', '#b98a54', '#8a6038'], gems: [['#c98f2e', '#ffd65a', '#fff6c8']], rock, ridge: ['#f4dcae', '#d9b078', '#a87c4a'],
     board, dust: ['#f4e6c4', '#e2c48c', '#fff6dc'], mark: ['rgba(120,84,44,.5)', 'rgba(255,248,220,.6)'], lane: ['#f0d8a4', '#e6c88c', '#d8b674', '#fff0c8', '#a87c4a'], steed: null,
   };
   const looks = {};
@@ -152,10 +160,10 @@
   const sway = (x, cell, seed) => { const i = Math.floor(x / cell), t = x / cell - i, a = G.hash2(i, seed); return a + (G.hash2(i + 1, seed) - a) * t * t * (3 - 2 * t); };
   /**
    * 一面朝南的崖，画在 land 里：从 (x0, top) 到 (x1, foot)，一根一根石柱挨着，柱子左边亮右边暗，横着一层一层的岩，脚下压一道影子。
-   * cols [缝, 暗, 半暗, 本, 亮, 顶上的亮边]；o.seed 换个样子，o.lay 一层岩多厚，o.wide 一根柱子多宽。
+   * cols [缝, 暗, 半暗, 本, 亮, 顶上的亮边]；o.seed 换个样子，o.lay 一层岩多厚，o.wide 一根柱子多宽，o.shade 脚下影子什么颜色。
    */
   A.bluff = (b, x0, top, x1, foot, cols, o) => {
-    const ink = cols.map(C.hex2rgb), { seed = 1, lay = 9, wide = 20 } = o || {}, posts = [], of = new Uint16Array(x1 - x0 + 8);
+    const ink = cols.map(C.hex2rgb), { seed = 1, lay = 9, wide = 20, shade: [sr, sg, sb] = [92, 54, 32] } = o || {}, posts = [], of = new Uint16Array(x1 - x0 + 8);
     for (let x = x0 - 4, i = 0; x < x1 + 4; i++) {
       const h = (k) => G.hash2(i, seed + k), w = Math.round(wide * (0.4 + h(0) * h(0) * 1.7)), back = h(4) < 0.36 ? 1 : 0;      // back 缩在后头的，暗一档，脚也高一截
       of.fill(i, x - x0 + 4, x - x0 + 4 + w);
@@ -166,7 +174,7 @@
       const bend = Math.round(sway(y + x * 0.2, 15, seed + 9) * 3 - 1.5), q = posts[of[G.clamp(x + bend - x0 + 4, 0, of.length - 1)]], l = x + bend - q.x, r = q.w - 1 - l, e = Math.min(x - x0, x1 - 1 - x);
       const t = q.t + (l < 2 || r < 2 ? 2 : l < 4 || r < 3 ? 1 : 0) + (e < 9 ? Math.round((9 - e) * (9 - e) * 0.16) : 0);
       if (y < t) return null;
-      if (y >= q.f) return y < q.f + 6 ? [92, 54, 32, 120 - (y - q.f) * 19] : null;
+      if (y >= q.f) return y < q.f + 6 ? [sr, sg, sb, 120 - (y - q.f) * 19] : null;
       if (y < t + 2) return ink[5];
       if (l < 1) return ink[0];
       const v = (y + q.off + sway(x, 80, seed + 4) * 14) / lay, i = Math.floor(v), k = (v - i) * lay, n = G.hash2(i * 3 + q.x, seed), band = (G.hash2(i, seed + 8) - 0.5) * 1.1 + sway(x, 64, seed + 6) * 1.2 - 0.6;
@@ -187,5 +195,5 @@
   G.Icons.define('shovel', (b) => b.line(11, 0, 5, 7, WOODL).line(12, 1, 6, 8, WOOD).r(10, 0, 4, 2, WOODD).ell(3.6, 9.6, 3.2, 3.4, PAL.iron).ell(3, 9, 1.8, 2, '#c9c4d0'));
   G.Icons.define('journal', (b) => b.r(1, 1, 12, 12, '#8a4a3a').r(1, 1, 2, 12, '#5f3030').r(4, 3, 7, 6, '#fff3dc').r(5, 4, 5, 4, '#7ecbe0').ell(9, 7, 2, 1.4, '#7fbf5a').r(5, 10, 5, 1, '#e8c98a').p(8, 5, '#ffd65a'));
 
-  A.gallery = () => [['要挖的', mound(0), 'sand'], ['亮片', A.gem(PLAIN.gems[0], 3), 'sand'], ...[0, 1, 2].map((v) => ['坡上石', rock(v), 'sand']), ...['side', 'down', 'up'].map((w) => ['滑板', board(w), 'sand']), ...['side', 'down'].map((w) => ['小船', A.skiff(w)]), ['坎', A.ridge(PLAIN.ridge, 0, 1, 26), 'sand']];
+  A.gallery = () => [['要挖的', mound(0), 'sand'], ['亮片', A.gem(PLAIN.gems[0], 3), 'sand'], ...[0, 1, 2].map((v) => ['坡上石', rock(v), 'sand']), ...['side', 'down', 'up'].map((w) => ['滑板', board(w), 'sand']), ...['side', 'down'].map((w) => ['小船', A.skiff(w)]), ['旗杆', flag(0, false, 0), 'sand'], ['坎', A.ridge(PLAIN.ridge, 0, 1, 26), 'sand']];
 })(globalThis.G = globalThis.G || {});

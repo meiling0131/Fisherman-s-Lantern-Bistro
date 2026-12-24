@@ -18,16 +18,16 @@
   const LEAD = { x: 70, y: 40 }, LOOK = 2.6;
   /** 镜头离主角多远；不用管的时候是 null。 */
   R.lead = (dt) => {
-    const r = O.run, p = G.player;
+    const r = O.run, p = G.player, look = !r && !peek && O.eye();
     let x = 0, y = 0, k = 2.6;
     if (r) { const at = r.L.at(r.s + 50), far = Math.min(1, r.v / 190); x = at.tx * LEAD.x * far; y = at.ty * LEAD.y * far; }
     else if (peek) {
       if (p.moving || (peek.t += dt) > LOOK) peek = null; else { x = peek.x - p.x; y = peek.y - p.y; k = 3.4; }
-    }
+    } else if (look) { const wide = R.w / 2 - 20, tall = (R.h - R.inset.top - R.inset.bottom) / 2; x = G.clamp(look.x, -wide, wide); y = G.clamp(look.y, 10 - tall, tall - 34); }      // 眼睛往别处偏，人还得看得见
     const q = 1 - Math.exp(-dt * k);
     ahead.x += (x - ahead.x) * q; ahead.y += (y - ahead.y) * q;
     shake = Math.max(0, shake - dt);
-    if (!r && !peek && Math.abs(ahead.x) + Math.abs(ahead.y) < 0.6) { ahead.x = ahead.y = 0; return null; }
+    if (!r && !peek && !look && Math.abs(ahead.x) + Math.abs(ahead.y) < 0.6) { ahead.x = ahead.y = 0; return null; }
     const j = shake > 0 ? Math.sin(shake * 70) * shake * 9 : 0;
     return { x: ahead.x + j, y: ahead.y + j * 0.6 };
   };
@@ -56,9 +56,9 @@
     }
     if (O.work) shovel(add, p);
   }
-  /** 手里的铲子：举起来，插下去。 */
+  /** 手里的铲子（这一处拿什么挖，就是什么）：举起来，插下去。 */
   function shovel(add, p) {
-    const c = G.Icons.get('shovel'), o = O.work.o, k = G.clamp(O.work.t / 0.36, 0, 1), dig = Math.round(7 * Math.sin(k * Math.PI)), left = o.x * TILE + 8 < p.x + 2;
+    const c = G.Icons.get(out().dig.icon || 'shovel'), o = O.work.o, k = G.clamp(O.work.t / 0.36, 0, 1), dig = Math.round(7 * Math.sin(k * Math.PI)), left = o.x * TILE + 8 < p.x + 2;
     add(p.y + 0.2, left ? c : right(c), Math.round(p.x) + (left ? -15 : -1), Math.round(p.y) - 17 - dig);
   }
 
@@ -69,7 +69,7 @@
       if (!O.isOpen(G.state, q.area)) continue;
       const L = O.trail(q.id), list = O.run && O.run.q === q ? O.run.items : O.course(G.state, q.id);
       list.forEach((it, i) => {
-        if (it.off && it.kind !== 'bump') return;
+        if (it.off && it.kind !== 'bump' && it.kind !== 'flag') return;
         const at = L.at(it.s), x = at.x + at.nx * it.u, y = at.y + at.ny * it.u;
         if (R.onScreen(x - 40, y - 40, 80, 80)) fn(it, x, y, i, at, q);
       });
@@ -79,8 +79,11 @@
     if (!out()) return;
     const art = A.of(G.Town.at);
     carrier(add);
-    course((it, x, y, i) => {
-      if (it.kind === 'gem') {
+    course((it, x, y, i, at) => {
+      if (it.kind === 'flag') for (const d of [-1, 1]) {
+        const c = art.flag(d < 0 ? 0 : 1, it.off, Math.floor(env.time * 6 + i) % 2), px = x + at.nx * d * O.POLE, py = y + at.ny * d * O.POLE;
+        add(py, c, Math.round(px) - 2, Math.round(py) + 1 - c.height);
+      } else if (it.kind === 'gem') {
         const c = A.gem(art.gems[i % art.gems.length], Math.floor(env.time * 5 + i * 1.3) % 4);
         add(y + 1, c, Math.round(x) - 5, Math.round(y - it.z - 8 + Math.sin(env.time * 3 + i) * 1.2));
       } else if (it.kind === 'rock') { const c = art.rock(i % 3); add(y + 3, c, Math.round(x) - (c.width >> 1), Math.round(y) + 4 - c.height); }
@@ -156,7 +159,7 @@
       else if (o.act === 'master' && O.wants(s, G.TOWNS[G.Town.at].master.id)) R.remind(x, top - 40, 'chat', true);
       else if (o.act === 'slope' && !O.did(s, 'slope', o.id)) R.remind(x, top - o.tall - 20, 'slide');
       else if (o.act === 'swap' && !O.due(s) && O.offers(s).some((q) => !q.done && !q.short)) R.remind(x, top - (o.tall || 20) - 14, 'gift', true);
-      else if (O.called(s, o)) R.remind(x, top - o.tall - 14, 'chat', true);
+      else { const icon = O.marked(s, o); if (icon) R.remind(x, top - o.tall - 14, icon, true); }
     }
   }
 
@@ -203,8 +206,11 @@
     on('out:fly', () => burst(18, 70));
     on('out:land', () => { burst(16, 70); shake = 0.12; });
     on('out:bump', () => { burst(20, 80); shake = 0.3; });
+    on('out:flag', (e) => R.burst(e.x, e.y - 12, 10, ['#ffffff', GOLD, '#fff6c8'], 56, 40, 0.45));
+    on('out:shout', (e) => R.float(e.x, e.y - 38, e.text, { size: 13, color: '#fff6c8', dur: 0.9 }));
     on('out:end', (e) => {
       burst(26, 80); shake = 0.15;
+      if (e.say) R.float(e.x, e.y + 6, e.say, { size: 9, color: '#fff6c8', dur: 3.2 });
       R.float(e.x, e.y - 34, `${e.t.toFixed(1)} 秒 · ${e.n}/${e.all}`, { size: 13, color: GOLD, dur: 2.6 });
       if (e.best) R.float(e.x, e.y - 50, '比哪回都好', { color: '#fff6c8', dur: 2.6 });
       Object.keys(e.got).forEach((it, i) => { if (e.got[it]) setTimeout(() => fetch({ x: e.x + 12 * i, y: e.y + 4 }, it, e.got[it], O.name(it)), 500 + i * 160); });
