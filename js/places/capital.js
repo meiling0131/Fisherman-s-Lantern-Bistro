@@ -82,7 +82,7 @@
         use: (s, o) => (K.dark(s) ? panel('capitalriddle')(s, o) : say('灯还没点。婆婆说，天黑了……')(s, o)),
       },
       capitaltea: {
-        handy: (s) => (K.waits(s) ? { label: '歇到掌灯', late: 2 } : { label: '喝碗茶', late: 4 }), call: (s) => (K.waits(s) && !G.map.objects.some((o) => o.act !== 'capitaltea' && O.called(s, o)) ? '喝碗茶，歇到掌灯' : ''),
+        handy: (s) => (K.waits(s) ? { label: '歇到掌灯', late: 2 } : { label: '喝碗茶', late: 4 }), call: (s) => (K.waits(s) && K.stays(s) && !G.map.objects.some((o) => o.act !== 'capitaltea' && O.called(s, o)) ? '喝碗茶，歇到掌灯' : ''),
         use: (s, o) => (K.waits(s) ? K.rest(s) : say(() => G.pick(['茶烫，慢慢喝', '掌柜的，再来一碗', '他把碗沿转过来，豁口冲着自己']))(s, o)),
       },
       capitallamp: {

@@ -162,6 +162,17 @@ test('天黑了夜市的摊子才摆；茶摊上坐一坐，就到了掌灯的�
   assert.deepEqual([K.waits(s), things('swap').length, G.Town.at], [false, 1, 'capital']);
 });
 
+test('店里没人照应，大按钮不劝她一坐坐到天黑，误了生意；专为看城墙上那盏灯来的，过了午市才劝', () => {
+  const s = wide(), was = G.Sim.staffed, call = (clock, staff) => { s.clock = clock; G.Sim.staffed = () => staff; return O.called(s, things('capitaltea')[0]); };
+  G.map.objects = things('capitaltea');                                      // 别的都看过了
+  try {
+    assert.deepEqual([call(9, true), call(15, true)], ['喝碗茶，歇到掌灯', '喝碗茶，歇到掌灯'], '店里有人');
+    assert.deepEqual([call(9, false), call(15, false)], ['', ''], '店里没人');
+    delete s.side.seen.capital5;
+    assert.deepEqual([call(9, false), call(15, false)], ['', '喝碗茶，歇到掌灯'], '灯只有天黑才看得见');
+  } finally { G.Sim.staffed = was; }
+});
+
 // ---------- 贡院 ----------
 
 test('号舍的墙：十二处一处一处看，捡着一支秃笔、一只鸽哨；看全了自己也刻一样，只刻一回', () => {
@@ -409,7 +420,10 @@ test('大按钮从头领到尾：信、招牌、灶房、夜市、贡院、桥�
     capitalchar: (q) => K.serve(q, AT),
     capitalfair: (q) => { const d = A.dishes(q).find((x) => !x.lack); if (d && A.cook(q, d.id)) A.judge(q, d.id, 2, AT); },
   };
+  const was = G.Sim.staffed;
+  G.Sim.staffed = () => true;                                               // 店里有人照应，才劝她歇到天黑
   const { trips, stuck } = roam('capital', s, 24, due);
+  G.Sim.staffed = was;
   if (process.env.TRIPS) trips.forEach((t, i) => console.log(i + 1, t.join(' → ')));
   assert.equal(stuck, '', JSON.stringify(trips.at(-1)));
   assert.equal(G.Side.done(s, 'capital'), true, '五段都讲了');
