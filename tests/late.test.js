@@ -18,7 +18,7 @@ for (const [after, f] of [['js/places/snow.js', 'js/places/demo.js'], [files.fil
 function browser() {
   const pixels = (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }), shade = () => ({ addColorStop() {} });
   const g = new Proxy({ getImageData: pixels, createImageData: (w, h) => pixels(0, 0, w, h), createRadialGradient: shade, createLinearGradient: shade, measureText: () => ({ width: 9 }) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: () => true });
-  const el = () => ({ width: 1, height: 1, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, getContext: () => g, addEventListener() {}, appendChild() {}, append() {}, before() {}, setAttribute() {}, remove() {}, toDataURL: () => 'data:,', querySelector: () => el(), querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 1180, height: 710 }), get parentElement() { return el(); } });
+  const el = () => ({ width: 1, height: 1, style: { setProperty() {} }, dataset: {}, children: [], get content() { return { firstElementChild: el() }; }, matches: () => false, closest: () => null, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, getContext: () => g, addEventListener() {}, appendChild() {}, append() {}, before() {}, setAttribute() {}, remove() {}, toDataURL: () => 'data:,', querySelector: () => el(), querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 1180, height: 710 }), get parentElement() { return el(); } });
   const doc = { createElement: el, getElementById: el, querySelector: el, querySelectorAll: () => [], addEventListener() {}, body: el(), head: el(), documentElement: el() };
   const box = { document: doc, console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, performance, navigator: { userAgent: '' }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, location: { href: '', search: '', hash: '' }, CanvasRenderingContext2D: class { drawImage() {} }, ImageData: class {}, devicePixelRatio: 1, innerWidth: 1180, innerHeight: 710 };
   box.window = box;
@@ -210,7 +210,7 @@ test('晚到的一份一份来：每到一份，全盖满的村子都照常过�
   Object.assign(s, { coins: 1e6 }); s.gate.free = 1;
   Object.assign(s.bath, { day: 3, name: '听雪汤' }); s.bath.met.po = 3; s.farm.at = 1;
   G.Residents.sync(s);
-  for (let job; (job = G.Residents.openings(s)[0]);) G.Residents.assign(s, s.residents.find((r) => !r.job).id, job);
+  s.residents.forEach((r, i) => { const job = i < 2 ? 'bather' : G.Residents.openings(s)[0]; if (job) G.Residents.assign(s, r.id, job); });      // 岗位比人多，汤倌先占两位
   s.clock = 14.2;
   G.Sim.init(s);
   if (G.Home.inside) G.Home.leave();
@@ -221,6 +221,7 @@ test('晚到的一份一份来：每到一份，全盖满的村子都照常过�
       for (let i = 0; i < 80; i++) { s.clock = Math.min(s.clock, 16); G.Sim.update(1 / 30); }
       for (const [x, y] of SPOTS) { G.Actor.place(G.player, x, y); G.Render.draw(0.05); }
       G.Home.enter(); G.Sim.update(1 / 30); G.Render.draw(0.05); G.Home.leave();
+      G.Sim.sleep(); G.Sim.nextDay(); if (G.Home.inside) G.Home.leave(); s.clock = 14.2;      // 正下着，她睡了一觉
     } catch (e) { assert.fail(`到了 ${f} 的时候：${e.stack}`); }
   };
   live('头一批');
