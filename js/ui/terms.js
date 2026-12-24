@@ -33,7 +33,7 @@
     const needs = Object.keys(need).map((it) => { const have = G.Town.have(s, it); return `<span class="need${free ? (have >= need[it] ? ' ok' : ' lack') : ''}">${ico(it)}${P.itemName(it)}${free ? ` ${have}/${need[it]}` : need[it] > 1 ? ` ×${need[it]}` : ''}</span>`; }).join('');
     const sale = r.off === 0 ? '今天卖贵一半，客人抢着点。' : near ? '卖贵一成。' : free ? '平日有料，也照做。' : '';
     const how = r.done ? `第 ${r.day} 天盖的戳。${sale}` : near ? `${sale}做出来就盖一个戳。` : r.left === 0 ? '今天先忙开张，明天就做得了。' : `还没做过。${r.term}前后三天做得了。`;
-    const act = !here ? '' : lack ? `<button class="act" data-a="seek" data-id="${lack}">去${G.FISH[lack] ? '抓' : '买'}${P.itemName(lack)}</button>` : '<button class="act go" data-a="cook">去灶台做</button>';
+    const act = !here ? '' : lack ? `<button class="act" data-a="seek" data-id="${lack}">去${P.how(lack)}${P.itemName(lack)}</button>` : '<button class="act go" data-a="cook">去灶台做</button>';
     return `<div class="mid"><div class="mid-pic${r.done ? ' done' : ''}">${ico(r.id, 'xl')}</div>
       <div class="mid-say"><div class="mid-day"><b>${r.term}</b><span>${when(r)}</span></div>
       <div class="mid-dish">${dish(r.id)}${free ? ` ${P.price(G.menuPrice(s, r.id))}` : ''}</div>
@@ -173,7 +173,7 @@
     const id = T.now(s);
     if (!id || (id === 'lamb_soup') !== big || shopped === s.day || s.clock >= 17 || !G.Cooking.unlocked(s, id) || G.Cooking.wokMax(s, id) || s.dishes[id]) return null;
     const need = G.RECIPES[id].needs, lack = Object.keys(need).find((it) => (s.inv[it] || 0) < need[it] && G.ITEMS[it].term && G.Building.shopMax(s, it) > 0);
-    return lack ? { act: 'term', label: big ? '冬至喝羊肉汤 · 去买羊肉' : `今天${G.Year.term(s)} · 买${P.itemName(lack)}做${dish(id)}`, go: () => P.seek(lack) } : null;
+    return lack ? { act: 'term', label: big ? '冬至喝羊肉汤 · 去买羊肉' : `今天${G.Year.term(s)} · ${P.how(lack)}${P.itemName(lack)}做${dish(id)}`, go: () => P.seek(lack) } : null;
   }
 
   /** 平常的节气：这句能挂大半天，客房的活儿、别处一点就完的事（换上新衣裳、给猫起名）先说。 */

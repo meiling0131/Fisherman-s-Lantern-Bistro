@@ -144,7 +144,7 @@ test('收货摊：每天急收两样，前头一批多给钱，收够了就回�
   const m = Z().wants(s)[0];
   assert.equal(Z().wantLeft(s, m), RULES().quota * 2);
   const days = new Set();
-  for (let d = 1; d <= 24; d++) { s.day = d; days.add(Z().wants(s).join()); }
+  for (let d = 1; d <= 24; d++) { s.day = d; s.daily = G.newDaily(d); days.add(Z().wants(s).join()); }
   assert.ok(days.size >= 8, '天天不一样');
 });
 

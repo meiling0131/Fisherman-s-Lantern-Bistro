@@ -58,11 +58,14 @@
   Z.plain = (id) => (isFish(id) ? Math.round(G.Boat.worth(id) * 0.45) : Math.max(1, Math.floor(G.worth(id) * 0.3)));
   /** 急收的价：怎么也不会比买来的贵，倒买倒卖占不到便宜。 */
   Z.hot = (id) => (isFish(id) ? Math.round(G.Boat.worth(id) * 0.72) : Math.max(Z.plain(id) + 1, Math.floor(G.worth(id) * 0.48)));
-  /** 今天急收哪两样：一样鱼，一样别的；都是手上弄得到的，自家地里收过、正当季的也算。 */
+  /** 今天急收哪两样：一样鱼，一样别的；都是手上弄得到的，自家地里收过、正当季的也算。头一回问到就定下，当天不换。 */
   Z.wants = (s) => {
-    const tier = G.tool(s).tier;
-    const fish = Object.keys(G.FISH).filter((id) => !G.FISH[id].town && G.FISH[id].tier <= tier && id !== 'trout');
-    return [choose(s, 1, fish), choose(s, 2, ['wood', 'stone', 'veg', 'wood', 'rice', 'stone', 'spice'].concat(G.Farm.grown(s)))];
+    const today = s.daily.bazaar, tier = G.tool(s).tier;
+    if (!today.want.length) {
+      const fish = Object.keys(G.FISH).filter((id) => !G.FISH[id].town && G.FISH[id].tier <= tier && id !== 'trout');
+      today.want = [choose(s, 1, fish), choose(s, 2, ['wood', 'stone', 'veg', 'wood', 'rice', 'stone', 'spice'].concat(G.Farm.grown(s)))];
+    }
+    return today.want;
   };
   Z.quota = (s) => RULES.quota * (Z.market(s) ? 2 : 1);
   /** 急收的还收几件。 */

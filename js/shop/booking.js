@@ -27,22 +27,22 @@
 
   // ---------- 早上的条子 ----------
 
-  /** 今天能拿来订桌的菜：会做，要的鱼白天抓得到，别的料不用出门找。 */
+  /** 今天能拿来订桌的菜：会做，要的鱼白天抓得到。配菜够不够见 most。 */
   function dishes(s) {
     const pool = G.Boat.pool(s);
     return G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id) && G.serves(id) === 1
-      && Object.keys(G.RECIPES[id].needs).every((it) => (G.FISH[it] ? pool.includes(it) : !G.Town.from(s, it))));
+      && Object.keys(G.RECIPES[id].needs).every((it) => !G.FISH[it] || pool.includes(it)));
   }
-  /** 到点以前最多凑得出几份：水里同时有几条，中午那张就算几条；傍晚的多半天，算两倍。 */
-  const most = (id, at) => Math.min(...Object.entries(G.RECIPES[id].needs)
-    .map(([it, k]) => (G.FISH[it] ? Math.floor((G.FISH[it].count * (at < 15 ? 1 : 2)) / k) : MOST)));
+  /** 到点以前最多凑得出几份：水里同时有几条，中午那张就算几条，傍晚的多半天，算两倍；配菜看手上的、货郎还有的、地里熟着的。 */
+  const most = (s, id, at) => Math.min(MOST, ...Object.entries(G.RECIPES[id].needs)
+    .map(([it, k]) => Math.floor((G.FISH[it] ? G.FISH[it].count * (at < 15 ? 1 : 2) : (s.inv[it] || 0) + G.Building.shopLeft(s, it) + G.Farm.crop(s, it)) / k)));
   function write(s) {
     const ids = dishes(s), who = WHO.slice(), rich = G.randInt(0, 1), goods = s.day % 2 ? 'stone' : 'wood';
     return AT.map((at, i) => {
-      const dish = G.weightedPick(ids, (id) => (most(id, at) >= 2 ? Math.sqrt(G.RECIPES[id].price) : 0));
+      const dish = G.weightedPick(ids, (id) => (most(s, id, at) >= 2 ? Math.sqrt(G.RECIPES[id].price) : 0));
       if (ids.length > 1) ids.splice(ids.indexOf(dish), 1);
       const [name, line] = who.splice(G.randInt(0, who.length - 1), 1)[0];
-      const n = G.randInt(2, Math.max(2, Math.min(MOST, most(dish, at), G.tableCount(s) - 1)));
+      const n = G.randInt(2, Math.max(2, Math.min(most(s, dish, at), G.tableCount(s) - 1)));
       const worth = n * G.menuPrice(s, dish) * THANKS, note = { who: name, line, at, n, dish, coins: 0, wood: 0, stone: 0 };
       if (i === rich) note.coins = 5 * Math.max(3, Math.round(worth / 5));
       else note[goods] = Math.max(4, Math.round(worth / G.SHOP[goods]));

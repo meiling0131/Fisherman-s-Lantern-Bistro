@@ -42,6 +42,32 @@ function serveAll(s) {
 
 // ---------- 条子 ----------
 
+test('条子只点弄得到料的菜：盖过戳的节气菜、地里的菜都会了，料没处买、手上没有、地里没熟的，不点', () => {
+  const F = G.Farm, short = (s, o) => Object.entries(G.RECIPES[o.dish].needs).filter(([it, k]) => !G.FISH[it] && G.Building.shopLeft(s, it) + (s.inv[it] || 0) + F.crop(s, it) < k * o.n);
+  for (let day = 2; day <= 50; day++) {
+    const s = start({ day, lv: 5, seed: day });
+    s.buildings.stove = 5;
+    for (const id of G.Terms.list) s.terms[id] = 1;
+    for (const id of G.RECIPE_ORDER) if (G.RECIPES[id].farm) s.known[id] = 1;
+    const list = K().offer(s);
+    assert.equal(list.length, 2);
+    for (const o of list) assert.deepEqual(short(s, o), [], `第 ${day} 天，${o.n} 份${G.RECIPES[o.dish].name}`);
+  }
+});
+
+test('条子：手上存着料，或者地里正熟着，自家才有的菜就点得到', () => {
+  const F = G.Farm, had = new Set();
+  for (let seed = 1; seed <= 60; seed++) for (const how of ['手上', '地里']) {
+    const s = start({ day: 9, lv: 5, seed });
+    s.buildings.stove = 5;
+    s.known.tiger_chili = 1;
+    if (how === '手上') s.inv.chili = 40;
+    else { F.start(s); s.farm.land.fill(0); s.farm.total = F.OPEN[4]; for (let i = 0; i < 40; i++) s.farm.bed[i] = { id: 'chili', age: F.CROPS.chili.grow, wet: 9, dry: 0, n: 0 }; }
+    if (K().offer(s).some((o) => o.dish === 'tiger_chili')) had.add(how);
+  }
+  assert.deepEqual([...had].sort(), ['地里', '手上']);
+});
+
 test('第 1 天桌上没有条子；第 2 天起早上有两张：一张中午、一张傍晚，菜不一样', () => {
   assert.deepEqual(K().offer(start({ day: 1 })), []);
   for (let seed = 1; seed <= 30; seed++) for (const lv of [1, 3, 6]) {

@@ -123,3 +123,14 @@ test('一到开门就都飞走；换了一天、重新开局，什么都不带�
   G.Sim.init(G.state);
   assert.deepEqual([B.list.length, B.chasing()], [0, false]);
 });
+
+test('人在客栈二楼点「去赶」：先下楼，再一只一只赶走', () => {
+  const s = world();
+  until(sat);
+  s.buildings.inn = 1;
+  G.Inn.init(G.map, s);
+  G.Inn.up(G.player);
+  B.chase();
+  assert.ok(until(() => !B.list.length, 60), '还剩 ' + B.list.length);
+  assert.notEqual(G.player.floor, 2);
+});

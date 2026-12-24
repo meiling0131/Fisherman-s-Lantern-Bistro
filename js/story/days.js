@@ -813,7 +813,7 @@
       tip: (t, s) => `到灶上${t.perfect ? '火候正好地' : ''}做成 ${t.goal} 锅${s ? dishName(s, t).replace('一份', '') : '菜'}。`,
     },
 
-    /** 要几份料：手上有就走到他跟前递过去，不够的先给这些；没有就先去自家地里。 */
+    /** 要几份料：地里熟着就先收够，再走到他跟前递过去；不够的先给这些。 */
     give: {
       away: true,
       near: (s, t) => (D.folk && s.inv[t.item] > 0 && far(D.folk.a) <= HAIL + 6 ? { label: '给' + G.ITEMS[t.item].name, target: { play: true }, sp: t.item } : null),
@@ -822,9 +822,10 @@
         if (n > 0) { G.takeItems(s, { [t.item]: n }); count(s, n, null, 'give'); }
       },
       guide(s, t) {
-        if (!(s.inv[t.item] > 0) || !D.folk) return G.Farm.spot(s, '收' + G.ITEMS[t.item].name);
-        const a = D.folk.a;
-        return { x: a.x, y: a.y, label: '找' + D.folk.name, btn: `送${G.ITEMS[t.item].name}过去`, go: () => G.Sim.walk(a.x, a.y + 12, () => { if (run && run.t === t && !talking) run.k.act(s, null, t); }, HAIL) };
+        const have = s.inv[t.item] || 0, need = t.goal - ev(s).n, a = D.folk && D.folk.a;
+        const give = () => G.Sim.walk(a.x, a.y + 12, () => { if (run && run.t === t && !talking) run.k.act(s, null, t); }, HAIL);
+        if (!a || !have || (have < need && G.Farm.ripe(s, t.item))) return G.Farm.lead(s, t.item, need, a && give);
+        return { x: a.x, y: a.y, label: '找' + D.folk.name, btn: `送${G.ITEMS[t.item].name}过去`, go: give };
       },
       tip: (t) => `攒够 ${t.goal} 份${G.ITEMS[t.item].name}，走到跟前递过去。一回给不完，分几回也行。`,
     },
@@ -1048,9 +1049,9 @@
     }
     if (!doing(s)) return false;
     const it = all().filter((p) => p.st !== 'hid').reduce((b, p) => { const d = G.dist(p.x, p.y - 5 - p.z, x, y); return d <= (p.art === 'guest' ? 18 : 15) && (!b || d < b.d) ? { p, d } : b; }, null);
-    if (!it) {                                                                  // 点了来叫她的人：把怎么做再说一遍。这一下该走到哪儿还走到哪儿
-      const who = f && [f].concat(f.mates).find(on);
-      if (who) G.bus.emit('day:tip', { who: who.name, text: D.card(s).tip });
+    if (!it) {                                                                  // 点了来叫她的人：把怎么做再说一遍；钟点过了就不说了。这一下该走到哪儿还走到哪儿
+      const who = f && [f].concat(f.mates).find(on), card = who && D.card(s);
+      if (card) G.bus.emit('day:tip', { who: who.name, text: card.tip });
       return false;
     }
     const tap = (run.m || run.k).tap;

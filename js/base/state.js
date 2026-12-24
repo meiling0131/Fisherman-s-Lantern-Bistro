@@ -4,7 +4,7 @@
 
   G.SAVE_VERSION = 1;
   /** 更新说到第几回。老存档里比它小，就把村里新添的东西说一遍，见 ui/news.js 的 fresh。 */
-  G.NEWS = 4;
+  G.NEWS = 5;
 
   /** 只管一天的经营数据：每天早上换新的。 */
   G.newDaily = (day) => ({
@@ -37,7 +37,7 @@
     sold: {},                // 今天每道菜卖了几份：卖多了会吃腻，见 shop/restaurant.js
     decor: { bought: {}, call: '', gave: '', lot: false },      // 今天买的家具 -> 几件（当天能退）；今早谁来串门、东西放下没有、多给的那支签给了没有，见 places/decor.js
     out: {},                 // 今天在外头滑过、挖过、摘过、换过的，见 places/outing.js
-    bazaar: { sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 places/bazaar.js
+    bazaar: { want: [], sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：want 今天急收哪两样；coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 places/bazaar.js
   });
 
   const each = (fn) => Object.fromEntries(G.Town.IDS.map((id) => [id, fn()]));      // 每处邻镇一份

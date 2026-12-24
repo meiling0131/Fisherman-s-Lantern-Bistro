@@ -68,7 +68,7 @@ function sheet([id, what, zoom]) {
     r.fulfill({ contentType: 'text/html; charset=utf-8', body: html.replace('<script src="js/main.js"></script>', tag('art/demo') + '$&') });
   });
   await p.goto(pathToFileURL(resolve(root, 'index.html')).href);
-  await p.waitForFunction(() => window.G && G.Main && G.TownArt);
+  await p.waitForFunction(() => window.G && G.LATE && !G.LATE.length);      // 外镇的画晚一步才到
   await p.evaluate(begin, [id, o]);
   if (o.at) {
     await p.evaluate(([x, y]) => G.Actor.place(G.player, x, y), o.at.split(',').map(Number));

@@ -107,6 +107,19 @@ test('点他：离得远就走过去，到了就换；大按钮带过去也一�
   }
 });
 
+test('人在客栈二楼：不隔空换，先下楼，走到跟前才换', () => {
+  for (const how of ['够', '不够']) {
+    const s = world({ edit: (q) => { q.buildings.inn = 1; q.inv.veg = how === '够' ? 5 : 0; q.farm.pick = ''; q.farm.swap = { who: 'laohe', want: 'veg', n: 5, give: 'crab', m: 2, day: 9 }; for (const i of [0, 1, 2]) q.farm.bed[i] = { id: 'greens', age: 9, wet: 9, dry: 0, n: 0 }; } });
+    until(here);
+    G.Inn.up(G.player);
+    let floor = 0;
+    G.bus.on('swap:done', () => { floor = G.player.floor; });
+    assert.equal(W.fetch(s), true, how);
+    assert.ok(until(() => s.farm.swaps === 1, 45), how + '：办成了');
+    assert.notEqual(floor, 2, '是下了楼才换的');
+  }
+});
+
 test('不够数、地里熟着的补得上：去收够了，再走回来换，一路办完；别的菜不专门去收', () => {
   const ripe = (id) => ({ id, age: F.CROPS[id].grow, wet: 9, dry: 0, n: 0 }), offer = { who: 'laohe', want: 'veg', n: 5, give: 'crab', m: 2, day: 9 };
   const make = (cells) => world({ edit: (q) => { q.farm.swap = Object.assign({}, offer); q.inv.veg = 0; q.farm.pick = ''; for (const [i, id] of cells) q.farm.bed[i] = ripe(id); } });
