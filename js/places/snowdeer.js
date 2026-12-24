@@ -18,7 +18,7 @@
   const NAMES = (D.NAMES = ['松果', '麻团']);
   const ATE = ['它只露出两只耳朵', '嚼两口，看你一眼', '它没跑，退了两步，又回来了', '吃完了，还舔了舔树桩'];      // 头四回各是什么样
 
-  const me = (s) => s.towns[TOWN], did = (s, kind, i) => `${TOWN}:${kind}:${i}` in s.daily.out, mark = (s, kind, i) => { s.daily.out[`${TOWN}:${kind}:${i}`] = 1; };
+  const { did, mark } = G.Outing, me = (s) => s.towns[TOWN];
   const mid = (t) => t * TILE + 8, far = (a, b) => G.dist(a.x, a.y, b.x, b.y), tile = G.Actor.tileOf;
   const at = ([x, y]) => ({ x: mid(x), y: mid(y) });
 
@@ -263,7 +263,7 @@
   function pet(s) {
     const { a } = D.it, first = !did(s, 'pet', 0);
     look(D.it, G.player);
-    if (first) { mark(s, 'pet', 0); G.addItem(s, 'pinenut', 1); }
-    G.bus.emit('deer:pet', { x: a.x, y: a.y, item: first ? 'pinenut' : '', text: first ? '毛里抖出来一颗松子' : PET[petted++ % PET.length] });
+    if (first) { mark(s, 'pet', 0); G.Outing.earn(s, { pinenut: 1 }, a); }
+    G.bus.emit('deer:pet', { x: a.x, y: a.y, text: first ? '毛里抖出来一颗松子' : PET[petted++ % PET.length] });
   }
 })(globalThis.G = globalThis.G || {});

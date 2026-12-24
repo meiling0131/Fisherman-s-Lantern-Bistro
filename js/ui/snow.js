@@ -148,5 +148,5 @@
   on('deer:ate', (e) => { play(e.n === G.Deer.NEED ? 'good' : 'chime', 0.8); puffs(e, HEART, 8 + e.n * 3); float(e, e.text); R.float(e.x, e.y - 44, `${e.n}/${G.Deer.NEED}`, { icon: 'deer', size: 12, color: '#ffd65a', dur: 2.2 }); });
   on('deer:point', (e) => { play('found', 0.7); puffs(e, SNOW, 14); float(e, '就在这儿！', { icon: 'matsutake', big: true, color: '#ffd65a' }); });
   on('deer:glad', (e) => { play('hop', 0.7); puffs(e, SNOW, 8); });
-  on('deer:pet', (e) => { play('warm', 0.6); puffs(e, HEART, 6); float(e, e.text); if (e.item) G.Fx.bag(e.item, e.x, e.y); });
+  on('deer:pet', (e) => { play('warm', 0.6); puffs(e, HEART, 6); float(e, e.text); });
 })(globalThis.G = globalThis.G || {});

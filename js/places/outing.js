@@ -504,7 +504,7 @@
     const { wild, dig, makes } = G.TOWNS[id].out, me = s.towns[id], on = (at) => Object.keys(at).some((a) => !a || me.open[a]), own = makes[item];
     if (own) return !own.area || me.open[own.area] ? { how: own.how, ok: (o) => o.act === own.act } : null;
     if (wild.some((q) => q.item === item && on(q.at))) return { how: '摘', ok: (o) => o.item === item };
-    return dig && on(dig.at) && dig.loot.some((q) => q.it === item && (!q.when || q.when(s, me))) ? { how: '挖', ok: (o) => o.act === 'dig' } : null;
+    return dig && on(dig.at) && dig.loot.some((q) => q.it === item && (!q.when || q.when(s, me))) ? { how: dig.verb || '挖', ok: (o) => o.act === 'dig' } : null;
   };
   /** 人在镇上，这样料去点哪样东西，挑近的；今天没有了是 undefined。 */
   O.find = (item) => { const q = G.TOWNS[G.Town.at].goods[item] ? { ok: (o) => o.act === 'market' } : O.yields(G.state, G.Town.at, item); return q ? closest(q.ok) : undefined; };

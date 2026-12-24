@@ -23,12 +23,12 @@
   ];
   F.done = (s) => me(s).bag.carve || 0;
   F.whole = (s) => F.done(s) >= F.STROKES.length;
-  F.today = (s) => 'snow:carve:0' in s.daily.out;
+  F.today = (s) => G.Outing.did(s, 'carve', 0);
   /** 描完了今天这一笔；描齐了、今天描过了返回 false。 */
   F.trace = (s) => {
     if (F.whole(s) || F.today(s)) return false;
     me(s).bag.carve = F.done(s) + 1;
-    s.daily.out['snow:carve:0'] = 1;
+    G.Outing.mark(s, 'carve', 0);
     G.bus.emit('carve:stroke', { n: F.done(s), all: F.STROKES.length });
     return true;
   };

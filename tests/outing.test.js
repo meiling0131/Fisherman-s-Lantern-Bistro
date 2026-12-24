@@ -735,6 +735,7 @@ test('挖的叫法、工具各写各的；镇上自己的东西每一帧动一�
   assert.equal(pit.icon, 'pick');
   put(pit.x, pit.y);
   assert.equal(G.Sim.near().label, '凿');
+  assert.equal(O.yields(s, 'ice', 'cumin').how, '凿', '灶台上缺了这样料，按钮也照它的叫法说');
   ICE.length = 0;
   run(0.5);
   O.slide('icy'); run(0.5);
