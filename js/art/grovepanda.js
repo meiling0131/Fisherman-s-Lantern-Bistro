@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
 
-  const Px = G.Px, C = G.Color, A = G.TownArt, memo = Px.memo(), { out } = Px, { each } = G.GroveArt;
+  const Px = G.Px, A = G.TownArt, memo = Px.memo(), { out } = Px, { each } = G.GroveArt;
   const FUR = '#fbf8ee', SHADE = '#dcd6cc', DEEP = '#b9b2ae', INK = '#3d3542', SOFT = '#5a5062', PAD = '#c89a92', GREEN = '#7cc455', PALM = '#a8dc6a';
 
   /** 正着、半侧着的头。turn 脸往右偏几个像素，eyes open | shut | wide | glad | squint，nod 低几个像素，chew 嚼着。 */

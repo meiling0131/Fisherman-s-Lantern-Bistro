@@ -3,7 +3,7 @@
   'use strict';
 
   const ID = 'grove', Px = G.Px, PAL = G.PAL, C = G.Color, A = G.TownArt, K = A.kit, L = G.GroveArt;
-  const { lit, dim } = C, { slow, fire, jar } = K, { doorAt, windowAt } = G.Objects.kit, memo = Px.memo(), { out } = Px, { hash2 } = G, { q4, cane, clump, each } = L;
+  const { lit, dim } = C, { slow, fire } = K, { doorAt, windowAt } = G.Objects.kit, memo = Px.memo(), { out } = Px, { hash2 } = G, { q4, cane, clump, each } = L;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', GOLD = '#ffd65a', RED = '#d8453a', INDIGO = '#3a5a94';
 
   // 竹林、茶山、蜂场三片另换颜色
@@ -275,7 +275,7 @@
   const half = (v, look, up, part) => memo(`half:${v}:${look}:${up}:${part}`, () => { const c = stand(v, look, up), b = Px.brush(c.width, part ? CUT : c.height - CUT); b.g.drawImage(c, 0, part ? 0 : -CUT); return b.c; });
   const CUT = 50, sprung = (key) => !!G.GroveBamboo.up[key];
   const canopy = (v, look) => memo(`canopy:${v}:${look}`, () => {
-    const q = q4(look), b = Px.brush(88, 58);
+    const b = Px.brush(88, 58);
     for (let i = 0; i < 9; i++) { const c = clump(look, [42, 32, 42][i % 3], (i + v) % 4, i % 3 - 1), x = 20 + (i * 29 + v * 17) % 44, y = 30 + (i * 13) % 22; b.g.drawImage(c, 0, 0, c.width, c.height - 17, Math.round(x + 5 - c.width / 2), y - c.height + 26, c.width, c.height - 17); }
     return b.c;
   });

@@ -82,7 +82,7 @@
     return r > 1 ? null : STONES[Math.floor(h * 50) % 5].map((c) => Math.min(255, c + (dy < -0.6 ? 26 : dy > 0.9 ? -24 : 0)));
   }
   function stream(b, look) {
-    const q = q4(look), w = ink(WATER[look] || WATER.spring), [s0, s1, s2] = ink(q.soil), leaf = ink(q.leaf), gravel = ink(q.cap ? ['#c8d6de', '#eef4f8', '#ffffff'] : ['#a89c80', '#cbbf9c', '#e6dcbc']);
+    const q = q4(look), w = ink(WATER[look] || WATER.spring), [s0, s1] = ink(q.soil), leaf = ink(q.leaf), gravel = ink(q.cap ? ['#c8d6de', '#eef4f8', '#ffffff'] : ['#a89c80', '#cbbf9c', '#e6dcbc']);
     V.patch(b, 286, 350, 726, 418, (x, y) => {
       const d = wet(x, y), { s, u } = f;
       if (d <= -11 || (y >= 720 && d < 0)) return null;
@@ -132,7 +132,7 @@
   const dome = (x) => { const k = (x - 790) / 262; return Math.round(38 + 30 * k * k + 6 * Math.sin(x / 37)); };
   const bend = (x) => 4 * Math.sin((x - 512) / 47) + 2.4 * Math.sin(x / 21 + 1);
   function hill(b, look) {
-    const q = q4(look), t = ink(q.tea), [s0, s1, s2] = ink(q.soil), flower = look === 'autumn' ? hex2rgb('#fffbea') : null, stone = ink(q.cap ? ['#8f9ca8', '#b4c0ca', '#ffffff'] : ['#8c8a78', '#b0ac94', '#d2ceb2']);
+    const q = q4(look), t = ink(q.tea), [s0, , s2] = ink(q.soil), flower = look === 'autumn' ? hex2rgb('#fffbea') : null, stone = ink(q.cap ? ['#8f9ca8', '#b4c0ca', '#ffffff'] : ['#8c8a78', '#b0ac94', '#d2ceb2']);
     V.patch(b, 516, 34, 494, 318, (x, y) => {
       const top = dome(x);
       if (y < top || y > 340) return null;
@@ -243,5 +243,5 @@
   }
 
   A.add(ID, { horizon, rim, land });
-  Object.assign((G.GroveArt = {}), { q4, cane, clump, course, POOL, sway, grain, each });
+  G.GroveArt = { q4, cane, clump, course, POOL, sway, grain, each };
 })(globalThis.G = globalThis.G || {});

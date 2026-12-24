@@ -163,7 +163,7 @@
 
     /** 茶寮后头。label 光从头一年照到第九年；book 农事本最后一页。 */
     grovejars(g, W, H, v) {
-      const { gy } = lay(W, H), t = v.t, cx = W >> 1, cols = W > 200 ? 9 : 3, rows = 9 / cols, base = gy + 1, step = 21, half = cols * step / 2 + 5, tall = rows * 27 + 8, at = since(v, 'label'), spot = (i) => [cx + ((i % cols) - (cols - 1) / 2) * step, base - 9 - (rows - 1 - Math.floor(i / cols)) * 27];
+      const { gy } = lay(W, H), cx = W >> 1, cols = W > 200 ? 9 : 3, rows = 9 / cols, base = gy + 1, step = 21, half = cols * step / 2 + 5, tall = rows * 27 + 8, at = since(v, 'label'), spot = (i) => [cx + ((i % cols) - (cols - 1) / 2) * step, base - 9 - (rows - 1 - Math.floor(i / cols)) * 27];
       g.drawImage(still('grove:back', W, H, (b) => {
         indoors(b, gy, ['#a88a48', '#7f6530', '#c8aa62', '#6f5230', '#8a6c3a', '#9c7c44', '#8a6244', '#6f4c36', '#5a3f28']);
         for (let x = 4; x < W; x += 9) b.r(x, 14 + (x * 7) % 19, 4, 1, '#ddc27c').r(x, 44 + (x * 5) % 17, 4, 1, '#ddc27c');
