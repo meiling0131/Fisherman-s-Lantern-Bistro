@@ -34,7 +34,7 @@
   /** 今晚她泡透了没有。泡透了的，睡得晚也算睡足；早睡、泡汤两样都占，多管两个钟头。 */
   B.soaked = (s) => s.bath.dip === s.day;
   const idle = () => {};
-  Object.assign(B, { init: idle, fill: idle, update: idle, morning: idle, settle: idle, mind: idle, coming: () => -1, slow: () => 1, fresh: () => 1 });
+  Object.assign(B, { init: idle, fill: idle, update: idle, morning: idle, settle: idle, mind: idle, nightly: idle, dipping: () => false, coming: () => -1, slow: () => 1, fresh: () => 1 });      // 晚到的三份一份一份来，前头的先到，后头的先拿这些垫着
 
   // ---------- 摆在地上的东西，见 base/map.js ----------
 
