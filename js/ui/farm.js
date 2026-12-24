@@ -75,17 +75,18 @@
     shed: () => { const c = G.Px.make(32, 96), g = c.getContext('2d'); for (const k of ['back', 'front']) g.drawImage(A.shed(k, 0), 0, 96 - A.shed(k, 0).height); return c; },
   };
 
+  M.notes = []; M.tags = [];                    // 晚到的文件往种子那一页添的：顶上的告示 fn(s)，一样菜名字后头的标签 fn(s, id)
   /** 种子那一页：一样一行，没得着的写在哪儿找。 */
   function seedPage(s) {
     const lucky = F.lucky(s), dishes = (id) => G.RECIPE_ORDER.filter((r) => G.RECIPES[r].needs[F.CROPS[id].item] && G.Cooking.learnt(s, r));
     const rule = `成色看四样：${F.CARES.join('、')}。占两样是「好」，三样往上「顶好」。客人吃着鲜，多给钱。`;
-    return `<div class="note">${U.phrases(rule)}</div>` + F.ORDER.filter((id) => F.told(s, id)).map((id) => {
+    return M.notes.map((fn) => fn(s)).join('') + `<div class="note">${U.phrases(rule)}</div>` + F.ORDER.filter((id) => F.told(s, id)).map((id) => {
       const c = F.CROPS[id], n = W.NOTES[id] || { text: c.note }, got = s.farm.got[id] || 0;
       if (!s.farm.known[id]) return `<div class="row crop none" data-id="${id}">${ico('ask', 'xl')}<div><div class="name">还没找着</div><div class="desc">${U.phrases(where(id))}</div></div><span></span></div>`;
       const ok = F.inSeason(s, id), use = dishes(id), on = s.farm.pick === id, can = ok || F.roofed(s) > 0;
       const best = s.farm.best[id] ? `<span class="lv best">收过${F.GRADES[s.farm.best[id]]}的</span>` : '';
       const tag = id === lucky ? '<span class="lv red">今天宜种</span>' : ok ? '' : `<span class="lv off">${when(id)}才种</span>`;
-      return `<div class="row crop" data-id="${id}">${ico(c.item, 'xl')}<div><div class="name">${c.name} ${tag}${best}</div>
+      return `<div class="row crop" data-id="${id}">${ico(c.item, 'xl')}<div><div class="name">${c.name} ${tag}${M.tags.map((fn) => fn(s, id)).join('')}${best}</div>
         <p class="hand${n.mine ? ' mine' : ''}">${U.phrases(n.text)}</p>
         <div class="desc">${U.phrases(`${c.grow} 小时熟，一格 ${c.n} 份${c.again ? `，割了隔 ${c.again} 小时再长` : ''}${got ? `。收过 ${got} 格` : ''}`)}</div>
         ${use.length ? `<div class="needs">${use.map((r) => `<span class="need">${ico(r, 's')}${esc(G.RECIPES[r].name)}</span>`).join('')}</div>` : ''}</div>

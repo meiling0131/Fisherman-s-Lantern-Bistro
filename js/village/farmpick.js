@@ -27,7 +27,7 @@
   /** 今天午后还有没有人来：天好，不开宴、不过节，也没有别的热闹。 */
   K.today = (s) => {
     const e = G.Days.today(s);
-    return F.open(s) && F.beds(s) > 1 && !s.daily.farm.guests && s.day - s.farm.came >= GAP && s.daily.weather !== '小雨' && !G.Feast.today(s) && !G.Fest.today(s) && !(e && e.at >= 13 && e.at < 17);
+    return F.open(s) && F.beds(s) > 1 && !s.daily.farm.guests && s.day - s.farm.came >= GAP && s.daily.weather !== '小雨' && !G.Feast.today(s) && !G.Fest.today(s) && !G.VegFair.on(s) && !(e && e.at >= 13 && e.at < 17);
   };
 
   /** 从早上起，熟了的先留出来几格，尽量样样都有。 */

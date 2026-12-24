@@ -30,7 +30,7 @@
     sweetpotato: { text: '船家说藤子绞在缆绳里带来的。那截缆绳，他现在还在找。', mine: true },
     cane: { text: '鲁木匠打篱笆的桩子。现在桩子比篱笆高了。', mine: true },
     peanut: { text: '上头什么也没有。一拔，全在底下躲着。', mine: true },
-    strawberry: { text: '红一颗，少一颗。豆包说是鸟吃的。她嘴是红的。', mine: true },
+    strawberry: { text: '红一颗，少一颗。豆包说是鸟吃的。他嘴是红的。', mine: true },
   };
 
   /** 地边上的摆设，点一下说什么。晒场看匾里有没有东西。 */
@@ -39,6 +39,9 @@
     compost: '烂菜叶进去，过些日子，又是一垄好菜。', bees: '嗡。别跑。你一跑，它们就当真了。', dry: '匾空着。家里没有多出来的菜。',
   };
   W.peek = (s, id) => { const d = id === 'dry' && s.daily.farm.dried; return d ? `晒着${G.ITEMS[d.item].name}呢。麻雀看了一眼，飞走了。` : YARD[id]; };
+
+  /** 菜王赛的桌子，没到时候、比完了，走过来怎么说。 */
+  W.stand = (s, over) => (over ? '比完了，桌上就剩几片叶子' : '下午两点，老周来评');
 
   // ---------- 田头换东西：来的时候说的，换完说的 ----------
   W.SWAP = {

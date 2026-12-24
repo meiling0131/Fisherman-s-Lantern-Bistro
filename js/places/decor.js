@@ -477,5 +477,9 @@
   // 地里后添的三样大个头送的，见 village/farmcrops.js
   floor('home', 'carrot_stand', '胡萝卜伞筒', 1, 1, 14, 0, 4, '掏空了，正好插把伞', { use: 'move', label: '抽把伞', say: ['抽出来又插回去。晴天，先不带', '伞上一股胡萝卜味'] });
   floor('glow', 'yam_stove', '烤红薯炉', 1, 1, 12, 0, 5, '一掀盖，半条街都闻得见', { use: 'flip', label: '捅捅火', lamp: 40, say: ['皮裂了，糖汁滋滋地往外冒', '火熄了，炉膛里还捂着两个'] });
+  // 菜王赛上得来的，见 village/farmfair.js
+  wall('king_plaque', '「菜王」匾', 2, 1, 22, 0, 6, '老周写的。菜比字正', { use: 'look', label: '看看', say: ['歪的那一笔，他说是故意的', '擦过了。每天都擦，没别的意思'] });
+  wall('king_string', '一挂蒜和辣椒', 1, 1, 24, 0, 4, '挂着，辟馋', { use: 'look', label: '看看', say: ['少了一头。……谁做菜来过', '一碰，掉下来一瓣蒜皮'] });
+  floor('home', 'king_stool', '评菜的板凳', 1, 1, 5, 0, 5, '老周站累了，坐过一回，就留这儿了', { use: 'sit', label: '坐坐', say: ['坐上去，看什么都想挑两句', '四条腿一般长。鲁木匠说是他修的'] });
   floor('home', 'peanut_bench', '花生长凳', 2, 1, 5, 0, 4, '一个壳，正好坐两粒', { use: 'sit', label: '坐坐', say: ['坐了这头，那头空着一粒的地方', '壳里垫了棉花，软的'] });
 })(globalThis.G = globalThis.G || {});

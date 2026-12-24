@@ -15,7 +15,7 @@
   add('ginger', '姜', 24, 3, WARM, 'home', 'ginger_crab', { where: '厨房：留一块过夜，自己会发芽' });
   add('sweetpotato', '红薯', 24, 4, ['summer', 'autumn'], 'boat', 'silk_potato', { big: 'yam_stove' });
   add('cane', '甘蔗', 30, 4, ['summer', 'autumn'], 6, 'cane_shrimp', { where: '第六垄的篱笆桩子里，有一根是活的', got: '篱笆桩子里有一根发了芽，是甘蔗。会种了' });
-  add('peanut', '花生', 22, 3, WARM, 'hid', 'vinegar_peanut', { big: 'peanut_bench', where: '豆包那儿。她埋起来了，埋在哪儿她也忘了' });
+  add('peanut', '花生', 22, 3, WARM, 'hid', 'vinegar_peanut', { big: 'peanut_bench', where: '豆包那儿。他埋起来了，埋在哪儿他也忘了' });
   add('strawberry', '草莓', 16, 2, COLD, 'fair', 'sugar_berry', { again: 7, times: 5, where: '菜王赛上，摆出来就有份' });
 
   /** 灶台边剩的葱、姜，过一夜发了芽：拿一份去种，早上说一声。 */

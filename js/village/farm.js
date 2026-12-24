@@ -532,6 +532,7 @@
     const ripe = G.Tale.night ? 0 : F.grow(s, dt / G.SEC_PER_HOUR);      // 他回来那晚钟停着，地里也停着
     if (ripe) emit('farm:ripe', { n: ripe });
     G.Pickers.update(dt, s, me);
+    G.VegFair.update(s);
     if (!me) return;
     tend(dt, s);
     F.pickUp(s);
@@ -590,6 +591,7 @@
     if (f.pick !== 'same' && f.pick !== '' && !crop(f.pick)) f.pick = 'same';
     if (f.due && !F.WORKS[f.due]) f.due = '';
     G.Swap.clean(s);
+    G.VegFair.clean(s);
     if (!F.open(s)) return;
     const num = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
     if (Array.isArray(f.land) && f.land.length === OLD.w * OLD.h) widen(f);
@@ -620,8 +622,10 @@
   /** 地里长着个大个头：走过去，一直拔到出来。 */
   F.giant = (s) => { const g = s.farm.big, c = g && F.at(g.i); return g && { x: center(c.x + 1), y: center(c.y + 1), label: '拔' + F.CROPS[g.id].name, go: () => chip(s, BIG, Object.assign({ w: 3, h: 3 }, c)) }; };
   /** 挡路的石头树桩、大个头、田头的摆设、竹竿上的灯，排进村子的地图，见 base/map.js。 */
+  F.lays = []; F.uses = {};                        // 别的文件要在地边上摆东西、要接着办的，写在这儿
   F.lay = (s, add, light) => {
     if (!F.open(s)) return;
+    for (const fn of F.lays) fn(s, add);
     if (F.lit(s)) light(F.POLE.x, F.POLE.y - 2, 64);
     s.farm.land.forEach((n, i) => { const kind = F.wild(i); if (n > 0 && kind !== 'grass' && F.bed(i) < F.reach(s)) add(Object.assign({ kind: 'farm_' + kind, id: i, tall: 4 }, F.at(i))); });
     if (s.farm.big) add(Object.assign({ kind: 'farm_big', tall: 12 }, F.at(s.farm.big.i), { w: 3, h: 3 }));
@@ -665,6 +669,7 @@
     sweeps: (x, y) => { const s = G.state, p = G.player; return F.open(s) && p.floor !== 2 && F.gap(p.x, p.y) < TILE && F.free(s, F.index(tile(x), tile(y))); },
     handy: (o) => (o.act === 'farm' ? { label: '农事本', late: 6 } : null),
     use(o) {
+      if (F.uses[o.act]) { F.uses[o.act](G.state, o); return true; }
       if (o.act === 'yard') emit('farm:peek', Object.assign({ text: G.FarmLore.peek(G.state, o.id) }, { x: (o.x + o.w / 2) * TILE, y: o.y * TILE }));
       else if (o.act === 'farm') emit('ui:open', { panel: 'farm' });
       return o.act === 'yard' || o.act === 'farm';
