@@ -376,6 +376,25 @@ test('家里什么也没有，兜里也没钱：大按钮照样一样一样领�
 
 // ---------- 从头走到尾 ----------
 
+test('在村里：信来了才催她动身，下一段隔一天的隔天再催；天黑才讲的那一段，午场收了催，到那儿喝碗茶正好赶上掌灯', () => {
+  const s = grown(40), calls = () => G.Side.abroad(s).filter((q) => q.arc === 'capital').map((q) => q.place), at = (day, clock) => { s.day = day; s.clock = clock; }, told = (n, day) => { s.side.seen['capital' + n] = day * 24 + 12; };
+  s.tale.home = 28; at(40, 9);
+  assert.deepEqual(calls(), [], '信还没来，哪儿也不提');
+  told(1, 39); assert.deepEqual(calls(), ['capital']);
+  told(2, 40); at(41, 9); assert.deepEqual(calls(), ['capital'], '那间号舍');
+  told(3, 41); at(41, 15); assert.deepEqual(calls(), [], '掌柜的改天才求她');
+  at(42, 9); assert.deepEqual(calls(), ['capital']);
+  told(4, 42); at(43, 9); assert.deepEqual(calls(), [], '城墙上看灯，早上去了也是等');
+  at(43, 14.1); assert.deepEqual(calls(), ['capital']);
+  assert.equal(G.Town.go('capital'), true, G.Town.why(s, 'capital'));
+  for (const a of AREAS) me(s).open[a] = 30;
+  O.relay(s);
+  assert.deepEqual([G.Side.due(s, 'capitallamp'), K.waits(s)], ['', true], '天还亮着，茶摊上歇一歇');
+  K.rest(s);
+  assert.equal(G.Side.due(s, 'capitallamp'), 'capital5');
+  told(5, 43); assert.deepEqual(calls(), []);
+});
+
 test('大按钮从头领到尾：信、招牌、灶房、夜市、贡院、桥头、城墙、那盏小灯；没卡住，话说完，片全开，景看全，家具到手', () => {
   const s = grown(40, 3), m = me(s);
   s.tale.home = 28; s.side.seen.capital1 = 39 * 24; s.wood = 60;
