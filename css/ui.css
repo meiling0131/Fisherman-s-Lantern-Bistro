@@ -501,12 +501,13 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 }
 
 /* 任务说明和可直接执行的动作分开，避免误领或误走。 */
-.mission { gap: 3px; pointer-events: none !important; }
+.mission { flex-wrap: wrap; gap: 3px; pointer-events: none !important; }
 .mission button, .service {
   pointer-events: auto; min-height: 40px; border: 2px solid var(--wood-dark);
   border-radius: 6px; box-shadow: 0 2px var(--wood-dark); padding: 4px 8px;
 }
-.mission .quest { display: flex; gap: 5px; align-items: center; background: var(--paper); min-width: 0; text-align: left; }
+/* 最窄收到 15 个字宽，再放不下，指路条就换到下一行；字少的按字多宽 */
+.mission .quest { display: flex; flex: 1 1 15em; max-width: max-content; gap: 5px; align-items: center; background: var(--paper); min-width: 0; text-align: left; }
 .mission .quest.none, [hidden] { display: none !important; }
 .route, .service { background: #426442; color: #fff5d5; font-weight: bold; white-space: nowrap; text-wrap-style: balance; }
 /* 两边各让出一个灯笼的位置 */

@@ -146,6 +146,12 @@ module.exports = (kit) => {
     assert.equal(await p.evaluate(() => G.Grotto.told(G.state, 0)), true);
     await p.waitForFunction(() => !G.Sim.paused);
     await says(p, '挖宝 1/4');
+    // 大按钮指着的那一处刚刚没了（顺手先挖了），紧接着按：去下一处，不是「先回村」
+    for (const key of ['.service', '.route']) {
+      const [off, said] = await p.evaluate((q) => { const o = G.UI.target.obj; G.map.objects = G.map.objects.filter((x) => x !== o); G.Sim.cancel(); document.querySelector(q).click(); return [!!G.player.intent, document.querySelector('.toasts').textContent]; }, key);
+      assert.equal(off, true, `${key} 按了没动`);
+      assert.doesNotMatch(said, /回村/);
+    }
   }
 
   /** 驼队今天在：大按钮领过去，够的那样换得成，不够的灰着，一样一天换一回；换来的背在身上。 */
