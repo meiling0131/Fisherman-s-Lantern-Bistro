@@ -252,15 +252,14 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.waitForFunction(() => /头一垄/.test(document.querySelector('.quest').textContent) && !document.querySelector('.route').hidden);
     await p.tap('.route');
     await p.waitForFunction(() => G.Farm.gap(G.player.x, G.player.y) < 20, null, { timeout: 15000 });
-    await stand(p, 0, 6);
-    const up = () => p.evaluate(() => G.Sim.walk((G.Farm.AT.x + 0.5) * 16, (G.Farm.AT.y + 0.5) * 16));
-    await up();
-    // 头一脚就挖着东西：那块「别踩，有菜」的木牌
+    // 一格还没动过的时候，大按钮也领着去看，别的事先不提；头一脚就挖着东西：那块「别踩，有菜」的木牌
+    await p.evaluate(() => { G.Actor.stop(G.player); G.player.intent = null; G.Actor.place(G.player, 34, 14); });
+    await says(p, '那块荒地归你了');
     await p.waitForSelector('.sheet .dug');
     assert.match(await p.textContent('.sheet .dug'), /别踩，有菜/);
     await p.tap('.sheet [data-a=ok]');
     await p.waitForSelector('.sheet', { state: 'detached' });
-    await up();
+    await p.evaluate(() => G.Sim.walk((G.Farm.AT.x + 0.5) * 16, (G.Farm.AT.y + 0.5) * 16));
     await p.waitForFunction(() => G.state.farm.land.filter((n, i) => G.Farm.bed(i) === 0 && !(n > 0)).length >= 4, null, { timeout: 12000 });
   }
   /** 歇着的早上，街坊站在田头等：不够数，按钮带去收；够了走过去就换，头顶写着拿什么换什么。 */

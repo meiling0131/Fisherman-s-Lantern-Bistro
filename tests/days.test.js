@@ -705,6 +705,15 @@ test('carry：大按钮上写着下一步；事情正做着，点来叫她的人
   assert.deepEqual([log.length, log[0].p.who, log[0].p.text], [1, f.name, D.card(s).tip]);
 });
 
+test('钟点过了、来的人正走过来说“来晚了”：这会儿点他，不出错，也不再教一遍怎么做', () => {
+  const s = began(TRIP, { until: 12 }), log = record('day:tip'), f = D.folk;
+  assert.ok(f, '来叫她的人在');
+  s.clock = 12.01;
+  assert.equal(D.card(s), null);
+  D.pick(f.a.x, f.a.y - 10);
+  assert.equal(log.length, 0);
+});
+
 const caught = (sp, o) => G.bus.emit('fish:caught', Object.assign({ sp, n: 1, cm: 12, x: 0, y: 0 }, o));
 test('catch：数条数、数长短、只认一种；能比赛', () => {
   let s = began({ kind: 'catch', goal: 3, sp: 'shrimp' });

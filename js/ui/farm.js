@@ -165,6 +165,11 @@
     if (!g || g.st !== 'wait' || !o || !G.Swap.able(s)) return null;
     return say('swap', G.Swap.lack(s) ? `${g.name}要 ${o.n} 份${P.itemName(o.want)} · 去地里收` : `${g.name}在田头 · 拿${P.itemName(o.want)}换${P.itemName(o.give)}`, () => G.Swap.fetch(s));
   }
+  /** 地刚归她、一格还没动过：领到头一格跟前，草一踩就割，木牌也在那儿。 */
+  function fresh(s) {
+    if (!F.open(s) || G.Sim.hosting() || !s.farm.land.every((n) => n > 0)) return null;
+    return say('farm', '那块荒地归你了 · 去看看', () => { const c = F.at(0); G.Sim.walk((c.x + 0.5) * TILE, (c.y + 0.5) * TILE, null, 0, true); });
+  }
   U.asks.soon.push(barter);
   U.asks.later.push((s) => { const n = F.open(s) ? F.ripe(s) : 0; return n >= MANY ? say('farm', `地里熟了 ${n} 格 · 去收`, F.run) : null; });
   U.asks.last.push((s) => { const n = F.open(s) ? F.left(s) : 0; return n ? say('farm', `地里还有 ${n} 格活 · 去干`, F.run) : null; });
@@ -196,6 +201,7 @@
     hud.querySelector('.bottom').before(bar);
     reel.addEventListener('click', (e) => { const b = e.target.closest('.seed'); if (b) pick(b.dataset.id); });
     note.addEventListener('click', () => { G.Audio.play('tap'); P.open('farm'); });
+    U.asks.soon.push(fresh);                   // 这会儿才添，排在赶时间的新鲜事后头
     here = false; drawn = '';
     listen();
   };
