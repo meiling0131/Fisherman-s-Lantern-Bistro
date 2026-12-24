@@ -96,12 +96,13 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     const c = await spot(p, 8, WIDE > 500 ? -1 : 6);                      // 平板和横屏上，地底下那一块压着大按钮
     await touch('touchStart', c.x, c.y);
     for (let i = 1; i <= 6; i++) { await touch('touchMove', c.x - 12 * i, c.y); await p.waitForTimeout(16); }
-    assert.ok(await p.evaluate(() => G.Render.away() > 1), '拖着看别处不灵了');
+    await p.waitForFunction(() => G.Render.away() > 1);                   // 拖着看别处还灵
     await touch('touchEnd');
   }
 
   async function errand({ p, touch }) {
     await field(p, { beds: 1 });
+    await p.evaluate(() => { G.state.farm.land[0] = 0; });      // 动过一格了：一格没动过的时候，写的是「那块荒地归你了」
     // 人在别处：没别的事了，大按钮提一句，点了自己走过去干
     await p.evaluate(() => { const at = G.map.spots.home || { x: 33, y: 14 }; G.Actor.place(G.player, at.x || 33, at.y || 14); });
     await says(p, '地里还有 10 格活');

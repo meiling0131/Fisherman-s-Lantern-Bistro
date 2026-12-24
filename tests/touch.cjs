@@ -11,6 +11,7 @@ const { chromium } = require('playwright-core');
 const PAGE = pathToFileURL(resolve(__dirname, '../index.html')).href;
 const [WIDE, TALL] = (process.env.TOUCH_SIZE || '390x844').split('x').map(Number);      // 换成平板的大小跑：TOUCH_SIZE=1180x710 node tests/touch.cjs 大集
 const PHONE = { viewport: { width: WIDE, height: TALL }, isMobile: true, hasTouch: true };
+const Y = (y) => (TALL < 500 ? y - 180 : y);      // 按竖屏写的高低，手机横过来就往上挪，不然点到屏幕外头去了
 
 /** 屏幕上的零件有没有互相压住、有没有跑出屏幕（在页面里执行）。 */
 function layout() {
@@ -132,14 +133,14 @@ async function stick({ p, touch, fingers }) {
 
   // 左半边随便哪儿按下去一推，就是摇杆
   let a = await me();
-  await touch('touchStart', 100, 420);
-  await touch('touchMove', 150, 420);
+  await touch('touchStart', 100, Y(420));
+  await touch('touchMove', 150, Y(420));
   await p.waitForFunction((x) => G.player.x > x + 24, a.x);
   assert.ok((await me()).steer.x > 0.9, '推到底是全速');
   assert.equal(await p.evaluate(() => document.querySelector('.stick').classList.contains('on')), true);
   // 推着的时候，右手点背包
   const bag = await mid('.btn.bag');
-  await fingers('touchStart', [[0, 150, 420], [1, bag.x, bag.y]]);
+  await fingers('touchStart', [[0, 150, Y(420)], [1, bag.x, bag.y]]);
   await touch('touchEnd');
   assert.equal(await p.evaluate(() => G.Panels.current()), 'bag', '左手推着摇杆，右手点按钮没反应');
   await p.waitForTimeout(700);
@@ -157,33 +158,33 @@ async function stick({ p, touch, fingers }) {
 
   // 右半边拖：看别处；看远了动作键变成「回到身边」
   await start();
-  await touch('touchStart', X(330), 300);
-  for (let y = 300; y <= 480; y += 30) await touch('touchMove', X(330), y);
+  await touch('touchStart', X(330), Y(300));
+  for (let y = 300; y <= 480; y += 30) await touch('touchMove', X(330), Y(y));
   await touch('touchEnd');
   const tiles = (px) => p.evaluate((n) => (G.Render.toWorld(0, n).y - G.Render.toWorld(0, 0).y) / 16, px);      // 屏幕上这么长是几格
   assert.ok(await p.evaluate(() => G.Render.away()) > 0.8 * await tiles(180), '拖了画面没动');
   assert.equal((await me()).steer, null);
-  await touch('touchStart', X(330), 300);
-  for (let y = 300; y <= 480; y += 30) await touch('touchMove', X(330), y);
+  await touch('touchStart', X(330), Y(300));
+  for (let y = 300; y <= 480; y += 30) await touch('touchMove', X(330), Y(y));
   await touch('touchEnd');
   await p.waitForFunction(() => document.querySelector('.act-key span').textContent === '回到身边');
   await p.tap('.act-key');
   await p.waitForFunction(() => G.Render.away() < 0.1);
   // 边走边看：右手拖着，左手推着走，镜头不抢；松开右手才跟回来
-  await fingers('touchStart', [[0, 100, 420]]);
-  await fingers('touchMove', [[0, 100, 465]]);
+  await fingers('touchStart', [[0, 100, Y(420)]]);
+  await fingers('touchMove', [[0, 100, Y(465)]]);
   await p.waitForFunction(() => !!G.player.steer);
-  await fingers('touchStart', [[0, 100, 465], [1, X(330), 300]]);
-  for (let x = 330; x >= 210; x -= 30) await fingers('touchMove', [[0, 100, 465], [1, X(330) - 330 + x, 300]]);
+  await fingers('touchStart', [[0, 100, Y(465)], [1, X(330), Y(300)]]);
+  for (let x = 330; x >= 210; x -= 30) await fingers('touchMove', [[0, 100, Y(465)], [1, X(330) - 330 + x, Y(300)]]);
   assert.ok(await p.evaluate(() => G.Render.away()) > 0.6 * await tiles(120), '边走边看，画面没动');
   await touch('touchEnd');
 
   // 两根手指张开：放大
   await p.waitForFunction(() => !G.player.steer);
-  await fingers('touchStart', [[0, X(250), 300]]);
-  await fingers('touchStart', [[0, X(250), 300], [1, X(250) + 50, 300]]);
-  await fingers('touchMove', [[0, X(250) - 15, 300], [1, X(250) + 65, 300]]);
-  await fingers('touchMove', [[0, X(250) - 30, 300], [1, X(250) + 80, 300]]);
+  await fingers('touchStart', [[0, X(250), Y(300)]]);
+  await fingers('touchStart', [[0, X(250), Y(300)], [1, X(250) + 50, Y(300)]]);
+  await fingers('touchMove', [[0, X(250) - 15, Y(300)], [1, X(250) + 65, Y(300)]]);
+  await fingers('touchMove', [[0, X(250) - 30, Y(300)], [1, X(250) + 80, Y(300)]]);
   assert.equal(await p.evaluate(() => G.state.settings.zoom), 1.6);
   await touch('touchEnd');
   assert.equal(await p.evaluate(() => G.Panels.isOpen()), false, '捏完了不算点一下');
@@ -205,8 +206,8 @@ async function stick({ p, touch, fingers }) {
   await start();
   assert.ok((await mid('.stick')).x > WIDE / 2 && (await mid('.act-key')).x < WIDE / 2, '没有左右对调');
   a = await me();
-  await touch('touchStart', X(300), 420);
-  await touch('touchMove', X(300) - 50, 420);
+  await touch('touchStart', X(300), Y(420));
+  await touch('touchMove', X(300) - 50, Y(420));
   await p.waitForFunction((x) => G.player.x < x - 20, a.x);
   await touch('touchEnd');
 }
@@ -712,8 +713,8 @@ async function whatsNew({ p }) {
   assert.equal(await q.evaluate(() => document.querySelector('.sheet .body').scrollWidth <= document.querySelector('.sheet .body').clientWidth), true, '单子横着出了界');
   assert.deepEqual(await q.evaluate(() => G.ERRANDS.map((e) => e.icon).filter((n) => !G.Icons.has(n))), [], '见识里有图标没画');
   assert.deepEqual(await q.evaluate(() => G.VERSIONS.flatMap((v) => v.groups.flatMap(([, list]) => list.map((x) => x[0]))).filter((n) => !G.Icons.has(n))), [], '公告上有图标没画');
-  assert.match(await q.textContent('.sheet'), new RegExp('2.0 第七盏渔火'));
-  await q.tap('.row.news:has-text("小屋能扩建了")');
+  assert.ok((await q.textContent('.sheet')).includes(await q.evaluate(() => `${G.VERSION} ${G.VERSIONS[0].name}`)), '公告上头该写着这一版');
+  await q.tap('.row.news:has-text("原来的摆设也能挪")');
   await q.waitForSelector('.row.build.focus');
   assert.match(await q.textContent('.row.build.focus'), /小屋/);
   await q.tap('.sheet .x');
@@ -963,8 +964,8 @@ async function lodge({ p, touch }) {
 
   // 推着摇杆往楼梯上顶，就上了二楼
   await p.evaluate(() => { G.Actor.place(G.player, 24, 15); });
-  await touch('touchStart', 100, 420);
-  await touch('touchMove', 100, 370);
+  await touch('touchStart', 100, Y(420));
+  await touch('touchMove', 100, Y(370));
   await p.waitForFunction(() => G.Sim.where() === 'two');
   await touch('touchEnd');
   await showing(0, 1);
