@@ -787,6 +787,7 @@
     const met = G.Town.at ? '' : meet(x, y);
     if (met) return met;
     if (!G.Town.at && extra('pick', x, y)) return 'extra';
+    if (!G.Town.at) hail(x, y);
 
     const o = S.pick(x, y);
     const behind = o && over(o, x, y) && G.Fishing.nearest(x, y, PICK_CRITTER, (q) => !G.Fishing.hidden(q));      // 摊子、旗子的上半截挡着水面：手指点的是鱼
@@ -826,7 +827,7 @@
   }
   /** 点在岸上东西露出水面的那半截上（脚下不是水，点的地方是水）。 */
   const over = (o, x, y) => y < o.y * TILE && G.Map.isWater(G.map, tileX(x), tileX(y)) && !G.Map.isWater(G.map, o.x, o.y);
-  /** 点到村里的猫、客人、居民、阿舟；手上端着菜时，也归这里管。没点到返回空串。 */
+  /** 点到村里的猫、客人、阿舟；手上端着菜时，也归这里管。没点到返回空串。 */
   function meet(x, y) {
     const p = G.player;
     // 馋猫马上要下手，先顾它；住下的猫不跟客人抢
@@ -842,12 +843,16 @@
       return 'none';
     }
 
-    // 点到居民：打个招呼（头顶冒出名字和在做什么）。这一下点击该干什么还干什么，
-    // 不然站在码头尽头的渔夫会挡路，手快的时候还会误点。
-    const npc = G.Residents.pick(x, y);
     if (G.Tale.pick(x, y)) { G.Tale.chat(); return 'chat'; }
-    if (npc) G.bus.emit('resident:tap', { resident: npc.res, x: npc.actor.x, y: npc.actor.y, text: G.Residents.status(G.state, npc.res) });
     return '';
+  }
+  /**
+   * 点到居民：打个招呼（头顶冒出名字和在做什么）。身边有别人等着的，让人家先答，他不插话。
+   * 这一下点击该干什么还干什么，不然站在码头尽头的渔夫会挡路，手快的时候还会误点。
+   */
+  function hail(x, y) {
+    const npc = G.Residents.pick(x, y);
+    if (npc) G.bus.emit('resident:tap', { resident: npc.res, x: npc.actor.x, y: npc.actor.y, text: G.Residents.status(G.state, npc.res) });
   }
 
   /** 这一点上点得到的东西。在二楼只有楼上的；在外头，盖着屋顶的小馆是一整栋，点不到里头的。 */

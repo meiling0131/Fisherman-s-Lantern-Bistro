@@ -117,7 +117,7 @@
       float(e.x + (Math.random() - 0.5) * 10, e.y - 14 - Math.random() * 6, e.text, { size: 7 + Math.round(4 * e.near), dur: 0.9, color: e.near > 0.66 ? '#ffe27a' : '#fff8e8' });
     },
     'day:tip': (e) => { play('hello'); U.toast(`${e.who}：${e.text.split('。')[0]}`, 'good'); },
-    'day:call': (e) => { play('hello'); float(e.x, e.y - 30, e.say, { dur: 1.5 }); U.toast(e.dish ? '先去出餐台装上，这就送过来' : '出餐台上还没有菜，先去灶上做'); },
+    'day:call': (e) => { play('hello'); float(e.x, e.y - 46, e.say, { dur: 1.5 }); U.toast(e.dish ? '先去出餐台装上，这就送过来' : '出餐台上还没有菜，先去灶上做'); },
     'day:load': (e) => { play('clink'); U.toast(`装了 ${e.n} 份，趁热送过去`, 'good'); },
     'day:hand': (e) => { play('coin'); float(e.x, e.y - 30, e.say, { dur: 1.5 }); float(e.x, e.y - 18, `+${e.pay}`, { icon: 'coin', color: e.hot ? '#ffe27a' : '#fff8e8', big: e.hot }); },
     'day:cold': () => U.toast('食盒凉了，照样收，只是少了赏钱'),
