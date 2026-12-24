@@ -1,5 +1,5 @@
 // 外镇的美术里大家公用的：镇民和过路人、灯柱、车、分店的门脸、村里的驿站，还有怎么把各镇的画摆到地图上。
-// 各镇自己的房子、树、摊子写在自己的文件里（art/sand.js、art/snow.js），用 A.add 登记，每一项是：
+// 各镇自己的房子、树、摊子写在自己的文件里（art/sand.js、art/snow.js），用 A.add 登记；画得多就分两个文件写，后一回 A.add 接着往里添。每一项是：
 //   ground 地面的颜色，写法跟 tiles.js 的 LOOKS 一样
 //   folk 镇民和掌勺的长相，代号别跟别处的重；props 正对着人时手上拿的，画在 16×24 上；stranger(k, n, shirt) 过路人、住客的打扮，k、n 都是 0–4
 //   sprites 地图上的东西怎么画：{ kind: (o, t) => 画布 }，o 是那样东西，t 是几秒；foot 脚下的影子半宽多少
@@ -21,7 +21,11 @@
 
   const ARTS = {};
   const LOOKS = (A.LOOKS = {}), PROPS = {};
-  A.add = (id, def) => { ARTS[id] = def; Object.assign(LOOKS, def.folk); Object.assign(PROPS, def.props); };
+  A.add = (id, def) => {
+    const me = ARTS[id];
+    ARTS[id] = me ? Object.assign({}, me, def, { sprites: Object.assign({}, me.sprites, def.sprites), foot: Object.assign({}, me.foot, def.foot), gallery: () => me.gallery().concat(def.gallery ? def.gallery() : []) }) : def;
+    Object.assign(LOOKS, def.folk); Object.assign(PROPS, def.props);
+  };
   /** 这一处的画；在村里、在海上没有。 */
   A.of = (id) => ARTS[id];
 

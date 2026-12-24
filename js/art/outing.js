@@ -100,6 +100,47 @@
     return b.c;
   });
 
+  // ---------- 大块的坡 ----------
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], CELL = 32;
+  /**
+   * 一片高低起伏的沙丘、雪坡，画在 land 里：光从左上来，照着坡朝哪边挑颜色，平的地方不画，露着底下的地面。
+   * crests 是几道脊，每道 { at: [[x, y, 高], …], up 迎光那边铺多宽, down 背光那边铺多宽, edge: false 不描脊线 }，叠着的地方谁高算谁的；
+   * cols [暗, …, 平, …, 亮] 单数个，正中那个是平地，写什么都行；o.rim 脊线的颜色，o.wave(x, y, d) 波纹：往暗里拨 -1、往亮里拨 1、不动 0，d 是离脊多远。
+   */
+  A.relief = (x0, y0, w, h, crests, cols, o) => {
+    const ink = cols.map(C.hex2rgb), rim = C.hex2rgb(o.rim), mid = (cols.length - 1) / 2, segs = [];
+    crests.forEach((c, k) => { for (let i = 1; i < c.at.length; i++) { const [ax, ay, ah] = c.at[i - 1], [bx, by, bh] = c.at[i], dx = bx - ax, dy = by - ay; segs.push({ c, k, ax, ay, ah, dx, dy, dh: bh - ah, n: dx * dx + dy * dy }); } });
+    const far = (s, x, y) => { const t = G.clamp(((x - s.ax) * s.dx + (y - s.ay) * s.dy) / s.n, 0, 1); return Math.hypot(x - s.ax - s.dx * t, y - s.ay - s.dy * t); };
+    const near = [];                             // 一小块一小块先挑出够得着的几段，一个点一个点算的时候就快
+    for (let cy = 0; cy < h; cy += CELL) for (let cx = 0; cx < w; cx += CELL) {
+      const mx = x0 + cx + CELL / 2, my = y0 + cy + CELL / 2, r = CELL * 0.71, d = segs.map((s) => far(s, mx, my)), least = crests.map((_, k) => Math.min(...d.filter((_, i) => segs[i].k === k)));
+      near.push(segs.filter((s, i) => d[i] - r <= least[s.k] + r && d[i] - r < Math.max(s.c.up, s.c.down)));
+    }
+    const wide = Math.ceil(w / CELL);
+    return Px.gen(w, h, (px, py) => {
+      const x = x0 + px, y = y0 + py, best = [];
+      let top = 0, tone = 0, dist = 0, crest = false;
+      for (const s of near[Math.floor(py / CELL) * wide + Math.floor(px / CELL)]) {
+        const t = G.clamp(((x - s.ax) * s.dx + (y - s.ay) * s.dy) / s.n, 0, 1), ex = x - s.ax - s.dx * t, ey = y - s.ay - s.dy * t, d = Math.hypot(ex, ey), was = best[s.k];
+        if (was !== undefined && d >= was.d) continue;
+        best[s.k] = { d, s, t, ex, ey };
+      }
+      for (const q of best) {
+        if (!q) continue;
+        const { s, d } = q, len = Math.sqrt(s.n), up = q.ex * s.dy - q.ey * s.dx, lit = up < 0 === (s.dy * 0.6 - s.dx * 0.8 < 0), u = d / (lit ? s.c.up : s.c.down);      // 迎光还是背光：看在脊的哪一边
+        if (u >= 1) continue;
+        const z = (s.ah + s.dh * q.t) * (1 - u) * (1 - u);
+        if (z <= top) continue;
+        const face = Math.abs(s.dy * 0.6 - s.dx * 0.8) / len;
+        top = z; dist = d; tone = (lit ? 1 : -1) * (1 - u) * (0.45 + 0.55 * face); crest = d < 1.4 && s.c.edge !== false;
+      }
+      if (!top) return null;
+      if (crest) return rim;
+      const k = G.clamp(Math.floor(mid + tone * mid + (o.wave ? o.wave(x, y, dist, tone) : 0) + (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16), 0, cols.length - 1);
+      return k === mid ? null : ink[k];
+    });
+  };
+
   // ---------- 摆到地图上 ----------
   Object.assign(T.COMMON, {
     dig: (o, t) => A.of(G.map.town).mound(Math.floor(t * 1.6 + o.x * 0.37) % 3 === 0 ? 1 : 0),
