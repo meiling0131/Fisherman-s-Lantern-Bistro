@@ -92,8 +92,8 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await forward(p, () => G.Farm.drag() === 1, 6);
     const f = await farm(p);
     assert.ok([26, 27].every((i) => f.bed[i]), '划过的地都该种上：' + f.bed.slice(20, 30));
-    // 地外头起手，还是拖着看别处。镜头停稳了再挑地方：左半边归摇杆，得按在右半边
-    await settle(p);
+    // 地外头起手，还是拖着看别处。左半边归摇杆，得按在右半边：人放回这一格，镜头才说得准在哪
+    await stand(p, 8, 2);
     const c = await spot(p, 11, 2);
     assert.ok(c.x > WIDE * 0.45, '这一格也该在右半边');
     await touch('touchStart', c.x, c.y);
@@ -108,9 +108,11 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.evaluate(() => { const at = G.map.spots.home || { x: 33, y: 14 }; G.Actor.place(G.player, at.x || 33, at.y || 14); });
     await says(p, '地里还有 10 格活');
     await forward(p, () => G.Farm.running() && G.Farm.covers(G.player.x, G.player.y), 40);
+    await p.evaluate(() => { G.Sim.paused = true; });      // 停着点：手慢一步，挖出来的木牌就把按钮盖住了
     await p.waitForFunction(() => /歇手/.test(document.querySelector('.service').textContent));
     // 歇手，再接着干，干到一格不剩；半路挖出她的木牌，看完收好，接着干
     await p.tap('.service');
+    await p.evaluate(() => { G.Sim.paused = false; });
     assert.equal(await p.evaluate(() => G.Farm.running() || !!(G.player.intent && G.player.intent.farm)), false);
     await says(p, '一趟干完');
     await forward(p, () => G.Panels.current() === 'relic', 60);
