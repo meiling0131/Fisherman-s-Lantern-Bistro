@@ -232,6 +232,39 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.waitForFunction(() => /茄子.*第四垄/.test(document.querySelector('.toasts').textContent));
   }
 
+  /** 菜谱上缺一样料，点「去弄」：地里熟着就去收那一样，种子不给换掉；邻镇也有的，先看自家地里；树上结的，没接到、不当季的照实说。 */
+  async function fetch({ p }) {
+    const said = async (it, words) => { await p.evaluate((q) => { document.querySelector('.toasts').innerHTML = ''; G.Panels.seek(q); }, it); await p.waitForFunction((w) => new RegExp(w).test(document.querySelector('.toasts').textContent), words); };
+    await field(p, { beds: 5, clear: 1, day: 11 });                                       // 大雪：荠菜当季
+    await p.evaluate(() => {
+      const s = G.state;
+      s.farm.pick = 'radish';
+      for (const i of [0, 1, 2, 10, 11, 12]) s.farm.bed[i] = { id: 'greens', age: 9, wet: 9, dry: 0, n: 0 };
+      for (const i of [8, 9, 19]) s.farm.bed[i] = { id: 'cress', age: 99, wet: 9, dry: 0, n: 0 };
+    });
+    await stand(p, 1, 7);
+    await said('cress', '荠菜熟了');
+    await forward(p, () => (G.state.inv.cress || 0) >= 6 && !G.Farm.running(), 40);
+    assert.deepEqual(await p.evaluate(() => [G.state.farm.pick, G.Farm.ripe(G.state, 'veg'), G.Farm.ripe(G.state)]), ['radish', 6, 6], '只收荠菜，手里还是萝卜种子');
+    // 辣椒邻镇有卖，可自家地里正熟着：不领去驿站
+    await p.evaluate(() => { const s = G.state; s.buildings.road = 2; G.Sim.init(s); G.Home.reset(); G.Actor.place(G.player, 34, 14); s.farm.bed[30] = { id: 'chili', age: 99, wet: 9, dry: 0, n: 0 }; });
+    // 订桌那桌差的正是它：大按钮写「去收」，不写「去买」
+    await p.evaluate(() => { const s = G.state, note = { who: '修桥的师傅', line: '', at: 12, n: 2, dish: 'tiger_chili', coins: 40, wood: 0, stone: 0 }; s.clock = 9.5; s.daily.farm.birds = s.daily.farm.swap = 9; s.daily.book = { list: [note, note], pick: 0, left: 2, got: 0, state: '', told: false }; });
+    await says(p, '去收辣椒');                                                              // 说完就点了它
+    await p.waitForFunction(() => /辣椒熟了/.test(document.querySelector('.toasts').textContent));
+    await forward(p, () => (G.state.inv.chili || 0) > 0, 40);
+    // 嫁接：只接了头一棵（柿子，秋冬结）
+    await p.evaluate(() => { G.state.farm.lv.graft = 1; });
+    await said('toon', '香椿');
+    await p.waitForSelector('.sheet [data-id=graft]');
+    await p.tap('.sheet .x');
+    await said('persimmon', '柿子.*摘');
+    await forward(p, () => (G.state.inv.persimmon || 0) > 0, 40);
+    await said('persimmon', '柿子.*明天');
+    await p.evaluate(() => { G.state.day = 18; });
+    await said('persimmon', '柿子.*秋天');
+  }
+
   /** 支线「她的地」头一段：第 4 天一推门老周就说，说完地就是她的了，任务栏指过去。 */
   async function told({ p }) {
     await p.evaluate(() => {
@@ -315,5 +348,5 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     assert.equal(await p.evaluate(() => G.state.farm.bed.filter((b) => b && b.id).length), 30, '菜一棵不少');
   }
   told.field = true;
-  return { '她的地：老周说的': told, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade, '田头换东西': barter, '地里来麻雀': birds };
+  return { '她的地：老周说的': told, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade, '田头换东西': barter, '地里来麻雀': birds, '缺料去地里收': fetch };
 };

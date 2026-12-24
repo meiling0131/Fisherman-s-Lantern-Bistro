@@ -311,7 +311,7 @@
     // 种地，见 village/farm.js
     { id: 'till', icon: 'farm', text: '把头一垄荒地清出来', hint: '小屋后头那块地。走过去草就割了，石头多敲几下；清出来的土，走一趟就种上了。', goal: 10, reward: 100, when: past('field1'), cur: (s) => s.farm.land.filter((n, i) => G.Farm.bed(i) === 0 && !(n > 0)).length },
     { id: 'crop', icon: 'farm', text: '收 70 格菜', hint: '收得越多，往东开得越远：收满 15 格开第二垄，70 格开第三垄。', goal: 70, reward: 400, when: past('field1'), cur: (s) => s.farm.total },
-    { id: 'dig', icon: 'farm', text: '挖出五样旧东西', hint: '一垄底下埋着一样，在石头、树桩底下。五垄都开出来，就挖得齐。', goal: 5, reward: 1500, when: past('field2'), cur: (s) => count(s.farm.found) },
+    { id: 'dig', icon: 'farm', text: '挖出五样旧东西', hint: '一垄底下埋着一样，多半压在草底下，石头底下也有。五垄都开出来，就挖得齐。', goal: 5, reward: 1500, when: past('field2'), cur: (s) => count(s.farm.found) },
     { id: 'giant', icon: 'farm', text: '拔出一个大个头', hint: '同一样菜种成三格见方，浇透了过夜，说不定长成一个。萝卜、白菜、西瓜、南瓜、芋头长得出来。', goal: 1, reward: 600, when: (s) => s.farm.total >= 45, cur: (s) => count(s.farm.bigs) },
     { id: 'sorts', icon: 'farm', text: '集齐 15 样种子', hint: '石头底下、收鱼的货船上，夜里来偷菜的小动物也会落下一包。', goal: 15, reward: 2000, when: (s) => s.farm.total >= 200, cur: (s) => count(s.farm.known) },
     // 出海，见 places/sea.js

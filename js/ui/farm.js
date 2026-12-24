@@ -12,8 +12,8 @@
   const SEASONS = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
   /** 这样菜哪几季种得下：「春夏」。 */
   const when = (id) => Object.keys(SEASONS).filter((k) => F.CROPS[id].when.includes(k)).map((k) => SEASONS[k]).join('');
-  /** 过了季的，最近要等到哪一季。 */
-  const wait = (s, id) => { const all = Object.keys(SEASONS), at = all.indexOf(G.Year.season(s)); return [1, 2, 3].map((k) => all[(at + k) % 4]).find((k) => F.CROPS[id].when.includes(k)); };
+  /** 过了季的，最近要等到哪一季：「秋天」。list 是它哪几季有。 */
+  const wait = (s, list) => { const all = Object.keys(SEASONS), at = all.indexOf(G.Year.season(s)); return SEASONS[[1, 2, 3].map((k) => all[(at + k) % 4]).find((k) => list.includes(k))] + '天'; };
   /** 种子在哪儿能得着。 */
   const where = (id) => { const { from } = F.CROPS[id]; return from === 'boat' ? '收鱼的货船上，一天卖一包' : from > 0 ? `第${nth(from)}垄，压在石头底下` : '她留下的罐子里'; };
 
@@ -37,7 +37,7 @@
     const s = G.state, c = F.CROPS[id];
     G.Audio.play('tap');
     if (c && !F.inSeason(s, id)) {
-      if (!F.roofed(s)) return U.toast(`${c.name}要到${SEASONS[wait(s, id)]}天才种得下。搭了暖棚，过了季也能种`);
+      if (!F.roofed(s)) return U.toast(`${c.name}要到${wait(s, c.when)}才种得下。搭了暖棚，过了季也能种`);
       U.toast(`${c.name}过了季，只种得进暖棚底下`);
     }
     s.farm.pick = id;
@@ -134,17 +134,27 @@
 
   // 不用种、也是自家出的：鸡舍、石磨、嫁接的树
   const FROM = { egg: 'coop', tofu: 'mill', wine: 'mill', persimmon: 'graft', pear: 'graft', plum: 'graft', toon: 'graft' };
-  /** 货郎那儿没有的料：地里种得出，就带去地里；没有种子的说去哪儿找；添置能出的翻到那一页。 */
+  /** 这样料自家这会儿就有：地里熟着，树上结着，鸡舍里放着。 */
+  M.has = (s, it) => F.ripe(s, it) > 0 || (F.open(s) && F.picks(s).some((q) => q.item === it));
+  /** 不用种的那几样：这会儿有就过去拿；一时没有，说清楚哪天有；还没添置的，翻到那一页。 */
+  function made(s, it, name) {
+    const work = FROM[it], ready = F.picks(s).find((q) => q.item === it), tree = F.fruits(s).find((q) => q.item === it);
+    if (!F.lv(s, work) || (work === 'graft' && !tree)) { P.open('farm', { tab: 'work' }); return U.toast(`${name}要先添置${F.WORKS[work].name}`); }
+    U.toast(ready ? (tree ? `树上的${name}熟了，去摘` : `鸡舍里有${name}，去拿`) : work === 'mill' ? `${name}明早才有：夜里拿手上的${G.ITEMS[F.MILLS.find((m) => m[1] === it)[0]].name}做`
+      : tree && !tree.when.includes(G.Year.season(s)) ? `${name}要到${wait(s, tree.when)}才结` : `${name}今天${tree ? '摘' : '拿'}过了，明天还有`);
+    if (ready) G.Sim.walk(ready.x, ready.y, null, 0, true);
+  }
+  /** 货郎那儿没有的料：地里熟着就去收，种得出就带去地里；没有种子的说去哪儿找。 */
   M.seek = (it) => {
     const s = G.state, id = F.ORDER.find((k) => F.CROPS[k].item === it), name = P.itemName(it);
     P.close();
     if (!F.open(s) || (!id && !FROM[it])) return U.toast(G.ITEMS[it].farm ? `${name}要自己种才有` : `${name}这几天没处买，过些日子货郎会带来`);
-    if (!id) return F.lv(s, FROM[it]) ? U.toast(`${name}靠${F.WORKS[FROM[it]].name}，早上去看看`) : P.open('farm', { tab: 'work' });
+    if (!id) return made(s, it, name);
     if (!s.farm.known[id]) return U.toast(`${name}种子在${where(id)}`);
-    const ripe = s.farm.bed.some((b, i) => b && b.id === id && F.stage(s, i) === 4), can = F.inSeason(s, id) || F.roofed(s) > 0;
-    if (can) s.farm.pick = id;
-    U.toast(ripe ? `地里的${name}熟了，去收` : can ? `${name}的种子拿好了，走过空地就种上` : `${name}要到${SEASONS[wait(s, id)]}天才种得下`);
-    if (ripe || can) G.Sim.walk((F.AT.x + 1) * TILE, (F.AT.y + F.AT.h - 0.5) * TILE, null, 0, true);
+    const to = F.lead(s, it, Infinity);
+    if (to.st === 'sow' && !F.inSeason(s, id) && !F.roofed(s)) return U.toast(`${name}要到${wait(s, F.CROPS[id].when)}才种得下`);
+    U.toast({ reap: `地里的${name}熟了，去收`, grow: `${name}种着了，还没熟，去看看`, sow: `${name}的种子拿好了，走过空地就种上` }[to.st]);
+    to.go();
   };
 
   // ---------- 大按钮上的话 ----------

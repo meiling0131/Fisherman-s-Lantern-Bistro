@@ -128,6 +128,8 @@
   const ready = (s, i, item) => F.todo(s, i) === 'reap' && (!item || F.CROPS[s.farm.bed[i].id].item === item);
   /** 熟了几格；给了 item 就只数这一样。 */
   F.ripe = (s, item) => cells.filter((i) => ready(s, i, item)).length;
+  /** 地里熟着的 item，收上来至少几份。 */
+  F.crop = (s, item) => { const c = Object.values(F.CROPS).find((q) => q.item === item); return c ? F.ripe(s, item) * c.n : 0; };
   /** 长到哪一步：0 刚下种 | 1 冒芽 | 2 半大 | 3 快熟 | 4 熟了；空着是 -1。 */
   F.stage = (s, i) => {
     const b = s.farm.bed[i];
@@ -139,6 +141,7 @@
   /** 还要几个钟头才熟（一直不干的话）。 */
   F.hours = (s, i) => { const b = s.farm.bed[i]; return b && b.id ? Math.max(0, (need(b) - b.age) / (b.fast ? LUCK : 1)) : 0; };
 
+  const FRESH = 0.25;                              // 刚下种、刚割过，长到这么多以前干着不算干过：还没来得及浇
   /** 长 hours 个钟头。返回新熟了几格。 */
   F.grow = (s, hours) => {
     const always = F.lv(s, 'canal') > 1;
@@ -147,8 +150,8 @@
       if (!b || !b.id) continue;
       if (!done(b)) {
         const rate = b.fast ? LUCK : 1, left = (need(b) - b.age) / rate, wet = always ? hours : Math.min(b.wet, hours);
-        if (wet < Math.min(hours, left) - 1e-9) b.dry = 1;
         b.age = Math.min(need(b), b.age + rate * (wet + (hours - wet) * SLOW));
+        if (b.age > FRESH && wet < Math.min(hours, left) - 1e-9) b.dry = 1;
         if (done(b)) ripe++;
       }
       b.wet = Math.max(0, b.wet - hours);
@@ -216,9 +219,9 @@
   /** 在第 i 格干一下，返回干了什么。by 是农人那位居民，老板娘自己干的不写。 */
   F.work = (s, i, by) => { const what = F.todo(s, i, by); if (what) DO[what](s, i, by); return what; };
 
-  /** 今天宜种什么：手上有的、当季的里挑一样，按日子定。 */
+  /** 今天宜种什么：手上有的、当季的里挑一样，按日子定。当天得着的种子明天才算进来，一天里不变。 */
   F.lucky = (s) => {
-    const list = F.ORDER.filter((id) => s.farm.known[id] && inSeason(s, id));
+    const list = F.ORDER.filter((id) => (F.CROPS[id].from === 'jar' ? s.farm.known[id] : s.farm.known[id] < s.day) && inSeason(s, id));
     return list[Math.floor(G.hash2(s.day * 7 + 3, 97) * list.length)] || '';
   };
 
@@ -265,26 +268,26 @@
     { tree: 4, item: 'plum', when: ['spring', 'summer'] }, { tree: 10, item: 'toon', when: ['spring'] },
   ];
   const FRUIT = 6;                                 // 一棵一天几份
-  /** 接好了的几棵：{ tree 第几棵树, item, ripe 今天摘得到 }。 */
-  F.fruits = (s) => GRAFTS.slice(0, F.lv(s, 'graft')).map(({ tree, item, when }) => ({ tree, item, ripe: when.includes(G.Year.season(s)) && !s.daily.farm.fruit[tree] }));
+  /** 接好了的几棵：{ tree 第几棵树, item, when 哪几季结, ripe 今天摘得到 }。 */
+  F.fruits = (s) => GRAFTS.slice(0, F.lv(s, 'graft')).map((g) => Object.assign({ ripe: g.when.includes(G.Year.season(s)) && !s.daily.farm.fruit[g.tree] }, g));
 
-  /** 走到跟前就捡：鸡舍的蛋、树上的果子。 */
-  F.pickUp = (s) => {
-    const p = G.player, near = (x, y, r) => G.dist(p.x, p.y, x, y) < r, d = s.daily.farm;
-    const mid = (F.COOP.x + F.COOP.w / 2) * TILE, foot = (F.COOP.y + F.COOP.h) * TILE;
-    if (d.eggs > 0 && near(mid, foot, 24)) {
-      const n = G.addItem(s, 'egg', d.eggs);
-      d.eggs = 0;
-      G.Auto.log(s, 'farm', n);
-      emit('farm:egg', { item: 'egg', n, x: mid, y: foot });
+  /** 眼下走过去就捡得到的：鸡舍的蛋、树上的果子。{ item, n, x, y, got 捡走了记一笔 }。 */
+  F.picks = (s) => {
+    const d = s.daily.farm, list = [];
+    if (d.eggs > 0) list.push({ item: 'egg', n: d.eggs, x: (F.COOP.x + F.COOP.w / 2) * TILE, y: (F.COOP.y + F.COOP.h) * TILE, got: () => { d.eggs = 0; } });
+    for (const { tree, item, ripe } of F.fruits(s)) {
+      const o = ripe && G.map.trees[tree];
+      if (o) list.push({ item, n: FRUIT * twice(s), x: center(o.x), y: center(o.y), got: () => { d.fruit[tree] = 1; } });
     }
-    for (const t of F.fruits(s)) {
-      const o = t.ripe && G.map.trees[t.tree];
-      if (!o || !near(center(o.x), center(o.y), 24)) continue;
-      d.fruit[t.tree] = 1;
-      const n = G.addItem(s, t.item, FRUIT * twice(s));
-      G.Auto.log(s, 'farm', n);
-      emit('farm:egg', { item: t.item, n, x: center(o.x), y: center(o.y) });
+    return list;
+  };
+  F.pickUp = (s) => {
+    for (const { item, n, x, y, got } of F.picks(s)) {
+      if (G.dist(G.player.x, G.player.y, x, y) >= 24) continue;
+      got();
+      const k = G.addItem(s, item, n);
+      G.Auto.log(s, 'farm', k);
+      emit('farm:egg', { item, n: k, x, y });
     }
   };
 
@@ -456,11 +459,19 @@
   /** 歇手：站住，剩下的回头再干。 */
   F.stop = () => { const p = G.player; running = false; if (p.intent && p.intent.farm) { G.Actor.stop(p); p.intent = null; } };
   /** 一趟干完：哪儿近去哪儿，走顺的那边先，直到没活。给了 o（见 only）就只去收那一样，收够了接着办他的。推一下摇杆就停。 */
-  F.run = (o) => { const s = G.state; if (!F.open(s) || !F.left(s)) return false; only = o || null; running = true; onward(s); return true; };
+  F.run = (o) => {
+    const s = G.state;
+    if (!F.open(s) || !F.left(s)) return false;
+    if (G.player.floor === 2) return G.Sim.down(() => F.run(o)) !== 'blocked';
+    only = o || null; running = true; onward(s);
+    return true;
+  };
+  /** 只收 item 这一样：手上够 n 份、或者熟的收完了，就接着办 then。没有熟着的返回假。 */
+  F.fetch = (s, item, n, then) => F.ripe(s, item) > 0 && F.run({ item, enough: () => (s.inv[item] || 0) >= n, then });
   function onward(s) {
     const p = G.player, busy = new Set(queue.flat()), skip = (i) => busy.has(i) || (only && !ready(s, i, only.item));
     const best = only && only.enough() ? -1 : F.nearest(s, G.Actor.tileOf(p), null, skip, p.dir);
-    if (best < 0) { if (!queue.length) { running = false; if (only) only.then(); else emit('farm:done', { x: p.x, y: p.y }); } return; }
+    if (best < 0) { if (!queue.length) { running = false; if (!only) emit('farm:done', { x: p.x, y: p.y }); else if (only.then) only.then(); } return; }
     if (F.todo(s, best) === 'hit') { if (chip(s, best) !== 'move') running = false; return; }
     const c = spot(best);
     if (G.Sim.walk(c.x, c.y, () => { if (running) onward(s); }, 3, true) === 'move') p.intent.farm = 1; else running = false;
@@ -470,7 +481,7 @@
 
   F.update = (dt, s, me) => {
     if (!F.open(s)) return;
-    const ripe = F.grow(s, dt / G.SEC_PER_HOUR);
+    const ripe = G.Tale.night ? 0 : F.grow(s, dt / G.SEC_PER_HOUR);      // 他回来那晚钟停着，地里也停着
     if (ripe) emit('farm:ripe', { n: ripe });
     if (!me) return;
     tend(dt, s);
@@ -526,8 +537,20 @@
 
   // ---------- 跟村里接上 ----------
 
-  /** 箭头指到地里：没干完的活跟前；都干完了就指地当中。 */
-  F.spot = (s, label) => { const t = G.Actor.tileOf(G.player), i = F.open(s) ? F.nearest(s, t) : -1, c = i < 0 ? F.POLE : F.at(i); return { x: center(c.x), y: center(c.y), label: label || '自家的地' }; };
+  /** 箭头指到地里：没干完的活跟前；都干完了就指地当中。给了 want(i)，先找合意的那几格，在长着、没活的也算。 */
+  F.spot = (s, label, want) => {
+    const t = G.Actor.tileOf(G.player), hit = want && F.open(s) ? cells.filter(want) : [], i = F.open(s) ? F.nearest(s, t, null, hit.length ? (k) => !hit.includes(k) : null) : -1;
+    const c = i >= 0 ? F.at(i) : hit.length ? F.at(hit[0]) : F.POLE;
+    return { x: center(c.x), y: center(c.y), label: label || '自家的地' };
+  };
+  /** 要 item 这样菜：熟着就去收（手上够 n 份了，接着办 then），在长就去看看，一棵没有就拿上种子去种。 */
+  F.lead = (s, item, n, then) => {
+    const id = F.ORDER.find((k) => F.CROPS[k].item === item), mine = (i) => { const b = s.farm.bed[i]; return !!b && b.id === id; }, ripe = F.ripe(s, item) > 0;
+    const st = ripe ? 'reap' : cells.some(mine) ? 'grow' : 'sow', t = F.spot(s, { reap: '收', grow: '看看', sow: '种' }[st] + G.ITEMS[item].name, ripe ? (i) => ready(s, i, item) : mine);
+    return Object.assign(t, { st, go() { if (ripe) return F.fetch(s, item, n, then); if (st === 'sow') s.farm.pick = id; return G.Sim.walk(t.x, t.y, null, 0, true); } });
+  };
+  /** 地里长着个大个头：走过去，一直拔到出来。 */
+  F.giant = (s) => { const g = s.farm.big, c = g && F.at(g.i); return g && { x: center(c.x + 1), y: center(c.y + 1), label: '拔' + F.CROPS[g.id].name, go: () => chip(s, BIG, Object.assign({ w: 3, h: 3 }, c)) }; };
   /** 挡路的石头树桩、大个头、田头的摆设、竹竿上的灯，排进村子的地图，见 base/map.js。 */
   F.lay = (s, add, light) => {
     if (!F.open(s)) return;
@@ -565,7 +588,7 @@
     pick(x, y) {
       const s = G.state, i = F.open(s) ? F.index(tile(x), tile(y)) : -1;
       if (i < 0) return false;
-      if (inBig(s, i)) return chip(s, BIG, Object.assign({ w: 3, h: 3 }, F.at(s.farm.big.i))) !== 'none';
+      if (inBig(s, i)) return F.giant(s).go() !== 'none';
       if (!F.free(s, i)) emit('toast', { text: `再收 ${F.short(s)} 格，就能往这边开`, kind: 'info' });
       return F.todo(s, i) === 'hit' && chip(s, i) !== 'none';
     },

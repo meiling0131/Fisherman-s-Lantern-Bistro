@@ -41,7 +41,7 @@
   /** 订桌的快来了，料还没备齐。 */
   function booked(s) {
     const o = G.Booking.today(s), it = o && !o.state && s.clock >= o.at - 3 && G.Booking.lack(s);
-    return it && say('book', `${o.at > 12 ? '傍晚' : '中午'}那桌还差 ${G.Booking.short(s)} 份 · 去${G.FISH[it] ? '抓' : '买'}${G.ITEMS[it].name}`, () => G.Panels.seek(G.Booking.lack(G.state)));
+    return it && say('book', `${o.at > 12 ? '傍晚' : '中午'}那桌还差 ${G.Booking.short(s)} 份 · 去${G.Panels.how(it)}${G.ITEMS[it].name}`, () => G.Panels.seek(G.Booking.lack(G.state)));
   }
   function boat(s) {
     const go = () => visit((o) => o.kind === 'boat');

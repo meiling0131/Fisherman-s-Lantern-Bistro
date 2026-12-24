@@ -754,7 +754,7 @@ test('give：手上有就走到他跟前递过去，不够的先给这些；没�
   G.Farm.start(s);
   assert.ok(until(() => ev(s).st === 'on'));
   assert.ok(G.Farm.gap(G.Sim.guide().x, G.Sim.guide().y) < 20, '手上没有，去地里');
-  assert.equal(G.Sim.guide().label, '收白菜', '屏幕上写成「去收白菜」');
+  assert.equal(G.Sim.guide().label, '种白菜', '一棵也没有，屏幕上写成「去种白菜」');
   assert.match(D.card(s).tip, /5 份白菜/);
   s.inv.napa = 2;
   const f = D.folk.a, near = () => { until(() => !f.moving, 5); put(f.x, f.y + 14); };
@@ -769,6 +769,26 @@ test('give：手上有就走到他跟前递过去，不够的先给这些；没�
   assert.equal(D.pick(f.x, f.y - 10), true);
   assert.equal(s.inv.napa, 6, '只拿差的那几份');
   assert.ok(until(() => ev(s).st === 'done'));
+});
+
+test('give：地里熟着他要的那样，箭头指着它；点「带我去」就只收它，收够了送到他手上；没熟、没种的照实说', () => {
+  const s = world([make({ task: { kind: 'give', item: 'radish', goal: 5 }, until: 24 })]), F = G.Farm;
+  F.start(s);
+  s.farm.land.fill(0);
+  s.farm.total = F.OPEN[4];
+  s.farm.pick = '';
+  assert.ok(until(() => ev(s).st === 'on'));
+  const cell = () => F.index(Math.floor(G.Sim.guide().x / TILE), Math.floor(G.Sim.guide().y / TILE)), bed = (id, age) => ({ id, age, wet: 14, dry: 0, n: 0 });
+  for (const i of [0, 1, 2, 10, 11, 12]) s.farm.bed[i] = bed('greens', 9);
+  assert.equal(G.Sim.guide().label, '种萝卜');
+  s.farm.bed[47] = bed('radish', 1);
+  assert.deepEqual([G.Sim.guide().label, cell()], ['看看萝卜', 47]);
+  for (const i of [38, 48, 49]) s.farm.bed[i] = bed('radish', F.CROPS.radish.grow);
+  assert.equal(G.Sim.guide().label, '收萝卜');
+  assert.ok([38, 48, 49].includes(cell()), '指着熟了的萝卜，不是最近的青菜');
+  G.Sim.navigate(G.Sim.guide());
+  assert.ok(until(() => ev(s).st === 'done', 60), `一路办完，不用再按：给了 ${ev(s).n} 份`);
+  assert.equal(F.ripe(s, 'veg'), 6, '青菜没动');
 });
 
 test('play：说完就开；没玩好能再来；玩得漂亮多给', () => {
