@@ -757,9 +757,9 @@ async function whatsNew({ p }) {
   assert.deepEqual(await q.evaluate(() => G.ERRANDS.map((e) => e.icon).filter((n) => !G.Icons.has(n))), [], '见识里有图标没画');
   assert.deepEqual(await q.evaluate(() => G.VERSIONS.flatMap((v) => v.groups.flatMap(([, list]) => list.map((x) => x[0]))).filter((n) => !G.Icons.has(n))), [], '公告上有图标没画');
   assert.ok((await q.textContent('.sheet')).includes(await q.evaluate(() => `${G.VERSION} ${G.VERSIONS[0].name}`)), '公告上头该写着这一版');
-  await q.tap('.row.news:has-text("原来的摆设也能挪")');
-  await q.waitForSelector('.row.build.focus');
-  assert.match(await q.textContent('.row.build.focus'), /小屋/);
+  const link = await q.evaluate(() => G.VERSIONS[0].groups.flatMap(([, list]) => list).find((x) => x[3]));      // 带「›」的头一条：一点就到那儿
+  await q.tap(`.row.news:has-text("${link[1]}")`);
+  await q.waitForFunction((name) => G.Panels.current() === name, link[3]);
   await q.tap('.sheet .x');
   await q.waitForSelector('.row.news', { timeout: 5000 });
   const passed = await q.evaluate(() => G.VERSIONS.slice(1).filter((v) => v.news > G.state.news).map((v) => v.v));      // 好久没来：跳过去的几版也列着，点开就看
