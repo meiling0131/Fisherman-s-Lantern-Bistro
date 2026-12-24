@@ -1,5 +1,5 @@
 // 温泉馆关了门以后：半夜来偷泡的小家伙、它们留在池边的东西；帮手轮着来泡；老板娘自己泡一池，阿舟在隔壁。
-// 动作键、点击、指路也在这儿接（登记给 base/sim.js 的 S.extras）。话在 ui/bathtalk.js，画在 art/bathfolk.js。不依赖 DOM。
+// 动作键、点击、指路也在这儿接（登记给 base/sim.js 的 S.extras）。话在 ui/bathtalk.js，画在 art/bathfolk.js。晚到的，不依赖 DOM。
 (function (G) {
   'use strict';
 
@@ -36,9 +36,11 @@
   /** 开局、天亮：还早的话，它还在池子里。 */
   B.wake = (s) => {
     const q = B.tubs[0];
+    for (const id of Object.keys(s.bath.seen)) if (!B.BEASTS[id]) delete s.bath.seen[id];      // 不认得的（存档坏了）不算
+    if (!B.BEASTS[s.bath.left]) s.bath.left = '';
     B.bathing = null; B.steep = 0; B.mate = null;
     tonight.day = 0;
-    B.beast = s.bath.left && s.clock < UNTIL && q ? { id: s.bath.left, x: q.def.seats[1][0] * TILE, y: q.def.seats[1][1] * TILE, st: 'soak', t: 0 } : null;
+    B.beast = s.bath.left && s.clock < UNTIL && q ? { id: s.bath.left, x: 1.95 * TILE, y: 15 * TILE, st: 'soak', t: 0 } : null;
   };
   /** 捡起它留下的。返回 { id, item, n, first }。 */
   B.gather = (s) => {
@@ -133,9 +135,6 @@
     G.bus.emit('bath:rise', { tub: q, dip: s.bath.dip === s.day, x: p.x, y: p.y });
     return true;
   };
-  /** 今晚泡透了没有。泡透了的，睡得晚也算睡足；两样都占，多管两个钟头。 */
-  B.soaked = (s) => s.bath.dip === s.day;
-  B.MORE = 2;
   function bath(dt, s, me) {
     if (!B.bathing) return;
     if (!me || G.player.steer || !B.inside(G.player.x, G.player.y)) { B.rise(s); return; }
@@ -167,8 +166,8 @@
     near(p) {
       const s = G.state;
       if (!B.here(s)) return null;
-      if (B.bathing) return { kind: 'bath', label: '起来', target: { icon: 'bh-steam', rise: true } };
-      if (s.bath.left && !B.beast && G.dist(p.x, p.y, (LEFT.x + 0.5) * TILE, (LEFT.y + 0.5) * TILE) < 26) return { kind: 'bath', label: '捡起来', target: { icon: 'bh-paw', gift: true } };
+      if (B.bathing) return { kind: 'bath', label: '起来', target: { icon: 'bh_steam', rise: true } };
+      if (s.bath.left && !B.beast && G.dist(p.x, p.y, (LEFT.x + 0.5) * TILE, (LEFT.y + 0.5) * TILE) < 26) return { kind: 'bath', label: '捡起来', target: { icon: 'bh_paw', gift: true } };
       return null;
     },
     act(o) { if (o.gift) B.gather(G.state); },
@@ -195,4 +194,5 @@
   };
   /** 登记给动作键。开局、每天早上各来一回，不会登记两遍。 */
   B.join = () => { if (!S.extras.includes(mod)) S.extras.push(mod); };
+  if (G.state) B.init(G.state);                  // 这几份是晚到的：局已经开了，当场补上
 })(globalThis.G = globalThis.G || {});

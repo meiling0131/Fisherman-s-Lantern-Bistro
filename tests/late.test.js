@@ -1,13 +1,14 @@
 'use strict';
 // 外镇的画晚到：标题出来以后才下载，路上断了也不碍着村里过日子。一处的画是 js/art/<代号>*.js 和 js/ui/<代号>*.js；
 // js/art/<代号>icons.js 不算，那是在自家村子里也看得见的（小图标、家具、那边来的人），跟着头一批来。
-// 登记过的每一处都查，连 tests/sample 里那份样子也照它该在的位置排进来一起查。添一处新地方不用改这一份。
+// 自家村子里盖起来才用得上的（tests/helpers.js 的 LATER）也晚到，规矩一样。登记过的每一处都查，连 tests/sample 里那份样子也照它该在的位置排进来一起查。添一处新地方不用改这一份。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { gzipSync } = require('node:zlib');
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
+const { LATER } = require('./helpers');
 
 const read = (f) => readFileSync(resolve(__dirname, '..', f), 'utf8');
 const files = [...read('index.html').matchAll(/<script (?:type="late" )?src="([^"]+)"/g)].map((m) => m[1]).filter((f) => f !== 'js/main.js');
@@ -26,7 +27,7 @@ function browser() {
 const run = (box, list) => { for (const f of list) vm.runInContext(read(f), box, { filename: f }); return box.G; };
 /** 先不带外镇的画，把别的都装起来。 */
 const { TOWNS, Town: { IDS: ids } } = run(browser(), files.filter((f) => /\bjs\/(core|base|shop|village|places|story)/.test(f)));
-const own = (id) => files.filter((f) => new RegExp(`\\bjs/(art|ui)/${id}\\w*\\.js$`).test(f) && !f.endsWith(`/${id}icons.js`)), late = new Set(ids.flatMap(own));
+const own = (id) => files.filter((f) => new RegExp(`\\bjs/(art|ui)/${id}\\w*\\.js$`).test(f) && !f.endsWith(`/${id}icons.js`)), home = files.filter((f) => LATER.some((re) => re.test(f))), late = new Set(ids.flatMap(own).concat(home));
 const early = files.filter((f) => !late.has(f));
 
 function begin(G) {
@@ -107,6 +108,24 @@ for (const id of ids) {
     assert.ok(size <= 6144, `${f} 压好了还有 ${size} 字节`);
   });
 }
+
+test('自家村里晚到的几份没到：盖好了的照样开得了局、过得了夜；到了当场补上', () => {
+  const box = browser(), G = run(box, early), s = begin(G);
+  s.buildings.bath = 5; Object.assign(s.bath, { name: '听雪汤', day: 3 });
+  for (let n = 0; n < 2; n++) {
+    G.Sim.init(s); s.clock = 14.5;
+    for (let t = 0; t < 3; t += 0.05) G.Sim.update(0.05);
+    G.Sim.sleep(); G.Sim.nextDay();
+    G.Map.refresh(G.map, s);
+    for (const o of G.map.objects) G.Objects.sprite(o, { state: s, time: 1, frame: 0, look: '' });      // 画不出来就先不画，不报错
+  }
+  assert.equal(G.Bath.tubs.length, 0);
+  run(box, home);
+  assert.equal(G.Bath.tubs.length, 4);
+  s.clock = 14.5;
+  for (let t = 0; t < 3; t += 0.05) G.Sim.update(0.05);
+  assert.ok(!lacking(G, s).includes('bath'));
+});
 
 test('石桥底下过长船：船头刚伸进去、船尾还没出来，都压在桥底下，不盖住桥面', () => {
   const G = run(browser(), files), s = begin(G), env = { state: s, time: 1, frame: 0, look: '' };

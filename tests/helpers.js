@@ -1,12 +1,15 @@
 'use strict';
-// 照 index.html 里的先后加载规则那一层：core.js 和 base、shop、village、places、story 五个文件夹，都不碰浏览器。
+// 照 index.html 里的先后加载规则那一层：core.js 和 base、shop、village、places、story 五个文件夹，都不碰浏览器。晚到的几份（type="late"）也一起装。
 const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-for (const [, file] of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script src="(js\/(?:core\.js|(?:base|shop|village|places|story)\/[^"]+))"/g)) require(path.join(root, file));
+for (const [, file] of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script (?:type="late" )?src="(js\/(?:core\.js|(?:base|shop|village|places|story)\/[^"]+))"/g)) require(path.join(root, file));
 
 const G = globalThis.G || {};
+
+/** 自家村子里盖起来才用得上、开了局才下载的，一样一行（外镇的另算，照镇的代号认）。 */
+const LATER = [/^js\/(places|art|view|ui)\/bath(?!icons)\w+\.js$/];
 
 /** 固定随机种子并返回一份开局状态。 */
 function fresh(seed) {
@@ -134,4 +137,4 @@ function roam(id, s, days, panels) {
   return { trips, stuck };
 }
 
-module.exports = { G, fresh, record, asciiMap, schooled, sampleTown, grown, roam };
+module.exports = { G, LATER, fresh, record, asciiMap, schooled, sampleTown, grown, roam };

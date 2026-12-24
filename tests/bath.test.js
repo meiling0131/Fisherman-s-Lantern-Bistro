@@ -487,9 +487,9 @@ test('老存档补得上，坏的收拾干净；存一回读一回一样不少',
   Object.assign(bad.bath, { name: '  <i>\n', fame: -5, seen: { 老虎: 3, deer: 'x', rabbit: 4 }, left: '老虎', crew: { 999: 3 }, slip: [null, { n: 2 }, 7] });
   bad.daily.bath = { got: [null, { n: 'x' }] };
   s = G.deserialize(JSON.stringify(bad));
+  G.Sim.init(s); run(1);
   assert.deepEqual([s.bath.name, s.bath.fame, s.bath.seen, s.bath.left, s.bath.crew, s.bath.slip.length], ['i', 0, { rabbit: 4 }, '', {}, 1]);
   assert.deepEqual(s.daily.bath.got.map((q) => q.n), [0, 0]);
-  G.Sim.init(s); run(1);
   const t = open(5, {}, 15);
   t.bath.fame = 33; B().close(t, 0);
   const again = G.deserialize(JSON.stringify(G.Sim.snapshot()));

@@ -1,5 +1,5 @@
 // 温泉馆的客人和汤倌：一场来几位、门口等着、下水、烫着了跳起来、起来付钱、回去；温泉蛋的篮子；汤倌一口一口照看过去。
-// 水温、草药、价钱见 places/bath.js。不依赖 DOM。
+// 水温、草药、价钱见 places/bathwater.js。晚到的，不依赖 DOM。
 // 客人 { id, seed, town 哪儿来的, room 住哪间客房（-1 不是住店的）, who 有名有姓的是谁, party 一起来的是同一个数、size 一共几位, actor, from 从哪儿来, k 第几场,
 //   st: come 路上 | wait 门口等 | in 往池边走 | dress 换衣裳 | soak 泡着 | hot 烫得跳出来了 | out 起来了 | gone 回去,
 //   tub, seat, ail 身上怎么了, lo hi 爱多烫的水, warm 泡透了几成, cure 药对了几成, egg 蛋好不好, tries 撒错几回, flowers 开了几朵, waited 在门口等了多久 }
