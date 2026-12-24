@@ -676,7 +676,7 @@
     const can = G.DISH_ORDER.filter((id) => G.Cooking.unlocked(s, id)), pick = t.dish ? can.filter((id) => id === t.dish) : t.hint ? can.filter((id) => G.Orders.match(t.hint, id)) : can;
     return pick.length ? pick : can;
   }
-  const holding = (s) => Object.values(ev(s).hold).reduce((a, b) => a + b, 0);
+  const holding = (s) => G.sum(ev(s).hold);
   const ready = (s, t) => menu(s, t).filter((id) => s.dishes[id] > 0).sort((a, b) => s.dishes[b] - s.dishes[a])[0] || '';
   const dishName = (s, t) => { const l = menu(s, t); return l.length === 1 ? G.RECIPES[l[0]].name : '一份菜'; };
   const counter = () => G.map.restaurant.pickup.map((c) => ({ x: center(c.x), y: center(c.y) }));
@@ -834,7 +834,7 @@
     /** 在小屋里再添几件家具；手里没剩下的，就从已经摆着的里头算，不为难人。 */
     place: {
       away: true,
-      setup(s, t, fresh) { if (fresh) ev(s).base = Math.min(s.home.put.length, Object.values(s.home.own).reduce((a, b) => a + b, 0) - t.n); },
+      setup(s, t, fresh) { if (fresh) ev(s).base = Math.min(s.home.put.length, G.sum(s.home.own) - t.n); },
       update(dt, s, t) { const v = ev(s); v.n = G.clamp(s.home.put.length - v.base, 0, t.n); if (v.n >= t.n) finish(s); },
       guide: () => thing('home', '回小屋'),
       tip: (t) => `回小屋，添上 ${t.n} 件家具。`,

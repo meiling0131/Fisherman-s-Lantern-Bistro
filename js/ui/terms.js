@@ -178,8 +178,7 @@
 
   /** 平常的节气：这句能挂大半天，客房的活儿、别处一点就完的事（换上新衣裳、给猫起名）先说。 */
   const daily = (s) => {
-    const inn = s.inn.rooms.length && !G.Residents.count(s, 'page') && G.Inn.todo(s).length;
-    return inn || G.UI.asks.later.some((fn) => fn !== daily && fn(s)) ? null : errand(s, false);
+    return G.Inn.mine(s).length || G.UI.asks.later.some((fn) => fn !== daily && fn(s)) ? null : errand(s, false);
   };
 
   // ---------- 右上角的签筒 ----------

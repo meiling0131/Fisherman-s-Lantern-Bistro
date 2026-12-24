@@ -1,5 +1,5 @@
 // 支线的提示：谁吃完了还有话、收到什么、哪座楼能动工了、一条线讲完了、早上门口多了什么；骆驼、集上的人头顶冒的话。
-// 规则在 story/side.js，话在 story/lore.js，画在 art/lore.js，一段一段在 ui/scenes.js 里放，讲到哪了写在任务面板里（ui/panels.js）。
+// 规则在 story/side.js，话在 story/lore.js，画在 art/lore.js，一段一段在 ui/scenes.js 里放，讲到哪了写在任务面板里（ui/plan.js）。
 (function (G) {
   'use strict';
 

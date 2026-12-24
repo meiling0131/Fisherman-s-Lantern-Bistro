@@ -1,0 +1,67 @@
+// 界面公用的零件：建节点、转义、断句、逐字露出、二选一、键盘看故事、星星。别的界面文件都从 G.UI 里拿。
+(function (G) {
+  'use strict';
+
+  const U = (G.UI = {});
+  const ico = (U.ico = G.Icons.img);
+
+  /** 一段 HTML 变成一个节点。 */
+  U.node = (html) => {
+    const t = document.createElement('template');
+    t.innerHTML = html.trim();
+    return t.content.firstElementChild;
+  };
+  /** 转义后再放进模板。 */
+  U.esc = (v) => String(v).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+  /** 一段话按标点切成小截，放不下时只在标点后面换行。 */
+  const CLAUSE = /[^，。！？：；]+[，。！？：；]*/g;
+  U.phrases = (t) => U.esc(t).replace(CLAUSE, '<i class="ph">$&</i>');
+
+  // ---------- 说故事用的几样（整屏的 ui/scenes.js、当面说话的 ui/talk.js） ----------
+  /** 一句话逐字露出来，放进 p 里；没露的先占着位置，换行不会跳。返回 (n) => 露出前 n 个字。 */
+  U.typing = (p, text) => {
+    p.textContent = '';
+    const parts = (text.match(CLAUSE) || [text]).map((t) => {
+      const el = p.appendChild(U.node('<i class="ph"><span></span><span class="off"></span></i>'));
+      return { t, k: -1, on: el.firstChild, off: el.lastChild };
+    });
+    return (n) => {
+      let from = 0;
+      for (const c of parts) {
+        const k = G.clamp(n - from, 0, c.t.length);
+        from += c.t.length;
+        if (k === c.k) continue;
+        c.k = k;
+        c.on.textContent = c.t.slice(0, k);
+        c.off.textContent = c.t.slice(k);
+      }
+    };
+  };
+  /** 二选一：两句话摆成两个按钮，放进 box。 */
+  U.picks = (box, texts) => texts.forEach((t, i) => { const el = box.appendChild(U.node('<button class="act alt" data-a="pick"></button>')); el.dataset.i = i; el.textContent = t; });
+  /** 动作键一按下就开了新的一层，同一下的 click 会落在上头：手指在这几层上重新按过才算数。返回 (e) => 这一下算不算误碰。 */
+  U.stray = (...nodes) => {
+    let pressed = false;
+    for (const n of nodes) n.addEventListener('pointerdown', () => { pressed = true; }, true);
+    return (e) => e.isTrusted && e.detail > 0 && !pressed;
+  };
+  /** 用键盘看故事：空格、回车往下走，1、2 选，Esc 跳过。on() 是正放着，picks() 是摆着的两个按钮。 */
+  U.readKeys = ({ on, picks, choose, step, skip }) => window.addEventListener('keydown', (e) => {
+    if (!on() || e.metaKey || e.ctrlKey || e.altKey) return;
+    const go = [' ', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.key), two = picks(), at = two.indexOf(document.activeElement);
+    if (e.key === 'Escape') skip();
+    else if (two.length && ['1', '2'].includes(e.key)) choose(e.key - 1);
+    else if (two.length && e.key.startsWith('Arrow')) two[at ? 0 : 1].focus();
+    else if (two.length && go) { if (at < 0) two[0].focus(); else choose(at); }
+    else if (go) step();
+    else return;
+    e.preventDefault();
+  });
+
+  U.starsHtml = (n, cls) => {
+    let out = '';
+    for (let i = 1; i <= 5; i++) out += ico(i <= n ? 'star' : 'starOff', cls);
+    return out;
+  };
+})(globalThis.G = globalThis.G || {});

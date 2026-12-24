@@ -6,7 +6,6 @@
   const V = (G.FlavorUI = {});
   const F = G.Flavor, P = G.Panels, { ico, esc } = G.UI, name = P.itemName;
   const AXES = Object.keys(G.TASTES), PIPS = 5;
-  const WORD = ['不要', '一点点', '要', '越多越好'];
   const stars = (n, cls) => `<span class="fl-stars ${cls || ''}">${[1, 2, 3].map((i) => ico(i <= n ? 'star' : 'starOff', 's')).join('')}</span>`;
   V.stars = stars;
   const what = (it) => Object.keys(F.ADDS[it]).map((k) => `${G.TASTES[k]}+${F.ADDS[it][k]}`).join(' ');
@@ -33,7 +32,7 @@
       const want = t.taste[k], known = heard[k], d = now[k] - want, hit = known && !d;
       let pips = '';
       for (let i = 1; i <= PIPS; i++) pips += `<i class="${i <= base[k] ? 'on' : i <= now[k] ? 'add' : ''}${known && i === want ? ' want' : ''}"></i>`;
-      return `<div class="fl-bar ${k}${hit ? ' hit' : ''}"><b>${G.TASTES[k]}</b><span class="fl-pips">${pips}</span><em>${!known ? '？' : hit ? '正好' : d > 0 ? (want ? '重了' : '不要') : WORD[want]}</em></div>`;
+      return `<div class="fl-bar ${k}${hit ? ' hit' : ''}"><b>${G.TASTES[k]}</b><span class="fl-pips">${pips}</span><em>${!known ? '？' : hit ? '正好' : d > 0 ? (want ? '重了' : '不要') : G.MUCH[want]}</em></div>`;
     }).join('')}</div>`;
   }
   /** 这样料现在怎么拿：手上有 | 货郎卖，点一下买一份 | 得去镇上买。 */

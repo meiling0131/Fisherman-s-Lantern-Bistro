@@ -5,14 +5,13 @@
 
   const V = (G.TownUI = {});
   const P = G.Panels, { ico, esc } = G.UI, name = P.itemName;
-  const WORD = ['不要', '一点点', '要', '越多越好'];
   const here = () => G.TOWNS[G.Town.at];
 
   // ---------- 零件 ----------
 
   /** 五样口味，一样一块；没问到的写问号。 */
   V.tastes = (id, heard) => `<div class="tastes">${Object.keys(G.TASTES).map((k) => (heard[k]
-    ? `<span class="taste ${k}"><b>${G.TASTES[k]}</b>${WORD[G.TOWNS[id].taste[k]]}</span>` : `<span class="taste off"><b>${G.TASTES[k]}</b>？</span>`)).join('')}</div>`;
+    ? `<span class="taste ${k}"><b>${G.TASTES[k]}</b>${G.MUCH[G.TOWNS[id].taste[k]]}</span>` : `<span class="taste off"><b>${G.TASTES[k]}</b>？</span>`)).join('')}</div>`;
   const urls = {};
   const url = (key, fn) => urls[key] || (urls[key] = fn().toDataURL());
   /** 说话的人：头像、名字、一句话。 */
@@ -132,7 +131,7 @@
     render: (arg) => {
       const s = G.state, q = said(arg), me = s.towns[G.Town.at], n = G.Town.heard(s, G.Town.at);
       return `${speaker(arg.id, q.name, q.text)}
-        ${q.fresh ? `<div class="jot">记进口味本：<span class="taste ${q.axis}"><b>${G.TASTES[q.axis]}</b>${WORD[q.level]}</span></div>` : ''}
+        ${q.fresh ? `<div class="jot">记进口味本：<span class="taste ${q.axis}"><b>${G.TASTES[q.axis]}</b>${G.MUCH[q.level]}</span></div>` : ''}
         <div class="sec">${here().name}的口味 <small>${n}/5${n < 5 ? '，再问问别人' : '，全问到了'}</small></div>${V.tastes(G.Town.at, me.heard)}
         <div class="btns"><button class="act go wide" data-a="ok">记下了</button></div>`;
     },

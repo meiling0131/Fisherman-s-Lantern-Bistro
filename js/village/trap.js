@@ -18,7 +18,7 @@
 
   /** 笼里现在有什么：{ 鱼: 条数 }。 */
   T.fish = (s) => (s.trap.hauls ? s.trap.fish : T.FIRST);
-  T.count = (s) => Object.values(T.fish(s)).reduce((a, b) => a + b, 0);
+  T.count = (s) => G.sum(T.fish(s));
 
   const poolOf = (s) => POOL[Math.min(G.tool(s).tier, POOL.length - 1)];
   /** 笼里会进哪几种鱼。 */
@@ -46,7 +46,7 @@
     const first = !s.trap.hauls;
     s.trap.hauls++;
     s.trap.fish = rest;
-    G.Auto.log(s, 'trap', Object.values(got).reduce((a, b) => a + b, 0));
+    G.Auto.log(s, 'trap', G.sum(got));
     G.bus.emit('trap:haul', { got, left, first });
     return { got, left };
   };

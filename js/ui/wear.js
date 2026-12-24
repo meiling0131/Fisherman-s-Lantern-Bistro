@@ -133,7 +133,7 @@
 
   U.init = () => {
     G.bus.on('wear:got', ({ id }) => { gift = id; G.UI.toast(`收到「${thing(id).name}」，挂进衣橱了`, 'good'); });
-    // 衣橱到日子的那天早上说一声（别的到日子的东西在 ui/hud.js 里说）
+    // 衣橱到日子的那天早上说一声（别的到日子的东西在 ui/toast.js 里说）
     G.bus.on('day:start', () => { const s = G.state; if (!s.wear.seen && G.Gate.today(s).some((q) => q.key === 'wardrobe')) G.UI.toast('小屋里多了只衣橱，条子上只有两个字：阿锦', 'good'); });
     // 客人夸一句：只有真应景的日子
     G.Town.hear('customer:served', ({ customer: c }) => {

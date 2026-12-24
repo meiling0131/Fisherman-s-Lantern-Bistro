@@ -1084,6 +1084,7 @@ async function trip({ p, touch }) {
     s.quest.index = 27; s.quest.done = false; s.draws = 99; s.flags.boat = true; s.day = 10; s.daily = G.newDaily(10); s.daily.plan = 'giant'; s.clock = 10; s.coins = 3000;
     s.inv.crucian = 30;
     for (const h of G.Story.HOPES) s.tale.hopes[h.id] = 1;
+    G.Tale.visitor = G.Side.visitor = () => null;                                 // 故事里的客人不来：一回村就弹出他的话，后头点不着
     G.Residents.sync(s);
     s.residents[0].job = 'chef'; s.residents[1].job = 'waiter';
     G.Map.refresh(G.map, s);
@@ -1123,7 +1124,7 @@ async function trip({ p, touch }) {
   assert.equal(await p.evaluate(() => G.Town.heard(G.state, 'sand')), 5);
 
   // 叉鱼：大按钮领到水边，再用动作键叉。大鱼要拉锯，在「拉大鱼」那段测，这里不碰
-  await p.evaluate(() => { G.Fishing.bigChance = () => 0; for (const f of G.fish) f.big = false; });
+  await p.evaluate(() => { G.Fishing.bigChance = () => 0; Object.assign(G.FISH.loach, { cruise: 0, flee: 0, alert: 0 }); for (const f of G.fish) f.big = false; });      // 鱼不乱游，回回叉得着
   await says(p, '叉银鳅 0/3');
   await forward(p, () => !G.player.moving && !G.player.intent, 20);
   for (let i = 0; i < 60 && (await p.evaluate(() => G.Town.fishes())) < 3; i++) {

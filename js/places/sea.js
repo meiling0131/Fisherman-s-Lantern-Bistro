@@ -75,7 +75,6 @@
 
   const lerp = (a, b, k) => a + (b - a) * k;
   const px = (v) => v * TILE;
-  const total = (o) => Object.values(o).reduce((a, n) => a + n, 0);
   const level = (s) => s.buildings.dock;
 
   Z.init = () => { Z.trip = null; };
@@ -391,7 +390,7 @@
     const at = ahead();
     if (!at) { t.wait = 3; return; }
     const lacking = bottles().some((id) => !s.sea.notes[id]);
-    const odds = [['shoal', 40], ['crate', 24], ['boat', total(Z.spare(s)) ? 13 : 0], ['dolphin', 8], ['bottle', lacking ? 8 : 2]];
+    const odds = [['shoal', 40], ['crate', 24], ['boat', G.sum(Z.spare(s)) ? 13 : 0], ['dolphin', 8], ['bottle', lacking ? 8 : 2]];
     const kind = (t.first && FIRSTS[t.count]) || G.weightedPick(odds, (q) => q[1] * (q[0] === t.last ? 0.45 : 1))[0];
     if (kind === 'shoal') Z.school(Z.species(at.x, at.y, s.clock), at.x, at.y);
     else if (!Z.drop(kind, at.x, at.y)) return;

@@ -115,14 +115,13 @@
 
   // ---------- 每个人今天的账 ----------
 
-  const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
   const NOTHING = { got: {}, cook: {}, serve: 0, room: 0, hit: 0 };
   /** 这个人今天干了多少：got 带回来什么，cook 做了什么菜，serve 端了几盘，room 客房里忙了几趟，hit 在工地敲了几下。只看不改。 */
   R.work = (s, r) => s.daily.work[r.id] || NOTHING;
   /** 记账用的那一页。 */
   const book = R.book = (s, r) => s.daily.work[r.id] || (s.daily.work[r.id] = { got: {}, cook: {}, serve: 0, room: 0, hit: 0 });
   /** 身上背着几件。 */
-  R.bag = (r) => sum(r.load);
+  R.bag = (r) => G.sum(r.load);
   const isFish = (it) => !!G.ITEMS[it] && G.ITEMS[it].kind === 'fish';
   function credit(s, r, it, n) {
     const got = book(s, r).got;
@@ -324,7 +323,7 @@
 
   /** 背着东西的，该往回送就送：背满 full 件、出来够久了、客人正等着手上这种，就走一趟。正在送返回 true。 */
   function haul(n, dt, s, full) {
-    const r = n.res, a = n.actor, load = r.load, size = sum(load);
+    const r = n.res, a = n.actor, load = r.load, size = G.sum(load);
     n.out += dt;
     if (!size) { n.haul = false; return false; }
     n.think -= dt;
@@ -345,11 +344,11 @@
     if (n.think > 0) return true;
     n.think = RETRY;
     const got = R.unload(s, r);
-    if (sum(got)) {
+    if (G.sum(got)) {
       a.act = { type: 'grab', t: 0, dur: 0.3 };
       G.bus.emit('resident:haul', { resident: r, got, x: a.x, y: a.y });
     }
-    if (!sum(load)) { n.haul = false; n.out = 0; n.water = ''; n.dest = null; a.carry = null; }
+    if (!G.sum(load)) { n.haul = false; n.out = 0; n.water = ''; n.dest = null; a.carry = null; }
     return true;
   }
   const load1 = (r, it, n) => { const load = r.load || (r.load = {}); load[it] = (load[it] || 0) + n; };

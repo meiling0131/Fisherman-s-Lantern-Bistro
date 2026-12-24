@@ -329,3 +329,8 @@ test('接了的条子写进日程', () => {
   K().choose(s, 0);
   assert.deepEqual(G.Events.timetable(s).filter((x) => x.kind === 'book').map((x) => x.from), [12]);
 });
+
+test('几点来，说成人话', () => {
+  assert.equal(K().when({ at: 12 }), '中午 12 点');
+  assert.equal(K().when({ at: 18 }), '傍晚 6 点');
+});

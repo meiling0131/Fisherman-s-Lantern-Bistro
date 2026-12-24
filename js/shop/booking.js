@@ -56,6 +56,8 @@
     if (!b.list.length) b.list = write(s);
     return b.list;
   };
+  /** 说好几点来：「中午 12 点」「傍晚 6 点」。 */
+  K.when = (o) => (o.at > 12 ? `傍晚 ${o.at - 12} 点` : `中午 ${o.at} 点`);
   /** 接下第 i 张；-1 是都不接。 */
   K.choose = (s, i) => {
     const list = K.offer(s), b = s.daily.book;

@@ -1063,7 +1063,7 @@
     speed: { open: 66, wait: 36 },   // 歇着的时候，一秒当几秒过
     step: 1 / 15,                    // 世界一步跑多久（秒）
   };
-  const things = (s) => ({ fish: G.fishCount(s), wood: s.wood, stone: s.stone, dish: Object.values(s.dishes).reduce((a, b) => a + b, 0) });
+  const things = (s) => ({ fish: G.fishCount(s), wood: s.wood, stone: s.stone, dish: G.sum(s.dishes) });
   const few = (s) => G.Orders.room(s) < G.tableCount(s) && G.fishCount(s) < G.fishCap(s);
 
   /** 现在歇，歇到什么时候：{ kind, name 哪一市, at 几点, to 停在几点 }。kind：open 等开门 | wait 他今晚到，去渡口等他。 */

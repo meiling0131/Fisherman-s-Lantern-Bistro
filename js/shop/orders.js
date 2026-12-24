@@ -185,7 +185,7 @@
   /** 大约还够招待几份：现成的、灶上锅里的，加上手上的料（贵的先算，大锅菜垫底）。 */
   O.meals = (s) => {
     const inv = stock(s), no = beyond(s);
-    let n = Object.values(s.dishes).reduce((a, b) => a + b, 0) + G.Cooking.making(s) + s.pot.n;
+    let n = G.sum(s.dishes) + G.Cooking.making(s) + s.pot.n;
     for (const id of dear(s, O.menu(s).filter((q) => sets(inv, q) && !no(q))).sort((a, b) => G.serves(a) - G.serves(b))) {      // 料不够的先筛掉：每一步都要算，别白问价钱
       const k = sets(inv, id), needs = G.RECIPES[id].needs;
       n += k * G.serves(id);

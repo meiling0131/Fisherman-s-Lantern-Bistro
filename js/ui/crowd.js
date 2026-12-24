@@ -99,10 +99,11 @@
   /** 没别的事了，大按钮说什么：料不够就去备，不然歇到开门。头两天任务还有路可走的，先不提：任务条上的箭头正领着她认路。 */
   CU.ask = (s) => {
     const plan = G.Sim.restPlan();
-    if (plan.kind === 'wait') return G.Sim.restWhy() ? null : ['rest', '去渡口等他 · 天黑船就到'];
+    const rest = (label) => (G.Sim.restWhy() ? null : { act: 'rest', label, go: () => G.Sim.rest() });
+    if (plan.kind === 'wait') return rest('去渡口等他 · 天黑船就到');
     if (G.UI.target && s.day < 3) return null;
     const prep = !s.open && G.Sim.restock(true);
-    return prep ? ['prep', `${prep.say} · ${prep.label}`] : G.Sim.restWhy() ? null : ['rest', restLabel(plan)];
+    return prep ? { act: 'prep', label: `${prep.say} · ${prep.label}`, go: () => G.Sim.navigate(G.Sim.restock(true)) } : rest(restLabel(plan));
   };
   let kept = [];                         // 歇着的时候攒下的话，起来再说
   CU.hold = (text, kind) => { if (kind && !kept.some((k) => k[0] === text)) kept.push([text, kind]); };

@@ -46,7 +46,6 @@
     }
   };
 
-  const total = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   const put = (o, it, n) => { o[it] = (o[it] || 0) + n; };
   const isFish = (it) => G.ITEMS[it] && G.ITEMS[it].kind === 'fish';
 
@@ -60,7 +59,7 @@
 
   /** 箱子里有什么：{ 东西: 件数 }。 */
   A.box = (s, id) => s.auto.box[id] || (s.auto.box[id] = {});
-  A.count = (s, id) => total(A.box(s, id));
+  A.count = (s, id) => G.sum(A.box(s, id));
   const def = (id) => G.BUILDINGS[id];
   A.cap = (s, id) => def(id).cap[s.buildings[id]];
   /** 这台机器现在出得来哪几样（划掉的也算）。 */
@@ -140,10 +139,10 @@
       if (n) got[it] = n;
       if (box[it] > n) rest[it] = box[it] - n;
     }
-    if (!total(got)) return null;
+    if (!G.sum(got)) return null;
     s.auto.box[id] = rest;
-    A.log(s, id, total(got));
-    const r = { got, left: total(rest) };
+    A.log(s, id, G.sum(got));
+    const r = { got, left: G.sum(rest) };
     G.bus.emit('auto:collect', Object.assign({ id }, r));
     return r;
   };
@@ -159,7 +158,7 @@
   /** 从 from 那儿挑最缺的装一趟，最多 n 件；没得送返回 null。 */
   function pack(s, from, n) {
     const load = {}, lack = lacking(s);
-    let spare = total(source(s, from));
+    let spare = G.sum(source(s, from));
     if (from === 'trap' && s.pot.got && s.pot.line) spare -= POT_KEEP;
     let room = Math.floor(G.fishCap(s) * FULL) - G.fishCount(s) - A.cargo.reduce((k, c) => k + Object.keys(c.load).reduce((m, it) => m + (isFish(it) ? c.load[it] : 0), 0), 0);
     while (n-- > 0 && spare-- > 0) {
@@ -171,7 +170,7 @@
       put(load, it, 1);
       if (isFish(it)) room--;
     }
-    return total(load) ? load : null;
+    return G.sum(load) ? load : null;
   }
   /** 货郎那边缺什么补什么：菜单上用得着、又快没了的配菜。返回这一趟的货；用不着返回 null。 */
   function order(s, n) {
@@ -195,7 +194,7 @@
       if (n) got[it] = n;
       if (c.from !== 'shop' && n < c.load[it]) back(s, c.from, it, c.load[it] - n);
     }
-    if (c.from !== 'shop') A.log(s, c.from, total(got));
+    if (c.from !== 'shop') A.log(s, c.from, G.sum(got));
     return got;
   }
   /** 装不下的、没到站的，放回原来的箱子。 */
@@ -274,7 +273,7 @@
       if (c.t < c.dur) continue;
       A.cargo.splice(i--, 1);
       const got = arrive(s, c);
-      if (total(got)) G.bus.emit('auto:arrive', { from: c.from, got });
+      if (G.sum(got)) G.bus.emit('auto:arrive', { from: c.from, got });
     }
     drift(s, dt);
   };

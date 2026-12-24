@@ -422,3 +422,13 @@ test('日结里写着客栈今天进账多少', () => {
   const got = G.Inn.give(s, 0);
   assert.equal(G.Sim.sleep().inn, got.coins);
 });
+
+test('楼上哪些事要自己跑：没客房、请了小二，都不用操心', () => {
+  const s = begin();
+  lodge(s, 0, { ask: 'water' });
+  assert.deepEqual(G.Inn.mine(s), G.Inn.todo(s));
+  assert.equal(G.Inn.mine(s).length, 1);
+  s.residents.push({ id: 1, name: '阿福', look: 1, house: 'house1', job: 'page' });
+  assert.deepEqual(G.Inn.mine(s), []);
+  assert.deepEqual(G.Inn.mine(begin({ inn: 0 })), []);
+});

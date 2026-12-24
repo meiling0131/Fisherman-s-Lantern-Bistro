@@ -152,7 +152,7 @@
     return true;
   };
 
-  Sc.init = (root) => {
+  Sc.init = (hud, root) => {
     layer = root;
     G.Tale.show = Sc.play;
     G.UI.readKeys({ on: () => cur, picks: () => [...cur.p.querySelectorAll('[data-a=pick]')], choose, step, skip: finish });

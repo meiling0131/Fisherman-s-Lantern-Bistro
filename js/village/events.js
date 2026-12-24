@@ -69,7 +69,7 @@
     // 鱼宴快到了：这一汛六成是主题鱼
     const pool = Object.assign({}, def.pool), feast = G.Feast.run(s);
     if (feast && feast.kind === kind) {
-      const rest = Object.values(pool).reduce((a, b) => a + b, 0);
+      const rest = G.sum(pool);
       for (const sp of feast.fish) pool[sp] = (1.5 * rest) / feast.fish.length;
     }
     const kinds = Object.keys(pool);

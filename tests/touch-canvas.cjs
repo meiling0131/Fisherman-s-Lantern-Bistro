@@ -38,11 +38,11 @@ module.exports = ({ assert }) => {
       const d = g.getImageData(0, 0, 12, 6).data, at = (x, y) => [...d.slice((y * 12 + x) * 4, (y * 12 + x) * 4 + 4)].join();
       let same = true;
       for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) same = same && at(x, y) === at(x + 6, y);
-      return { first, bitmap: bit instanceof ImageBitmap, same, red: at(2, 2), seldom: Px.quick(seldom) === seldom, live: Px.quick(live) === live, other: Px.quick(bit) === bit, world: Object.hasOwn(document.getElementById('world').getContext('2d'), 'drawImage') };
+      return { first, bitmap: bit instanceof ImageBitmap, same, red: at(2, 2), lost: g.isContextLost ? g.isContextLost() : '不知道', seldom: Px.quick(seldom) === seldom, live: Px.quick(live) === live, other: Px.quick(bit) === bit, world: Object.hasOwn(document.getElementById('world').getContext('2d'), 'drawImage') };
     });
     assert.ok(r.first, '头几回照着小图画');
     assert.ok(r.bitmap, '画过几回就换成位图');
-    assert.ok(r.same && r.red === '200,85,61,255', `位图画出来和小图一样：${r.red}`);
+    assert.ok(r.same && r.red === '200,85,61,255', `位图画出来和小图一样：${r.red}，两边${r.same ? '' : '不'}一样，画布白了没有：${r.lost}`);
     assert.ok(r.seldom && r.live && r.other, '只画过一两回的、会变的、不是小图的，原样给回来');
     assert.ok(r.world, '大画面上画的都走这条路');
   }

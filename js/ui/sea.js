@@ -6,7 +6,6 @@
   const V = (G.SeaUI = {});
   const P = G.Panels, Z = G.Sea, M = G.SeaMap, L = G.SeaLore;
   const { ico, esc } = G.UI, name = (it) => ({ coins: '金币', wood: '木头', stone: '石头' }[it] || P.itemName(it));
-  const sum = (o) => Object.values(o).reduce((a, n) => a + n, 0);
   const dear = (s) => (a, b) => G.menuPrice(s, b, true) - G.menuPrice(s, a, true);      // 贵的在前。和 places/sea.js 一样按原价比，不管本村吃腻了什么
 
   // ---------- 算给人看的 ----------
@@ -89,7 +88,7 @@
 
   function orders(s, have) {
     const all = V.check(s, have);
-    if (!all.length) return `<div class="note">${sum(s.daily.sea.fed) ? '今天点菜的都送到了。明天换几家等着。' : '今天没人点菜。'}</div>`;
+    if (!all.length) return `<div class="note">${G.sum(s.daily.sea.fed) ? '今天点菜的都送到了。明天换几家等着。' : '今天没人点菜。'}</div>`;
     const best = Z.trip ? all : V.check(s, Z.fill(s, false));                  // 出餐台上的全用上，能凑到几份
     return all.map((o, i) => {
       const lack = o.parts.find((p, k) => p.on < p.n && best[i].parts[k].on < p.n), dish = lack && !Z.trip ? V.suggest(s, lack.kind) : '';
@@ -105,12 +104,12 @@
     if (!ids.length) return '<div class="note">出餐台上还没有菜。做好的放在那儿，再来装船。</div><button class="act alt" data-a="cook" data-id="">去灶台</button>';
     return `<div class="sea-hold">${ids.map((id) => {
       const k = load[id] || 0;
-      return `<div class="berth${k ? ' on' : ''}">${ico(id, 'l')}<span>${esc(name(id))}</span><div class="step"><button data-a="less" data-id="${id}" aria-label="少装一份" ${k ? '' : 'disabled'}>−</button><b>${k}<small>/${s.dishes[id]}</small></b><button data-a="more" data-id="${id}" aria-label="多装一份" ${k < s.dishes[id] && sum(load) < Z.room(s) ? '' : 'disabled'}>+</button></div></div>`;
+      return `<div class="berth${k ? ' on' : ''}">${ico(id, 'l')}<span>${esc(name(id))}</span><div class="step"><button data-a="less" data-id="${id}" aria-label="少装一份" ${k ? '' : 'disabled'}>−</button><b>${k}<small>/${s.dishes[id]}</small></b><button data-a="more" data-id="${id}" aria-label="多装一份" ${k < s.dishes[id] && G.sum(load) < Z.room(s) ? '' : 'disabled'}>+</button></div></div>`;
     }).join('')}</div>`;
   }
   /** 底下一直看得见的那一条：船舱多满、为什么走不了、两个大按钮。 */
   function foot(s) {
-    const n = sum(load), room = Z.room(s), why = Z.why(s), to = pick && Z.chart(s) && Z.known(s).includes(pick) ? pick : '';
+    const n = G.sum(load), room = Z.room(s), why = Z.why(s), to = pick && Z.chart(s) && Z.known(s).includes(pick) ? pick : '';
     return `<div class="sea-foot"><div class="room">${ico('hold')}<span>船舱</span><div class="bar green"><i style="width:${Math.round(100 * n / Math.max(1, room))}%"></i></div><b>${n}/${room}</b></div>
       ${why ? `<div class="note warn">${esc(why)}</div>` : ''}
       <div class="btns"><button class="act${n ? ' alt' : ''}" data-a="fill" ${V.stock(s).length ? '' : 'disabled'}>照单装<small>先装单子上的，空处也装满</small></button>
@@ -146,7 +145,7 @@
     const lit = Z.lit(s), sec = (t, small) => `<div class="sec">${t} <small>${small}</small></div>`;
     if (Z.trip) {
       const have = aboard();
-      return `${sec('谁在等菜', lit ? '灯都亮着' : `${G.fmtTime(Z.LIT)} 亮灯`)}${orders(s, have)}${sec('船舱', sum(have) ? `还有 ${sum(have)} 份，现在卖 ${Z.rate().toFixed(1)} 倍价` : '空着')}${cells(have)}`;
+      return `${sec('谁在等菜', lit ? '灯都亮着' : `${G.fmtTime(Z.LIT)} 亮灯`)}${orders(s, have)}${sec('船舱', G.sum(have) ? `还有 ${G.sum(have)} 份，现在卖 ${Z.rate().toFixed(1)} 倍价` : '空着')}${cells(have)}`;
     }
     return `${sec('谁在等菜', lit ? '灯都亮着' : `${G.fmtTime(Z.LIT)} 亮灯`)}${orders(s, load)}${sec('出餐台上的菜', '点加号装上船')}${hold(s)}`;
   }

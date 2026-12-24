@@ -129,6 +129,8 @@
     const rank = { water: 0, dish: 1, bed: 2 };
     return list.sort((a, b) => b.ok - a.ok || rank[a.kind] - rank[b.kind]);
   };
+  /** 其中要老板娘自己跑的：没客房、请了小二就没有。 */
+  I.mine = (s) => (s.inn.rooms.length && !G.Residents.count(s, 'page') ? I.todo(s) : []);
   /** 这间房眼下要老板娘做什么：送热水、送菜、铺床；没事是空串。 */
   I.need = (s, room) => {
     const r = s.inn.rooms[room];

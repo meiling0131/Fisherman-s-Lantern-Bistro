@@ -18,6 +18,12 @@ test('开局状态', () => {
   assert.equal(s.residents.length, 0);
 });
 
+test('各项加起来：对象按值加，没有就是 0', () => {
+  assert.equal(G.sum({ crucian: 3, carp: 4 }), 7);
+  assert.equal(G.sum({}), 0);
+  assert.equal(G.sum(undefined), 0);
+});
+
 test('生鲜上限随仓库等级变化', () => {
   const s = fresh();
   const caps = [];

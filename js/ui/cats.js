@@ -7,7 +7,6 @@
   const C = G.Cats, P = G.Panels, A = G.WearArt, LIFT = G.Inn.LIFT;
   const { ico, esc, phrases: words } = G.UI;
   const PINK = '#ffd0d8', LOVE = ['#ff9ab0', '#ffc4d0', '#ffd65a'];
-  const pct = (x) => Math.round(x * 100) + '%';
 
   // ---------- 地图上的猫 ----------
 
@@ -243,7 +242,7 @@
 
   /** 好处写明白。 */
   const good = (s) => {
-    return `<span>${ico('coin', 's')}房钱 <b>+${pct(C.rent(s) - 1)}</b></span><span>${ico('clock', 's')}客人多等 <b>+${pct(C.patience(s) - 1)}</b></span><span>${ico('crucian', 's')}每天早上 <b>${2 + C.grown(s)} 条鱼</b></span>`;
+    return `<span>${ico('coin', 's')}房钱 <b>+${P.pct(C.rent(s) - 1)}</b></span><span>${ico('clock', 's')}客人多等 <b>+${P.pct(C.patience(s) - 1)}</b></span><span>${ico('crucian', 's')}每天早上 <b>${2 + C.grown(s)} 条鱼</b></span>`;
   };
   const DOES = [['pet', '摸摸', '摸过了'], ['fed', '喂', '喂过了'], ['play', '逗逗', '逗过了']];
   function row(s, v, focus) {
