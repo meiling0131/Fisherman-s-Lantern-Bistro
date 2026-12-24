@@ -6,8 +6,8 @@ const { G, fresh, record } = require('./helpers');
 const DT = 0.05;
 const H = () => G.Home;
 const D = () => G.Decor;
-/** 各镇送的几样：游记记满了送的、镇上人给的、换来的，在各镇自己的测试里管。 */
-const AFAR = new Set(G.Town.IDS.flatMap((id) => { const o = G.TOWNS[id].out; return [o.gift, ...[...o.talks, ...(o.swap ? o.swap.offers : [])].flatMap((q) => Object.keys(q.give || {}))]; }));
+/** 各镇送的几样：游记记满了送的、镇上人给的、换来的，在各镇自己的测试里管；渔船带回来的在 crew.test.js 里管。 */
+const AFAR = new Set(G.Town.IDS.flatMap((id) => { const o = G.TOWNS[id].out; return [o.gift, ...[...o.talks, ...(o.swap ? o.swap.offers : [])].flatMap((q) => Object.keys(q.give || {}))]; }).concat(G.Crew.FINDS.map((f) => f.decor), 'early_back'));
 
 /** 开一局。day 第几天、clock 几点、lv 小馆几级、cot 小屋几级、coins 金币；故事从第 1 天讲起。 */
 function start(o) {

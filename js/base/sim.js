@@ -37,6 +37,8 @@
     ['build:done', (e) => { if (e.id === 'dock' && !G.Town.at) G.Fishing.shoo(); }],      // 船停下来了，那一片水面的鱼让开
     ['boat:come', refresh],       // 货船靠岸、开走
     ['boat:leave', refresh],
+    ['crew:cast', refresh],       // 雇人开的渔船出海、回来
+    ['crew:back', refresh],
     ['open:changed', (p) => G.Hours.changed(G.state, p.open)],
     ['customer:arrive', () => G.Hours.came()],
     ['customer:served', (e) => { if (e.customer.home) G.Tale.fed(); else G.Booking.served(G.state, e.customer); }],
@@ -1063,6 +1065,7 @@
     G.Events.update(dt, S.ctx);
     G.Booking.update(dt, s);
     G.Boat.update(s);
+    G.Crew.update(s);
     if (me) G.Fishing.update(dt, S.ctx);
     G.Trap.update(s, dt);
     G.Auto.update(dt, s);
@@ -1216,6 +1219,7 @@
     G.Fight.reset();
     G.Restaurant.clear(s);
     G.Auto.settle(s);
+    G.Crew.settle(s);
     G.Residents.settle(s);
     G.Days.settle(s);
     G.Bath.settle(s);
@@ -1236,7 +1240,7 @@
       day: s.day, hour: s.clock,
       earned: s.stats.earnedToday, tips: s.stats.tipsToday,
       served: s.stats.servedToday, lost: s.stats.lostToday, caught: s.stats.caughtToday,
-      wages: pay.paid, quit: pay.quit, fix, inn: s.daily.inn, mart: s.daily.bazaar.coins, sea: s.daily.sea.coins, bath: G.Bath.today(s),
+      wages: pay.paid, quit: pay.quit, fix, inn: s.daily.inn, mart: s.daily.bazaar.coins, sea: s.daily.sea.coins, bath: G.Bath.today(s), crew: s.daily.crew.coins,
       coins: s.coins, rep: s.rep, stars: G.stars(s),
     };
     // 睡着的时候工地照常干活：今天剩下的钟点，加上夜里的 6 小时

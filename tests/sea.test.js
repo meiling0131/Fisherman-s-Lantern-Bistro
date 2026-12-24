@@ -739,7 +739,7 @@ test('点船坞：下过水就是出海，没下水还是盖房子；人在海�
 });
 
 test('船坞造好，停船的那片水面鱼让开', () => {
-  const s = begin({ lv: 0 }), cell = G.map.moor.cells[0], x = (cell % G.map.w + 0.5) * T, y = (Math.floor(cell / G.map.w) + 0.5) * T;
+  const s = begin({ lv: 0 }), cell = G.map.moor.dock.cells[0], x = (cell % G.map.w + 0.5) * T, y = (Math.floor(cell / G.map.w) + 0.5) * T;
   const f = Object.assign({}, G.fish[0], { x, y }); G.fish.push(f);
   s.buildings.dock = 1; G.bus.emit('build:done', { id: 'dock', level: 1 });
   assert.ok(!G.fish.includes(f));

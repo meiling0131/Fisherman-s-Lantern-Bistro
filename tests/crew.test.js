@@ -1,0 +1,529 @@
+'use strict';
+// 渔船：雇来的船工一天开一趟。船停在哪儿、什么时候出去回来、三种差事各带回什么、一天挣多少、存档。
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { G, fresh, record } = require('./helpers');
+
+const C = G.Crew, R = G.Residents;
+/**
+ * 渔船 lv 级、hands 位船工的一局，第 day 天早上 6 点。o：skill 手艺几级，lights 听过几盏灯的故事，job 差事，inv 仓库里有什么，cap 仓库几级，gifts 每人的本事，
+ * fresh 渔船那条支线还没听。别的故事都讲完了，店里也没有客人来，单看船。
+ */
+function bay(lv = 1, hands = 1, o = {}) {
+  const s = fresh(o.seed);
+  Object.assign(s.buildings, { restaurant: 5, stove: 5, workshop: 4, storage: 5, storage2: o.cap || 5, storage3: o.cap || 5, pier: 3, dock: 5, road: 3, trawler: lv, house1: 3, house2: 3, house3: 3, house4: 3 });
+  Object.assign(s, { day: o.day || 26, coins: o.coins == null ? 5000 : o.coins }); Object.assign(s.tale, { from: 1, home: 24 }); s.side.free = s.gate.free = 1; s.stats.served = 9999; s.quest.index = 99;
+  s.daily = G.newDaily(s.day);
+  for (const { id } of G.Side.ARCS.flatMap((a) => a.steps)) if (!(id.startsWith('light') && +id.slice(5) > (o.lights == null ? 6 : o.lights)) && !(o.fresh && id.startsWith('crew'))) s.side.seen[id] = 24;
+  Object.assign(s.crew, { job: o.job || 'fish' }, o.crew);
+  Object.assign(s.inv, o.inv);
+  G.Restaurant.arrivalRate = () => 0; G.CUSTOMER.soonUntil = 0; G.CUSTOMER.residentMeal = 0;
+  G.Sim.init(s);
+  G.Home.leave();
+  s.residents.slice(0, hands).forEach((r, i) => { r.lv = o.skill || 1; r.job = 'sailor'; if (o.gifts) r.sea = { k: o.gifts[i], n: 0 }; });
+  return s;
+}
+const npcOf = (r) => G.npcs.find((n) => n.res === r);
+function run(seconds, cond, dt = 0.05) { let t = 0; for (; t < seconds && !(cond && cond()); t += dt) G.Sim.update(dt); return t; }
+const until = (h) => run(900, () => G.state.clock >= h || G.Sim.dayOver);
+const plain = (goods) => Object.keys(goods).reduce((n, id) => n + goods[id] * G.Bazaar.plain(id), 0);
+const hands = (s) => s.residents.filter((r) => r.job === 'sailor');
+/** 只算账，不看人走路：解缆、靠岸、都搬完。返回这一趟的账。 */
+function trip(s) { s.clock = C.CAST; C.cast(s); s.clock = C.landAt(s); C.land(s); const d = JSON.parse(JSON.stringify(s.daily.crew)); C.settle(s); return d; }
+const wages = (s) => hands(s).reduce((n, r) => n + R.wage(s, r, 'sailor'), 0);
+/** 一直过到第二天早上。 */
+function sleep(s) { G.Sim.sleep(); G.Sim.nextDay(); G.Home.leave(); return s; }
+
+// ---------- 船和人 ----------
+
+test('造船：要船坞 3 级、小馆 5 级，故事讲到了才行；四级，越往后越贵', () => {
+  const s = fresh(), def = G.BUILDINGS.trawler;
+  Object.assign(s, { coins: 9e6, wood: 9e4, stone: 9e4, day: 20 }); s.tale.from = 1; s.gate.free = 1; s.side.free = 1;
+  Object.assign(s.buildings, { restaurant: 5, pier: 3, dock: 2 });
+  assert.equal(def.max, 4);
+  assert.deepEqual(def.levels.slice(1).map((c) => c.coins), [30000, 80000, 170000, 300000]);
+  assert.match(G.Building.canUpgrade(s, 'trawler').reasons.map((r) => r.code).join(), /story/, '老存档也要从头听');
+  s.side.seen.crew1 = s.side.seen.crew2 = 24;
+  assert.deepEqual(G.Building.canUpgrade(s, 'trawler').reasons.map((r) => r.code), ['need']);
+  s.buildings.dock = 3;
+  assert.equal(G.Building.canUpgrade(s, 'trawler').ok, true);
+  s.buildings.restaurant = 4;
+  assert.equal(G.Building.canUpgrade(s, 'trawler').ok, false);
+  for (let lv = 1; lv <= 4; lv++) assert.ok(G.buildingEffect('trawler', lv) && G.doneText('trawler', lv), String(lv));
+});
+
+test('船几级能请几位：一位、两位、三位、三位；没有船就没有这份工', () => {
+  const s = bay(0, 0);
+  assert.equal(R.known(s, 'sailor'), false);
+  assert.deepEqual([1, 2, 3, 4].map((lv) => { s.buildings.trawler = lv; return R.max(s, 'sailor'); }), [1, 2, 3, 3]);
+  s.buildings.trawler = 2;
+  assert.ok(R.openings(s).includes('sailor'));
+  assert.ok(R.assign(s, s.residents[0].id, 'sailor') && R.assign(s, s.residents[1].id, 'sailor'));
+  assert.equal(R.assign(s, s.residents[2].id, 'sailor'), false);
+  assert.ok(G.JOBS.sailor.wage > G.JOBS.fisher.wage, '工钱比渔夫高一点');
+});
+
+test('三位船工，三样本事都不一样；出海多了，本事自己长；换了岗也还记得', () => {
+  const s = bay(3, 0), log = record('crew:grow');
+  for (let i = 0; i < 3; i++) R.assign(s, s.residents[i].id, 'sailor');
+  const all = hands(s);
+  assert.equal(new Set(all.map((r) => C.gift(s, r))).size, 3);
+  for (const r of all) assert.ok(C.GIFTS[C.gift(s, r)], '每人一样');
+  assert.equal(C.stars(all[0]), 1);
+  for (let k = 0; k < 8; k++) { trip(s); s.day++; s.daily = G.newDaily(s.day); }
+  assert.equal(C.stars(all[0]), 2);
+  assert.equal(log.length, 3);
+  const k = C.gift(s, all[0]);
+  R.assign(s, all[0].id, 'fisher'); R.assign(s, all[0].id, 'sailor');
+  assert.equal(C.gift(s, all[0]), k);
+  assert.equal(all[0].sea.n, 8);
+});
+
+test('没人的船不开；没有船，一天照过', () => {
+  const s = bay(2, 0), t = bay(0, 0);
+  for (const q of [s, t]) {
+    G.Sim.init(q); G.Home.leave();
+    until(17);
+    assert.equal(q.daily.crew.on, 0);
+    assert.equal(C.phase(q).st, 'moor');
+    assert.equal(q.crew.trips, 0);
+  }
+});
+
+// ---------- 一天 ----------
+
+test('清早上船、解缆，下午靠岸，一篓一篓送回去，正好在两市中间', () => {
+  const s = bay(3, 3), log = record('crew:aboard', 'crew:cast', 'crew:back', 'resident:haul');
+  const seen = [];
+  run(900, () => { const st = C.phase(s).st; if (seen[seen.length - 1] !== st) seen.push(st); return s.clock >= 6.55; });
+  assert.equal(log.filter((e) => e.evt === 'crew:aboard').length, 3, '解缆以前三位都上了船');
+  assert.ok(hands(s).every((r) => npcOf(r).inside && npcOf(r).sea));
+  run(900, () => { const st = C.phase(s).st; if (seen[seen.length - 1] !== st) seen.push(st); return s.clock >= 15.9; });
+  assert.deepEqual(seen, ['moor', 'leave', 'gone', 'come']);
+  assert.equal(s.daily.crew.on, 1);
+  assert.equal(s.crew.trips, 0, '还没回来，不算一趟');
+  const fish = G.fishCount(s);
+  until(16.45);
+  assert.equal(C.phase(s).st, 'moor');
+  assert.equal(log.filter((e) => e.evt === 'crew:back').length, 1);
+  until(17);
+  assert.equal(s.daily.crew.on, 3, '开晚市以前都搬完了');
+  assert.ok(log.filter((e) => e.evt === 'resident:haul' && e.p.resident.job === 'sailor').length >= 3, '是人背回去的');
+  assert.ok(G.fishCount(s) > fish);
+  assert.equal(s.daily.log.crew, G.fishCount(s) - fish, '记着是渔船带回来的');
+  assert.ok(hands(s).every((r) => !npcOf(r).inside && !npcOf(r).sea && !R.bag(r)));
+  assert.equal(s.crew.trips, 1);
+});
+
+test('天天都在收了午市以后、开晚市以前回来；风大的日子晚一点', () => {
+  const s = bay(2, 2);
+  let rough = 0;
+  for (s.day = 5; s.day < 105; s.day++) {
+    const at = C.landAt(s);
+    assert.ok(at >= 15.5 && at <= 16.5, String(at));
+    if (C.rough(s)) { rough++; assert.ok(at > C.BACK); } else assert.equal(at, C.BACK);
+  }
+  assert.ok(rough > 10 && rough < 50, String(rough));
+});
+
+test('当天才雇的：赶得上就当天去，过了中午就明天再去', () => {
+  const s = bay(1, 0);
+  until(9);
+  assert.equal(s.daily.crew.on, 0);
+  R.assign(s, s.residents[0].id, 'sailor');
+  until(10);
+  assert.equal(s.daily.crew.on, 1, '走到船上就解缆');
+  const full = bay(1, 1), a = trip(full), b = (() => { const q = bay(1, 1); q.clock = 11; C.cast(q); q.clock = C.landAt(q); C.land(q); return q.daily.crew; })();
+  assert.ok(b.coins + plain(b.goods) < a.coins + plain(a.goods), '晚去的，少打一点');
+  const t = bay(1, 0);
+  until(12.5);
+  R.assign(t, t.residents[0].id, 'sailor');
+  until(14);
+  assert.equal(t.daily.crew.on, 0);
+  assert.equal(R.wageBill(t), 0, '没出海的日子不要工钱');
+});
+
+test('在外头的时候换岗：等船回来再说；船上的人点不着', () => {
+  const s = bay(1, 1), r = hands(s)[0];
+  until(9);
+  R.assign(s, r.id, 'fisher');
+  run(3);
+  const n = npcOf(r);
+  assert.equal(n.sea, true);
+  assert.equal(R.pick(n.actor.x, n.actor.y), null);
+  assert.match(R.status(s, r), /湾口打鱼/);
+  until(17);
+  assert.equal(n.sea, false);
+  assert.equal(s.crew.trips, 1);
+  assert.equal(r.job, 'fisher');
+});
+
+test('早早睡下：这一趟的东西和钱一样不少；天亮了船在原处', () => {
+  for (const h of [6.1, 9, 15.8, 16.2]) {
+    const s = bay(2, 2), fish = G.fishCount(s);
+    until(h);
+    G.Sim.sleep();
+    assert.equal(s.daily.crew.on, 3, String(h));
+    assert.ok(G.fishCount(s) > fish && s.daily.crew.coins > 0, String(h));
+    assert.equal(G.Sim.summary.crew, s.daily.crew.coins);
+    assert.ok(hands(s).every((r) => !R.bag(r)));
+    G.Sim.nextDay(); G.Home.leave();
+    assert.equal(s.daily.crew.on, 0);
+    assert.equal(C.phase(s).st, 'moor');
+    assert.equal(s.crew.trips, 1);
+  }
+});
+
+test('她在外镇、在海上：渔船照样回来，东西进的是家里', () => {
+  for (const at of ['sand', 'sea']) {
+    const s = bay(2, 2);
+    s.towns.sand.been = 1; s.side.seen.sea2 = 24;
+    until(8);
+    const home = G.fishCount(s);
+    if (at === 'sea') { assert.equal(G.Sea.why(s), ''); G.Sea.go(s, {}); G.Sea.trip.wait = 1e9; } else assert.ok(G.Town.go('sand'));
+    assert.equal(G.Town.at, at);
+    run(4000, () => s.clock >= 17.2 || !G.Town.at);
+    assert.equal(G.Town.at, at, '人还在外头');
+    assert.equal(s.daily.crew.on, 3);
+    assert.ok(s.inv.hairtail || s.inv.grouper || s.inv.sailfish || G.fishCount(s) > home);
+    assert.deepEqual(Object.keys(G.Town.pack || {}), []);
+    if (at === 'sea') G.Sea.back(''); else G.Town.back();
+  }
+});
+
+test('半路存档再读：船还在外头，人不在村里，下午照样回来', () => {
+  const s = bay(2, 2);
+  until(10);
+  const t = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  G.bus.clear();
+  G.Sim.init(t); G.Home.leave();
+  run(0.2);
+  assert.equal(C.phase(t).st, 'gone');
+  assert.ok(hands(t).every((r) => npcOf(r).sea));
+  until(17);
+  assert.equal(t.daily.crew.on, 3);
+  assert.equal(t.crew.trips, 1);
+});
+
+// ---------- 打鱼 ----------
+
+test('打鱼：只去听过灯的海，船也得够大；带回来的是岸上抓不着的', () => {
+  const s = bay(4, 3, { lights: 0 });
+  assert.deepEqual(C.seas(s).filter((q) => !q.why).map((q) => q.id), ['near']);
+  for (const q of C.seas(s).slice(1)) assert.ok(q.why.length <= 30, q.why);
+  s.side.seen.light1 = s.side.seen.light2 = 24;
+  assert.ok(C.seas(s).filter((q) => !q.why).length >= 2);
+  assert.equal(C.sail(s, { sea: 'far' }), false, '还没听过那盏灯');
+  assert.equal(C.sail(s, { sea: 'pearl' }), true);
+  const d = trip(s);
+  assert.ok(G.sum(d.goods) > 0);
+  for (const id of Object.keys(d.goods)) assert.ok(C.SEAS.pearl.gets.includes(id), id);
+  assert.ok(Object.values(C.SEAS).some((q) => q.gets.includes('sailfish')) && Object.values(C.SEAS).some((q) => q.gets.includes('lobster')));
+});
+
+test('点名要的先带；没点名，哪样缺先带哪样；够用了就不带，折成钱', () => {
+  const s = bay(4, 3), sea = C.SEAS.reef;
+  C.sail(s, { sea: 'reef' });
+  C.want(s, 'lobster');
+  assert.deepEqual(Object.keys(trip(s).goods), ['lobster']);
+  C.want(s, 'lobster');
+  s.inv = { lobster: 80, urchin: 80 };
+  s.daily = G.newDaily(s.day);
+  assert.deepEqual(Object.keys(trip(s).goods), ['grouper']);
+  s.inv = Object.fromEntries(sea.gets.map((id) => [id, 90]));
+  s.daily = G.newDaily(s.day);
+  const d = trip(s);
+  assert.equal(G.sum(d.goods), 0);
+  assert.ok(d.coins > 5000);
+});
+
+test('仓库满着：先补缺的，多出来的在外头卖掉，一条也不硬塞', () => {
+  const s = bay(4, 3);
+  C.sail(s, { sea: 'far' });
+  s.inv = { sardine: G.fishCap(s) };
+  const d = trip(s);
+  assert.ok(G.sum(d.goods) > 0 && G.sum(d.goods) <= 24, '厨房一条也没有的，挤一挤带几条');
+  s.inv = Object.assign({ sardine: G.fishCap(s) }, Object.fromEntries(C.SEAS.far.gets.map((id) => [id, 12])));
+  s.daily = G.newDaily(s.day);
+  assert.equal(G.sum(trip(s).goods), 0);
+});
+
+// ---------- 卖货 ----------
+
+test('卖货：堆得多的先装，每样留几条，鱼宴、订桌要用的不装；价钱比收货摊高三四成', () => {
+  const s = bay(4, 3, { job: 'sell', inv: { sardine: 200, bream: 90, tuna: 30, trout: 5 }, gifts: ['eye', 'bold', 'deft'] });
+  s.crew.keep = 20;
+  const h = C.hold(s);
+  assert.equal(h.n, 160, '满级一趟拉走一百六十条');
+  assert.ok(h.list.sardine > h.list.bream, '堆得多的先装');
+  assert.equal(h.list.trout, undefined, '金鳟不卖');
+  const sum = plain(h.list);
+  assert.ok(h.coins >= sum * 1.3 && h.coins <= sum * 1.4, `${h.coins} / ${sum}`);
+  const before = s.coins;
+  s.clock = C.CAST; C.cast(s);
+  assert.equal(s.inv.sardine, 200 - h.list.sardine, '一早就装上船了');
+  assert.equal(s.coins, before, '钱要等回来');
+  s.clock = C.landAt(s); C.land(s);
+  assert.equal(s.coins, before + h.coins);
+  // 鱼宴、订桌要的
+  const t = bay(4, 3, { job: 'sell', inv: { sardine: 60 } });
+  t.crew.keep = 20;
+  const feast = G.Feast.reserve, book = G.Booking.reserve;
+  G.Feast.reserve = () => ({ sardine: 15 }); G.Booking.reserve = () => ({ sardine: 10 });
+  try { assert.equal(C.hold(t).list.sardine, 15); } finally { G.Feast.reserve = feast; G.Booking.reserve = book; }
+});
+
+test('卖货：划掉的不卖；每样留几条自己定；仓里没得卖，就改去打鱼', () => {
+  const s = bay(2, 2, { job: 'sell', inv: { sardine: 100, bream: 100 } });
+  C.skip(s, 'bream');
+  assert.deepEqual(Object.keys(C.hold(s).list), ['sardine']);
+  C.skip(s, 'bream');
+  assert.deepEqual(Object.keys(C.hold(s).list).sort(), ['bream', 'sardine']);
+  C.sail(s, { keep: 80 });
+  assert.equal(C.hold(s).n, 40);
+  s.inv = { sardine: 9 };
+  const d = trip(s);
+  assert.equal(d.job, 'fish');
+  assert.equal(s.crew.job, 'sell', '明天照旧');
+  assert.ok(d.coins + plain(d.goods) > 0);
+});
+
+test('卖货：一船贵货也卖不出金山来', () => {
+  const s = bay(4, 3, { job: 'sell', skill: 5, inv: { sailfish: 400, grouper: 400 } }), h = C.hold(s);
+  assert.ok(h.n < 160 && h.coins <= 12500, `${h.n} 条 ${h.coins}`);
+  assert.ok(h.full === 'coins');
+});
+
+// ---------- 探路 ----------
+
+test('探路：每趟一样新的，前头几样小船就到得了，远的要大船；探完了还有零星的', () => {
+  const s = bay(1, 1, { job: 'scout', gifts: ['eye'] }), got = [];
+  const day = () => { const d = trip(s); if (d.find) got.push(d.find); s.day++; s.daily = G.newDaily(s.day); return d; };
+  for (let i = 0; i < 6; i++) day();
+  assert.ok(got.length >= 3 && got.length <= 5, got.join());
+  assert.ok(C.next(s).why, '再远，船吃不消');
+  s.buildings.trawler = 4;
+  for (let i = 0; i < 14; i++) day();
+  assert.equal(got.length, C.FINDS.length);
+  assert.ok(got.length >= 12 && got.length <= 14, '十二三趟探完');
+  assert.equal(new Set(got).size, got.length, '一样只有一回');
+  assert.equal(C.next(s), null);
+  const d = day();
+  assert.equal(d.find, '');
+  assert.ok(d.coins > 0);
+  // 海图拼齐了，多一片海，名字由她起；摆设都到手了
+  assert.ok(C.seas(s).find((q) => q.id === 'own' && !q.why));
+  assert.equal(C.christen(s, '不着急湾'), true);
+  assert.equal(C.seaName(s, 'own'), '不着急湾');
+  assert.equal(C.christen(s, '随便'), false);
+  for (const f of C.FINDS) if (f.decor) assert.equal(G.Decor.owns(s, f.decor), true, f.id);
+});
+
+test('胆大的人在船上，能比船走得远一级', () => {
+  const s = bay(1, 1, { job: 'scout', gifts: ['bold'], crew: { found: C.FINDS.findIndex((f) => f.lv === 2) } });
+  assert.equal(C.next(s).why, '');
+  hands(s)[0].sea.k = 'eye';
+  assert.match(C.next(s).why, /船/);
+});
+
+// ---------- 账 ----------
+
+/** 连着过 days 天，平均一天净挣多少：钱加上带回来的鱼（按收货摊的价），减去工钱。卖货的货按收货摊的价算本钱以外的那份，见 gross。 */
+function earn(s, days, stock) {
+  let sum = 0, top = 0;
+  for (let i = 0; i < days; i++) {
+    if (stock) s.inv = Object.assign({}, stock);
+    const d = trip(s), n = d.coins + plain(d.goods) - wages(s);
+    sum += n; top = Math.max(top, n);
+    s.day++; s.daily = G.newDaily(s.day);
+    for (const id of Object.keys(s.inv)) s.inv[id] = Math.min(s.inv[id], 10);      // 厨房天天在用
+  }
+  return { avg: Math.round(sum / days), top: Math.round(top) };
+}
+test('一天净挣：一级一位约一千，满级三位好手八千上下，一级比一级多', () => {
+  const one = earn(bay(1, 1, { lights: 1 }), 30), two = earn(bay(2, 2, { lights: 3, crew: { sea: 'anchor' } }), 30), three = earn(bay(3, 3, { lights: 5, skill: 3, crew: { sea: 'reef' } }), 30);
+  const best = earn(bay(4, 3, { skill: 5, crew: { sea: 'far' } }), 40);
+  assert.ok(one.avg > 800 && one.avg < 1250, `一级 ${one.avg}`);
+  assert.ok(best.avg > 7200 && best.avg < 9000, `满级 ${best.avg}`);
+  assert.ok(best.top < 10500, `最多的一天 ${best.top}`);
+  assert.ok(one.avg < two.avg && two.avg < three.avg && three.avg < best.avg, [one, two, three, best].map((q) => q.avg).join());
+});
+test('一天净挣：卖货不比打鱼多挣，探路少挣一半多，都不亏', () => {
+  const stock = { sardine: 85, crucian: 85, shrimp: 85, clam: 85, crab: 85, carp: 85, bass: 85, catfish: 85, bream: 85, squid: 85, tuna: 25, lobster: 40 };
+  const sell = earn(bay(4, 3, { skill: 5, job: 'sell' }), 30, stock), scout = earn(bay(4, 3, { skill: 5, job: 'scout' }), 30), least = earn(bay(1, 1, { job: 'scout' }), 30);
+  assert.ok(sell.avg > 4000 && sell.avg < 9000, `卖货 ${sell.avg}`);
+  assert.ok(scout.avg > 1500 && scout.avg < 5000, `探路 ${scout.avg}`);
+  assert.ok(least.avg > 0, `小船探路 ${least.avg}`);
+});
+
+// ---------- 定差事、日记 ----------
+
+test('改差事：没出海当天就算，出了海算明天的', () => {
+  const s = bay(2, 2, { inv: { sardine: 100 } });
+  C.sail(s, { job: 'sell' });
+  until(7.5);
+  assert.equal(s.daily.crew.job, 'sell');
+  C.sail(s, { job: 'scout' });
+  assert.equal(s.daily.crew.job, 'sell');
+  assert.equal(s.crew.job, 'scout');
+  sleep(s); until(7.5);
+  assert.equal(s.daily.crew.job, 'scout');
+  assert.equal(C.sail(s, { job: '发呆' }), false);
+});
+
+test('日记：没装上册子也照样记带回来什么；只留最近十二条', () => {
+  const s = bay(1, 1), pages = C.PAGES.splice(0);
+  try {
+    for (let i = 0; i < 15; i++) { trip(s); s.day++; s.daily = G.newDaily(s.day); }
+    assert.equal(s.crew.log.length, 12);
+    const e = s.crew.log[s.crew.log.length - 1];
+    assert.equal(e.d, s.day - 1);
+    assert.equal(e.id, '');
+    assert.ok(C.read(e).length > 0, '总有一句话说');
+    assert.ok(e.coins >= 0 && e.got && e.who.length === 1);
+  } finally { C.PAGES.push(...pages); }
+});
+
+// ---------- 支线「早去早回」 ----------
+
+const at = (x, y) => G.Actor.place(G.player, x, y);
+/** 站在船坞边上，过到第 day 天 h 点，不开店。 */
+function dockside(s, day, h) { if (day != null && day !== s.day) { s.day = day; s.daily = G.newDaily(day); } s.clock = h; s.open = false; at(41, 30); G.Side.check(s); return G.Side.due(s); }
+
+test('支线：船坞 3 级、自己出过一趟海，老周才开口；听完两段就能造船，没听到的时候说得出在等什么', () => {
+  const s = bay(0, 0, { fresh: true });
+  s.sea.trips = 0;
+  assert.equal(dockside(s, 26, 9), '', '自己还没出过海');
+  s.sea.trips = 1; s.buildings.dock = 2;
+  assert.equal(dockside(s, 26, 9), '', '船坞还小');
+  for (const o of [{ dock: 2, trips: 0 }, { dock: 3, trips: 0 }, { dock: 3, trips: 1 }]) {
+    s.buildings.dock = o.dock; s.sea.trips = o.trips;
+    const why = G.Side.why(s, 'trawler', 1);
+    assert.ok(why.length >= 8 && why.length <= 40, why);
+  }
+  s.open = true; at(41, 30); G.Side.check(s);
+  assert.equal(G.Side.due(s), '', '开着店，先招呼客人');
+  assert.equal(dockside(s, 26, 9), 'crew1');
+  G.Side.play('crew1');
+  assert.equal(dockside(s, 26, 15), '', '船样子明天才画');
+  assert.equal(dockside(s, 27, 9), 'crew2');
+  const log = record('side:step');
+  G.Side.play('crew2');
+  assert.deepEqual([log[0].p.site.site, log[0].p.site.lv], ['trawler', 1], '讲完当场说能动工了');
+  Object.assign(s, { coins: 9e5, wood: 999, stone: 999 });
+  assert.equal(G.Building.canUpgrade(s, 'trawler').ok, true);
+});
+
+test('头一趟：船工上了船先不走，等她来码头说一声；她不来，过了十点半自己走，钱和鱼一样不少', () => {
+  const s = bay(1, 1, { fresh: true });
+  s.sea.trips = 1; for (const id of ['crew1', 'crew2', 'trawler']) s.side.seen[id] = 24;
+  until(8);
+  assert.equal(C.aboard(), 1);
+  assert.equal(C.phase(s).st, 'moor');
+  assert.match(R.status(s, hands(s)[0]), /等你/);
+  at(24, 22); assert.equal(G.Side.due(s), '', '得到码头上去送');
+  at(41, 30); assert.equal(G.Side.due(s), 'crew3');
+  G.Side.play('crew3');
+  run(1);
+  assert.equal(C.phase(s).st, 'leave', '话说完就解缆');
+  assert.equal(G.Side.due(s), '', '船还没回来');
+  until(16.6);
+  at(41, 30);
+  assert.equal(G.Side.due(s), 'crew4', '头一趟回来，老周来看船底');
+  // 不去送
+  const full = trip(bay(1, 1)), t = bay(1, 1, { fresh: true });
+  t.sea.trips = 1; for (const id of ['crew1', 'crew2', 'trawler']) t.side.seen[id] = 24;
+  until(11);
+  assert.equal(t.daily.crew.on, 1);
+  until(17);
+  const got = t.daily.crew.coins + plain(t.crew.log[0].got), all = full.coins + plain(full.goods);
+  assert.ok(got > all * 0.85, `${got} / ${all}`);
+  assert.equal(G.Side.past(t, 'crew3'), false, '明天早上照样等她');
+});
+
+test('支线往后：头一趟回来接着讲，再跑几趟老周自己上了船，留下一块木牌；一句不长，一段不拖', () => {
+  const s = bay(1, 1, { fresh: true });
+  s.sea.trips = 1; for (const id of ['crew1', 'crew2', 'trawler', 'crew3']) s.side.seen[id] = 26 * 24 + 7;
+  trip(s);
+  assert.equal(dockside(s, null, 16.5), 'crew4');
+  G.Side.play('crew4');
+  for (let d = 27; d < 31; d++) { dockside(s, d, 7); trip(s); assert.equal(dockside(s, null, 16.5), d < 30 ? '' : 'crew5', `第 ${d} 天，出过 ${s.crew.trips} 趟`); }
+  G.Side.play('crew5');
+  assert.equal(G.Decor.owns(s, 'early_back'), true);
+  assert.equal(G.Side.done(s, 'crew'), true);
+  for (const q of G.Side.ARCS.find((a) => a.id === 'crew').steps) {
+    if (q.site) continue;
+    for (const picks of [0, 1]) {
+      const lines = G.Lore.scene(q.id, s).filter((l) => !l.if || l.if[1] === picks);
+      assert.ok(lines.length <= 14, `${q.id} ${lines.length} 句`);
+      for (const l of lines) for (const x of [].concat(l.text)) assert.ok(x.length <= 34, x);
+    }
+    assert.ok(G.Lore.hint(q.id, s).length > 6, q.id);
+  }
+});
+
+test('他还没回来的时候，哪一段都不提他回来；冯伯那儿没去过，就不提石头塔', () => {
+  const s = bay(1, 1, { fresh: true });
+  s.tale.home = 0;
+  for (const id of ['light6', 'sea9']) delete s.side.seen[id];
+  const text = ['crew1', 'crew2', 'crew3', 'crew4', 'crew5'].map((id) => G.Lore.scene(id, s).map((l) => l.who + [].concat(l.text).join('')).join('')).join('');
+  assert.doesNotMatch(text, /阿舟回|冯|石头塔/);
+  s.side.seen.sea9 = 24;
+  assert.match(G.Lore.scene('crew5', s).map((l) => [].concat(l.text).join('')).join(''), /冯/);
+});
+
+// ---------- 地图 ----------
+
+test('船停的地方：不占有鱼的水，不碰她自己那条；栈桥走得上去', () => {
+  const s = bay(4, 0), m = G.map, o = m.objects.find((q) => q.kind === 'trawler'), sloop = m.objects.find((q) => q.kind === 'sloop');
+  assert.ok(o && o.act === 'build' && o.id === 'trawler');
+  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  assert.equal(hit(o, sloop), false);
+  for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) assert.ok(G.Map.isWater(m, x, y), `${x},${y} 是水`);
+  for (const t of C.GANG) { assert.ok(G.Map.walkable(m, t.x, t.y)); assert.ok(G.Path.find(m, m.spots.home.x, m.spots.home.y, t.x, t.y)); }
+  const wet = (lv) => { const q = fresh(); q.buildings.pier = 3; q.buildings.dock = 3; q.buildings.trawler = lv; const map = G.Map.build(q); return ['sea_shallow', 'sea_deep', 'sea_far', 'river_deep'].map((z) => map.zoneTiles[z].length).join(); };
+  assert.equal(wet(4), wet(0), '有鱼的水一格不少');
+});
+
+test('船出海的时候，那儿是空的；沙滩上占的地方，螃蟹不去', () => {
+  const s = bay(1, 1), at = () => G.map.objects.some((o) => o.kind === 'trawler');
+  assert.equal(at(), true);
+  until(9);
+  assert.equal(at(), false);
+  until(16.5);
+  assert.equal(at(), true);
+  const plot = G.map.plots.trawler, i = plot.y * G.map.w + plot.x;
+  assert.equal(G.map.zoneTiles.beach.includes(i), false);
+  s.buildings.trawler = 0; G.Map.refresh(G.map, s);
+  assert.equal(G.map.zoneTiles.beach.includes(i), true, '没造船的时候照旧');
+});
+
+test('树和石头一格不挪', () => {
+  const s = fresh(), a = G.Map.build(s);
+  s.buildings.trawler = 4; s.buildings.dock = 5;
+  const b = G.Map.build(s);
+  assert.deepEqual(a.trees, b.trees); assert.deepEqual(a.rocks, b.rocks);
+});
+
+// ---------- 存档 ----------
+
+test('存档：老的补得齐，坏的收拾得干净，空白档还是空白档', () => {
+  const s = bay(2, 2), old = JSON.parse(G.serialize(s));
+  delete old.crew; delete old.daily.crew;
+  const t = G.deserialize(JSON.stringify(old));
+  assert.deepEqual(t.crew, G.newState().crew);
+  assert.deepEqual(t.daily.crew, G.newDaily(1).crew);
+  assert.equal(G.isBlank(G.deserialize(G.serialize(fresh()))), true);
+  const bad = JSON.parse(G.serialize(s));
+  bad.crew = { job: '发呆', sea: '天上', want: { 猪: 1, lobster: 1 }, off: { sardine: 1, 牛: 1 }, keep: -3, trips: 2.5, found: 99, log: [3, null, { d: 4, job: 'fish', id: 'x', who: ['甲'], got: {}, coins: 2 }], ask: { id: '没有这回事' }, seen: [], tale: 7, name: 5 };
+  bad.daily.crew = { on: 7, who: [999, s.residents[0].id], job: 1, goods: { 猪: 2, lobster: 3 }, coins: 'x', at: null };
+  bad.residents[0].sea = { k: '会飞', n: 'x' };
+  const q = G.deserialize(JSON.stringify(bad));
+  assert.equal(q.crew.job, 'fish'); assert.equal(q.crew.sea, 'near');
+  assert.deepEqual(q.crew.want, { lobster: 1 }); assert.deepEqual(q.crew.off, { sardine: 1 });
+  assert.ok(C.KEEP.includes(q.crew.keep)); assert.equal(q.crew.found, C.FINDS.length); assert.equal(q.crew.log.length, 1); assert.equal(q.crew.ask, null);
+  assert.deepEqual(q.daily.crew.who, [s.residents[0].id]); assert.equal(q.daily.crew.on, 3);
+  G.bus.clear(); G.Sim.init(q); G.Home.leave(); until(18);
+  sleep(q); until(17);
+  assert.equal(q.daily.crew.on, 3);
+});

@@ -143,6 +143,13 @@
       gives: ['', '一眼露天小池，能请 1 位汤倌', '再开一口竹篱池，挂上灯笼', '一口药汤，一间更衣的木屋，能请 2 位汤倌', '一口大池，临水的暖阁，坐得下三五成群的', '山泉叠瀑，大树，看得见雪的小楼，能请 3 位汤倌'],
       done: ['', '头一眼汤池挖好了', '竹篱围上了，灯笼也挂上了', '药汤池开了，更衣的木屋也搭好了', '大池放满了水，暖阁也亮了灯', '山泉从石头上淌下来，小楼点上了灯'],
     },
+    // ---- 雇人开的渔船，停在船坞东边；故事讲到了才有，见 village/crew.js。crew 是能请几位船工 ----
+    trawler: {
+      name: '渔船', max: 4, start: 0, reqRestaurant: 5, req: [0, 5, 5, 5, 6], needs: { dock: 3 }, story: true, crew: [0, 1, 2, 3, 3],
+      levels: [null, cost(30000, 160, 90, 5), cost(80000, 230, 150, 6), cost(170000, 310, 230, 8), cost(300000, 420, 340, 10)],
+      parts: ['', '一条舢板', '竹篷鱼舱', '两面大帆', '高船楼'],
+      gives: ['', '请一位船工，一天开一趟，去湾口打鱼', '请两位船工，装得多一倍，去得了外锚地', '请三位船工，去得了乱礁外头', '舱最大，走得最远，去得了远海'],
+    },
     // ---- 村口外头的海湾，见 places/bazaar.js ----
     bazaar: {
       name: '海湾大集', max: 5, start: 0, reqRestaurant: 2, req: [0, 2, 3, 4, 5, 6],
@@ -165,7 +172,7 @@
   G.BUILDINGS.storage2 = store('二号仓库', 3, { storage: 2 });
   G.BUILDINGS.storage3 = store('三号仓库', 4, { storage2: 2 });
   G.HOUSE_IDS = ['house1', 'house2', 'house3', 'house4', 'house5', 'house6'];
-  G.BUILDING_IDS = ['restaurant', 'stove', 'workshop', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'garden', 'storage', 'pier', 'traps', 'wheel', 'net', 'line', 'road', 'lumber', 'quarry', 'inn', 'bazaar', 'dock', 'yard', 'storage2', 'storage3', 'cottage', 'bath'];
+  G.BUILDING_IDS = ['restaurant', 'stove', 'workshop', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'garden', 'storage', 'pier', 'traps', 'wheel', 'net', 'line', 'road', 'lumber', 'quarry', 'inn', 'bazaar', 'dock', 'yard', 'storage2', 'storage3', 'cottage', 'bath', 'trawler'];
   G.buildingDef = (id) => (id.indexOf('house') === 0 ? G.BUILDINGS.house : G.BUILDINGS[id]);
   G.buildingName = (id) => {
     const i = G.HOUSE_IDS.indexOf(id);
@@ -179,6 +186,7 @@
     if (id === 'road') return ['', '东山路修通了', '大漠路修通了', '雪岭路修通了'][lv];
     if (id === 'bazaar' || id === 'yard' || id === 'cottage' || id === 'bath') return G.BUILDINGS[id].done[lv];
     if (id === 'dock') return lv > 1 ? `船上添了${G.BUILDINGS.dock.parts[lv]}` : '船造好了';
+    if (id === 'trawler') return lv > 1 ? `渔船添了${G.BUILDINGS.trawler.parts[lv]}` : '渔船下水了';
     if (id === 'inn') return lv > 1 ? `客栈翻新好了，住一晚 ${G.BUILDINGS.inn.price[lv]} 金币` : '二楼客栈开张了';
     return G.buildingName(id) + (lv > 1 ? `升到 ${lv} 级了` : '建好了');
   };
@@ -200,7 +208,7 @@
     if (id === 'traps') return `一共 ${lv + 1} 只，收一只就全收`;
     if (id === 'line') return `${def.parts[lv]}：${def.gives[lv]}`;
     if (id === 'road' || id === 'bazaar' || id === 'yard' || id === 'cottage' || id === 'bath') return def.gives[lv];
-    if (id === 'dock') return `${def.parts[lv]}：${def.gives[lv]}`;
+    if (id === 'dock' || id === 'trawler') return `${def.parts[lv]}：${def.gives[lv]}`;
     if (id === 'inn') return `${def.rooms[lv]} 间客房，住一晚 ${def.price[lv]} 金币`;
     const keep = def.rate ? `，保养一天 ${G.Auto.KEEP[lv]} 金币` : '';
     if (def.unit) return `每小时 ${def.rate[lv]} ${def.unit}${def.thing}，箱子装 ${def.cap[lv]} ${def.unit}${keep}`;
@@ -221,8 +229,9 @@
     page: { name: '小二', wage: 100, from: 6.5, to: 22, max: 1, needs: 'inn', desc: '早上 6 点半到晚上 10 点在二楼铺床、送热水、送热菜' },
     bather: { name: '汤倌', wage: 95, from: 13.5, to: 24, max: 1, needs: 'bath', desc: '下午 2 点、晚上 10 点两场，在温泉馆兑水、撒药、收钱，你不在也照开' },      // 请几位看温泉馆几级，见 R.max
     builder: { name: '工匠', wage: 110, from: 7, to: 20, max: 2, needs: 'yard', desc: '多一位工匠，就能多盖一处。早上 7 点到晚上 8 点去工地敲敲打打，没工地的日子不要工钱' },      // 请几位看工棚几级，见 R.max
+    sailor: { name: '船工', wage: 110, from: 6, to: 17, max: 3, needs: 'trawler', desc: '清早开渔船出海，下午四点多回来：打鱼、卖货、探路，你说了算。没出海的日子不要工钱' },      // 请几位看渔船几级
   };
-  G.JOB_ORDER = ['fisher', 'chef', 'waiter', 'laborer', 'farmer', 'page', 'bather', 'builder'];
+  G.JOB_ORDER = ['fisher', 'chef', 'waiter', 'laborer', 'farmer', 'page', 'bather', 'builder', 'sailor'];
   G.FISHER_RATE = 1.2;                              // 每游戏小时带回的鱼
   G.LABORER_RATE = { wood: 2, stone: 1.5 };         // 每游戏小时
   // 雇员的手艺：花钱练，一级一级往上。下标就是级数，cost 是练到这一级要多少金币，wage 是工钱的几倍
