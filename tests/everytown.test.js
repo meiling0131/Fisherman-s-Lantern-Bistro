@@ -50,7 +50,7 @@ for (const id of G.Town.IDS) {
   test(`${t.name}：地图四四方方，边上是远景，写到的片都登记过`, () => {
     const { rows, things, wander, lights } = t.map, w = rows[0].length, h = rows.length;
     rows.forEach((r, y) => {
-      assert.ok(r.length === w && /^[\^.:~wc=isrp#]+$/.test(r), `第 ${y} 行`);
+      assert.ok(r.length === w && /^[\^.:~wco=bisrp#]+$/.test(r), `第 ${y} 行`);
       if (y < 4 || y >= h - 3) assert.match(r, /^\^+$/, `第 ${y} 行是远景`);
       else assert.ok(r[0] !== '#' && r[w - 1] !== '#', `第 ${y} 行的两头`);
     });
@@ -180,8 +180,8 @@ for (const id of G.Town.IDS) {
       if (i % 300 === 0) G.Sim.steer(...[[1, 0], [0, 1], [-1, 0], [0, -1]][(i / 300) % 4]);
       G.Sim.update(1 / 30);
       for (const o of loose) {
-        const x = Math.floor(o.x + 0.5), y = Math.floor(o.y + 0.5), wet = M.isWater(G.map, x, y);
-        assert.ok(M.inBounds(G.map, x, y) && (wet ? o.goes !== 'land' : M.walkable(G.map, x, y) && o.goes !== 'water'), `${o.kind} 走到 (${o.x.toFixed(2)},${o.y.toFixed(2)}) 去了`);
+        const x = Math.floor(o.x + 0.5), y = Math.floor(o.y + 0.5), wet = M.isWater(G.map, x, y), arch = G.map.deck[y * G.map.w + x] === G.TownMap.ARCH;      // 石桥底下是水，桥面上是路
+        assert.ok(M.inBounds(G.map, x, y) && (wet ? o.goes !== 'land' : M.walkable(G.map, x, y) && (o.goes !== 'water' || arch)), `${o.kind} 走到 (${o.x.toFixed(2)},${o.y.toFixed(2)}) 去了`);
       }
     }
     G.Town.back();

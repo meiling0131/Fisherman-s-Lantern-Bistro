@@ -198,6 +198,21 @@
     } finally { about = ''; }
   };
 
+  // ---------- 石桥 ----------
+
+  const HULL = 14, STEEP = 4;          // 船身半长：船头刚伸进去就算在桥底下了；路抬得比这高，船上够不着（像素）
+  const arch = (x, y) => G.Map.inBounds(G.map, x, y) && G.map.deck[y * G.map.w + x] === G.TownMap.ARCH;
+  /** 水上这一点（像素）在不在石桥底下。 */
+  O.below = (x, y) => [-HULL, 0, HULL].some((d) => arch(Math.floor((x + d) / TILE), Math.floor(y / TILE)));
+  /** 脚下的地抬高多少（像素）：人照自己站的那一点，地图上的东西照它占的那几格正中。坐着船的在水面上，不抬。 */
+  O.rise = (a) => {
+    const { rise } = G.map;
+    if (!rise || (a === G.player && O.ride && O.ride.boat)) return 0;
+    return a.w ? rise((a.x + a.w / 2) * TILE, (a.y + a.h / 2) * TILE) : rise(a.x, a.y);
+  };
+  /** 画面上的这一点，脚下是地图上的哪一行：点在拱起来的桥面上，算点着那块桥面，不是它挡住的水。 */
+  O.foot = (x, y) => { const { rise } = G.map; for (let d = 1; rise && d < 64; d++) if (Math.abs(rise(x, y + d) - d) < 1) return y + d; return y; };
+
   // ---------- 脚力 ----------
 
   /** 停在离这一点最近的地方；贴着地，不挡路。 */
@@ -206,10 +221,10 @@
     steed = { kind: m.kind, act: 'mount', icon: m.icon, id: 0, name: m.name, x: at.x, y: at.y, w: 1, h: 1, tall: 18, flat: true, stands: by.slice(0, 4) };
     G.map.objects.push(steed);
   }
-  /** 离 (tx, ty) 两格以内站得住、不在水里的格子，近的在前。 */
+  /** 离 (tx, ty) 两格以内站得住、不在水里的格子，近的在前。坐船的，石桥和抬高了的引桥都不算岸。 */
   function around(tx, ty) {
-    const out = [], map = G.map;
-    for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) if (G.Map.walkable(map, x, y) && !G.Map.isWater(map, x, y)) out.push({ x, y, d: Math.hypot(x - tx, (y - ty) * 0.9) });
+    const out = [], map = G.map, { boat } = def().mount, high = (x, y) => boat && (arch(x, y) || O.rise({ x, y, w: 1, h: 1 }) > STEEP);
+    for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) if (G.Map.walkable(map, x, y) && !G.Map.isWater(map, x, y) && !high(x, y)) out.push({ x, y, d: Math.hypot(x - tx, (y - ty) * 0.9) });
     return out.sort((a, b) => a.d - b.d);
   }
   /** 船靠着岸：上得去的那一格；离岸远是 undefined。 */
@@ -260,13 +275,13 @@
   // ---------- 会走的小家伙 ----------
   // 鸭子、小鹿、熊猫：也是地图上的一样东西，kind、act、tall 照写，样子照登记，点得到、动作键够得着、大按钮领得过去；只是 x、y（格）带着小数，不挡路
 
-  /** 放一只出来，写在 enter 里；离开那儿就没了。goes 走哪儿：land 陆上（不写就是）、water 水里、both 都行。画的时候用得上：side 脸朝哪边（-1 左、1 右），gone 一共走了几格。 */
+  /** 放一只出来，写在 enter 里；离开那儿就没了。goes 走哪儿：land 陆上（不写就是）、water 水里（石桥底下过得去）、both 都行。画的时候用得上：side 脸朝哪边（-1 左、1 右），gone 一共走了几格。 */
   O.release = (o) => { const q = Object.assign({ w: 1, h: 1, tall: 8, goes: 'land', side: 1, gone: 0, prints: [] }, o); loose.push(q); G.map.objects.push(q); return q; };
   function shift(o, x, y) { if (Math.abs(x - o.x) > 1e-3) o.side = x < o.x ? -1 : 1; o.gone += Math.hypot(x - o.x, y - o.y); o.x = x; o.y = y; }
   O.recall = drop;
   /** 往 (x, y) 挪一步，speed 一秒几格；正面走不了就蹭着边走。到了、动不了返回 true。 */
   O.step = (o, x, y, speed, dt) => {
-    const fits = ([a, b]) => { const tx = Math.floor(a + 0.5), ty = Math.floor(b + 0.5); return G.Map.isWater(G.map, tx, ty) ? o.goes !== 'land' : o.goes !== 'water' && G.Map.walkable(G.map, tx, ty); };
+    const fits = ([a, b]) => { const tx = Math.floor(a + 0.5), ty = Math.floor(b + 0.5); return G.Map.isWater(G.map, tx, ty) ? o.goes !== 'land' : o.goes === 'water' ? arch(tx, ty) : G.Map.walkable(G.map, tx, ty); };
     const dx = x - o.x, dy = y - o.y, k = Math.min(1, speed * dt / (Math.hypot(dx, dy) || 1)), nx = o.x + dx * k, ny = o.y + dy * k;
     const to = [[nx, ny], [nx, o.y], [o.x, ny]].find((q) => Math.hypot(q[0] - o.x, q[1] - o.y) > 1e-3 && fits(q));
     if (to) shift(o, ...to);

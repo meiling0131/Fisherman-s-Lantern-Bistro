@@ -189,7 +189,7 @@
     for (let ty = Math.max(0, ty0 - 1); ty < Math.min(map.h, ty0 + th + 1); ty++) {      // 板边、桩子会画出格一点，多看一圈
       for (let tx = Math.max(0, tx0 - 1); tx < Math.min(map.w, tx0 + tw + 1); tx++) {
         const d = map.deck[ty * map.w + tx];
-        if (!d) continue;
+        if (!d || d === G.TownMap.ARCH) continue;             // 石桥各处自己画
         b = b || Px.window(tx0 * TILE, ty0 * TILE, tw * TILE, th * TILE, true);
         const x = tx * TILE, y = ty * TILE;
         if (d === 1) {                                        // 桥：竖着铺的板

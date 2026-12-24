@@ -113,8 +113,8 @@
   R.back = () => { homing = true; };
   /** 看别处看出去多远（格）。 */
   R.away = () => off / TILE;
-  /** 二楼画得高一截：人在楼上时，画面里比地图上高多少。 */
-  const lift = (R.lift = (a) => (a.floor === 2 ? G.Inn.LIFT : 0));
+  /** 画面里比地图上高多少：二楼画得高一截，拱桥的桥面也是。 */
+  const lift = (R.lift = (a) => (a.floor === 2 ? G.Inn.LIFT : G.Outing.rise(a)));
 
   /** 镜头看得到哪儿为止（世界里）：[左, 上, 右, 下]。镇子最上面几行就是远景，不用再往上看；屋里连顶栏、按钮挡住的那截一起算。 */
   function edges() {
@@ -246,15 +246,17 @@
   // ---------- 一队东西 ----------
   /** 排一张图进这一帧，(x, y) 是它左上角在世界里的哪儿；画面外头的不排。 */
   R.add = (sort, c, x, y, alpha) => { if (onScreen(x, y, c.width, c.height)) list.push({ sort, c, x, y, alpha }); };
-  /** 排一个人进这一帧。opts: { sit 坐着, z 坐多高, up 脚下没影子, carry、carry2 手上端着, alpha }；a.z 是跳起来离地几像素 */
+  /** 船正从桥底下过：排在岸上的东西前头画，桥压在它上头，一条船上的先后还照旧。 */
+  R.low = (y) => y / 1e4 - 1;
+  /** 排一个人进这一帧。opts: { sit 坐着, z 坐多高, low 坐的船正在桥底下, up 脚下没影子, carry、carry2 手上端着, alpha }；a.z 是跳起来离地几像素 */
   R.queue = (a, look, opts) => {
-    const up = a.floor === 2, y = a.y - lift(a);
+    const up = a.floor === 2, boat = opts && opts.low != null, y = a.y - (boat ? 0 : lift(a));
     if (!onScreen(a.x - 10, y - 40, 20, 44)) return;
     if (up && a !== G.player) {                               // 楼上的人跟着二楼一起露出来
       if (!G.Lodge.two) return;
       opts = Object.assign({ alpha: G.Lodge.two }, opts);
     }
-    list.push({ sort: up ? G.Lodge.sort(a.y) : a.y, y, actor: a, look, opts: opts || {} });
+    list.push({ sort: up ? G.Lodge.sort(a.y) : boat && opts.low ? R.low(a.y) : a.y, y, actor: a, look, opts: opts || {} });
   };
   const SHADE = { tree: 8, fruit: 8, rock: 6, farm_rock: 6, farm_stump: 6 };      // 脚下的影子多宽
   /** 地图上摆着的：房子、树、摊子……skip 是这会儿不在原处的那一种。 */
@@ -266,7 +268,7 @@
       const q = G.Objects.sprite(o, env);
       if (!q) continue;
       const foot = q.foot || (o.depleted ? 0 : SHADE[o.kind]);
-      if (foot) ellipse(sx((o.x + o.w / 2) * TILE), sy((o.y + o.h) * TILE - (o.kind === 'folk' ? 8 : 2)), foot, 2, PAL.shadow);
+      if (foot) ellipse(sx((o.x + o.w / 2) * TILE), sy((o.y + o.h) * TILE - (o.kind === 'folk' ? 8 : 2) - G.Outing.rise(o)), foot, 2, PAL.shadow);
       list.push(q);
     }
   };

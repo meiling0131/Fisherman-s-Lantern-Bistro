@@ -204,15 +204,16 @@
     const t = env.time, me = ARTS[G.map.town];
     if (o.kind === 'folk') {
       const px = o.x * TILE + 8, py = o.y * TILE + 8, bob = o.dir && o.dir !== 'down' ? 0 : slow(t * 1.6, o.x);
-      return { c: A.folk(o.id, o.dir || 'down', 0), x: px - S.CHAR_AX, y: py - S.CHAR_AY + bob, sort: py, foot: 5 };
+      return { c: A.folk(o.id, o.dir || 'down', 0), x: px - S.CHAR_AX, y: py - S.CHAR_AY + bob - G.Outing.rise(o), sort: py, foot: 5 };
     }
     const draw = (me && me.sprites[o.kind]) || COMMON[o.kind];
     if (!draw) return null;
     const deep = me && env.look === 'snow' && ((me.snow || {})[o.kind] || SNOW[o.kind]), bare = draw(o, t, env), bottom = Math.round((o.y + o.h) * TILE);
     const c = deep ? bare.snow || (bare.snow = K.snowed(bare, deep)) : bare;
+    const afloat = o.goes === 'water', up = afloat || o.wet || o.sort != null ? 0 : G.Outing.rise(o);      // 站在拱桥上的跟着桥面抬；桥自己、水里的不用
     return {
-      c, x: Math.round(o.x * TILE + (o.w * TILE - c.width) / 2), y: bottom - c.height + 1, foot: (me && me.foot[o.kind]) || FOOT[o.kind] || 0,
-      sort: o.flat && !o.tall ? 0 : bottom - 1,                                    // 走得上去、又没有高度的，是铺在地上的
+      c, x: Math.round(o.x * TILE + (o.w * TILE - c.width) / 2), y: bottom - c.height + 1 - up, foot: (me && me.foot[o.kind]) || FOOT[o.kind] || 0,
+      sort: afloat && G.Outing.below((o.x + o.w / 2) * TILE, bottom - TILE / 2) ? G.Render.low(bottom) : o.sort != null ? o.sort * TILE - 1 : o.flat && !o.tall ? 0 : bottom - 1,      // 走得上去、又没有高度的，是铺在地上的
       alpha: o.flat && o.tall > 16 ? roof(o, env.who || G.player) : undefined,        // 走得进去、又高过人的，是搭在头顶上的
     };
   };
