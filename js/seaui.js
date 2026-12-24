@@ -5,7 +5,7 @@
 
   const V = (G.SeaUI = {});
   const P = G.Panels, Z = G.Sea, M = G.SeaMap, L = G.SeaLore;
-  const ico = (n, c) => G.Icons.img(n, c), esc = (v) => G.UI.esc(v), name = (it) => ({ coins: '金币', wood: '木头', stone: '石头' }[it] || P.itemName(it));
+  const { ico, esc } = G.UI, name = (it) => ({ coins: '金币', wood: '木头', stone: '石头' }[it] || P.itemName(it));
   const sum = (o) => Object.values(o).reduce((a, n) => a + n, 0);
   const dear = (s) => (a, b) => G.menuPrice(s, b, true) - G.menuPrice(s, a, true);      // 贵的在前。和 sea.js 一样按原价比，不管本村吃腻了什么
 
@@ -285,7 +285,7 @@
     box = G.UI.node('<div class="sea-say" aria-live="polite" hidden></div>');
     hud.appendChild(box);
     const back = G.UI.node(`<button class="btn homeward">${ico('homeward', 'l')}<span>返航</span></button>`);
-    back.addEventListener('click', () => { if (G.Audio) G.Audio.play('tap'); homeward(); });
+    back.addEventListener('click', () => { G.Audio.play('tap'); homeward(); });
     hud.querySelector('.bottom').prepend(back);
 
     on('sea:go', () => { told = {}; queue = []; show(null); zhou('go', 1.6); ready(); });

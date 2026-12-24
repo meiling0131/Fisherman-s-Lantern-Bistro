@@ -4,18 +4,13 @@
   'use strict';
 
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, T = G.TownArt.kit;
-  const { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, hop, shop, pole, stand, lay, ease, wrap, out } = G.Scenery.kit;
+  const { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, shop, pole, stand, lay, ease, wrap, out, cast, go, since } = G.Scenery.kit;
   const { lit, dim } = C;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', LINE = PAL.line, GOLD = '#ffd65a';
   const A = () => G.SeaArt;                                             // art/sea.js 排在后头，画的时候才有
 
   // ---------- 人 ----------
-  const HER = '阿渔';
-  const look = (v, who) => (who === HER ? S.her(v.s) : who === '阿舟' ? S.ZHOU : who === '老周' ? S.OLD_ZHOU : A().WHO[who]);
-  const put = (g, v, who, dir, x, y, o) => person(g, (o && o.look) || look(v, who), dir, x, y, Object.assign({ hop: hop(v, who) }, o));
-  const since = (v, name) => (v.mem[name] == null ? -1 : v.t - v.mem[name]);
-  /** 从 a 走到 b，到了 walk 是 0。 */
-  const go = (v, at, a, b, speed) => { const t = at == null ? 0 : (v.t - at) * (speed || 26), n = Math.abs(b - a); return { x: a + Math.sign(b - a) * Math.min(t, n), walk: at != null && t < n ? v.t : 0 }; };
+  const HER = G.Story.HER, { put } = cast((who) => (who === '老周' ? S.OLD_ZHOU : A().WHO[who]));
   /** 一样东西冒出来的那一下：从 0 弹到 1。 */
   const popIn = (v, name) => { const t = since(v, name); return t < 0 ? 0 : t > 0.3 ? 1 : ease(t / 0.3); };
 

@@ -427,12 +427,15 @@
   const SWEEP = 1.1;                   // 站着扫一处要多久（秒）
   const DARK = 18.6;                   // 几点以后才有萤火虫
 
+  /** 带路：指着最近的那一个。 */
+  const lead = (s, t) => { const it = nearest(all()); return it && { x: it.x, y: it.y, label: aim(t) }; };
+
   const MODES = {
     /** 摆着，走近就拿到。多摆两样，不用满村找最后一个。 */
     still: {
       setup(s, t) { lay(t, t.goal - ev(s).n + 2); },
       update(dt, s) { grab(s, all()); },
-      guide: (s, t) => { const it = nearest(all()); return it && { x: it.x, y: it.y, label: aim(t) }; },
+      guide: lead,
       tip: (t) => `找到${many(t)}，走近就拿到。`,
     },
 
@@ -498,7 +501,7 @@
         }
         grab(s, list);
       },
-      guide: (s, t) => { const it = nearest(all()); return it && { x: it.x, y: it.y, label: aim(t) }; },
+      guide: lead,
       tip: (t) => `追回${many(t)}。风一阵一阵的，等它停了再下手，或者跑到前头去截。`,
     },
 
@@ -523,7 +526,7 @@
         }
         grab(s, all(), NEAR + 2);
       },
-      guide: (s, t) => { const it = nearest(all()); return it && { x: it.x, y: it.y, label: aim(t) }; },
+      guide: lead,
       tip: (t) => `把${many(t)}找回来。走近了会躲，跑一阵就累，趁它喘气的时候上前。`,
     },
 
@@ -660,6 +663,8 @@
     if (!t.rival || s.clock < span(t, e)[1] || (t.meal && G.Sim.hosting() && s.clock < span(t, e)[1] + 1) || !v.n) return;
     finish(s, v.n > Math.floor(v.foe) ? 2 : 1);
   }
+  /** 有对头的差事，每帧都这么走。 */
+  const race = (dt, s, t, e) => { rival(dt, s, t, e); if (run && run.t === t) whistle(s, t, e); };
   /** 过了那一市，还差着数（或者一个都没做）。 */
   const missed = (s, t, e) => { const b = span(t, e)[1]; return (t.meal || t.until) && s.clock >= b && (!t.rival || !ev(s).n) && (!G.Sim.hosting() || s.clock >= b + 1); };
   /** 又做了几个；和人比的，自己先到就算赢。 */
@@ -705,7 +710,7 @@
 
     /** 这一市接待几位；有对头就是比赛。 */
     serve: {
-      update(dt, s, t, e) { rival(dt, s, t, e); if (run && run.t === t) whistle(s, t, e); },
+      update: race,
       served(s, t, e, c) {
         const [a, b] = span(t, e);
         if (s.clock < a || s.clock > b + 1 || (t.hint && !G.Orders.match(t.hint, c.id))) return;
@@ -762,7 +767,7 @@
     /** 抓几条，或者一共多长。 */
     catch: {
       away: true,
-      update(dt, s, t, e) { rival(dt, s, t, e); if (run && run.t === t) whistle(s, t, e); },
+      update: race,
       caught(s, t, e, c) { if ((!t.sp || c.sp === t.sp) && s.clock <= span(t, e)[1]) score(s, t.by === 'cm' ? Math.round(c.cm || 0) : c.n || 1, 'catch'); },
       guide(s, t) { const f = G.Fishing.nearest(G.player.x, G.player.y, 1e9, (q) => !q.out && !q.junk && (!t.sp || q.sp === t.sp) && G.tool(s).tier >= q.def.tier); return f && { x: f.x, y: f.y, fish: f, label: f.def.name }; },
       dead: missed,

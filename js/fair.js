@@ -336,7 +336,7 @@
   // ---------- 窗口里的字和按钮 ----------
 
   const q = (sel) => job.root.querySelector(sel);
-  const esc = (v) => G.UI.esc(v);
+  const { esc } = G.UI;
   const GRADE = ['热闹就好', '不错', '漂亮！'];
   const TIMED = new Set(['crimp', 'drum', 'kite', 'press']);         // 手上不能停的几样，玩到一半关不掉
   const busy = () => !!job && job.phase === 'play' && (TIMED.has(job.kind) || job.g.phase === 'fire');

@@ -94,12 +94,8 @@
     '.yYYYy...gg...',
     '..yyy.........',
   ], { y: '#e8a42e', Y: '#ffd95e', o: '#c8742a', O: '#ff9a3a', g: '#3f8544', G: '#5fae4a', L: '#8fd46a' });
-  defs.bamboo = () => draw((b) => {
-    // 笋壳一片压一片，斜着包上去，尖上露一点绿
-    const rows = ['......gg......', '.....gGG......', '.....bGgb.....', '....bBdgb.....', '....bBBdb.....', '...bBBBBdb....', '...bdBBBBb....', '..bBBdBBBBb...', '..bBBBdBBBdb..', '.bBBBBBdBBBb..', '.bdBBBBBdBBBb.', '.bBdBBBBBdBBb.', '.bBBddBBBBdbb.', '..cccccccccc..'];
-    const pal = { g: '#6fa84a', G: '#a8d870', b: '#8a5a34', B: '#d8a868', d: '#a87444', c: '#f2dcae' };
-    rows.forEach((row, y) => { for (let x = 0; x < 14; x++) if (pal[row[x]]) b.p(x, y, pal[row[x]]); });
-  });
+  // 笋壳一片压一片，斜着包上去，尖上露一点绿
+  defs.bamboo = () => fromMap(['......gg......', '.....gGG......', '.....bGgb.....', '....bBdgb.....', '....bBBdb.....', '...bBBBBdb....', '...bdBBBBb....', '..bBBdBBBBb...', '..bBBBdBBBdb..', '.bBBBBBdBBBb..', '.bdBBBBBdBBBb.', '.bBdBBBBBdBBb.', '.bBBddBBBBdbb.', '..cccccccccc..'], { g: '#6fa84a', G: '#a8d870', b: '#8a5a34', B: '#d8a868', d: '#a87444', c: '#f2dcae' });
   defs.mugwort = () => fromMap([
     '......l.......',
     '..l..lgl...l..',
@@ -534,6 +530,7 @@
   }
   /** 圆滚滚的一只，带一圈深边，挤在一起也分得清。 */
   function ball(b, x, y, r, edge, body, light) { b.ell(x, y, r, r * 0.94, edge).ell(x, y, r - 0.8, r * 0.94 - 0.8, body).ell(x - 0.7, y - 0.9, r * 0.38, r * 0.3, light); }
+  I.kit = { plate, bowl, steam, ball };
   const DISH = {
     grilled_fish: (b) => { plate(b); fishOn(b, '#c88a4a', '#7a4c2c'); b.p(12, 10, '#6fbf55').p(11, 11, '#6fbf55'); },
     salt_shrimp: (b) => {

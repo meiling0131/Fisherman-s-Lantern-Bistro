@@ -343,7 +343,7 @@
   let c = null, clock = 0, job = null;                   // job 是正开着的小窗
   const { rect, oval, frame, put, number, finger } = G.Arcade.pens(() => c);
   const memo = Px.memo(), { out } = Px;
-  const sfx = (name, vol, arg) => { if (G.Audio && job && job.phase !== 'intro') G.Audio.play(name, vol, arg); };
+  const sfx = (name, vol, arg) => { if (job && job.phase !== 'intro') G.Audio.play(name, vol, arg); };
   const h2 = G.hash2;
   const alpha = (a, fn) => { c.globalAlpha = a; fn(); c.globalAlpha = 1; };
   const cast = (id) => G.DaysArt.look(G.DayLore.CAST[id]);

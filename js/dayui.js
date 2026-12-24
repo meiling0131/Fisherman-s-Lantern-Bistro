@@ -6,7 +6,7 @@
   const U = G.UI, esc = U.esc;
   const PAN = { go: 0.45, stay: 1.1, all: 1.6 };       // 「带我去」：镜头过去、停一停、回来（秒）
   const NEARBY = 7;                                    // 这么几格以内一眼就看得见，镜头不用挪
-  const play = (name, vol, arg) => { if (G.Audio) G.Audio.play(name, vol, arg); };
+  const { play } = G.Audio;
   let hud = null, pan = null, tick = 0;
 
   // ---------- 横幅 ----------

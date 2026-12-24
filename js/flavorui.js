@@ -4,7 +4,7 @@
   'use strict';
 
   const V = (G.FlavorUI = {});
-  const F = G.Flavor, P = G.Panels, ico = (n, c) => G.Icons.img(n, c), esc = (v) => G.UI.esc(v), name = P.itemName;
+  const F = G.Flavor, P = G.Panels, { ico, esc } = G.UI, name = P.itemName;
   const AXES = Object.keys(G.TASTES), PIPS = 5;
   const WORD = ['不要', '一点点', '要', '越多越好'];
   const stars = (n, cls) => `<span class="fl-stars ${cls || ''}">${[1, 2, 3].map((i) => ico(i <= n ? 'star' : 'starOff', 's')).join('')}</span>`;

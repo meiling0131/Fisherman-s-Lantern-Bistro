@@ -6,9 +6,7 @@
   const TILE = G.TILE;
   const U = (G.HomeUI = {});
   const D = G.Decor, F = G.FURNITURE;
-  const ico = (name, cls) => G.Icons.img(name, cls);
-  const esc = (v) => G.UI.esc(v);
-  const sound = (name, vol, arg) => { if (G.Audio) G.Audio.play(name, vol, arg); };
+  const { ico, esc } = G.UI, sound = G.Audio.play;
 
   const SLOP = 7;                      // 手指挪过这么多才算拖（CSS 像素）
   const PULL = 14;                     // 从家具册里往屋里拖出这么多，才算拿起来；再少还是在翻册子（CSS 像素）
@@ -71,7 +69,7 @@
     G.Sim.paused = false;
     G.Home.refresh();
     G.UI.refresh();
-    if (G.Save) G.Save.now('decor');
+    G.Save.now('decor');
   }
 
   /** 家具册竖在右边（横着拿的手机），还是横在底下。 */

@@ -21,16 +21,8 @@
   const part = Px.memo();
 
   // ---------- 天、山、水 ----------
-  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   /** 从 y0 到 y1 一层层换颜色，交界的地方打成网点。 */
-  function fade(b, y0, y1, stops) {
-    const cols = stops.map(C.hex2rgb), n = cols.length - 1, h = Math.max(1, y1 - y0);
-    b.put(Px.gen(b.w, h, (x, y) => {
-      const f = (y / h) * n, i = Math.min(n - 1, Math.floor(f)), k = G.clamp((f - i - 0.3) * 2.5, 0, 1);
-      return cols[k * 16 > BAYER[(y % 4) * 4 + (x % 4)] + 0.5 ? i + 1 : i];
-    }), 0, y0);
-    return b;
-  }
+  const fade = (b, y0, y1, stops) => b.put(Px.bands(b.w, Math.max(1, y1 - y0), stops, 0.3), 0, y0);
   function ridge(b, y, amp, col, seed, to) {
     for (let x = 0; x < b.w; x++) {
       const h = Math.sin(x * 0.045 + seed) * 0.6 + Math.sin(x * 0.11 + seed * 2.3) * 0.3 + Math.sin(x * 0.27 + seed * 5.1) * 0.1;
@@ -118,6 +110,15 @@
   /** 开口说话的那一下，人轻轻一颠。 */
   const hop = (v, who) => (v.who === who && v.lt < 0.24 ? (v.lt < 0.12 ? 2 : 1) : 0);
   const HER = () => G.Story.HER, HIM = () => G.Story.HIM;
+  /** 按名字叫人：look 是他的样子，put 让他站着，说话时颠一下。who(名字) 管阿渔、阿舟以外的人。 */
+  const cast = (who) => {
+    const look = (v, n) => (n === HER() ? S.her(v.s) : n === HIM() ? S.ZHOU : who(n));
+    return { look, put: (g, v, n, dir, x, y, o) => person(g, (o && o.look) || look(v, n), dir, x, y, Object.assign({ hop: hop(v, n) }, o)) };
+  };
+  /** 从 a 走到 b：{ x, walk 迈步用的时间，到了是 0 }。at 是几时动身的，speed 一秒几个像素。 */
+  const go = (v, at, a, b, speed) => { const t = at == null ? 0 : (v.t - at) * (speed || 26), n = Math.abs(b - a); return { x: a + Math.sign(b - a) * Math.min(t, n), walk: at != null && t < n ? v.t : 0 }; };
+  /** 那件事过去几秒了，还没有是 -1。 */
+  const since = (v, name) => (v.mem[name] == null ? -1 : v.t - v.mem[name]);
   /** 手里提的灯笼。 */
   const held = (g, x, y) => { g.fillStyle = WOODD; g.fillRect(Math.round(x) - 3, Math.round(y) - 1, 7, 1); g.drawImage(X.lamp(), Math.round(x) - 4, Math.round(y)); };
   const float = (g, x, y, t, i) => {
@@ -245,6 +246,18 @@
   const NIGHT = ['#0c1236', '#121a48', '#1b2559', '#27346c', '#38477f'];
   const lay = (W, H) => ({ gy: Math.round(H * 0.6), hz: Math.round(H * 0.44), ox: Math.max(0, Math.round((W - 112) / 2)) });
   const lampCount = (v) => G.Tale.count(v.s);
+
+  /** 小馆里头：板壁、墙裙、地板、顶上的梁。九样颜色：板壁、板缝、亮边、压条、墙裙、裙板、地板、地板缝、梁。 */
+  function indoors(b, gy, [wall, gap, edge, rail, base, panel, floor, crack, roof]) {
+    const { w: W, h: H } = b;
+    b.r(0, 0, W, gy, wall);
+    for (let x = 0; x < W; x += 9) b.r(x, 0, 1, gy, gap).r(x + 1, 0, 1, gy, edge);
+    b.r(0, gy - 22, W, 2, rail).r(0, gy - 20, W, 20, base);
+    for (let x = 4; x < W; x += 13) b.r(x, gy - 18, 9, 15, panel).r(x, gy - 18, 9, 1, edge);
+    b.r(0, gy, W, H - gy, floor);
+    for (let y = gy + 6; y < H; y += 9) b.r(0, y, W, 1, crack);
+    b.r(0, 0, W, 5, roof).r(0, 5, W, 1, rail);
+  }
 
   /** 渡口：天、远山、水、岸和木台子。look 是 dawn 或 night。 */
   function shore(W, H, look) {
@@ -441,13 +454,7 @@
     table(g, W, H, v) {
       const { gy } = lay(W, H), t = v.t, cx = W >> 1, n = lampCount(v), wy = Math.round(gy * 0.36), ww = Math.min(62, W - 34);
       g.drawImage(still('table', W, H, (b) => {
-        b.r(0, 0, W, gy, '#a8744a');
-        for (let x = 0; x < W; x += 9) b.r(x, 0, 1, gy, '#8a5a36').r(x + 1, 0, 1, gy, '#b98658');
-        b.r(0, gy - 22, W, 2, '#7a4c2c').r(0, gy - 20, W, 20, '#8f5f3a');
-        for (let x = 4; x < W; x += 13) b.r(x, gy - 18, 9, 15, '#9c6a42').r(x, gy - 18, 9, 1, '#b98658');
-        b.r(0, gy, W, H - gy, '#7f5234');
-        for (let y = gy + 6; y < H; y += 9) b.r(0, y, W, 1, '#6a4228');
-        b.r(0, 0, W, 5, '#5a3520').r(0, 5, W, 1, '#7a4c2c');
+        indoors(b, gy, ['#a8744a', '#8a5a36', '#b98658', '#7a4c2c', '#8f5f3a', '#9c6a42', '#7f5234', '#6a4228', '#5a3520']);
         // 窗外：月亮、河
         const w = Px.brush(ww, 34);
         fade(w, 0, 22, ['#121a48', '#1b2559', '#2c3a74']);
@@ -640,7 +647,7 @@
   V.night = night;
   V.STOPS = Object.keys(STOPS);
   /** 别的文件接着添画、添路上的停处时用的零件（lore.js）。 */
-  V.kit = { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, hop, held, bank, treeAt, shop, pole, stand, beam, lay, ease, wrap, out };
+  V.kit = { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, hop, held, bank, treeAt, shop, pole, stand, beam, lay, ease, wrap, out, cast, go, since, indoors };
   /** 添几幅画、回家路上的几处停处。 */
   V.add = (pics, stops) => { Object.assign(PICS, pics); Object.assign(STOPS, stops); V.STOPS = Object.keys(STOPS); };
   V.names = () => Object.keys(PICS);

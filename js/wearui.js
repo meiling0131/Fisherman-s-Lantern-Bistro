@@ -5,8 +5,7 @@
 
   const U = (G.WearUI = {});
   const P = G.Panels, W = G.Wear, S = G.Sprites, A = G.WearArt;
-  const esc = G.UI.esc, words = G.UI.phrases;
-  const ico = (name, cls) => G.Icons.img(name, cls);
+  const { ico, esc, phrases: words } = G.UI;
   const TURN = 0.9;                      // 转到每一面停多久（秒）
   const ROUND = ['down', 'right', 'up', 'left'], STEP = [0, 1, 0, 2];
   const PRAISE = 0.1;                    // 当天头一位一定夸一句，往后十位里大约有一位

@@ -7,7 +7,7 @@
   const R = G.Play, Z = G.Bazaar, Y = G.PlayArt, A = G.BazaarArt, Px = G.Px;
   const W = R.W, H = R.H, TAU = Math.PI * 2;
   const GOLD = '#ffd342', DARK = '#4a3444';
-  const ico = (n, k) => G.Icons.img(n, k);
+  const { ico } = G.UI;
 
   let c = null, clock = 0, job = null;           // job 是正开着的小窗
   V.demo = false;                                // 正在走示范那一局：声音先别响

@@ -245,6 +245,16 @@
     return out;
   };
 
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  /** 从上到下一层层换颜色，交界的地方打成网点。每一层走到 from 成开始掺下一层。 */
+  Px.bands = (w, h, stops, from) => {
+    const cols = stops.map(G.Color.hex2rgb), n = cols.length - 1, gain = 1 / (1 - 2 * from);
+    return Px.gen(w, h, (x, y) => {
+      const f = (y / h) * n, i = Math.min(n - 1, Math.floor(f)), k = G.clamp((f - i - from) * gain, 0, 1);
+      return cols[k * 16 > BAYER[(y % 4) * 4 + (x % 4)] + 0.5 ? i + 1 : i];
+    });
+  };
+
   /** 逐像素生成：fn(x, y) 返回 [r,g,b,a] 或 null。大图用这个，比 fillRect 快。 */
   Px.gen = (w, h, fn) => {
     const c = Px.make(w, h);

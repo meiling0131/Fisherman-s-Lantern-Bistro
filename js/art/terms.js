@@ -3,7 +3,7 @@
 (function (G) {
   'use strict';
 
-  const I = G.Icons, C = G.Color, PAL = G.PAL, K = PAL.line;
+  const I = G.Icons, C = G.Color, PAL = G.PAL, K = PAL.line, { plate, bowl, steam, ball } = I.kit;
   const LEAF = '#6fbf55', DEEP = '#3f8a3c', RED = '#e2382a', OSM = '#ffc83a', HOT = '#fff8e8';      // 葱花、菜叶、辣椒、桂花、热气
   /** 一批字符画：名字 -> [行…]，颜色共用一张表，各自还能再添几样。 */
   const maps = (pre, list) => { for (const id of Object.keys(list)) I.defineMap(pre + id, list[id][0], list[id][1]); };
@@ -187,8 +187,6 @@
       '.....wwwwww...',
     ], { b: '#9a6a48', B: '#c8986a', d: '#6a4430', p: '#e88aa0', P: '#ffb8c4', w: '#c8a4cc', W: '#fdf6fc', v: '#a06aa8' }],
   });
-  /** 圆滚滚的一只，带一圈深边，挤在一起也分得清。 */
-  function ball(b, x, y, r, edge, body, light) { b.ell(x, y, r, r * 0.94, edge).ell(x, y, r - 0.8, r * 0.94 - 0.8, body).ell(x - 0.7, y - 0.9, r * 0.38, r * 0.3, light); }
   draws('', {
     tofu: (b) => {
       for (let i = 0; i < 4; i++) b.r(4 - i, 2 + i, 10, 1, '#ffffff').r(10 + i, 6 - i, 1, 7, '#d8c49c');
@@ -213,17 +211,11 @@
   });
 
   // ---------- 菜 ----------
-  function plate(b, col) { b.ell(7, 9.5, 7, 4, col || '#fff8e8').ell(7, 9, 5.4, 2.8, '#efe4cc').r(2, 12, 10, 1, '#d6c8ac'); }
-  function bowl(b, col, soup) {
-    b.ell(7, 9.5, 6.6, 4.2, col).r(1, 6, 12, 3, col).ell(7, 6.5, 6, 2.4, C.lit(col, 0.35)).ell(7, 6.6, 5, 1.7, soup);
-    b.r(4, 13, 6, 1, C.dim(col, 0.3));
-  }
   /** 两只耳朵的砂锅。 */
   function pot(b, col, soup) {
     b.r(1, 6, 12, 6, col).ell(7, 12, 6, 1.6, col).r(1, 11, 12, 1, C.dim(col, 0.25)).ell(7, 6, 6.6, 2.5, C.lit(col, 0.35)).ell(7, 6.2, 5.4, 1.8, soup);
     b.r(0, 7, 1, 2, col).r(13, 7, 1, 2, col);
   }
-  function steam(b) { b.p(5, 1, HOT).p(6, 0, HOT).p(9, 2, HOT).p(10, 1, HOT); }
   function fishOn(b, body, dark, y) {
     b.ell(7.5, y, 4.6, 2.3, body).line(1, y - 2, 3, y, body).line(1, y + 2, 3, y, body).r(1, y - 1, 2, 2, body).p(10, y - 1, K);
     if (dark) b.line(5, y - 1, 6, y + 1, dark).line(7, y - 1, 8, y + 1, dark);

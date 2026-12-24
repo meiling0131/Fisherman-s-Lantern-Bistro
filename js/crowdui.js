@@ -4,8 +4,7 @@
 
   const CU = (G.CrowdUI = {});
   const el = {};
-  const ico = (name, cls) => G.Icons.img(name, cls);
-  const esc = (t) => G.UI.esc(t);
+  const { ico, esc } = G.UI;
 
   // ---------- 由头 ----------
 
@@ -126,7 +125,7 @@
     el.chip = G.UI.node(`<button class="chip door-chip" aria-label="门口的牌子">${ico('open')}<span></span></button>`);
     hud.querySelector('.time').after(el.chip);
     el.chip.addEventListener('click', () => {
-      if (G.Audio) G.Audio.play('tap');
+      G.Audio.play('tap');
       if (G.Sim.resting) G.Sim.wake(); else G.Panels.open('door');
     });
     el.nap = G.UI.node('<div class="nap" hidden><div><b></b><div class="bar"><i></i></div><em></em><small>点一下就起来</small></div></div>');

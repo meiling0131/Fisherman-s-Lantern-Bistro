@@ -5,8 +5,7 @@
 
   const U = (G.CatUI = {});
   const C = G.Cats, P = G.Panels, A = G.WearArt, LIFT = G.Inn.LIFT;
-  const esc = G.UI.esc, words = G.UI.phrases;
-  const ico = (name, cls) => G.Icons.img(name, cls);
+  const { ico, esc, phrases: words } = G.UI;
   const PINK = '#ffd0d8', LOVE = ['#ff9ab0', '#ffc4d0', '#ffd65a'];
   const pct = (x) => Math.round(x * 100) + '%';
 

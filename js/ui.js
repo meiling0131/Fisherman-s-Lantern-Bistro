@@ -3,8 +3,7 @@
   'use strict';
 
   const U = (G.UI = {});
-  const ico = (name, cls) => G.Icons.img(name, cls);
-  const url = (name) => G.Icons.url(name);
+  const ico = (U.ico = G.Icons.img), { url } = G.Icons;
 
   let hud = null, layer = null;
   const el = {};
@@ -161,7 +160,7 @@
     for (const evt of ['pointerup', 'pointercancel', 'pointerleave']) el.key.addEventListener(evt, () => { el.key.classList.remove('down'); G.Input.press(false); });
     G.Input.wear(q('.stick'));
 
-    const tick = () => { if (G.Audio) G.Audio.play('tap'); };
+    const tick = () => G.Audio.play('tap');
     q('.gear').addEventListener('click', () => { tick(); G.Panels.open('settings'); });
     q('.time').addEventListener('click', () => { tick(); G.Panels.open('plan'); });
     el.quest.addEventListener('click', () => { tick(); onQuest(); });
@@ -588,14 +587,14 @@
     titleNode.addEventListener('click', (e) => {
       const b = e.target.closest('[data-a]');
       if (!b) return;
-      if (G.Audio) G.Audio.unlock();
+      G.Audio.unlock();
       if (b.dataset.a === 'start') { hideTitle(); return; }
       G.Panels.confirm({
         title: '重新开始',
         text: '现在的进度会被清掉，从第一天重新来。确定吗？',
         yes: '重新开始', no: '算了',
         onYes: () => {
-          if (G.Save) G.Save.wipe();
+          G.Save.wipe();
           G.Main.begin(G.newState());
           hideTitle();
         },
@@ -611,7 +610,7 @@
     if (!G.Panels.isOpen()) G.Sim.paused = false;
     G.Main.enter();
     U.refresh();
-    if (G.Save) G.Save.now('start');
+    G.Save.now('start');
   }
   U.titleShown = () => !!titleNode;
   /** 关掉标题页进入游戏（读取云端进度后用）。 */

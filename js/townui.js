@@ -4,7 +4,7 @@
   'use strict';
 
   const V = (G.TownUI = {});
-  const P = G.Panels, ico = (n, c) => G.Icons.img(n, c), esc = (v) => G.UI.esc(v), name = P.itemName;
+  const P = G.Panels, { ico, esc } = G.UI, name = P.itemName;
   const WORD = ['不要', '一点点', '要', '越多越好'];
   const here = () => G.TOWNS[G.Town.at];
 

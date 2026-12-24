@@ -4,7 +4,7 @@
   'use strict';
 
   const Px = G.Px, PAL = G.PAL, C = G.Color, S = G.Sprites, X = G.Extras, O = G.Objects, A = G.TownArt, T = A.kit;
-  const { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, hop, held, bank, treeAt, shop, pole, stand, lay, ease, wrap, out } = G.Scenery.kit;
+  const { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, hop, held, bank, treeAt, shop, pole, stand, lay, ease, wrap, out, cast, go, since, indoors } = G.Scenery.kit;
   const L = (G.LoreArt = {});
   const { lit, dim } = C;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468', PALE = '#ecc48a', LINE = PAL.line, GOLD = '#ffd65a';
@@ -12,12 +12,7 @@
   // ---------- 人 ----------
   Object.assign(A.LOOKS, { man: Object.assign({}, S.CAST[524], { hat: 'turban', hatColor: '#f4e8cc', apron: true }), ling: S.CAST[904], he: S.CAST[903] });
   const WHO = { 老周: S.OLD_ZHOU, 老人: S.CAST[903], 老何: S.CAST[903], 小满: S.CAST[524], 麻婶: A.LOOKS.ma, 书生: S.CAST[77], 阿岭: S.CAST[904], 松伯: A.LOOKS.song, 北叔: A.LOOKS.bei };
-  const HER = '阿渔';
-  const look = (v, who) => (who === HER ? S.her(v.s) : who === '阿舟' ? S.ZHOU : WHO[who]);
-  const put = (g, v, who, dir, x, y, o) => person(g, (o && o.look) || look(v, who), dir, x, y, Object.assign({ hop: hop(v, who) }, o));
-  /** 从 a 走到 b：{ x, walk 迈步用的时间，到了是 0 }。since 是几时动身的，speed 一秒几个像素。 */
-  const go = (v, since, a, b, speed) => { const t = since == null ? 0 : (v.t - since) * (speed || 26), n = Math.abs(b - a), x = a + Math.sign(b - a) * Math.min(t, n); return { x, walk: since != null && t < n ? v.t : 0 }; };
-  const since = (v, name) => (v.mem[name] == null ? -1 : v.t - v.mem[name]);
+  const HER = G.Story.HER, { look, put } = cast((who) => WHO[who]);
 
   /** 坐着的人，朝外，18 × 25。how：'' 醒着，nap 睡着了，quilt 裹着被子睡着，soup 捧着碗睡着。 */
   const seated = (who, how) => part('sit:' + JSON.stringify(who) + how, () => {
@@ -83,6 +78,7 @@
   const greens = (n) => part('greens:' + n, () => { const b = Px.brush(26, 22); b.r(3, 14, 3, 8, WOOD).r(20, 14, 3, 8, WOOD).r(0, 8, 26, 7, '#d9b36a').r(0, 8, 26, 1, '#f4dc9a'); for (let x = 1; x < 26; x += 3) b.r(x, 10, 1, 4, '#a8813f'); for (let i = 0; i < n; i++) { const x = 3 + i * 5; b.ell(x + 2, 5, 3, 4, '#4f9a4a').ell(x + 1.4, 4, 2, 2.6, '#8fcf6a').r(x + 1, 7, 2, 2, '#f0f8e0'); } return out(b); });
   const hatLoose = () => part('hatLoose', () => { const b = Px.brush(15, 7); b.r(4, 0, 7, 3, PAL.thatch).r(3, 2, 9, 1, '#c8353f').r(0, 3, 15, 2, PAL.thatch).r(1, 5, 13, 1, dim(PAL.thatch, 0.3)); return out(b); });
   const quilt = () => part('quilt', () => { const b = Px.brush(17, 9); b.r(0, 0, 17, 9, '#5f86c0').r(0, 0, 17, 1, '#a8c4e8').r(0, 3, 17, 1, '#eaf0f8').r(0, 6, 17, 1, '#eaf0f8').r(0, 8, 17, 1, '#41639a'); for (const [x, y] of [[3, 1], [10, 4], [5, 7], [14, 1]]) b.p(x, y, '#ffd9e0').p(x + 1, y, '#f090a8'); return out(b); });
+  const riceBowl = () => part('riceBowl', () => { const b = Px.brush(9, 6); b.r(0, 0, 9, 2, '#fff8e8').r(0, 2, 9, 2, '#6f9fc4').r(2, 4, 5, 2, '#5b88ae'); return out(b); });
   const bowlDown = () => part('bowlDown', () => { const b = Px.brush(12, 7); b.r(4, 0, 4, 1, '#5b88ae').ell(5.5, 5, 5.6, 4.4, '#6f9fc4').ell(4, 3.6, 2, 1.4, '#a8cce4').r(0, 5, 12, 2, '#fff8e8'); return out(b); });
   /** 劈得长长短短的一垛柴；note 是压着张条子。 */
   const firewood = () => part('firewood', () => {
@@ -218,12 +214,7 @@
     counter(g, W, H, v) {
       const { gy } = lay(W, H), t = v.t, m = v.mem, cx = W >> 1, dx = Math.min(W - 14, cx + 54), tx = Math.min(cx, dx - 44), kid = v.id === 'jar1', who = kid ? '阿岭' : v.id === 'tags2' ? '老周' : '老人', wy = Math.round(gy * 0.3), ww = 40;
       g.drawImage(still('counter', W, H, (b) => {
-        b.r(0, 0, W, gy, '#c8935f');
-        for (let x = 0; x < W; x += 9) b.r(x, 0, 1, gy, '#a8744a').r(x + 1, 0, 1, gy, '#dcae78');
-        b.r(0, gy - 22, W, 2, '#8a5a36').r(0, gy - 20, W, 20, '#a8744a');
-        for (let x = 4; x < W; x += 13) b.r(x, gy - 18, 9, 15, '#b98658').r(x, gy - 18, 9, 1, '#dcae78');
-        b.r(0, gy, W, H - gy, '#9a6a42'); for (let y = gy + 6; y < H; y += 9) b.r(0, y, W, 1, '#7f5234');
-        b.r(0, 0, W, 5, '#6a4028').r(0, 5, W, 1, '#8a5a36');
+        indoors(b, gy, ['#c8935f', '#a8744a', '#dcae78', '#8a5a36', '#a8744a', '#b98658', '#9a6a42', '#7f5234', '#6a4028']);
         const view = (w, h) => { const q = Px.brush(w, h), s = Math.round(h * 0.5); fade(q, 0, s, SKY.day); fade(q, s, h, ['#4fb0cc', '#7fd4dc']); T.puff(q, w * 0.3, s * 0.45, 6, '#ffffff', '#d4e6ee'); return q; };
         const x0 = tx - (ww >> 1);                                          // 窗外是海
         b.r(x0 - 3, wy - 3, ww + 6, 32, '#5a3520').r(x0 - 2, wy - 2, ww + 4, 30, WOODL).put(view(ww, 26).c, x0, wy).r(tx, wy, 1, 26, '#5a3520').r(x0, wy + 13, ww, 1, '#5a3520').r(x0 - 5, wy + 28, ww + 10, 3, '#5a3520').r(x0 - 5, wy + 28, ww + 10, 1, WOODL);
@@ -273,7 +264,7 @@
         const moved = m.go != null, after = m.pole != null;
         camelAt(g, kx + 5 + tail, gy + 10, after || (moved && since(v, 'go') > 0.7) ? 1 : 0, t, { right: moved && since(v, 'go') > 0.7, up: after ? Math.floor(t * 6) % 2 : 0 });
         put(g, v, '小满', moved ? 'right' : 'left', cx - 1 + off, gy + 9, { walk: moved ? t : 0 });
-        if (!moved) g.drawImage(part('riceBowl', () => { const b = Px.brush(9, 6); b.r(0, 0, 9, 2, '#fff8e8').r(0, 2, 9, 2, '#6f9fc4').r(2, 4, 5, 2, '#5b88ae'); return out(b); }), cx - 12, gy - 8 + (Math.floor(t * 3) % 3 === 0 && m.eat != null ? -2 : 0));
+        if (!moved) g.drawImage(riceBowl(), cx - 12, gy - 8 + (Math.floor(t * 3) % 3 === 0 && m.eat != null ? -2 : 0));
         if (after) { const px = kx + 44 + tail; g.fillStyle = WOODD; g.fillRect(px - 9, gy - 18, 22, 2); for (const k of [-10, 9]) g.drawImage(basket(false), px + k, gy - 17); }
       } else {                                                              // camel3 夜里说心事，camel4 催他动身
         g.drawImage(bench(), cx - 16, gy + 1);
@@ -480,7 +471,7 @@
       const tb = part('longboard:' + half, () => { const w = half * 2 - 10, b = Px.brush(w, 25); b.r(0, 0, w, 12, '#f4ead2').r(0, 0, w, 1, '#ffffff').r(0, 12, w, 5, '#d8604a').r(0, 12, w, 1, '#ee8a72'); for (let x = 0; x < w; x += 6) b.r(x, 17, 6, 1, '#d8604a').r(x + 1, 18, 4, 1, '#d8604a'); for (let x = 5; x < w; x += Math.floor(w / 4)) b.r(x, 18, 3, 7, WOOD); return out(b); });
       g.drawImage(tb, cx - half, y - 6);
       ['spicy_shrimp', 'fish_soup', 'grilled_fish', 'clam_soup'].forEach((id, i) => g.drawImage(G.Icons.get(id), Math.round(cx - half + 19 + i * ((half * 2 - 48) / 3)), y - 9));
-      g.drawImage(part('riceBowl', () => { const b = Px.brush(9, 6); b.r(0, 0, 9, 2, '#fff8e8').r(0, 2, 9, 2, '#6f9fc4').r(2, 4, 5, 2, '#5b88ae'); return out(b); }), cx - half + 3, y - 4);      // 空着的那副碗筷
+      g.drawImage(riceBowl(), cx - half + 3, y - 4);      // 空着的那副碗筷
       g.fillStyle = WOODD; g.fillRect(cx - half + 14, y - 4, 1, 6); g.fillRect(cx - half + 16, y - 4, 1, 6);
       const fore = [[HER, 0.24], ['老周', 0.42], ['阿岭', 0.6]].concat(shu ? [['书生', 0.77]] : []);
       for (const [who, k] of fore) put(g, v, who, v.who === who ? 'left' : 'up', cx - half + k * half * 2, gy + 26);

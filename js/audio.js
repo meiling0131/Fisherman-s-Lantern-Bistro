@@ -315,6 +315,19 @@
     stow: () => { noise(0.11, 0.2, 900, 0.8); tone('triangle', 300, 440, 0.09, 0.09, 0.03); },
   };
 
+  /** 听见什么事就响哪一声。要分大小、远近、好坏的，在 A.init 里另写。 */
+  const ON = {
+    miss: 'fish:toobig', pop: 'node:done garden:harvest resident:job', buy: 'shop:buy bazaar:buy town:buy', hammer: 'build:start',
+    reward: 'quest:claimed resident:train craft:chosen run:bonus perk:chosen card:chosen branch:open book:done bazaar:redeem wear:got sea:route',
+    chime: 'resident:new cat:grown shift:end bazaar:ride', hello: 'resident:tap bazaar:guest', glowFull: 'glow:full', glowOn: 'glow:on', glowOff: 'glow:off',
+    haul: 'trap:haul auto:collect tale:fish', steps: 'floor', sheet: 'inn:tidy', potIn: 'pot:new', oar: 'boat:come', crate: 'boat:deliver side:box sea:crate',
+    fanfare: 'boat:full tale:home', gong: 'feast:medal', rush: 'rush:soon', horn: 'run:start', splash: 'fight:start', meow: 'cat:wait cat:play cat:kitten',
+    hiss: 'cat:steal cat:shoo', wish: 'cat:heart wish:new tale:hello sea:sight', order: 'book:chosen scene:pick', morning: 'home:wake', drum: 'fair:drum',
+    whistle: 'fair:launch', paper: 'fair:open', pluck: 'forage:pick', coin: 'bazaar:sell', grumble: 'bazaar:gone', snip: 'bazaar:dress wear:buy', curtain: 'bazaar:gong',
+    wheel: 'bazaar:turn', camel: 'town:pet', warm: 'town:soak', reef: 'sea:bump', snap: 'sea:lost', found: 'sea:note', dolphin: 'sea:dolphin', misty: 'sea:mist',
+    clearing: 'sea:clear', purr: 'cat:fed cat:home cat:pet cat:eat cat:round', door: 'home:enter home:leave',
+  };
+
   /** 播一个音效。vol 是这一次的音量倍率（默认 1），arg 交给会变调的那几个。 */
   A.play = (name, vol, arg) => {
     if (!ctx || ctx.state !== 'running' || !SFX[name] || !soundOn()) return;
@@ -328,11 +341,8 @@
   };
 
   /** 离玩家远的动静小声一点。 */
-  function at(x, y) {
-    const p = G.player;
-    if (!p || x == null) return 1;
-    return G.dist(p.x, p.y, x, y) > FAR ? 0.35 : 1;
-  }
+  const at = (o) => (G.player && o.x != null && G.dist(G.player.x, G.player.y, o.x, o.y) > FAR ? 0.35 : 1);
+  const stove = () => { const q = G.map.restaurant.stoveStand; return at({ x: q.x * G.TILE, y: q.y * G.TILE }); };
 
   /** 手机震一下（设置里能关，不支持的设备没反应）。 */
   function buzz(pattern) {
@@ -352,29 +362,21 @@
       } catch (e) { /* 忽略 */ }
     });
 
+    for (const name of Object.keys(ON)) for (const evt of ON[name].split(' ')) bus.on(evt, () => play(name));
     bus.on('strike', (e) => play(e.hand ? 'grab' : 'throw'));
     bus.on('splash', (e) => { if (!e.hand) play(e.water ? 'splash' : 'thud', 0.8); });
     bus.on('fish:caught', (e) => play(e.big ? 'big' : G.FISH[e.sp].tier === 3 ? 'fanfare' : 'catch'));
     bus.on('fish:escaped', (e) => play(e.big ? 'snap' : 'miss'));
-    bus.on('fish:toobig', () => play('miss'));
-    bus.on('coins', (e) => play('coin', at(e.x, e.y)));
-    bus.on('stove:queued', () => play('sizzle', at(G.map.restaurant.stoveStand.x * G.TILE, G.map.restaurant.stoveStand.y * G.TILE)));
-    bus.on('dish:cooked', () => play('cooked', at(G.map.restaurant.stoveStand.x * G.TILE, G.map.restaurant.stoveStand.y * G.TILE)));
+    bus.on('coins', (e) => play('coin', at(e)));
+    bus.on('stove:queued', () => play('sizzle', stove()));
+    bus.on('dish:cooked', () => play('cooked', stove()));
     bus.on('node:hit', (e) => play(e.kind === 'tree' ? 'chop' : 'clink'));
-    bus.on('node:done', () => play('pop'));
-    bus.on('garden:harvest', () => play('pop'));
-    bus.on('shop:buy', () => play('buy'));
-    bus.on('build:start', () => play('hammer'));
-    bus.on('site:hit', (e) => { if (G.Render.sees(e.x, e.y)) play('knock', 0.3 * at(e.x, e.y)); });      // 工匠敲敲打打：看得见才听得见
+    bus.on('site:hit', (e) => { if (G.Render.sees(e.x, e.y)) play('knock', 0.3 * at(e)); });      // 工匠敲敲打打：看得见才听得见
     G.bus.on('build:done', () => play('fanfare'));
     G.bus.on('quest:done', () => play('chime'));
-    bus.on('quest:claimed', () => play('reward'));
-    bus.on('resident:new', () => play('chime'));
-    bus.on('resident:job', () => play('pop'));
-    bus.on('resident:tap', () => play('hello'));
-    bus.on('customer:arrive', (e) => play('bell', 0.7 * at(e.customer.actor.x, e.customer.actor.y)));
+    bus.on('customer:arrive', (e) => play('bell', 0.7 * at(e.customer.actor)));
     bus.on('customer:left', (e) => {
-      if (e.reason === 'angry' || e.reason === 'nothing' || e.reason === 'noSeat') play('grumble', at(e.customer.actor.x, e.customer.actor.y));
+      if (e.reason === 'angry' || e.reason === 'nothing' || e.reason === 'noSeat') play('grumble', at(e.customer.actor));
     });
     bus.on('open:changed', (e) => play(e && e.open ? 'open' : 'close'));
     bus.on('day:end', (e) => { play('night'); if (e.grade) play('stamp'); });
@@ -382,71 +384,34 @@
     bus.on('wok:hiss', (e) => play('sizzle', e.hot ? 0.9 : 0.45));
     bus.on('wok:done', (e) => play(['burnt', 'good', 'perfect'][e.grade]));
     bus.on('combo', (e) => play('combo', 1, e.n));
-    bus.on('glow:full', () => play('glowFull'));
-    bus.on('glow:on', () => play('glowOn'));
-    bus.on('glow:off', () => play('glowOff'));
-    bus.on('trap:haul', () => play('haul'));
-    bus.on('auto:collect', () => play('haul'));
     bus.on('resident:haul', (e) => { if (G.Render.sees(e.x, e.y)) play('haul', 0.35); });
-    bus.on('resident:train', () => play('reward'));
-    bus.on('floor', () => play('steps'));
     bus.on('inn:ask', () => { if (!G.Residents.count(G.state, 'page')) play('ding', 0.8); });
     bus.on('inn:give', (e) => { play(e.kind === 'water' ? 'pour' : 'order'); if (e.coins) play('coin'); });
-    bus.on('inn:tidy', () => play('sheet'));
     bus.on('inn:pay', () => play('coin', 0.8));
-    bus.on('pot:new', () => play('potIn'));
-    bus.on('pot:start', () => play('bubble', 0.5 * at(G.map.restaurant.stoveStand.x * G.TILE, G.map.restaurant.stoveStand.y * G.TILE)));
-    bus.on('pot:done', () => play('cooked', 0.6 * at(G.map.restaurant.stoveStand.x * G.TILE, G.map.restaurant.stoveStand.y * G.TILE)));
-    bus.on('boat:come', () => play('oar'));
+    bus.on('pot:start', () => play('bubble', 0.5 * stove()));
+    bus.on('pot:done', () => play('cooked', 0.6 * stove()));
     bus.on('boat:leave', () => play('oar', 0.8));
-    bus.on('boat:deliver', () => play('crate'));
-    bus.on('boat:full', () => play('fanfare'));
-    bus.on('feast:medal', () => play('gong'));
     bus.on('craft:up', () => setTimeout(() => play('skill'), 650));      // 等出锅那一声响完
-    bus.on('craft:chosen', () => play('reward'));
-    bus.on('rush:soon', () => play('rush'));
-    bus.on('run:start', () => play('horn'));
-    bus.on('run:bonus', () => play('reward'));
     bus.on('run:end', (e) => { if (e.caught) play('chime'); });
     bus.on('tour:come', () => play('horn', 0.7));
-    bus.on('fight:start', () => play('splash'));
     bus.on('fight:phase', (e) => { if (e.phase === 'surge') { play('strain'); buzz([30, 40, 30]); } });
     bus.on('fight:reel', (e) => play('reel', 1, e.tension));
     bus.on('cat:come', () => play('meow', 0.6));
-    bus.on('cat:wait', () => play('meow'));
-    bus.on('cat:steal', () => play('hiss'));
-    bus.on('cat:shoo', () => play('hiss'));
-    for (const evt of ['cat:fed', 'cat:home', 'cat:pet', 'cat:eat', 'cat:round']) bus.on(evt, () => play('purr'));
-    for (const evt of ['cat:play', 'cat:kitten']) bus.on(evt, () => play('meow'));
     bus.on('cat:adopt', () => { play('fanfare'); setTimeout(() => play('meow'), 700); });
-    bus.on('cat:heart', () => play('wish'));
-    bus.on('cat:grown', () => play('chime'));
     bus.on('cat:oops', () => { play('clink'); setTimeout(() => play('tear', 0.6), 90); });
-    bus.on('perk:chosen', () => play('reward'));
-    bus.on('card:chosen', () => play('reward'));
     bus.on('lab:test', (e) => play(e.fresh ? 'found' : e.ok ? 'good' : 'bubble'));
     bus.on('flavor:trial', (e) => play(e.goal ? 'reward' : e.star === 3 ? 'perfect' : e.fresh ? 'found' : e.star ? 'good' : 'bubble'));
-    bus.on('flavor:ate', (e) => { if (e.star === 3) play('chime', 0.7 * at(e.customer.actor.x, e.customer.actor.y)); });
-    bus.on('branch:open', () => play('reward'));
-    bus.on('wish:new', () => play('wish'));
-    bus.on('customer:want', (e) => play('order', at(e.customer.actor.x, e.customer.actor.y)));
-    bus.on('customer:swap', (e) => play('pop', 0.6 * at(e.customer.actor.x, e.customer.actor.y)));
-    bus.on('customer:soup', (e) => play('bubble', 0.7 * at(e.customer.actor.x, e.customer.actor.y)));
-    bus.on('shift:end', () => play('chime'));
-    bus.on('book:chosen', () => play('order'));
+    bus.on('flavor:ate', (e) => { if (e.star === 3) play('chime', 0.7 * at(e.customer.actor)); });
+    bus.on('customer:want', (e) => play('order', at(e.customer.actor)));
+    bus.on('customer:swap', (e) => play('pop', 0.6 * at(e.customer.actor)));
+    bus.on('customer:soup', (e) => play('bubble', 0.7 * at(e.customer.actor)));
     bus.on('book:come', () => play('rush', 0.8));
     bus.on('book:short', () => play('warn', 0.8));
-    bus.on('book:done', () => play('reward'));
-    bus.on('home:wake', () => play('morning'));
     // 过节
     bus.on('fair:hit', (e) => play('hit' + e.mark));
-    bus.on('fair:drum', () => play('drum'));
-    bus.on('fair:launch', () => play('whistle'));
     bus.on('fair:boom', (e) => { play('boom', 0.8, e.mark); buzz(20); });
-    bus.on('fair:open', () => play('paper'));
     bus.on('fest:done', (e) => play(e.id === 'newyear' ? 'reward' : ['good', 'chime', 'perfect'][e.grade]));
     bus.on('fest:firework', (e) => { play('whistle', 0.8); setTimeout(() => play('boom', 1, e.mark), 950); });
-    bus.on('forage:pick', () => play('pluck'));
     // 大集和游艺（看人示范的那一把不出声）
     const own = (evt, fn) => bus.on(evt, (e) => { if (!G.PlayUI.demo) fn(e || {}); });
     own('play:throw', () => play('throw'));
@@ -459,31 +424,17 @@
     own('play:bump', () => { play('hit0'); buzz(40); });
     own('play:boost', () => play('pop'));
     bus.on('play:done', (e) => play(e.score >= 8 ? 'perfect' : e.score ? 'good' : 'chime'));
-    bus.on('bazaar:sell', () => play('coin'));
-    bus.on('bazaar:buy', () => play('buy'));
-    bus.on('bazaar:guest', () => play('hello'));
     bus.on('bazaar:raise', () => play('say', 1, 330));
-    bus.on('bazaar:gone', () => play('grumble'));
     bus.on('bazaar:deal', (e) => { play('coin'); if (e.good) setTimeout(() => play('chime'), 180); });
     bus.on('bazaar:fame', () => setTimeout(() => play('fanfare'), 500));
-    bus.on('bazaar:redeem', () => play('reward'));
-    bus.on('bazaar:dress', () => play('snip'));
     bus.on('bazaar:wear', () => play('sheet', 0.6));
-    bus.on('wear:buy', () => play('snip'));
     bus.on('wear:hat', () => play('sheet', 0.5));
-    bus.on('wear:got', () => play('reward'));
-    bus.on('bazaar:gong', () => play('curtain'));
     bus.on('bazaar:line', (e) => play('say', 1, e.who ? 330 : 494));
     bus.on('bazaar:show', () => play('fanfare', 0.8));
-    bus.on('bazaar:turn', () => play('wheel'));
-    bus.on('bazaar:ride', () => play('chime'));
     // 邻镇
     bus.on('town:arrive', (e) => setTimeout(() => play(e.id === 'sand' ? 'sandy' : 'snowy'), 3000));      // 等路上那几秒放完
     bus.on('town:hello', () => play('hello', 0.7));
     bus.on('town:heard', (e) => play(e.n === 5 ? 'found' : 'wish'));
-    bus.on('town:buy', () => play('buy'));
-    bus.on('town:pet', () => play('camel'));
-    bus.on('town:soak', () => play('warm'));
     // 一年的故事
     const PITCH = { [G.Story.HER]: 620, [G.Story.HIM]: 370, 老周: 240, 老人: 215, 老何: 215, 小满: 395, 麻婶: 540, 书生: 430, 阿岭: 460, 松伯: 200, 北叔: 228,
       郑伯: 225, 郑婆: 480, 阿螺: 560, 钱管事: 330, 墨先生: 290, 海上飞: 205, 冯伯: 188 };
@@ -506,35 +457,20 @@
     bus.on('scene:cue', (e) => play((scene && (SEA[scene + ' ' + e.name] || SEA[e.name])) || CUE[e.name] || e.name, 0.8));
     G.bus.on('side:met', () => play('wish'));
     G.bus.on('side:step', (e) => { if (e.gift || e.site || e.done) play(e.done ? 'fanfare' : 'reward', 0.8); });
-    bus.on('side:box', () => play('crate'));
     bus.on('side:say', (e) => (e.who === 'camel' ? play('camel') : play('say', 1, 370)));
-    bus.on('scene:pick', () => play('order'));
-    bus.on('tale:hello', () => play('wish'));
     G.bus.on('tale:hope', () => { play('glowFull'); setTimeout(() => play('reward'), 500); });
     bus.on('tale:boat', () => { play('oar'); setTimeout(() => play('rush'), 900); });
-    bus.on('tale:fish', () => play('haul'));
-    bus.on('tale:home', () => play('fanfare'));
-    bus.on('tale:lamp', (e) => play('lit', at(e.x, e.y)));
+    bus.on('tale:lamp', (e) => play('lit', at(e)));
     bus.on('tale:chat', () => play('say', 1, 370));
-    for (const evt of ['home:enter', 'home:leave']) bus.on(evt, () => play('door'));
     // 出海
     const VOICE = { zheng: 480, luo: 560, qian: 330, mo: 290, cai: 205, feng: 188 };
     bus.on('sea:go', () => { play('cast'); A.tune('sea'); if (!surf) { surf = { row: 0 }; sail(); } });
     bus.on('sea:home', (e) => play(e.coins || e.fish ? 'ashore' : 'oar'));
-    bus.on('sea:bump', () => play('reef'));
     bus.on('sea:dash', () => play('dash', 0.8));
     bus.on('sea:catch', (e) => play(e.big ? 'big' : 'net', 1, e.n));
-    bus.on('sea:lost', () => play('snap'));
-    bus.on('sea:crate', () => play('crate'));
-    bus.on('sea:note', () => play('found'));
     bus.on('sea:sell', () => { play('coin'); setTimeout(() => play('good', 0.8), 160); });
-    bus.on('sea:dolphin', () => play('dolphin'));
-    bus.on('sea:mist', () => play('misty'));
-    bus.on('sea:clear', () => play('clearing'));
-    bus.on('sea:sight', () => play('wish'));
     bus.on('sea:say', (e) => play('say', 1, VOICE[e.id]));
     bus.on('sea:fed', (e) => { play('coin'); if (!e.story) setTimeout(() => play(e.done ? 'reward' : 'good'), 200); });
-    bus.on('sea:route', () => play('reward'));
     bus.on('toast', (e) => { if (e && e.kind === 'warn') play('warn', 0.8); });
   };
 })(globalThis.G = globalThis.G || {});

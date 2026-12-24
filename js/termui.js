@@ -4,10 +4,9 @@
 
   const U = (G.TermUI = {});
   const P = G.Panels, T = G.Terms, C = G.Cards;
-  const ico = (name, cls) => G.Icons.img(name, cls), say = G.UI.phrases;
+  const { ico, phrases: say } = G.UI, { play } = G.Audio;
   const dish = (id) => G.RECIPES[id].name;
   const list = (needs) => Object.keys(needs).map(P.itemName).join('、');
-  const play = (name) => { if (G.Audio) G.Audio.play(name); };
 
   // ---------- 二十四节气食单 ----------
   const N = T.list.length;

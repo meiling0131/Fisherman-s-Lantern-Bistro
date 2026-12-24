@@ -52,14 +52,7 @@
   });
 
   // ---------- 远景 ----------
-  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  function sky(b, w, h, stops) {
-    const cols = stops.map(C.hex2rgb), n = cols.length - 1;
-    b.put(Px.gen(w, h, (x, y) => {
-      const f = (y / h) * n, i = Math.min(n - 1, Math.floor(f)), k = G.clamp((f - i - 0.25) * 2, 0, 1);
-      return cols[k * 16 > BAYER[(y % 4) * 4 + (x % 4)] + 0.5 ? i + 1 : i];
-    }), 0, 0);
-  }
+  const sky = (b, w, h, stops) => b.put(Px.bands(w, h, stops, 0.25), 0, 0);
   /** 一座沙丘：左边迎着光，右边背着光，中间一道弯弯的脊。 */
   function dune(b, cx, base, w, h, skew, cols) {
     const [lt, md, dk, rim] = cols;
@@ -395,6 +388,10 @@
     b.r(4, H - 3, 78, 3, '#ffffff').r(dx - 1, H - 2, 15, 2, '#d3e2f0');
     return out(b);
   });
+  /** 积了雪的棚顶，正中在 cx，往下 n 行越来越宽，底下几行露出瓦色。 */
+  const snowTop = (b, cx, n, from, step, dark, light) => {
+    for (let i = 0; i < n; i++) { const half = from + i * step; b.r(Math.round(cx - half), 3 + i, Math.round(half * 2), 1, i < 10 ? '#ffffff' : i % 2 ? dark : light); if (i < 10) b.r(Math.round(cx + half * 0.5), 3 + i, Math.round(half * 0.5), 1, '#d9e6f1'); }
+  };
   const bazaarSnow = () => memo('bazaar:snow', () => {
     const W = 84, H = 60, b = Px.brush(W, H);
     b.r(4, 20, 76, 24, '#5a4048').r(4, 20, 76, 4, '#463038');
@@ -403,14 +400,13 @@
     b.r(24, 22, 9, 12, '#c9a27a').r(25, 23, 7, 10, '#f0e4d0').r(52, 22, 5, 10, '#8a6a5a');      // 挂着的毛皮
     b.put(S.char({ skin: 0, hair: 3, style: 'long', shirtColor: '#c8483a', pants: 0, hat: 'fur', hatColor: '#c98a4a' }).down[0], 35, 21);
     for (const x of [1, 80]) b.r(x, 16, 3, 43, WOOD).r(x, 16, 1, 43, WOODL);
-    for (let i = 0; i < 14; i++) { const half = 30 + i * 0.92; b.r(Math.round(42 - half), 3 + i, Math.round(half * 2), 1, i < 10 ? '#ffffff' : i % 2 ? '#4f7f9a' : '#6f9fb8'); if (i < 10) b.r(Math.round(42 + half * 0.5), 3 + i, Math.round(half * 0.5), 1, '#d9e6f1'); }
+    snowTop(b, 42, 14, 30, 0.92, '#4f7f9a', '#6f9fb8');
     b.r(0, 17, W, 2, '#3f6a84'); icicles(b, 2, 19, 80, 5);
     glassLamp(b, 20, 27, '#ffd27a'); glassLamp(b, 63, 27, '#ffd27a');
     b.r(3, 43, 78, 16, WOOD).r(3, 43, 78, 2, PALE).r(3, 57, 78, 2, WOODD); for (let i = 0; i < 78; i += 13) b.r(3 + i, 45, 1, 12, WOODD);
     const tub = (x, fn) => { b.r(x, 39, 12, 6, WOODL).r(x, 39, 12, 1, PALE).r(x, 42, 12, 1, WOODD); fn(x); };
     tub(6, (x) => b.r(x + 1, 34, 10, 5, '#ffe27a').r(x + 1, 34, 10, 1, '#fff6c0').r(x + 6, 34, 1, 5, '#e8bc4a'));                             // 酥油
-    tub(21, (x) => { for (let i = 0; i < 12; i++) b.ell(x + 1.5 + (i % 5) * 2.2, 38 - Math.floor(i / 5) * 2, 1.4, 1.4, i % 2 ? '#ff9a2e' : '#ffb84a'); });      // 沙棘
-    tub(52, (x) => { for (let i = 0; i < 12; i++) b.ell(x + 1.5 + (i % 5) * 2.2, 38 - Math.floor(i / 5) * 2, 1.4, 1.4, i % 2 ? '#ff9a2e' : '#ffb84a'); });
+    for (const at of [21, 52]) tub(at, (x) => { for (let i = 0; i < 12; i++) b.ell(x + 1.5 + (i % 5) * 2.2, 38 - Math.floor(i / 5) * 2, 1.4, 1.4, i % 2 ? '#ff9a2e' : '#ffb84a'); });      // 沙棘
     tub(67, (x) => b.r(x + 1, 34, 10, 5, '#ffe27a').r(x + 1, 34, 10, 1, '#fff6c0').r(x + 5, 34, 1, 5, '#e8bc4a'));
     return out(b);
   });
@@ -421,7 +417,7 @@
     [8, 15, 48, 55].forEach((x, i) => b.r(x + 1, 21, 1, 3, '#d8c8b0').ell(x + 1.5, 29, 2.4, 5, i % 2 ? '#c87a4a' : '#d8906a').r(x, 34, 3, 2, '#a85f3a').p(x, 26, PAL.line));      // 挂着熏的鱼
     b.put(S.char(LOOKS.song).down[0], 26, 22);
     for (const x of [1, 64]) b.r(x, 15, 3, 44, WOOD).r(x, 15, 1, 44, WOODL);
-    for (let i = 0; i < 13; i++) { const half = 24 + i * 0.84; b.r(Math.round(34 - half), 3 + i, Math.round(half * 2), 1, i < 10 ? '#ffffff' : i % 2 ? '#7a5a44' : '#96705a'); if (i < 10) b.r(Math.round(34 + half * 0.5), 3 + i, Math.round(half * 0.5), 1, '#d9e6f1'); }
+    snowTop(b, 34, 13, 24, 0.84, '#7a5a44', '#96705a');
     b.r(0, 16, W, 2, '#6a4c3a'); icicles(b, 2, 18, 64, 9);
     b.r(3, 44, 62, 15, WOOD).r(3, 44, 62, 2, PALE).r(3, 57, 62, 2, WOODD);
     K.bricks(b, 41, 43, 22, 16, '#a8a0a0', '#7f7880'); b.r(41, 43, 22, 2, '#cfc6c0').r(46, 49, 12, 8, '#4a2a2a').ell(52, 55, 4.6, 3, fire[3]).ell(52 + (f ? 1 : -1), 54, 3.2, 3.4, fire[2]).ell(52, 55, 1.8, 2, fire[1]);

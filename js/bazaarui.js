@@ -149,7 +149,7 @@
 
   // ---------- 面板里的零件 ----------
 
-  const ico = (n, k) => G.Icons.img(n, k), esc = (v) => G.UI.esc(v), words = (t) => G.UI.phrases(t), name = Z.nameOf;
+  const { ico, esc, phrases: words } = G.UI, name = Z.nameOf;
   const token = (n) => `<span class="tok">${ico('token', 's')}${n}</span>`;
   const urls = {};
   const url = (key, fn) => urls[key] || (urls[key] = fn().toDataURL());

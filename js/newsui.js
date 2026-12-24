@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
 
-  const P = G.Panels, ico = (name, cls) => G.Icons.img(name, cls);
+  const P = G.Panels, { ico } = G.UI;
   let going = false;                      // 点了一样去看，看完还回到这张单子
   let seen = '';                          // 从前的更新里，摊开的是哪一版
 

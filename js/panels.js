@@ -9,8 +9,7 @@
   let cur = null;        // { name, arg, def, shade, sheet, body, titleEl, subEl }
   let dialog = null;     // 确认框（可以叠在面板上面）
 
-  const ico = (name, cls) => G.Icons.img(name, cls);
-  const esc = (v) => G.UI.esc(v);
+  const { ico, esc } = G.UI;
   const val = (v, arg) => (typeof v === 'function' ? v(arg) : v);
 
   P.define = (name, def) => { defs[name] = def; };
@@ -68,7 +67,7 @@
       if (stray(e)) return;
       const b = e.target.closest('[data-a]');
       if (!b || b.disabled || !cur) return;
-      if (G.Audio) G.Audio.play('tap');
+      G.Audio.play('tap');
       if (def.on) def.on(b.dataset.a, b.dataset, cur.arg);
     });
     layer.appendChild(shade);
@@ -100,7 +99,7 @@
       const b = e.target.closest('[data-a]');
       if (!b) return;
       close();
-      if (G.Audio) G.Audio.play('tap');
+      G.Audio.play('tap');
       if (b.dataset.a === 'yes' && opts.onYes) opts.onYes();
       if (b.dataset.a === 'no' && opts.onNo) opts.onNo();
     });
@@ -526,7 +525,7 @@
     sub: (arg) => { const m = theLetter(arg); return `${m.term} · ${m.where}`; },
     dialog: true,
     cls: 'letter-sheet',
-    onOpen: () => G.Audio && G.Audio.play('deal'),
+    onOpen: () => G.Audio.play('deal'),
     render: (arg) => {
       const m = theLetter(arg), n = G.state.tale.read;
       const paper = `<div class="letter">${m.lines.map((t) => `<p>${esc(t)}</p>`).join('')}<b>${G.Story.HIM}</b></div>`;
@@ -552,7 +551,7 @@
     title: (v) => v.name,
     sub: () => '留了几句话',
     dialog: true,
-    onOpen: () => G.Audio && G.Audio.play('wish'),
+    onOpen: () => G.Audio.play('wish'),
     render: (v) => `${speaker(v)}<div class="btns"><button class="act wide go" data-a="ok">收下</button></div>`,
     on: () => P.close(),
   });
@@ -609,7 +608,7 @@
     sub: () => '有人想订桌',
     dialog: true,
     cls: 'pick-sheet',
-    onOpen: () => G.Audio && G.Audio.play('deal'),
+    onOpen: () => G.Audio.play('deal'),
     render: () => {
       const s = G.state;
       return `<div class="note center wide-only">${G.UI.phrases('挑一张接下，到点他们就来。菜都端上了，另给谢礼。')}</div>
@@ -640,7 +639,7 @@
     sub: () => { const n = G.Perks.pending(G.state); return n > 1 ? `能抽 ${n} 次` : ''; },
     dialog: true,
     cls: 'pick-sheet',
-    onOpen: () => G.Audio && G.Audio.play('deal'),
+    onOpen: () => G.Audio.play('deal'),
     render: () => {
       const s = G.state, mine = Object.keys(s.perks);
       return `<div class="note center">三张里选一张，永久有效。</div>${picks(G.Perks.offer(s), G.PERKS)}
@@ -659,7 +658,7 @@
     title: (id) => `${G.RECIPES[id].name}练到拿手了`,
     dialog: true,
     cls: 'pick-sheet',
-    onOpen: () => G.Audio && G.Audio.play('deal'),
+    onOpen: () => G.Audio.play('deal'),
     render: (id) => `<div class="center forte-dish">${ico(id, 'xl')}</div><div class="note center">给这道菜挑一条路子，选了不能改。</div>${picks(Object.keys(G.Craft.PATHS), ways(id))}`,
     on: (a, d, id) => {
       if (a !== 'pick' || tooSoon() || !G.Craft.choose(G.state, id, d.id)) return;
@@ -748,7 +747,7 @@
     title: () => (G.Feast.phase(G.state) === 'day' ? '今天开宴' : '鱼宴告示'),
     dialog: true,
     cls: 'feast-sheet',
-    onOpen: () => { G.Feast.told(G.state); if (G.Audio) G.Audio.play('gong'); },
+    onOpen: () => { G.Feast.told(G.state); G.Audio.play('gong'); },
     render: () => {
       const s = G.state, theme = G.Feast.theme(s), today = G.Feast.phase(s) === 'day';
       const lead = today ? '今天这些菜卖双倍价，客人也多来两成半。' : `从现在起${fishOf(theme)}多一倍，先攒着。开宴那天，这些菜卖双倍价，客人多来两成半。不想让人提前点走，就在灶台的「菜单」里先撤下。`;
@@ -1305,7 +1304,7 @@
       else if (a === 'roof') { s.settings.roof = d.v === '1'; P.redraw(); }
       else if (a === 'sound') {
         s.settings.sound = !s.settings.sound;
-        if (G.Audio) G.Audio.setEnabled(s.settings.sound);
+        G.Audio.setEnabled(s.settings.sound);
         P.redraw();
       } else if (a === 'haptics') {
         s.settings.haptics = !s.settings.haptics;
@@ -1316,7 +1315,7 @@
         P.close();
         G.Scenes.again(['prologue']);
       } else if (a === 'save') {
-        const ok = G.Save && G.Save.now('manual');
+        const ok = G.Save.now('manual');
         G.UI.toast(ok ? '存好了' : '这台设备现在存不了档', ok ? 'good' : 'warn');
         P.redraw();
       } else if (a === 'reset') {
@@ -1326,9 +1325,9 @@
           yes: '重新开始', no: '算了',
           onYes: () => {
             P.close();
-            if (G.Save) G.Save.wipe();
+            G.Save.wipe();
             G.Main.begin(G.newState());
-            if (G.Save) G.Save.now('reset');
+            G.Save.now('reset');
           },
         });
       }

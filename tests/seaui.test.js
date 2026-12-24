@@ -7,8 +7,7 @@ const { G, fresh } = require('./helpers.js');
 // 面板和图标是浏览器里的，这儿只要它们不碍事
 const panels = {};
 G.Panels = { define: (name, def) => { panels[name] = def; }, itemName: (id) => (G.ITEMS[id] || G.RECIPES[id]).name, cell: () => '' };
-G.UI = { strips: {}, asks: { soon: [], later: [], last: [] }, esc: String };
-G.Icons = { img: (n) => `<img ${n}>` };
+G.UI = { strips: {}, asks: { soon: [], later: [], last: [] }, esc: String, ico: (n) => `<img ${n}>` };
 require('../js/seaui.js');
 const V = G.SeaUI, Z = G.Sea;
 

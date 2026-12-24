@@ -21,8 +21,8 @@
     try {
       G.Input.update(dt);
       G.Sim.update(dt);
-      if (G.UI) G.UI.update(dt);
-      if (G.Save) G.Save.update(dt);
+      G.UI.update(dt);
+      G.Save.update(dt);
     } catch (e) { report('update', e); }
     try { G.Px.tend(dt); if (!G.Scenes.frame(dt)) G.Render.draw(dt); } catch (e) { report('draw', e); }
   }
@@ -45,7 +45,7 @@
     try {
       if (hot && hot.state) { state = G.deserialize(JSON.stringify(hot.state)); resumed = !!state; }
     } catch (e) { state = null; }
-    const saved = !state && G.Save ? G.Save.loadLocal() : null;
+    const saved = state ? null : G.Save.loadLocal();
 
     G.Sim.init(state || saved || G.newState());
     G.Works.init();
@@ -54,12 +54,13 @@
     G.Trip.init();
     G.Render.init(document.getElementById('world'), document.getElementById('fx'));
     G.Input.init(document.getElementById('stage'), document.getElementById('hud'));
-    if (G.Audio) { G.Audio.init(); G.Input.onFirstTouch = () => G.Audio.unlock(); }
-    if (G.UI) G.UI.init({ hasSave: !!saved, resumed });
-    if (G.Save) G.Save.init();
+    G.Audio.init();
+    G.Input.onFirstTouch = G.Audio.unlock;
+    G.UI.init({ hasSave: !!saved, resumed });
+    G.Save.init();
 
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && G.Save && !G.UI.titleShown()) G.Save.now('hidden');       // 还在标题页，没什么好存的
+      if (document.hidden && !G.UI.titleShown()) G.Save.now('hidden');       // 还在标题页，没什么好存的
     });
     last = performance.now();
     requestAnimationFrame(frame);
@@ -68,7 +69,7 @@
   // 重新发布后保留进度：把当前状态交给平台，下次启动时再拿回来
   const hot = window.claude && window.claude.hot;
   try {
-    if (hot && hot.snapshot) hot.snapshot(() => ({ state: G.Sim.snapshot ? G.Sim.snapshot() : null }));
+    if (hot && hot.snapshot) hot.snapshot(() => ({ state: G.Sim.snapshot() }));
   } catch (e) { /* 没有这个能力也不要紧 */ }
   const boot = () => {
     try {

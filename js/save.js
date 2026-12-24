@@ -65,7 +65,7 @@
 
   Sv.update = (dt) => {
     if (sync) sync.tick();
-    if (G.UI && G.UI.titleShown()) return;
+    if (G.UI.titleShown()) return;
     timer += dt;
     if (timer >= AUTO) Sv.now('auto');
   };
@@ -126,7 +126,7 @@
 
   /** 云端状态变了：设置面板开着的话跟着更新。 */
   function repaint() {
-    if (G.Panels && G.Panels.current() === 'settings') G.Panels.redraw();
+    if (G.Panels.current() === 'settings') G.Panels.redraw();
   }
 
   /** 云端有一份本机没见过的进度：问玩家用哪份。 */

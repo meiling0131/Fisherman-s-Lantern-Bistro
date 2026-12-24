@@ -512,18 +512,13 @@
   function C_mid(a, b) { return [(a[0] + b[0]) >> 1, (a[1] + b[1]) >> 1, (a[2] + b[2]) >> 1]; }
 
   S.ANGLES = 16;
-  /** 水里游的鱼：ang 弧度，frame 0/1。返回正方形画布，中心对齐鱼的位置。 */
-  S.fish = (sp, ang, frame) => {
-    const n = S.ANGLES;
-    const i = ((Math.round(ang / (Math.PI * 2 / n)) % n) + n) % n;
-    return memo(`fish:${sp}:${i}:${frame ? 1 : 0}`, () => fishTop(sp, i * Math.PI * 2 / n, frame ? 1 : 0, 1));
+  const swim = (size) => (sp, ang, frame) => {
+    const n = S.ANGLES, i = ((Math.round(ang / (Math.PI * 2 / n)) % n) + n) % n;
+    return memo(`fish${size}:${sp}:${i}:${frame ? 1 : 0}`, () => fishTop(sp, i * Math.PI * 2 / n, frame ? 1 : 0, size));
   };
-  /** 水里的大个头：大一圈，别的跟普通鱼一样。 */
-  S.fishGiant = (sp, ang, frame) => {
-    const n = S.ANGLES;
-    const i = ((Math.round(ang / (Math.PI * 2 / n)) % n) + n) % n;
-    return memo(`giant:${sp}:${i}:${frame ? 1 : 0}`, () => fishTop(sp, i * Math.PI * 2 / n, frame ? 1 : 0, 1.65));
-  };
+  /** 水里游的鱼：ang 弧度，frame 0/1。返回正方形画布，中心对齐鱼的位置。Giant 是大个头，大一圈。 */
+  S.fish = swim(1);
+  S.fishGiant = swim(1.65);
   /** 放大的鱼（图标用）。 */
   S.fishBig = (sp, scale) => memo(`fishBig:${sp}:${scale}`, () => out(fishTop(sp, -0.5, 0, scale)));
 
