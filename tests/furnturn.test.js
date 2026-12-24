@@ -149,6 +149,7 @@ test('随便摆、随便转、随便挪：床、桌、门一直走得到，没�
   G.setSeed(11);
   for (let cot = 1; cot <= G.BUILDINGS.cottage.max; cot++) {
     const s = start(cot, Math.min(6, cot + 1)), [w, h] = G.BUILDINGS.cottage.size[cot], ids = FLOOR(), fix = TURNS().filter((k) => X[k]);
+    H.enter();                                    // 人在屋里才摆得了家具；一进屋，月洞门开在哪儿就定下来了
     G.setSeed(cot * 13);
     for (let i = 0; i < 260; i++) {
       const id = G.pick(ids);

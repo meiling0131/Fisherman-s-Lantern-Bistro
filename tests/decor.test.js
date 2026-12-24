@@ -334,6 +334,32 @@ test('小馆升级添的那几样：地方被家具占了就先不摆，家具�
   assert.ok(thing('plant'), '挪开了就摆上');
 });
 
+test('让着家具的那几样，存了再读也一直让着：家具、挪过的旧摆设都在原处；家具收走了，它才摆出来', () => {
+  const s = start({ lv: 3, cot: 3 }), put = [['ricejar', 7, 2], ['orchid', 1, 7]];      // 往后的暖炉、宫灯、鱼册正要摆在这儿
+  for (const [id, x, y] of put) assert.equal(set(s, id, x, y), true, id);
+  assert.equal(D().move(s, 'basket', 1, 5), true);
+  s.buildings.restaurant = 6;
+  const t = G.deserialize(G.serialize(s));
+  assert.deepEqual(t.home.put.map((q) => [q.id, q.x, q.y]), put);
+  assert.deepEqual(t.home.fix.basket, [1, 5]);
+  assert.deepEqual(D().plan(t).spare, ['shelf', 'heater', 'palace']);
+  assert.notEqual(D().why(t, 'heater', 7, 2), '', '米缸还占着，手里的暖炉放不上去');
+  D().take(t, 0);
+  assert.deepEqual(D().plan(t).spare, ['shelf', 'palace']);
+});
+
+test('拿起来再放回原处、原地转个向：让着它的那样不趁机抢地方', () => {
+  const s = start({ lv: 3, cot: 3 });
+  assert.equal(set(s, 'rocker', 7, 2), true);
+  assert.equal(D().move(s, 'basket', 1, 5), true);
+  s.buildings.restaurant = 5;                                          // 添了暖炉、鱼册，正要摆在这两处
+  assert.equal(D().why(s, 'rocker', 7, 2, 0), '');
+  assert.ok(D().spots(s, 'rocker', 0).some((q) => q.x === 7 && q.y === 2));
+  assert.equal(D().turn(s, 0), true);
+  assert.deepEqual([s.home.put[0].x, s.home.put[0].y, s.home.put[0].r], [7, 2, 1]);
+  assert.equal(D().why(s, 'basket', 1, 5, 'basket'), '', '挪过的旧摆设也一样');
+});
+
 test('没地方摆的那一样在「手里的」那页等着，挑个别的地方也行', () => {
   const s = start({ lv: 2, day: 3 });
   set(s, 'stool', 7, 7);

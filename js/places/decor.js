@@ -246,32 +246,35 @@
    * rooms 是一间一间（见 G.Home.rooms），gates 是隔着它们的月洞门 { x, y }（两格高，还没定下来的多一个 n）。
    * open 是这会儿走得到的那几间；kept 是里头门洞已经定下来的，不许再堵上。
    * 后来才添的那几样（小馆升级的、别人送的，挡路的）没挪过就让着家具：地方被占了，或者一摆就堵了路，就先不摆。
+   * 拿在手里的那件，原来的地方还给它留着，不叫它们趁机占了。bare：它们一样也不摆，读档时照着看。
    */
-  function plan(s, skip) {
-    const [w, h] = G.Home.size(s), grid = new Uint8Array(w * h).fill(1), rooms = G.Home.rooms(s), p = { w, h, rows: G.Home.rows(s), rooms, gates: [], open: rooms.slice(0, 1), kept: rooms.slice(0, 1), grid, things: [], items: [], spare: [], have: [] }, later = [];
+  function plan(s, skip, bare) {
+    const [w, h] = G.Home.size(s), grid = new Uint8Array(w * h).fill(1), rooms = G.Home.rooms(s), p = { w, h, rows: G.Home.rows(s), rooms, gates: [], open: rooms.slice(0, 1), kept: rooms.slice(0, 1), grid, things: [], items: [], spare: [], have: [] }, later = [], held = [], lent = [];
     for (const q of rooms) for (let y = 2; y < h - 1; y++) grid.fill(0, y * w + q.x, y * w + q.x + q.w);      // 整张都是墙，一间一间掏出来
     for (const d of G.Home.doors(s)) grid[d.y * w + d.x] = 0;
     const cover = (o, v) => { if (o.on === 'floor') for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) grid[y * w + x] = v; };
     const show = (list, o) => { list.push(o); cover(o, 1); };
     for (const t of G.Home.layout(s)) {
       p.have.push(t.kind);
-      if (t.kind === skip) continue;
-      if (t.off) p.spare.push(t.kind); else if (!t.moved && t.on === 'floor' && (t.lv || t.when)) later.push(t); else show(p.things, t);
+      const soft = !t.moved && t.on === 'floor' && (t.lv || t.when);
+      if (t.kind === skip) { if (!t.off && !soft) held.push(t); } else if (t.off) p.spare.push(t.kind); else if (soft) later.push(t); else show(p.things, t);
     }
-    s.home.put.forEach((q, i) => { const f = F[q.id]; if (i === skip || !f) return; const [w, h] = dims(q.id, q.r); show(p.items, { i, id: q.id, on: f.on, x: q.x, y: q.y, w, h, r: q.r || 0 }); });
+    s.home.put.forEach((q, i) => { const f = F[q.id]; if (!f) return; const [w, h] = dims(q.id, q.r), o = { i, id: q.id, on: f.on, x: q.x, y: q.y, w, h, r: q.r || 0 }; if (i === skip) held.push(o); else show(p.items, o); });
     for (let i = 1; i < rooms.length; i++) {
       const y = s.home.gate[i - 1], x = rooms[i].x - 1, g = y ? { x, y } : Object.assign({ x }, pick(p, i));
       p.gates.push(g);
       grid[g.y * w + x] = grid[(g.y + 1) * w + x] = 0;
     }
     if (rooms.length > 1) { const seen = flood(p); p.open = rooms.filter((_, i) => enters(p, seen, i)); p.kept = p.open.filter((q) => q === rooms[0] || s.home.gate[rooms.indexOf(q) - 1]); }
+    for (const o of held) if (o.on === 'floor') for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) if (!grid[y * w + x]) { grid[y * w + x] = 1; lent.push(y * w + x); }
     for (const t of later) {
-      const fits = clear(p, t);
+      const fits = !bare && clear(p, t);
       if (fits) show(p.things, t);
       if (fits && !stuck(p)) continue;
       if (fits) { p.things.pop(); cover(t, 0); }
       p.spare.push(t.kind);
     }
+    for (const c of lent) grid[c] = 0;
     return p;
   }
   D.plan = plan;
@@ -425,16 +428,16 @@
 
   /** 读档时理一遍：不认识的、摆在墙里的、叠在一起的、堵了路的，收回手里；原来的摆设回老地方。 */
   D.clean = (s) => {
-    const m = s.home, own = {}, fix = {};
+    const m = s.home, own = {}, fix = {}, why = (id, x, y, skip, r) => judge(plan(s, skip, true), id, x, y, r);
     for (const [k, v] of Object.entries(m.fix)) if (G.FIXTURES[k] && (v === 0 ? !G.FIXTURES[k].keep : Array.isArray(v) && (v.length === 2 || v.length === 3))) fix[k] = v && facing(k, v[2]) ? v : v && v.slice(0, 2);
     for (const [id, n] of Object.entries(m.own && typeof m.own === 'object' ? m.own : {})) if (Math.floor(+n) > 0) own[id] = Math.floor(+n);
     const list = Array.isArray(m.put) ? m.put : [];
     m.own = own; m.put = []; m.fix = fix;
     m.gate = Array.isArray(m.gate) && m.gate.every((y) => Number.isInteger(y) && y > 2 && y < 13) ? m.gate.slice(0, G.Home.rooms(s).length - 1) : [];
-    for (const k of Object.keys(fix).reverse()) if (fix[k] && D.why(s, k, fix[k][0], fix[k][1], k, fix[k][2])) delete fix[k];      // 都照记下的摆好了，再一样样看
+    for (const k of Object.keys(fix).reverse()) if (fix[k] && why(k, fix[k][0], fix[k][1], k, fix[k][2] || 0)) delete fix[k];      // 都照记下的摆好了，再一样样看
     for (const q of list) {
       const r = q && F[q.id] ? facing(q.id, q.r) : 0;
-      if (!q || typeof q !== 'object' || !F[q.id] || D.why(s, q.id, q.x, q.y, null, r)) continue;
+      if (!q || typeof q !== 'object' || !F[q.id] || why(q.id, q.x, q.y, null, r)) continue;
       const k = { id: q.id, x: q.x, y: q.y };
       if (r) k.r = r;
       if (q.off && F[q.id].use === 'flip') k.off = 1;
