@@ -27,6 +27,7 @@
     groom: { name: '新郎官', look: dressed(1, 1, 'short', '#c8503a', '#3a4a6a'), hi: '我让着她。', take: ['我拔的那个最直。', '……我是让着她。'], bye: '钱包在她那儿。', chat: '她摘了几个？……没事，随便问问。' },
     doubao: { name: CAST.doubao.name, small: true, look: CAST.doubao.look, hi: '我来帮忙看着！', eat: '鸟吃的。', take: ['这个我认得！', '这个……也认得。'], bye: '给你！这块石头最好看。', chat: '我没偷吃。你看我的嘴。……别看了。' },
   };
+  K.WHO = WHO;                                // 菜王赛那天来看热闹的也是这几位
   // 摘不下来的三种：在底下长着的、高的、矮的。[他喊的, 大按钮上的, 帮成了喊的]
   const LOW = ['radish', 'carrot', 'potato', 'taro', 'sweetpotato', 'garlic', 'ginger', 'peanut'], HIGH = ['corn', 'cane', 'tomato', 'pea', 'cuke', 'bean', 'chili', 'eggplant'];
   const HARD = { low: ['拔不动！它在底下拽着我！', '客人拔不动 · 去帮一把', '出来了！——哎哟。'], high: ['够不着！就差这么一截！', '客人够不着 · 去帮一把', '够着了！——哎哟。'], squat: ['蹲久了，腿麻了。谁拉我一把？', '客人腿麻了 · 去扶一把', '起来了！——哎哟。'] };

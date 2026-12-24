@@ -837,6 +837,7 @@
         ...TWO.map((f) => ['水渠', F.canal(f)]), ['暖棚 后头', F.shed('back', 0)], ['暖棚 前头', F.shed('front', 0)], ...LV.map((lv) => ['鸡舍 ' + lv + ' 级', F.coop(lv, 1)]), ...FOUR.slice(0, 3).map((v) => ['鸡', row(FOUR.map((f) => F.hen(v, 'right', f)))]), ['蛋', F.egg()], ['石磨', F.mill(1, 0, false)], ['石磨酒坛', F.mill(2, 1, true)],
         ...Object.keys(TREE).flatMap((k) => LOOKS.map(([q, name]) => [NAME[k] + ' ' + name, row([F.fruit(k, q, 0), F.fruit(k, q, 1)])])), ...Object.keys(BEAST).flatMap((k) => FOUR.map((f) => [WALK[f], F.critter(k, 'right', f)])),
       ]],
+      ['fair', '菜王赛', () => (F.fairGallery ? F.fairGallery() : [])],
       ['finds', '种子包、旧东西、家具', () => [...Object.keys(MINI).map((id) => [NAME[id], F.packet(id), 'paper']), ...Object.keys(RELIC).map((id) => [NAME[id], row([F.relic(id), F.relic(id, true)]), 'paper']), ...Object.keys(F.FURN).map((id) => [NAME[id], F.furn(id, F.FURN[id][3] ? 1 : 0), 'cell-room'])]],
     ];
   };

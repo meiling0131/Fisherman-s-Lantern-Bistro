@@ -336,6 +336,7 @@
     { id: 'dig', icon: 'farm', text: '挖出五样旧东西', hint: '一垄底下埋着一样，多半压在草底下，石头底下也有。五垄都开出来，就挖得齐。', goal: 5, reward: 1500, when: past('field2'), cur: (s) => count(s.farm.found) },
     { id: 'giant', icon: 'farm', text: '拔出一个大个头', hint: '同一样菜种成三格见方，浇透了过夜，说不定长成一个。萝卜、白菜、西瓜、南瓜、芋头、胡萝卜、红薯、花生长得出来。', goal: 1, reward: 600, when: (s) => s.farm.total >= 45, cur: (s) => count(s.farm.bigs) },
     { id: 'pickers', icon: 'farm', text: '招呼 3 拨来摘菜的客人', hint: '开到两垄，隔一两天午后就有人来地里自己摘。拔不动的，过去帮一把，他多给一倍。', goal: 3, reward: 400, when: (s) => G.Farm.beds(s) >= 2, cur: (s) => s.farm.visits },
+    { id: 'vegking', icon: 'farm', text: '当一回菜王', hint: '一季一回，在地东头比。攒够九样菜，照老周这回的胃口种。', goal: 1, reward: 600, when: (s) => s.farm.fair.n > 0, cur: (s) => s.farm.fair.wins },
     { id: 'sorts', icon: 'farm', text: '集到 15 样种子', hint: '石头底下、收鱼的货船上，夜里来偷菜的小动物也会落下一包。', goal: 15, reward: 2000, when: (s) => G.Farm.beds(s) >= 4, cur: (s) => count(s.farm.known) },
     { id: 'sorts2', icon: 'farm', text: '把 24 样种子集齐', hint: '灶台边搁一晚的葱姜会发芽，篱笆桩子里有活的，菜王赛上也有。农事本里写着还差的在哪儿。', goal: 24, reward: 4000, when: (s) => count(s.farm.known) >= 15, cur: (s) => count(s.farm.known) },
     // 出海，见 places/sea.js

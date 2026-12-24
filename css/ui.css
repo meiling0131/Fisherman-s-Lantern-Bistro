@@ -1058,6 +1058,12 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
 .crop .hand.mine { color: #3f7f8c; }                    /* 阿渔自己写的，墨色新一些 */
 .crop.none { opacity: 0.6; }
 .work .pic { width: 56px; height: 64px; }
+/* 菜王赛的台子：窄屏上下排，宽屏左右排 */
+.veg-lay { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; }
+.veg-tray { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.veg-tray img { width: 216px; height: 192px; image-rendering: pixelated; }
+.veg-tray b { font: normal 16px/1.3 var(--font-display); color: var(--wood-dark); }
+.veg-pick { flex: 1 1 250px; }
 .relics { display: grid; gap: 10px; }
 .relic { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; background: #fff3d6; border: 2px solid var(--paper-2); border-radius: 8px; }
 .relic img { justify-self: center; width: 64px; height: 64px; image-rendering: pixelated; }

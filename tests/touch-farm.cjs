@@ -401,6 +401,57 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     assert.ok(end[1] > 100);
     await p.waitForFunction(() => /一共留下 \d+ 金币/.test(document.querySelector('.toasts').textContent) && document.querySelector('.ev.farm').hidden !== false);
   }
+  /** 菜王赛：大按钮领到台子跟前，九样已经挑好，能换；开比，老周一桌一桌评过来；比完花别在谁那儿，谁的桌上就有；点在场的人，应一声。 */
+  async function fair({ p }) {
+    await field(p, { beds: 5, clear: 1, day: 26, clock: 14.2 });                         // 年内第二十天，老周要水灵的
+    await p.evaluate(() => {
+      const s = G.state;
+      s.farm.at = 1; s.daily.farm.birds = s.daily.farm.swap = 9;
+      ['cuke', 'tomato', 'melon', 'greens', 'radish', 'corn', 'bean', 'chili', 'garlic', 'pumpkin'].forEach((id, i) => { s.farm.fair.crop[id] = i % 3; });
+      G.map = G.Map.build(s); G.bus.emit('map:changed', {});
+      G.Actor.place(G.player, 44, 10);
+      window.lines = []; window.heard = [];
+      G.bus.on('scene:line', () => window.lines.push(document.querySelector('.scene-box p').getAttribute('aria-label') || ''));
+      const float = G.Render.float; G.Render.float = (x, y, text, o) => { window.heard.push(text); return float(x, y, text, o); };
+    });
+    await p.waitForFunction(() => /菜王赛/.test(document.querySelector('.ev.farm').textContent) && document.querySelector('.ev.farm').getAnimations().every((a) => a.playState === 'finished'));
+    assert.deepEqual((await p.evaluate(layout)).bad, [], '横幅不能压住别的');
+    await says(p, '去摆台');
+    await forward(p, () => G.Panels.current() === 'vegfair', 20);
+    const box = () => p.evaluate(() => { const go = document.querySelector('[data-a=go]').getBoundingClientRect(), all = [...document.querySelectorAll('.sheet button')].map((b) => b.getBoundingClientRect()); return { small: [...document.querySelectorAll('.sheet .body button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width < 43.9 || r.height < 43.9; }).map((b) => b.textContent), wide: all.filter((r) => r.right > innerWidth || r.left < 0).length, go: go.bottom <= innerHeight && go.top >= 0, on: document.querySelectorAll('.cell[aria-pressed=true]').length, alt: document.querySelector('.veg-tray img').alt }; });
+    await p.waitForTimeout(400);
+    assert.deepEqual(await box(), { small: [], wide: 0, go: true, on: 9, alt: '台子上摆着 9 样菜' }, '开比的按钮不用往下找');
+    await p.tap('.cell[data-id=corn]');
+    assert.equal((await box()).on, 8);
+    await p.tap('.cell[data-id=pumpkin]');
+    assert.equal((await box()).on, 9);
+    await p.tap('.cell[data-id=corn]');
+    assert.equal((await box()).on, 9, '满了就先拿下来一样');
+    await p.tap('[data-a=go]');
+    await p.waitForSelector('.scene');
+    for (let k = 0; k < 60 && await p.$('.scene:not(.out)'); k++) { await p.touchscreen.tap(WIDE / 2, TALL * 0.4); await p.waitForTimeout(190); }
+    assert.deepEqual(await p.evaluate(() => { const s = G.state, f = s.farm.fair; return [f.n, f.wins, f.king, s.home.own.king_plaque, s.farm.known.strawberry > 0, s.daily.farm.fair.length]; }), [1, 1, 'her', 1, true, 9]);
+    await p.waitForFunction(() => document.querySelector('.ev.farm').hidden !== false);
+    // 点一下鲁木匠：他应一声
+    await settle(p);
+    const at = await p.evaluate(() => { const { x, y } = G.VegFair.STANDS[2]; return { x: (x + 1) * 16, y: (y - 0.9) * 16 - 12 }; }).then((q) => onScreen(p, q.x, q.y));
+    await p.touchscreen.tap(at.x, at.y);
+    await p.waitForFunction(() => window.heard.includes('差一厘。就一厘。'));
+    // 五回里各样光景的话，一句不长，一场不超过十四句
+    const bad = await p.evaluate(() => {
+      const s = G.state, V = G.VegFair, out = [], full = { cuke: 2, tomato: 0, melon: 0, greens: 1, radish: 0, corn: 0, bean: 0, chili: 0, garlic: 0 };
+      for (let n = 0; n < 6; n++) for (const kind of [full, { corn: 0, bean: 0, chili: 0, garlic: 0, napa: 0 }, { corn: 0 }]) for (const wins of [0, 2]) for (const at of [1, 2, 3, 4]) {
+        const r = { ids: Object.keys(kind), crop: kind, bigs: { melon: 1 }, n, wins, rank: at, rivals: V.rivals(s, n), whim: Object.keys(V.WHIMS)[n % 4] };
+        r.king = at === 1 ? 'her' : r.rivals[2].who;
+        Object.assign(G.FarmArt.fairNow, r, { tray: r.ids.map((id) => G.Farm.CROPS[id].item), at: at === 1 ? 3 : 2 });
+        const lines = G.Story.scene('vegfair', s);
+        if (lines.length > 14 || lines.length < 11) out.push([n, at, lines.length]);
+        for (const l of lines) if (!l.text || l.text.length > 34 || !(l.at >= 0 && l.at < 4)) out.push(l.text);
+      }
+      return out;
+    });
+    assert.deepEqual(bad, []);
+  }
   told.field = true;
-  return { '她的地：老周说的': told, '地里来摘菜的客人': pickers, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade, '田头换东西': barter, '地里来麻雀': birds, '缺料去地里收': fetch };
+  return { '地东头的菜王赛': fair, '她的地：老周说的': told, '地里来摘菜的客人': pickers, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade, '田头换东西': barter, '地里来麻雀': birds, '缺料去地里收': fetch };
 };

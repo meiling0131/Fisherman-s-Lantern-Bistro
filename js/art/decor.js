@@ -705,7 +705,7 @@
 
   // ---------- 坐着的人 ----------
   // 离家具正中往右几像素、脚离底边多高；摇椅、秋千再跟着帧数挪一点
-  const SEAT = { stool: [0, 3], bench: [-7, 3], rocker: [0, 6], swing: [0, 7], couch: [6, 5], melon_stool: [0, 5], taro_stool: [0, 5], napa_cushion: [0, 3], radish_pillow: [-1, 3], wood_horse: [-1, 7] };
+  const SEAT = { stool: [0, 3], bench: [-7, 3], rocker: [0, 6], swing: [0, 7], couch: [6, 5], melon_stool: [0, 5], taro_stool: [0, 5], king_stool: [0, 5], napa_cushion: [0, 3], radish_pillow: [-1, 3], wood_horse: [-1, 7] };
   const SWAY = { rocker: [[-1, 0], [0, 0], [1, 0]], swing: [[0, 0], [0, 1], [0, -3]], wood_horse: [[0, 0], [-1, 0], [1, 0]] };
   /**
    * 坐在 o 上的人画在哪儿：{ x, y 脚底, sort, dir 脸朝哪边, over 挡在人前头的那一截 }；躺着的给一张画布 { c, x, y, sort, over }。look 是人的样子。
