@@ -163,13 +163,13 @@
   const dots = {}, dot = (col) => dots[col] || (dots[col] = Px.brush(1, 1).r(0, 0, 1, 1, col).c);
 
   /**
-   * 把拼好的人摆上：(x, y) 是脚底。o = { dir, mood, t, seed, tilt 上身往右歪几格, lift 离地几格, tone, sit 坐着（腿不画、不落影子） }。
+   * 把拼好的人摆上：(x, y) 是脚底。o = { dir, mood, t, seed, tilt 上身往右歪几格, nod 只歪头, lift 离地几格, tone, sit 坐着（腿不画、不落影子） }。
    */
   function stand(g, c, x, y, o) {
     const q = o || {}, t = q.t || 0, tone = q.tone || TONE.day, pic = tint(c, tone), w = pic.width, h = pic.height, up = q.lift || 0, X = Math.round(x) - AX, Y = Math.round(y) - AY - up;
     if (!q.sit) { g.fillStyle = 'rgba(30,18,44,.26)'; const k = up ? 9 : 13; g.fillRect(Math.round(x) - k, Math.round(y) - 2, k * 2, 3); g.fillRect(Math.round(x) - k + 3, Math.round(y) + 1, k * 2 - 6, 1); }
     const breath = !up && Math.sin(t * 2.1 + (q.seed || 0) * 2) > 0.35 ? 1 : 0, cut = AY - 14, tilt = q.tilt || 0, low = q.sit ? AY - 6 : h;      // 腰以上一起一伏
-    const lean = (r) => (tilt ? Math.round(tilt * clamp((AY - 12 - r) / (AY - 28), 0, 1)) : 0);      // 腰往上越高歪得越多，到了头就一起歪
+    const lean = (r) => (tilt ? Math.round(tilt * clamp((AY - 12 - r) / (q.nod ? 6 : AY - 28), 0, 1)) : 0);      // 腰往上越高歪得越多，到了头就一起歪
     if (tilt) { for (let r = low - 2; r >= 0; r -= 2) g.drawImage(pic, 0, r, w, 2, X + lean(r), Y + r + (r < cut ? breath : 0), w, 2); }
     else { g.drawImage(pic, 0, cut, w, low - cut, X, Y + cut, w, low - cut); g.drawImage(pic, 0, 0, w, cut + 1, X, Y + breath, w, cut + 1); }
     face(g, c, X, Y + breath, q.dir || 'down', q.mood, t, q.seed || 0, tone, lean);
@@ -202,16 +202,16 @@
       him, t, tone, her,
     });
   }
+  /** 他从背后绕过来、搭在她肩上的那只手：三根指头。 */
+  const palm = (skin) => part('palm:' + skin, () => { const c = x2(Px.out(Px.brush(3, 2).r(0, 0, 3, 2, skin).c)), g = c.getContext('2d'); g.fillStyle = C.dim(skin, 0.22); g.fillRect(3, 4, 1, 2); g.fillRect(5, 4, 1, 2); return c; });
   const hop = (t, k) => Math.max(0, Math.round(Math.abs(Math.sin(t * 3.6 + k)) * 9 - 1));
   const POSES = {
     side: (g, cx, y, p) => { p.she(-17, { mood: 'open' }); p.he(17, { mood: p.him && p.t % 6.5 > 4.6 ? 'left' : 'open' }); },
     hand: (g, cx, y, p) => { const w = Math.sin(p.t * 1.8) > 0 ? 'out' : 'low'; p.he(18, { mood: 'open' }, { l: w }); p.she(-18, { mood: p.t % 7 > 5 ? 'right' : 'open' }, { r: w }); },
     lean: (g, cx, y, p) => {
-      p.he(15, { mood: 'shut', tilt: -2 });
+      p.he(15, { mood: 'shut', tilt: -2, nod: true });
       p.she(-12, { mood: 'shut', tilt: 6 });
-      if (!p.him) return;
-      const ink = tint(dot(LINE), p.tone), skin = tint(dot(S.pal(p.him).s), p.tone), X = Math.round(cx) - 26, Y = y - 17;      // 他搭在她肩上的那只手
-      g.drawImage(ink, X, Y + 1, 8, 4); g.drawImage(ink, X + 1, Y, 6, 6); g.drawImage(skin, X + 1, Y + 1, 6, 4);
+      if (p.him) g.drawImage(tint(palm(S.pal(p.him).s), p.tone), Math.round(cx) - 24, y - 15);
     },
     look: (g, cx, y, p) => { p.he(17, {}, { dir: 'up', r: 'point', l: 'out' }); p.she(-17, {}, { dir: 'up', r: 'out' }); },
     cheer: (g, cx, y, p) => { p.he(20, { mood: 'joy', lift: hop(p.t, 1.3) }, { l: 'up', r: 'up' }); p.she(-20, { mood: 'joy', lift: hop(p.t, 0) }, { l: 'up', r: 'up' }); },
