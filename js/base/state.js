@@ -42,7 +42,7 @@
     zhou: G.Zhou.daily(),            // 阿舟：今天的食盒里装了什么，见 places/zhou.js
     together: G.Together.daily(),    // 今天和他一起去了哪儿，见 story/together.js
     crew: { on: 0, who: [], job: '', sea: '', at: 0, load: {}, due: 0, goods: {}, ship: 0, all: 0, coins: 0, find: '', met: 0,      // 渔船今天这一趟，每一项是什么见 village/crew.js 开头
-      dine: { on: 0, n: 0, who: [], at: 0, to: 0, hold: {}, stops: [], k: 0, fed: {}, coins: 0, purse: 0, gift: {}, made: {}, ask: 0 } },      // 船工今晚送晚饭，见 places/crewnight.js 开头
+      dine: { on: 0, n: 0, who: [], at: 0, to: 0, hold: {}, share: {}, stops: [], k: 0, fed: {}, coins: 0, purse: 0, gift: {}, made: {}, ask: 0 } },      // 船工今晚送晚饭，见 places/crewnight.js 开头
     bazaar: { want: [], sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：want 今天急收哪两样；coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 places/bazaar.js
   });
 

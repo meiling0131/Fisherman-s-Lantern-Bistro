@@ -154,6 +154,19 @@ test('够一盏灯的就走，剩下的等菜做好了再跑一趟；八点半�
 
 // ---------- 客人先吃 ----------
 
+test('一家一份配好了再走：先到的那盏不会把后头几家要的吃掉，出去几家就送到几家，不带剩菜回来', () => {
+  const all = Object.keys(G.RECIPES).filter((id) => !G.RECIPES[id].odd && !G.RECIPES[id].town);
+  let runs = 0;
+  for (let i = 1; i <= 40; i++) {
+    const s = dusk({ day: 26 + i % 6, lv: 4, dishes: {} }), log = record('crew:dine', 'crew:dined');
+    G.setSeed(i);
+    for (let k = 0; k < 7; k++) s.dishes[all[Math.floor(G.random() * all.length)]] = 3 + Math.floor(G.random() * 8);
+    C.closing(s);
+    for (let k = 0; k < log.length; k += 2, runs++) assert.deepEqual([log[k + 1].p.ids, log[k + 1].p.left], [log[k].p.ids, 0], `${i}：${JSON.stringify(s.dishes)}`);
+  }
+  assert.ok(runs >= 40, `跑了 ${runs} 趟`);
+});
+
 test('客人点了的一份不动：等着上菜的、订了桌的都留着；开着店，每样再留平常备的一半', () => {
   const larder = (s) => C.larder(s, G.Orders.plan(s)), s = dusk({ open: true, dishes: { spicy_shrimp: 7, steamed_bass: 7 } });
   assert.equal(R.stockTarget(s), 6);

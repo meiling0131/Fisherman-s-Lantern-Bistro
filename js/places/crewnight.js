@@ -1,7 +1,7 @@
 // 船工送晚饭：白天那一趟办完了，十七点以后渔船点着灯再跑一趟，把餐台上腾得出来的菜送给海上点了菜的渔火。接着 village/crew.js，不依赖 DOM。
 // 客人先吃，厨师手空了才替灯备菜；头一回点菜、讲故事的那一单留给她自己。上菜、记账和她自己去送走的是同一份，见 places/sea.js 的 Z.feed，只是没有趁热那份加钱。
 // state.crew.dine 天天替她送不送。
-// state.daily.crew.dine = { on 0 没在跑 | 1 端菜、上船 | 2 在外头, n 今晚跑回来几趟, who [船上的人；停着的时候是上一趟的], at 几点动的身, to 几点回来, hold 船上的菜 { 菜: { n, fine, prime } },
+// state.daily.crew.dine = { on 0 没在跑 | 1 端菜、上船 | 2 在外头, n 今晚跑回来几趟, who [船上的人；停着的时候是上一趟的], at 几点动的身, to 几点回来, hold 船上的菜 { 菜: { n, fine, prime } }, share 哪几份是谁家的 { 灯: { 菜: 几份 } },
 //   stops 这一趟去哪几家 [{ id, at 几点到, ok 送到了 }], k 停过几家, fed { 今晚船工送到的灯: 挣了多少 }, coins 今晚一共挣的, purse 这一趟收的，靠了岸才交, gift { 捎回来的谢礼 },
 //   made { 厨师专门替灯备在台上的: 几份 }, ask 是她叫他们这就走的 }
 (function (G) {
@@ -14,13 +14,14 @@
   const BAY = C.BAY = 0.28, KNOT = 520, STAY = 0.05;      // 开出（开进）海湾要多久；外头一个钟头开几格；靠上一盏灯停多久（钟头）
   const ROUGH = 1.15, WALK = 0.4;                // 风大，路上慢几成；从端菜到开船大约多久
   const LOOK = 0.04, SLACK = 0.5, STALL = 1.2;   // 隔多久看一眼餐台；头一位提着菜上了船，最多等别人多久；这么久还没走成就算了
-  const RING = ['zheng', 'qian', 'cai', 'feng', 'mo', 'luo'], PICKY = ['cai', 'feng', 'luo', 'zheng', 'mo', 'qian'];      // 绕一圈的次序；口味窄的先挑菜
+  const RING = ['zheng', 'qian', 'cai', 'feng', 'mo', 'luo'];      // 绕一圈的次序
   const BOX = 'crew_box';                        // 手上提的食盒
   /** 渔船几级，一趟装得下几份菜：头一级刚够大商船那一单。 */
   C.MEALS = [0, 12, 16, 22, 28];
 
   const dine = (s) => s.daily.crew.dine, hands = C.hands, sizeOf = (hold) => Object.values(hold).reduce((n, h) => n + h.n, 0);
   const crewOf = (s) => dine(s).who.map((id) => s.residents.find((r) => r.id === id)).filter(Boolean), npcOf = (r) => G.npcs.find((n) => n.res === r);
+  const bare = () => ({ hold: {}, share: {}, stops: [], k: 0, purse: 0, gift: {} });      // 空船
   let look = 0, first = 0;                       // 下回几点看餐台；头一位提着菜的几点上的船
 
   /** 今晚替不替她送：有船有人，出过海、认得路；他回来那天哪儿也不去。 */
@@ -112,18 +113,10 @@
 
   // ---------- 一趟 ----------
 
-  /** 这几家的菜从 left 里都凑得齐，要端哪几样：{ 菜: 几份 }；凑不齐、装不下是 null。讲故事那一单也在里头的话，只替她留出来，不装。 */
+  /** 这几家的菜从 left 里都凑得齐，一家一份配好：{ 灯: { 菜: 几份 } }；凑不齐、装不下是 null。讲故事那一单也在里头的话，只替她留出来，不配。 */
   function gather(s, orders, left, most) {
-    const rest = Object.assign({}, left), load = {};
-    let n = 0;
-    for (const o of orders.slice().sort((a, b) => PICKY.indexOf(a.id) - PICKY.indexOf(b.id))) {
-      const got = Z.match(s, o, rest);
-      if (got.length < Z.lack(o)) return null;
-      if (o.story) continue;
-      for (const [dish] of got) load[dish] = (load[dish] || 0) + 1;
-      n += got.length;
-    }
-    return n <= most ? load : null;
+    const got = Z.share(s, orders, Object.assign({}, left)), mine = orders.filter((o) => !o.story);
+    return G.sum(mine.map(Z.lack)) > most || orders.some((o) => !got[o.id].full) ? null : Object.fromEntries(mine.map((o) => [o.id, got[o.id].box]));
   }
   /** 讲故事那一单台上凑得齐，就替她留着：[那一单]；凑不齐、没有是空的。 */
   const hers = (s, left) => Z.orders(s).filter((o) => o.story && gather(s, [o], left, 0));
@@ -135,10 +128,10 @@
     const { stops } = trim(s, who, list.map((o) => o.id), t + WALK);
     list = list.filter((o) => stops.some((p) => p.id === o.id));
     if (!list.length) return false;
-    const load = gather(s, kept.concat(list), left, most);
-    for (const id of Object.keys(load)) {
-      Z.take(s, q.hold, id, load[id], false);                  // 完美的留给店里的客人
-      if (q.made[id] && !((q.made[id] -= load[id]) > 0)) delete q.made[id];
+    q.share = gather(s, kept.concat(list), left, most);
+    for (const box of Object.values(q.share)) for (const id of Object.keys(box)) {
+      Z.take(s, q.hold, id, box[id], false);                    // 完美的留给店里的客人
+      if (q.made[id] && !((q.made[id] -= box[id]) > 0)) delete q.made[id];
     }
     q.stops = stops;
     return true;
@@ -151,7 +144,7 @@
     const q = dine(s), ask = q.ask;
     Z.unload(s, q.hold);
     drop(crewOf(s));
-    Object.assign(q, { on: 0, hold: {}, stops: [], ask: 0 });
+    Object.assign(q, { on: 0, ask: 0 }, bare());
     C.say('crew:undo', { ask });
   }
   /** 开船。临走再算一遍，赶不回来的就不去了。 */
@@ -165,7 +158,7 @@
   }
   /** 靠上下一盏灯：菜照原价，路费照给。她先送到了的，船上那几份原样带回去。 */
   function call(s) {
-    const q = dine(s), stop = q.stops[q.k++], o = Z.orders(s).find((x) => x.id === stop.id && !x.story), r = o && Z.feed(s, o, q.hold, 1);
+    const q = dine(s), stop = q.stops[q.k++], o = Z.orders(s).find((x) => x.id === stop.id && !x.story), r = o && Z.feed(s, o, q.hold, 1, q.share[o.id]);
     if (!r) return;
     const coins = r.coins + (r.done ? Math.round(Z.FARE[o.id] * (1 + C.knack(s, crewOf(s), 'loud'))) : 0);
     q.purse += coins;
@@ -191,7 +184,7 @@
     for (const id of Object.keys(gift)) G.addItem(s, id, gift[id], true);
     who.forEach(beached);
     const say = ids.length && C.word ? C.word(s, ids) : null;    // 捎话那一册是晚到的，见 art/crewbook.js
-    Object.assign(q, { on: 0, n: q.n + 1, hold: {}, stops: [], k: 0, coins: q.coins + purse, purse: 0, gift: {}, ask: 0 });
+    Object.assign(q, { on: 0, n: q.n + 1, coins: q.coins + purse, ask: 0 }, bare());
     look = 0;
     if (ids.length) jot(s, who, ids, purse, say);
     C.say('crew:dined', { who, ids, coins: purse, gift, left, story: tale ? tale.id : '', word: say });
@@ -220,7 +213,7 @@
   }
   function start(s) {
     const q = dine(s);
-    Object.assign(q, { on: 1, who: hands(s).slice(0, G.BUILDINGS.trawler.crew[C.level(s)]).map((r) => r.id), at: s.clock, hold: {}, stops: [], k: 0, purse: 0, gift: {} });
+    Object.assign(q, { on: 1, who: hands(s).slice(0, G.BUILDINGS.trawler.crew[C.level(s)]).map((r) => r.id), at: s.clock }, bare());
     for (const r of crewOf(s)) { const n = npcOf(r); if (n) { n.box = false; n.dest = null; } }
     C.say('crew:fetch', { first: !s.flags.dined });
     s.flags.dined = true;
@@ -266,12 +259,15 @@
 
   // ---------- 问得到的 ----------
 
+  /** 船上带着这盏灯的饭，正送过去。 */
+  C.bound = (s, id) => { const q = dine(s); return q.stops.some((p, i) => p.id === id && i >= q.k); };
   /** 这盏灯今晚的饭归谁：'fed' 船工送到了 | 'way' 正送过去 | 'soon' 回头替她送 | '' 得她自己去。 */
   C.hand = (s, id) => {
     const q = dine(s);
     if (q.fed[id]) return 'fed';
-    if (!open(s).some((o) => o.id === id)) return '';
-    if (q.stops.some((p, i) => p.id === id && i >= q.k)) return 'way';
+    if (!Z.orders(s).some((o) => o.id === id && !o.story)) return '';
+    if (C.bound(s, id)) return 'way';
+    if (Z.mine(s).includes(id)) return '';
     return running(s) && s.clock < CALL && !(q.on === 2 && q.to >= CALL) ? 'soon' : '';
   };
   /** 今晚船工一共送到几盏、挣了多少：{ n, coins }；没送是 null。日结用。 */
@@ -325,11 +321,10 @@
     if (!C.cooks(s) || G.Cooking.pending(s) >= Math.max(G.stoveDef(s).slots - 1, s.open ? 0 : 1)) return '';
     const { made } = dine(s), menu = G.Orders.menu(s).filter((id) => !G.RECIPES[id].town && G.Craft.taught(s, id) && !rare(id) && spare(id) > 0);
     if (busy(s) && menu.some((id) => (plan.have[id] || 0) + (plan.coming[id] || 0) - (made[id] || 0) < keep(s))) return '';
-    const pile = C.larder(s, plan, false, true), aboard = Z.mine(s), rest = G.Orders.meals(s) - ROUND * G.tableCount(s);
+    const aboard = Z.mine(s), list = Z.wants(s).filter((o) => !aboard.includes(o.id)), share = Z.share(s, list, C.larder(s, plan, false, true)), rest = G.Orders.meals(s) - ROUND * G.tableCount(s);
     let best = null;
-    for (const o of Z.orders(s)) {
-      if (aboard.includes(o.id) || C.hand(s, o.id) === 'way') continue;
-      const got = Z.match(s, o, pile), lack = o.parts.map((p, i) => p.n - p.got - got.filter(([, k]) => k === i).length), n = G.sum(lack);
+    for (const o of list) {
+      const lack = o.parts.map((p, i) => p.n - p.got - share[o.id].on[i]), n = G.sum(lack);
       if (!n || n > rest || (best && best.n <= n)) continue;
       const can = o.parts.map((p, i) => (lack[i] ? menu.filter((id) => Z.KINDS[p.kind](id)) : []));
       if (can.every((ids, i) => ids.reduce((k, id) => k + spare(id) * G.serves(id), 0) >= lack[i])) best = { n, ids: can.find((ids) => ids.length) };
@@ -350,11 +345,12 @@
     q.who = (Array.isArray(q.who) ? q.who : []).filter((id) => s.residents.some((r) => r.id === id));
     q.hold = Object.fromEntries(Object.entries(pickOf(q.hold, (id, h) => G.RECIPES[id] && isObj(h) && whole(h.n) > 0)).map(([id, h]) => [id, { n: whole(h.n), fine: whole(h.fine, h.n), prime: whole(h.prime, h.n) }]));
     q.stops = (Array.isArray(q.stops) ? q.stops : []).filter((p) => isObj(p) && lamp(p.id) && Number.isFinite(p.at));
+    q.share = pickOf(q.share, (id, box) => lamp(id) && isObj(box));
     q.fed = few(q.fed, lamp); q.gift = few(q.gift, (id) => !!G.ITEMS[id]); q.made = few(q.made, (id) => !!G.RECIPES[id]);
     const ok = q.who.length && Number.isFinite(q.at) && (q.on === 1 || (q.on === 2 && q.stops.length && Number.isFinite(q.to)));
     if (ok) return;
     Z.unload(s, q.hold);
     s.coins += q.purse;
-    Object.assign(q, { on: 0, at: +q.at || 0, to: +q.to || 0, hold: {}, stops: [], purse: 0 });
+    Object.assign(q, { on: 0, at: +q.at || 0, to: +q.to || 0 }, bare());
   };
 })(globalThis.G = globalThis.G || {});

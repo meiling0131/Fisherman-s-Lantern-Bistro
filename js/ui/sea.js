@@ -21,15 +21,10 @@
   };
   /** 出餐台上能装船的，贵的在前。 */
   V.stock = (s) => Object.keys(s.dishes).filter((id) => s.dishes[id] > 0).sort(dear(s));
-  /** 船上装了这些，单子上每一样够不够：[{ id, story, parts: [{ kind, n 还要几份, on 船上有几份 }] }]。挑菜的顺序和送菜时一样。 */
+  /** 船上装了这些，单子上每一样够不够：[{ id, story, parts: [{ kind, n 还要几份, on 船上有几份 }] }]。船工正送过去的不用她带，都算没有。 */
   V.check = (s, load) => {
-    const left = Object.assign({}, load), ids = Object.keys(left).sort(dear(s));
-    return Z.orders(s).map((o) => ({ id: o.id, story: o.story, parts: o.parts.map((p) => {
-      const n = p.n - p.got;
-      let on = 0;
-      for (const id of ids) { const k = Math.min(n - on, left[id]); if (k > 0 && Z.KINDS[p.kind](id)) { left[id] -= k; on += k; } }
-      return { kind: p.kind, n, on };
-    }) }));
+    const got = Z.share(s, Z.wants(s), Object.assign({}, load));
+    return Z.orders(s).map((o) => ({ id: o.id, story: o.story, parts: o.parts.map((p, i) => ({ kind: p.kind, n: p.n - p.got, on: got[o.id] ? got[o.id].on[i] : 0 })) }));
   };
   /** 差一道这样的菜，做哪道好：料缺得少的先挑，一样齐的挑贵的；一道也不会是空串。 */
   V.suggest = (s, kind) => {

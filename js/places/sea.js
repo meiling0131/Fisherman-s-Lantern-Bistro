@@ -111,27 +111,21 @@
 
   Z.room = (s) => Z.CAP[level(s)];
   Z.loaded = () => (Z.trip ? Object.values(Z.trip.hold).reduce((a, h) => a + h.n, 0) : 0);
-  /** 船工正送过去的，见 crewnight.js：她就不用再带一份了。 */
-  const sent = (s, o) => G.Crew.hand(s, o.id) === 'way';
+  /** 还得她惦记着的单子：船工正送过去的不算，见 crewnight.js。 */
+  Z.wants = (s) => Z.orders(s).filter((o) => !G.Crew.bound(s, o.id));
   /**
    * 照单装：出餐台上对得上口味的先装，贵的在前，装到满为止。more：剩下的地方也装满，路上卖给饿了的小船。
    * 返回 { 菜: 几份 }，只是算，不动出餐台。
    */
   Z.fill = (s, more) => {
-    const left = {}, out = {};
+    const left = Object.assign({}, s.dishes), out = {};
     let room = Z.room(s);
-    for (const id of Object.keys(s.dishes)) if (s.dishes[id] > 0) left[id] = s.dishes[id];
-    const ids = Object.keys(left).sort((a, b) => worth(s, b) - worth(s, a));
     const take = (id, want) => {
       const k = Math.min(want, left[id], room);
       if (k > 0) { left[id] -= k; room -= k; out[id] = (out[id] || 0) + k; }
-      return Math.max(0, k);
     };
-    for (const o of Z.orders(s)) if (!sent(s, o)) for (const p of o.parts) {
-      let want = p.n - p.got;
-      for (const id of ids) if (want > 0 && Z.KINDS[p.kind](id)) want -= take(id, want);
-    }
-    if (more) for (const id of ids) take(id, room);
+    for (const { box } of Object.values(Z.share(s, Z.wants(s), Object.assign({}, left)))) for (const id of Object.keys(box)) take(id, box[id]);
+    if (more) for (const id of dear(s, left)) take(id, room);
     return out;
   };
   /** 从出餐台端走 n 份，放进船舱 hold。best：完美的先端；不然先端平常的，好的留给店里的客人。 */
@@ -583,44 +577,63 @@
   const count = (hold) => { const left = {}; for (const id of Object.keys(hold)) left[id] = hold[id].n; return left; }, aboard = () => count(Z.trip.hold);
   /** 这一单还差几份。 */
   Z.lack = (o) => o.parts.reduce((n, p) => n + p.n - p.got, 0);
-  /** 从 left 里挑出他要的，挑走的就扣掉；返回 [[菜, 第几样], …]，一份一个，贵的先端。 */
-  const match = Z.match = (s, o, left) => {
-    const out = [];
-    const ids = Object.keys(left).sort((a, b) => worth(s, b) - worth(s, a));
-    o.parts.forEach((p, i) => {
-      let want = p.n - p.got;
-      for (const id of ids) while (want > 0 && left[id] > 0 && Z.KINDS[p.kind](id)) { out.push([id, i]); left[id]--; want--; }
-    });
+  /** left 里的菜，贵的在前。 */
+  const dear = (s, left) => Object.keys(left).filter((id) => left[id] > 0).map((id) => [id, worth(s, id)]).sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  /**
+   * 把 left 里的菜给这几单一家一份配好：{ 灯: { box: { 菜: 几份 }, on: [每样配到几份], full 配齐了没有 } }，配走的从 left 里扣掉。
+   * 排在前头的先配，贵的先端；后头那家非要不可的，前头的让出来换一道。配得齐的先配，剩下的再给配不齐的凑。
+   * 装船、数单子、端菜都照这一份来：要是各挑各的，先到的那盏会把后头几家要的吃掉。
+   */
+  Z.share = (s, orders, left) => {
+    const ids = dear(s, left), on = {}, out = {};
+    for (const id of ids) on[id] = [];
+    const seat = (u, seen) => {                  // 给 u 这一份找一道菜；没有空着的，就看谁能换一道
+      const fit = ids.filter((id) => !seen[id] && Z.KINDS[u.kind](id)), free = fit.find((id) => on[id].length < left[id]);
+      if (free) { on[free].push(u); u.dish = free; return true; }
+      for (const id of fit) if (!seen[id]) {
+        seen[id] = 1;
+        const v = on[id].find((q) => seat(q, seen));
+        if (v) { on[id][on[id].indexOf(v)] = u; u.dish = id; return true; }
+      }
+      return false;
+    };
+    const fill = (o, whole) => {
+      const list = o.parts.flatMap((p, part) => Array.from({ length: p.n - p.got }, () => ({ o, part, kind: p.kind, dish: '' })));
+      if (!whole) list.forEach((u) => seat(u, {}));
+      else if (!list.every((u) => seat(u, {}))) { for (const u of list) if (u.dish) on[u.dish].splice(on[u.dish].indexOf(u), 1); return false; }
+      return true;
+    };
+    for (const o of orders) out[o.id] = { box: {}, on: o.parts.map(() => 0), full: fill(o, true) };
+    for (const o of orders) if (!out[o.id].full) fill(o, false);
+    for (const id of ids) for (const u of on[id]) { const q = out[u.o.id]; q.box[id] = (q.box[id] || 0) + 1; q.on[u.part]++; left[id]--; }
     return out;
   };
   /** 她船上带齐了谁家的菜：[灯]。人不在海上是空的。 */
-  Z.mine = (s) => {
-    let left = Z.trip ? aboard() : {};
-    return Z.orders(s).filter((o) => { const rest = Object.assign({}, left), full = match(s, o, rest).length >= Z.lack(o); if (full) left = rest; return full; }).map((o) => o.id);
-  };
+  Z.mine = (s) => { const got = Z.trip ? Z.share(s, Z.orders(s), aboard()) : {}; return Object.keys(got).filter((id) => got[id].full); };
   /** 留够了单子上要的，船舱里还多出来什么：{ 菜: 几份 }。路上碰到的小船只买这些，不能把答应了人家的卖掉。 */
   Z.spare = (s) => {
     const left = aboard();
-    for (const o of Z.orders(s)) match(s, o, left);
+    Z.share(s, Z.orders(s), left);
     for (const id of Object.keys(left)) if (!left[id]) delete left[id];
     return left;
   };
   /**
-   * 给这一单上菜、记账，自己去送、船工替着送都走这儿：hold 里对得上的端出来，菜钱是原价的 rate 倍。
+   * 给这一单上菜、记账，自己去送、船工替着送都走这儿：hold 里对得上的端出来，菜钱是原价的 rate 倍。box：装船时就配好了是他家的那几份，别家的不动。
    * 返回 { n 几份, dishes 哪几道, coins 菜钱, done 收齐了没有, left 还差几份, gift 塞给她的谢礼 }；一份也对不上是 null。路费见 Z.FARE，收齐了才给。
    */
-  Z.feed = (s, o, hold, rate) => {
-    const give = match(s, o, count(hold)), got = o.parts.map((p) => p.got), dishes = {};
-    if (!give.length) return null;
+  Z.feed = (s, o, hold, rate, box) => {
+    const have = count(hold);
+    if (box) for (const id of Object.keys(have)) have[id] = Math.min(have[id], box[id] || 0);
+    const { box: dishes, on, full: done } = Z.share(s, [o], have)[o.id], n = G.sum(on), got = o.parts.map((p, i) => p.got + on[i]);
+    if (!n) return null;
     let coins = 0;
-    for (const [dish, i] of give) { coins += cost(s, dish, serve(hold, dish, 1), rate); got[i]++; dishes[dish] = (dishes[dish] || 0) + 1; }
-    const done = o.parts.every((p, i) => got[i] >= p.n);
+    for (const id of Object.keys(dishes)) for (let k = dishes[id]; k > 0; k--) coins += cost(s, id, serve(hold, id, 1), rate);
     if (done) {
       delete s.sea.got[o.id];
       s.sea.fed[o.id] = (s.sea.fed[o.id] || 0) + 1;
       s.daily.sea.fed[o.id] = 1;
     } else s.sea.got[o.id] = got;
-    return { n: give.length, dishes, coins, done, left: Z.lack(o) - give.length, gift: done && !o.story ? THANKS[o.id] : null };
+    return { n, dishes, coins, done, left: Z.lack(o) - n, gift: done && !o.story ? THANKS[o.id] : null };
   };
   /** 靠到这盏灯跟前：该点的收下，付钱；收齐了，单子上的那几位就开口说话。返回 fed | say。 */
   Z.deliver = (id) => {
@@ -628,7 +641,9 @@
     if (!Z.lit(s)) return say(id, 'day');
     const o = Z.orders(s).find((q) => q.id === id);
     if (!o) return say(id, s.daily.sea.fed[id] ? 'full' : 'rest');
-    const r = Z.feed(s, o, t.hold, Z.rate());
+    // 跟前这盏先配，别家的按路费多少替他们留着；船上全是答应了别家的，也只好随他挑
+    const rest = Z.wants(s).filter((q) => q.id !== id).sort((a, b) => Z.FARE[b.id] - Z.FARE[a.id]), { box } = Z.share(s, [o].concat(rest), aboard())[id];
+    const r = Z.feed(s, o, t.hold, Z.rate(), G.sum(box) ? box : null);
     if (!r) return say(id, Z.loaded() ? 'wrong' : 'ask');
     const { done, dishes, gift } = r, hot = t.warm >= HOT, coins = r.coins + (done ? Z.FARE[id] : 0);
     t.sold += r.n;
@@ -685,7 +700,7 @@
     if (s.clock >= LAST) return home('天晚了 · 返航');
     if (Z.lit(s)) {
       const q = at(), far = (o) => { const l = M.light(o.id); return Math.hypot(l.x - q.x, l.y - q.y) + (o.story ? 0 : 20); };
-      const o = Z.orders(s).filter((x) => !sent(s, x) && match(s, x, aboard()).length).sort((a, b) => far(a) - far(b))[0];
+      const all = Z.wants(s), got = Z.share(s, all, aboard()), o = all.filter((x) => G.sum(got[x.id].box)).sort((a, b) => far(a) - far(b))[0];
       if (o) { const l = M.light(o.id); return { x: px(l.x), y: px(l.y), label: '送到' + (o.story ? '那盏灯' : G.SeaLore.PEOPLE[o.id].name), light: o.id }; }
     }
     return home('返航');
