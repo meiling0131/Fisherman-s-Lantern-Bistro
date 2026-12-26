@@ -1485,6 +1485,7 @@ async function market({ p }) {
   // 彩头铺：彩头不够点不动，够了换一件，大堂里就有
   await stand(p, 'prize', '换彩头');
   await p.tap('.act-key');
+  await p.tap('.pz-tabs [data-id=old]');
   assert.ok(await p.isDisabled('[data-a=redeem][data-id=chime]'));
   await p.evaluate(() => { G.state.bazaar.tokens = 25; G.Panels.redraw(); });
   await p.tap('[data-a=redeem][data-id=chime]');

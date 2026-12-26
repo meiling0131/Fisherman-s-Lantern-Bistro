@@ -353,6 +353,24 @@ test('换季上了新、还没去看过，才提；看过就不提了，下一�
 
 // ---------- 存档 ----------
 
+test('玩完一把看得见奔头：还差几个换大奖；正好够换哪一样了，说得出名字', () => {
+  const s = start(1);
+  s.bazaar.tokens = 58;
+  assert.deepEqual(P.goal(s), { name: '月亮椅', lack: 162 });
+  assert.equal(P.reached(s, 10), '蛐蛐罐', '刚过五十五');
+  assert.equal(P.reached(s, 3), '', '早就够了的不再说');
+  s.bazaar.tokens = 230;
+  assert.deepEqual([P.goal(s).lack, P.reached(s, 200)], [0, '月亮椅'], '一下够好几样，说最贵的');
+  s.prize.got.pz_moon = 1;
+  assert.deepEqual(P.goal(s), { name: P.def('osmanthus').name, lack: 0 }, '大奖换走了，奔下一样');
+  for (const id of TABLE.autumn) s.prize.got[id] = 1;
+  assert.equal(P.goal(s), null);
+  s.bazaar.tokens = 26;
+  assert.equal(P.reached(s, 5), G.DECOR.chime.name, '常备的那十样也算');
+  s.buildings.bazaar = 1;
+  assert.deepEqual([P.goal(s), P.reached(s, 5)], [null, ''], '铺子没开，不提');
+});
+
 test('没动过就是空的；写坏了的收拾干净，照样换得了', () => {
   const s = G.newState();
   assert.deepEqual(s.prize, P.blank());

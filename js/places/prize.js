@@ -103,8 +103,18 @@
     return 'ok';
   };
 
+  const wanted = (s) => (P.open(s) ? P.shelf(s).filter((g) => !P.has(s, g.id)).sort((a, b) => b.tokens - a.tokens) : []);
+  /** 攒彩头的奔头：这一季的大奖；换走了，就是剩下里头最贵的。{ name, lack 还差几个 }，都换齐了是 null。 */
+  P.goal = (s) => { const [g] = wanted(s); return g ? { name: P.def(g.id).name, lack: Math.max(0, g.tokens - s.bazaar.tokens) } : null; };
+  /** 刚得了 n 个彩头，正好够换哪一样了：最贵那样的名字，常备的摆设也算；没有是空串。 */
+  P.reached = (s, n) => {
+    const now = s.bazaar.tokens, old = P.open(s) ? Object.keys(G.DECOR).filter((id) => !s.bazaar.decor[id] && !G.DECOR[id].season).map((id) => G.DECOR[id]) : [];
+    const [d] = wanted(s).map((g) => ({ name: P.def(g.id).name, tokens: g.tokens })).concat(old).filter((g) => g.tokens && g.tokens <= now && g.tokens > now - n).sort((a, b) => b.tokens - a.tokens);
+    return d ? d.name : '';
+  };
+
   /** 上了新、还没去看过，里头还有没换的。 */
-  P.news = (s) => P.open(s) && s.prize.seen < P.since(s) && P.shelf(s).some((g) => !P.has(s, g.id));
+  P.news = (s) => s.prize.seen < P.since(s) && wanted(s).length > 0;
   P.look = (s) => { s.prize.seen = s.day; };
 
   // ---------- 彩头袋 ----------

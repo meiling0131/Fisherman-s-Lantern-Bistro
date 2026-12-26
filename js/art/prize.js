@@ -5,7 +5,7 @@
 
   const Px = G.Px, PAL = G.PAL, A = G.DecorArt;
   const { lit, dim, mix } = G.Color;
-  const { bloom, steam, face, deck, legs } = A.kit, { WOODL, HI, GOLD, RED, BAM, BAML, BAMD, ROSE, ROSEL, ROSED } = A.kit.LIT;
+  const { steam } = A.kit, { WOODL, HI, GOLD, RED, BAML, BAMD, ROSE, ROSEL, ROSED } = A.kit.LIT;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, INK = PAL.line, PAPER = '#fffaf0';
   const FRONT = {}, V = {}, VARY = {};
   const night = () => !!G.state && (G.state.clock >= 18 || G.state.clock < 6);

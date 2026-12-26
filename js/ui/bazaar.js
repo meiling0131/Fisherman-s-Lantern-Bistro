@@ -189,8 +189,9 @@
 
   // ---------- 彩头铺 ----------
 
-  function prizePage(s) {
-    const b = s.bazaar, fishes = G.Play.FISH.filter((k) => b.fish[k]), ids = Object.keys(G.DECOR);
+  /** 常备的：原来十样摆设，和换多少回都行的四样料。这一季的、彩头袋在 ui/prize.js（晚到），那边的第三页也是它。 */
+  V.standing = (s) => {
+    const b = s.bazaar, fishes = G.Play.FISH.filter((k) => b.fish[k]), ids = Object.keys(G.DECOR).filter((id) => !G.DECOR[id].season);
     const row = (id) => {
       const d = G.DECOR[id], have = !!b.decor[id], lack = d.tokens - b.tokens;
       const act = have ? '<span class="maxed">摆着呢</span>' : !d.tokens ? '<span class="maxed">捞鱼送</span>' : `<button class="act go" data-a="redeem" data-id="${id}" ${lack > 0 ? 'disabled' : ''}>换<small>${lack > 0 ? `差 ${lack} 个` : `${d.tokens} 个`}</small></button>`;
@@ -201,10 +202,10 @@
       return `<div class="row">${ico(q.give[0][0], 'l')}<div><div class="name">${q.name} ${token(q.tokens)}</div><div class="desc">${q.give.map(([it, n]) => `${esc(name(it))} ×${n}`).join('，')}</div></div>
         <div class="acts"><button class="act alt" data-a="redeem" data-id="${id}" ${lack > 0 ? 'disabled' : ''}>换<small>${lack > 0 ? `差 ${lack} 个` : `${q.tokens} 个`}</small></button></div></div>`;
     };
-    return `<div class="wallet"><span>${ico('token')} 彩头 ${b.tokens}</span><small class="bz-tip">套圈、捞金鱼、赛螃蟹得来的</small></div>
-      <div class="sec">摆进大堂 <small>摆上就一直管用</small></div>${ids.filter((id) => !b.decor[id]).concat(ids.filter((id) => b.decor[id])).map(row).join('')}
-      <div class="sec">换别的 <small>换多少回都行</small></div>${Object.keys(G.SWAPS).map(swap).join('')}`;
-  }
+    const rows = (head, list, one) => (list.length ? `<div class="sec">${head}</div>${list.map(one).join('')}` : '');
+    return rows('摆进大堂 <small>摆上就一直管用</small>', ids.filter((id) => !b.decor[id]), row) + rows('换别的 <small>换多少回都行</small>', Object.keys(G.SWAPS), swap) + rows('大堂里摆着的', ids.filter((id) => b.decor[id]), row);
+  };
+  const prizePage = (s) => `<div class="wallet"><span>${ico('token')} 彩头 ${s.bazaar.tokens}</span><small class="bz-tip">套圈、捞金鱼、赛螃蟹得来的</small></div>${V.standing(s)}`;
 
   // ---------- 布庄 ----------
 

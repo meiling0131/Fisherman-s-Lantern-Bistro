@@ -15,7 +15,7 @@
     mine: { name: '自家摊位', lv: 1, panel: 'haggle', key: '摆摊', desc: '摆上东西，跟买主讲价' },
     toss: { name: '套圈', lv: 2, key: '套圈', game: true },
     scoop: { name: '捞金鱼', lv: 2, key: '捞金鱼', game: true },
-    prize: { name: '彩头铺', lv: 2, key: '换彩头', desc: '玩游艺得的彩头，拿来换摆设' },
+    prize: { name: '彩头铺', lv: 2, key: '换彩头', desc: '玩游艺得的彩头，拿来换东西，一季换一批货' },
     cloth: { name: '布庄', lv: 3, key: '看衣裳', desc: '买几身衣裳，换着穿' },
     crab: { name: '赛螃蟹', lv: 3, key: '赛螃蟹', game: true },
     stage: { name: '戏台', lv: 4, panel: 'opera', key: '戏台', desc: '赶集和过节的晚上唱戏' },
