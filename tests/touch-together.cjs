@@ -98,7 +98,7 @@ module.exports = (kit) => {
     await p.waitForFunction(() => window.shots.length === 1);
     assert.deepEqual(await p.evaluate(() => window.shots), [['maple_bridge', '']]);
     await told(p, '心里甜');
-    assert.match(await service(p), /和阿舟回村/, '走完了');
+    await p.waitForFunction(() => /和阿舟回村/.test(document.querySelector('.service').textContent));      // 走完了
     await home(p);
     const { trips, half, days, met } = await us(p);
     assert.deepEqual([trips, half, days, met], [{ maple: 1 }, {}, { maple: 31 }, 31]);

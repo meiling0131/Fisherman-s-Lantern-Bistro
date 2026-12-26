@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
 
-  const { at } = G.TownMap, { TILE } = G, D = G.Ducks, M = G.Maple, past = (s, n) => G.Side.past(s, 'maple' + n), home = (s) => s.tale.home > 0;
+  const { at } = G.TownMap, { TILE } = G, D = G.Ducks, M = G.Maple, past = (s, n) => G.Side.past(s, 'maple' + n);
   const warm = (s) => ['summer', 'autumn'].includes(G.Year.season(s));      // 菱角、莲蓬多的时候
   // 那一片打开的第二天起，n 再等几天
   const later = (area, n = 0) => (s, m) => m.open[area] > 0 && s.day > m.open[area] + n;
