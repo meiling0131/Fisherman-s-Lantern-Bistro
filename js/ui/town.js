@@ -30,14 +30,16 @@
     return s.buildings.road < t.road ? ['off', '路没通'] : news ? ['hot', news] : t.open && !s.towns[id].been ? ['hot', '新'] : null;
   };
   /** 小画；画还没下载到就先挂一张空的，到了自己换上。 */
-  const view = (id) => url(`card:${id}:${G.TownArt.ready(id)}`, () => G.RideArt.card(id));
+  const view = V.view = (id) => url(`card:${id}:${G.TownArt.ready(id)}`, () => G.RideArt.card(id));
+  /** 阿舟跟不跟着去，一句话；他没回来、那儿不带人的，不提。 */
+  const mate = (s, id) => (!G.TOWNS[id].mate || !G.Zhou.home(s) ? '' : G.TOWNS[id].mate(s) ? `<p class="with">${ico('heart', 's')}阿舟一道去</p>` : `<p class="with off">阿舟去不了：${G.Together.why(s)}</p>`);
   /** 一处一张：小画、去过几回、有什么、口味本、去的按钮。 */
   function dest(s, id) {
     const t = G.TOWNS[id], me = s.towns[id], shut = s.buildings.road < t.road, why = G.Town.why(s, id), mark = badge(s, id);
     return `<div class="dest${shut ? ' shut' : ''}">
       <img class="view" src="${view(id)}" alt="" draggable="false">
       <div class="where"><b>${t.name}</b>${mark && mark[0] === 'hot' ? `<span class="lv hot">${mark[1]}</span>` : ''}<span class="lv${me.been ? '' : ' off'}">${me.been ? `去过 ${me.been} 回` : '没去过'}</span>${me.been ? `<span class="star-n">${ico('star', 's')}${G.Flavor.total(s, id)}</span>` : ''}${s.branch[id] ? '<span class="lv leaf">开着分店</span>' : ''}</div>
-      <p>${t.desc}</p>
+      <p>${t.desc}</p>${mate(s, id)}
       ${things(goodsOf(t).concat([t.dish, t.second.dish].filter((q) => s.known[q])))}
       ${me.been ? `<div class="sec">口味本 <small>${G.Town.heard(s, id)}/5</small></div>${V.tastes(id, me.heard)}` : ''}
       ${why ? `<div class="note warn">${why}</div>` : ''}

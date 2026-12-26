@@ -10,12 +10,12 @@
   const SEAT = { left: [10, 0], right: [-10, 0], up: [0, -7], down: [0, -7] };      // 两个人坐在船上，阿舟离她多远（像素）；竖着划时他总在远的那头，不挡着她
   function actors(queue) {
     if (!G.Town.at) return;
-    for (const c of G.Town.crowd) queue(c.actor, c.look || (c.look = A.stranger(G.Town.at, c.seed)));
-    const m = G.Town.mate, p = G.player;
+    for (const c of G.Town.crowd) queue(c.actor, c.look || (c.look = A.stranger(G.Town.at, c.seed)), V.fade && V.fade(c.actor));
+    const m = G.Town.mate, p = G.player, him = m && G.Sprites.him(G.state);
     if (!m) return;
-    if (!m.aboard) return queue(m.actor, G.Sprites.ZHOU);
+    if (!m.aboard || m.own) return queue(m.actor, him, m.own ? R.perch() : m.pose);      // 各滑各的，他坐他那块板；说话时蹲下、跳一下，见 view/together.js
     const [x, y] = SEAT[p.dir];
-    queue(Object.assign({}, m.actor, { x: p.x + x, y: p.y + y, dir: p.dir, moving: false }), G.Sprites.ZHOU, R.perch());
+    queue(Object.assign({}, m.actor, { x: p.x + x, y: p.y + y, dir: p.dir, moving: false }), him, R.perch());
   }
 
   // ---------- 冒烟、热气 ----------

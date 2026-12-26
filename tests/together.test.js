@@ -181,6 +181,18 @@ test('每一处都站得住人，边上站得下他，走得到', () => {
 
 // ---------- 到了地方 ----------
 
+test('留影的那十处，站得离相册要的那一景够近：三格以内', () => {
+  const s = begin(), slots = [];
+  for (const id of TOWNS) for (const n of [0, 1]) {
+    s.together.trips[id] = n;
+    const q = T.plan(s, id, true).stops[2], o = G.TOWNS[id].out.sights.find((v) => v.id === G.ALBUM[q.slot].sight), at = spot(q);
+    slots.push(q.slot);
+    assert.equal(G.ALBUM[q.slot].town, id, q.slot);
+    assert.ok(G.dist(at.x, at.y, o.at[0] * TILE + 8, o.at[1] * TILE + 8) <= 48, `${q.slot} 离「${o.name}」太远`);
+  }
+  assert.deepEqual(slots.sort(), Object.keys(G.ALBUM).filter((k) => G.ALBUM[k].group === 'out').sort());
+});
+
 test('五镇两趟：大按钮一处一处领着走，每处说一段，末一处叫留影；两趟都记下了，话不重样', () => {
   const all = new Set();
   for (const id of TOWNS) for (const n of [0, 1]) hear((log) => {
@@ -261,7 +273,7 @@ test('夜里才有的那一处：白天到了不硬说，午市过了能坐下�
     T.lead = 'snow'; G.Town.go('snow');
     const q = T.plan(s, 'snow').stops[2];
     assert.equal(q.wait, true);
-    assert.match(T.guide(s).label, /夜里的光.*等天黑/);
+    assert.match(T.guide(s).label, /山顶.*等天黑/);
     G.Actor.place(G.player, q.at[0], q.at[1]); run(7);
     assert.equal(log.length, 0, '天还亮着');
     G.Town.guide().go(); run(7);

@@ -227,23 +227,23 @@
   const TAIL = 34, CATCH = 10;         // 滑坡的时候落后多远（像素）；多快跟得上
   function join(at) {
     const t = G.Map.nearestWalkable(G.map, at.x - 1, at.y, 3) || at;
-    T.mate = { actor: G.Actor.create('resident', t.x * TILE + 8, t.y * TILE + 8), prints: [], aboard: false, n: 0, to: null, there: false };
+    T.mate = { actor: G.Actor.create('resident', t.x * TILE + 8, t.y * TILE + 8), prints: [], aboard: false, own: false, n: 0, to: null, there: false };
     T.mate.actor.speed = G.Actor.SPEED.player;
     G.Tale.zhou = null;                // 一个人不能在两处；回了家照样去门口点灯
   }
   function follow(c, dt) {
     const a = c.actor, p = G.player, { ride, run } = G.Outing, was = c.aboard;
-    c.aboard = !!(ride || run);
-    if (c.aboard) { c.prints.length = 0; along(a, run, dt); return; }
+    c.aboard = !!(ride || run); c.own = !!run && !run.q.go;
+    if (c.aboard) { c.prints.length = 0; along(a, c.own && run, dt); return; }
     if (was) down(a);
     if (c.to) return stand(c, dt);
     a.moving = T.tail(a, c.prints, p, STEPS, G.Actor.SPEED.player * p.boost, dt);
     if (a.moving) { a.anim += dt; a.still = 0; } else a.still += dt;
   }
-  /** 骑着、坐着、同一张竹筏上：跟她在一处；各滑各的：在她后头那一段坡上。 */
+  /** 骑着、坐着、同一张竹筏上：跟她在一处；各滑各的（own）：在她后头那一段坡上。 */
   function along(a, run, dt) {
-    const p = G.player, own = run && !run.q.go, at = own && run.L.at(Math.max(0, run.s - TAIL)), k = Math.min(1, dt * CATCH);
-    if (own) { a.x += (at.x + at.nx * run.u * 0.5 - a.x) * k; a.y += (at.y + at.ny * run.u * 0.5 - a.y) * k; } else { a.x = p.x; a.y = p.y; }
+    const p = G.player, at = run && run.L.at(Math.max(0, run.s - TAIL)), k = Math.min(1, dt * CATCH);
+    if (run) { a.x += (at.x + at.nx * run.u * 0.5 - a.x) * k; a.y += (at.y + at.ny * run.u * 0.5 - a.y) * k; } else { a.x = p.x; a.y = p.y; }
     a.dir = p.dir; a.moving = false;
   }
   /** 从骆驼背上、船上、坡上下来：站到她边上走得到的那一格。 */

@@ -8,6 +8,7 @@
   const GUARD = 160;               // 连着两下点得太近，第二下不算（毫秒）
   const THINK = 350;               // 两句话摆出来，过这么久才点得动，免得手快替自己选了（毫秒）
   const VEIL = 0.5;                // 每换一幅，从黑里亮起来要多久（秒）
+  Sc.hands = {};                   // 手上做一做的：{ 名字: () => { opts 按钮上写什么, tap(第几个按钮), frame(dt) 做完了返回真 } }，一句话写着 hand 就等做完了再往下走
   const CUES = { sail: [0.3, 'oar'], door: [1, 'lit'], ferry: [0.3, 'oar'], ride: [0.1, 'cart'], row: [0.1, 'oar'] };      // 画到第几秒，该出个声
   let layer = null;
   let cur = null;                  // 正在放的：{ id, lines, i 第几句, stops, view 给 scenery 的参数, shown 出了几个字, done, … }
@@ -52,7 +53,7 @@
     node.addEventListener('click', (e) => {
       if (stray(e)) return;
       const pick = e.target.closest('[data-a=pick]');
-      if (e.target.closest('[data-a=skip]')) finish(); else if (pick) choose(+pick.dataset.i); else step();
+      if (e.target.closest('[data-a=skip]')) finish(); else if (pick) choose(+pick.dataset.i); else if (cur.busy) work(e.clientX > innerWidth / 2 ? 1 : 0); else step();
     });
     layer.appendChild(node);
     G.Sim.paused = true;
@@ -71,6 +72,17 @@
     cur.node.classList.toggle('told', !l.who);          // 旁白：没有名字，字居中
     cur.node.classList.toggle('ask', !!l.pick);
     cur.p.textContent = '';
+    cur.busy = l.hand && Sc.hands[l.hand] ? (v.hand = Sc.hands[l.hand]()) : null;
+    if (v.hand && !cur.busy && v.hand.stay-- <= 0) v.hand = null;      // 做完的东西多摆几句再收
+    cur.node.classList.toggle('work', !!cur.busy);
+    if (cur.busy) {                                     // 手上做一做：一句话，底下一两个按钮，点画也算
+      cur.text = ''; cur.last = performance.now(); cur.more.hidden = true;
+      cur.p.append(G.UI.node('<span></span>'), G.UI.node('<div class="scene-work"></div>'));
+      cur.p.firstChild.textContent = l.text;
+      G.UI.picks(cur.p.lastChild, cur.busy.opts);
+      G.bus.emit('scene:line', { who: l.who });
+      return;
+    }
     if (l.pick) {                                       // 二选一：两句话摆成两个按钮
       cur.text = ''; cur.last = performance.now();
       G.UI.picks(cur.p, l.text);
@@ -91,7 +103,7 @@
   /** 点一下：字还没出完就全出来，出完了走下一句。 */
   function step() {
     const now = performance.now();
-    if (now - cur.last < GUARD || cur.view.l.pick) return;
+    if (now - cur.last < GUARD || cur.view.l.pick || cur.busy) return;
     cur.last = now;
     if (cur.shown < cur.text.length) write(cur.text.length); else next();
   }
@@ -101,8 +113,16 @@
     while (i < cur.lines.length && !G.Side.fits(cur.view.s, cur.lines[i])) i++;
     if (i < cur.lines.length) line(i); else finish();
   }
+  /** 手上做一下：点第 i 个按钮，或者点在画的左半边、右半边。 */
+  function work(i) {
+    const now = performance.now();
+    if (now - cur.last < GUARD) return;
+    cur.last = now;
+    cur.busy.tap(cur.busy.opts.length > 1 ? i : 0);
+  }
   /** 选了第 i 句。 */
   function choose(i) {
+    if (cur.busy) return work(i);
     const now = performance.now();
     if (now - cur.last < THINK) return;
     cur.last = now;
@@ -141,7 +161,9 @@
     if (cur) {
       const n = Math.min(cur.text.length, Math.floor((cur.view.lt + dt) * SPEED));
       if (n > cur.shown) write(n);
+      const over = cur.view.hand && cur.view.hand.frame(dt) && cur.busy;
       paint(cur, dt);
+      if (over) { next(); return true; }
       const { hold } = cur.lines[cur.i];
       if (hold && cur.view.lt > hold) next();      // 赶路的那几句不用点，到时候自己往下走
       return true;

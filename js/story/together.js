@@ -17,30 +17,30 @@
   // ---------- 停在哪儿 ----------
 
   const stop = (at, dir, more) => Object.assign({ at, dir, by: [-1, 0] }, more);
-  // 她站在 at，他站她哪一边（by，不写是左手边），两个人脸朝 dir。sight 是那镇的哪一景：名字、哪一片开了才有、夜里才有，都照它；没有 sight 的自己写 name
+  // 她站在 at，他站她哪一边（by，不写是左手边），两个人脸朝 dir。sight 是那镇的哪一景：哪一片开了才有、夜里才有，都照它；name 接在「去」后头念得顺，不写就是那一景的名字
   //   slot 留影是相册的哪一格；day 天黑了照不清；need(s, 那镇的记录) 还差什么；via 从上一处过来，先一起坐、一起滑的那条坡；nap 熊猫得睡着
   const STOPS = {
     sand: {
-      camel: stop([9, 16], 'up', { name: '骆驼跟前' }), pond: stop([16, 13], 'left', { name: '月牙泉' }), crest: stop([49, 6], 'down', { sight: 'crest', slot: 'sand_crest' }),
-      mural: stop([43, 39], 'up', { name: '崖上的画', area: 'cave' }), tower: stop([66, 28], 'up', { sight: 'tower' }), moon: stop([16, 13], 'left', { sight: 'moon', slot: 'sand_spring' }),
+      camel: stop([8, 16], 'up', { name: '骆驼跟前' }), pond: stop([16, 13], 'left', { name: '月牙泉' }), crest: stop([49, 6], 'down', { sight: 'crest', slot: 'sand_crest' }),
+      mural: stop([43, 39], 'up', { name: '崖洞里', area: 'cave' }), tower: stop([66, 28], 'up', { sight: 'tower' }), moon: stop([16, 13], 'left', { name: '泉边', sight: 'moon', slot: 'sand_spring' }),
     },
     snow: {
-      aman: stop([9, 10], 'left', { name: '雪人阿胖', by: [1, 0] }), bath: stop([25, 15], 'down', { name: '热汤里' }), lake: stop([8, 13], 'down', { sight: 'lake', slot: 'snow_lake' }),
-      crest: stop([41, 16], 'down', { sight: 'crest' }), deer: stop([52, 39], 'up', { name: '小鹿那儿', area: 'pine', via: 'piste' }), aurora: stop([56, 11], 'up', { sight: 'aurora', slot: 'snow_aurora' }),
+      aman: stop([9, 11], 'up', { name: '雪人跟前' }), bath: stop([25, 15], 'down', { name: '热汤池' }), lake: stop([8, 13], 'down', { name: '冰湖', sight: 'lake', slot: 'snow_lake' }),
+      crest: stop([41, 16], 'down', { sight: 'crest' }), deer: stop([52, 39], 'up', { name: '小鹿那儿', area: 'pine', via: 'piste' }), aurora: stop([56, 11], 'up', { name: '山顶', sight: 'aurora', slot: 'snow_aurora' }),
     },
     maple: {
-      umbs: stop([30, 13], 'left', { sight: 'mpumbs' }), tea: stop([11, 21], 'up', { name: '茶馆门口' }), arch: stop([21, 13], 'down', { sight: 'mparch', slot: 'maple_bridge', day: true }),
+      umbs: stop([30, 13], 'up', { name: '伞铺', sight: 'mpumbs' }), tea: stop([11, 21], 'up', { name: '茶馆门口' }), arch: stop([21, 13], 'down', { sight: 'mparch', slot: 'maple_bridge', day: true }),
       pond: stop([58, 23], 'down', { sight: 'mppond', by: [1, 0] }), bell: stop([64, 9], 'up', { sight: 'mpbell' }),
-      eight: stop([21, 13], 'down', { sight: 'mpeight', slot: 'maple_eight', need: (s, m) => (m.bag.mplamps > 0 ? '' : '夜里先在桥心数一回渔火') }),
+      eight: stop([21, 13], 'down', { name: '桥心', sight: 'mpeight', slot: 'maple_eight', need: (s, m) => (m.bag.mplamps > 0 ? '' : '夜里先在桥心数一回渔火') }),
     },
     grove: {
-      stone: stop([19, 14], 'right', { sight: 'stone' }), bridge: stop([22, 10], 'down', { sight: 'bridge' }), sea: stop([5, 27], 'down', { sight: 'sea', slot: 'grove_sea' }),
+      stone: stop([19, 14], 'right', { name: '溪边', sight: 'stone' }), bridge: stop([22, 10], 'down', { sight: 'bridge' }), sea: stop([7, 27], 'down', { name: '竹海', sight: 'sea', slot: 'grove_sea' }),
       top: stop([51, 7], 'down', { sight: 'top' }), pool: stop([26, 43], 'down', { name: '溪尾的水潭', area: 'creek', via: 'raft' }), nap: stop([5, 39], 'down', { name: '熊猫窝边', area: 'wood', slot: 'grove_panda', nap: true }),
     },
     capital: {
       street: stop([26, 23], 'down', { sight: 'street' }), sky: stop([40, 10], 'up', { name: '宫门外头' }), gate: stop([40, 38], 'down', { sight: 'gate', slot: 'capital_gate' }),
-      bridge: stop([53, 30], 'down', { sight: 'bridge' }), inn: stop([13, 16], 'up', { sight: 'inn' }),
-      lamps: stop([18, 37], 'up', { sight: 'lamps', slot: 'capital_lamps', need: (s) => (G.Side.past(s, 'capital5') ? '' : '先听他把城墙上的事讲完') }),
+      bridge: stop([53, 30], 'down', { sight: 'bridge' }), inn: stop([13, 16], 'up', { name: '客栈灶房', sight: 'inn' }),
+      lamps: stop([18, 37], 'up', { name: '城墙上', sight: 'lamps', slot: 'capital_lamps', need: (s) => (G.Side.past(s, 'capital5') ? '' : '先听他把城墙上的事讲完') }),
     },
   };
   /** 每镇两趟，一趟三处，末一处留影。 */
