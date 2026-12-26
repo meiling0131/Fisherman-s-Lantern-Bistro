@@ -646,7 +646,7 @@
   V.night = night;
   V.STOPS = Object.keys(STOPS);
   /** 别的文件接着添画、添路上的停处时用的零件（story/lore.js）。 */
-  V.kit = { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, hop, held, bank, treeAt, shop, pole, stand, beam, lay, ease, wrap, out, cast, go, since, indoors, boat };
+  V.kit = { NIGHT, still, part, fade, ridge, stars, moon, glints, shine, mist, night, person, hop, held, bank, treeAt, shop, pole, stand, beam, lay, ease, wrap, out, cast, go, since, indoors, boat, speck };
   /** 添几幅画、回家路上的几处停处。 */
   V.add = (pics, stops) => { G.join(PICS, pics); G.join(STOPS, stops); V.STOPS = Object.keys(STOPS); };
   V.names = () => Object.keys(PICS);
