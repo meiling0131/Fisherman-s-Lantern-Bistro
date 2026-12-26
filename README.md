@@ -255,7 +255,7 @@ node tests/touch.cjs
 | `js/story/` | 故事。`story.js`、`lore.js`、`sealore.js`、`farmlore.js`、`farmknots.js`、`bathlore.js`、`crewlore.js`、`daylore.js` 和外镇的几份 `…lore.js` 只是话；`tale.js`、`side.js`、`days.js`、`dayplay.js` 是怎么往下讲 |
 | `js/view/` | 画到画布上。`render.js` 是底子：镜头、地面、谁挡着谁；`folk.js` 是人和气泡，`light.js` 是天色，`water.js` 是水里，`fx.js` 是飘的字和溅的水；剩下的一处一份：小馆 `lodge.js`、小屋、外海、外镇 `trip.js`、外头的玩法 `outing.js`、工地 `works.js`、换季 `dress.js` |
 | `js/ui/` | `kit.js` 是大家公用的零件，`hud.js` 管顶栏，`service.js` 是底下的大按钮，`toast.js` 是提示条，`title.js` 是标题页；`panels.js` 是面板的底子，一块块面板各在一份（灶台 `stove.js`、背包 `bag.js`、日程 `plan.js`、信和心愿 `tale.js`、村里办事 `village.js`、设置 `settings.js`……）；再就是小窗、摇杆、声音、存档 |
-| `js/art/` | 所有像素画，都是用代码画出来的，没有图片素材。外镇一处几份，公用的在 `town.js`，开了局才悄悄下载，不耽误打开游戏；自家村里盖起来才用得上的（温泉馆、渔船、小院、后开的几垄地）也一样，名单在 `tests/helpers.js` 的 `LATER`。画布一律用 `pixel.js` 里的 `Px.make` 建：小图放内存、留底稿，画面被浏览器清空了会自己画回来；每帧都重画的才放显卡（第三个参数写 `true`） |
+| `js/art/` | 所有像素画，都是用代码画出来的，没有图片素材。外镇一处几份，公用的在 `town.js`，开了局才悄悄下载，不耽误打开游戏；自家村里盖起来才用得上的（温泉馆、渔船、小院、后开的几垄地）、故事里的大画、小玩法的窗口也一样，名单在 `tests/helpers.js` 的 `LATER`。画布一律用 `pixel.js` 里的 `Px.make` 建：小图放内存、留底稿，画面被浏览器清空了会自己画回来；每帧都重画的才放显卡（第三个参数写 `true`） |
 | `tests/` | 单元测试和通关机器人 |
 | `docs/superpowers/` | 设计文档和实现计划 |
 | `gallery.html` | 开发用：把所有像素画铺开看 |

@@ -298,26 +298,25 @@
   /** 正开着的小窗（测试用）。 */
   V.current = () => job;
 
-  V.init = () => {
-    window.addEventListener('keydown', (e) => {
-      if (!busy() || job.g.kind !== 'run') return;
-      const n = { ArrowUp: -1, ArrowLeft: -1, w: -1, a: -1, ArrowDown: 1, ArrowRight: 1, s: 1, d: 1 }[e.key];
-      if (n) { e.preventDefault(); job.want = null; R.shift(job.g, n); }
-    });
-    window.addEventListener('blur', () => { if (job && job.hold) job.hold = null; });
-    // 套圈落地：没套中的圈留在席子上，套中的记下是哪个圈
-    G.bus.on('play:land', (e) => {
-      if (!job || !job.g) return;
-      const g = job.g, i = 4 - g.left;
-      if (g.last.peg) { g.last.peg.ring = i; g.last.peg.at = g.t; job.pops.push({ n: e.v, x: e.x, y: e.y - 10, t: 0 }); job.fx.spark(e.x, e.y - 6, e.v > 3 ? 20 : 9, ['#fff6c8', GOLD, '#ff9a3c'], e.v > 3 ? 60 : 36, 30); }
-      else { job.missed.push({ i, x: e.x, y: e.y }); for (let k = 0; k < 5; k++) job.fx.puff(e.x - 6 + k * 3, e.y); }
-    });
-    G.bus.on('play:scoop', (e) => {
-      if (!job) return;
-      job.fx.spark(e.x, e.y, 10, ['#dff6ff', '#8fe0df', '#ffffff'], 40, 30);
-      if (e.got.length) job.pops.push({ n: e.got.reduce((n, k) => n + G.GOLDFISH[k].v, 0) + e.got.length - 1, x: e.x, y: e.y - 8, t: 0 });
-    });
-    G.bus.on('play:tear', () => { if (job) job.fx.spark(job.g.x, job.g.y, 14, ['#ffffff', '#dff6ff'], 44, 24); });
-    G.bus.on('play:bump', () => { if (job && job.phase === 'play') { const o = Y.COURSE[job.g.id], at = o.top + (job.g.at + 0.5) * o.size; job.fx.spark(o.up ? at : o.at + 6, o.up ? o.at - 8 : at, 12, ['#ffffff', GOLD, '#ff8a6a'], 50, 24); } });
-  };
+  // ---------- 按键，圈和网落下来 ----------
+  window.addEventListener('keydown', (e) => {
+    if (!busy() || job.g.kind !== 'run') return;
+    const n = { ArrowUp: -1, ArrowLeft: -1, w: -1, a: -1, ArrowDown: 1, ArrowRight: 1, s: 1, d: 1 }[e.key];
+    if (n) { e.preventDefault(); job.want = null; R.shift(job.g, n); }
+  });
+  window.addEventListener('blur', () => { if (job && job.hold) job.hold = null; });
+  // 套圈落地：没套中的圈留在席子上，套中的记下是哪个圈
+  G.bus.on('play:land', (e) => {
+    if (!job || !job.g) return;
+    const g = job.g, i = 4 - g.left;
+    if (g.last.peg) { g.last.peg.ring = i; g.last.peg.at = g.t; job.pops.push({ n: e.v, x: e.x, y: e.y - 10, t: 0 }); job.fx.spark(e.x, e.y - 6, e.v > 3 ? 20 : 9, ['#fff6c8', GOLD, '#ff9a3c'], e.v > 3 ? 60 : 36, 30); }
+    else { job.missed.push({ i, x: e.x, y: e.y }); for (let k = 0; k < 5; k++) job.fx.puff(e.x - 6 + k * 3, e.y); }
+  });
+  G.bus.on('play:scoop', (e) => {
+    if (!job) return;
+    job.fx.spark(e.x, e.y, 10, ['#dff6ff', '#8fe0df', '#ffffff'], 40, 30);
+    if (e.got.length) job.pops.push({ n: e.got.reduce((n, k) => n + G.GOLDFISH[k].v, 0) + e.got.length - 1, x: e.x, y: e.y - 8, t: 0 });
+  });
+  G.bus.on('play:tear', () => { if (job) job.fx.spark(job.g.x, job.g.y, 14, ['#ffffff', '#dff6ff'], 44, 24); });
+  G.bus.on('play:bump', () => { if (job && job.phase === 'play') { const o = Y.COURSE[job.g.id], at = o.top + (job.g.at + 0.5) * o.size; job.fx.spark(o.up ? at : o.at + 6, o.up ? o.at - 8 : at, 12, ['#ffffff', GOLD, '#ff8a6a'], 50, 24); } });
 })(globalThis.G = globalThis.G || {});

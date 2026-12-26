@@ -57,7 +57,9 @@ test('种子包、旧东西、图标、家具：名单齐全，图标没有跟�
   for (const id of Object.keys(F.FURN)) assert.ok(F.furn(id, 0).width > 12);
 });
 
-test('三幅剧情画跟着头一批来', () => {
+test('三幅剧情画晚一步来：到了自己登记上，中秋回家路上多一站', () => {
+  assert.ok(!G.Scenery.names().includes('field') && !G.Scenery.STOPS.includes('field'), '该是晚到的');
+  require(resolve(root, 'js/art/farmlore.js'));
   for (const name of ['field', 'bowl', 'fieldwine']) assert.ok(G.Scenery.names().includes(name), name);
   assert.ok(G.Scenery.STOPS.includes('field'), '中秋回家路上的那一站');
 });

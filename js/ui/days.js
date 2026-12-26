@@ -139,7 +139,6 @@
   V.init = (h) => {
     hud = h;
     G.DaysArt.init();
-    G.Days.play = G.DayPlayUI.open;
     for (const k of Object.keys(EVENTS)) G.bus.on(k, EVENTS[k]);
     // 有人等着、赶时间的：底下的大按钮写着下一步，点一下就去办
     U.asks.soon.push((s) => { const at = !G.Town.at && G.Days.guide(s); return at && at.say ? { act: 'day', label: `${at.say} · ${at.btn}`, go: () => lead(G.Days.guide(G.state)) } : null; });

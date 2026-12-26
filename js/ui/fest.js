@@ -534,19 +534,18 @@
   /** 正开着的小窗（测试用）。 */
   V.current = () => job;
 
-  V.init = () => {
-    window.addEventListener('keydown', (e) => {
-      if (!job || job.phase !== 'play') return;
-      if (/^[1-6]$/.test(e.key)) {                                             // 数字键：拆第几个红包、选第几个
-        if (job.kind === 'pick') unwrap(e.key - 1);
-        else { const b = q('.wok-foot').querySelectorAll('button:not(:disabled)')[e.key - 1]; if (b) b.click(); }
-        return;
-      }
-      if ((e.key !== ' ' && e.key !== 'Enter') || !busy()) return;
-      e.preventDefault();
-      if (!e.repeat) press();
-    });
-    window.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') release(); });
-    window.addEventListener('blur', release);
-  };
+  // ---------- 按键 ----------
+  window.addEventListener('keydown', (e) => {
+    if (!job || job.phase !== 'play') return;
+    if (/^[1-6]$/.test(e.key)) {                                             // 数字键：拆第几个红包、选第几个
+      if (job.kind === 'pick') unwrap(e.key - 1);
+      else { const b = q('.wok-foot').querySelectorAll('button:not(:disabled)')[e.key - 1]; if (b) b.click(); }
+      return;
+    }
+    if ((e.key !== ' ' && e.key !== 'Enter') || !busy()) return;
+    e.preventDefault();
+    if (!e.repeat) press();
+  });
+  window.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') release(); });
+  window.addEventListener('blur', release);
 })(globalThis.G = globalThis.G || {});

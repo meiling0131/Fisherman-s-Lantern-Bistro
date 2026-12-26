@@ -446,7 +446,7 @@
     },
   });
   /** 开一局小游戏；玩完做 done({ grade 0 没成 | 1 成了 | 2 漂亮, score })。 */
-  V.open = (game, opts, done) => G.Panels.open('dayplay', { game, opts: opts || {}, done, best: null });
+  G.Days.play = (game, opts, done) => G.Panels.open('dayplay', { game, opts: opts || {}, done, best: null });
 
   // ---------- 每帧 ----------
 
@@ -482,18 +482,17 @@
   /** 正开着的小窗（测试用）。 */
   V.current = () => job;
 
-  V.init = () => {
-    window.addEventListener('keydown', (e) => {
-      if (!busy() || job.g.done) return;
-      const v = VIEW[job.id], g = job.g, n = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1 }[e.key];
-      if (/^[1-6]$/.test(e.key)) pick(e.key - 1);
-      else if (n && job.id === 'egg') { if (!e.repeat && P.push(g, n)) sfx('tap'); }
-      else if (n && v.key) v.key(g, n);
-      else if (e.key === ' ' && job.id === 'brew') P.press(g);
-      else return;
-      e.preventDefault();
-    });
-    window.addEventListener('keyup', (e) => { if (e.key === ' ' && busy()) P.release(job.g); });
-    window.addEventListener('blur', () => { if (busy()) { P.release(job.g); job.drag = null; } });
-  };
+  // ---------- 按键 ----------
+  window.addEventListener('keydown', (e) => {
+    if (!busy() || job.g.done) return;
+    const v = VIEW[job.id], g = job.g, n = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1 }[e.key];
+    if (/^[1-6]$/.test(e.key)) pick(e.key - 1);
+    else if (n && job.id === 'egg') { if (!e.repeat && P.push(g, n)) sfx('tap'); }
+    else if (n && v.key) v.key(g, n);
+    else if (e.key === ' ' && job.id === 'brew') P.press(g);
+    else return;
+    e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => { if (e.key === ' ' && busy()) P.release(job.g); });
+  window.addEventListener('blur', () => { if (busy()) { P.release(job.g); job.drag = null; } });
 })(globalThis.G = globalThis.G || {});

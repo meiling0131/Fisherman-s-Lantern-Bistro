@@ -3,7 +3,7 @@
 module.exports = ({ assert }) => {
   const job = (p) => p.evaluate(() => { const j = G.DayPlayUI.current(); return j && { phase: j.phase, g: JSON.parse(JSON.stringify(Object.assign({}, j.g, { then: null }))) }; });
   const enter = async (p, id, opts) => {
-    await p.evaluate(([game, o]) => { window.R = null; G.DayPlayUI.open(game, o, (r) => { window.R = r; }); }, [id, opts || {}]);
+    await p.evaluate(([game, o]) => { window.R = null; G.Days.play(game, o, (r) => { window.R = r; }); }, [id, opts || {}]);
     assert.equal((await job(p)).phase, 'intro', id);
     await p.waitForTimeout(250);
     await p.tap('.dp [data-a=go]');

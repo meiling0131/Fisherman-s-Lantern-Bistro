@@ -364,11 +364,11 @@
     if (unclaimed > CLAIM) { unclaimed = 0; G.Quests.claimAll(s); }
   }
 
-  // 各块界面：init(hud, layer) 挂上去，update(dt) 每帧。先挂的先听见消息，提示条得排头一个
+  // 各块界面：init(hud, layer) 挂上去，update(dt) 每帧。先挂的先听见消息，提示条得排头一个。小玩法的三扇窗晚到，到了才有
   const MODS = ['Toasts', 'Panels', 'Scenes', 'Arcade', 'Fair', 'TownUI', 'OutingUI', 'FlavorUI', 'BazaarUI', 'PlayUI', 'SideUI', 'Talk', 'DayUI', 'DayPlayUI', 'FarmUI', 'CrowdUI', 'TermUI', 'HomeUI', 'WearUI', 'CatUI', 'SeaUI', 'RunUI'];
   let keyAcc = 0, acc = 0;
   U.update = (dt) => {
-    for (const m of MODS) if (G[m].update) G[m].update(dt);
+    for (const m of MODS) if (G[m] && G[m].update) G[m].update(dt);
     nudge(dt);
     collect(dt);
     if ((keyAcc += dt) >= 0.1) { keyAcc = 0; syncKey(); }
@@ -382,7 +382,7 @@
     const layer = document.getElementById('layer'), on = G.bus.on, near = G.Town.hear;      // near 只听跟前的，人在外镇时家里的不算
     hud = document.getElementById('hud');
     build();
-    for (const m of MODS) if (G[m].init) G[m].init(hud, layer);
+    for (const m of MODS) if (G[m] && G[m].init) G[m].init(hud, layer);
     G.Toasts.listen();
     for (const evt of NOW) on(evt, sync);
     for (const evt of ['quest:claimed', 'quest:done', 'build:done', 'resident:new']) on(evt, U.refresh);

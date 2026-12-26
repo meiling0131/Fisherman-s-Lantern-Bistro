@@ -465,7 +465,7 @@
     bus.on('farm:prowl', () => play('warn', 0.8));
     bus.on('farm:strip', (e) => { if (G.Render.sees(e.x, e.y)) play('tear', 0.4); });
     // 大集和游艺（看人示范的那一把不出声）
-    const own = (evt, fn) => bus.on(evt, (e) => { if (!G.PlayUI.demo) fn(e || {}); });
+    const own = (evt, fn) => bus.on(evt, (e) => { if (!(G.PlayUI && G.PlayUI.demo)) fn(e || {}); });
     own('play:throw', () => play('throw'));
     own('play:land', (e) => { play(e.v ? (e.v > 3 ? 'hit2' : 'hit1') : 'thud'); if (e.v) buzz(15); });
     own('play:dip', () => play('splash', 0.5));
