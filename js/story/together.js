@@ -87,15 +87,8 @@
   // ---------- 约不约得到 ----------
 
   const home = (s) => G.Zhou.home(s);
-  /** 今天的新鲜事里有他，还没办完。 */
-  T.busy = (s) => {
-    const e = G.Days.today(s), v = s.daily.event, F = G.Days.feast(s), task = e && (typeof e.task === 'function' ? e.task(s) : e.task);
-    if (F && F.who.some((q) => q.key === 'azhou')) return true;
-    if (!e || v.st === 'done' || v.st === 'late' || s.clock > (e.until || G.DAY_END)) return false;
-    return [e.who, e.with].concat(((task && task.list) || [task || {}]).map((t) => t.who)).some((w) => [].concat(w || []).includes('azhou'));
-  };
   /** 他这会儿走得开：下了学，或者今天歇课。 */
-  T.free = (s) => home(s) && (s.clock >= BACK || G.Zhou.off(s)) && !(s.daily && T.busy(s));
+  T.free = (s) => home(s) && (s.clock >= BACK || G.Zhou.off(s)) && !(s.daily && G.Zhou.busy(s));
   /** 为什么约不到；约得到是空串。 */
   T.why = (s) => (T.free(s) ? '' : s.clock < BACK && !G.Zhou.off(s) ? '他在学里，傍晚才回' : (G.Days.today(s) || {}).id === 'school' ? '他在老树底下上课，散了学就回来' : '他手上还有事，忙完了再约');
   /** 去这个镇，他跟不跟。京城远，他跟学里告了假，一直跟着；竹溪那条线没讲完以前也一样。 */

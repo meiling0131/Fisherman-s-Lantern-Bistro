@@ -290,13 +290,12 @@
     ['door', (m) => [m.restaurant.door[0].x + 3, m.restaurant.door[0].y + 3]], ['pier', (m) => (m.spots.fisherPier ? [24, 33] : [16, 23])],
     ['off', (m) => [m.spots.home.x + 1, m.spots.home.y + 1]], ['tree', () => [52, 23]], ['off', () => [40, 22]],
   ];
-  /** 今天的新鲜事里有他，还没办完：他在那头，别处不再出来一个。 */
-  const engaged = (s) => {
-    const e = G.Days.today(s), v = s.daily.event, F = G.Days.feast(s);
+  /** 今天的新鲜事里有他，还没办完：他在那头，别处不再出来一个，也约不走。 */
+  Z.busy = (s) => {
+    const e = G.Days.today(s), v = s.daily.event, F = G.Days.feast(s), task = (e && e.task) || {};
     if (F && F.who.some((q) => q.key === 'azhou')) return true;
     if (!e || v.st === 'done' || v.st === 'late' || s.clock > (e.until || G.DAY_END)) return false;
-    const steps = !e.task ? [] : e.task.kind === 'steps' ? e.task.list : [e.task];
-    return [e.who, e.with].concat(steps.map((t) => t.who)).some((w) => [].concat(w || []).includes('azhou'));
+    return [e.who, e.with].concat((task.list || [task]).map((t) => t.who)).some((w) => [].concat(w || []).includes('azhou'));
   };
   const near = (a, r) => !!G.player && !G.Town.at && !G.Home.inside && G.dist(G.player.x, G.player.y, a.x, a.y) < r;
   const appear = (at, way) => { const a = G.Actor.create('resident', at.x * TILE + 8, at.y * TILE + 8); G.Tale.zhou = { actor: a, way, where: way, at: 0, stay: 2, hold: 0, cool: 0 }; return G.Tale.zhou; };
@@ -324,7 +323,7 @@
     const T = G.Tale, d = s.daily.zhou;
     let z = T.zhou;
     if (z && !z.way) z = T.zhou = null;            // 昨晚门口那个，天亮了不算数
-    if (G.Town.mate || G.Bath.mate || engaged(s)) { if (z && z.way) T.zhou = null; return; }
+    if (G.Town.mate || G.Bath.mate || Z.busy(s)) { if (z && z.way) T.zhou = null; return; }
     if (Z.off(s)) {
       if (s.clock < UP) return;
       stroll(z || appear(G.map.spots.home, 'off'), dt, s);

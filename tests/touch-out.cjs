@@ -187,6 +187,11 @@ module.exports = (kit) => {
     await p.waitForTimeout(500);                                     // 照片甩进来，等它停稳
     const shot = await p.evaluate(() => { const c = document.querySelector('.postcard'), r = c.getBoundingClientRect(), im = c.querySelector('img'); return { text: c.textContent, wide: im.naturalWidth, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; });
     assert.ok(/崖上的窗/.test(shot.text) && /游记 1\/8/.test(shot.text) && shot.wide > 60 && shot.inside, JSON.stringify(shot));
+    // 正弹着，她去画了一张像：外头停着，这张也等着，画完回来还看得见
+    await p.evaluate(() => { G.Scenes.lend(() => {}, () => G.Scenes.lend(null)); });
+    await p.waitForTimeout(5000);
+    await p.evaluate(() => { G.Scenes.skip(); });
+    assert.equal(await p.locator('.postcard:not(.out)').count(), 1);
     await p.tap('.postcard:not(.out)');
     await p.waitForSelector('.sheet .shots');
     const page = await p.evaluate(() => ({ got: document.querySelectorAll('.shot:not(.blank)').length, blank: document.querySelectorAll('.shot.blank').length, moon: document.querySelectorAll('.shot.blank img').length, fit: document.documentElement.scrollWidth <= innerWidth }));

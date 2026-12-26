@@ -59,7 +59,7 @@
     layer.appendChild(card);
     left = STAY;
   }
-  V.update = (dt) => { if (card && !G.Talk.on() && (left -= dt) < 0) drop(); };      // 说话的时候收着（见 ui.css），说完再亮一会儿
+  V.update = (dt) => { if (card && !G.Talk.on() && !G.Scenes.on() && (left -= dt) < 0) drop(); };      // 说话的时候收着（见 ui.css）、画像的时候盖住了，完了再亮一会儿
 
   V.init = (hud, root) => {
     const on = G.Town.hear, { toast } = G.UI;

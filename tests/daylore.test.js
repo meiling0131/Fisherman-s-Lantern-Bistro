@@ -493,6 +493,16 @@ test('开渔那天比抓鱼：老周一分多钟凑够三米，手生的人（�
   assert.ok(sec > 75 && sec < 90, `老周要 ${sec.toFixed(0)} 秒`);
 });
 
+test('学里歇课的日子，不来说今天学里的事：送饭、讲南瓜都挑上学的日子', () => {
+  const days = (id, o) => { const e = J.find((q) => q.id === id), out = []; for (let d = 31; d < 55; d++) if (e.when(world(d, o))) out.push(d); return out; };
+  const back = { max: true, home: true };
+  for (const id of ['lunchbox', 'heavy']) {
+    assert.ok(days(id, back).length >= 2, `${id} 只有 ${days(id, back).length} 天来`);
+    for (const d of days(id, back)) assert.equal(G.Zhou.off(world(d, back)), false, `${id}：第 ${d} 天歇课`);
+  }
+  assert.ok(days('heavy', { max: true }).length > days('heavy', back).length, '他没回来以前没有歇课一说，南瓜熟着就来');
+});
+
 test('街坊要菜：自己种过、又正当季的才来要；没开地的人碰不上', () => {
   world(31, {});
   const list = J.filter((e) => e.task.kind === 'give');

@@ -1406,7 +1406,7 @@
     },
     {
       id: 'heavy', title: '今天讲南瓜', icon: 'pumpkin', who: 'tao', at: 6, until: 24, post: 'home',
-      when: grown('pumpkin'),
+      when: (s) => !G.Zhou.off(s) && grown('pumpkin')(s),
       talk: [['陶先生', '老夫想借几个南瓜。'], ['阿渔', '学里的孩子要吃？'], ['陶先生', '要讲。讲它怎么长的。'], ['', '他绕着地走了两圈，自己先看了半天。']],
       task: (s) => ({ kind: 'give', item: 'pumpkin', goal: few(s, 6, 16) }),
       done: [['', '他抱起一个就走，走两步，歇一步。'], ['陶先生', '今天就讲到这儿，太沉。'], ['', '下午，学里飘出一股甜味。课讲完了。']],
@@ -1415,7 +1415,7 @@
     },
     {
       id: 'lunchbox', title: '学里多了两张嘴', icon: 'book', who: 'azhou', at: 6, until: 11, post: 'home',
-      when: home,
+      when: (s) => home(s) && !G.Zhou.off(s),
       talk: [['阿舟', '掌柜的，学里又多了两个孩子。'], ['阿渔', '哪儿来的？'], ['阿舟', '闻着饭香来的。']],
       task: (s) => ({ kind: 'carry', goal: few(s, 2, 4), who: ['doubao', 'tiedan', 'erniu', 'tao'], spots: [[50, 22], [52, 23], [54, 22], [56, 23]], secs: 60, tip: '出餐台上有菜就行，送到村口' }),
       done: [['阿舟', '都吃完了。有个孩子，在描红本上写了个「再」。'], ['阿渔', '再什么？'], ['阿舟', '跟陶先生学的。']],

@@ -80,7 +80,7 @@
   A.wed = (s) => {
     if (!robes(s)) return false;
     if (s.bazaar.wear !== 'bride') G.Wear.put(s, 'bride');
-    if (s.zhou.wear !== 'xipao') { if (G.Zhou.put) G.Zhou.put(s, 'xipao'); else s.zhou.wear = 'xipao'; }
+    if (s.zhou.wear !== 'xipao') G.Zhou.put(s, 'xipao');
     return true;
   };
   /** 那一格在哪儿照：家里的 { x, y } 是村里哪儿，{ room } 是在小屋里；外头的多一个 town，还有 r 离多近算到了；过节的在哪儿都行，是 null。 */
