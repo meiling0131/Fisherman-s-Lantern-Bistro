@@ -401,7 +401,7 @@
   // =====================================================================
   // 鱼：俯视，按朝向逐像素生成（16 个方向 × 2 帧摆尾）。
   // =====================================================================
-  const FISH_ART = {                      // stripe 背上一条，bars 横着一道一道
+  const FISH_ART = {                      // stripe 背上一条，bars 横着一道一道，gills 鳃边两道
     crucian: { W: 2.3, back: '#66784f', side: '#a9b888', tail: '#7f8c62' },
     shrimp: { W: 1.5, back: '#ee9a86', side: '#f9cdbd', tail: '#f3b3a0', feelers: '#f3b3a0' },
     carp: { W: 3.0, back: '#e2772b', side: '#f4aa55', tail: '#f08a3a', patch: '#fff2dc' },
@@ -440,7 +440,7 @@
     const edge = rgb(C.dim(art.side, 0.38)), eye = rgb(PAL.line);
     const patch = art.patch ? rgb(art.patch) : null, stripe = art.stripe ? rgb(art.stripe) : null;
     const feel = art.feelers ? rgb(art.feelers) : null;
-    const more = { wings: art.wings && rgb(art.wings), spots: art.spots && rgb(art.spots), bill: art.bill && rgb(art.bill), sail: art.sail && rgb(art.sail), bars: art.bars && rgb(art.bars) };
+    const more = { wings: art.wings && rgb(art.wings), spots: art.spots && rgb(art.spots), bill: art.bill && rgb(art.bill), sail: art.sail && rgb(art.sail), bars: art.bars && rgb(art.bars), gills: art.gills && rgb(art.gills) };
     if (art.spiny) return Px.gen(size, size, (x, y) => {
       const dx = x + 0.5 - cx, dy = y + 0.5 - cy, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) + ang;
       if (r <= W) return r < W * 0.45 && dx + dy < 0 ? tail : dx + dy < W * 0.5 ? side : back;
@@ -487,6 +487,7 @@
           if (t > 0.8 && t < 0.92 && av > w * 0.4 && w > 1.1 * k) return eye;
           if (patch && t > 0.36 && t < 0.56 && av < w * 0.75) return patch;
           if (more.spots && t < 0.8 && av < w - 0.8 * k && G.hash2(Math.floor(u / (1.6 * k)) + 50, Math.floor(v / (1.4 * k)) + 50) < 0.3) return more.spots;
+          if (more.gills && t > 0.64 && t < 0.76 && av > w * 0.45) return more.gills;      // 鳃边两道亮的
           if (more.bars && t > 0.24 && t < 0.79 && (t - 0.24) % 0.115 < 0.06) return more.bars;
           if (av < w * 0.42) return stripe && t < 0.8 ? stripe : back;
           if (av > w - 0.85 * k && w > 1.6 * k) return edge;
