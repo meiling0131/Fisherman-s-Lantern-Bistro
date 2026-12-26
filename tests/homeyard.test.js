@@ -25,7 +25,7 @@ function crammed(seed, tries = 500) {
   const s = start({ cot: 5 }), ids = Object.keys(G.FURNITURE).filter((id) => ['floor', 'rug', 'wall'].includes(G.FURNITURE[id].on));
   G.setSeed(seed);
   for (let i = 0; i < 40; i++) { const id = G.pick(Object.keys(G.FIXTURES)), r = G.randInt(0, 3); D.move(s, id, G.randInt(1, 21), G.randInt(0, 13), r === 1 && G.FIXTURES[id].out ? 0 : r); }      // 窗开在东墙上的，接上厢房要另找地方，见 homespin
-  for (let i = 0; i < tries; i++) { const id = G.pick(ids); D.give(s, id); if (!D.put(s, id, G.randInt(1, 21), G.randInt(0, 14), G.randInt(0, 3))) s.home.own[id]--; }
+  for (let i = 0; i < tries; i++) { const id = G.pick(ids), r = G.randInt(0, 3); D.give(s, id); if (!D.put(s, id, G.randInt(1, 21), G.randInt(0, 14), r === 1 && G.FURNITURE[id].on === 'wall' ? 0 : r)) s.home.own[id]--; }      // 挂东墙上的要给月洞门让地方，那是 homespin.test.js 管的
   return s;
 }
 
