@@ -270,6 +270,9 @@
     return q ? `去${q.name}的月洞门叫家具挡着，挪开一点就通了` : '';
   }
 
+  /** 刚得了一件，回屋就摆：打开册子，直接拿在手里。 */
+  U.hold = (id) => { U.open(); if (root && D.left(G.state, id) && grab(id)) seek(id); };
+
   // ---------- 拿起来、放下、收起来 ----------
 
   const check = () => { held.why = D.why(G.state, held.id, held.x, held.y, held.i, held.r, held.room); };
@@ -668,6 +671,7 @@
     stool: 'creak', bench: 'creak', rocker: 'creak', swing: 'creak', daybed: 'creak', couch: 'sheet', ricejar: 'thud', vat: 'bubble', snowman: 'pop',
     pails: 'pour', clothesline: 'sheet', pinwheel: 'whoosh', stone_table: 'thud', henhouse: 'flutter', hammock: 'creak', arbor: 'creak', kang: 'sheet', eight_table: 'creak', desk: 'order', rodrack: 'reel', treasure: 'clink',
   };
+  U.FEEL = { PUFF, TUNE, NOISE };      // 晚到的家具，动静自己添进来
   const notes = [];                    // 还没飘的：{ x, y, text, wait }
   function react(e) {
     const p = e.lit === false ? [SMOKE, 6, 10, -24] : PUFF[e.id];

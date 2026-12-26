@@ -356,7 +356,7 @@
   /** 听见什么事就响哪一声。要分大小、远近、好坏的，在 A.init 里另写。 */
   const ON = {
     miss: 'fish:toobig', pop: 'node:done garden:harvest resident:job farm:egg', buy: 'shop:buy bazaar:buy town:buy farm:order', hammer: 'build:start',
-    reward: 'quest:claimed resident:train craft:chosen run:bonus perk:chosen card:chosen branch:open book:done bazaar:redeem wear:got sea:route farm:bed',
+    reward: 'quest:claimed resident:train craft:chosen run:bonus perk:chosen card:chosen branch:open book:done bazaar:redeem prize:got prize:bag wear:got sea:route farm:bed',
     chime: 'resident:new cat:grown shift:end bazaar:ride farm:done swap:done birds:clear', hello: 'resident:tap bazaar:guest swap:come swap:ask', glowFull: 'glow:full out:open', glowOn: 'glow:on',
     glowOff: 'glow:off', haul: 'trap:haul auto:collect tale:fish', steps: 'floor', sheet: 'inn:tidy', potIn: 'pot:new', oar: 'boat:come sea:furl', crate: 'boat:deliver side:box sea:crate farm:clear',
     fanfare: 'boat:full tale:home out:full', gong: 'feast:medal', rush: 'rush:soon', horn: 'run:start run:wave', splash: 'fight:start', meow: 'cat:wait cat:play cat:kitten', hiss: 'cat:steal cat:shoo',
@@ -368,6 +368,8 @@
   };
 
   const KIT = { tone, noise, run };
+  /** 晚到的几份自己带的声，写法跟外镇的一样。 */
+  A.add = (sounds) => G.join(SFX, sounds);
   /** 播一个音效。vol 是这一次的音量倍率（默认 1），arg 交给会变调的那几个。外镇自己的声写在它的画里：sounds { 名字: (arg, k) => … }，k 就是 KIT。 */
   A.play = (name, vol, arg) => {
     const make = (G.Town.at && G.TownArt.of(G.Town.at)?.sounds?.[name]) || SFX[name];

@@ -66,9 +66,10 @@
   // 贴着墙、不压客桌，也不压跑堂上菜站的格子（桌子东边那格）
   const ROOM = {
     rug: [24, 20, 'flat'], tank: [27, 13.2], chime: [20.5, 13, 'high'], painting: [28.9, 13.1, 'high'], cat: [27.5, 20], bonsai: [18.55, 15.4], vase: [18.55, 17.5], lamp: [29.45, 15.95], screen: [29.35, 18.95], pipa: [18.62, 20],
+    osmanthus: [21.5, 20], iceboat: [21.38, 17], icebowl: [20.5, 14.95], kites: [27.4, 11.3, 'high'],      // 四季换的。那三格一天里最少有人踩，跟落地灯、屏风那两处一样
   };
   V.ROOM = ROOM;
-  const FRAME = { tank: 1.6, chime: 1.5, cat: 1.4, lamp: 5, pipa: 3 };      // 会动的几样，一秒换几张
+  const FRAME = { tank: 1.6, chime: 1.5, cat: 1.4, lamp: 5, pipa: 3, osmanthus: 1.4, iceboat: 1.8, icebowl: 1.6, kites: 1.6 };      // 会动的几样，一秒换几张
   /** 摆设现在的样子。 */
   V.piece = (s, id, time) => {
     const f = FRAME[id] ? Math.floor(time * FRAME[id]) : 0;
@@ -80,7 +81,7 @@
       const at = ROOM[id];
       if (!at || G.Lodge.hides({ x: Math.floor(at[0]), y: Math.floor(at[1]) - 1, w: 1, h: 1 })) continue;
       const c = V.piece(s, id, env.time), y = Math.round(at[1] * TILE);
-      add(at[2] === 'flat' ? 0.5 : at[2] === 'high' ? 12 * TILE + 1 : y - 1, c, Math.round(at[0] * TILE - c.width / 2), y - c.height + 1);
+      if (c) add(at[2] === 'flat' ? 0.5 : at[2] === 'high' ? 12 * TILE + 1 : y - 1, c, Math.round(at[0] * TILE - c.width / 2), y - c.height + 1);
     }
   }
 
@@ -188,8 +189,9 @@
 
   // ---------- 彩头铺 ----------
 
-  function prizePage(s) {
-    const b = s.bazaar, fishes = G.Play.FISH.filter((k) => b.fish[k]), ids = Object.keys(G.DECOR);
+  /** 常备的：原来十样摆设，和换多少回都行的四样料。这一季的、彩头袋在 ui/prize.js（晚到），那边的第三页也是它。 */
+  V.standing = (s) => {
+    const b = s.bazaar, fishes = G.Play.FISH.filter((k) => b.fish[k]), ids = Object.keys(G.DECOR).filter((id) => !G.DECOR[id].season);
     const row = (id) => {
       const d = G.DECOR[id], have = !!b.decor[id], lack = d.tokens - b.tokens;
       const act = have ? '<span class="maxed">摆着呢</span>' : !d.tokens ? '<span class="maxed">捞鱼送</span>' : `<button class="act go" data-a="redeem" data-id="${id}" ${lack > 0 ? 'disabled' : ''}>换<small>${lack > 0 ? `差 ${lack} 个` : `${d.tokens} 个`}</small></button>`;
@@ -200,10 +202,10 @@
       return `<div class="row">${ico(q.give[0][0], 'l')}<div><div class="name">${q.name} ${token(q.tokens)}</div><div class="desc">${q.give.map(([it, n]) => `${esc(name(it))} ×${n}`).join('，')}</div></div>
         <div class="acts"><button class="act alt" data-a="redeem" data-id="${id}" ${lack > 0 ? 'disabled' : ''}>换<small>${lack > 0 ? `差 ${lack} 个` : `${q.tokens} 个`}</small></button></div></div>`;
     };
-    return `<div class="wallet"><span>${ico('token')} 彩头 ${b.tokens}</span><small class="bz-tip">套圈、捞金鱼、赛螃蟹得来的</small></div>
-      <div class="sec">摆进大堂 <small>摆上就一直管用</small></div>${ids.filter((id) => !b.decor[id]).concat(ids.filter((id) => b.decor[id])).map(row).join('')}
-      <div class="sec">换别的 <small>换多少回都行</small></div>${Object.keys(G.SWAPS).map(swap).join('')}`;
-  }
+    const rows = (head, list, one) => (list.length ? `<div class="sec">${head}</div>${list.map(one).join('')}` : '');
+    return rows('摆进大堂 <small>摆上就一直管用</small>', ids.filter((id) => !b.decor[id]), row) + rows('换别的 <small>换多少回都行</small>', Object.keys(G.SWAPS), swap) + rows('大堂里摆着的', ids.filter((id) => b.decor[id]), row);
+  };
+  const prizePage = (s) => `<div class="wallet"><span>${ico('token')} 彩头 ${s.bazaar.tokens}</span><small class="bz-tip">套圈、捞金鱼、赛螃蟹得来的</small></div>${V.standing(s)}`;
 
   // ---------- 布庄 ----------
 

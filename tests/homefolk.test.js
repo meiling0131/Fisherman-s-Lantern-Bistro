@@ -126,6 +126,28 @@ test('来串门的先在屋里打招呼，过一会儿自己走到院子里，�
   assert.ok(!H.seat && /坐着/.test(toast.at(-1).p.text), JSON.stringify(toast));
 });
 
+test('月亮椅坐得下两个人：来的人坐一头，她点空着的那头坐上去；点他还是说话', () => {
+  const s = start();
+  G.FURNITURE.pz_moon && D.give(s, 'pz_moon');
+  for (let r = 0; r < 4; r++) {
+    s.home.put = []; F.clear(); H.seat = null;
+    set(s, 'pz_moon', 42, 7, r);
+    call(s); H.wake(); H.waking = 0;
+    const g = H.guest, moon = () => H.map.objects.find((o) => o.id === 'pz_moon');
+    assert.ok(run(90, () => g.on), `朝 ${r}：走过去坐下了`);
+    const o = moon(), hit = (x, y) => H.pick(x * 16 + 8, y * 16 + 8).kind, ends = r % 2 ? [[o.x, o.y], [o.x, o.y + 2]] : [[o.x, o.y], [o.x + 2, o.y]];
+    assert.deepEqual(ends.map(([x, y]) => hit(x, y)).sort(), ['furn', 'guest'], `朝 ${r}：一头是人，一头空着`);
+    const toast = record('toast');
+    G.Actor.place(G.player, 46, 12);
+    H.use(o);
+    assert.equal(H.seat, o, `朝 ${r}：挨着坐下了`);
+    assert.ok(!toast.some((e) => /坐着呢/.test(e.p.text)));
+    run(5);
+    assert.ok(g.on === o && H.seat === o, '两个人都还坐着');
+    H.leave();
+  }
+});
+
 test('走到半路点他，他站住等着；说完了再接着走', () => {
   const s = start();
   set(s, 'stone_table', 44, 9);

@@ -9,6 +9,8 @@ const D = () => G.Decor;
 /** 各镇送的几样：游记记满了送的、镇上人给的、换来的，在各镇自己的测试里管；渔船带回来的在 crew.test.js 里管。 */
 const AFAR = new Set(G.Town.IDS.flatMap((id) => { const o = G.TOWNS[id].out; return [o.gift, ...[...o.talks, ...(o.swap ? o.swap.offers : [])].flatMap((q) => Object.keys(q.give || {}))]; }).concat(G.Crew.FINDS.map((f) => f.decor), 'early_back', G.Zhou.RANKS.flatMap((r) => (r.gift ? r.gift[1] : []))));
 
+for (const g of Object.values(G.Prize.GOODS).flat()) AFAR.add(g.id);      // 彩头铺换的，在 prize.test.js 里管
+
 /** 开一局。day 第几天、clock 几点、lv 小馆几级、cot 小屋几级、coins 金币；故事从第 1 天讲起。 */
 function start(o) {
   const q = Object.assign({ day: 5, clock: 10, lv: 1, cot: 1, coins: 99999 }, o);

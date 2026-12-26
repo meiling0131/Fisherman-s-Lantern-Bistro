@@ -128,6 +128,8 @@
   const chips = (list) => `<div class="pl-prize">${list.map(([img, n, name]) => `<span><img class="px" src="${img}" alt="${name}" draggable="false"><b>${n}</b></span>`).join('')}</div>`;
   const urls = {};
   const url = (k, fn) => urls[k] || (urls[k] = fn().toDataURL());
+  /** 离彩头铺的大奖还差几个。 */
+  const goal = (s) => { const q = G.Prize.goal(s); return q ? `<span>${q.lack ? `离${q.name}还差 ${q.lack} 个` : `够换${q.name}了`}</span>` : ''; };
   /** 什么值几个彩头。 */
   function worth(id) {
     const kind = G.GAMES[id].kind;
@@ -147,6 +149,7 @@
     const j = job, s = G.state, d = G.GAMES[j.id], tip = q('.wok-tip'), foot = q('.wok-foot'), grade = q('.wok-grade');
     j.root.className = `wok playing k-${d.kind} at-${j.phase}`;
     grade.textContent = ''; grade.className = 'wok-grade';
+    if (G.Panels.cur) G.Panels.cur.subEl.textContent = G.Panels.cur.def.sub();      // 右上角「手上几个彩头」，赢了当场就变
     if (j.phase === 'intro') {
       tip.innerHTML = `<b>${G.UI.phrases(d.how)}</b>${worth(j.id)}<span>${feeText(s, j.id)}${s.bazaar.best[j.id] ? `　最好 ${s.bazaar.best[j.id]} 个` : ''}</span>`;
       foot.innerHTML = goBtn(s, j.id, '来一把');
@@ -162,7 +165,7 @@
       const got = d.kind === 'toss' ? (g.hits.length ? `套中${[...new Set(g.hits)].map((k) => { const n = g.hits.filter((h) => h === k).length; return PEG[k] + (n > 1 ? ` ×${n}` : ''); }).join('、')}` : '一个也没套中，下回手稳一点')
         : d.kind === 'scoop' ? (g.got.length ? `捞到${R.FISH.filter((k) => g.got.includes(k)).map((k) => { const n = g.got.filter((h) => h === k).length; return G.GOLDFISH[k].name + (n > 1 ? ` ×${n}` : ''); }).join('、')}` : '纸破了，鱼都跑了')
         : g.rank === 1 ? '跑在最前头！' : g.hits ? `撞了 ${g.hits} 回，躲开就追得上` : '就差一点，多吃几口再冲';
-      tip.innerHTML = `<b>${got}</b><div class="fair-gain">${o.tokens ? `<span>${token(`<b>+${o.tokens}</b>`)}${o.times > 1 ? '加倍' : ''}</span>` : '<span>今天的彩头领完了</span>'}${o.record ? '<span>新纪录</span>' : ''}${o.fresh.map((k) => `<span><img class="px" src="${url('fish' + k, () => A.goldfish(k, 0))}" alt="">头一回捞到${G.GOLDFISH[k].name}</span>`).join('')}</div>
+      tip.innerHTML = `<b>${got}</b><div class="fair-gain">${o.tokens ? `<span>${token(`<b>+${o.tokens}</b>`)}${o.times > 1 ? '加倍' : ''}</span>` : '<span>今天的彩头领完了</span>'}${o.record ? '<span>新纪录</span>' : ''}${o.fresh.map((k) => `<span><img class="px" src="${url('fish' + k, () => A.goldfish(k, 0))}" alt="">头一回捞到${G.GOLDFISH[k].name}</span>`).join('')}${goal(s)}</div>
         <span>${o.fresh.length && Z.kinds(s) === o.fresh.length ? '摊主送了一口鱼缸，摆进大堂了' : feeText(s, j.id)}</span>`;
       foot.innerHTML = `${goBtn(s, j.id, '再来一把').replace('act go', 'act alt')}<button class="act go" data-a="close">好了</button>`;
     }

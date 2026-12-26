@@ -111,6 +111,25 @@
       up: [0, '......00......', '..0..0000..0..', '.000000000000.', '.003003300300.', '00000000000000', '33333333333333', '0............0', '2............2', '0............0', '2............2', '0............0'],
       right: [0, '.......00.....', '..0...0220....', '.000001221000.', '.002002110200.', '00400200200400', '.3030303303030', '...0..........', '...2..........', '...0..........', '...2..........', '...0..........'],
     },
+    pz_earmuff: {
+      pal: { 0: '#fff6e6', 1: '#ffb3c6', 2: '#e886a2', 3: '#fff0f4' },
+      down: [3, '....000000....', '..00......00..', '.0..........0.', '.0..........0.', '.1..........1.', '131........131', '111........112', '112........122', '.2..........2.'],
+      up: [3, '....000000....', '..00......00..', '.0..........0.', '.0..........0.', '.1..........1.', '131........131', '111........112', '112........122', '.2..........2.'],
+      right: [3, '.....00.......', '.....00.......', '.....0........', '.....0........', '....111.......', '...13311......', '...11112......', '...11122......', '....222.......'],
+    },
+    // 不单卖：玉兔裙自己带的一对耳朵，另戴了头饰就让开
+    pz_ears: {
+      cap: true, pal: { 0: '#fffaf4', 1: '#ffb0c0', 2: '#ffc9d4' },
+      down: [0, '..00......000.', '..010....01100', '..010...010.00', '..010...010...', '..2222..2222..'],
+      up: [0, '.000......00..', '00000....000..', '00.000...000..', '...000...000..', '..2222..2222..'],
+      right: [0, '...00..000....', '...010.0110...', '...010.01000..', '...010.010....', '...2222222....'],
+    },
+    pz_dragonfly: {
+      pal: { 0: '#2f9e8a', 1: '#e6fbff', 2: '#9adcee', 3: '#e2483a' },
+      down: [0, '.........3....', '......1120211.', '.......21012..', '......1120211.', '.........0....', '.........0....'],
+      up: [0, '....3.........', '.1120211......', '..21012.......', '.1120211......', '....0.........', '....0.........'],
+      right: [0, '....3.........', '.1120211......', '..21012.......', '.1120211......', '....0.........', '....0.........'],
+    },
   };
 
   // =====================================================================
@@ -134,10 +153,12 @@
   const DRAPE = {
     straw: ['.....yyyy.....', '....oyyyyY....', '...oyyYyyyY...', '..oyYyyYyyYY..', '..YyYyYyYyYY..', '.oyyyYyyyYyyY.', '.oyYyyyYyyyYY.', '.YyYyYyYyYyYY.', 'oyyyYyyyYyyyYY', 'oyYyyyYyyyYyyY', 'YyYyYyYyYyYyYY', 'Y.YY.YY.YY.YY.', '....pp..qq....', '....bb..bb....'],
     cloak: ['....ffffff....', '...ffffffff...', '..offfzzfffY..', '..oyyyz.zyyY..', '.oyyyy..yyyyY.', '.oyyyy..yyyyY.', '.oyyyy..yyyyY.', 'oyyyyy..yyyyyY', 'oyyyyc..cyyyyY', 'oyyyyc..cyyyyY', 'oyyyycccpyyyyY', 'oyyyypppqyyyyY', 'oyyyypppqyyyyY', 'YYYYYpppqYYYYY'],
+    tails: ['....cc..cc....', '...ccrssrcc...', '..cccrrrrcvv..', '.cccccrrccvvv.', '.cc.ccrrcc.vv.', '.cc.ccccvc.vv.', '.ss.zzzzzz.ss.', '...ypppppqY...', '..oyppppppyY..', '..oypipipiyY..', '.oyyppipppyyY.', '.oyYppppppYyY.', 'oyY.pppppq.YyY', 'oY..rrrrrr..YY'],
   };
+  const LOW = ['petal', 'hem', 'maple', 'bunny', 'swallow'];      // 印在裙摆上的
   /** 一件平铺着的衣裳，14 × 14 的字符。 */
   function garment(look) {
-    if (look.cape) return DRAPE[look.cape];
+    if (DRAPE[look.cape]) return DRAPE[look.cape];
     const cut = look.cut, wide = cut === 'robe' || cut === 'fairy';
     const top = TOP[cut === 'coat' ? 'coat' : wide ? 'wide' : look.sleeve === 'bare' ? 'bare' : 'plain'];
     const under = UNDER[cut === 'coat' ? 'coat' : cut === 'gown' || cut === 'fairy' ? 'gown' : cut === 'puff' ? 'puff' : cut ? 'skirt' : 'pants'];
@@ -148,7 +169,7 @@
     if (look.trim) for (const [x, y] of [[5, 1], [6, 2], [8, 1], [7, 2]]) g[y][x] = 'r';
     if (look.print) {
       const { kind, on } = look.print, ok = on === 'top' ? 'c' : on === 'skirt' ? 'p' : 'cp';
-      for (let y = 2; y < 14; y++) for (let x = 0; x < 14; x++) if (ok.includes(g[y][x])) { const k = +S.PRINT[kind](x, kind === 'petal' || kind === 'hem' || kind === 'maple' ? y + 8 : y + (y < 8 ? 12 : 10), 'down'); if (k) g[y][x] = k === 2 ? 'I' : 'i'; }
+      for (let y = 2; y < 14; y++) for (let x = 0; x < 14; x++) if (ok.includes(g[y][x])) { const k = +S.PRINT[kind](x, LOW.includes(kind) ? y + 8 : y + (y < 8 ? 12 : 10), 'down'); if (k) g[y][x] = k === 2 ? 'I' : 'i'; }
     }
     return g;
   }
@@ -188,6 +209,14 @@
       b.line(0, 9, 8, 3, '#c8902a').line(0, 10, 8, 4, '#ffd04a').ell(8.5, 3.5, 4, 3, '#ffd04a').ell(8, 3, 2, 1.4, '#fff0a0').r(8, 3, 2, 2, '#e2483a');
       for (const [x, n] of [[7, 5], [9, 7], [11, 6]]) for (let i = 0; i < n; i++) b.p(x, 6 + i, i % 3 === 2 ? '#e2483a' : '#ffd04a');
     },
+  };
+  DRAWN.pz_earmuff = (b) => {
+    for (let i = 0; i < 14; i++) { const h = Math.round(6 - Math.sqrt(Math.max(0, 36 - (i - 6.5) * (i - 6.5)))); b.r(i, h, 1, i === 0 || i === 13 ? 4 : 2, i < 7 ? '#fff6e6' : '#e8d6bc'); }
+    for (const x of [2.6, 11]) b.ell(x, 9.6, 3.2, 3.8, '#e886a2').ell(x - 0.3, 9.2, 2.8, 3.2, '#ffb3c6').ell(x - 0.8, 8.2, 1.2, 1.2, '#fff0f4');
+  };
+  DRAWN.pz_dragonfly = (b) => {
+    for (const [x, y, d] of [[5, 5, -1], [5, 6, 0.5]]) for (let i = 0; i < 6 - (d > 0); i++) for (const q of [x - i, 13 - x + i]) { const t = Math.round(y + d * i * 0.6); b.r(q, t - (i > 1 ? 1 : 0), 1, i > 1 ? 3 : 2, '#9adcee').p(q, t, '#e6fbff'); }
+    b.r(6, 2, 2, 11, '#2f9e8a').r(6, 2, 1, 11, '#6fd0b8').r(6, 7, 2, 1, '#1f6e62').r(6, 10, 2, 1, '#1f6e62').r(5, 0, 4, 2, '#e2483a').p(5, 0, '#ff9a8a').p(8, 0, '#ff9a8a');
   };
   LONE.leaf = ['......0.......', '......00......', '..0..020..0...', '..00.020.00...', '...0002000....', '0..0202020..00', '00020022002000', '.000002000000.', '..0020202000..', '...00222000...', '....00200.....', '......1.......', '......1.......', '.....1........'];
   for (const id of Object.keys(G.HATS)) I.define('hat_' + id, DRAWN[id] || paint(centre(LONE[id] || G.Pins[id].down.slice(1)), G.Pins[id].pal));

@@ -358,8 +358,10 @@
       return out(b);
     },
   };
-  /** 摆设的样子：kinds 是鱼缸里养的，f 是动到哪一帧。琵琶姑娘是个人，见 Z.player。 */
-  Z.decor = (id, f, kinds) => memo(`decor:${id}:${f || 0}:${(kinds || []).join()}`, () => DECOR[id](kinds || [], f || 0));
+  /** 晚到的摆设从这儿登记，写法同 DECOR：四季换的那四样，在 art/prize.js。 */
+  Z.hall = (more) => { G.join(DECOR, more); };
+  /** 摆设的样子：kinds 是鱼缸里养的，f 是动到哪一帧。琵琶姑娘是个人，见 Z.player。画还没下到的是 null。 */
+  Z.decor = (id, f, kinds) => (DECOR[id] ? memo(`decor:${id}:${f || 0}:${(kinds || []).join()}`, () => DECOR[id](kinds || [], f || 0)) : null);
   /** 弹琵琶的姑娘：坐在绣墩上，f 是拨弦的手。 */
   Z.pipa = (f) => memo('pipa:' + f, () => {
     const b = Px.brush(22, 28);
@@ -369,7 +371,7 @@
     return out(b);
   });
   /** 彩头铺柜台上、面板里的小图：14×14。 */
-  Z.decorIcon = (id) => memo('decorIcon:' + id, () => {
+  Z.decorIcon = (id) => (id === 'pipa' || DECOR[id]) && memo('decorIcon:' + id, () => {
     const c = id === 'pipa' ? Z.pipa(0) : Z.decor(id, 0, id === 'tank' ? ['red', 'white'] : []), k = Math.min(1, 16 / c.width, 16 / c.height), w = Math.max(1, Math.round(c.width * k)), h = Math.max(1, Math.round(c.height * k));
     const q = Px.make(16, 16), g = q.getContext('2d');
     g.drawImage(c, (16 - w) >> 1, 16 - h, w, h);
@@ -402,7 +404,7 @@
     for (const k of Object.keys(GOLD_ART)) list.push([G.GOLDFISH[k].name, Z.goldfish(k, 0), 'water']);
     for (const c of ['#e2483a', '#5a86c8', '#f0a43c']) list.push(['赛蟹', Z.crab(c, 0), 'sand']);
     for (const k of Object.keys(PROPS)) list.push([{ barrels: '酒桶', crates: '箱子', sacks: '米袋', pots: '坛子', flags: '旗子', shade: '凉伞', skiff: '小船', shells: '贝壳' }[k], Z.prop(k, 0), 'sand']);
-    for (const id of Object.keys(G.DECOR)) list.push([G.DECOR[id].name, id === 'pipa' ? Z.pipa(0) : Z.decor(id, 0, id === 'tank' ? ['red', 'white', 'black', 'calico', 'lion'] : [])]);
+    for (const id of Object.keys(G.DECOR)) if (id === 'pipa' || DECOR[id]) list.push([G.DECOR[id].name, id === 'pipa' ? Z.pipa(0) : Z.decor(id, 0, id === 'tank' ? ['red', 'white', 'black', 'calico', 'lion'] : [])]);
     return list;
   };
 })(globalThis.G = globalThis.G || {});

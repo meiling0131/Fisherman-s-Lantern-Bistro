@@ -709,22 +709,23 @@
   /**
    * 坐在 o 上的人画在哪儿：{ x, y 脚底, sort, dir 脸朝哪边, over 挡在人前头的那一截 }；躺着的给一张画布 { c, x, y, sort, over }。look 是人的样子。
    * 转过来的坐哪儿写在 VIEW 的 sit 里：[往右几像素, 脚离底边多高, 底下多高一截挡在人前头, 摇起来一帧帧往哪儿挪]。
+   * 坐得下两个人的，她坐 sit 那头，别人坐的写在 mate 里，写法一样；朝右的照着朝左的对翻，两位正好换一头。
    */
   A.seat = (o, time, look) => {
     const r = o.r || 0, f = frame(o, time), v = VIEW[o.id] || {}, dir = G.Decor.face(o), cx = (o.x + o.w / 2) * TILE, bottom = (o.y + o.h) * TILE;
-    const sit = v.sit, at = sit && (sit['flbr'[r % 4]] || (r === 3 && sit.l && [-sit.l[0], ...sit.l.slice(1)]));
+    const two = !!v.mate, sit = two && (look !== G.Sprites.her(G.state)) !== (r === 3) ? v.mate : v.sit, at = sit && (sit['flbr'[r % 4]] || (r === 3 && sit.l && [-sit.l[0], ...sit.l.slice(1)]));
     const hide = (n) => {                                                     // n 是底下多高一截；写成一张画的，照着画
-      const c = memo(`over:${o.id}:${f}:${r}`, () => {
+      const c = memo(`over:${o.id}:${f}:${r}:${sit === v.sit}`, () => {
         if (Array.isArray(n)) return ink(n, false, f, '', r === 3 && !sit.r);
         const all = A.draw(o.id, f, r, G.state), b = Px.brush(all.width, Math.min(n, all.height));
         b.g.drawImage(all, 0, b.h - all.height);
         return b.c;
       });
-      return { c, x: o.x * TILE + Math.round((o.w * TILE - c.width) / 2), y: bottom - c.height + 1, sort: bottom - 0.4 };
+      return { c, x: o.x * TILE + Math.round((o.w * TILE - c.width) / 2), y: bottom - c.height + 1, sort: bottom - (two ? 0.499 + at[1] / 500 : 0.4) };      // 两个人的：靠里那位先画，连挡着他的一起
     };
     if (at && o.id !== 'daybed') {
       const [dx, dy] = (at[3] || SWAY[o.id] || [])[f] || [0, 0];
-      return { x: cx + at[0] + (r === 3 && !sit.r ? -dx : dx), y: bottom - at[1] + dy, sort: bottom - 0.5, dir, over: at[2] ? hide(at[2]) : null };
+      return { x: cx + at[0] + (r === 3 && !sit.r ? -dx : dx), y: bottom - at[1] + dy, sort: bottom - 0.5 - (two ? at[1] / 500 : 0), dir, over: at[2] ? hide(at[2]) : null };
     }
     const seat = SEAT[o.id] || [0, 4], [dx, dy] = (SWAY[o.id] || [])[f] || [0, 0], left = r === 4 || r === 2;
     if (o.id !== 'daybed' && v.lie) {                                          // 别处画的躺着的：整张盖在家具上

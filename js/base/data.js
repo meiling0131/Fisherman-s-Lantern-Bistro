@@ -154,7 +154,7 @@
     bazaar: {
       name: '海湾大集', max: 5, start: 0, reqRestaurant: 2, req: [0, 2, 3, 4, 5, 6],
       levels: [null, cost(1200, 30, 20, 3), cost(5000, 60, 40, 4), cost(24000, 110, 90, 5), cost(56000, 170, 140, 6), cost(128000, 240, 220, 8)],
-      gives: ['', '收货摊、鲜货摊、自家摊位，逢三赶集', '套圈、捞金鱼，玩出彩头能换摆设', '布庄卖衣裳，沙滩上赛螃蟹', '戏台，赶集的晚上唱戏', '观海轮，坐上去看海，晚上客人多两成'],
+      gives: ['', '收货摊、鲜货摊、自家摊位，逢三赶集', '套圈、捞金鱼，彩头铺一季换一批货', '布庄卖衣裳，沙滩上赛螃蟹', '戏台，赶集的晚上唱戏', '观海轮，坐上去看海，晚上客人多两成'],
       done: ['', '海湾大集开张了', '套圈和捞金鱼开摊了', '布庄开张，螃蟹也上了跑道', '戏台搭好了，赶集的晚上有戏看', '观海轮转起来了'],
     },
     // ---- 自己住的小屋，见 places/home.js、places/decor.js。size 是屋里几格宽、几格高（连墙算），rows 是后墙能挂几排；第几天能动工见 village/gates.js ----
@@ -325,7 +325,7 @@
     { id: 'goldfish', icon: 'goldfish', text: '捞到 3 种金鱼', hint: '大集 2 级有捞金鱼的木盆。对准了再按，纸泡久了会破。每养一种，店里客人多一点。', goal: 3, reward: 500, when: at('bazaar', 2), cur: (s) => G.Bazaar.kinds(s) },
     { id: 'crab', icon: 'crab', text: '赛螃蟹跑个第一', hint: '大集升到 3 级，沙滩上画了跑道。点哪条道就往哪条道跑，躲石头，吃小虾。', goal: 8, reward: 600, when: at('bazaar', 2), cur: (s) => s.bazaar.best.crab || 0 },
     { id: 'suit', icon: 'dress', text: '去布庄裁一身新衣裳', hint: '大集升到 3 级，布庄就开张。裁好了当场换上，随时能换回来。', goal: 1, reward: 500, when: at('bazaar', 2), cur: (s) => G.Wear.count(s, 'mart') },
-    { id: 'decor', icon: 'token', text: '给大堂换来 3 件摆设', hint: '玩出来的彩头，拿到彩头铺换。摆上就一直管用：客人多来、多等、多给小费。', goal: 3, reward: 800, when: at('bazaar', 2), cur: (s) => count(s.bazaar.decor) - (s.bazaar.decor.tank ? 1 : 0) },
+    { id: 'decor', icon: 'token', text: '给大堂换来 3 件摆设', hint: '玩出来的彩头，拿到彩头铺换，「常备」那页就有。摆上一直管用：客人多来、多等、多给小费。', goal: 3, reward: 800, when: at('bazaar', 2), cur: (s) => count(s.bazaar.decor) - (s.bazaar.decor.tank ? 1 : 0) },
     { id: 'goose', icon: 'ring', text: '套中一只大白鹅', hint: '它在席子上踱来踱去，看准它往哪边走，套它前头一点。', goal: 1, reward: 800, when: at('bazaar', 2), cur: (s) => s.bazaar.best.goose || 0 },
     { id: 'opera', icon: 'mask', text: '看过 3 出戏', hint: '大集升到 4 级搭起戏台，赶集和过节的晚上 6 点开锣。看完当晚小费多三成。', goal: 3, reward: 1500, when: at('bazaar', 3), now: (s) => s.buildings.bazaar < 4 || !!G.Bazaar.billed(s), cur: (s) => count(s.bazaar.shows) },
     { id: 'branch', icon: 'plaque3', text: '在外镇开一家分店', hint: '在一个镇攒够 15 颗星，镇上的空铺子就能盘下来，每天早上送账来。', goal: 1, reward: 3000, when: been, now: (s) => G.Town.IDS.some((t) => G.Flavor.total(s, t) >= 15), cur: (s) => count(s.branch) },

@@ -28,7 +28,7 @@
   /** 一间里坐哪儿：空着的凳子、椅子；没有就站到树下、井边；都没有就站当中。 */
   function perch(p, q) {
     const ok = vacant(q, p), stand = (o) => o.stands && o.stands.find(ok), all = H.map.objects.filter((o) => !o.live && stand(o));
-    const seats = all.filter((o) => o.kind === 'furn' && G.FURNITURE[o.id].use === 'sit' && o !== H.seat && !F.list.some((g) => g !== p && g.spot && g.spot.o === o));
+    const seats = all.filter((o) => o.kind === 'furn' && G.FURNITURE[o.id].use === 'sit' && (o !== H.seat || F.roomy(o)) && !F.list.some((g) => g !== p && g.spot && g.spot.o === o));
     const o = seats.length ? seats[Math.floor(G.hash2(G.state.day, 71 + F.list.indexOf(p)) * seats.length)] : all.find((e) => e.kind === 'persimmon') || all.find((e) => e.kind === 'well');
     return Object.assign({ o, sit: seats.length > 0 }, o ? stand(o) : H.closest(H.map, q.x + q.w / 2, q.y + q.h / 2 + 0.5, (t) => !ok(t)) || G.Actor.tileOf(p.actor));
   }
@@ -57,7 +57,7 @@
     if (p.hold > 0) { p.hold -= dt; p.actor.moving = false; p.actor.still += dt; return; }
     if (p.going) {
       G.Actor.update(p.actor, H.map, dt);
-      if (!p.actor.path) { p.going = false; if (p.spot.sit && p.spot.o === H.seat) go(p); else arrive(p); }      // 凳子叫她先坐了，换一处
+      if (!p.actor.path) { p.going = false; if (p.spot.sit && p.spot.o === H.seat && !F.roomy(H.seat)) go(p); else arrive(p); }      // 凳子叫她先坐了，换一处
       mark(p);
     } else if (p.keen && !p.out && (p.stay -= dt) <= 0) { go(p); chatty(p); mark(p); }
   }

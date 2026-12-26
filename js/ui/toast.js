@@ -134,10 +134,7 @@
       U.toast(e.decor ? `${d.name}摆进大堂了，${d.desc.split('，').pop()}` : `换到${G.SWAPS[e.id].give.map(([id, n]) => `${G.Bazaar.nameOf(id)} ×${n}`).join('、')}`, 'good');
     });
     on('bazaar:dress', (e) => U.toast(`${G.CLOTHES[e.id].name}裁好了，已经穿上`, 'good'));
-    on('play:done', (e) => {                                 // 刚好够换一件摆设了
-      const b = G.state.bazaar, d = Object.keys(G.DECOR).filter((id) => G.DECOR[id].tokens && !b.decor[id]).map((id) => G.DECOR[id]).filter((q) => q.tokens <= b.tokens && q.tokens > b.tokens - e.tokens).pop();
-      if (d) U.toast(`彩头够换${d.name}了，去彩头铺看看`, 'good');
-    });
+    on('play:done', (e) => { const d = G.Prize.reached(G.state, e.tokens); if (d) U.toast(`彩头够换${d}了，去彩头铺看看`, 'good'); });
     on('forage:first', (e) => U.toast(`捡到${G.ITEMS[e.item].name}了，能做${e.dishes.map(name).join('、')}。每天长几处，会闪光`, 'good'));
     on('fest:firework', (e) => { if (!e.i) U.toast('海边放烟花了！看过的客人，小费多五成', 'good'); });
     // 一年的故事
