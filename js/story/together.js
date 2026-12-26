@@ -223,19 +223,19 @@
     G.bus.emit('together:done', { id, n: o.n, casual: o.casual, slot: q.slot });
   }
   const VIA = { piste: '滑雪坡', raft: '坐竹筏' };
-  /** 大按钮上领去下一处；没有、眼下去不了是 null。 */
+  /** 大按钮上领去下一处，写明是跟谁去；没有、眼下去不了是 null。 */
   T.guide = (s) => {
-    const o = T.out, q = T.next(), who = o && o.led ? '和阿舟' : '';
+    const o = T.out, q = T.next();
     if (!q || !T.words) return null;
     const now = q.key === 'idle' ? q : look(s, o.id, q.key), c = spot(q), slope = q.via && !o.slid && !near(q, 10 * TILE) && G.map.objects.find((v) => v.act === 'slope' && v.id === q.via);
+    const to = (label, more) => Object.assign({ x: c.x, y: c.y, label: '和阿舟' + label }, more);
     if (now.lack || now.late) return null;
     if (now.wait) {
       if (!G.Sim.staffed(s) && s.clock < NOON) return null;
       const sit = () => G.Outing.linger(s, NIGHT);
-      return { x: c.x, y: c.y, label: near(q, REACH) ? '坐下等天黑' : `去${q.name} · 等天黑`, go: () => (near(q, REACH) && !G.Outing.ride ? sit() : G.Sim.walk(c.x, c.y, sit)) };
+      return to(near(q, REACH) ? '坐下等天黑' : `去${q.name} · 等天黑`, { go: () => (near(q, REACH) && !G.Outing.ride ? sit() : G.Sim.walk(c.x, c.y, sit)) });
     }
-    if (slope) return { x: center(slope.x), y: center(slope.y), label: who + VIA[q.via], obj: slope };
-    return { x: c.x, y: c.y, label: `${who}去${q.name}` };
+    return slope ? to(VIA[q.via], { x: center(slope.x), y: center(slope.y), obj: slope }) : to(`去${q.name}`);
   };
 
   // ---------- 过节 ----------

@@ -13,7 +13,7 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
       s.gate.free = s.side.free = s.wear.seen = 1;
       for (const { id } of G.Side.ARCS.flatMap((a) => a.steps)) if (!(o.fresh && /^crew[345]$/.test(id))) s.side.seen[id] = 24;
       for (const e of G.ERRANDS) s.quest.side[e.id] = 2;
-      s.daily = G.newDaily(32); Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, lunchShut: 1, dinnerShut: 1 }); s.daily.fest.id = '';
+      s.daily = G.newDaily(32); Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, lunchShut: 1, dinnerShut: 1 }); s.daily.fest.id = ''; s.daily.together.asked = 1;
       Object.assign(s.crew, { job: o.job || 'fish', found: o.found || 0, trips: o.trips || 0 });
       Object.assign(s.inv, { bream: 60, hairtail: 45, sardine: 90 }, o.full ? { sardine: G.fishCap(s) } : {});
       G.Restaurant.arrivalRate = () => 0; G.CUSTOMER.residentMeal = 0; G.Fest.today = () => ''; G.Bazaar.market = () => false; G.Boat.ready = () => false; s.flags.boat = true; G.Tale.visitor = G.Side.visitor = () => null;

@@ -266,6 +266,32 @@ test('没走单子、自己坐车来的：他跟着，记号照样在，走上�
   });
 });
 
+test('镇上的事和他那几处谁先说：约出来的先走他那几处；只是跟着来的，镇上的事办完了才说；都没有了才回村', () => {
+  const town = (led) => {      // 京城的正事都办过了，外头只剩大街上三样小吃没尝
+    const s = begin(OFF, 8), m = s.towns.capital;
+    Object.assign(m, { been: 4, trade: true, heard: { salt: 1, sweet: 1, sour: 1, hot: 1, aroma: 1 } });
+    for (const q of G.TOWNS.capital.out.talks) m.said[q.id] = 1;
+    for (const q of G.TOWNS.capital.out.sights) m.seen[q.id] = 1;
+    s.known[G.TOWNS.capital.dish] = s.known.capitalburnt = 1;
+    if (led) T.lead = 'capital';
+    G.Town.go('capital');
+    for (const q of G.map.objects) if (G.TOWNS.capital.out.acts[q.act] && q.act !== 'capitalsnack') G.Outing.mark(s, 'went', q.act + (q.id || 0));
+    return s;
+  };
+  const says = () => G.Town.guide().label, fed = (s) => { for (const q of G.map.objects) if (q.act === 'capitalsnack') G.Outing.mark(s, 'went', q.act + (q.id || 0)); };
+  let s = town(false);
+  assert.equal(says(), '尝小吃 0/3', '跟着来的：镇上的事在前');
+  fed(s);
+  assert.equal(says(), '和阿舟去大街', '镇上没事了，才领去他那几处，写着是跟谁');
+  T.out = null;
+  assert.equal(says(), '回村');
+  G.Town.back('night');
+  s = town(true);
+  assert.equal(says(), '和阿舟去大街', '约出来的：先走他那几处');
+  T.out.over = true;
+  assert.equal(says(), '和阿舟回村');
+});
+
 test('夜里才有的那一处：白天到了不硬说，午市过了能坐下等；上午又没人看店的，不叫她干等', () => {
   hear((log) => {
     const s = begin(OFF, 14.5);
@@ -273,7 +299,7 @@ test('夜里才有的那一处：白天到了不硬说，午市过了能坐下�
     T.lead = 'snow'; G.Town.go('snow');
     const q = T.plan(s, 'snow').stops[2];
     assert.equal(q.wait, true);
-    assert.match(T.guide(s).label, /山顶.*等天黑/);
+    assert.equal(T.guide(s).label, '和阿舟去山顶 · 等天黑');
     G.Actor.place(G.player, q.at[0], q.at[1]); run(7);
     assert.equal(log.length, 0, '天还亮着');
     G.Town.guide().go(); run(7);

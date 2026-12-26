@@ -425,6 +425,6 @@
     const more = T.lesson(s);
     if (more && G.Flavor.total(s, T.at) >= more.star) return to(find('master'), `找${t.master.name}学菜`);
     if (!G.Flavor.branchWhy(s, T.at)) return to(find('branch'), '盘下铺子，开分店');
-    return mine || G.Outing.guide(s) || to(find('cart'), '回村');
+    return G.Outing.guide(s) || mine || to(find('cart'), '回村');      // 他只是跟着来的：镇上的事办完了，再领去他想看的那几处
   }
 })(globalThis.G = globalThis.G || {});
