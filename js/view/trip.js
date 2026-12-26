@@ -7,15 +7,15 @@
   const A = G.TownArt, R = G.Render, { TILE } = G;
   const SKY = 60;                                // 天占最上面多少像素
 
-  const SEAT = { left: [10, 0], right: [-10, 0], up: [0, -7], down: [0, -7] };      // 两个人坐在船上，阿舟离她多远（像素）；竖着划时他总在远的那头，不挡着她
+  const SEAT = { left: [10, 0], right: [-10, 0], up: [0, 7], down: [0, 7] };      // 两个人坐在船上，阿舟往旁边挪多少、往上抬多少（像素）；竖着划时他总在远的那头，不挡着她
   function actors(queue) {
     if (!G.Town.at) return;
     for (const c of G.Town.crowd) queue(c.actor, c.look || (c.look = A.stranger(G.Town.at, c.seed)), V.fade && V.fade(c.actor));
     const m = G.Town.mate, p = G.player, him = m && G.Sprites.him(G.state);
     if (!m) return;
     if (!m.aboard || m.own) return queue(m.actor, him, m.own ? R.perch() : m.pose);      // 各滑各的，他坐他那块板；说话时蹲下、跳一下，见 view/together.js
-    const [x, y] = SEAT[p.dir];
-    queue(Object.assign({}, m.actor, { x: p.x + x, y: p.y + y, dir: p.dir, moving: false }), him, R.perch());
+    const [x, z] = SEAT[p.dir], seat = R.perch();
+    queue(Object.assign({}, m.actor, { x: p.x + x, y: p.y - (z && 0.05), dir: p.dir, moving: false }), him, Object.assign({}, seat, { z: seat.z + z }));      // 竖着划：排在船后头、她前头，船身、狗都盖不住他
   }
 
   // ---------- 冒烟、热气 ----------

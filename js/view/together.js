@@ -105,8 +105,10 @@
     if (!play && gap < 0.6) gap = 0;
     return v || gap ? { x: v ? v.x : 0, y: y + gap } : null;
   };
-  const perch = R.perch, CLEAR = 26;
+  const { perch, remind } = R, CLEAR = 26;
   R.perch = () => (play ? play.her.pose : perch());
+  /** 说话的时候，街上的牌子先收起来：桥面、城墙抬得高，牌子正好盖住脸。 */
+  R.remind = (...a) => { if (!play) remind(...a); };
   /** 说话的时候，挡在跟前的路人淡一淡。 */
   G.Trip.fade = (a) => (play && Math.abs(a.x - play.her.x) < CLEAR && a.y > play.her.a.y - 6 && a.y < play.her.a.y + CLEAR ? { alpha: 0.25 } : null);
 
