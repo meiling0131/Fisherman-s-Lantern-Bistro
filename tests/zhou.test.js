@@ -551,6 +551,20 @@ test('上学的日子：早上从家门口走到村口，出了村就看不见�
   assert.ok(G.Tale.zhou);
 });
 
+test('昨晚还站在门口的他，天亮了不算数：重新从家门口出来', () => {
+  for (const [day, way] of [[26, 'off'], [27, 'go']]) {
+    const s = grown(day);
+    s.tale.home = 25; s.daily = G.newDaily(day);
+    G.Sim.init(s);
+    G.Tale.zhou = { actor: G.Actor.create('resident', 19 * 16 + 8, 23 * 16 + 8) };      // 傍晚那趟的，没写 way
+    s.clock = 9.05;
+    G.Zhou.update(1 / 30, s);
+    assert.equal(G.Tale.zhou.way, way);
+    const t = G.Actor.tileOf(G.Tale.zhou.actor);
+    assert.ok(Math.abs(t.x - G.map.spots.home.x) <= 1 && Math.abs(t.y - G.map.spots.home.y) <= 1, JSON.stringify(t));
+  }
+});
+
 test('跟着她出门、有归他的新鲜事：村里不再冒出一个他', () => {
   const s = grown(26);
   s.tale.home = 25; s.daily = G.newDaily(26);

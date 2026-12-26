@@ -323,6 +323,7 @@
   function daytime(dt, s) {
     const T = G.Tale, d = s.daily.zhou;
     let z = T.zhou;
+    if (z && !z.way) z = T.zhou = null;            // 昨晚门口那个，天亮了不算数
     if (G.Town.mate || G.Bath.mate || engaged(s)) { if (z && z.way) T.zhou = null; return; }
     if (Z.off(s)) {
       if (s.clock < UP) return;
