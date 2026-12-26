@@ -163,10 +163,14 @@
   A.piles = (s) => { const d = s.daily.crew; return d.on === 2 ? Math.min(6, Math.ceil((G.sum(d.goods) - d.ship) / G.Crew.basket(d))) : 0; };
   A.yard = yard; A.jetty = jetty;
   O.more.jetty = (o, env) => jetty(o.level, env.look === 'snow');
-  /** 停着的船，船头朝外海那边；场子。船上有人就画着人，见 A.aboard。 */
+  /** 停着的船，船头朝外海那边：上了船的人、没搬完的鱼、端上来的食盒，都看得见。 */
+  A.docked = (s, lv) => {
+    const d = s.daily.crew, meal = d.dine.on === 1 && (G.npcs || []).some((n) => n.sea && n.box);
+    return A.ship({ lv, ang: Math.PI, crew: A.aboard(), load: meal ? 3 : d.on === 2 ? Math.min(3, Math.ceil(d.ship / G.Crew.basket(d))) : 0, meal });
+  };
   O.more.trawler = (o, env) => {
     if (o.kind === 'plot') return yard(o.level, A.piles(env.state), Math.floor(env.time * 1.4) % 2);
-    const at = G.Crew.where(env.state), d = env.state.daily.crew, q = A.ship({ lv: o.level, ang: Math.PI, crew: A.aboard(), load: d.on === 2 ? Math.min(3, Math.ceil(d.ship / G.Crew.basket(d))) : 0 });
+    const at = G.Crew.where(env.state), q = A.docked(env.state, o.level);
     q.c.left = q.ax - Math.round((at.x - o.x) * TILE);
     q.c.down = q.c.height - q.ay - Math.round((o.y + o.h - at.y) * TILE) - 1 + Math.round(Math.sin(env.time * 1.4));
     return q.c;

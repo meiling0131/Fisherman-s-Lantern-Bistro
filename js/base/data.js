@@ -229,7 +229,7 @@
     page: { name: '小二', wage: 100, from: 6.5, to: 22, max: 1, needs: 'inn', desc: '早上 6 点半到晚上 10 点在二楼铺床、送热水、送热菜' },
     bather: { name: '汤倌', wage: 95, from: 13.5, to: 24, max: 1, needs: 'bath', desc: '下午 2 点、晚上 10 点两场，在温泉馆兑水、撒药、收钱，你不在也照开' },      // 请几位看温泉馆几级，见 R.max
     builder: { name: '工匠', wage: 110, from: 7, to: 20, max: 2, needs: 'yard', desc: '多一位工匠，就能多盖一处。早上 7 点到晚上 8 点去工地敲敲打打，没工地的日子不要工钱' },      // 请几位看工棚几级，见 R.max
-    sailor: { name: '船工', wage: 110, from: 6, to: 17, max: 3, needs: 'trawler', desc: '清早开渔船出海，下午四点多回来：打鱼、卖货、探路，你说了算。没出海的日子不要工钱' },      // 请几位看渔船几级
+    sailor: { name: '船工', wage: 110, from: 6, to: 17, max: 3, needs: 'trawler', desc: '清早开渔船出海，下午四点多回来：打鱼、卖货、探路，你说了算。傍晚还能替你给海上的灯送晚饭。没出海的日子不要工钱' },      // 请几位看渔船几级
   };
   G.JOB_ORDER = ['fisher', 'chef', 'waiter', 'laborer', 'farmer', 'page', 'bather', 'builder', 'sailor'];
   G.FISHER_RATE = 1.2;                              // 每游戏小时带回的鱼

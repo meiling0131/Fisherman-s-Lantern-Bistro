@@ -15,18 +15,18 @@
     const q = d.dine;
     return q && q.on ? Math.ceil(3 * (1 - q.k / (q.stops.length || 1))) : (d.job === 'sell') === out && d.job !== 'scout' ? 3 : d.job === 'scout' && !out ? 1 : 0;
   }
-  /** 正开着的船，跟人和房子一起按前后排。停着的归 G.Objects 画。 */
+  /** 正开着的船，跟人和房子一起按前后排。停着的归 G.Objects 画，这儿只管有人上了船就点上灯。 */
   function things(add, env) {
-    const s = env.state, q = !G.Town.at && C.where(s);
+    const s = env.state, q = !G.Town.at && C.where(s), glow = (p, r) => G.Water.lit.push({ x: q.x * TILE + p.lamp.x, y: q.y * TILE + p.lamp.y, r });
     at = null;
-    if (!q || !q.go) return;
+    if (!q || !q.go) { if (q && C.aboard()) glow(A.docked(s, C.level(s)), 44); return; }
     const { st, u } = C.phase(s), { night } = C.voyage(s), out = st === 'leave', x = q.x * TILE, y = q.y * TILE;
     const hoist = clamp(out ? (u - 0.05) / 0.3 : (1 - u) / 0.24, 0, 1);      // 出去一路升帆，快到了落帆
     const p = A.ship({ lv: C.level(s), ang: q.bow, hoist, k: Math.floor(env.time * 2.6) % 2, crew: A.aboard(), load: cargo(s.daily.crew, out), meal: night });
     at = { x, y, ang: q.bow, go: q.go, seen: q.seen };
     add(y + 15, p.c, Math.round(x - p.ax), Math.round(y - p.ay + Math.sin(env.time * 1.8)), q.seen);
     if (G.Town.muted) return;
-    G.Water.lit.push({ x: x + p.lamp.x, y: y + p.lamp.y, r: 44 * q.seen });
+    glow(p, 44 * q.seen);
     if (night) G.Water.lit.push({ x, y: y - 14, r: 60 * q.seen });
   }
   /** 尾浪：船尾两道往外散开的白沫，中间一道搅碎的水。 */
