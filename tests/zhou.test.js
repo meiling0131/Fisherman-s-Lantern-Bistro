@@ -372,6 +372,48 @@ test('傍晚回来说谁吃了：换着花样名声涨得多，连着两天一�
   assert.equal(s.zhou.fame, f, '一天只算一回');
 });
 
+// ---------- 路上背的、手里提的 ----------
+
+test('背什么、提什么跟着时辰走：上学背书箱提食盒，傍晚提灯，到了门口都放下', () => {
+  const s = after(2), was = G.Tale.zhou, walk = { path: [[1, 1]] };
+  s.daily.weather = '晴'; s.zhou.own = { zheshan: 1, kite: 1 };
+  try {
+    G.Tale.zhou = { actor: walk, way: 'go' };
+    assert.deepEqual(Z.carry(s), ['', '', ''], '什么都没置办');
+    s.zhou.kit = { shuxiang: 1, shihe: 1, tideng: 1 };
+    assert.deepEqual(Z.carry(s), ['', '', '', 'shuxiang'], '没装饭，不提空盒子');
+    s.daily.zhou.lunch = 'congee';
+    assert.deepEqual(Z.carry(s), ['', '', '', 'shuxiang', 'shihe']);
+    s.zhou.hold = 'zheshan';
+    assert.deepEqual(Z.carry(s), ['', '', 'zheshan', 'shuxiang', 'shihe'], '空着的那只手照样拿扇子');
+    s.zhou.hold = 'kite';
+    assert.deepEqual(Z.carry(s), ['', '', '', 'shuxiang', 'shihe'], '背上是书箱，纸鸢就不背了');
+    G.Tale.zhou = { actor: walk };
+    s.zhou.hold = 'zheshan';
+    assert.deepEqual(Z.carry(s), ['', '', '', 'shuxiang', 'tideng', 'shihe'], '两只手都占着');
+    G.Tale.zhou = { actor: { path: null } };
+    assert.deepEqual(Z.carry(s), ['', '', 'zheshan'], '到了门口');
+  } finally { G.Tale.zhou = was; }
+});
+
+test('下雨自己撑伞：有油纸伞才撑；手里那样挡得了雨，或者披着蓑衣，就不换', () => {
+  const s = after(1), was = G.Tale.zhou, sky = G.Year.sky;
+  G.Year.sky = () => '小雨'; G.Tale.zhou = { actor: { path: null }, way: 'off' };
+  try {
+    s.zhou.own = { zheshan: 1, suo: 1, lotusleaf: 1 }; s.zhou.hold = 'zheshan';
+    assert.deepEqual(Z.carry(s), ['', '', 'zheshan'], '没有伞');
+    s.zhou.own.youzhi = 1;
+    assert.deepEqual(Z.carry(s), ['', '', 'youzhi']);
+    s.zhou.hold = 'lotusleaf';
+    assert.deepEqual(Z.carry(s), ['', '', 'lotusleaf']);
+    s.zhou.hold = ''; s.zhou.wear = 'suo';
+    assert.deepEqual(Z.carry(s), ['suo', '', '']);
+    s.zhou.wear = ''; s.zhou.kit = { shuxiang: 1, shihe: 1, tideng: 1 }; s.daily.zhou.lunch = 'congee';
+    G.Tale.zhou = { actor: { path: [[1, 1]] } };
+    assert.deepEqual(Z.carry(s), ['', '', 'youzhi', 'shuxiang', 'tideng'], '一手伞一手灯，食盒收进书箱');
+  } finally { G.Tale.zhou = was; G.Year.sky = sky; }
+});
+
 // ---------- 名声带来的事 ----------
 
 test('学生送的字和匾，小屋三级起的后墙上挂得下', () => {

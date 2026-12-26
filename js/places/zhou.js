@@ -337,6 +337,18 @@
     if (G.Actor.update(z.actor, G.map, dt) !== 'moving') { T.zhou = null; d.gone = 1; }
   }
 
+  const BULKY = ['kite', 'yugan'];               // 背着书箱就腾不出地方的
+  /** 他在村里这会儿身上带着什么：[衣裳, 帽子, 手里, 背的拎的…]，照这个给 G.Sprites.him。上学背书箱、装了饭提食盒，傍晚提灯；两只手占满了，手里那样先收着；下雨有伞就撑。 */
+  Z.carry = (s) => {
+    const z = G.Tale.zhou, { wear, hat, hold, kit } = s.zhou, go = !!z && z.way === 'go', back = !!z && !z.way && !!z.actor.path, bag = [];
+    const shelter = G.Year.sky(s) !== '小雨' || wear === 'suo' ? '' : hold && G.HIS[hold].tags.includes('rain') ? hold : Z.has(s, 'youzhi') ? 'youzhi' : '';
+    if ((go || back) && kit.shuxiang) bag.push('shuxiang');
+    if (back && kit.tideng) bag.push('tideng');
+    if ((go || back) && kit.shihe && s.daily.zhou.lunch && !(shelter && bag.includes('tideng'))) bag.push('shihe');
+    const full = bag.includes('tideng') && bag.includes('shihe') || bag.includes('shuxiang') && BULKY.includes(hold);
+    return [wear, hat, shelter || (full ? '' : hold), ...bag];
+  };
+
   // ---------- 跟他说话 ----------
 
   let spoke = 0, turn = 0;                       // 刚说完话还剩几秒；说到第几句了

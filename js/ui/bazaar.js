@@ -428,7 +428,7 @@
     const sway = Math.round(Math.sin(clock * 1.3) * 1);
     put(Y.cabin(), 0, sway);
     person(S.her(s), s.tale.home ? 64 : 75, 96 + sway, w.phase === 'ride' ? 'up' : 'down');
-    if (s.tale.home) person(S.ZHOU, 87, 96 + sway, u > 0.3 && u < 0.7 ? 'down' : 'up');
+    if (s.tale.home) person(S.him(s), 87, 96 + sway, u > 0.3 && u < 0.7 ? 'down' : 'up');
     w.fx.draw(dt);
     if (w.phase !== 'ride') return;
     const text = u > 0.2 && u < 0.46 ? w.lines[0] : u >= 0.46 && u < 0.86 ? w.lines[1] : '';

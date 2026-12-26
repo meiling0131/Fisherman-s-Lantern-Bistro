@@ -40,7 +40,7 @@
   function customers() {
     for (const c of G.customers) {
       const t = G.map.restaurant.tables[c.table];
-      if (!c.lookObj) c.lookObj = c.home ? S.ZHOU : c.town ? G.TownArt.stranger(c.town, c.seed) : S.look(c.seed);
+      if (!c.lookObj) c.lookObj = c.home ? S.him(G.state) : c.pupil ? S.pupil(c.pupil) : c.town ? G.TownArt.stranger(c.town, c.seed) : S.look(c.seed);
       queue(c.actor, c.lookObj, SEATED.includes(c.state) ? SIT : null);
       if (c.state === 'eat' && t && G.Icons.has(c.order)) list.push({ sort: (t.y + 1) * TILE, c: G.Icons.get(c.order), x: t.x * TILE, y: t.y * TILE - 6 });
     }
@@ -73,7 +73,7 @@
     if (G.Town.at) return;
     customers();
     F.residents();
-    if (G.Tale.zhou && !G.Bath.mate) queue(G.Tale.zhou.actor, S.ZHOU);
+    if (G.Tale.zhou && !G.Bath.mate) queue(G.Tale.zhou.actor, S.him(G.state, G.Zhou.carry(G.state)));
     cat();
   };
 

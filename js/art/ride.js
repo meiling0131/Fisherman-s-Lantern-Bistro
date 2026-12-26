@@ -110,7 +110,7 @@
     g.drawImage(horse(f), x + 50, y - 36);
     g.drawImage(S.char(S.her(s)).right[0], 0, 0, 16, 18, x + 36, y - 38 + bump, 16, 18);
     g.drawImage(wagon(Math.floor(t * 22) % 4), x, y - 38 + bump);
-    if (mate) g.drawImage(S.char(S.ZHOU).right[0], 0, 0, 16, 20, x + 20, y - 37 + bump, 16, 20);      // 阿舟坐在篷口
+    if (mate) g.drawImage(S.char(S.him(s)).right[0], 0, 0, 16, 20, x + 20, y - 37 + bump, 16, 20);      // 阿舟坐在篷口
     g.fillStyle = WOODD; g.fillRect(x + 38, y - 14 + bump, 26, 2); g.fillStyle = WOOD; g.fillRect(x + 38, y - 14 + bump, 26, 1);      // 车辕
     g.fillStyle = '#d2453a'; for (let i = 0; i < 26; i++) g.fillRect(x + 50 + i, y - 22 + bump - Math.round(i * 0.28 - 3 * Math.sin((i / 26) * Math.PI)), 1, 1);      // 缰绳
     g.fillStyle = WOODD;                                                                 // 车头斜挑出去一根竿，竿头挂着灯
@@ -122,7 +122,7 @@
   function row(g, x, y, t, s, mate) {
     const bob = Math.round(Math.sin(t * 1.7)), step = Math.floor(t * 2.2) % 2;
     g.fillStyle = 'rgba(30,60,84,0.3)'; g.fillRect(x + 14, y - 1, 62, 3); g.fillRect(x + 20, y + 2, 48, 1);      // 船底下的影子
-    g.drawImage(G.Scenery.kit.boat(S.her(s), true, step, true, mate), x + 10, y - 45 + bob);
+    g.drawImage(G.Scenery.kit.boat(S.her(s), true, step, true, mate && S.him(s)), x + 10, y - 45 + bob);
     for (let i = 0; i < 10; i++) {                                                       // 船尾拖着两道水纹，船头推开一点白
       const p = (t * 0.8 + i / 10) % 1;
       g.fillStyle = `rgba(240,252,255,${(0.75 * (1 - p)).toFixed(2)})`;

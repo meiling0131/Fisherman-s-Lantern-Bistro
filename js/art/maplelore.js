@@ -77,7 +77,7 @@
       return b.c;
     }), 0, y);
     const back = (look, px) => { const c = S.char(look).up[0]; g.fillStyle = 'rgba(10,12,40,.4)'; g.fillRect(px - 6, H - 5, 12, 3); g.drawImage(dusk('back:' + JSON.stringify(look), c, 0.34), px - 8, H - 25); };
-    back(S.her(s), Math.round(q.x - (mate ? 3 : 10))); if (mate) back(S.ZHOU, Math.round(q.x - 21));
+    back(S.her(s), Math.round(q.x - (mate ? 3 : 10))); if (mate) back(S.him(s), Math.round(q.x - 21));
     return at;
   };
 

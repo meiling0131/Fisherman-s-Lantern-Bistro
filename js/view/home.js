@@ -43,7 +43,7 @@
     for (const fn of R.rooms) fn(wg, cam, R.time, false);
     list.push(...things.filter((q) => q.sort >= 0), ...H.map.gates.map(Rm.sill), ...(yard ? Rm.posts(yard, s) : []));
     if (!abed && !fit) seated(G.player, S.her(s), H.seat);
-    for (const g of folk) seated(g.actor, g.id === 'zhou' ? S.ZHOU : S.jobLook(S.look(g.actor.seed), g.actor.job), g.on);
+    for (const g of folk) seated(g.actor, g.id === 'zhou' ? S.him(s, [s.zhou.wear, s.zhou.hat, '']) : S.jobLook(S.look(g.actor.seed), g.actor.job), g.on);
     if (yard && !fit) list.push(...Rm.pets(G.HomeFolk, R.time));
     R.paint(list);
     if (yard) Rm.air(yard, s);
@@ -51,7 +51,7 @@
     G.Fx.draw(dt);
     // 天刚亮的时候一点点亮起来；天黑以后靠油灯和炉火
     const dawn = H.waking > 0 ? 0.5 * Math.min(1, H.waking / 1.2) : 0, dark = fit ? 0 : H.asleep ? 0.6 : Math.max(dawn, s.clock >= 18 ? G.Light.dark(s.clock) * 0.8 : 0);
-    if (dark > 0.01) G.Light.night(dark, abed ? [] : H.map.lights, !abed);
+    if (dark > 0.01) G.Light.night(dark, abed ? [] : H.map.lights.concat(R.lit), !abed);
     const edge = yard ? yard.x * TILE - cam.x : R.w;
     wg.fillStyle = VOID;                                      // 墙外面一片黑，灯光也漏不出去；院子外头天和草接着往外画了一截，不盖
     wg.fillRect(0, 0, edge, roof); wg.fillRect(0, foot, edge, R.h);
