@@ -217,7 +217,7 @@
         for (let i = 0; i < 8; i++) clump(b, cx + 20 + i * 15, gy - 20 + (i % 2) * 3, 8, K.LEAF.green, i * 5);
       },
       live(g, L, t) { panda(g, L, L.cx + 86, L.gy + 5, t); },
-      front(b, L) { const { W, H } = L; for (const s of [-1, 1]) { const x = s < 0 ? -4 : W - 8; cane(b, x, 12, H, ['#8cc858', '#4c9040', '#2c6434'], s < 0 ? 5 : 9); each([[24, 10], [62, 9]], (y, n) => spray(b, x + (s < 0 ? 11 : 0), y, -s, n, ['#5fa848', '#3f8a40', '#86cc5c'])); } for (let i = 0; i < W / 5; i++) { const x = i * 5 + hash2(i, 3) * 4, h = 5 + hash2(i, 4) * 8; for (let k = 0; k < h; k++) b.p(Math.round(x + (i % 2 ? 1 : -1) * k * 0.25), H - k, i % 3 ? '#4f9a40' : '#8cc858'); } },
+      front(b, L) { const { W, H } = L; for (const s of [-1, 1]) { const x = s < 0 ? -4 : W - 8; cane(b, x, 12, H, ['#8cc858', '#4c9040', '#2c6434'], s < 0 ? 5 : 9); each(!L.tall ? [[24, 10], [62, 9]] : s < 0 ? [[24, 10], [44, 9]] : [[24, 10]], (y, n) => spray(b, x + (s < 0 ? 11 : 0), y, -s, n, ['#5fa848', '#3f8a40', '#86cc5c'])); } for (let i = 0; i < W / 5; i++) { const x = i * 5 + hash2(i, 3) * 4, h = 5 + hash2(i, 4) * 8; for (let k = 0; k < h; k++) b.p(Math.round(x + (i % 2 ? 1 : -1) * k * 0.25), H - k, i % 3 ? '#4f9a40' : '#8cc858'); } },
       over(g, L, t) { if (L.night) K.fireflies(g, t, Array.from({ length: 9 }, (_, i) => [hash2(i, 41) * L.W, L.gy - 60 + hash2(i, 42) * 60])); },
       lights: (L) => [{ x: L.cx + 30, y: L.gy - 22, r: 112, k: 0.72, dark: 1 }],
     },

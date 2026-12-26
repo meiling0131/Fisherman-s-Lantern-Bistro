@@ -124,7 +124,7 @@
       far: 44, foot: 0.78, look: 'snow', inside: true,
       sky(b, L) { hamlet(b, L, L.gy - 46, true); b.r(0, L.gy - 46, L.W, 60, L.night ? '#8fa2d0' : '#eef4fc'); },
       back(b, L) {
-        const { cx, gy, W } = L; cosy(b, L, { wall: '#e4dccb', base: '#7a5a4a', strings: false });
+        const { cx, gy, W } = L; cosy(b, L, { wall: '#e4dccb', base: '#7a5a4a', strings: false, windows: !L.tall });
         scroll(b, cx, Math.max(3, gy - 108), 60, 46, (q, x, y, w, h) => { for (let i = 0; i < 46; i++) q.r(x + 3 + i, Math.round(y + h - 5 - i * 0.62 - Math.sin(i * 0.2) * 3), 2, i < 18 ? 3 : 2, '#4a3a40'); for (let i = 0; i < 18; i++) q.p(x + 22 + i, Math.round(y + h - 19 + i * 0.3), '#4a3a40').p(x + 14 - Math.round(i * 0.3), y + h - 13 - i, '#4a3a40'); each([[11, 8], [8, 18], [21, 12], [30, 7], [40, 4], [46, 12], [36, 17], [27, 24], [42, 27]], (dx, dy) => blossom(q, x + dx, y + dy, [[11, 8], [8, 18], [21, 12], [30, 7]].some(([a, b2]) => a === dx && b2 === dy))); q.r(x + w - 8, y + h - 9, 5, 5, '#d8322c').r(x + w - 7, y + h - 8, 1, 3, '#ffd0c0').r(x + w - 5, y + h - 8, 1, 3, '#ffd0c0'); });
         const vx = cx + Math.min(86, W * 0.44); set(b, prop('plumvase', 17, 38, (q) => { q.ell(8.5, 31, 5.6, 6, '#7fb0a0').ell(7, 30, 3, 4, '#b8dcd0').r(6, 22, 5, 5, '#7fb0a0').r(5, 21, 7, 2, '#b8dcd0').r(5, 37, 7, 1, '#5f8a80'); for (let i = 0; i < 20; i++) q.p(8 + Math.round(Math.sin(i * 0.3) * 2 + i * 0.2), 21 - i, '#5a4048').p(8 - Math.round(i * 0.4), 20 - Math.round(i * 0.7), '#5a4048'); each([[11, 2], [14, 7], [8, 8], [4, 9], [1, 6], [10, 13], [5, 15]], (x, y) => q.r(x - 1, y, 3, 1, '#f0506a').r(x, y - 1, 1, 3, '#f0506a').p(x, y, '#ffe27a')); }), vx, gy - 2);
       },
@@ -156,7 +156,7 @@
       far: 48, foot: 0.75, look: 'snow', inside: true, only: 'night', clear: true,
       sky(b, L) { hamlet(b, L, L.gy - 46, true); b.r(0, L.gy - 46, L.W, 60, '#8fa2d0'); },
       air(g, L, t) { const d = L.tall ? 24 : 78, y = L.gy - (L.tall ? 84 : 68); fireworks(g, t, [[L.cx - d - 6, y, '#ff8a6a', 0], [L.cx + d + 4, y + 2, '#8ae0ff', 0.4], [L.cx - d + 8, y + 6, '#ffd65a', 0.62], [L.cx + d - 8, y - 4, '#ff9ad0', 0.85]], 17); },
-      back(b, L) { cosy(b, L, { wall: '#e2a878', base: '#8a3a30', strings: false }); const { cx, gy } = L, y = Math.max(4, gy - 98); b.r(cx - 24, y, 48, 34, LINE).r(cx - 23, y + 1, 46, 32, GOLD).r(cx - 21, y + 3, 42, 28, RED); glyph(b, 'fu', cx - 11, y + 6, '#ffe08a', 2); },
+      back(b, L) { cosy(b, L, { wall: '#e2a878', base: '#8a3a30', strings: false }); const { cx, gy } = L, y = Math.max(4, gy - 98), w = L.tall ? 15 : 24; b.r(cx - w, y, w * 2, 34, LINE).r(cx - w + 1, y + 1, w * 2 - 2, 32, GOLD).r(cx - w + 3, y + 3, w * 2 - 6, 28, RED); glyph(b, 'fu', cx - 11, y + 6, '#ffe08a', 2); },
       live(g, L, t) { if (!L.tall) for (const s of [-1, 1]) lantern(g, L.cx + s * 44, 6, 6, t, 2, s); },
       front(b, L) { spread(b, L, 190, '#d8403a', [[dish('chicken'), -70, -1], [dish('shrimp'), 48, -2], [dish('dumpling'), -45, 2], [winepot(), 76, -1], [dish('fish'), 0, 3], [dish('meat'), -23, 6], [dish('greens'), 24, 6]]); },
       over(g, L, t) { steam(g, L.cx - 70, L.gy - 9, t, 2); steam(g, L.cx + 48, L.gy - 9, t + 4, 2); },
@@ -278,9 +278,9 @@
         const { W, gy, cx } = L; turf(b, L, gy - 25, 'spring');
         for (let i = 0; i < W / 3; i++) { const x = hash2(i, 41) * W, y = gy - 21 + Math.pow(hash2(i, 42), 1.4) * 18; b.r(x, y, 2, 1, ['#ffe04a', '#ffffff', '#ff9ab8'][i % 3]); }
         each([[-98, 1], [94, 1], [-62, 0]], (dx, v) => set(b, tree(v, 'spring'), cx + dx, gy - 12 - (v ? 0 : 6)));
-        for (let y = gy - 2; y < gy + 21; y++) { const w = 62 + (y - gy) * 1.2; for (let x = -Math.floor(w); x < w; x++) { const u = Math.floor((x / w) * 6 + 6), v = Math.floor((y - gy + 2) / 4); b.p(cx + x, y, (u + v) % 2 ? '#f4f0e4' : '#e8705a'); } }
+        for (let y = gy - 2; y < gy + (L.tall ? 32 : 21); y++) { const w = 62 + (y - gy) * 1.2; for (let x = -Math.floor(w); x < w; x++) { const u = Math.floor((x / w) * 6 + 6), v = Math.floor((y - gy + 2) / 4); b.p(cx + x, y, (u + v) % 2 ? '#f4f0e4' : '#e8705a'); } }
       },
-      front(b, L) { const { cx, gy } = L, d = L.tall ? 26 : 44; set(b, dish('cakes'), cx - d, gy + 17); set(b, prop('foodbox', 19, 17, (q) => { q.r(1, 5, 17, 12, '#a8432f').r(1, 5, 17, 1, '#e88a6a').r(1, 9, 17, 1, '#6a2428').r(1, 13, 17, 1, '#6a2428').r(3, 0, 1, 6, WOODD).r(15, 0, 1, 6, WOODD).r(3, 0, 13, 1, WOOD).r(8, 6, 3, 2, GOLD); }), cx + d, gy + 19); set(b, winepot(), cx + 4, gy + 21); set(b, dish('fruit'), cx - 6, gy + 26); for (let i = 0; i < L.W / 6; i++) { const x = i * 6 + hash2(i, 3) * 4, h = 4 + hash2(i, 4) * 7; if (Math.abs(x - cx) < 58) continue; for (let k = 0; k < h; k++) b.p(Math.round(x + (i % 2 ? 1 : -1) * k * 0.3), L.H - k, i % 3 ? '#4f9a40' : '#8cc858'); if (i % 3 === 0) b.r(x - 1, L.H - h - 2, 3, 3, ['#ffe04a', '#ff9ab8', '#ffffff'][i % 9 / 3]).p(x, L.H - h - 1, '#e8a03a'); } },
+      front(b, L) { const { cx } = L, d = L.tall ? 26 : 44, gy = L.gy + (L.tall ? 12 : 0); set(b, dish('cakes'), cx - d, gy + 17); set(b, prop('foodbox', 19, 17, (q) => { q.r(1, 5, 17, 12, '#a8432f').r(1, 5, 17, 1, '#e88a6a').r(1, 9, 17, 1, '#6a2428').r(1, 13, 17, 1, '#6a2428').r(3, 0, 1, 6, WOODD).r(15, 0, 1, 6, WOODD).r(3, 0, 13, 1, WOOD).r(8, 6, 3, 2, GOLD); }), cx + d, gy + 19); set(b, winepot(), cx + 4, gy + 21); set(b, dish('fruit'), cx - 6, gy + 26); for (let i = 0; i < L.W / 6; i++) { const x = i * 6 + hash2(i, 3) * 4, h = 4 + hash2(i, 4) * 7; if (Math.abs(x - cx) < 58) continue; for (let k = 0; k < h; k++) b.p(Math.round(x + (i % 2 ? 1 : -1) * k * 0.3), L.H - k, i % 3 ? '#4f9a40' : '#8cc858'); if (i % 3 === 0) b.r(x - 1, L.H - h - 2, 3, 3, ['#ffe04a', '#ff9ab8', '#ffffff'][i % 9 / 3]).p(x, L.H - h - 1, '#e8a03a'); } },
       over(g, L, t) { each([[-54, -28, '#ffffff', 0], [50, -18, '#ffe04a', 2]], (dx, dy, c, k) => { const x = Math.round(L.cx + dx + Math.sin(t * 0.7 + k) * 13), y = Math.round(L.gy + dy + Math.sin(t * 1.9 + k) * 6), w = Math.floor(t * 9 + k) % 2 ? 3 : 1; g.fillStyle = shade(c, L.tone); g.fillRect(x - w, y - 1, w, 3); g.fillRect(x + 1, y - 1, w, 3); g.fillStyle = '#4a3040'; g.fillRect(x, y - 1, 1, 3); }); },
       lights: (L) => [{ x: L.cx, y: L.gy - 18, r: 100, k: 0.7, dark: 1 }],
     },
@@ -409,7 +409,7 @@
         const { W, cx, gy } = L, tx = cx + Math.min(70, W * 0.4), top = gy - 72, c = ['#a8d060', '#5fa244', '#4a8a3e', '#2f6238'], blooms = [];
         for (let i = 0; i < W * Math.max(30, top) / 165; i++) { const x = hash2(i, 31) * (W + 60) - 10, y = hash2(i, 32) * (top + 6) - 8, d = Math.abs(x - tx) / 150; if (y > top - d * 34 + 6) continue; clump(b, x, y, 9 + hash2(i, 33) * 5, c, 40 + i * 3); blooms.push([x, y]); }
         for (const [x, y] of blooms) for (let j = 0; j < 5; j++) { const bx = Math.round(x + (hash2(j, x) - 0.5) * 19), by = Math.round(y + (hash2(j, y + 3) - 0.5) * 13); b.r(bx, by, 3, 2, '#ffb428').r(bx, by, 2, 1, '#ffe27a').p(bx + 1, by + 2, '#e8901e'); }
-        set(b, prop('flowerbasket', 19, 13, (q) => { q.ell(9.5, 5, 8.4, 3.6, '#ffc93a'); for (let i = 0; i < 16; i++) q.p(2 + hash2(i, 1) * 15, 2 + hash2(i, 2) * 5, i % 2 ? '#fff2a8' : '#e8941e'); q.r(1, 6, 17, 6, '#c8985a').r(1, 6, 17, 1, '#e8c48c'); for (let i = 1; i < 18; i += 3) q.r(i, 8, 1, 3, '#96683a'); }), cx - Math.min(60, W * 0.34), gy + 14);
+        set(b, prop('flowerbasket', 19, 13, (q) => { q.ell(9.5, 5, 8.4, 3.6, '#ffc93a'); for (let i = 0; i < 16; i++) q.p(2 + hash2(i, 1) * 15, 2 + hash2(i, 2) * 5, i % 2 ? '#fff2a8' : '#e8941e'); q.r(1, 6, 17, 6, '#c8985a').r(1, 6, 17, 1, '#e8c48c'); for (let i = 1; i < 18; i += 3) q.r(i, 8, 1, 3, '#96683a'); }), cx - Math.min(60, W * 0.34), gy + (L.tall ? 27 : 14));
       },
       lights: (L) => [{ x: L.cx, y: L.gy - 22, r: 100, k: 0.72, dark: 1 }],
     },
