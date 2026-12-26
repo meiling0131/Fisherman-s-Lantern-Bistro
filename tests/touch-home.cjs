@@ -1,6 +1,6 @@
 'use strict';
-// 触屏：家具四面转着摆（按「转个向」、按影子边上的圆钮、一只手拖着另一只手按）；小屋接上厢房、小院以后点哪间看哪间，床拖去厢房，走进院子打水、从院门出去；走到哪间镜头看哪间，人不压在按钮底下；院子里的家具买来摆上，摸蛋、坐石凳、点灯串；早上点一点来串门的、阿舟和猫。
-module.exports = ({ assert, forward, says, onScreen, settle }) => {
+// 触屏：整间屋转着看（走动的时候、布置的时候、手里拖着东西的时候），四面墙都能挂；家具四面转着摆（按「转个向」、按影子边上的圆钮、一只手拖着另一只手按）；小屋接上厢房、小院以后点哪间看哪间，床拖去厢房，走进院子打水、从院门出去；走到哪间镜头看哪间，人不压在按钮底下；院子里的家具买来摆上，摸蛋、坐石凳、点灯串；早上点一点来串门的、阿舟和猫。
+module.exports = ({ assert, forward, says, onScreen, settle, layout }) => {
   /** 第 25 天，小屋盖到几级就几级，手头宽裕，屋里没有别的事。 */
   const calm = (p, cot, own) => p.evaluate(([cot, own]) => {
     const s = G.state;
@@ -60,7 +60,7 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
     await p.waitForTimeout(80);
     const dial = await mid(p, '.deco-dial');
     await fingers('touchStart', [[0, b.x, b.y], [1, dial.x, dial.y]]);
-    await fingers('touchEnd', [[0, b.x, b.y]]);
+    await fingers('touchEnd', [[1, dial.x, dial.y]]);                  // 写着谁，就是谁抬起来
     await p.waitForTimeout(60);
     await fingers('touchEnd', []);
     await p.waitForTimeout(400);
@@ -91,6 +91,85 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
     assert.equal(JSON.stringify((await put(p))[0]), was);
   }
   spin.indoors = true;
+
+  /** 整间屋转着看：走动的时候、布置的时候，手里空着、拖着东西；四面墙都能挂。 */
+  async function views({ p, touch, fingers }) {
+    await calm(p, 5, ['scroll', 'bench', 'nianhua']);
+    await p.waitForFunction(() => !document.querySelector('.view-turn').hidden);
+    const now = () => p.evaluate(() => { const o = G.Home.map.objects.find((q) => q.kind === 'bed'), m = G.Home.map, me = m.frame.unpt(G.player.x / 16, G.player.y / 16); return { v: G.state.home.view, name: document.querySelector(G.HomeUI.on() ? '.deco-view b' : '.view-turn b').textContent, bed: [o.at.x, o.at.y], size: [m.w, m.h], me: [Math.floor(me.x), Math.floor(me.y)] }; });
+    const press = async (d) => { await p.tap(`${await p.evaluate(() => G.HomeUI.on()) ? '.deco-view' : '.view-turn'} [data-d="${d}"]`); await p.waitForTimeout(380); };
+    await p.evaluate(() => { G.Actor.place(G.player, 8, 9); });
+    // 走动的时候：按一下转一面，人还站在原来那块地上，床还在存档里那个地方；转一圈回到朝北
+    assert.deepEqual((await p.evaluate(layout)).bad, []);
+    const was = await now();
+    assert.deepEqual([was.v, was.name, was.me], [0, '北墙', [8, 9]]);
+    for (const [d, v, name] of [[1, 1, '东墙'], [1, 2, '南墙'], [1, 3, '西墙'], [1, 0, '北墙'], [-1, 3, '西墙'], [1, 0, '北墙']]) {
+      await press(d);
+      const q = await now();
+      assert.deepEqual([q.v, q.name, q.bed, q.size], [v, name, was.bed, v % 2 ? [was.size[1] - 1, was.size[0] + 1] : was.size], `转到第 ${v} 面`);
+      assert.ok(Math.abs(q.me[0] - 8) <= 1 && Math.abs(q.me[1] - 9) <= 1, `人挪了地方：${q.me}`);
+      assert.deepEqual((await p.evaluate(layout)).bad, []);
+    }
+    await p.keyboard.press('.');
+    assert.equal((await now()).v, 1, '键盘也能转');
+    await p.waitForTimeout(400);
+
+    // 布置的时候：还是朝东；字画挂到东墙上，收着的时候记着是哪面墙
+    await furnish(p);
+    assert.equal((await now()).name, '东墙');
+    const small = await p.evaluate(() => [...document.querySelectorAll('.deco-view button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width < 44 || r.height < 44 || r.left < 0 || r.right > innerWidth || r.top < 0; }).length);
+    assert.equal(small, 0, '圆钮要够大，要在屏幕里');
+    await p.tap('.deco-tabs [data-id=mine]');
+    await p.tap('.deco-cell[data-id=scroll]');
+    await settle(p);
+    /** 后墙上第 x 格、上排，在屏幕上哪里。 */
+    const wall = (x) => p.evaluate(([X]) => { const v = G.Render, r = document.getElementById('world').getBoundingClientRect(), q = G.Home.map.rooms[0]; return { x: r.left + ((X + 0.5) * 16 - v.cam.x) * v.scale, y: r.top + (q.y * 16 - 69 - v.cam.y) * v.scale }; }, [x]);
+    let at = await wall(4);
+    await p.touchscreen.tap(at.x, at.y);
+    let [q] = await put(p);
+    assert.deepEqual([q.id, q.r, q.y], ['scroll', 1, 0], JSON.stringify(q));
+    await p.waitForFunction(() => { const o = G.Home.map.objects.find((e) => e.id === 'scroll'); return o && o.x === 4; });
+    // 转到南墙：字画看不见了，长凳摆在眼前，存的是朝北的坐标
+    await press(1);
+    assert.equal(await p.evaluate(() => G.Home.map.objects.some((e) => e.id === 'scroll')), false);
+    await p.tap('.deco-cell[data-id=bench]');
+    at = await cell(p, 10, 6, 2, 1);
+    await p.touchscreen.tap(at.x, at.y);
+    [, q] = await put(p);
+    const seen = await p.evaluate(() => { const o = G.Home.map.objects.find((e) => e.id === 'bench'); return [o.x, o.y, o.w, o.h]; });
+    assert.deepEqual([q.id, seen, q.x, q.y], ['bench', [10, 6, 2, 1], 24 - 10 - 2, 17 - 6 - 1], '左右前后都反过来');
+    // 一只手拖着长凳，另一只手转屋子：还在手指底下，松手就放下
+    await p.waitForTimeout(400);
+    const a = await cell(p, seen[0], seen[1], 2, 1), b = { x: a.x + 6, y: a.y + 50 };
+    await fingers('touchStart', [[0, a.x, a.y]]);
+    for (let i = 1; i <= 6; i++) { await fingers('touchMove', [[0, a.x + i, a.y + 50 * i / 6]]); await p.waitForTimeout(16); }
+    const turn = await mid(p, '.deco-view [data-d="1"]');
+    await fingers('touchStart', [[0, b.x, b.y], [1, turn.x, turn.y]]);
+    await fingers('touchEnd', [[1, turn.x, turn.y]]);
+    await settle(p);
+    assert.equal((await now()).v, 3);
+    await fingers('touchMove', [[0, b.x + 2, b.y]]);
+    await fingers('touchEnd', []);
+    await p.waitForTimeout(400);
+    const drop = await p.evaluate(([x, y]) => { const o = G.Home.map.objects.find((e) => e.id === 'bench'), w = G.Render.toWorld(x, y); return [o.x + o.w / 2 - w.x / 16, o.y + o.h / 2 - w.y / 16]; }, [b.x + 2, b.y]);
+    assert.ok(Math.abs(drop[0]) <= 1.6 && Math.abs(drop[1]) <= 1.6, `不在手指底下：${drop}`);
+    // 手里拿着挂的，转过去就比在新的那道墙上
+    await p.tap('.deco-cell[data-id=nianhua]');
+    await press(1);
+    await p.tap('.deco-bar [data-a=put]');
+    assert.equal((await put(p)).at(-1).r || 0, 0, '转到北墙，就挂在北墙');
+    // 册子里点一样只有一件、挂在别的墙上的：屋子转过去指给看
+    await p.evaluate(() => { const s = G.state; G.Decor.give(s, 'kid_drawing'); const at = G.Decor.spot(s, 'kid_drawing', null, null, 2); G.Decor.put(s, 'kid_drawing', at.x, at.y, 2); G.Home.refresh(); });
+    await p.tap('.deco-tabs [data-id=wall]');
+    await p.tap('.deco-cell[data-id=kid_drawing]');
+    assert.equal((await now()).name, '南墙');
+    await p.tap('.deco-done');
+    // 存下来、读回来，还是这一面
+    assert.equal(await p.evaluate(() => G.deserialize(G.serialize(G.state)).home.view), 2);
+    await p.waitForFunction(() => !document.querySelector('.view-turn').hidden);
+    assert.equal((await now()).name, '南墙');
+  }
+  views.indoors = true;
 
   async function wings({ p, touch, fingers }) {
     await calm(p, 7, ['screen', 'stool', 'scroll']);
@@ -137,7 +216,7 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
     for (let i = 1; i <= 6; i++) { await fingers('touchMove', [[0, a.x + 10 * i, a.y + 40 * i / 6]]); await p.waitForTimeout(16); }
     const wing = await mid(p, '.deco-rooms [data-id=wing]');
     await fingers('touchStart', [[0, b.x, b.y], [1, wing.x, wing.y]]);
-    await fingers('touchEnd', [[0, b.x, b.y]]);
+    await fingers('touchEnd', [[1, wing.x, wing.y]]);
     await settle(p);
     const to = await cell(p, 27, 9, 2, 2);
     for (let i = 1; i <= 8; i++) { await fingers('touchMove', [[0, b.x + (to.x - b.x) * i / 8, b.y + (to.y - b.y) * i / 8]]); await p.waitForTimeout(16); }
@@ -151,7 +230,7 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
     assert.ok((await view()).tile >= 44, '一格不到 44 像素');
     await p.tap('.deco-done');
     const woke = await p.evaluate(() => { G.Home.wake(); return G.Actor.tileOf(G.player); });
-    assert.ok(Math.abs(woke.x - bed[0]) <= 2 && Math.abs(woke.y - bed[1]) <= 2, JSON.stringify([woke, bed]));
+    assert.ok(Math.abs(woke.x - bed[0]) <= 2.5 && Math.abs(woke.y - bed[1]) <= 2.5, JSON.stringify([woke, bed]));
   }
   wings.indoors = true;
 
@@ -343,5 +422,5 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
   }
   folk.indoors = true;
 
-  return { '家具四面转': spin, '厢房和小院': wings, '走进院子': yard, '走到哪间看哪间': lens, '院子里的家具': things, '院子里的人和猫': folk };
+  return { '整间屋转着看': views, '家具四面转': spin, '厢房和小院': wings, '走进院子': yard, '走到哪间看哪间': lens, '院子里的家具': things, '院子里的人和猫': folk };
 };

@@ -396,12 +396,12 @@
     else sweep(1, p.w - 1 - w, 2, p.h - 1 - h, 0.5);
     return out;
   };
-  /** 离 near（默认屋子正中，挂着的先挑下排）最近的空地方；没有返回 null。一样近的，对准整格的优先。 */
+  /** 离 near（默认屋子正中，挂着的先挑下排）最近的空地方；没有返回 null。只说个大概的（没给 near，或者 near.whole）先挑整格上的，好对齐；不然一样近的才整格优先。 */
   D.spot = (s, id, near, skip, r) => {
-    const k = way(s, id, skip, r), [w, h] = G.Home.size(s), [fw, fh] = def(id) ? dims(id, k) : [1, 1], at = near || { x: (pinned(id) && k % 2 ? h : w) / 2, y: h / 2 };
+    const k = way(s, id, skip, r), [w, h] = G.Home.size(s), [fw, fh] = def(id) ? dims(id, k) : [1, 1], at = near || { x: (pinned(id) && k % 2 ? h : w) / 2, y: h / 2, whole: 1 }, half = at.whole ? 2 : 1e-3;
     let best = null, bestD = Infinity;
     for (const q of D.spots(s, id, skip, r)) {
-      const d = G.dist(q.x + fw / 2, q.y + fh / 2, at.x, at.y) + (q.x % 1 ? 1e-3 : 0) + (q.y % 1 ? 1e-3 : 0) + (at.room && (q.room || 'main') !== at.room ? 99 : 0);
+      const d = G.dist(q.x + fw / 2, q.y + fh / 2, at.x, at.y) + (q.x % 1 ? half : 0) + (q.y % 1 ? half : 0) + (at.room && (q.room || 'main') !== at.room ? 99 : 0);
       if (d < bestD - 1e-9) { bestD = d; best = q; }
     }
     return best;

@@ -1556,6 +1556,16 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
   .deco-in { right: calc(var(--key-x) + var(--safe-r)); bottom: calc(var(--key-y) + var(--key) + 18px + var(--safe-b)); }
   .flip .deco-in { left: calc(var(--key-x) + var(--safe-l)); }
 }
+/* 转视角：一对圆钮，走动的时候在「布置」上头，布置的时候跟「看哪间」排在一起；当中写着后头是哪道墙 */
+.view-turn, .deco-view { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.view-turn button, .deco-view button { flex: none; width: 46px; height: 46px; min-height: 0; padding: 0; display: grid; place-items: center; background: #fff3d0; border: 3px solid var(--wood-dark); border-radius: 50%; box-shadow: 0 3px 0 rgba(58, 36, 52, 0.45), inset 0 1px 0 #fffaf0; touch-action: none; }
+.view-turn button:active, .deco-view button:active { background: #ffe08a; transform: translateY(2px); }
+.view-turn b, .deco-view b { font: normal 15px/1.1 var(--font-display); white-space: nowrap; }
+.view-turn { position: absolute; right: calc(var(--key-x) + var(--safe-r)); bottom: calc(var(--key-y) + var(--key) + 22px + var(--safe-b)); width: max(var(--key), 96px); }
+.view-turn b { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); padding: 1px 6px 2px; background: var(--wood-dark); color: var(--paper); border-radius: 5px; font-size: 13px; pointer-events: none; }
+.view-turn[hidden] { display: none; }
+.flip .view-turn { right: auto; left: calc(var(--key-x) + var(--safe-l)); }
+@media (min-width: 620px) { .view-turn { bottom: calc(var(--key-y) + var(--key) + 104px + var(--safe-b)); } }
 #hud.deco-on > *:not(.deco):not(.toasts) { display: none !important; }
 #hud.deco-on .toasts { top: calc(58px + var(--safe-t)); bottom: auto; left: calc(var(--mid, 50%) - 50%); right: auto; width: 100%; z-index: 3; }
 
@@ -1573,11 +1583,16 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
 .deco-sum .more { flex: none; border: 5px solid transparent; border-top: 6px solid var(--ink-soft); border-bottom: 0; }
 .deco.more .deco-sum .more { transform: rotate(180deg); }
 
-/* 屋子不止一间：多一排按钮，点哪间看哪间。窄屏在第二行 */
-.deco-rooms { display: none; gap: 6px; }
+/* 转视角的那对钮；屋子不止一间，前头多一排按钮，点哪间看哪间。窄屏在第二行 */
+.deco-rooms { display: flex; gap: 6px; }
+.deco > .deco-rooms { position: absolute; left: 0; right: 0; top: calc(56px + var(--safe-t)); justify-content: center; pointer-events: none; }
+.deco > .deco-rooms .deco-view { gap: 10px; }
+.deco > .deco-rooms .deco-view b { padding: 5px 12px 6px; background: var(--paper); border: 2px solid var(--wood-dark); border-radius: 6px; }
+.deco > .deco-rooms button { pointer-events: auto; }
 .deco.many .deco-top { flex-wrap: wrap; }
-.deco.many .deco-rooms { display: flex; flex: 1 1 100%; }
-.deco-rooms button { flex: 1; min-width: 0; min-height: 44px; padding: 0 6px; background: var(--paper); border: 2px solid var(--wood-dark); border-radius: 6px; box-shadow: 0 2px 0 rgba(58, 36, 52, 0.4), inset 0 1px 0 #fff6dc; font: normal 16px/1.1 var(--font-display); white-space: nowrap; }
+.deco.many .deco-rooms { flex: 1 1 100%; }
+.deco.many .deco-view b { display: none; }
+.deco-rooms > button { flex: 1; min-width: 0; min-height: 44px; padding: 0 6px; background: var(--paper); border: 2px solid var(--wood-dark); border-radius: 6px; box-shadow: 0 2px 0 rgba(58, 36, 52, 0.4), inset 0 1px 0 #fff6dc; font: normal 16px/1.1 var(--font-display); white-space: nowrap; }
 .deco-rooms .selected { background: var(--wood-dark); color: var(--paper); box-shadow: none; }
 
 /* 温馨度、凑成套：宽屏在屋子两边，窄屏点开左上那条才看 */
@@ -1625,7 +1640,7 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
 
 @media (max-width: 430px) {                                          /* 窄屏：要付钱的那条字多，图让一让 */
   .deco-bar:has(.go) > img { display: none; }
-  #hud.deco-on:has(.many) .toasts { top: calc(106px + var(--safe-t)); }
+  #hud.deco-on .toasts { top: calc(106px + var(--safe-t)); }
 }
 
 /* 影子边上的圆钮：按一下转一面 */
@@ -1666,12 +1681,14 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
   .deco-top { left: auto; }
   .deco-sum { display: none; }
   .deco-side, .deco.more .deco-side { display: grid; gap: 8px; align-content: start; right: auto; top: calc(8px + var(--safe-t)); width: 282px; scrollbar-width: none; }
-  #hud.deco-on .toasts { top: calc(10px + var(--safe-t)); }
+  .deco > .deco-rooms { left: var(--mid, 50%); right: auto; top: calc(8px + var(--safe-t)); transform: translateX(-50%); }
+  #hud.deco-on .toasts { top: calc(64px + var(--safe-t)); }
   /* 屋子接大了，两边让给屋子：一条顶栏横过来，两张卡点开才看 */
   .deco.many .deco-top { left: calc(8px + var(--safe-l)); width: auto; flex-wrap: nowrap; }
   .deco.many .deco-sum { display: flex; flex: 0 0 212px; }
   .deco.many .deco-rooms { flex: 1; order: -1; justify-content: center; }
-  .deco.many .deco-rooms button { flex: 0 1 108px; }
+  .deco.many .deco-rooms > button { flex: 0 1 100px; }
+  .deco.many .deco-view b { display: block; min-width: 34px; text-align: center; color: #fff3d6; text-shadow: 0 1px 2px #241b2c, 0 0 3px #241b2c; }
   .deco.many .deco-sum { order: -2; }
   .deco.many .deco-top .chip { flex: 0 0 auto; }
   .deco.many .deco-side { display: none; top: calc(58px + var(--safe-t)); }
@@ -1693,6 +1710,11 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
   .deco-top { right: auto; width: 150px; flex-direction: column; align-items: stretch; }
   .deco.many .deco-top { flex-wrap: nowrap; }
   .deco.many .deco-rooms { position: absolute; left: 158px; top: 0; width: calc(100vw - 402px - var(--safe-l) - var(--safe-r)); }
+  .deco > .deco-rooms { left: calc(166px + var(--safe-l)); right: calc(236px + var(--safe-r)); top: calc(8px + var(--safe-t)); }
+  .deco > .deco-rooms .deco-view { flex: 1; justify-content: space-between; }
+  .deco > .deco-rooms .deco-view b { display: none; }
+  .view-turn { right: calc(40px + var(--safe-r)); bottom: calc(82px + var(--key) + 16px + var(--safe-b)); }
+  .flip .view-turn { right: auto; left: calc(20px + var(--safe-l)); bottom: calc(22px + var(--key) + 16px + var(--safe-b)); }
   .deco-sum { flex: none; }
   .deco-side { left: calc(166px + var(--safe-l)); right: calc(236px + var(--safe-r)); top: 8px; bottom: 8px; }
   .deco-bar, .deco-bar.hint { left: calc(8px + var(--safe-l)); bottom: calc(8px + var(--safe-b)); transform: none; width: 150px; max-width: none; flex-wrap: wrap; gap: 6px; }

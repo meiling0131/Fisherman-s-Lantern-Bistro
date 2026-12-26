@@ -690,14 +690,13 @@
   };
   /** 原来就有的摆设（床、小桌……）转过去的样子：key、more 说这会儿是什么情形；没有这张画是 null，照旧画正面。 */
   A.turned = (kind, r, key, more) => { const v = r ? look(kind, r) : null; return v && v[0] ? memo(`${kind}:${key}:${r}`, () => ink(v[0], false, 0, more, v[1])) : null; };
-  const HANG = A.HANG = -3;                                                    // 墙上的，正中在哪一行
   const frame = (o, time) => { const a = ART[o.id]; return a && a[3] ? a[3](o, time) : 0; };
-  /** 返回 { c, x, y, sort }，和 Room.sprite 一样。env.snowy：外头落着雪，从第几列起是露天的。 */
+  /** 返回 { c, x, y, sort }，和 Room.sprite 一样。env.snowy：外头落着雪，摆在院子里的（o.out）顶上积一层。 */
   A.sprite = (o, env) => {
     let c = A.draw(o.id, frame(o, env.time), o.r, env.state);
-    if (o.on === 'floor' && env.snowy && o.x >= env.snowy) c = c.snow || (c.snow = G.Objects.kit.snowed(c, 2));      // 院子里的落着雪
+    if (o.on === 'floor' && env.snowy && o.out) c = c.snow || (c.snow = G.Objects.kit.snowed(c, 2));      // 院子里的落着雪
     const x = o.x * TILE + Math.round((o.w * TILE - c.width) / 2), bottom = (o.y + o.h) * TILE;
-    if (o.on === 'wall') return { c, x, y: HANG - (o.y ? 0 : G.Home.ROW) - (c.height >> 1), sort: -49 };
+    if (o.box) return { c, x, y: Math.round((o.box[0] + o.box[1] - c.height) / 2), sort: -49 };
     if (o.on === 'rug') return { c, x, y: o.y * TILE + Math.round((o.h * TILE - c.height) / 2), sort: -44 };
     return { c, x, y: bottom - c.height + 1, sort: bottom - 1 };
   };

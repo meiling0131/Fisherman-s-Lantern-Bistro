@@ -238,7 +238,8 @@ test('挑空地方要快：满满一屋子、七级，给一件家具找遍每�
   let n = 0;
   for (const id of Object.keys(F)) { const f = F[id]; if (f.on !== 'floor' || n > 40) continue; const q = D.spots(s, id)[7 * n % 200]; if (q) { set(s, id, q.x, q.y); n++; } }
   assert.ok(n > 30);
-  const t = performance.now(), got = D.spots(s, 'stool').length, ms = performance.now() - t;
+  let got = 0;
+  const ms = Math.min(...[1, 2, 3, 4].map(() => { const t = performance.now(); got = D.spots(s, 'stool').length; return performance.now() - t; }));      // 机器正忙的时候一回不准，挑最快的
   assert.ok(got > 200); assert.ok(ms < 60, `找了 ${ms.toFixed(0)} 毫秒`);
 });
 
@@ -262,12 +263,12 @@ test('随便摆、随便转着看：四面里走得到的样样还走得到，�
   }
 });
 
-test('暖炉挨着哪面墙都行，当中不行；转过去看，挨着后墙的才有弯进墙里的烟管', () => {
+test('暖炉挨着哪面墙都行，当中不行；转过去看，烟管从挨着的那道墙出去', () => {
   const s = start({ cot: 5 });
   assert.equal(D.why(s, 'heater', 9, 2), ''); assert.equal(D.why(s, 'heater', 22, 8), ''); assert.equal(D.why(s, 'heater', 1, 11), ''); assert.equal(D.why(s, 'heater', 9, 14), '');
   assert.match(D.why(s, 'heater', 9, 8), /墙/);
   assert.ok(D.move(s, 'heater', 22, 8));
-  for (const v of VIEWS) { turnTo(s, v); H.enter(); assert.equal(!!at('heater').flue, v === 1, `第 ${v} 面`); H.leave(); }
+  for (const v of VIEWS) { turnTo(s, v); H.enter(); assert.equal(at('heater').flue, ['right', 'back', 'left', ''][v], `第 ${v} 面`); H.leave(); }
 });
 
 test('坏数据：转到没有的那一面、挂在没有的墙上、零头对不上的，都不出错；东西回到手里', () => {
@@ -279,4 +280,12 @@ test('坏数据：转到没有的那一面、挂在没有的墙上、零头对�
   assert.equal(back.home.own.hat, 3); assert.equal(back.home.own.stool, 2);
   assert.ok(back.home.put.filter((q) => q.id === 'stool').length === 1);
   for (const q of back.home.put) assert.equal(D.why(back, q.id, q.x, q.y, back.home.put.indexOf(q), q.r, q.room), '');
+});
+
+test('新拿的一件先比在整格上，好对齐；说了离哪儿近的，就挑最近的，半格也行', () => {
+  const s = start({ cot: 5 });
+  for (const id of ['bookcase', 'stool', 'scroll', 'tapestry']) { const q = D.spot(s, id); assert.ok(q.x % 1 === 0 && q.y % 1 === 0, `${id}：${JSON.stringify(q)}`); }
+  assert.deepEqual(D.spot(s, 'bookcase', { x: 12, y: 8 }), { x: 11, y: 7.5 });
+  const q = D.spot(s, 'bookcase', { x: 12, y: 8, whole: 1 });
+  assert.ok(q.x % 1 === 0 && q.y % 1 === 0, JSON.stringify(q));
 });

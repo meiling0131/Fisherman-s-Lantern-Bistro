@@ -81,9 +81,11 @@
     o.r = Sp.r(o.id || o.kind, at.r, f.v);
     const inn = inside(f.rooms, o.x + o.w / 2, o.y + o.h / 2);
     o.out = !!(inn && inn.out);
-    if (o.back) o.flue = !!inn && o.y === inn.y;          // 挨着后墙的，烟管弯进墙里；挨着别的墙，直着往上走
+    if (o.back) o.flue = !inn ? '' : o.y === inn.y ? 'back' : o.x === inn.x ? 'left' : o.x + o.w === inn.x + inn.w ? 'right' : '';      // 烟管从挨着的那道墙出去：后头的、左边右边的；挨着跟前那道的，直着往上走
     return o;
   }
+  /** 当它就摆在屋里，换到眼下这一面看是什么样；挂在别的墙上的看不见，是 null。写法同 map.objects，坐标给存档里的。 */
+  H.onto = (o) => { const q = onto(H.map.frame, o); return q && hung(q) ? H.hang(q, H.map.rows) : q; };
   /** (x, y)（格）在不在 q 这一间里；在哪一间，墙里、门洞里、屋外是 undefined。 */
   H.within = (q, x, y) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h;
   const inside = (H.roomAt = (rooms, x, y) => rooms.find((q) => H.within(q, x, y)));

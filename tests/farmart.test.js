@@ -84,6 +84,7 @@ test('后添的九样：长相晚一步到，没到的时候画成刚冒芽，�
   assert.ok(F.crop('cane', 4, 0).height > 28, '甘蔗比人高');
   assert.notEqual(F.crop('peanut', 4, 0), wait);
   for (const id of words('carrot_stand yam_stove peanut_bench')) assert.ok(G.DecorArt.draw(id, 0).width > 12, id);
+  { const [w, h] = size(G.DecorArt.draw('peanut_bench', 0, 1)); assert.ok(w <= 20 && h >= 32, `花生长凳竖过来是 ${w}×${h}`); }
   for (const id of words('carrot sweetpotato peanut')) { const [w, h] = size(F.giant(id)); assert.ok(w === 48 && h >= 40 && h <= 64, `大个头 ${id} 是 ${w}×${h}`); }
 });
 
