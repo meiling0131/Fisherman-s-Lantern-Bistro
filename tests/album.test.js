@@ -332,6 +332,10 @@ test('画像先生头一回来：第五天起，不营业的时候；讲完就�
   assert.equal(due(), 'album1');
   s.open = true;
   assert.equal(due(), '');
+  s.open = false; s.clock = 19;
+  assert.equal(due(), '', '天黑了没法画');
+  s.clock = 22;
+  assert.equal(G.Side.hold(s, () => {}), false, '睡前补的那一段也不是他');
   assert.ok(step);
   for (const home of [0, 3]) for (const pick of [0, 1]) {
     s.tale.home = home; s.side.pick = { half: pick };
@@ -339,4 +343,16 @@ test('画像先生头一回来：第五天起，不营业的时候；讲完就�
     assert.ok(lines.length <= 14, `${lines.length} 句`);
     for (const l of lines) assert.ok((l.text || '').length <= 34, l.text);
   }
+});
+
+test('画像先生排最后：别的故事这会儿也能开口，先让它们', () => {
+  const s = grown(13);
+  s.side.free = 0; s.open = false; s.clock = 10;
+  G.Home.leave();
+  G.Actor.place(G.player, 22, 23);
+  for (const a of G.Side.ARCS) if (!['album', 'maple'].includes(a.id)) for (const q of a.steps) s.side.seen[q.id] = 1;
+  assert.equal(G.Side.due(s), 'maple1', '柳三娘的伞先还回来');
+  s.side.seen.maple1 = 1;
+  assert.equal(G.Side.due(s), 'album1');
+  assert.equal(G.Side.ARCS.at(-1).id, 'album', '谁也没排在他后头');
 });

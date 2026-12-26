@@ -2,12 +2,12 @@
 (function (G) {
   'use strict';
 
-  const L = G.Lore, { on, ask, if0, if1, show } = L.kit, HER = '阿渔', HIM = '阿舟', MAN = '画像先生';
+  const L = G.Lore, { on, ask, if0, if1, show } = L.kit, HER = '阿渔', HIM = '阿舟', MAN = '画像先生', DUSK = 18;
 
-  // 第五天雪封了路，路扫开，他正好走到这儿。老存档头一回清静下来就见得着；画要等晚到的那一批
+  // 第五天雪封了路，路扫开，他正好走到这儿。老存档头一回清静下来就见得着；天黑了没法画，画要等晚到的那一批
   G.Side.add({
     id: 'album', rest: 1, free: true, when: (s) => G.Year.nth(s) >= 5, walk: (s) => G.Album.lone(s).length > 0,
-    steps: [{ id: 'album1', when: (s) => !s.open && !(G.LATE && G.LATE.length) }],
+    steps: [{ id: 'album1', when: (s) => !s.open && s.clock < DUSK && !(G.LATE && G.LATE.length) }],
   });
 
   L.add({
