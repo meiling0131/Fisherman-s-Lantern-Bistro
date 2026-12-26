@@ -128,7 +128,7 @@
   }
   function spot(slot, q) {
     const t = G.Map.nearestWalkable(G.map, Math.floor(q.x / TILE), Math.floor(q.y / TILE), 3) || { x: Math.floor(q.x / TILE), y: Math.floor(q.y / TILE) };
-    return { kind: 'album', act: 'album', slot, on: G.map, x: t.x, y: t.y, w: 1, h: 1, tall: 34, flat: true, stands: [t] };
+    return { kind: 'album', act: 'album', icon: 'albumpen', slot, on: G.map, x: t.x, y: t.y, w: 1, h: 1, tall: 34, flat: true, stands: [t] };
   }
   const rings = G.Px.memo();
   /** 地上一圈白灰点子，慢慢转：站这儿。 */
@@ -143,7 +143,7 @@
   R.signs.push(() => {
     const s = G.state;
     if (R.time - since > 0.3 || R.time < since) { since = R.time; survey(s); }
-    for (const m of marks) R.remind((m.x + 0.5) * TILE, m.y * TILE - 34, 'albumpen', true);
+    for (const m of marks) R.remind((m.x + 0.5) * TILE, m.y * TILE - 38, 'albumpen', true);
     if (from && R.time > from && !S.paused && !G.Talk.on()) { if (wish && !A.why(s, wish)) shoot(wish); else if (!wish || R.time > from + HOLD) from = 0; }      // 走到了、等到了就画；正说着话，等说完
   });
   S.extras.push({

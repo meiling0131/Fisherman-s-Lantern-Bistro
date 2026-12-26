@@ -481,7 +481,7 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .ap-x { position: absolute; right: calc(2px + var(--safe-r)); top: calc(4px + var(--safe-t)); width: 48px; height: 48px; border: 0; border-radius: 8px; background: none; color: var(--wood-dark); font-size: 28px; line-height: 1; }
 .ap-tabs { flex: none; }
 .ap:not(.tabs) .ap-tabs, .ap-tabs:empty { display: none; }
-.ap-tabs button { min-height: 44px; padding: 0 4px; font-family: var(--font-display); }
+.ap .ap-tabs button { min-height: 44px; padding: 0 4px; font-family: var(--font-display); }
 .ap-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 2px 1px 6px; }
 .ap-sec h4 { margin: 8px 0 5px; font: normal 16px/1.2 var(--font-display); color: var(--wood-dark); }
 .ap.tabs .ap-sec:not(.on), .ap.tabs .ap-sec h4, .ap-sec.info h4 { display: none; }
