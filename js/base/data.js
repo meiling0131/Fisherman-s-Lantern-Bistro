@@ -88,13 +88,13 @@
     wheel: {
       name: '捞鱼水车', max: 5, start: 0, reqRestaurant: 2,
       levels: [null, cost(1900, 40, 20, 2), cost(6400, 60, 40, 3), cost(19000, 100, 80, 4), cost(48000, 160, 140, 5), cost(112000, 240, 220, 6)],
-      rate: [0, 3, 4.5, 6, 8, 10], cap: [0, 12, 20, 30, 45, 60],
+      rate: [0, 3, 4, 5, 6.5, 8], cap: [0, 12, 20, 30, 45, 60],
       gets: [[], ['crucian', 'shrimp'], ['carp'], ['bass'], ['catfish'], ['trout']],
     },
     net: {
       name: '起网机', max: 5, start: 0, reqRestaurant: 3, needs: { pier: 1 },
       levels: [null, cost(4800, 60, 30, 3), cost(14000, 90, 60, 4), cost(38000, 140, 120, 5), cost(88000, 220, 200, 6), cost(176000, 320, 300, 8)],
-      rate: [0, 3, 4.5, 6, 8, 10], cap: [0, 12, 20, 30, 45, 60],
+      rate: [0, 3, 4, 5, 6.5, 8], cap: [0, 12, 20, 30, 45, 60],
       gets: [[], ['clam', 'crab'], ['sardine'], ['bream'], ['squid'], ['tuna']],
     },
     line: {
@@ -113,13 +113,13 @@
     lumber: {
       name: '伐木风车', max: 5, start: 0, reqRestaurant: 3, needs: { road: 1 }, unit: '根', thing: '木头',
       levels: [null, cost(3200, 20, 40, 2), cost(11000, 30, 80, 3), cost(29000, 40, 140, 4), cost(72000, 60, 220, 5), cost(144000, 80, 320, 6)],
-      rate: [0, 6, 10, 16, 24, 36], cap: [0, 60, 100, 160, 240, 360],
+      rate: [0, 6, 9, 14, 20, 29], cap: [0, 60, 100, 160, 240, 360],
       gets: [[], ['wood'], [], [], [], []],
     },
     quarry: {
       name: '采石吊架', max: 5, start: 0, reqRestaurant: 3, needs: { road: 1 }, unit: '块', thing: '石头',
       levels: [null, cost(3200, 40, 20, 2), cost(11000, 80, 30, 3), cost(29000, 140, 40, 4), cost(72000, 220, 60, 5), cost(144000, 320, 80, 6)],
-      rate: [0, 5, 8, 13, 20, 30], cap: [0, 50, 80, 130, 200, 300],
+      rate: [0, 5, 7, 11, 16.5, 24], cap: [0, 50, 80, 130, 200, 300],
       gets: [[], ['stone'], [], [], [], []],
     },
     // ---- 小馆的二楼，见 places/inn.js ----
