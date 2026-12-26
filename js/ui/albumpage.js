@@ -59,7 +59,7 @@
     cur.el.art.addEventListener('pointerup', (e) => { const dx = from ? e.clientX - from.x : 0; if (cur && cur.mode === 'look' && Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(e.clientY - from.y) * 1.5) turn(dx < 0 ? 1 : -1); from = null; });
     document.getElementById('layer').appendChild(node);
     window.addEventListener('keydown', keys, true);
-    Sc.lend(paint);
+    Sc.lend(paint, close);
     render();
     paint(0);
   }

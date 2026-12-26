@@ -106,7 +106,9 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     await p.evaluate(() => G.UI.photo('tree', null, (ok) => told.push(ok)));
     await p.tap('.ap-x');
     await p.waitForFunction(off);
-    assert.deepEqual(await p.evaluate(() => told), [true, false], '照完、不照，都只叫一声');
+    await p.evaluate(() => { G.UI.photo('tree', null, (ok) => told.push(ok)); G.Scenes.skip(); });      // 别处叫它收起来，也算不照
+    await p.waitForFunction(off);
+    assert.deepEqual(await p.evaluate(() => told), [true, false, false], '照完、不照，都只叫一声');
     assert.equal(await p.evaluate(() => G.Sim.paused), false);
   }
 
