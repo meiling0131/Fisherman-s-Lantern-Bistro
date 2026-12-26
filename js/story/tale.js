@@ -225,10 +225,7 @@
   }
   /** 像素点上是不是他。 */
   T.pick = (x, y) => { const a = T.zhou && T.zhou.actor; return !!a && G.Sim.seen(a) && G.Actor.hit(a, x, y); };
-  T.chat = () => {
-    const a = T.zhou.actor;
-    G.bus.emit('tale:chat', { text: G.pick(G.Story.CHAT), x: a.x, y: a.y });
-  };
+  T.chat = () => G.Zhou.greet(G.state);
 
   T.update = (dt, s) => {
     const n = T.night;
