@@ -180,11 +180,11 @@
       else R.burst(e.x, e.y, 6, [PAL.sand[0], PAL.sand[2], '#fff8e8'], 26, 80, 0.45);
     });
     on('fish:caught', (e) => {
-      const { name, tier } = G.FISH[e.sp], rare = tier === 3;
+      const { name, tier } = G.FISH[e.sp], rare = tier === 3 || G.Events.only(e.sp);
       if (e.big) {
         R.float(e.x, e.y - 8, `${e.cm} 厘米的大${name}！`, { icon: e.sp, big: true, color: GOLD, dur: 2.2 });
         R.burst(e.x, e.y - 4, 16, ['#ffd65a', '#fff6c8', PAL.foam], 58, 110, 0.8);
-      } else if (e.run) R.float(e.x, e.y - 6, '+' + e.n, { icon: e.sp, color: '#fff6c8', dur: 0.9 });
+      } else if (e.run && !rare) R.float(e.x, e.y - 6, '+' + e.n, { icon: e.sp, color: '#fff6c8', dur: 0.9 });
       else R.float(e.x, e.y - 6, (rare ? '稀有！' : `+${e.n} `) + name, { icon: e.sp, big: rare, color: rare ? GOLD : '#fff6c8' });
       if (e.record) R.float(e.x, e.y - 20, `新纪录 ${e.cm} 厘米`, { color: GOLD, dur: 1.8 });
       E.bag(e.sp, e.x, e.y, e.big);
@@ -192,7 +192,7 @@
     on('fish:escaped', (e) => R.float(e.x, e.y - 6, e.big ? '挣脱了！' : e.hand ? '滑走了' : `叉不住${G.FISH[e.sp].name}`, { color: '#ffb48a', big: !!e.big }));
     on('fish:toobig', (e) => R.float(e.x, e.y - 6, `${G.FISH[e.sp].name}要用鱼叉`, { color: '#ffb48a' }));
     on('run:bonus', (e) => {
-      R.float(e.x, e.y - 18, `连抓 ${e.streak} 条，多送一条！`, { icon: e.sp, color: GOLD, dur: 1.6 });
+      R.float(e.x, e.y - (e.streak ? 18 : 34), e.streak ? `连抓 ${e.streak} 条，多送一条！` : '一条没漏，多送一条！', { icon: e.sp, color: GOLD, dur: 1.6 });
       R.burst(e.x, e.y - 4, 10, ['#ffd65a', PAL.foam], 48, 110, 0.6);
     });
     on('trap:haul', (e) => { const o = G.Sim.nearTrap(); R.gather((o.x + 0.5) * TILE, (o.y + 0.5) * TILE, e.got); });

@@ -66,8 +66,8 @@
     });
     far('fish:gone', (e) => U.toast(`最后一条${G.ITEMS[e.sp].name}下锅了，做的是${name(e.id)}`));
     on('perk:chosen', (e) => U.toast(`得到锦囊「${G.PERKS[e.id].name}」：${G.PERKS[e.id].desc}`, 'good'));
-    on('run:start', (e) => { if (!G.Sim.resting) U.toast(e.kind === 'sea' ? '海边来鱼汛了！快去抓' : '河里来鱼汛了！快去抓', 'good'); });
-    on('run:end', (e) => U.toast(e.caught ? `鱼汛过去了，抓到 ${e.caught} 条${e.best > 1 ? `，最多连抓 ${e.best} 条` : ''}` : '鱼汛过去了，下回早点去', e.caught ? 'good' : ''));
+    on('run:start', (e) => { if (!G.Sim.resting && !e.rare) U.toast(e.kind === 'sea' ? '海边来鱼汛了！快去抓' : '河里来鱼汛了！快去抓', 'good'); });
+    on('run:end', (e) => e.rare || U.toast(e.caught ? `鱼汛过去了，抓到 ${e.caught} 条${e.best > 1 ? `，最多连抓 ${e.best} 条` : ''}` : '鱼汛过去了，下回早点去', e.caught ? 'good' : ''));
     on('glow:full', () => tell('glow', '灯笼攒满了！点它一下，菜价翻倍，客人涌进来', '灯笼满了，挑个好时候点亮', 'good'));
     on('glow:off', (r) => U.toast(r.served ? `渔火时刻：上了 ${r.served} 单，进账 ${r.earned} 金币` : '渔火熄了', r.served ? 'good' : ''));
     on('wish:new', (e) => tell('wish', `有客人慕名来吃「${name(e.id)}」，现做给他，付双倍`, `又有人慕名来吃${name(e.id)}，付双倍`, 'good'));

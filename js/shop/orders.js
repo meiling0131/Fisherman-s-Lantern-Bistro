@@ -16,6 +16,8 @@
     spice: '来个辣的', rice: '要带饭的', veg: '要带青菜的', soup: '来碗热汤',
   };
   O.match = (hint, id) => (hint === 'soup' ? G.RECIPES[id].style === 'stew' : !!G.RECIPES[id].needs[hint]);
+  /** 只说了个大概的客人、今天爱点一类的，这道配不配得上。稀罕的鱼做的要点名才上，不算在里头。 */
+  O.suits = (hint, id) => O.match(hint, id) && !G.Events.only(id);
 
   // ---------- 菜单 ----------
 
@@ -76,7 +78,7 @@
   };
   function place(s, p, c) {
     if (c.home && !G.Tale.night.cooked) return { stage: 'todo', id: c.want };          // 阿舟那碗要亲手现做，现成的不算
-    const ids = c.want ? [c.want] : dear(s, G.DISH_ORDER.filter((id) => O.match(c.hint, id)));
+    const ids = c.want ? [c.want] : dear(s, G.DISH_ORDER.filter((id) => O.suits(c.hint, id)));
     for (const [pile, stage] of [[p.have, 'ready'], [p.coming, 'cooking'], [p.extra, 'todo']]) {
       const id = ids.find((q) => pile[q] > 0);
       if (id) { pile[id]--; return { stage, id }; }
@@ -94,7 +96,7 @@
   O.ready = (s, c) => {
     if (c.home && !G.Tale.night.cooked) return '';
     if (c.want) return s.dishes[c.want] > 0 ? c.want : '';
-    return dear(s, G.DISH_ORDER.filter((id) => s.dishes[id] > 0 && O.match(c.hint, id)))[0] || '';
+    return dear(s, G.DISH_ORDER.filter((id) => s.dishes[id] > 0 && O.suits(c.hint, id)))[0] || '';
   };
 
   /** 现在点得到的菜：有没着落的现货，或者有人会做、没被点走的料也够。 */
@@ -113,7 +115,7 @@
     if (!ids.length) return null;
     if (ids.includes(c.ask)) return { want: c.ask, hint: '' };
     if (c.loose) {
-      const hints = Object.keys(O.HINTS).filter((h) => ids.filter((id) => O.match(h, id)).length > 1);
+      const hints = Object.keys(O.HINTS).filter((h) => ids.filter((id) => O.suits(h, id)).length > 1);
       if (hints.length) return { want: '', hint: G.pick(hints) };
     }
     const made = ids.filter((id) => p.have[id] > 0);
@@ -174,7 +176,7 @@
    */
   O.batch = (s, id) => {
     const max = G.Cooking.wokMax(s, id), k = G.serves(id);
-    const wants = (c) => c.want === id || (!c.want && O.match(c.hint, id));
+    const wants = (c) => c.want === id || (!c.want && O.suits(c.hint, id));
     let asked = 0;
     for (const [c, a] of O.plan(s).at) if (wants(c) && (a.stage === 'todo' || a.stage === 'lack')) asked++;
     const room = max ? sets(O.plan(s, wants).inv, id) : 0;

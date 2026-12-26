@@ -20,7 +20,7 @@
   Y.MARKUP = 0.1;                  // 用它做的菜卖贵几成
 
   // 一年里第几天过什么节。only 是只有第几年才有。带来的变化：
-  //   crowd 客人多几倍 | tip 小费几倍 | glow 渔火攒得快几倍 | like(菜谱) 客人偏爱什么 | run 多来一趟鱼汛 | pair 成双来 | wild 地上的时令料多一倍 | clear 一定放晴
+  //   crowd 客人多几倍 | tip 小费几倍 | glow 渔火攒得快几倍 | like(菜谱) 客人偏爱什么 | run 一早来一趟鱼汛 | pair 成双来 | wild 地上的时令料多一倍 | clear 一定放晴
   const FESTS = {
     6: { id: 'solstice', name: '冬至', desc: '都想喝口热汤', like: (r) => r.style === 'stew' },
     8: { id: 'eve', name: '除夕', desc: '来吃年夜饭，客人多三成', crowd: 1.3 },
@@ -29,7 +29,7 @@
     11: { id: 'exam', name: '会试', only: 1, desc: '街坊都点鲤鱼，替他讨彩头', like: (r) => !!r.needs.carp },
     13: { id: 'qingming', name: '清明', desc: '踏青去，地上的艾草多一倍', wild: true },
     14: { id: 'list', name: '放榜', only: 1, desc: '街坊来道喜，客人多三成', crowd: 1.3 },
-    17: { id: 'dragon', name: '端午', desc: '一早多来一趟鱼汛', run: true },
+    17: { id: 'dragon', name: '端午', desc: '一早来一趟大鱼汛', run: true },
     21: { id: 'seven', name: '七夕', desc: '客人成双成对地来', pair: true },
     24: { id: 'moon', name: '中秋', desc: '月亮最圆，客人多三成', crowd: 1.3, clear: true },
   };

@@ -48,6 +48,15 @@ test('机器升一级多一种鱼：水车到金鳟，起网机到金枪鱼', ()
   }
 });
 
+test('产量：一级不变，往上比从前慢一到两成；箱子没动，装得下更久的', () => {
+  const rate = (id) => G.BUILDINGS[id].rate.slice(1), was = { wheel: [3, 4.5, 6, 8, 10], net: [3, 4.5, 6, 8, 10], lumber: [6, 10, 16, 24, 36], quarry: [5, 8, 13, 20, 30] };
+  assert.deepEqual([rate('wheel'), rate('net'), rate('lumber'), rate('quarry')], [[3, 4, 5, 6.5, 8], [3, 4, 5, 6.5, 8], [6, 9, 14, 20, 29], [5, 7, 11, 16.5, 24]]);
+  for (const id of Object.keys(was)) {
+    rate(id).forEach((n, i) => { const k = n / was[id][i]; assert.ok(i ? k >= 0.8 - 1e-9 && k <= 0.9 + 1e-9 : k === 1, `${id} ${i + 1} 级 ${k.toFixed(2)}`); });
+    for (let lv = 1; lv <= 5; lv++) assert.ok(G.BUILDINGS[id].cap[lv] >= G.BUILDINGS[id].rate[lv] * 4, `${id} ${lv} 级的箱子装得下半天的`);
+  }
+});
+
 test('捞什么看缺什么：鱼篓里多的不捞，少的先捞', () => {
   const s = works({ wheel: 4, storage: 3 });
   s.inv = { crucian: 60, shrimp: 60, carp: 0, bass: 60, catfish: 60 };

@@ -55,14 +55,14 @@
       const left = t.list.filter((c) => !c.order).length;
       if (!left) continue;
       if (t.id) n[t.id] = left;
-      else for (const id of G.RECIPE_ORDER) if (G.Orders.match(t.hint, id)) fit[id] = G.Orders.HINTS[t.hint];
+      else for (const id of G.RECIPE_ORDER) if (G.Orders.suits(t.hint, id)) fit[id] = G.Orders.HINTS[t.hint];
     }
     return { n, fit };
   }
   const SEASON = { autumn: '秋天', winter: '冬天', spring: '春天', summer: '夏天' };
   /** 时令菜、节日菜、节气菜什么时候才有；平常的菜是空串。 */
   const inTime = (P.inTime = (id) => { const r = G.RECIPES[id]; return r.season ? SEASON[r.season] + '才有' : r.fest ? `${G.FESTS[r.fest].name}前后才有` : r.term ? `${G.Year.TERMS[r.term - 1]}前后才有` : ''; });
-  const seasonTag = (id) => { const r = G.RECIPES[id]; return G.Terms.off(G.state, id) === 0 ? `<span class="lv red">今天${G.Year.term(G.state)}</span>` : r.term && !r.season ? `<span class="lv leaf">${G.Year.TERMS[r.term - 1]}</span>` : r.season ? '<span class="lv leaf">时令</span>' : r.fest ? '<span class="lv leaf">应节</span>' : r.town ? `<span class="lv leaf">${G.Town.name(r.town)}</span>` : r.farm ? '<span class="lv leaf">自家种的</span>' : ''; };
+  const seasonTag = (id) => { const r = G.RECIPES[id]; return G.Terms.off(G.state, id) === 0 ? `<span class="lv red">今天${G.Year.term(G.state)}</span>` : r.term && !r.season ? `<span class="lv leaf">${G.Year.TERMS[r.term - 1]}</span>` : r.season ? '<span class="lv leaf">时令</span>' : r.fest ? '<span class="lv leaf">应节</span>' : r.town ? `<span class="lv leaf">${G.Events.only(id) ? '稀客' : G.Town.name(r.town)}</span>` : r.farm ? '<span class="lv leaf">自家种的</span>' : ''; };
   const needsHtml = (s, id) => {
     const r = G.RECIPES[id];
     return Object.keys(r.needs).map((it) => {
@@ -81,10 +81,10 @@
 
   /** 今天大家都爱点的菜。 */
   const likeTag = (s, id) => (G.Crowd.likes(s, id) ? '<span class="lv red">今天爱点</span>' : '');
-  /** 会做的菜：有人点的排最前，再是合随口点那几位的、鱼宴的主题菜、别的料齐的，最后是缺料的。 */
+  /** 会做的菜：有人点的排最前，再是合随口点那几位的、手上有稀客的、鱼宴的主题菜、别的料齐的，最后是缺料的。 */
   function recipes(s) {
     const { n: want, fit } = asked(s), hot = P.cur.hint;
-    const rank = (id) => (!G.Cooking.wokMax(s, id) ? (want[id] ? 4 : 5) : hot ? (G.Orders.match(hot, id) ? 0 : 3) : want[id] ? 0 : fit[id] ? 1 : G.Terms.off(s, id) === 0 ? 1.5 : G.Feast.hot(s, id) ? 2 : 3);
+    const rank = (id) => (!G.Cooking.wokMax(s, id) ? (want[id] ? 4 : 5) : hot ? (G.Orders.match(hot, id) ? 0 : 3) : want[id] ? 0 : fit[id] ? 1 : G.Events.only(id) ? 1.2 : G.Terms.off(s, id) === 0 ? 1.5 : G.Feast.hot(s, id) ? 2 : 3);
     const ids = G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id)).sort((a, b) => rank(a) - rank(b));
     let h = kinds(ids);
     for (const id of only(ids)) {
@@ -130,7 +130,7 @@
       const r = G.RECIPES[id], got = known.includes(id), can = G.Cooking.unlocked(s, id), low = got && stoveLevelFor(r.tier) > s.buildings.stove;
       h += `<div class="row food${can ? '' : ' locked'}">${ico(got ? id : 'ask', 'l')}<div>
         <div class="name">${got ? esc(r.name) + ' ' + price(G.menuPrice(s, id)) : '？？？'} ${seasonTag(id)}</div>
-        <div class="needs">${got ? needsHtml(s, id) : r.fest ? `<span class="need">${G.FESTS[r.fest].name}那天，去节庆台${G.FESTS[r.fest].play}就学会</span>` : r.town === 'sea' ? '<span class="need">出海，给渔火上的人送饭，他们会教</span>' : r.town ? `<span class="need">去${G.TOWNS[r.town].name}，跟${G.TOWNS[r.town].master.name}学</span>` : farmHint(s, id) ? `<span class="need">${farmHint(s, id)}</span>` : clueHtml(s, id)}</div></div>
+        <div class="needs">${got ? needsHtml(s, id) : r.fest ? `<span class="need">${G.FESTS[r.fest].name}那天，去节庆台${G.FESTS[r.fest].play}就学会</span>` : r.town === 'sea' ? '<span class="need">出海，给渔火上的人送饭，他们会教</span>' : r.town === 'run' ? '<span class="need">稀罕的鱼汛来了，抓到那条鱼就会</span>' : r.town ? `<span class="need">去${G.TOWNS[r.town].name}，跟${G.TOWNS[r.town].master.name}学</span>` : farmHint(s, id) ? `<span class="need">${farmHint(s, id)}</span>` : clueHtml(s, id)}</div></div>
         <div class="acts"><small>${can ? `做过 ${s.stats.cooked[id] || 0} 份` : low ? `灶台 ${stoveLevelFor(r.tier)} 级解锁` : got ? inTime(id) : '还没学会'}</small></div></div>`;
     }
     return h;
@@ -272,6 +272,7 @@
   P.seek = (it) => {
     if (!it) return;
     const s = G.state, from = G.Town.from(s, it), go = (act) => G.Sim.visit(G.map.objects.find((o) => o.act === act));
+    if (G.Events.only(it)) return G.RunUI.seek(it);
     const far = G.FISH[it] ? G.FISH[it].town === 'sea' : it === 'pepper' && !from;           // 外海才有的；哪个镇上买得到，就去镇上
     if (far || G.Town.at === 'sea') {
       P.close();

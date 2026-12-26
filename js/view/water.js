@@ -16,6 +16,9 @@
     if (f.air) { f.air = false; R.burst(f.x, f.y, 4, [PAL.foam, '#ffffff'], 26, 120, 0.4); G.Fx.ring(f.x, f.y, 0.45); }
     return 0;
   }
+  const edged = new WeakMap();
+  /** 描一圈亮边：稀罕的鱼一共没几条，混在寻常的鱼里也要一眼认得出。 */
+  const edge = (c) => { if (!edged.has(c)) edged.set(c, G.Px.outline(c, '#fff2a6')); return edged.get(c); };
   /** water：水里的当场就画；不是的话是沙滩上的，跟人和东西一起排前后。 */
   W.fish = (water) => {
     for (const f of G.fish) {
@@ -23,10 +26,15 @@
       if (land === water || !onScreen(f.x - 18, f.y - 18, 36, 36) || (G.Fight.cur && G.Fight.cur.fish === f)) continue;      // 正在拉的那条由 fight 画
       const alpha = Math.min(1, f.age / 0.8) * (f.out ? Math.max(0, f.fade) : 1), shell = f.sp === 'clam' || f.sp === 'crab', cos = Math.cos(f.ang), sin = Math.sin(f.ang);
       const beat = Math.floor(R.time * (shell ? 8 : f.mode === 'flee' || f.run ? 11 : f.mode === 'cruise' ? 5 : 1.6) + f.phase) % 2, step = shell && f.mode === 'pause' ? 0 : beat;
-      const c = !shell ? (f.big ? S.fishGiant : S.fish)(f.sp, f.ang, step) : f.big ? S.shellGiant(f.sp, step) : f.sp === 'clam' ? S.clam() : S.crab(step);
+      const rare = !!(f.run && f.run.slow), turn = Math.floor(R.time * 1.2 + f.phase);
+      let c = !shell ? (f.big ? S.fishGiant : S.fish)(f.sp, f.ang, step) : f.big ? S.shellGiant(f.sp, step) : f.sp === 'clam' ? S.clam() : S.crab(step);
       if (f.big) twinkles.push(f);
       if (land) { list.push({ sort: f.y, c, x: Math.round(f.x - c.width / 2), y: Math.round(f.y - c.height / 2), alpha }); continue; }
       const hop = f.run && !shell ? leap(f) : 0;
+      if (rare) {
+        c = edge(c);
+        if (f.ripple !== turn && !f.out && !G.Fishing.hidden(f)) { f.ripple = turn; G.Fx.ring(f.x, f.y, 0.6); }      // 走一段荡一圈水纹
+      }
       if (hop) ellipse(sx(f.x), sy(f.y) + 1, 4, 1, PAL.shadow);
       else if (f.run && !shell) {                               // 鱼汛里的鱼赶得急，身后拖着白浪
         const back = f.def.len * 0.7 + 2, bx = f.x - cos * back, by = f.y - sin * back, k = 3 + Math.floor(R.time * 9 + f.phase) % 3;
@@ -35,7 +43,7 @@
         wg.fillRect(sx(bx - cos * k), sy(by - sin * k), 2, 1);
       }
       const deep = G.map.terrain[Math.floor(f.y / TILE) * G.map.w + Math.floor(f.x / TILE)] === G.T.DEEP;
-      wg.globalAlpha = alpha * (shell ? 0.85 : hop ? 1 : deep ? 0.78 : 0.94);
+      wg.globalAlpha = alpha * (shell ? 0.85 : hop || rare ? 1 : deep ? 0.78 : 0.94);
       wg.drawImage(c, sx(f.x - c.width / 2), sy(f.y - c.height / 2) - hop);
       wg.globalAlpha = 1;
     }

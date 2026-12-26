@@ -10,8 +10,8 @@
   L.ids = G.RECIPE_ORDER.filter((id) => G.RECIPES[id].hidden);
   L.open = (s) => s.day >= L.FROM_DAY;
   const USED = new Set(L.ids.flatMap((id) => Object.keys(G.RECIPES[id].needs)));
-  /** 手上能拿来试的：节气的料，配得成地里那几道的才算，别的摆出来白白多出许多配不成的。 */
-  L.items = (s) => Object.keys(G.ITEMS).filter((it) => s.inv[it] > 0 && (!G.ITEMS[it].term || (USED.has(it) && G.Farm.open(s))));
+  /** 手上能拿来试的：节气的料，配得成地里那几道的才算，别的摆出来白白多出许多配不成的；稀罕的鱼抓到就会做，不拿来糟蹋。 */
+  L.items = (s) => Object.keys(G.ITEMS).filter((it) => s.inv[it] > 0 && !G.Events.only(it) && (!G.ITEMS[it].term || (USED.has(it) && G.Farm.open(s))));
   /** 还没试出来的；自己种了地，才有地里那几道。 */
   L.todo = (s) => L.ids.filter((id) => !s.known[id] && (!G.RECIPES[id].farm || G.Farm.open(s)));
   L.left = (s) => L.todo(s).length;

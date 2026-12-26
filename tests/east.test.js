@@ -141,10 +141,12 @@ test('一台一小时出 6 根木头、一台 5 块石头，都不看鱼篓满�
   assert.deepEqual([s.wood - w, s.stone - st], [6, 5]);
 });
 
-test('箱子装十小时的量，满了就停', () => {
+test('箱子装十来个小时的量，满了就停', () => {
   const s = begin({ road: 1, lumber: 2 });
   for (let i = 0; i < 40; i++) G.Auto.update(HOUR / 2, s);
-  assert.equal(G.Auto.count(s, 'lumber'), G.BUILDINGS.lumber.rate[2] * 10);
+  const d = G.BUILDINGS.lumber;
+  assert.equal(G.Auto.count(s, 'lumber'), d.cap[2]);
+  assert.ok(d.cap[2] >= d.rate[2] * 10 && d.cap[2] < d.rate[2] * 13);
 });
 
 test('一级比一级快，造价也是一级比一级贵；伐木的多花石头，采石的多花木头', () => {

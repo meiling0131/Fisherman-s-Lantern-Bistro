@@ -388,7 +388,7 @@
     const pier = map.spots.fisherPier, sea = n.water === 'sea' && !!pier;
     const river = map.spots.fisherRiver;
     const spot = sea ? { x: pier.x - (idx % 2), y: pier.y - Math.floor(idx / 2) } : river[idx % river.length];
-    go(n, spot);
+    go(n, spot === river[1] && G.Events.soon(s) ? { x: spot.x + 1, y: spot.y - 1 } : spot);        // 稀客快来了：好位置让给老板娘
     if (!there(n, dt)) return;
     n.actor.dir = sea ? 'down' : 'left';
     n.acc += (R.fishRate(s, n.res) * dt) / G.SEC_PER_HOUR;

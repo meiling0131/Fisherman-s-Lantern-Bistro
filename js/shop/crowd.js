@@ -92,7 +92,7 @@
   /** 这道菜今天是不是大家都爱点的。 */
   C.likes = (s, id) => {
     const like = C.of(s).like;
-    return !!like && (like === 'cheap' ? G.RECIPES[id].tier === 1 && G.serves(id) === 1 : G.Orders.match(like, id));
+    return !!like && (like === 'cheap' ? G.RECIPES[id].tier === 1 && G.serves(id) === 1 : G.Orders.suits(like, id));
   };
   C.markup = (s, id) => (C.likes(s, id) ? C.MARKUP : 0);
   C.tip = (s) => C.of(s).tip;

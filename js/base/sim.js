@@ -852,10 +852,13 @@
 
     return moveTo(x, y, true);
   };
-  /** 冲着这条鱼去：够得着就出手，够不着先走过去。 */
+  /** 冲着这条鱼去：够得着就出手，够不着先走过去。稀罕的汛里一共没几条：替她瞄好提前量，走到了自己出手。 */
   function hunt(f) {
-    const tool = G.tool(G.state);
-    return G.Fishing.inRange(G.player, f.x, f.y, tool) ? strikeAt(f.x, f.y) : approach(f.x, f.y, tool.hand || G.Fishing.onLand(f), f);
+    const tool = G.tool(G.state), rare = !!(f.run && f.run.slow), at = rare ? G.Fishing.aim(G.player, f) : f;
+    if (G.Fishing.inRange(G.player, f.x, f.y, tool)) return strikeAt(at.x, at.y);
+    const r = approach(f.x, f.y, rare || tool.hand || G.Fishing.onLand(f), f);
+    if (rare && G.player.intent) G.player.intent.aim = true;
+    return r;
   }
   /** 点在岸上东西露出水面的那半截上（脚下不是水，点的地方是水）。 */
   const over = (o, x, y) => y < o.y * TILE && G.Map.isWater(G.map, tileX(x), tileX(y)) && !G.Map.isWater(G.map, o.x, o.y);
@@ -1152,12 +1155,12 @@
     G.bus.emit('rest:end', { why: why || '', say: say || '', got });
     return 'wake';
   };
-  /** 有事该起来了：返回为什么，没事是空串。鱼汛在鱼篓还装得下几条、又没雇渔夫的时候叫。 */
+  /** 有事该起来了：返回为什么，没事是空串。鱼汛在鱼篓还装得下几条、又没雇渔夫的时候叫；稀罕的那种提前叫过了，见 village/shoal.js。 */
   function rouse(s, r) {
     if (G.Tale.night) return 'boat';
     if (G.Events.catWild()) return 'cat';
     if (r.kind !== 'open') return '';
-    if (G.Events.run && !r.run) { r.run = true; if (G.fishCap(s) - G.fishCount(s) >= NAP.room && !G.Residents.count(s, 'fisher')) return 'run'; }
+    if (G.Events.run && !G.Events.run.rare && !r.run) { r.run = true; if (G.fishCap(s) - G.fishCount(s) >= NAP.room && !G.Residents.count(s, 'fisher')) return 'run'; }
     if (r.at - s.clock <= NAP.prep && !r.prep) { r.prep = true; if (few(s)) return 'short'; }
     return '';
   }
@@ -1205,6 +1208,7 @@
     G.Days.morning(s);
     G.Cards.morning(s);
     G.Bath.morning(s);
+    G.Events.morning(s);
     return G.Events.catGift(s);
   }
 
@@ -1228,6 +1232,7 @@
     G.Residents.settle(s);
     G.Days.settle(s);
     G.Bath.settle(s);
+    G.Events.settle(s);
     G.Glow.reset();
     S.cancel();
     G.Restaurant.setOpen(s, false);
