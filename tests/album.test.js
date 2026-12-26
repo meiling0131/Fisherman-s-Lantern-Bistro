@@ -1,0 +1,342 @@
+'use strict';
+// 相册：二十八格各在哪儿照、这会儿为什么照不了、照下来记些什么、补上他、集够几张的礼、画像先生头一回来、存档。
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { G, record, grown } = require('./helpers');
+require('../js/ui/albumwords.js');      // 题字，晚到的，只有文字
+
+const A = G.Album, IDS = Object.keys(G.ALBUM), of = (group) => IDS.filter((id) => G.ALBUM[id].group === group);
+
+/** 第 day 天中午，楼都起好了、支线都讲完了的一局。home 是他哪天回来的，不写是还没回来。 */
+function year(day = 9, home = 0) {
+  const s = grown(day);
+  Object.assign(s.buildings, { pier: 3, dock: 5, bath: 3, garden: 1 });
+  s.tale.home = home; s.gate.free = 1; s.farm.at = 1;
+  s.side.free = 0;
+  for (const a of G.Side.ARCS) for (const q of a.steps) s.side.seen[q.id] = 24;
+  G.customers.length = 0;
+  G.Home.leave();
+  return s;
+}
+/** 站到那处的那一景跟前，h 点。 */
+function at(s, id, h = 12) {
+  const d = G.ALBUM[id], q = G.TOWNS[d.town].out.sights.find((x) => x.id === d.sight);
+  if (G.Town.at !== d.town) { if (G.Town.at) G.Town.back(); s.clock = 8; G.Town.go(d.town); }
+  s.clock = h;
+  if (q.area) s.towns[d.town].open[q.area] = 1;
+  G.Actor.place(G.player, q.at[0], q.at[1]);
+  return s;
+}
+/** 一年里的第 n 天。 */
+const on = (s, n) => { s.day = s.tale.from + n - 1; return s; };
+const fest = (id) => id.slice(5);
+
+test('二十八格，分三页；外头的十格对得上各镇的景，过节的八格对得上节', () => {
+  assert.equal(IDS.length, 28);
+  assert.deepEqual(['out', 'fest', 'home'].map((g) => of(g).length), [10, 8, 10]);
+  assert.equal(new Set(IDS.map((id) => G.ALBUM[id].name)).size, 28);
+  for (const id of of('out')) assert.ok(G.TOWNS[G.ALBUM[id].town].out.sights.some((q) => q.id === G.ALBUM[id].sight), id);
+  for (const id of of('fest')) { assert.ok(G.FESTS[fest(id)], id); assert.equal(Object.keys(G.ALBUM[id].themes).length, 3, id); }
+});
+
+test('没跟画像先生打过照面，哪儿都照不了；过了第六天、他回来了、老存档，一直能照', () => {
+  const s = year(3);
+  s.side.seen = {};
+  assert.equal(A.open(s), false);
+  assert.match(A.why(s, 'door'), /画像先生/);
+  s.side.seen.album1 = 24;
+  assert.equal(A.why(s, 'door'), '');
+  s.side.seen = {};
+  assert.equal(A.open(on(s, 7)), true, '老存档一进来就能用');
+  on(s, 3); s.tale.home = 2;
+  assert.equal(A.open(s), true);
+});
+
+test('外头的：得在那处、在那一景跟前，夜里的景要等天黑', () => {
+  const s = year(12);
+  assert.match(A.why(s, 'sand_crest'), /月牙镇/);
+  at(s, 'sand_crest');
+  assert.equal(A.why(s, 'sand_crest'), '');
+  G.Actor.place(G.player, 5, 30);
+  assert.match(A.why(s, 'sand_crest'), /跟前|再走/);
+  at(s, 'sand_spring', 12);
+  assert.match(A.why(s, 'sand_spring'), /天黑/);
+  at(s, 'sand_spring', 20);
+  assert.equal(A.why(s, 'sand_spring'), '');
+  assert.match(A.why(s, 'snow_lake'), /云顶镇/, '人在月牙镇，照不了云顶镇的');
+  G.Town.back();
+});
+
+test('外头的：他回来以后，要他也在；那一处他去不了的，不拦', () => {
+  const s = year(30, 24);
+  at(s, 'maple_bridge', 12);
+  G.Town.mate = null;
+  assert.match(A.why(s, 'maple_bridge'), /他/);
+  G.Town.mate = { actor: G.Actor.create('resident', 0, 0) };
+  assert.equal(A.why(s, 'maple_bridge'), '');
+  A.take(s, 'maple_bridge', {});
+  assert.ok(s.album.pics.maple_bridge.him);
+  G.Town.back();
+  const t = year(30, 24), had = G.TOWNS.sand.mate;
+  delete G.TOWNS.sand.mate;
+  at(t, 'sand_crest', 12);
+  G.Town.mate = null;
+  assert.equal(A.why(t, 'sand_crest'), '');
+  A.take(t, 'sand_crest', {});
+  assert.equal(t.album.pics.sand_crest.him, null, '他没跟来，画上空着');
+  G.Town.back();
+  if (had) G.TOWNS.sand.mate = had;
+});
+
+test('没听说过的地方、还不该说的事，不露名字', () => {
+  const s = year(5);
+  s.side.seen = { album1: 24 }; s.buildings.dock = s.buildings.bath = 0;
+  for (const id of ['maple_bridge', 'grove_sea', 'capital_gate', 'boat', 'reunion', 'school', 'red']) assert.equal(A.known(s, id), false, id);
+  assert.equal(A.known(s, 'bath'), false);
+  for (const id of ['sand_crest', 'snow_lake', 'door', 'tree', 'room', 'pier', 'fest_moon']) assert.equal(A.known(s, id), true, id);
+  for (const id of IDS.filter((q) => !A.known(s, q))) { const w = A.why(s, id); assert.ok(w); assert.doesNotMatch(w, /学堂|喜服|喜袍|嫁衣|中秋|考中|先生回|京城|枫桥|竹溪/, id); }
+  s.tale.home = 24;
+  for (const id of ['reunion', 'school', 'red']) assert.equal(A.known(s, id), true, id);
+});
+
+test('过节的：只有那天照得成；别的日子说得出还有几天', () => {
+  const s = year(9);
+  for (const id of of('fest')) {
+    const n = Array.from({ length: 24 }, (_, i) => i + 1).find((d) => (G.Year.fest(s, s.tale.from + d - 1) || {}).id === fest(id));
+    assert.equal(A.why(on(s, n), id), '', id);
+    assert.match(A.why(on(s, n === 1 ? 24 : n - 1), id), /明天/, id);
+    assert.equal(A.left(on(s, n), id), 0);
+    assert.equal(A.left(on(s, n + 1), id), 23);
+  }
+});
+
+test('家里的：楼没起、地没开、他没回来，都说得出缺什么', () => {
+  const s = year(9);
+  for (const id of ['door', 'tree', 'pier', 'field', 'room', 'bath', 'boat']) assert.equal(A.why(s, id), '', id);
+  s.buildings.pier = 0; assert.match(A.why(s, 'pier'), /码头/);
+  s.farm.at = 0; assert.ok(A.why(s, 'field'));
+  for (const id of ['reunion', 'school', 'red']) assert.ok(A.why(s, id), id);
+  s.tale.home = 8;
+  assert.equal(A.why(s, 'reunion'), '');
+  assert.match(A.why(s, 'school'), /3 样/);
+  s.zhou.kit = { bi: 9, mo: 9 };
+  assert.match(A.why(s, 'school'), /1 样/);
+  s.zhou.kit.zhi = 9;
+  assert.equal(A.why(s, 'school'), '');
+  assert.match(A.why(s, 'red'), /喜服|嫁衣/);
+  s.bazaar.wear = 'bride';
+  assert.match(A.why(s, 'red'), /他/);
+  s.zhou.wear = 'xipao';
+  assert.equal(A.why(s, 'red'), '');
+  s.bazaar.wear = '';
+  assert.match(A.why(s, 'red'), /你/);
+});
+
+test('家里那几处都走得到：一处一个站得住的地方，两处不挨着', () => {
+  const s = year(30, 24), from = G.Actor.tileOf(G.player), spots = of('home').map((id) => [id, A.where(s, id)]);
+  for (const [id, q] of spots) {
+    if (q.room) continue;
+    const t = { x: Math.floor(q.x / G.TILE), y: Math.floor(q.y / G.TILE) };
+    assert.ok(G.Map.walkable(G.map, t.x, t.y), `${id} 站不住 ${t.x},${t.y}`);
+    assert.ok(G.Path.find(G.map, from.x, from.y, t.x, t.y), id + ' 走不到');
+  }
+  const out = spots.filter(([, q]) => !q.room);
+  for (const [a, p] of out) for (const [b, q] of out) if (a < b) assert.ok(G.dist(p.x, p.y, q.x, q.y) > 40, `${a} 和 ${b} 挤在一起`);
+  assert.ok(out.length >= 8);
+});
+
+test('照一张：只记那几样；姿势、相框、题字写错了的照平常的来', () => {
+  const s = year(9), log = record('album:take');
+  s.bazaar.wear = 'moon'; s.clock = 13.3333;
+  A.take(s, 'door', { pose: 'hand', line: 2 });
+  assert.deepEqual(s.album.pics.door, { day: 9, at: 13.3, sky: G.Year.sky(s), theme: '', her: ['moon', s.wear.hat], him: null, pose: 'hand', frame: 'plain', line: 2 });
+  assert.deepEqual(log[0].p, { slot: 'door', first: true });
+  s.cat.home = false;
+  A.take(s, 'door', { pose: 'cat', frame: 'gui', line: 9 });
+  const p = s.album.pics.door;
+  assert.deepEqual([p.pose, p.frame, p.line], ['side', 'plain', 0]);
+  assert.equal(log[1].p.first, false, '新的盖掉旧的');
+  s.cat.home = true;
+  assert.ok(A.poses(s).includes('cat'));
+  A.take(s, 'door', { pose: 'cat' });
+  assert.equal(s.album.pics.door.pose, 'cat');
+  assert.equal(A.count(s), 1);
+});
+
+test('过节的记着挑了哪一样；没挑、挑错了算头一样', () => {
+  const s = year(9);
+  A.take(on(s, 8), 'fest_eve', { theme: 'vigil' });
+  assert.equal(s.album.pics.fest_eve.theme, 'vigil');
+  A.take(s, 'fest_eve', { theme: 'lion' });
+  assert.equal(s.album.pics.fest_eve.theme, 'couplet');
+});
+
+test('他回来以后照的，记着他那天穿什么；没回来时照的，能补上他，只补一回', () => {
+  const s = year(9), log = record('album:mend');
+  A.take(s, 'tree', { line: 1 });
+  assert.equal(A.mend(s, 'tree'), false, '人还没回来');
+  s.tale.home = 24; s.day = 26; s.zhou.wear = 'zhu'; s.zhou.hold = 'zheshan';
+  assert.deepEqual(A.lone(s), ['tree']);
+  assert.equal(A.mend(s, 'tree'), true);
+  assert.deepEqual(s.album.pics.tree.him, ['zhu', '', 'zheshan']);
+  assert.equal(s.album.pics.tree.late, 26);
+  assert.equal(s.album.pics.tree.day, 9, '日子还是那天的日子');
+  assert.equal(s.album.pics.tree.line, 1, '她写的那句留着');
+  assert.equal(A.mend(s, 'tree'), false);
+  assert.equal(log.length, 1);
+  assert.deepEqual(A.lone(s), []);
+  A.take(s, 'door', {});
+  assert.deepEqual(s.album.pics.door.him, ['zhu', '', 'zheshan']);
+  assert.equal(A.mend(s, 'door'), false);
+});
+
+test('集够 3、6、10、15、20、28 张各有一份礼，只给一回，东西真到手', () => {
+  const s = year(30, 24), log = record('album:gift');
+  s.cat.home = true;
+  assert.deepEqual(A.GIFTS.map((q) => q.n), [3, 6, 10, 15, 20, 28]);
+  for (const q of A.GIFTS) { for (const f of q.furn || []) assert.ok(G.FURNITURE[f], f); if (q.frame) assert.equal(G.FRAMES[q.frame].from, 'album'); assert.ok(q.name && (q.furn || q.frame)); }
+  IDS.forEach((id, i) => {
+    A.take(s, id, {}); A.take(s, id, {});
+    assert.equal(log.length, A.GIFTS.filter((q) => q.n <= i + 1).length, `第 ${i + 1} 张`);
+  });
+  assert.ok(G.Decor.owns ? G.Decor.owns(s, 'photoframe') : s.home.own.photoframe);
+  assert.equal(s.home.own.photoframe, 3);
+  for (const f of ['lang', 'jin', 'yue']) assert.equal(s.album.frames[f], 1, f);
+  assert.equal(A.next(s), null);
+  delete s.album.got[10];
+  A.take(s, 'door', {});
+  assert.ok(s.album.got[10], '漏给的，下回照的时候补上');
+});
+
+test('相框：素边谁都有；彩头铺的四样、集出来的三样，有了才用得上', () => {
+  const s = year(9), log = record('album:frame');
+  assert.deepEqual(Object.keys(G.FRAMES).filter((k) => G.FRAMES[k].from === 'prize'), ['gui', 'xue', 'tao', 'he']);
+  assert.equal(Object.keys(G.FRAMES).filter((k) => G.FRAMES[k].from === 'album').length, 3);
+  assert.deepEqual(A.frames(s), ['plain']);
+  assert.equal(A.give(s, 'gui'), true);
+  assert.equal(A.give(s, 'gui'), false);
+  assert.equal(A.give(s, 'nope'), false);
+  assert.deepEqual(A.frames(s), ['plain', 'gui']);
+  assert.equal(log.length, 1);
+  A.take(s, 'door', { frame: 'gui' });
+  assert.equal(s.album.pics.door.frame, 'gui');
+});
+
+test('相框挂墙上：记着挂的是哪一格；没挑过的，自己挂上最近照的、别处没挂着的', () => {
+  const s = year(9);
+  s.buildings.cottage = 5; s.home.own.photoframe = 2;
+  const a = { id: 'photoframe', x: 9, y: 0 }, b = { id: 'photoframe', x: 12, y: 0 };
+  s.home.put.push(a, b);
+  assert.equal(A.hung(s, a), '');
+  A.take(s, 'door', {}); s.day++; A.take(s, 'tree', {}); s.day++; A.take(s, 'pier', {});
+  assert.equal(A.hung(s, a), 'pier');
+  assert.equal(A.hung(s, b), 'tree');
+  assert.equal(A.hang(s, b, 'door'), true);
+  assert.equal(A.hung(s, b), 'door');
+  assert.equal(A.hang(s, b, 'bath'), false, '没照过的挂不上');
+  const t = G.deserialize(G.serialize(s)), kept = t.home.put.filter((q) => q.id === 'photoframe');
+  assert.deepEqual(kept.map((q) => A.hung(t, q)), ['pier', 'door'], '存档记得住');
+  t.home.put.find((q) => q.pic).pic = 'nope';
+  assert.ok(!G.deserialize(G.serialize(t)).home.put.some((q) => q.pic), '坏的收拾掉');
+});
+
+test('提醒：走到照得成、还没照过的地方才提；照过的、有客人的、他要到家那晚，都不提', () => {
+  const s = year(9), put = (id) => { const q = A.where(s, id); G.player.x = q.x; G.player.y = q.y; };
+  put('door');
+  assert.equal(A.near(s), 'door');
+  A.take(s, 'door', {});
+  assert.equal(A.near(s), '');
+  put('pier');
+  assert.equal(A.near(s), 'pier');
+  const c = { state: 'eat' };
+  G.customers.push(c); s.open = true;
+  if (G.Sim.hosting()) assert.equal(A.near(s), '');
+  G.customers.length = 0; s.open = false;
+  G.Tale.night = 'x';
+  assert.equal(A.near(s), '');
+  G.Tale.night = '';
+  s.buildings.pier = 0;
+  assert.equal(A.near(s), '');
+  at(s, 'sand_crest', 12);
+  assert.equal(A.near(s), 'sand_crest');
+  G.Town.back();
+});
+
+test('怎么才照得成：每一格都有一句人话；眼下办得到的才说领着去', () => {
+  const s = year(9);
+  for (const id of IDS) { const h = A.how(s, id); assert.ok(h.say && h.say.length <= 34, id + h.say); assert.equal(typeof h.go, 'boolean'); assert.doesNotMatch(h.say, /undefined|NaN|系统|功能|点击/); }
+  assert.equal(A.how(s, 'door').go, true);
+  assert.equal(A.how(s, 'fest_moon').go, false);
+  assert.equal(A.how(on(s, 24), 'fest_moon').go, true);
+  on(s, 9);
+  assert.equal(A.how(s, 'sand_crest').go, true, '驿站的车还开着');
+  s.clock = 22;
+  assert.equal(A.how(s, 'sand_crest').go, false, '没车了');
+});
+
+test('读档：坏的收拾干净，好的一样不少', () => {
+  const s = year(9);
+  A.take(s, 'door', { pose: 'lean' }); A.give(s, 'tao');
+  const good = JSON.stringify(s.album);
+  assert.equal(JSON.stringify(G.deserialize(G.serialize(s)).album), good);
+  s.album = {
+    pics: { door: s.album.pics.door, tree: { day: 'x', at: 99, sky: 7, her: 'moon', him: 5, pose: 'fly', frame: 'zz', line: 8, junk: 1 }, nope: { day: 1 }, pier: null, fest_eve: { day: 8, at: 20, sky: '晴天', theme: 'lion', her: ['nosuch', 'nohat'], him: ['no', 'no', 'no'], pose: 'side', frame: 'gui', line: 1, late: 'q' } },
+    frames: { tao: 1, zz: 1, gui: 0 }, got: { 3: 5, 4: 9, 6: 'x' },
+  };
+  const t = G.deserialize(G.serialize(s)).album;
+  assert.deepEqual(Object.keys(t.pics).sort(), ['door', 'fest_eve', 'tree']);
+  const q = t.pics.tree;
+  assert.deepEqual([q.pose, q.frame, q.line, q.him], ['side', 'plain', 0, null]);
+  assert.ok(q.day >= 1 && q.at >= 0 && q.at <= 24 && Array.isArray(q.her) && q.her.length === 2 && !('junk' in q));
+  assert.deepEqual([t.pics.fest_eve.theme, t.pics.fest_eve.frame], ['couplet', 'plain'], '没有的相框换成素边');
+  assert.deepEqual(t.pics.fest_eve.her, ['', '']);
+  assert.ok(!('late' in t.pics.fest_eve));
+  assert.deepEqual(t.frames, { tao: 1 });
+  assert.deepEqual(t.got, { 3: 5 });
+  for (const bad of [null, 5, 'x', [], { pics: 3, frames: null, got: [] }]) { s.album = bad; assert.deepEqual(G.deserialize(JSON.stringify(Object.assign(JSON.parse(G.serialize(year(9))), { album: bad }))).album, A.blank()); }
+});
+
+test('二十八张全满，存档多出来的不到 6 KB', () => {
+  const s = year(30, 24), before = Buffer.byteLength(G.serialize(s));
+  s.zhou.wear = 'xipao'; s.zhou.hat = 'flowerhat'; s.zhou.hold = 'rabbitlamp'; s.bazaar.wear = 'brocade';
+  for (const id of IDS) A.take(s, id, { pose: 'cheer', line: 2, theme: Object.keys(G.ALBUM[id].themes || { '': 0 })[2] });
+  const more = Buffer.byteLength(G.serialize(s)) - before;
+  assert.ok(more < 6144, `多了 ${more} 字节`);
+});
+
+test('题字：每格三句，他在不在各一套，补上他以后他添一句；不长、不重样，他没回来时不说漏嘴', () => {
+  const W = G.AlbumWords, seen = new Set();
+  const late = ['capital_gate', 'capital_lamps', 'reunion', 'school', 'red'];      // 他回来以后才照得成的
+  for (const id of IDS) for (const theme of Object.keys(G.ALBUM[id].themes || { '': 1 })) for (const both of [true, false]) {
+    const lines = W.lines(id, theme, both);
+    assert.equal(lines.length, A.LINES, id);
+    for (const l of lines) { assert.ok(l && l.length <= 15, `${id} ${l} ${l && l.length}`); assert.doesNotMatch(l, /undefined|系统|功能|点击|考中|中了|进士|先生娘/); if (!both && !late.includes(id)) assert.doesNotMatch(l, /学堂|学生|他回来那/); }
+    if (both || !late.includes(id)) lines.forEach((l, i) => { const key = `${id}:${both}:${i ? '' : theme}:${i}`; if (seen.has(key)) return; seen.add(key); assert.ok(!seen.has(l), '重样 ' + l); seen.add(l); });
+  }
+  for (const id of IDS) assert.equal(!!W.his(id), !late.includes(id), id);
+  for (const id of IDS.filter((q) => W.his(q))) assert.ok(W.his(id).length <= 15, W.his(id));
+  const p = { theme: 'feast', line: 0, him: null };
+  assert.equal(W.of('fest_eve', p).text, '多摆了一双筷子。没动');
+  assert.deepEqual(W.of('fest_eve', Object.assign(p, { him: ['', '', ''], late: 30 })), { text: '多摆了一双筷子。没动', his: W.his('fest_eve') });
+  assert.deepEqual(W.of('fest_eve', { theme: 'feast', line: 1, him: ['', '', ''] }), { text: '年年有今天。就这么说定了', his: '' });
+});
+
+test('画像先生头一回来：第五天起，不营业的时候；讲完就能照，话不长', () => {
+  const s = grown(4), step = G.Side.ARCS.find((a) => a.id === 'album').steps[0];
+  s.side.free = 0; s.open = false;
+  G.Home.leave();
+  assert.equal(G.Side.step(s, 'album').id, 'album1');
+  const due = () => { G.Actor.place(G.player, 22, 23); for (const a of G.Side.ARCS) if (a.id !== 'album') for (const q of a.steps) s.side.seen[q.id] = 1; return G.Side.due(s); };
+  assert.equal(due(), '');
+  s.day = 5;
+  assert.equal(due(), 'album1');
+  s.open = true;
+  assert.equal(due(), '');
+  assert.ok(step);
+  for (const home of [0, 3]) for (const pick of [0, 1]) {
+    s.tale.home = home; s.side.pick = { half: pick };
+    const lines = G.Lore.scene('album1', s).filter((l) => G.Side.fits(s, l));
+    assert.ok(lines.length <= 14, `${lines.length} 句`);
+    for (const l of lines) assert.ok((l.text || '').length <= 34, l.text);
+  }
+});
