@@ -1,5 +1,5 @@
-// 相册的画：舞台、小人和六个姿势、天色、相框、挂在墙上的小张。每一格的布景在 art/albumout.js、albumfest.js、albumhome.js。开了局才下载。
-// 用法：G.AlbumArt.draw(g, 宽, 高, 格子, { theme, her, him, pose }, 秒)；另外认得 day at sky 那天、几点、什么天气（不写是眼下的），foot 脚踩在几成高的地方，still 不要会动的。
+// 相册的画：舞台、小人和六个姿势、天色。每一格的布景在 art/albumout.js、albumfest.js、albumhome.js，相框和小张在 art/albumframe.js。开了局才下载。
+// 用法：G.AlbumArt.draw(g, 宽, 高, 格子, { theme, her, him, pose }, 秒)；另外认得 day at sky 那天、几点、什么天气（不写是眼下的），foot 脚踩在几成高的地方。
 // 小人是游戏里那一套，照边放大一倍（x2），所以布景里眼前的东西也这么放大，远处的照原样一格一格画。
 //
 // 一格布景：G.AlbumArt.add({ 格子 或 格子:哪一样: {
@@ -79,8 +79,8 @@
   }
 
   // ---------- 小人 ----------
-  // 人物照 1 倍拼好（换掉的手臂、手里的东西都在里头），描了边，再放大。内框 14 × 22，左右多留 PX 格、上头多留 PY 格好伸手
-  const PX = 7, PY = 6, BW = 14 + PX * 2, BH = 22 + PY;
+  // 人物照 1 倍拼好（换掉的手臂、手里的东西都在里头），描了边，再放大。内框 14 × 22，左右多留 PX 格、上头多留 PY 格：伸手，撑伞
+  const PX = 12, PY = 10, BW = 14 + PX * 2, BH = 23 + PY;
   const AX = (PX + 8) * 2, AY = (PY + 22) * 2;      // 脚底在放大以后的图上哪儿
   // 右边那只手臂走哪几格（左边的翻过来），一格画 2 × 2，最后一格是手。down 垂着，out 往旁边牵，up 举起来，point 指远处，hold 抱在胸前，lift 端着
   const ARM = {
@@ -104,11 +104,12 @@
   }
   const figures = new Map();
   /**
-   * 拼一个人：look 长相，dir 朝哪边，o = { l r 左右手臂摆成 ARM 里的哪样（朝左朝右的时候只有 r，是靠外的那只）, step 迈步, hold [画布, x, y] 手里的东西（内框里的格子）, back 画在手臂后头的 }。
-   * 返回放大好的图，脚底在 (AX, AY)。
+   * 拼一个人：look 长相，dir 朝哪边，o = { l r 左右手臂摆成 ARM 里的哪样（朝左朝右的时候只有 r，是靠外的那只）, step 迈步, hold [画布, x, y] 手里的东西（内框里的格子）, back 画在手臂后头的, busy 两只手都有事，自己带的东西先搁下 }。
+   * 自己手里拿着东西的（look.hold），画面右边那只手就提着它，不照 r 摆。返回放大好的图，脚底在 (AX, AY)，lamp 是手里亮着的灯 [x, y]（没有就不写）。
    */
   function figure(look, dir, o) {
-    const q = o || {}, key = JSON.stringify([look, dir, q.l, q.r, q.step, q.key]);
+    const q = Object.assign({}, o), own = !q.busy && look.hold && S.held && (dir === 'down' || dir === 'up') ? S.held(look, dir, q.step || 0) : null, key = JSON.stringify([look, dir, q.l, own ? 'own' : q.r, q.step, q.key]);
+    if (own) delete q.r;
     let c = figures.get(key);
     if (!c) {
       const pal = S.pal(look), sleeve = look.cape ? pal.y : pal.j && pal.j !== 'bare' ? pal.j : pal.c, under = C.dim(sleeve, 0.24), bare = look.sleeve === 'bare';
@@ -125,8 +126,16 @@
       if (q.r) arm(q.r, false);
       if (q.hold && !q.hold[3]) b.put(q.hold[0], PX + q.hold[1], PY + q.hold[2]);
       if (q.l === 'hug') for (const x of [1, 10]) b.r(PX + x, PY + 17, 3, 2, pal.s).r(PX + x, PY + 18, 3, 1, C.dim(pal.s, 0.12));      // 两只手搂在外头
-      c = x2(Px.out(dir === 'left' ? Px.flipX(b.c) : b.c));
+      c = Px.out(dir === 'left' ? Px.flipX(b.c) : b.c);
+      if (own) {      // 他自己带的：照描好边的小人那张 16 × 24 摆的。背过身去也还拿在画面右边，不去碰她
+        const m = Px.brush(c.width, c.height), back = dir === 'up', put = (under) => { for (const h of own) if (!!h.under === under) m.put(back ? Px.flipX(h.c) : h.c, PX + (back ? 16 - h.x - h.c.width : h.x), PY + h.y); };
+        put(true); m.put(c, 0, 0); put(false);
+        c = m.c;
+      }
+      c = x2(c);
       c.skin = pal.s;
+      const l = own && own.lamps && own.lamps[0];
+      if (l) c.lamp = [(PX + (dir === 'up' ? 16 - l.x : l.x)) * 2 - AX, (PY + l.y) * 2 - AY];
       if (figures.size > 90) figures.delete(figures.keys().next().value);
     } else figures.delete(key);
     figures.set(key, c);
@@ -164,7 +173,7 @@
     if (tilt) { for (let r = low - 2; r >= 0; r -= 2) g.drawImage(pic, 0, r, w, 2, X + lean(r), Y + r + (r < cut ? breath : 0), w, 2); }
     else { g.drawImage(pic, 0, cut, w, low - cut, X, Y + cut, w, low - cut); g.drawImage(pic, 0, 0, w, cut + 1, X, Y + breath, w, cut + 1); }
     face(g, c, X, Y + breath, q.dir || 'down', q.mood, t, q.seed || 0, tone, lean);
-    return { x: X, y: Y + breath };
+    if (c.lamp && tone[2] < 240) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.4 + 0.05 * Math.sin(t * 5); g.drawImage(glow.warm(24), X + AX + c.lamp[0] - 24, Y + AY + breath + c.lamp[1] - 24); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   }
   /** 给他留的地方：照他的样子描一圈淡淡的虚线。 */
   function hollow(g, c, x, y, night, t) {

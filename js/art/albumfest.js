@@ -105,7 +105,7 @@
   function paste(g, L, q, t, hold) {
     const { cx, gy } = L, up = 15, a = q.him ? q.him : q.her, b2 = q.him ? q.her : q.shape, X1 = cx - 24, X2 = cx + 24;
     g.drawImage(K.tint(part('pastestool', () => prop('pastestool', 19, 8, (b) => b.r(0, 0, 19, 2, WOODL).r(0, 1, 19, 1, WOOD).r(1, 2, 3, 6, WOOD).r(15, 2, 3, 6, WOODD).r(4, 4, 11, 1, WOODD))), q.tone), X1 - 21, gy - 14);
-    stand(g, figure(a, 'up', { l: 'up', r: 'up' }), X1, gy, { t, tone: q.tone, seed: 2, dir: 'up', lift: up });
+    stand(g, figure(a, 'up', { l: 'up', r: 'up', busy: true }), X1, gy, { t, tone: q.tone, seed: 2, dir: 'up', lift: up });
     const c = figure(b2, 'left', { r: 'raise', hold, key: hold ? 'h' + hold[5] : '' });
     if (q.him) stand(g, c, X2, gy, { t, tone: q.tone, seed: 1, dir: 'left', mood: t % 5 > 3.2 ? 'joy' : 'open' }); else hollow(g, c, X2, gy, q.night, t);
   }
@@ -126,7 +126,7 @@
       sky(b, L) { hamlet(b, L, L.gy - 46, true); b.r(0, L.gy - 46, L.W, 60, L.night ? '#8fa2d0' : '#eef4fc'); },
       back(b, L) {
         const { cx, gy, W } = L; cosy(b, L, { wall: '#e4dccb', base: '#7a5a4a', strings: false });
-        scroll(b, cx, gy - 108, 60, 46, (q, x, y, w, h) => { for (let i = 0; i < 46; i++) q.r(x + 3 + i, Math.round(y + h - 5 - i * 0.62 - Math.sin(i * 0.2) * 3), 2, i < 18 ? 3 : 2, '#4a3a40'); for (let i = 0; i < 18; i++) q.p(x + 22 + i, Math.round(y + h - 19 + i * 0.3), '#4a3a40').p(x + 14 - Math.round(i * 0.3), y + h - 13 - i, '#4a3a40'); each([[11, 8], [8, 18], [21, 12], [30, 7], [40, 4], [46, 12], [36, 17], [27, 24], [42, 27]], (dx, dy) => blossom(q, x + dx, y + dy, [[11, 8], [8, 18], [21, 12], [30, 7]].some(([a, b2]) => a === dx && b2 === dy))); q.r(x + w - 8, y + h - 9, 5, 5, '#d8322c').r(x + w - 7, y + h - 8, 1, 3, '#ffd0c0').r(x + w - 5, y + h - 8, 1, 3, '#ffd0c0'); });
+        scroll(b, cx, Math.max(3, gy - 108), 60, 46, (q, x, y, w, h) => { for (let i = 0; i < 46; i++) q.r(x + 3 + i, Math.round(y + h - 5 - i * 0.62 - Math.sin(i * 0.2) * 3), 2, i < 18 ? 3 : 2, '#4a3a40'); for (let i = 0; i < 18; i++) q.p(x + 22 + i, Math.round(y + h - 19 + i * 0.3), '#4a3a40').p(x + 14 - Math.round(i * 0.3), y + h - 13 - i, '#4a3a40'); each([[11, 8], [8, 18], [21, 12], [30, 7], [40, 4], [46, 12], [36, 17], [27, 24], [42, 27]], (dx, dy) => blossom(q, x + dx, y + dy, [[11, 8], [8, 18], [21, 12], [30, 7]].some(([a, b2]) => a === dx && b2 === dy))); q.r(x + w - 8, y + h - 9, 5, 5, '#d8322c').r(x + w - 7, y + h - 8, 1, 3, '#ffd0c0').r(x + w - 5, y + h - 8, 1, 3, '#ffd0c0'); });
         const vx = cx + Math.min(86, W * 0.44); set(b, prop('plumvase', 17, 38, (q) => { q.ell(8.5, 31, 5.6, 6, '#7fb0a0').ell(7, 30, 3, 4, '#b8dcd0').r(6, 22, 5, 5, '#7fb0a0').r(5, 21, 7, 2, '#b8dcd0').r(5, 37, 7, 1, '#5f8a80'); for (let i = 0; i < 20; i++) q.p(8 + Math.round(Math.sin(i * 0.3) * 2 + i * 0.2), 21 - i, '#5a4048').p(8 - Math.round(i * 0.4), 20 - Math.round(i * 0.7), '#5a4048'); each([[11, 2], [14, 7], [8, 8], [4, 9], [1, 6], [10, 13], [5, 15]], (x, y) => q.r(x - 1, y, 3, 1, '#f0506a').r(x, y - 1, 1, 3, '#f0506a').p(x, y, '#ffe27a')); }), vx, gy - 2);
       },
       live(g, L, t) { if (!L.tall) lantern(g, L.cx - 50, 6, 10, t, 2, 1); },
@@ -157,7 +157,7 @@
       far: 48, foot: 0.75, look: 'snow', inside: true, only: 'night', clear: true,
       sky(b, L) { hamlet(b, L, L.gy - 46, true); b.r(0, L.gy - 46, L.W, 60, '#8fa2d0'); },
       air(g, L, t) { const d = L.tall ? 24 : 78, y = L.gy - (L.tall ? 84 : 68); fireworks(g, t, [[L.cx - d - 6, y, '#ff8a6a', 0], [L.cx + d + 4, y + 2, '#8ae0ff', 0.4], [L.cx - d + 8, y + 6, '#ffd65a', 0.62], [L.cx + d - 8, y - 4, '#ff9ad0', 0.85]], 17); },
-      back(b, L) { cosy(b, L, { wall: '#e2a878', base: '#8a3a30', strings: false }); const { cx, gy } = L; b.r(cx - 24, gy - 98, 48, 34, LINE).r(cx - 23, gy - 97, 46, 32, GOLD).r(cx - 21, gy - 95, 42, 28, RED); glyph(b, 'fu', cx - 11, gy - 92, '#ffe08a', 2); },
+      back(b, L) { cosy(b, L, { wall: '#e2a878', base: '#8a3a30', strings: false }); const { cx, gy } = L, y = Math.max(4, gy - 98); b.r(cx - 24, y, 48, 34, LINE).r(cx - 23, y + 1, 46, 32, GOLD).r(cx - 21, y + 3, 42, 28, RED); glyph(b, 'fu', cx - 11, y + 6, '#ffe08a', 2); },
       live(g, L, t) { if (!L.tall) for (const s of [-1, 1]) lantern(g, L.cx + s * 44, 6, 6, t, 2, s); },
       front(b, L) { spread(b, L, 190, '#d8403a', [[dish('chicken'), -70, -1], [dish('shrimp'), 48, -2], [dish('dumpling'), -45, 2], [winepot(), 76, -1], [dish('fish'), 0, 3], [dish('meat'), -23, 6], [dish('greens'), 24, 6]]); },
       over(g, L, t) { steam(g, L.cx - 70, L.gy - 14, t, 2); steam(g, L.cx + 48, L.gy - 14, t + 4, 2); },
@@ -237,7 +237,7 @@
       },
       live(g, L, t) { garland(g, -4, L.W + 4, Math.max(2, L.gy - 104), Math.round(L.W / 24), 17, t, 1); },
       group(g, L, q, t) {
-        const w = Math.sin(t * 1.8) > 0 ? 'out' : 'low', a = figure(q.her, 'down', { r: w, l: 'point' }), c = figure(q.him || q.shape, 'down', { l: w, r: 'point' });
+        const w = Math.sin(t * 1.8) > 0 ? 'out' : 'low', a = figure(q.her, 'down', { r: w, l: 'point' }), c = figure(q.him || q.shape, 'down', { l: w, r: 'point', busy: true });
         if (q.him) stand(g, c, L.cx + 18, L.gy, { t, tone: q.tone, seed: 2 }); else hollow(g, c, L.cx + 18, L.gy, true, t);
         stand(g, a, L.cx - 18, L.gy, { t, tone: q.tone, seed: 1, mood: t % 6 > 4.4 ? 'joy' : 'open' });
         handlamp(g, L.cx - 40, L.gy - 26, t, 'rabbit'); if (q.him) handlamp(g, L.cx + 40, L.gy - 26, t + 1, 'round');
@@ -307,7 +307,7 @@
       sky(b, L) { ridge(b, L.hz, 22, C.mix(L.cols[3], '#5f98a0', 0.45), 1.2, L.H); water(b, L.hz, L.H, SEA[L.phase]); },
       air(g, L, t) { glints(g, L.W, L.hz, L.gy, t, '#ffffff', 16); dragonboat(g, L, L.hz + 12, t, 0.5); },
       back(b, L) { const { W, gy } = L; boards(b, gy - 10, ['#d8a068', '#bd8248', '#94602f']); b.r(0, gy - 11, W, 2, '#e8bc84'); pavilion(b, L); },
-      live(g, L, t) { const xs = L.tall ? [-34, 34] : [-74, -43, 43, 74]; xs.forEach((dx, i) => { const sw = Math.sin(t * 1.1 + i) * 1.6; g.fillStyle = '#d8cc8a'; for (let j = 0; j < 8; j++) g.fillRect(Math.round(L.cx + dx + sw * j / 8), 16 + j, 1, 1); g.drawImage(K.tint(zongzis(), L.tone), Math.round(L.cx + dx + sw - 15), 22); }); },
+      live(g, L, t) { const xs = L.tall ? [-34, 34] : [-74, -43, 43, 74]; xs.forEach((dx, i) => { const sw = Math.sin(t * 1.1 + i) * 1.6; g.fillStyle = '#d8cc8a'; for (let j = 0; j < 8; j++) g.fillRect(Math.round(L.cx + dx + sw * j / 8), 16 + j, 1, 1); const c = K.tint(zongzis(), L.tone); g.drawImage(c, Math.round(L.cx + dx + sw - c.width / 2), 22); }); },
       front(b, L) { spread(b, L, 176, '', [[prop('leafpile', 25, 10, (q) => { for (let i = 0; i < 6; i++) q.r(i, 1 + i, 20 - (i % 2) * 3, 2, ['#4d9a44', '#6fb450', '#3f8544'][i % 3]).r(i + 2, 1 + i, 14, 1, '#a8dc6a'); }), -26, 2], [ricebasin(), -66, 1], [dish('zongzi'), 12, 4], [bowl('#8a2a34', 6), 42, 2], [prop('threadreel', 11, 10, (q) => { q.r(1, 1, 9, 2, WOOD).r(1, 8, 9, 2, WOOD); each([[0, '#e2483a'], [1, '#ffd65a'], [2, '#4f9ad8'], [3, '#6fb450'], [4, '#ffffff']], (i, c) => q.r(3, 3 + i, 5, 1, c)); }), 66, 0]]); },
       lights: (L) => [{ x: L.cx, y: L.gy - 18, r: 110, k: 0.76, dark: 1 }],
     },
@@ -353,7 +353,7 @@
       sky(b, L) { stars(b, L.hz, 24); moon(b, L.cx, L.gy - 50, 17); garden(b, L); },
       back(b, L) { courtyard(b, L); for (const s of [-1, 1]) set(b, pot('summer'), L.cx + s * Math.min(98, L.W * 0.5), L.gy - 2); },
       live(g, L, t) { if (!L.tall) for (const s of [-1, 1]) lantern(g, L.cx + s * 50, L.gy - 66, 3, t, 2, s); },
-      group(g, L, q, t) { const { cx, gy } = L, a = figure(q.her, 'down', { r: 'lift', l: 'lift' }), c = figure(q.him || q.shape, 'down', { l: 'lift', r: 'lift' }); if (q.him) stand(g, c, cx + 18, gy, { t, tone: q.tone, seed: 2, mood: 'shut' }); else hollow(g, c, cx + 18, gy, true, t); stand(g, a, cx - 18, gy, { t, tone: q.tone, seed: 1, mood: 'shut' }); each(q.him ? [[-18, '#ff8ab0'], [18, '#8ad0ff']] : [[-18, '#ff8ab0']], (dx, col) => { const x = cx + dx; g.fillStyle = '#f4f8ff'; g.fillRect(x + 12, gy - 27, 1, 8); g.fillStyle = col; for (let i = -11; i <= 12; i++) g.fillRect(x + i, Math.round(gy - 16 + Math.sin((i + 11) / 23 * 3.14) * (5 + Math.sin(t * 2 + dx))), 1, 1); if (Math.sin(t * 3 + dx) > 0.3) { g.fillStyle = '#ffffff'; g.fillRect(x + 11, gy - 29, 3, 1); g.fillRect(x + 12, gy - 30, 1, 3); } }); },
+      group(g, L, q, t) { const { cx, gy } = L, a = figure(q.her, 'down', { r: 'lift', l: 'lift' }), c = figure(q.him || q.shape, 'down', { l: 'lift', r: 'lift', busy: true }); if (q.him) stand(g, c, cx + 18, gy, { t, tone: q.tone, seed: 2, mood: 'shut' }); else hollow(g, c, cx + 18, gy, true, t); stand(g, a, cx - 18, gy, { t, tone: q.tone, seed: 1, mood: 'shut' }); each(q.him ? [[-18, '#ff8ab0'], [18, '#8ad0ff']] : [[-18, '#ff8ab0']], (dx, col) => { const x = cx + dx; g.fillStyle = '#f4f8ff'; g.fillRect(x + 12, gy - 27, 1, 8); g.fillStyle = col; for (let i = -11; i <= 12; i++) g.fillRect(x + i, Math.round(gy - 16 + Math.sin((i + 11) / 23 * 3.14) * (5 + Math.sin(t * 2 + dx))), 1, 1); if (Math.sin(t * 3 + dx) > 0.3) { g.fillStyle = '#ffffff'; g.fillRect(x + 11, gy - 29, 3, 1); g.fillRect(x + 12, gy - 30, 1, 3); } }); },
       front(b, L) { spread(b, L, 138, '#6a7ac8', [[dish('melon'), -46, 1], [prop('needles', 17, 8, (q) => { q.r(0, 4, 17, 4, '#fbf4e8').r(0, 4, 17, 1, '#ffffff'); each([[1, '#e2483a'], [4, '#ffd65a'], [7, '#4f9ad8'], [10, '#5fb450'], [13, '#c88ae0']], (x, c) => q.r(x + 1, 0, 1, 5, '#e8f0fc').r(x, 5, 3, 2, c)); }), 0, 3], [dish('cakes'), 44, 1]]); },
       over(g, L, t) { fireflies(g, t, Array.from({ length: 6 }, (_, i) => [hash2(i, 41) * L.W, L.gy - 60 + hash2(i, 42) * 60])); },
       lights: (L) => [-1, 1].map((s) => ({ x: L.cx + s * 50, y: L.gy - 48, r: 64, k: 0.95 })).concat({ x: L.cx, y: L.gy - 6, r: 104, k: 0.84, dark: 1 }),
@@ -390,7 +390,7 @@
       sky(b, L) { stars(b, L.hz, 18); moon(b, L.cx, L.gy - 52, 19); garden(b, L, K.LEAF.osmanthus); },
       back(b, L) { courtyard(b, L); set(b, pot('autumn'), L.cx + Math.min(100, L.W * 0.5), L.gy - 2); set(b, pot('autumn'), L.cx - Math.min(100, L.W * 0.5), L.gy - 2); },
       live(g, L, t) { if (!L.tall) for (const s of [-1, 1]) lantern(g, L.cx + s * 50, L.gy - 66, 3, t, 2, s); },
-      front(b, L) { bough(b, L.W + 4, 4, -1, Math.min(92, L.W * 0.5), 22, 'osmanthus', 10, 6); spread(b, L, 156, '', [[prop('pomelo', 15, 14, (q) => q.ell(7.5, 8, 7, 5.8, '#c8d85a').ell(6, 6.6, 4.4, 3.4, '#e8f08a').r(7, 1, 1, 2, '#6a4a30').r(8, 0, 4, 2, '#5fa244')), -58, 1], [cup(), -32, 3], [dish('mooncake'), 0, 3], [cup(), 32, 3], [winepot(), 54, 0]]); },
+      front(b, L) { bough(b, L.W + 4, 2, -1, Math.min(84, L.W * 0.3), 16, 'osmanthus', 9, 6); spread(b, L, 156, '', [[prop('pomelo', 15, 14, (q) => q.ell(7.5, 8, 7, 5.8, '#c8d85a').ell(6, 6.6, 4.4, 3.4, '#e8f08a').r(7, 1, 1, 2, '#6a4a30').r(8, 0, 4, 2, '#5fa244')), -58, 1], [cup(), -32, 3], [dish('mooncake'), 0, 3], [cup(), 32, 3], [winepot(), 54, 0]]); },
       over(g, L, t) { steam(g, L.cx + 32, L.gy - 6, t, 1); },
       lights: (L) => [-1, 1].map((s) => ({ x: L.cx + s * 50, y: L.gy - 48, r: 66, k: 0.96 })).concat({ x: L.cx, y: L.gy - 4, r: 108, k: 0.84, dark: 1 }),
     },
@@ -481,7 +481,7 @@
   function swing(g, L, sw, q, t) {
     const { cx, gy } = L, y0 = 18, y1 = gy - 8 - Math.round(Math.abs(sw) * 0.35), at = (k) => sw * k, rope = shade('#e6cf9a', L.tone), rope2 = shade('#a88850', L.tone);
     for (const s of [-1, 1]) for (let y = y0; y < y1; y++) { const k = (y - y0) / (y1 - y0), x = Math.round(cx + s * (30 + 4 * k) + at(k)); g.fillStyle = y % 4 < 2 ? rope : rope2; g.fillRect(x, y, 2, 1); }
-    if (q) { const X0 = cx + sw, c = figure(q.him || q.shape, 'down', { r: 'up', l: 'low' }), a = figure(q.her, 'down', { l: 'up', r: 'low' }); if (q.him) stand(g, c, X0 + 16, y1 + 5, { t, tone: q.tone, seed: 2, sit: true, mood: 'open' }); else hollow(g, c, X0 + 16, y1 + 5, q.night, t); stand(g, a, X0 - 16, y1 + 5, { t, tone: q.tone, seed: 1, sit: true, mood: 'joy' }); }
+    if (q) { const X0 = cx + sw, c = figure(q.him || q.shape, 'down', { r: 'up', l: 'low', busy: true }), a = figure(q.her, 'down', { l: 'up', r: 'low' }); if (q.him) stand(g, c, X0 + 16, y1 + 5, { t, tone: q.tone, seed: 2, sit: true, mood: 'open' }); else hollow(g, c, X0 + 16, y1 + 5, q.night, t); stand(g, a, X0 - 16, y1 + 5, { t, tone: q.tone, seed: 1, sit: true, mood: 'joy' }); }
     const b = K.tint(prop('swingboard', 40, 3, (r) => r.r(0, 0, 40, 3, WOODL).r(0, 0, 40, 1, '#f0d0a0').r(0, 2, 40, 1, WOOD)), L.tone); g.drawImage(b, Math.round(cx + sw - b.width / 2), y1 - 3);
     if (!q) return; g.fillStyle = shade('#3a2434', L.tone); for (const dx of [-21, -12, 11, 20]) g.fillRect(Math.round(cx + sw + dx - 2 + sw * 0.15), y1 + 6, 5, 5);      // 板底下晃着的脚
   }
@@ -497,7 +497,14 @@
   /** 水边的亭子：两根柱子、一道梁、一溜竹帘。 */
   function pavilion(b, L) { const { W, gy, cx } = L; for (const s of [-1, 1]) { const x = cx + s * Math.min(92, W * 0.47); b.r(x - 5, 0, 10, gy - 6, LINE).r(x - 4, 0, 8, gy - 7, '#a8432f').r(x - 4, 0, 2, gy - 7, '#d8705a').r(x - 7, gy - 10, 14, 6, '#b8b4bc').r(x - 7, gy - 10, 14, 1, '#e0dce2'); } b.r(0, gy - 26, W, 3, '#a8432f').r(0, gy - 26, W, 1, '#d8705a'); for (let x = 3; x < W; x += 9) b.r(x, gy - 23, 2, 13, '#a8432f').r(x, gy - 23, 1, 13, '#d8705a'); b.r(0, 0, W, 9, '#8a5a3a').r(0, 8, W, 2, '#5a3420'); for (let x = 0; x < W; x++) if (x % 3) b.r(x, 10, 1, 6 + (Math.floor(x / 26) % 2) * 3, x % 3 === 1 ? '#c8b86a' : '#a8984c'); b.r(0, 13, W, 1, '#7c6c38'); }
   /** 一串三只粽子，长长短短吊着。 */
-  const zongzis = () => prop('zongzistring', 21, 20, (b) => { for (const [x, y] of [[0, 5], [13, 7], [6, 13]]) { b.line(10, 0, x + 4, y, '#e8d8a0'); [1, 3, 5, 7, 6].forEach((w, r) => b.r(x + 4 - (w >> 1), y + r, w, 1, r < 2 ? '#6fb450' : r < 4 ? '#5aa048' : '#3f7a3a')); b.p(x + 3, y + 2, '#a8dc6a').p(x + 2, y + 3, '#a8dc6a').r(x + 2, y + 2, 5, 1, '#e8d8a0').line(x + 4, y, x + 2, y + 4, '#e8d8a0'); } });
+  /** 一串三只粽子：尖朝上拴着，肚子上勒一道线。 */
+  const zongzis = () => prop('zongzistring', 23, 25, (b) => {
+    for (const [x, y] of [[5, 5], [17, 7], [11, 15]]) {
+      b.line(11, 0, x, y, '#e8d8a0');
+      [1, 3, 4, 6, 7, 9, 10, 9].forEach((w, r) => { const l = Math.round(x - w / 2 + 0.5); b.r(l, y + r, w, 1, '#5aa048').r(l, y + r, Math.ceil(w * 0.4), 1, '#8cc860').r(l + w - Math.floor(w * 0.3), y + r, Math.floor(w * 0.3), 1, '#3f7a3a'); });
+      b.r(x - 2, y + 4, 6, 1, '#f0e0a8').p(x, y + 5, '#f0e0a8').p(x + 1, y + 3, '#f0e0a8');
+    }
+  });
   const ricebasin = () => prop('ricebasin', 25, 13, (b) => { b.ell(12.5, 8, 12, 4.6, WOOD).r(1, 5, 23, 4, WOOD).ell(12.5, 5, 12, 3.8, WOODL).ell(12.5, 5, 10.4, 2.8, '#ffffff').ell(11, 4.4, 6, 1.6, '#f4f0e8'); each([[6, 5], [15, 4], [18, 6], [10, 6]], (x, y) => b.r(x, y, 2, 1, '#a8323a')); b.r(17, 0, 2, 5, '#e8d0a0'); });
 
   // ---------- 七夕、中秋 ----------

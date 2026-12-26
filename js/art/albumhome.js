@@ -222,7 +222,7 @@
         kids.forEach(([c, style, hair], i) => { const pic = K.tint(x2(S(c, style, hair).down[0]), L.tone), up = Math.round(clamp(Math.sin(t * (0.8 + i * 0.17) + i * 2) * 5 + 3, -4, 5)), x = (i < 2 ? a : b) + (i % 2 ? 7 : -7), sill = L.gy - 28, h = Math.max(4, 22 + up); g.drawImage(pic, 4, 3, 24, h, x - 12, sill - h, 24, h); });
         for (const s of [a, b]) { g.fillStyle = K.shade('#b06a4a', L.tone); g.fillRect(s - 18, L.gy - 28, 36, 3); g.fillStyle = K.shade('#d08a5c', L.tone); g.fillRect(s - 18, L.gy - 28, 36, 1); }
       },
-      front(b, L) { bough(b, L.W + 3, 4, -1, Math.min(70, L.W * 0.4), 14, L.look === 'snow' ? 'plum' : L.look, 9, 4); },
+      front(b, L) { bough(b, L.W + 3, 2, -1, Math.min(64, L.W * 0.26), 12, L.look === 'snow' ? 'plum' : L.look, 8, 4); },
       fall: 'auto',
     },
 
