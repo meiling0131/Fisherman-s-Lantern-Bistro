@@ -8,7 +8,7 @@
   const TIP = 1.1;                       // 穿得应景，小费几倍
 
   // ---------- 有哪些 ----------
-  // from：jin 阿锦裁的 | mart 大集布庄的 | gift 人家送的。look 盖在平常那身上，各样写法见 art/sprites.js。
+  // from：jin 阿锦裁的 | mart 大集布庄的 | gift 人家送的 | prize 彩头铺换的，见 places/prize.js。look 盖在平常那身上，各样写法见 art/sprites.js。
   Object.assign(G.CLOTHES, {
     coarse: { name: '粗布短打', from: 'jin', tags: ['autumn'], coins: 150, desc: '结实，沾了鱼鳞一拍就掉', look: { shirtColor: '#c99f62', pantsColor: '#6f5140', cut: '', apron: false, sleeve: 'bare', sash: '#c8553d', hatColor: '#c8553d' } },
     stripe: { name: '条纹短衫', from: 'jin', tags: ['summer', 'sea'], coins: 220, desc: '一道一道，像退潮的沙滩', look: { shirtColor: '#fdf8ec', pantsColor: '#3f5f8c', cut: '', apron: false, sleeve: 'bare', hatColor: '#4f8fb8', print: { kind: 'bands', ink: '#4f8fc8', on: 'top' } } },
@@ -28,6 +28,9 @@
     newyear: { name: '过年的红袄', from: 'gift', tags: ['joy', 'fest', 'winter'], coins: 0, desc: '里子上绣着小字：岁岁平安', hint: '过年总得有身新的', look: { shirtColor: '#d8322c', pantsColor: '#4a2f3a', cut: 'coat', apron: false, fur: '#fff8e8', trim: '#ffd04a', hatColor: '#ffd04a', print: { kind: 'fu', ink: '#ffd04a', on: 'top' } } },
     sundress: { name: '晒过太阳的蓝裙', from: 'gift', tags: ['summer'], coins: 0, desc: '闻一闻，是太阳的味道', hint: '小暑，家家晒衣裳', look: { shirtColor: '#8ccdf2', pantsColor: '#5aa8dc', cut: 'gown', apron: false, sleeve: 'bare', sash: '#ffd04a', hatColor: '#ffd04a', print: { kind: 'dots', ink: '#f2faff', on: 'skirt' } } },
     captain: { name: '船老大短褂', from: 'gift', tags: ['sea'], coins: 0, desc: '铜扣子是老船上拆下来的', hint: '出了海，才穿得着', look: { shirtColor: '#2f4f86', pantsColor: '#f4ead2', cut: '', apron: false, sleeve: '#fdf8ec', sash: '#d8402e', hatColor: '#d8402e', print: { kind: 'buttons', ink: '#ffd04a', on: 'top' } } },
+
+    pz_jade: { name: '玉兔裙', from: 'prize', tags: ['autumn', 'fest'], coins: 2200, desc: '裙边绣着小兔子，头上也竖着两只耳朵', look: { shirtColor: '#fbfdf6', shade: '#cfe4d6', pantsColor: '#7cc6a4', cut: 'gown', apron: false, cape: 'bun', capeColor: '#fffaf4', trim: '#ffc9d4', sash: '#ffb0c0', pin: 'pz_ears', hatColor: '#ffb6c4', print: { kind: 'bunny', ink: '#ffffff', on: 'skirt' } } },
+    pz_spring: { name: '燕尾春衫', from: 'prize', tags: ['spring'], coins: 2200, desc: '后头两片衣角，跑起来像要飞', look: { shirtColor: '#4a6aa8', shade: '#34508a', pantsColor: '#ffe3ea', cut: 'gown', apron: false, cape: 'tails', capeColor: '#3a5590', trim: '#fff6e4', sash: '#f07f94', hatColor: '#f07f94', print: { kind: 'swallow', ink: '#4a6aa8', on: 'skirt' } } },
   });
 
   G.HATS = {
@@ -48,6 +51,8 @@
     catears: { name: '猫耳朵', tags: [], coins: 1200, need: 'cat', desc: '戴上它，猫会跟着你走' },
     buyao: { name: '金步摇', tags: ['fest', 'joy'], coins: 3800, desc: '走一步，摇一下' },
     phoenix: { name: '凤冠', tags: ['joy'], coins: 12000, need: 'home', desc: '沉。抬头的时候要慢' },
+    pz_earmuff: { name: '毛绒耳罩', from: 'prize', tags: ['winter', 'snow'], coins: 1800, desc: '捂上耳朵，只听得见自己笑' },
+    pz_dragonfly: { name: '蜻蜓簪', from: 'prize', tags: ['summer'], coins: 1700, desc: '停在头上不走，赶也不走' },
   };
 
   // ---------- 今天什么应景 ----------
@@ -141,11 +146,11 @@
     return !need ? '' : need === 'cat' ? (s.cat.home ? '' : '等家里有了猫') : need === 'home' ? (s.tale.home > 0 ? '' : '等他回来') : G.Town.unseen(s, need);
   };
 
-  /** 跟阿锦买一身（一样），买了就换上：ok | have 有了 | mart 布庄才有 | gift 不卖 | lock 还不到时候 | poor。 */
+  /** 跟阿锦买一身（一样），买了就换上：ok | have 有了 | mart 布庄才有 | gift 不卖 | prize 拿彩头换 | lock 还不到时候 | poor。 */
   W.buy = (s, id) => {
     const it = thing(id);
     if (W.has(s, id)) return 'have';
-    if (it.from === 'mart' || it.from === 'gift') return it.from;
+    if (it.from && it.from !== 'jin') return it.from;
     if (G.Gate.why(s, 'wardrobe') || W.whyNot(s, id)) return 'lock';
     if (s.coins < it.coins) return 'poor';
     s.coins -= it.coins;

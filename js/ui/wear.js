@@ -30,7 +30,7 @@
   function card(s, id, hat) {
     const it = thing(id), own = !id || W.has(s, id), on = hat ? s.wear.hat === id : s.bazaar.wear === id;
     const fit = id && it.tags.some((t) => W.today(s).includes(t)), dark = !own && it.from === 'gift', why = !own && !dark && W.whyNot(s, id);
-    const say = on ? '穿着' : own ? '' : dark ? '人家送的' : it.from === 'mart' ? '布庄有卖' : why ? '还不卖' : `${ico('coin', 's')}${it.coins}`;
+    const say = on ? '穿着' : own ? '' : dark ? '人家送的' : it.from === 'mart' ? '布庄有卖' : it.from === 'prize' ? '彩头铺有换' : why ? '还不卖' : `${ico('coin', 's')}${it.coins}`;
     const cls = ['wr-card', on && 'on', own && 'own', dark && 'dark', why && 'shut', pick === id && isHat(pick) === !!hat && 'look'].filter(Boolean).join(' ');
     return `<button class="${cls}" data-a="pick" data-id="${id}" data-hat="${hat ? 1 : ''}">${fit ? '<i>应景</i>' : ''}<img class="${hat ? 'pate' : ''}" src="${photo(s, id, hat)}" alt="" draggable="false">
       <b>${dark ? '？？？' : id ? it.name : '平常那身'}</b><small>${hat && on ? '戴着' : say}</small></button>`;
@@ -40,7 +40,8 @@
     const of = (from) => Object.keys(G.CLOTHES).filter((id) => G.CLOTHES[id].from === from);
     return `<div class="sec">阿锦裁的</div>${grid([card(s, '')].concat(of('jin').map((id) => card(s, id))))}
       <div class="sec">人家送的</div>${grid(of('gift').map((id) => card(s, id)))}
-      <div class="sec">大集布庄 <small>${G.Bazaar.level(s) > 2 ? '想要就去大集裁' : '大集升到 3 级，布庄就开张'}</small></div>${grid(of('mart').map((id) => card(s, id)))}`;
+      <div class="sec">大集布庄 <small>${G.Bazaar.level(s) > 2 ? '想要就去大集裁' : '大集升到 3 级，布庄就开张'}</small></div>${grid(of('mart').map((id) => card(s, id)))}
+      <div class="sec">彩头铺换的 <small>一季上一批，过季了明年再来</small></div>${grid(of('prize').map((id) => card(s, id)))}`;
   }
   const hatPage = (s) => `<div class="sec">头饰 <small>和衣裳随便搭，戴着的再点一下就摘</small></div>${grid(Object.keys(G.HATS).map((id) => card(s, id, true)))}`;
 
@@ -54,6 +55,7 @@
     const why = W.whyNot(s, pick), lack = it.coins - s.coins, cap = hat && W.covered({ bazaar: { wear: look.dress } });
     const foot = own ? (on ? (hat ? '<button class="act alt wide" data-a="off">摘下来</button>' : '') : '')
       : it.from === 'mart' ? `<span class="maxed">大集布庄有卖，${it.coins} 金币</span>${why ? `<p class="warn">${words(why)}</p>` : ''}`
+      : it.from === 'prize' ? `<span class="maxed">彩头铺${G.Year.SEASONS[G.Prize.find(pick).season].name}那一批里有，${G.Prize.find(pick).tokens} 个彩头</span>`
       : why ? `<span class="maxed">${words(why)}</span>`
       : `<button class="act go wide" data-a="buy" ${lack > 0 ? 'disabled' : ''}>${lack > 0 ? `还差 ${lack} 金币` : `${hat ? '买下' : '裁一身'} · ${it.coins} 金币`}</button>`;
     return `<b>${esc(it.name)}</b><p>${words(it.desc)}</p>${it.tags.length ? `<div class="wr-tags">${tags(s, it)}</div>` : ''}${cap ? '<p class="warn">帽子盖着呢，换身衣裳就看得见</p>' : ''}${foot}`;

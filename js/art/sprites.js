@@ -151,6 +151,14 @@
       up: [14, '.ffffffffffff.', '.oyyyyyyyyyyY.', '.oyyyyYyyyyyY.', 'oyyyyyYyyyyyyY', 'oyyyyyYyyyyyyY', 'oyyyyYYyyyyyYY', 'yyyyyYyyyyyyYY', '.YYYYYYYYYYYY.'],
       right: [14, '..fffffffzz...', '..oyyyyyyy....', '..oyyyyyyyy...', '.oyyyyYyyyy...', '.oyyyyYyyyy...', '.oyyyYyyyyy...', 'oyyyyYyyyyy...', '.YYYYYYYYY....'],
     },
+    // 燕尾：腰后头两片衣角，从前头看只露一点边
+    tails: {
+      down: [19, '.y..........Y.', 'oy..........yY', 'o............Y'],
+      up: [19, '..oyyyYoyyyY..', '..oyyY..oyyY..', '.oyyY....oyyY.'],
+      right: [18, '...oy.........', '..oyyY........', '.oyyyY........', 'oyyY..........'],
+    },
+    // 兔子尾巴：后头圆圆一团
+    bun: { down: [21, ''], up: [18, '......oy......', '.....oyyy.....', '.....yyyY.....', '......yY......'], right: [18, '..oy..........', '.oyyy.........', '.yyyY.........', '..yY..........'] },
   };
 
   // 花纹：fn(x, y, dir) 说这一格印不印（1 印，2 印叶子的颜色）；on 是上身（top）、下身（skirt）还是都有（all）。
@@ -171,6 +179,8 @@
     petal: (x, y) => (y === 21 ? x % 2 === 0 : y === 20 && x % 4 === 0),
     maple: (x, y) => MAPLE.some(([a, b]) => a === x && b === y),
     hem: (x, y) => y === 20 && x % 2 === 0,
+    bunny: (x, y, dir) => { const k = dir === 'right' ? x - 5 : (x - 3) % 5; return k >= 0 && k < 3 && (y === 20 || (y === 19 && k !== 1)); },      // 两只耳朵一张脸
+    swallow: (x, y, dir) => { const k = dir === 'right' ? x - 5 : (x - 2) % 6; return k >= 0 && k < 3 && (y === 19 ? k !== 1 : y === 20 && k === 1); },
     stars: (x, y) => (x * 5 + y * 3) % 11 === 0,
     gold: (x, y) => (x * 3 + y * 5) % 7 === 0,
     fu: (x, y, dir) => dir !== 'right' && ((y === 15 || y === 17) && (x === 6 || x === 7) || y === 16 && (x === 5 || x === 8)),
