@@ -89,7 +89,7 @@
     if (!A.known(s, id)) return def(id).group === 'out' ? '这地方，还没听人说起过' : '画像先生说，这一格先留着';
     const d = def(id);
     if (d.group === 'fest') { const n = A.left(s, id); return n ? `${d.name}那天才照得成，${n > 1 ? `还有 ${n} 天` : '就是明天'}` : ''; }
-    if (d.group === 'home') return HOME[id].why ? HOME[id].why(s) : '';
+    if (d.group === 'home') return (HOME[id].why && HOME[id].why(s)) || (G.Town.at ? '人在外头，等回村了再画' : '');
     const o = sight(id), m = s.towns[d.town];
     if (G.Town.at !== d.town) return `要到${town(id).name}去，站在「${o.name}」跟前`;
     if (!G.Outing.isOpen(s, o.area)) return '那边的路还没通';
@@ -111,7 +111,7 @@
   /** 走到跟前了、照得成、还没照过的那一格；没有是空串。有客人、他要到家的那晚不提。 */
   A.near = (s) => {
     if (G.Tale.night || G.Sim.hosting() || G.Home.inside) return '';
-    return A.IDS.find((id) => def(id).group !== 'fest' && !s.album.pics[id] && !HOME.reunion[id] && (def(id).town || '') === G.Town.at && !(HOME[id] && HOME[id].room) && !gone(s, id) && !A.why(s, id)) || '';
+    return A.IDS.find((id) => def(id).group !== 'fest' && !s.album.pics[id] && (def(id).town || '') === G.Town.at && !(HOME[id] && HOME[id].room) && !gone(s, id) && !A.why(s, id)) || '';
   };
 
   // ---------- 照下来 ----------

@@ -132,6 +132,21 @@ test('家里的：楼没起、地没开、他没回来，都说得出缺什么',
   assert.match(A.why(s, 'red'), /你/);
 });
 
+test('人在外镇：家里那几格先照不了，说得出要回村里', () => {
+  const s = year(30, 24);
+  at(s, 'sand_crest', 12);
+  for (const id of ['door', 'tree', 'room', 'reunion']) {
+    assert.match(A.why(s, id), /回村/, id);
+    assert.equal(A.how(s, id).go, false, id);
+    assert.match(A.how(s, id).say, /回村/, id);
+  }
+  s.buildings.pier = 0;
+  assert.match(A.why(s, 'pier'), /码头/, '还缺东西的，先说缺什么');
+  G.Town.back();
+  assert.equal(A.why(s, 'door'), '');
+  assert.equal(A.how(s, 'door').go, true);
+});
+
 test('家里那几处都走得到：一处一个站得住的地方，两处不挨着', () => {
   const s = year(30, 24), from = G.Actor.tileOf(G.player), spots = of('home').map((id) => [id, A.where(s, id)]);
   for (const [id, q] of spots) {
@@ -355,4 +370,13 @@ test('画像先生排最后：别的故事这会儿也能开口，先让它们',
   s.side.seen.maple1 = 1;
   assert.equal(G.Side.due(s), 'album1');
   assert.equal(G.Side.ARCS.at(-1).id, 'album', '谁也没排在他后头');
+});
+
+test('中秋走回家的路上，他翻开那本册子：一张都没照过就不提', () => {
+  const s = year(23);
+  assert.equal(!!G.Side.recall(s, 'album'), false);
+  A.take(s, 'door', {});
+  assert.equal(G.Side.recall(s, 'album'), true, '这会儿他还没进家门，也算');
+  assert.ok(G.Story.scene('walk', s).some((l) => /空着半边/.test(l.text)));
+  for (const [, l] of G.Lore.WALK.album(s)) assert.ok(l.length <= 34);
 });

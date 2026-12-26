@@ -6,7 +6,7 @@
 
   // 第五天雪封了路，路扫开，他正好走到这儿。老存档头一回清静下来就见得着；天黑了没法画，画要等晚到的那一批
   G.Side.add({
-    id: 'album', rest: 1, free: true, when: (s) => G.Year.nth(s) >= 5, walk: (s) => G.Album.lone(s).length > 0,
+    id: 'album', rest: 1, free: true, when: (s) => G.Year.nth(s) >= 5, walk: (s) => G.Album.count(s) > 0,
     steps: [{ id: 'album1', when: (s) => !s.open && s.clock < DUSK && !(G.LATE && G.LATE.length) }],
   });
 
@@ -46,6 +46,6 @@
     },
   });
   L.NOTES.album = () => '听说有位先生给你画像，画到边上总空一块。空着吧，别让他乱添。等我回来，自己站进去。';
-  /** 相册里空着的那几张，中秋走回家的路上翻开了。 */
+  /** 他没回来的时候照的，张张空着半边：中秋走回家的路上翻开了。 */
   L.WALK.album = () => [[HIM, '这本册子，怎么张张都空着半边？'], [HER, '……站歪了。'], [HIM, '张张都往一边歪？'], [HER, '风大。']];
 })(globalThis.G = globalThis.G || {});
