@@ -154,9 +154,13 @@
   // ---------- 大按钮 ----------
   const daily = (s, key) => told[key] !== s.day && !G.Hours.due(s), once = (key, fn) => () => { told[key] = G.state.day; fn(); };
   U.asks.soon.push((s) => (near && daily(s, near) ? { act: 'album-here', label: `在这儿画一张 · ${G.ALBUM[near].name}`, go: () => U.photo(near) } : null));
+  // 过节一年才一回，排头一个。他回来以后，过节的事另有安排（ui/together.js）
+  U.asks.later.unshift((s) => {
+    const fest = 'fest_' + (G.Fest.today(s) || '');
+    return !G.Zhou.home(s) && G.ALBUM[fest] && !pics()[fest] && !A.why(s, fest) && daily(s, fest) ? { act: 'album-fest', label: `${G.ALBUM[fest].name}了 · 画一张，给他留着`, go: once(fest, () => U.photo(fest)) } : null;
+  });
   U.asks.later.push((s) => {
-    const fest = 'fest_' + (G.Fest.today(s) || ''), n = A.lone(s).length;
-    if (!G.Zhou.home(s) && G.ALBUM[fest] && !pics()[fest] && !A.why(s, fest) && daily(s, fest)) return { act: 'album-fest', label: `${G.ALBUM[fest].name}了 · 画一张，给他留着`, go: once(fest, () => U.photo(fest)) };      // 他回来以后，过节的事另有安排（ui/together.js）
+    const n = A.lone(s).length;
     return n && daily(s, 'lone') ? { act: 'album-lone', label: `相册里 ${n} 张空着半边 · 去补上他`, go: once('lone', () => V.look(A.lone(G.state)[0])) } : null;
   });
 
