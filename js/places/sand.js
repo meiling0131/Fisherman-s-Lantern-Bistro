@@ -55,8 +55,8 @@
   // ---------- 送的几样 ----------
   G.Decor.add('play', 'floor', 'sandjar', '五色沙瓶', 1, 1, 4, 0, 5, '红黄绿白黑，一层一层', { use: 'look', label: '看看', say: ['一层是一趟，数得出滑了几回', '摇了摇，没敢使劲'] });
   G.Decor.add('rug', 'rug', 'moonrug', '月牙毯', 3, 2, 0, 0, 7, '照着墙角那弯月亮织的', { turn: 2 });
-  G.Decor.add('wall', 'wall', 'camelbell', '驼铃', 1, 1, 22, 0, 5, '走过的路，它都记着', { use: 'tune', label: '摇一摇', say: ['当啷，像有谁刚翻过沙丘', '响完了，屋里更静了一点'] });
-  G.Decor.add('wall', 'wall', 'springview', '月牙泉图', 2, 1, 22, 0, 8, '一弯在天上，一弯在水里', { use: 'look', label: '看看', say: ['看久了，听得见沙子响', '画上那个滑沙的，鞋里全是沙'] });
+  G.Decor.add('wall', 'wall', 'camelbell', '驼铃', 1, 1, 28, 0, 5, '走过的路，它都记着', { use: 'tune', label: '摇一摇', say: ['当啷，像有谁刚翻过沙丘', '响完了，屋里更静了一点'] });
+  G.Decor.add('wall', 'wall', 'springview', '月牙泉图', 2, 1, 25, 0, 8, '一弯在天上，一弯在水里', { use: 'look', label: '看看', say: ['看久了，听得见沙子响', '画上那个滑沙的，鞋里全是沙'] });
 
   // ---------- 镇外头 ----------
   const later = (area) => (s, m) => m.open[area] && s.day > m.open[area];      // 那一片打开的第二天起

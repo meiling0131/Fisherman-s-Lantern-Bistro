@@ -230,7 +230,7 @@ test('摆不下的地方：墙里、屋外、床上、桌上、别的家具上',
   const s = start();
   set(s, 'stool', 5, 5);
   D().give(s, 'bench', 1);
-  for (const [x, y] of [[0, 5], [8, 5], [7, 6], [5, 1], [5, 8], [1, 2], [2, 3], [6, 5], [4, 5], [-3, 2], [99, 99], [1.5, 4]]) {
+  for (const [x, y] of [[0, 5], [8, 5], [7, 6], [5, 1], [5, 8], [1, 2], [2, 3], [6, 5], [4, 5], [-3, 2], [99, 99], [1.3, 4], [1.5, 4.2]]) {
     assert.ok(D().why(s, 'bench', x, y), `(${x}, ${y}) 不该摆得下`);
     assert.equal(D().put(s, 'bench', x, y), false);
   }
@@ -298,7 +298,7 @@ test('毯子能踩、能垫在家具底下；两块毯子不叠着', () => {
   assert.equal(G.Map.walkable(H().map, 8, 5), false);
 });
 
-test('墙上的只能挂后墙：原来挂满的地方挂不下，扩建了就有', () => {
+test('墙上的只能挂墙：原来挂满的地方挂不下，扩建了就有', () => {
   const s = start();
   D().give(s, 'hat', 3);
   for (let x = 1; x < 8; x++) assert.ok(D().why(s, 'hat', x, 1), `第 ${x} 格原来就挂着东西`);
@@ -437,7 +437,7 @@ test('床挪到哪儿，就在哪儿醒，也走到哪儿睡', () => {
     run(3);
     const me = G.Actor.tileOf(G.player), bed = thing('bed');
     assert.ok(!inside(bed, me) && goes(me), `床在 (${bed.x}, ${bed.y})，醒来站在 (${me.x}, ${me.y})`);
-    assert.ok(Math.abs(me.x + 0.5 - bed.x - 1) <= 1.5 && Math.abs(me.y + 0.5 - bed.y - 1) <= 1.5, '挨着床');
+    assert.ok(Math.abs(me.x + 0.5 - bed.x - 1) <= 2 && Math.abs(me.y + 0.5 - bed.y - 1) <= 2, '挨着床');      // 床摆在半格上，最多隔着半格
   }
   s.clock = 22.5; s.open = false;
   const log = record('ui:open');
@@ -472,10 +472,10 @@ test('墙跟前摆满了，墙上的照样挂得上、碰得到', () => {
   assert.match(log[0].p.text, /窗外/);
 });
 
-test('暖炉的烟管要从后墙出去，得靠着后墙；心愿灯顺着房梁挪', () => {
+test('暖炉的烟管要从墙上出去，得靠着墙；心愿灯顺着房梁挪', () => {
   const s = start({ cot: 3, lv: 6, day: 9 });
   assert.equal(D().why(s, 'heater', 9, 2), '');
-  assert.match(D().why(s, 'heater', 9, 5), /后墙/);
+  assert.match(D().why(s, 'heater', 9, 5), /靠着墙/);
   assert.ok(D().spots(s, 'lamps').every((q) => q.y === 0));
   assert.equal(D().move(s, 'lamps', 8, 0), true);
   assert.equal(D().move(s, 'lamps', 9, 0), false, '出了屋子');
@@ -600,7 +600,7 @@ test('2.0 的满级小屋读进来：家具一件不动，落地窗还在老地�
 test('坏数据：原来的摆设挪到墙里、叠在一起、堵了门、不能收的收了，都回老地方', () => {
   const s = start({ cot: 2, lv: 6, day: 9 });
   const read = (fix) => { const q = JSON.parse(JSON.stringify(s)); q.home.fix = fix; return G.deserialize(JSON.stringify(q)).home.fix; };
-  assert.deepEqual(read({ bed: [0, 0], table: 0, ghost: [5, 5], plant: 'x', shelf: [5, 5.5], lots: [99, 2], rug: null }), {});
+  assert.deepEqual(read({ bed: [0, 0], table: 0, ghost: [5, 5], plant: 'x', shelf: [5, 5.3], lots: [99, 2], rug: null }), {});
   assert.deepEqual(read({ plant: [9, 5], shelf: [9, 5] }), { plant: [9, 5] }, '叠在一起的，后头那件回去');
   assert.deepEqual(read({ basket: [4, 8] }), {}, '门口得留着');
   assert.deepEqual(read({ trophy: 0, calendar: [9, 0], bed: [9, 4] }), { trophy: 0, calendar: [9, 0], bed: [9, 4] });

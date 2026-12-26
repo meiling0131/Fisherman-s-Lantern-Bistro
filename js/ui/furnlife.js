@@ -10,14 +10,14 @@
 
   /** 走得进去的那间厢房、院子；没有是 undefined。 */
   const room = (id) => H.map.reach.find((q) => q.id === id);
-  const within = (q, t) => t.x >= q.x && t.x < q.x + q.w;
+  const within = (q, t) => H.within(q, t.x, t.y);
   const open = (t) => !!H.map.open[t.y * H.map.w + t.x];
-  /** 那一格能不能待：走得到、没别人占着、不挡在门口。p 是谁要去。 */
-  const vacant = (q, p) => (t) => within(q, t) && open(t) && t.y < H.map.h - 2 && !F.list.some((g) => g !== p && g.spot && g.spot.x === t.x && g.spot.y === t.y);
+  /** 那一格能不能待：走得到、没别人占着、不挡在门口，也别贴着跟前那道墙。p 是谁要去。 */
+  const vacant = (q, p) => (t) => within(q, t) && open(t) && t.y < q.y + q.h - 1 && !F.gateway(t) && !F.list.some((g) => g !== p && g.spot && g.spot.x === t.x && g.spot.y === t.y);
   /** 院子里所有待得住的格子。 */
   function tiles() {
     const out = [], q = room('yard'), ok = vacant(q);
-    for (let y = 2; y < H.map.h - 2; y++) for (let x = q.x; x < q.x + q.w; x++) if (ok({ x, y })) out.push({ x, y });
+    for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) if (ok({ x, y })) out.push({ x, y });
     return out;
   }
   /** 她正往这边走：站住等着。 */
@@ -30,7 +30,7 @@
     const ok = vacant(q, p), stand = (o) => o.stands && o.stands.find(ok), all = H.map.objects.filter((o) => !o.live && stand(o));
     const seats = all.filter((o) => o.kind === 'furn' && G.FURNITURE[o.id].use === 'sit' && o !== H.seat && !F.list.some((g) => g !== p && g.spot && g.spot.o === o));
     const o = seats.length ? seats[Math.floor(G.hash2(G.state.day, 71 + F.list.indexOf(p)) * seats.length)] : all.find((e) => e.kind === 'persimmon') || all.find((e) => e.kind === 'well');
-    return Object.assign({ o, sit: seats.length > 0 }, o ? stand(o) : H.closest(H.map, q.x + q.w / 2, 9, (t) => !ok(t)) || G.Actor.tileOf(p.actor));
+    return Object.assign({ o, sit: seats.length > 0 }, o ? stand(o) : H.closest(H.map, q.x + q.w / 2, q.y + q.h / 2 + 0.5, (t) => !ok(t)) || G.Actor.tileOf(p.actor));
   }
   /** 他头一处：在井边打水。 */
   function draw(p) {
@@ -101,7 +101,7 @@
   }
   /** 蝴蝶落脚的格子：旁边隔一格也空着，猫好蹲。离 from 远一点。 */
   function petal(from) {
-    const list = [], q = room('yard'), free = (x, y) => open({ x, y }) && within(q, { x });
+    const list = [], q = room('yard'), free = (x, y) => open({ x, y }) && within(q, { x, y });
     for (const t of tiles()) for (const side of [-1, 1]) if (free(t.x + side, t.y) && free(t.x + side * 2, t.y)) list.push({ x: t.x, y: t.y, side });
     const far = from ? list.filter((t) => { const d = Math.abs(t.x - from.x) + Math.abs(t.y - from.y); return d > 2 && d < 8; }) : list;
     return far.length ? G.pick(far) : list.length ? G.pick(list) : null;
@@ -130,7 +130,7 @@
   function pounce(c, dt) {
     const h = c.hop, a = c.actor;
     h.t = Math.min(1, h.t + dt / LEAP);
-    a.x = h.x0 + (h.x - h.x0) * h.t;
+    a.x = h.x0 + (h.x - h.x0) * h.t; a.y = h.y0 + (h.y - h.y0) * h.t;
     if (h.t < 1) return;
     c.hop = null; c.crouch = -0.9;              // 扑空了，愣一会儿
   }
@@ -152,7 +152,7 @@
     if (c.act !== 'hunt') { if (c.t <= 0) next(c); return; }
     if (c.crouch > 0) {
       if ((c.crouch -= dt) > 0) return;
-      c.hop = { x0: a.x, x: mid(F.fly.at.x), t: 0 };
+      c.hop = { x0: a.x, y0: a.y, x: mid(F.fly.at.x), y: a.y, t: 0 };
       flit();
     } else if ((c.crouch += dt) >= 0) { if (c.t <= 0) next(c); else head(c); }
   }
@@ -180,6 +180,14 @@
       c.hop = null;
       G.Actor.place(c.actor, at.x, at.y);
       next(c);
+    },
+    /** 整间屋转了一面：猫还趴在原处，扑到一半的接着扑；盯着蝴蝶的，换件事做。 */
+    turn({ actor, tile, pt }) {
+      const c = F.cat, f = F.fly, px = (x, y) => { const q = pt(x / TILE, y / TILE); return [q.x * TILE, q.y * TILE]; };
+      if (f) { [f.x, f.y] = px(f.x, f.y); f.at = petal(tile(f.at)) || tile(f.at); }
+      if (!c) return;
+      actor(c.actor);
+      if (c.hop) { const h = c.hop; [h.x0, h.y0] = px(h.x0, h.y0); [h.x, h.y] = px(h.x, h.y); } else if (c.act === 'hunt') next(c);
     },
     /** 该去教书的走了，天要黑了猫也回去了。 */
     later(s) {

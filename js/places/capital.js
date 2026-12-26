@@ -10,8 +10,8 @@
 
   G.Decor.add('glow', 'floor', 'capitalturn', '满城灯影', 1, 1, 18, 0, 8, '转一圈，数得出哪盏是咱家的', { use: 'flip', label: '转一转', lamp: 64, say: ['城墙转过去了，后头是桥，桥后头是灯', '停在那一盏上头了'] });
   G.Decor.add('play', 'floor', 'capitalstraw', '草靶子', 1, 1, 24, 0, 5, '小六换下来的，插什么都行', { use: 'look', label: '看看', say: ['插了一串，回头就少一颗', '草缝里还粘着糖'] });
-  G.Decor.add('wall', 'wall', 'capitalscroll', '多一点的字', 2, 1, 0, 0, 6, '「渔火」。多的那一点，是灯', { use: 'look', label: '看看', say: ['多出来那一点，墨最浓', '纪先生写的。没有错字'] });
-  G.Decor.add('wall', 'wall', 'capitalspear', '歪了的鱼叉', 2, 1, 0, 0, 4, '老丁使了二十年，是叉子歪', { use: 'look', label: '看看', say: ['闭上一只眼看，真是歪的', '叉尖上，一回也没沾过鱼'] });
+  G.Decor.add('wall', 'wall', 'capitalscroll', '多一点的字', 2, 1, 20, 0, 6, '「渔火」。多的那一点，是灯', { use: 'look', label: '看看', say: ['多出来那一点，墨最浓', '纪先生写的。没有错字'] });
+  G.Decor.add('wall', 'wall', 'capitalspear', '歪了的鱼叉', 2, 1, 17, 0, 4, '老丁使了二十年，是叉子歪', { use: 'look', label: '看看', say: ['闭上一只眼看，真是歪的', '叉尖上，一回也没沾过鱼'] });
 
   // 话晚到，在 art/capitalbook.js；排在前头的先说
   const TALKS = [

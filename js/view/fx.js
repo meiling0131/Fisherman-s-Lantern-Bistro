@@ -76,7 +76,7 @@
   function pointers() {
     const p = G.player, it = p.intent, o = G.Input.focus() || it?.obj || it?.fish, g = G.UI.target;
     if (o) {
-      const box = o.act && o.w, tall = box ? o.tall || 0 : 0, x = sx(box ? o.x * TILE : o.x - 9), y = sy(box ? o.y * TILE - tall - lift(o) : o.y - 9), w = box ? o.w * TILE : 18, h = box ? o.h * TILE + tall : 18;
+      const box = o.act && o.w, tall = box ? o.tall || 0 : 0, x = sx(box ? o.x * TILE : o.x - 9), y = sy(o.box ? o.box[0] : box ? o.y * TILE - tall - lift(o) : o.y - 9), w = box ? o.w * TILE : 18, h = o.box ? o.box[1] - o.box[0] : box ? o.h * TILE + tall : 18;
       wg.fillStyle = '#fff9ca';
       for (const dx of [0, w]) for (const dy of [0, h]) { wg.fillRect(x + dx, y + dy, dx ? -5 : 5, 1); wg.fillRect(x + dx, y + dy, 1, dy ? -5 : 5); }
     }

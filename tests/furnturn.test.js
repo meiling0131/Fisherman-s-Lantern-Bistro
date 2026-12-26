@@ -31,11 +31,12 @@ test('有正反的都能转，圆的、四面一个样的不给转；一共几�
 });
 
 test('占几格从一处拿：侧着的宽高对换，正的、背的、左右对翻的不换', () => {
-  for (const id of FLOOR().concat(Object.keys(X))) {
+  for (const id of FLOOR().concat(Object.keys(X)).filter((k) => !D.pinned(k))) {
     const { w, h } = def(id);
     assert.deepEqual([0, 2, 4, undefined].map((r) => D.dims(id, r)), [[w, h], [w, h], [w, h], [w, h]], id);
     assert.deepEqual([1, 3].map((r) => D.dims(id, r)), [[h, w], [h, w]], id);
   }
+  for (const id of ['fan', 'scroll', 'trophy', 'lamps']) assert.deepEqual([0, 1, 2, 3].map((r) => D.dims(id, r)), Array(4).fill([def(id).w, def(id).h]), `${id} 挂着，哪面墙都一样宽`);
 });
 
 test('转一圈回到原来那样，地方也不挪；转不了的不动', () => {

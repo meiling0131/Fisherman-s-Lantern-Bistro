@@ -73,7 +73,7 @@
     terms: {},            // 二十四节气食单：菜 -> 第几天头一回做出来，见 shop/terms.js
     taught: {},           // 教会了厨师的菜，见 shop/craft.js
     gate: { free: 0 },    // 自动的东西按日子放开；free 是早先的存档，一律不拦，见 village/gates.js
-    home: { own: {}, put: [], fix: {}, gate: [], wall: '', floor: '', top: 0, way: 4 },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y, r }、原来的摆设挪到哪儿、月洞门开在第几行、墙纸、地板、温馨度到过第几档，way 家具认几个朝向，见 places/decor.js
+    home: { own: {}, put: [], fix: {}, gate: [], wall: '', floor: '', top: 0, way: 4, view: 0 },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y, r }、原来的摆设挪到哪儿、月洞门开在第几行、墙纸、地板、温馨度到过第几档，way 家具认几个朝向，见 places/decor.js；view 眼下看着哪一面，见 places/spin.js
     wear: { own: {}, hat: '', seen: 0 },      // 头饰：有哪几样、戴着哪一样（衣裳在 bazaar 里）；seen 开过衣橱没有，见 places/wear.js
     days: { seen: {}, pick: {}, bag: [] },      // 新鲜事：哪件 -> 1 做成了 | 2 没赶上，选过的话，委托的洗牌袋，见 story/days.js
     lastCard: '',         // 旧版的，不用了；留着，没玩过的老存档才认得出来

@@ -14,7 +14,8 @@
     const o = p.obj, b = p.on || Object.assign({ w: 1, h: 1 }, G.Actor.tileOf(p.actor));
     if (o.x === b.x && o.y === b.y && o.w === b.w && o.h === b.h) return;
     o.x = b.x; o.y = b.y; o.w = b.w; o.h = b.h; o.stands = [];
-    for (let y = b.y - 1; y <= b.y + b.h; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) if (x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h) o.stands.push({ x, y });
+    const [x0, y0, x1, y1] = G.Decor.cover(b);
+    for (let y = y0 - 1; y <= y1; y++) for (let x = x0 - 1; x <= x1; x++) if (x < x0 || x >= x1 || y < y0 || y >= y1) o.stands.push({ x, y });
   }
   function attach() {
     const all = F.list.concat(F.cat || []);
@@ -33,16 +34,18 @@
   }
   /** 来串门的：在说起的那件跟前（能坐的就坐上去），先找床那间的。床边、门口别站着人。 */
   function greet(p) {
-    const map = H.map, bed = H.bedside(), home = map.rooms.find((q) => bed.x >= q.x && bed.x < q.x + q.w) || map.rooms[0];
-    const no = (t) => (t.x === bed.x && t.y === bed.y) || (t.y === map.h - 2 && map.doors.some((d) => d.x === t.x));
-    const like = map.objects.filter((q) => q.id && q.id === p.near), o = like.find((q) => q.x >= home.x && q.x < home.x + home.w) || like[0];
-    return Object.assign({ o, sit: !!o && G.FURNITURE[o.id].use === 'sit' }, (o && o.stands.find((t) => !no(t))) || H.closest(map, 5.5, 4.5, no) || bed);
+    const map = H.map, bed = H.bedside(), home = H.roomAt(map.rooms, bed.x, bed.y) || map.rooms[0], at = map.frame.pt(5.5, 4.5);
+    const no = (t) => (t.x === bed.x && t.y === bed.y) || F.gateway(t);
+    const like = map.objects.filter((q) => q.id && q.id === p.near), o = like.find((q) => H.within(home, q.x, q.base || q.y)) || like[0];
+    return Object.assign({ o, sit: !!o && G.FURNITURE[o.id].use === 'sit' }, (o && o.stands.find((t) => !no(t))) || H.closest(map, at.x, at.y, no) || bed);
   }
+  /** 正挡在门口的那一格。 */
+  F.gateway = (t) => H.map.doors.some((d) => d.inside.x === t.x && d.inside.y === t.y);
   /** 到地方了：有凳子坐下，没有就脸朝着那样东西。 */
   function arrive(p) {
     const { o, sit } = p.spot;
     p.on = sit ? o : null;
-    if (sit) p.actor.dir = G.Decor.face(o); else if (o) G.Actor.face(p.actor, (o.x + o.w / 2) * TILE, (o.y + o.h / 2) * TILE); else p.actor.dir = 'down';
+    if (sit) p.actor.dir = G.Decor.face(o); else if (o) G.Actor.face(p.actor, (o.x + o.w / 2) * TILE, (o.base ? o.base - 1 : o.y + o.h / 2) * TILE); else p.actor.dir = 'down';
   }
   /** 一下子就在该在的地方：刚醒来、刚布置完。 */
   function settle(p) {
@@ -78,6 +81,17 @@
   F.come = (s) => { if (F.yard) F.yard.come(s); attach(); };
   /** 屋子重搭过（摆了家具、盖大了）：地图是新的，记着的凳子不算数了，各人重新找地方。 */
   F.settle = () => { for (const p of F.list) p.on = p.spot = null; F.list.forEach(settle); if (F.yard) F.yard.settle(); attach(); };
+  /** 整间屋转了一面：各人还在原来那格、坐着的还坐着。k 是换坐标的那几样，见 H.face。 */
+  F.turn = (k) => {
+    for (const p of F.list) {
+      k.actor(p.actor);
+      if (p.spot) Object.assign(p.spot, k.tile(p.spot), { o: k.same(p.spot.o) });
+      p.on = k.same(p.on) || null;
+      if (p.on) p.actor.dir = G.Decor.face(p.on);
+    }
+    if (F.yard) F.yard.turn(k);
+    attach();
+  };
   /** 歇了一觉，钟走了：该走的走。 */
   F.later = (s) => { if (F.yard) F.yard.later(s); attach(); };
   F.update = (dt) => { if (F.yard) F.yard.update(dt); };
