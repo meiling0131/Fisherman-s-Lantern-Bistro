@@ -196,6 +196,8 @@
   G.Town.add('snow', {
     name: '云顶镇', land: '雪岭', road: 3, hours: 0.5, water: '冰湖里', fish: 'char', dish: 'butter_char', give: 3, goods: { butter: 14, berry: 10, mushroom: 6 },
     desc: '雪山底下的木头镇子，湖面冻得能滑冰',
+    mate: (s) => G.Together.along(s, 'snow'),
+    mateSays: () => ['手给我。……我手冷，借你的捂捂。', '你踩过的雪窝子，我接着踩，省鞋。', '说话都冒白气。看得见你叹没叹气。', '前头滑。你拽着我，还是我拽着你？'],
     taste: { salt: 2, sweet: 2, sour: 1, hot: 0, aroma: 2 },
     master: { id: 'song', name: SONG, ask: '冰窟里的雪鳟，肉最紧。叉三条上来，我教你煎。', done: '酥油先化开，鱼皮朝下，别急着翻。', known: '煎得金黄再翻面，记住了就行。' },
     second: { dish: 'berry_char', ask: '镇上的人都说你做的菜像自家的。这锅沙棘煲，我只教过我儿子。', done: '沙棘最后放，煮久了就苦。' },

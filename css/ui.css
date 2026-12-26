@@ -1270,6 +1270,7 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
 .postcard b { font: normal 18px/1.2 var(--font-display); color: var(--wood-dark); }
 .postcard small { float: right; font-size: 12px; line-height: 20px; color: var(--ink-soft); }
 .postcard span { display: block; font-size: 14px; line-height: 1.4; color: var(--ink); }
+#app.talking .postcard { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
 .postcard.out { opacity: 0; translate: 40px 0; transition: opacity 0.28s, translate 0.28s; }
 @keyframes snap { from { opacity: 0; translate: 60px -20px; rotate: 9deg; } }
 @media (max-width: 520px) { .postcard { width: 208px; top: 24%; } .row.trade { gap: 6px; } }
@@ -2724,4 +2725,32 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
   .zh-school { display: grid; grid-template-columns: 358px minmax(0, 1fr); gap: 0 12px; align-items: start; }
   .zh-left { display: block; position: sticky; top: 0; }
   .zh-view { position: relative; top: 0; padding: 0; }
+}
+
+/* ---------- 和阿舟一起出门、过节 ---------- */
+.dest .with { display: flex; align-items: center; gap: 5px; margin: 0 0 4px; color: #b0324a; }
+.dest .with.off { color: var(--ink-soft); } .dest .with.off img { filter: grayscale(1); opacity: 0.5; }
+.tg-says { align-items: center; margin: 0 0 9px; padding: 6px 10px; }
+.tg-says .face { width: 28px; height: 42px; } .tg-says p { margin: 2px 0 0; line-height: 1.45; }
+.tg-spots { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
+.tg-spots span { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px 4px 6px; background: #fffaf0; border: 2px solid #e2cfa4; border-radius: 15px; font: normal 16px/1.2 var(--font-display); color: var(--wood-dark); white-space: nowrap; }
+.tg-spots .done { background: #e6f0d4; border-color: #b9cf94; } .tg-spots i { color: #3f6e34; font-style: normal; }
+.tg-spots .lack { opacity: 0.55; }
+.tg-sheet .dest .btns { margin-top: auto; padding-top: 8px; } .tg-sheet .dest .btns .act { white-space: nowrap; }
+.sheet.dialog.tg-fest { width: min(calc(100% - 20px), 620px); }
+.tg-fest .pick { padding: 8px 8px 10px; min-height: 0; } .tg-fest .pick img { width: 100%; aspect-ratio: 11 / 7; object-fit: cover; image-rendering: pixelated; border: 2px solid var(--gold); border-radius: 6px; pointer-events: none; }
+.tg-fest .pick:disabled { filter: grayscale(0.7); opacity: 0.7; } .tg-fest .pick em { min-height: 1.35em; } .tg-fest .note { text-align: center; }
+.tg-heart { display: inline-flex; margin-left: 4px; } .tg-heart.off { filter: grayscale(1); opacity: 0.3; }
+.tg-did { display: inline-block; margin-left: 6px; font: normal 15px/1.4 var(--font-display); color: #3f6e34; } .tg-did.off { color: #b9a58a; }
+.scene.work { cursor: pointer; } .scene.work .scene-box p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; }
+.scene-work { display: flex; gap: 12px; } .scene-work .act { min-width: 118px; min-height: 48px; padding: 4px 16px; font-size: inherit; }
+.ev.sweet { background: #b0405c; }
+@media (max-width: 560px) {
+  .tg-fest .picks { grid-template-columns: 1fr; gap: 9px; }
+  .tg-fest .pick { flex-direction: row; gap: 10px; text-align: left; } .tg-fest .pick img { width: 104px; } .tg-fest .pick em { margin: 0 4px 0 auto; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .tg-says { margin-bottom: 6px; padding: 2px 10px; } .tg-says .face { width: 22px; height: 33px; } .tg-says div { display: flex; align-items: center; gap: 10px; } .tg-says p { margin: 0; }
+  .tg-spots span { font-size: 15px; padding: 2px 8px 2px 5px; } .tg-sheet .dest .btns { padding-top: 4px; }
+  .tg-stay { display: none; }      /* 横着的手机放不下，右上角的叉也一样 */
 }

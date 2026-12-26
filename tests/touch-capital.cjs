@@ -62,6 +62,7 @@ module.exports = (kit) => {
   /** 天还亮着：大按钮领去喝碗茶，歇到掌灯，夜市摆出来；猜错了灰掉、婆婆多说半句，让他猜也行；三条都中，一只锦囊。 */
   async function night({ p }) {
     await town(p, ['capitalriddle'], { clock: 14 });
+    await p.evaluate(() => { G.Together.out = null; });                          // 他想去看的那几处不算，这一段只看镇上的
     await says(p, '回村');                                                       // 店里没人照应，不劝她耗到天黑
     await p.evaluate(() => { G.Town.back(); G.Sim.staffed = () => true; });
     await town(p, ['capitalriddle'], { clock: 14 });

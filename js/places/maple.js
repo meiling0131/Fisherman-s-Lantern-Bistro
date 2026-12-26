@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
 
-  const { at } = G.TownMap, { TILE } = G, D = G.Ducks, M = G.Maple, past = (s, n) => G.Side.past(s, 'maple' + n), home = (s) => s.tale.home > 0;
+  const { at } = G.TownMap, { TILE } = G, D = G.Ducks, M = G.Maple, past = (s, n) => G.Side.past(s, 'maple' + n);
   const warm = (s) => ['summer', 'autumn'].includes(G.Year.season(s));      // 菱角、莲蓬多的时候
   // 那一片打开的第二天起，n 再等几天
   const later = (area, n = 0) => (s, m) => m.open[area] > 0 && s.day > m.open[area] + n;
@@ -83,7 +83,7 @@
     desc: '白墙黑瓦，桥上走人，桥底下过船',
     open: (s) => past(s, 1),
     // 他白天在县学教书
-    mate: (s) => home(s) && s.clock >= 17,
+    mate: (s) => G.Together.along(s, 'maple'),
     mateSays: (s) => ['那年船就泊在这座桥底下。钟一响，全船的人都坐起来了。', past(s, 4) ? '还是八盏。我刚才又数了一遍。' : '数渔火要从左往右。那晚我数了三遍。', '伞铺的老伯看见我，先抬头看天。', '那把伞我不是忘了带回来。……算了，你都知道了。', '说书的老问我，头发是怎么黑回来的。'],
     // 伞还清了，下雨天也来；昨晚数过渔火，多两位
     draw: (s) => (past(s, 4) && s.daily.weather === '小雨' ? 1.2 : 1) * (s.day === s.towns.maple.bag.mpnight + 1 ? 1.1 : 1),

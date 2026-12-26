@@ -214,7 +214,7 @@
   G.Town.add('grove', {
     name: '竹溪', land: '竹海', road: 2, hours: 0.5, open: (s) => past(s, 'grove1'), water: '溪里', fish: 'groveayu', dish: 'grove_tube', give: 3, goods: { toon: 7, mushroom: 6 },
     desc: '一溪清水，满山的竹子和茶',
-    mate: (s) => s.tale.home > 0,
+    mate: (s) => G.Together.along(s, 'grove'),
     mateSays: () => ['我娘提过这儿。说有个姐姐，话比她还多。', '竹子这么高，喊一声，得半天才落下来。', '你走前头，我看着熊猫。……它也看着我。'],
     taste: { salt: 1, sweet: 1, sour: 0, hot: 0, aroma: 3 },
     master: { id: 'tongshen', name: TONG, ask: '溪里的香鱼，塞进竹筒，架在火上烤。叉三条来，我教你。', done: '竹筒裂了，鱼就熟了。吃完一劈，添进灶里。我三十年没洗过碗。', known: '竹筒要青的。黄的，它先熟。' },
