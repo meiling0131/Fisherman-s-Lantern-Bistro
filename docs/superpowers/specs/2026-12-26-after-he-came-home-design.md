@@ -201,7 +201,7 @@
 | 船工送晚饭 | `js/village/crew.js`、`js/places/sea.js`、`js/ui/crewpanel.js`、`js/ui/sea.js` |
 | 阿舟 | `js/places/zhou.js`、`js/story/zhoulore.js`、`js/art/zhou.js`、`js/ui/zhou.js`、`js/ui/wear.js`、布庄页 |
 | 相册 | `js/places/album.js`、`js/art/album.js`、`js/ui/album.js` |
-| 一起出门、过节 | `js/story/together.js`、`js/ui/together.js` |
+| 一起出门、过节 | `js/story/together.js`、`js/ui/together.js`、两镇的 `mate` |
 | 小屋 | `js/places/spin.js`、`home.js`、`decor.js`、`js/art/room.js`、`js/ui/home.js` |
 
 两块之间只走这几样（底座里都有垫着的一份，写清了要什么、给什么）：
@@ -210,6 +210,8 @@
 - `G.Zhou.home(s)` 他回来了没有；`G.Zhou.off(s)` 今天放不放假；`G.Zhou.give(s, id)` 送一样。
 - `G.UI.photo(格子, { theme }, done)` 打开留影那一页，照完、不照都叫一次 `done(照了没有)`。
 - `G.Album.why(s, 格子)` 现在照不了是为什么，照得了是空串；`G.Album.give(s, 相框)`。
+- `G.AlbumArt.draw(g, 宽, 高, 格子, { theme, her, him, pose }, 秒)` 把那一格的布景和两个人画到画布上，会动（灯晃、水闪、雪落）；留影那一页、相册、过节时说话的背景都用它。`her`、`him` 是 `[衣裳, …]` 那种写法，`him` 是 `null` 就空着半边，`pose` 不写是并肩。`G.AlbumArt.mini(相片)` 给出挂墙用的小张。
+- 过节能挑的三样写在 `G.ALBUM[格子].themes`，跟节庆台原来的玩法不重样。
 - 存档里各块自己的一份由自己的 `blank()` 给出，`clean(s)` 收拾坏的。
 
 ## 十一、怎么算做成

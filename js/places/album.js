@@ -7,16 +7,21 @@
   'use strict';
 
   const A = (G.Album = {});
-  const slot = (group, name) => ({ group, name });
-  /** 二十八格：group 是 out 外头 | fest 过节 | home 家里。town 是在哪一处、sight 是对着那处的哪一景（见各镇 out.sights）。 */
+  const slot = (group, name) => ({ group, name }), fest = (name, themes) => ({ group: 'fest', name, themes });
+  /**
+   * 二十八格：group 是 out 外头 | fest 过节 | home 家里。
+   * out 的 town 是在哪一处、sight 是对着那处的哪一景（见各镇 out.sights）；fest 的 themes 是那天能挑的三样 { 代号: 做什么 }，格子是「fest_」加节的代号。
+   */
   G.ALBUM = {
     sand_spring: Object.assign(slot('out', '月牙泉边'), { town: 'sand', sight: 'moon' }), sand_crest: Object.assign(slot('out', '沙丘顶上'), { town: 'sand', sight: 'crest' }),
     snow_lake: Object.assign(slot('out', '冻住的湖'), { town: 'snow', sight: 'lake' }), snow_aurora: Object.assign(slot('out', '夜里的光'), { town: 'snow', sight: 'aurora' }),
     maple_bridge: Object.assign(slot('out', '桥心'), { town: 'maple', sight: 'mparch' }), maple_eight: Object.assign(slot('out', '第八盏'), { town: 'maple', sight: 'mpeight' }),
     grove_sea: Object.assign(slot('out', '竹海里头'), { town: 'grove', sight: 'sea' }), grove_panda: Object.assign(slot('out', '跟熊猫'), { town: 'grove', sight: 'nap' }),
     capital_gate: Object.assign(slot('out', '城门洞'), { town: 'capital', sight: 'gate' }), capital_lamps: Object.assign(slot('out', '城墙上的灯'), { town: 'capital', sight: 'lamps' }),
-    fest_solstice: slot('fest', '冬至'), fest_eve: slot('fest', '除夕'), fest_newyear: slot('fest', '新年'), fest_lantern: slot('fest', '元宵'),
-    fest_qingming: slot('fest', '清明'), fest_dragon: slot('fest', '端午'), fest_seven: slot('fest', '七夕'), fest_moon: slot('fest', '中秋'),
+    fest_solstice: fest('冬至', { lamb: '喝一碗羊肉汤', nine: '描一枝九九梅花', stove: '围着炉子烤橘子' }), fest_eve: fest('除夕', { couplet: '贴春联', feast: '两个人的年夜饭', vigil: '守岁' }),
+    fest_newyear: fest('新年', { snow: '堆雪人', coin: '塞压岁钱', lion: '看舞狮' }), fest_lantern: fest('元宵', { walk: '提着灯走桥', tangyuan: '分一碗汤圆', rabbit: '扎一只兔子灯' }),
+    fest_qingming: fest('清明', { willow: '折柳插门', picnic: '踏青去', swing: '荡秋千' }), fest_dragon: fest('端午', { zongzi: '包粽子', thread: '系五彩绳', herb: '门口挂艾草' }),
+    fest_seven: fest('七夕', { star: '看星星', needle: '月下穿针', grape: '葡萄架下偷听' }), fest_moon: fest('中秋', { roof: '爬上屋顶赏月', cake: '分一块月饼', osmanthus: '摘桂花' }),
     reunion: slot('home', '回来那晚'), door: slot('home', '小馆门口'), tree: slot('home', '村口老树底下'), pier: slot('home', '栈桥上'), field: slot('home', '菜地里'),
     room: slot('home', '小屋窗前'), bath: slot('home', '汤泉边'), boat: slot('home', '小灯号船头'), school: slot('home', '学堂门口'), red: slot('home', '大红的一张'),
   };
