@@ -1,5 +1,5 @@
 // 相册：在哪儿留过影、那天两人穿什么、摆的什么姿势。看的时候照着重画，不存图。不依赖 DOM。
-// 照的人是画像先生（story/albumlore.js），画在晚到的 art/album*.js，题字在 ui/albumwords.js，留影那一页和相册在 ui/album.js。
+// 照的人是画像先生（story/albumlore.js），画在晚到的 art/album*.js，题字在 ui/albumwords.js，留影那一页在 ui/albumpage.js，相册在 ui/album.js。
 // state.album = {
 //   pics { 格子 -> { day 哪天, at 几点, sky 天气, theme 过节挑的哪一样, her [衣裳, 头饰], him [衣裳, 帽子, 手里] | null 他不在, pose 姿势, frame 相框, line 第几句题字, late 哪天补上的他（没补过的不写） } },
 //   frames { 相框 -> 1 }, got { 几张的礼 -> 哪天 }
