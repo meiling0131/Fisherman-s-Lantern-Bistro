@@ -118,6 +118,8 @@
   // ---------- 整间屋转着看 ----------
   /** 一对圆钮：往左转、往右转。 */
   const pair = (cls) => `<div class="${cls}"><button data-a="view" data-d="-1" aria-label="往左转着看" title="往左转着看（,）">${ico('viewl', 'l')}</button><b></b><button data-a="view" data-d="1" aria-label="往右转着看" title="往右转着看（.）">${ico('viewr', 'l')}</button></div>`;
+  /** 底下写着正看的是哪面墙，变了才写。 */
+  const facing = () => { const b = around.querySelector('b'), name = WALLS[G.Home.map.frame.v]; if (b.textContent !== name) b.textContent = name; };
   /** 转一面。d：1 往右手边转，-1 往左。 */
   function swing(d) { G.Home.spin(d); sound('swing'); }
   /** 就要转了：记下眼下凑近看着哪儿。 */
@@ -127,7 +129,7 @@
   }
   /** 转过来了：布置的还看着那一处；手里落地的还在原处，挂着的换到新的后墙上；点中的要是挂在别的墙上，就不点着了。 */
   function swung() {
-    around.querySelector('b').textContent = WALLS[G.Home.map.frame.v];
+    facing();
     if (!root) return;
     const v = G.Render.pad, id = v.on ? v.on.id : '', near = eye && nearest(...Object.values(G.Home.map.frame.pt(eye.x, eye.y)).map((n) => n * TILE)).id;
     face(); look(id, true); fit();
@@ -759,7 +761,7 @@
     enter.hidden = around.hidden = busy || !!root;
     around.classList.toggle('off', busy);
     if (enter.hidden) return;
-    around.querySelector('b').textContent = WALLS[G.Home.map.frame.v];
+    facing();
     if (!s.flags.around) { s.flags.around = true; G.UI.toast('整间屋能转着看：按「布置」上头那两个圆钮', 'good', true); }
     const n = mine(s), dot = enter.querySelector('em');
     dot.hidden = !n;
