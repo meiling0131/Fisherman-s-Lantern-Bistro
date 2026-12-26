@@ -55,10 +55,13 @@ module.exports = (kit) => {
     await dusk(p, 16.95);
     await listen(p);
     await forward(p, () => G.state.daily.crew.dine.on === 1, 20);
+    const ship = () => p.evaluate(() => { G.Panels.open('crew'); const t = document.querySelector('.crew-ship .sea-tip').textContent; G.Panels.close(); return t; });
+    assert.match(await ship(), /等船工端菜来/, '船上还没人，灯没点呢');
     await toasts(p, '船工来端菜了.*点渔船');
     await forward(p, () => G.npcs.some((n) => n.box), 40);
     assert.ok(await p.evaluate(() => G.npcs.find((n) => n.box).actor.carry === 'crew_box' && G.Icons.has('crew_box')), '手上提着食盒');
     await forward(p, () => { const A = G.CrewArt, lv = G.state.buildings.trawler; return G.npcs.some((n) => n.box && n.sea) && A.docked(G.state, lv) !== A.ship({ lv, ang: Math.PI, crew: A.aboard() }); }, 40);      // 上了船，食盒码在甲板上
+    assert.match(await ship(), /船上点了灯/);
     await forward(p, () => G.Crew.phase(G.state).st === 'leave', 40);
     await toasts(p, '渔船点着灯出去了.*5 盏灯.*点');
     const at = await p.evaluate(() => { const q = G.Crew.where(G.state); return { x: q.x * 16, y: q.y * 16 }; });

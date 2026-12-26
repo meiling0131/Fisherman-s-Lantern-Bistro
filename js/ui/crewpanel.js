@@ -13,7 +13,7 @@
   /** 这会儿船在做什么，一句话。 */
   function where(s) {
     const d = s.daily.crew, q = d.dine, who = C.hands(s).length;
-    if (q.on) return q.on === 1 ? '船上点了灯，人齐了就去送晚饭' : `送晚饭去了，${P.hm(q.to)} 前后回来`;
+    if (q.on) return q.on === 1 ? (C.aboard() ? '船上点了灯，人齐了就去送晚饭' : '船靠在栈桥边，等船工端菜来') : `送晚饭去了，${P.hm(q.to)} 前后回来`;
     if (d.on === 1) return `${d.job === 'scout' ? '探路去了' : `在${C.seaName(s, d.sea)}${d.job === 'sell' ? '那头卖货' : '打鱼'}`}，${P.hm(C.landAt(s))} 前后回来`;
     if (d.on === 2) return `靠岸了，还有 ${G.sum(d.goods)} 条没搬完`;
     if (!who) return d.on ? '今天跑完了' : '船在这儿，还没人开';
