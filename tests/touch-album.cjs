@@ -102,6 +102,8 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     await tab(p, 'pose');
     await p.tap('.ap [data-a=pose][data-v=look]');
     await shoot(p);
+    await roomy(p);
+    assert.equal(await p.evaluate(() => { const [a, b] = ['again', 'undo'].map((k) => document.querySelector(`.ap-acts [data-a=${k}]`).getBoundingClientRect().top); return Math.round(a - b); }), 0, '两个小按钮并排，不摞成三层');
     await p.tap('.ap-acts [data-a=undo]');
     await p.waitForFunction(off);
     assert.equal((await pic(p, 'tree')).pose, 'cheer');

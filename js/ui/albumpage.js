@@ -200,7 +200,7 @@
   function acts() {
     if (cur.st === 'pose') return btn('shoot', '画下来', 'wide');
     if (cur.st !== 'done') return '';
-    if (cur.mode === 'take') return btn('close', '收进相册', 'go wide') + btn('again', '再画一张', 'alt') + (cur.was ? btn('undo', '还是留原来那张', 'alt') : '');
+    if (cur.mode === 'take') return btn('close', '收进相册', 'go wide') + btn('again', '再画一张', 'alt') + (cur.was ? btn('undo', '留原来那张', 'alt') : '');
     const next = cur.mended && A.lone(G.state)[0];
     return (lone() ? btn('mend', '补上他', 'wide') : next ? btn('to', '还有空着的 · 下一张', 'wide', next) : '') + (cur.extra ? btn('extra', esc(cur.extra.label), 'alt') : '') + (A.why(G.state, cur.slot) ? '' : btn('retake', '重画一张', 'alt'));
   }
