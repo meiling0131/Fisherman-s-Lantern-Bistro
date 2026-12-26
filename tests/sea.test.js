@@ -663,6 +663,22 @@ test('大商船要十二份：小船分两趟送，收过的记着', () => {
   assert.ok(G.Side.past(s, 'light3')); assert.equal(Z().loaded(), 2); assert.equal(s.sea.got.qian, undefined, '收齐了，这一单就清了');
 });
 
+test('照单装齐了，先去谁家都成：先到的那盏不会把答应了别家的吃掉', () => {
+  const all = Object.keys(G.RECIPES).filter((id) => !G.RECIPES[id].odd && !G.RECIPES[id].town);
+  let lamps = 0;
+  for (let i = 1; i <= 60; i++) {
+    const s = begin({ n: 6, lv: 5, day: 9 + i % 12, seed: i });
+    s.dishes = {};
+    for (let k = 0; k < 9; k++) s.dishes[all[Math.floor(G.random() * all.length)]] = 3 + Math.floor(G.random() * 8);
+    Z().go(s, Z().fill(s)); calm();
+    const ids = Z().mine(s), hold = JSON.stringify(Object.entries(Z().trip.hold).map(([id, h]) => [id, h.n]));
+    for (let k = 0; k < ids.length; k++) { moor(ids[(k + i) % ids.length]); G.Sim.act(); }
+    assert.deepEqual(ids.filter((id) => !s.daily.sea.fed[id]), [], `${i}：${hold}`);
+    lamps += ids.length;
+  }
+  assert.ok(lamps > 200, `一共 ${lamps} 盏`);
+});
+
 test('没收齐的单子：故事里那盏隔天接着算，平时的作废', () => {
   const s = begin({ n: 2 }); s.sea.got = { qian: [8], zheng: [1, 0] };
   G.Sim.sleep(); G.Sim.nextDay();

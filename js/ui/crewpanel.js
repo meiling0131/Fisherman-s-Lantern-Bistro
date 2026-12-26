@@ -1,5 +1,5 @@
-// 渔船的两块面板：「渔船」——船上有谁、明天派什么差事、翻从前的日记；「航海日记」——靠岸那天的一页，问她的那句也在这儿答。
-// 规则在 village/crew.js，日记哪天写哪一页在 art/crewbook.js，画在 art/crew.js。盖了船才用得着，跟着晚到的那一批下载。
+// 渔船的两块面板：「渔船」——船上有谁、傍晚替不替她送晚饭、明天派什么差事、翻从前的日记；「航海日记」——靠岸那天的一页，问她的那句也在这儿答。
+// 规则在 village/crew.js、places/crewnight.js，日记哪天写哪一页在 art/crewbook.js，画在 art/crew.js。盖了船才用得着，跟着晚到的那一批下载。
 (function (G) {
   'use strict';
 
@@ -12,25 +12,30 @@
 
   /** 这会儿船在做什么，一句话。 */
   function where(s) {
-    const d = s.daily.crew, who = C.hands(s).length;
+    const d = s.daily.crew, q = d.dine, who = C.hands(s).length;
+    if (q.on) return q.on === 1 ? (C.aboard() ? '船上点了灯，人齐了就去送晚饭' : '船靠在栈桥边，等船工端菜来') : `送晚饭去了，${P.hm(q.to)} 前后回来`;
     if (d.on === 1) return `${d.job === 'scout' ? '探路去了' : `在${C.seaName(s, d.sea)}${d.job === 'sell' ? '那头卖货' : '打鱼'}`}，${P.hm(C.landAt(s))} 前后回来`;
     if (d.on === 2) return `靠岸了，还有 ${G.sum(d.goods)} 条没搬完`;
     if (!who) return d.on ? '今天跑完了' : '船在这儿，还没人开';
-    if (d.on) return '今天跑完了，明天一早再走';
+    if (d.on) return C.due(s) ? '白天的跑完了，晚上还去送晚饭' : '今天跑完了，明天一早再走';
     return !C.going(s) ? '今天没出海，明天一早走' : C.aboard() && C.waits(s) ? '人上了船，等你去送一送' : '正收拾，一会儿就出海';
   }
   const star = (n) => `<i class="stars3">${'★'.repeat(n)}<u>${'★'.repeat(3 - n)}</u></i>`;
   function mate(s, r) {
     const q = C.GIFTS[C.gift(s, r)], n = C.toGrow(r);
-    return `<div class="mate"><img class="face" src="${P.face(r)}" alt="" draggable="false"><div><b>${esc(r.name)}<span class="lv leaf">${q.name}</span>${star(C.stars(r))}</b>
-      <small>${say(`${q.text}。${n ? `再跑 ${n} 趟更拿手` : '全村就数这一位'}`)}</small></div></div>`;
+    return `<div class="mate"><img class="face" src="${P.face(r)}" alt="" draggable="false"><div><b>${esc(r.name)}<span class="lv leaf">${q.name}</span>${star(C.stars(r))}<em>${n ? `再跑 ${n} 趟更拿手` : '全村就数这一位'}</em></b>
+      <small>${say(q.text + (dines(s) ? `；${q.night}` : ''))}</small></div></div>`;
   }
+  /** 海上的灯开了，才说送晚饭的事。 */
+  const dines = (s) => G.Side.past(s, 'sea2');
+  /** 傍晚替不替她送晚饭：整条都点得着；今晚的情形写在底下。 */
+  const supper = (s) => `<button class="supper" data-a="dine" role="switch" aria-checked="${s.crew.dine}">${ico('crew_box', 'l')}<span><b>傍晚帮我送晚饭</b><small>${say(C.tonight(s))}</small></span><i></i></button>`;
   function ship(s) {
-    const lv = C.level(s), d = s.daily.crew, who = C.hands(s), most = G.Residents.max(s, 'sailor'), out = d.on === 1, site = G.Building.site(s, 'trawler');
-    const pic = A.scene({ lv, out, crew: A.aboard(), load: out ? 2 : 0, rain: s.daily.weather === '小雨', snow: G.Year.look(s) === 'snow' }), next = G.Building.nextCost(s, 'trawler');
+    const lv = C.level(s), who = C.hands(s), most = G.Residents.max(s, 'sailor'), out = !!C.voyage(s), site = G.Building.site(s, 'trawler');
+    const pic = A.scene({ lv, out, crew: A.aboard(), load: out ? 2 : 0, meal: s.daily.crew.dine.on > 0, rain: s.daily.weather === '小雨', snow: G.Year.look(s) === 'snow', dark: s.clock >= 18.5 }), next = G.Building.nextCost(s, 'trawler');
     return `<div class="sea-map crew-ship"><div class="sea-chart"><img src="${url(pic)}" alt="" draggable="false"></div>
       <div class="sea-tip"><p><b>${say(where(s))}</b></p><div class="btns">${who.length < most ? btn('people', `请船工<small>${who.length}/${most} 位</small>`, who.length ? 'alt' : 'go') : ''}${site ? btn('build', '老周在加大<small>照样出海</small>') : next ? btn('build', `加大<small>到 ${lv + 1} 级</small>`) : ''}</div></div>
-      <div class="mates">${who.map((r) => mate(s, r)).join('')}</div></div>`;
+      ${dines(s) ? supper(s) : ''}<div class="mates">${who.map((r) => mate(s, r)).join('')}</div></div>`;
   }
 
   // ---------- 右边：派差事 ----------
@@ -84,9 +89,9 @@
   /** 带回来什么：鱼、钱、探到的。 */
   function loot(e) {
     const f = e.find && C.FINDS.find((q) => q.id === e.find), seed = e.seed && G.Farm.CROPS[e.seed];
-    return `<div class="needs">${e.coins ? chip('coin', `+${e.coins}`) : ''}${e.sold ? chip('scale', `卖了 ${e.sold} 条`) : ''}${Object.keys(e.got).map((id) => chip(id, `×${e.got[id]}`)).join('')}${f ? chip(ICON.scout, esc(f.name)) : ''}${seed ? chip(seed.item, `${esc(seed.name)}种子`) : ''}${e.luck ? chip('star', `顺带多挣 ${e.luck}`) : ''}</div>`;
+    return `<div class="needs">${e.coins ? chip('coin', `+${e.coins}`) : ''}${e.dine ? chip('crew_box', `送晚饭 +${e.dine.coins}`) : ''}${e.sold ? chip('scale', `卖了 ${e.sold} 条`) : ''}${Object.keys(e.got).map((id) => chip(id, `×${e.got[id]}`)).join('')}${f ? chip(ICON.scout, esc(f.name)) : ''}${seed ? chip(seed.item, `${esc(seed.name)}种子`) : ''}${e.luck ? chip('star', `顺带多挣 ${e.luck}`) : ''}</div>`;
   }
-  const leaf = (s, e) => `<div class="msg log"><p class="by">第 ${e.d} 天　${C.JOBS[e.job]}${e.job === 'fish' ? `　${esc(C.seaName(s, e.sea))}` : ''}</p>${C.read(e).map((t) => `<p>${say(t)}</p>`).join('')}<p class="by">${esc(e.who.join('、'))}</p>${loot(e)}</div>`;
+  const leaf = (s, e) => `<div class="msg log"><p class="by">第 ${e.d} 天　${C.JOBS[e.job] || '送晚饭'}${e.job === 'fish' ? `　${esc(C.seaName(s, e.sea))}` : ''}</p>${C.read(e).map((t) => `<p>${say(t)}</p>`).join('')}<p class="by">${esc(e.who.join('、'))}</p>${loot(e)}</div>`;
   /** 船上问她的那句。答过了还能改，船走了就照办。 */
   function asked(s) {
     const q = C.asking(s);
@@ -114,6 +119,7 @@
       if (a === 'build') return P.open('build', { id: 'trawler' });
       if (a === 'tab') { tab = d.id; if (tab === 'log') seen(s); P.cur.body.scrollTop = 0; }
       else if (a === 'job') C.sail(s, { job: d.id });
+      else if (a === 'dine') s.crew.dine = !s.crew.dine;
       else if (a === 'sea') C.sail(s, { sea: d.id });
       else if (a === 'keep') C.sail(s, { keep: +d.v });
       else if (a === 'want') C.want(s, d.id);

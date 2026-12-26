@@ -9,6 +9,10 @@
     '.....m........', '.rrrrm........', '.rRRRmrr..m...', '.rRwRmRRrmm...', '.rwwwmRRrrmr..', '.rRwRmRRrRmRr.', '.rRRRmRRrRmRr.', '..rrrmrrrrmr..', '.....m....m...',
     'y....m....m..y', 'bybybybybybybb', '.bBBBBBBBBBBb.', '..bBBwBBBBBb..', '...bbbbbbbb...'], { r: '#c8503a', R: '#e8784a', w: '#fff3dc', m: WOODD, y: GOLD, b: '#2f5f98', B: '#4f8ac4' });
 
+  G.Icons.defineMap('crew_box', [      // 食盒：两层，红漆描金，一根弯提梁
+    '....kkkkkk....', '...k......k...', '...k......k...', '...k......k...', '.yyyyyyyyyyyy.', '.rRRRRRRRRRRd.', '.rRRRRyyRRRRd.', '.rRRRRRRRRRRd.',
+    '.yyyyyyyyyyyy.', '.rRRRRRRRRRRd.', '.rRRRRyyRRRRd.', '.rRRRRRRRRRRd.', '.dddddddddddd.', '..kk......kk..'], { k: WOODD, y: GOLD, r: '#f08a6a', R: '#d8503e', d: '#a8352c' });
+
   // 木牌上那三个字，七格宽、八行，一行一个二进制数
   const ZAO = [62, 34, 62, 34, 62, 8, 127, 8], QU = [8, 62, 8, 127, 16, 34, 95, 1], HUI = [127, 65, 93, 85, 93, 65, 127, 0];
   G.DecorArt.add({

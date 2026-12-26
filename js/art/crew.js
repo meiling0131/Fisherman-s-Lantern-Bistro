@@ -27,6 +27,8 @@
     orb(dot, u, v, z, r, r * 0.72, ['#e8c880', '#c49e54', '#94703a'], f); orb(dot, u, v, z + r * 0.9, r * 0.84, r * 0.34, FISH, f);
     for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.4, x = u + Math.cos(a) * r * 0.5, y = v + Math.sin(a) * r * 0.5; span(0, 2.2, 0.4, (q) => { for (const e of [-1, 1]) dot(x + e * q * 0.5, y, z + r * 1.5 + q, i ? '#5f7fa4' : '#f0a0ae'); }); }      // 露在外头的鱼尾巴
   };
+  /** 一摞食盒：夜里去送晚饭，鱼篓换成它。和她自己那条船上的是一个样子。 */
+  const tiffin = (dot, u, v, z, r) => box(dot, u, v, z, r * 1.7, r * 1.6, r * 1.8, '#e8705a', '#b83a34', GOLD);
   /**
    * 一面硬帆，一格一格竹撑着：m 桅杆在哪，w 帆多宽，z0 到 z1 多高，k 升了几成（0 是卷在桁上）。t = { cos, sin } 帆往哪边撇，lit 是不是亮的那面，mark 画一条白鱼。
    */
@@ -63,12 +65,12 @@
   // 人站在哪：[离船心多远（船长一半的几成）, 靠哪边, 站多高]。头一位在船尾掌着
   const SEATS = [null, [[-0.62, 0, 1.4]], [[-0.68, 0, 1.4], [0.6, 0, 1.4]], [[-0.7, 0, 1.4], [0.64, 0, 1.4], [0.08, 0.5, 1.4]], [[-0.72, 0, 19], [0.7, 0, 5], [0.02, 0.6, 5]]];
   /**
-   * 渔船。o = { lv, ang 朝向, hoist 帆升了几成 0–1, k 两帧, crew [船上人的样子], load 鱼篓 0–3, front 近处的船帮单剪一张（剧情画用） }
+   * 渔船。o = { lv, ang 朝向, hoist 帆升了几成 0–1, k 两帧, crew [船上人的样子], load 鱼篓 0–3, meal 装的不是鱼是食盒, front 近处的船帮单剪一张（剧情画用） }
    * 返回 { c, ax, ay 船心, lamp 船头灯离船心多远 }。
    */
   A.ship = (o) => {
-    const { lv } = o, i = turn(o.ang), up = Math.round((o.hoist || 0) * 4) / 4, k = o.k ? 1 : 0, load = o.load || 0, crew = o.crew || [];
-    return memo(['ship', lv, i, up, k, load, o.front ? 1 : 0, JSON.stringify(crew)].join(':'), () => {
+    const { lv } = o, i = turn(o.ang), up = Math.round((o.hoist || 0) * 4) / 4, k = o.k ? 1 : 0, load = o.load || 0, crew = o.crew || [], stow = o.meal ? tiffin : creel;
+    return memo(['ship', lv, i, up, k, load, o.meal && load ? 1 : 0, o.front ? 1 : 0, JSON.stringify(crew)].join(':'), () => {
       const q = RIG[lv], ang = i * Math.PI * 2 / A.HEADINGS, R = q.L / 2, cos = Math.cos(ang), sin = Math.sin(ang), toward = cos >= 0 ? 1 : -1;
       // 横着开，帆顺着船身；竖着开，帆横过来。都挑看得见整面的那一边
       const tilt = 0.24 + 1.02 * sin * sin, side = Math.abs(Math.cos(ang - tilt)) >= Math.abs(Math.cos(ang + tilt)) ? 1 : -1, t = { u: -Math.cos(tilt), v: side * Math.sin(tilt), side }, lit = t.u * sin + t.v * cos <= 0;
@@ -79,10 +81,10 @@
         else for (const u of lv === 1 ? [-0.1, 0.62] : [0.7]) span(u * R - 1.3, u * R + 1.3, 0.4, (a) => span(-h.half(a) + 1, h.half(a) - 1, 0.4, (v) => dot(a, v, q.rim - 1.4, WOODL)));      // 坐板
         for (const s of [-1, 1]) span(0, 6.3, 0.2, (a) => span(0, 1.5, 0.4, (r) => dot(R * 0.74 + Math.cos(a) * r, s * (h.half(R * 0.74) + 1.2), h.top(R * 0.74) - 3.4 + Math.sin(a) * r, r > 0.8 ? '#fff8e8' : PAL.line)));      // 船眼
         // 网、鱼篓
-        if (lv === 1) { nets(dot, R * 0.34, 0, 1.4, 4.4, f); if (load) creel(dot, -R * 0.24, 0, 1.4, 3.4, f); }
-        if (lv === 2) { nets(dot, R * 0.36, 0, 1.4, 3.6, f); for (let n = 0; n < load; n++) creel(dot, R * (0.36 - n * 0.02) + n * 1.2, (n - 1) * 5, 1.6, 2.9, f); canopy(dot, h, -R * 0.46, R * 0.2, q.rim - 0.4, 9, BAMBOO, f); }
-        if (lv === 3) { nets(dot, R * 0.42, 0, 1.4, 4, f); for (let n = 0; n < load; n++) creel(dot, R * (0.18 - n * 0.2), -toward * 5, 1.6, 3.2, f); canopy(dot, h, -R * 0.58, -R * 0.26, q.rim - 0.6, 7.6, BAMBOO, f); }
-        if (lv === 4) { nets(dot, R * 0.5, -toward * 3, deck, 4.6, f); for (let n = 0; n < load; n++) creel(dot, R * (0.28 - n * 0.2), toward * 7, deck, 3.6, f); box(dot, -R * 0.2, -toward * 6.4, deck, 8, 6, 5, '#d7a468', '#a8703f', '#f2d4a0'); castle(dot, h, -R + 3, -R * 0.44, deck, 19); }
+        if (lv === 1) { nets(dot, R * 0.34, 0, 1.4, 4.4, f); if (load) stow(dot, -R * 0.24, 0, 1.4, 3.4, f); }
+        if (lv === 2) { nets(dot, R * 0.36, 0, 1.4, 3.6, f); for (let n = 0; n < load; n++) stow(dot, R * (0.36 - n * 0.02) + n * 1.2, (n - 1) * 5, 1.6, 2.9, f); canopy(dot, h, -R * 0.46, R * 0.2, q.rim - 0.4, 9, BAMBOO, f); }
+        if (lv === 3) { nets(dot, R * 0.42, 0, 1.4, 4, f); for (let n = 0; n < load; n++) stow(dot, R * (0.18 - n * 0.2), -toward * 5, 1.6, 3.2, f); canopy(dot, h, -R * 0.58, -R * 0.26, q.rim - 0.6, 7.6, BAMBOO, f); }
+        if (lv === 4) { nets(dot, R * 0.5, -toward * 3, deck, 4.6, f); for (let n = 0; n < load; n++) stow(dot, R * (0.28 - n * 0.2), toward * 7, deck, 3.6, f); box(dot, -R * 0.2, -toward * 6.4, deck, 8, 6, 5, '#d7a468', '#a8703f', '#f2d4a0'); castle(dot, h, -R + 3, -R * 0.44, deck, 19); }
         // 帆
         if (lv === 2) { pole(dot, [R * 0.34, 0, 1.4], [R * 0.34, 0, 27], WOODD, 1); span(0, 7, 0.4, (a) => span(0, 3.6 - a * 0.5, 0.4, (z) => dot(R * 0.34 - a, 0, 26 - z + Math.sin(a + k * 2) * 0.6, RED))); if (flat) cord(dot, [R * 0.34, 0, 26], [R - 1, 0, h.top(R)], '#cbb890'); }
         if (lv === 3) { sail(dot, R * 0.32, 27, 13, 40, up, t, lit); sail(dot, -R * 0.3, 22, 15, 37, up, t, lit); }
@@ -161,33 +163,37 @@
   A.piles = (s) => { const d = s.daily.crew; return d.on === 2 ? Math.min(6, Math.ceil((G.sum(d.goods) - d.ship) / G.Crew.basket(d))) : 0; };
   A.yard = yard; A.jetty = jetty;
   O.more.jetty = (o, env) => jetty(o.level, env.look === 'snow');
-  /** 停着的船，船头朝外海那边；场子。船上有人就画着人，见 A.aboard。 */
+  /** 停着的船，船头朝外海那边：上了船的人、没搬完的鱼、端上来的食盒，都看得见。 */
+  A.docked = (s, lv) => {
+    const d = s.daily.crew, meal = d.dine.on === 1 && (G.npcs || []).some((n) => n.sea && n.box);
+    return A.ship({ lv, ang: Math.PI, crew: A.aboard(), load: meal ? 3 : d.on === 2 ? Math.min(3, Math.ceil(d.ship / G.Crew.basket(d))) : 0, meal });
+  };
   O.more.trawler = (o, env) => {
     if (o.kind === 'plot') return yard(o.level, A.piles(env.state), Math.floor(env.time * 1.4) % 2);
-    const at = G.Crew.where(env.state), d = env.state.daily.crew, q = A.ship({ lv: o.level, ang: Math.PI, crew: A.aboard(), load: d.on === 2 ? Math.min(3, Math.ceil(d.ship / G.Crew.basket(d))) : 0 });
+    const at = G.Crew.where(env.state), q = A.docked(env.state, o.level);
     q.c.left = q.ax - Math.round((at.x - o.x) * TILE);
     q.c.down = q.c.height - q.ay - Math.round((o.y + o.h - at.y) * TILE) - 1 + Math.round(Math.sin(env.time * 1.4));
     return q.c;
   };
-  /** 这会儿在船上的人，什么样子。 */
-  A.aboard = () => (G.npcs || []).filter((n) => n.sea).map((n) => S.jobLook(S.look(n.res.look), 'sailor'));
-  /** 头一回画到要现画，一条船几十毫秒：趁人上船，把一路上要用的先备好。返回一串活儿，隔一会儿叫一个。 */
-  A.ahead = (lv, crew, load, back) => {
+  /** 这会儿在船上的人，什么样子；who 是点名问这几位。 */
+  A.aboard = (who) => (G.npcs || []).filter((n) => (who ? who.includes(n.res.id) : n.sea)).map((n) => S.jobLook(S.look(n.res.look), 'sailor'));
+  /** 头一回画到要现画，一条船几十毫秒：趁人上船，把一路上要用的先备好。o 里 lv、crew、load、meal 同 A.ship，back 是回来的那一段。返回一串活儿，隔一会儿叫一个。 */
+  A.ahead = ({ lv, crew, load, meal, back }) => {
     const list = [], turns = back ? [12, 11, 10, 9, 8] : [8, 7, 6, 5, 4, 3];
-    for (const i of turns) for (const k of [0, 1]) for (const hoist of back ? [1] : i > 6 ? [0, 0.25, 0.5, 0.75, 1] : [1]) list.push(() => A.ship({ lv, ang: i * Math.PI / 8, hoist, k, crew, load }));
-    if (back) for (const n of [3, 2, 1, 0]) list.push(() => A.ship({ lv, ang: Math.PI, crew: [], load: n }));      // 靠了岸，一篓一篓少下去
+    for (const i of turns) for (const k of [0, 1]) for (const hoist of back ? [1] : i > 6 ? [0, 0.25, 0.5, 0.75, 1] : [1]) list.push(() => A.ship({ lv, ang: i * Math.PI / 8, hoist, k, crew, load, meal }));
+    if (back && !meal) for (const n of [3, 2, 1, 0]) list.push(() => A.ship({ lv, ang: Math.PI, crew: [], load: n }));      // 靠了岸，一篓一篓少下去
     return list;
   };
   /** 面板里的小图：帆扯满了，斜着开。 */
   A.show = (lv) => A.ship({ lv, ang: 0.4, hoist: 1, load: 2 }).c;
 
   const VW = 197, VH = 112;                    // 面板顶上那幅多大
-  /** 面板顶上那幅：out 出去了，张着帆在外头；停着就靠在栈桥边上。crew 船上的人，load 舱里几篓，rain 下着雨，snow 岸上积着雪。 */
-  A.scene = (o) => memo(`scene:${[o.lv, o.out ? 1 : 0, (o.crew || []).map((q) => q.id || q.shirt).join('.'), o.load || 0, o.rain ? 1 : 0, o.snow ? 1 : 0].join(':')}`, () => {
+  /** 面板顶上那幅：out 出去了，张着帆在外头；停着就靠在栈桥边上。crew 船上的人，load 舱里几篓，meal 装的是食盒，rain 下着雨，snow 岸上积着雪，dark 天黑了，船上点着灯。 */
+  A.scene = (o) => memo(`scene:${[o.lv, o.out ? 1 : 0, (o.crew || []).map((q) => q.id || q.shirt).join('.'), o.load || 0, o.meal ? 1 : 0, o.rain ? 1 : 0, o.snow ? 1 : 0, o.dark ? 1 : 0].join(':')}`, () => {
     const b = Px.brush(VW, VH), g = b.c.getContext('2d'), h = (i, n) => G.hash2(i, 60 + n), deep = o.out ? ['#2f7fae', '#358ab6', '#3b95bd', '#43a0c3'] : ['#6cc6d2', '#58bacd', '#48aac6', '#3f9cbf'];
     deep.forEach((q, i) => b.r(0, i * 28, VW, 28, q));
     for (let i = 0; i < 3; i++) for (let x = 0; x < VW; x += 3) if (h(x + i * 200, 1) > 0.45) b.r(x, 27 + i * 28 + (x % 2), 3, 1, deep[i]);      // 深浅两层水，接缝打散
-    const put = (q, x, y) => g.drawImage(q.c, Math.round(x - q.ax), Math.round(y - q.ay));
+    const glow = [], put = (q, x, y) => { g.drawImage(q.c, Math.round(x - q.ax), Math.round(y - q.ay)); glow.push({ x: x + q.lamp.x, y: y + q.lamp.y, r: 40, a: 0.5 }, { x: x + 4, y: y - 12, r: 46, a: 0.3 }); };
     if (o.out) {
       b.ell(28, 17, 19, 5, '#ecd8a0').ell(26, 13, 14, 6, '#5f9a45').ell(22, 11, 7, 5, '#7fc04f').r(10, 21, 38, 1, 'rgba(240,253,255,0.6)');      // 远处一座小岛
       for (const [x, y] of [[150, 14], [163, 20]]) b.r(x, y, 3, 1, '#ffffff').r(x + 4, y, 3, 1, '#ffffff').p(x + 3, y + 1, '#ffffff').p(x, y - 1, '#ffffff').p(x + 6, y - 1, '#ffffff');
@@ -200,11 +206,12 @@
     if (o.out) {
       const { L } = A.size(o.lv), x = VW / 2 + 6, y = 78, ca = Math.cos(0.4), sa = Math.sin(0.4);
       for (let i = 0; i < 24; i++) for (const q of [-1, 1]) { const d = L * 0.4 + i * 4, off = 4 + i * 0.9; b.r(Math.round(x - ca * d - sa * off * q), Math.round(y - sa * d + ca * off * q * 0.8), i < 12 ? 3 : 2, 1, `rgba(240,253,255,${(0.8 * (1 - i / 24)).toFixed(2)})`); }
-      put(A.ship({ lv: o.lv, ang: 0.4, hoist: 1, crew: o.crew, load: o.load }), x, y);
+      put(A.ship({ lv: o.lv, ang: 0.4, hoist: 1, crew: o.crew, load: o.load, meal: o.meal }), x, y);
     } else {
       g.drawImage(jetty(o.lv, o.snow), 0, 14, 26, 46, VW / 2 - 12, 6, 26, 46);
-      put(A.ship({ lv: o.lv, ang: Math.PI, crew: o.crew, load: o.load }), VW / 2 + 6, 56 + A.size(o.lv).B);
+      put(A.ship({ lv: o.lv, ang: Math.PI, crew: o.crew, load: o.load, meal: o.meal }), VW / 2 + 6, 56 + A.size(o.lv).B);
     }
+    if (o.dark) G.Scenery.kit.night(g, VW, VH, 0.56, glow);
     if (o.rain) for (let i = 0; i < 60; i++) { const x = Math.floor(h(i, 8) * VW), y = Math.floor(h(i, 9) * VH); b.r(x, y, 1, 4, 'rgba(226,240,255,0.55)'); }
     return b.c;
   });

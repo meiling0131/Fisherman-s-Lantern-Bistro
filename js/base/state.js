@@ -41,7 +41,8 @@
     bath: { got: [0, 1].map(() => ({ n: 0, ok: 0, coins: 0, best: 0, say: null })), warm: 0 },      // 温泉馆：下午、夜里两场的条子；warm 昨晚泡透了，见 places/bath.js
     zhou: G.Zhou.daily(),            // 阿舟：今天的食盒里装了什么，见 places/zhou.js
     together: G.Together.daily(),    // 今天和他一起去了哪儿，见 story/together.js
-    crew: { on: 0, who: [], job: '', sea: '', at: 0, load: {}, due: 0, goods: {}, ship: 0, all: 0, coins: 0, find: '', met: 0 },      // 渔船今天这一趟，每一项是什么见 village/crew.js 开头
+    crew: { on: 0, who: [], job: '', sea: '', at: 0, load: {}, due: 0, goods: {}, ship: 0, all: 0, coins: 0, find: '', met: 0,      // 渔船今天这一趟，每一项是什么见 village/crew.js 开头
+      dine: { on: 0, n: 0, who: [], at: 0, to: 0, hold: {}, share: {}, stops: [], k: 0, fed: {}, coins: 0, purse: 0, gift: {}, made: {}, ask: 0 } },      // 船工今晚送晚饭，见 places/crewnight.js 开头
     bazaar: { want: [], sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：want 今天急收哪两样；coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 places/bazaar.js
   });
 
@@ -117,7 +118,7 @@
     bazaar: { sold: 0, tokens: 0, tray: [], decor: {}, fish: {}, clothes: {}, wear: '', best: {}, shows: {} },      // 大集：自家摊位一共卖了多少、彩头、摊上摆什么、换来的摆设、养的金鱼、衣裳、游艺最好成绩、看过的戏，见 places/bazaar.js
     sea: { got: {}, fed: {}, route: {}, notes: {}, trips: 0, best: { coins: 0, fish: 0 } },      // 出海：灯 -> 这一单每样收了几份、灯 -> 送到过几回、开了哪几条航线、漂流瓶里的条子 -> 哪天捞到、出过几趟、最好的一趟，见 places/sea.js
     bath: { name: '', day: 0, fame: 0, guests: 0, three: 0, eggs: 0, seen: {}, quiet: 0, left: '', crew: {}, dip: 0, met: {}, slip: [] },      // 温泉馆：门头上的名字、名声……每一项是什么见 places/bath.js 开头
-    crew: { job: 'fish', sea: 'near', want: {}, off: {}, keep: 20, name: '', trips: 0, n: {}, found: 0, seen: {}, tale: {}, log: [], ask: null },      // 雇人开的渔船，每一项是什么见 village/crew.js 开头
+    crew: { job: 'fish', sea: 'near', want: {}, off: {}, keep: 20, name: '', trips: 0, n: {}, found: 0, seen: {}, tale: {}, log: [], ask: null, dine: true },      // 雇人开的渔船，每一项是什么见 village/crew.js 开头
     run: G.Events.blank(),             // 稀罕的鱼汛：上回哪天来的、见过哪几种，见 village/events.js
     prize: G.Prize.blank(),            // 彩头铺「这一季」换走的，见 places/prize.js
     zhou: G.Zhou.blank(),              // 阿舟的衣裳、学里的东西，见 places/zhou.js

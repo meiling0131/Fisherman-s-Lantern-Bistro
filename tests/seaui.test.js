@@ -112,6 +112,21 @@ test('大按钮晚上才提：灯亮了、走得开、出餐台上有人家要�
   } finally { Z.why = why; }
 });
 
+test('大按钮只催得她自己去的：船工会去送的那几盏不算，讲故事的照催', () => {
+  const s = evening(4, 5), ask = G.UI.asks.later[0], why = Z.why, all = Z.orders(s);      // 单子上的下一盏是蔡家（甜的）
+  assert.deepEqual([all[0].id, all[0].story, all.length], ['cai', true, 5]);
+  s.dishes = { spicy_crab: 12, steamed_bass: 12, sweet_carp: 12 };
+  s.buildings.trawler = 3; s.crew.trips = 3; s.daily.crew.on = 3; s.residents = [{ id: 1, name: '阿水', job: 'sailor', lv: 1, sea: { k: 'none', n: 0 } }];
+  try {
+    Z.why = () => '';
+    assert.match(ask(s).label, /外海 1 盏灯/, '船工送四盏，剩下讲故事的那盏');
+    s.dishes = { spicy_crab: 12, steamed_bass: 12 };
+    assert.equal(ask(s), null, '她那一单没菜，船工的不用她管');
+    s.crew.dine = false;
+    assert.match(ask(s).label, /外海 4 盏灯/, '不叫船工送了，照旧都喊她');
+  } finally { Z.why = why; }
+});
+
 test('海上的横幅：热乎劲、剩几份；空船说风向；在家没有', () => {
   const s = evening(1), strip = G.UI.strips.sea;
   assert.equal(strip.data(s), null);

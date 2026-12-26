@@ -11,7 +11,7 @@
     id: 'crew', rest: 5, free: true, when: (s) => s.buildings.dock >= 3 && s.sea.trips > 0, walk: (s) => past(s, 'crew3'), gates: { trawler1: 'crew2' },
     steps: [
       { id: 'crew1', dock: true, when: calm }, { id: 'crew2', dock: true, days: 1, when: calm }, { id: 'trawler', site: 'trawler', lv: 1 },
-      { id: 'crew3', place: 'dock', when: (s) => s.daily.crew.on === 0 && G.Crew.aboard() > 0 },
+      { id: 'crew3', place: 'dock', when: (s) => s.daily.crew.on === 0 && s.clock < 12 && G.Crew.aboard() > 0 },
       { id: 'crew4', dock: true, quick: true, when: ashore }, { id: 'crew5', dock: true, days: 3, when: (s) => ashore(s) && s.crew.trips >= 5 },
     ],
     gifts: { crew5: (s) => { G.Decor.give(s, 'early_back'); return null; } },
