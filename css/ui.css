@@ -1886,7 +1886,7 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
   .deco-top { left: auto; }
   .deco-sum { display: none; }
   .deco-side, .deco.more .deco-side { display: grid; gap: 8px; align-content: start; right: auto; top: calc(8px + var(--safe-t)); width: 282px; scrollbar-width: none; }
-  .deco > .deco-rooms { left: var(--mid, 50%); right: auto; top: calc(8px + var(--safe-t)); transform: translateX(-50%); }
+  .deco > .deco-rooms .deco-view b { position: absolute; left: 50%; top: 0; transform: translateX(-50%); padding: 3px 10px 4px; background: rgba(43, 34, 51, 0.72); border: 0; color: #fff3d6; font-size: 14px; }
   #hud.deco-on .toasts { top: calc(64px + var(--safe-t)); }
   /* 屋子接大了，两边让给屋子：一条顶栏横过来，两张卡点开才看 */
   .deco.many .deco-top { left: calc(8px + var(--safe-l)); width: auto; flex-wrap: nowrap; }
@@ -1899,6 +1899,10 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
   .deco.many .deco-side { display: none; top: calc(58px + var(--safe-t)); }
   .deco.many.more .deco-side { display: grid; }
   #hud.deco-on:has(.many) .toasts { top: calc(64px + var(--safe-t)); }
+}
+@media (min-width: 900px) and (min-height: 521px), (orientation: landscape) and (max-height: 520px) {      /* 横着拿，只有一间的：那对钮在屋子两个上角，不占地方 */
+  .deco > .deco-rooms { left: var(--l, 0); right: var(--r, 0); top: calc(8px + var(--safe-t)); }
+  .deco > .deco-rooms .deco-view { flex: 1; justify-content: space-between; }
 }
 @media (min-width: 1100px) and (min-height: 521px) {                 /* 再宽一点：两边各一张 */
   .deco-side, .deco.more .deco-side { display: contents; }
@@ -1915,8 +1919,6 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
   .deco-top { right: auto; width: 150px; flex-direction: column; align-items: stretch; }
   .deco.many .deco-top { flex-wrap: nowrap; }
   .deco.many .deco-rooms { position: absolute; left: 158px; top: 0; width: calc(100vw - 402px - var(--safe-l) - var(--safe-r)); }
-  .deco > .deco-rooms { left: calc(166px + var(--safe-l)); right: calc(236px + var(--safe-r)); top: calc(8px + var(--safe-t)); }
-  .deco > .deco-rooms .deco-view { flex: 1; justify-content: space-between; }
   .deco > .deco-rooms .deco-view b { display: none; }
   .view-turn { right: calc(40px + var(--safe-r)); bottom: calc(82px + var(--key) + 16px + var(--safe-b)); }
   .flip .view-turn { right: auto; left: calc(20px + var(--safe-l)); bottom: calc(22px + var(--key) + 16px + var(--safe-b)); }

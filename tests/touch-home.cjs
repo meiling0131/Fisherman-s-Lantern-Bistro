@@ -171,6 +171,24 @@ module.exports = ({ assert, forward, says, onScreen, settle, layout }) => {
   }
   views.indoors = true;
 
+  /** 布置的时候屋子放得够大：平板横着拿（照真机的两倍屏算），五级的整间屋一倍半，看得全；转屋的那对钮在两个角上，不挡墙中间。 */
+  async function roomy({ p }) {
+    await p.evaluate(() => { Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true }); G.Render.resize(); });
+    await calm(p, 5, []);
+    await furnish(p);
+    const see = () => p.evaluate(() => {
+      const b = G.Room.box(G.Home.map), v = G.Render, w = document.getElementById('world').getBoundingClientRect(), y = w.top + (b.y - v.cam.y) * v.scale, book = document.querySelector('.deco-book').getBoundingClientRect(), x = w.left + (b.x - v.cam.x) * v.scale;
+      const keys = [...document.querySelectorAll('.deco-view button')].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }), name = document.querySelector('.deco-view b').getBoundingClientRect();
+      return { wide: innerWidth >= 900 && innerHeight > 520, scale: v.scale, top: y, bottom: book.top - y - b.h * v.scale, apart: keys[1][0] - keys[0][1], name: [name.width, (name.left + name.right) / 2 - x - b.w * v.scale / 2] };
+    });
+    const q = await see();
+    if (!q.wide) return;
+    assert.ok(q.scale >= 1.5, `五级的屋子只放了 ${q.scale} 倍`);
+    assert.ok(q.top >= -10 && q.bottom >= 30, `屋子出了格：上头 ${q.top}，离册子 ${q.bottom}`);
+    assert.ok(q.apart > 400, `那对钮挨着，占了一行：隔 ${q.apart}`);
+    assert.ok(q.name[0] > 20 && Math.abs(q.name[1]) < 2, `墙名写在屋子正上头：${q.name}`);
+  }
+
   async function wings({ p, touch, fingers }) {
     await calm(p, 7, ['screen', 'stool', 'scroll']);
     await p.evaluate(() => G.Actor.place(G.player, 30, 8));
@@ -422,5 +440,5 @@ module.exports = ({ assert, forward, says, onScreen, settle, layout }) => {
   }
   folk.indoors = true;
 
-  return { '整间屋转着看': views, '家具四面转': spin, '厢房和小院': wings, '走进院子': yard, '走到哪间看哪间': lens, '院子里的家具': things, '院子里的人和猫': folk };
+  return { '整间屋转着看': views, '布置的时候屋子够大': roomy, '家具四面转': spin, '厢房和小院': wings, '走进院子': yard, '走到哪间看哪间': lens, '院子里的家具': things, '院子里的人和猫': folk };
 };

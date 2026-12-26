@@ -42,7 +42,7 @@
     if (R.pad && G.Home.inside) {
       // 1 倍是整个地方都看得见：放整数倍，边上切掉一丝墙不要紧；一个逻辑像素占不到一个 CSS 像素的，就不讲究整数了。最近凑到平常那么大，一格不小于 44（CSS 像素），手指点得准
       const p = R.pad, room = (q) => [(W - p.l - p.r) * dpr / q.w, (H - p.t - p.b) * dpr / q.h], u = Math.min(...room(G.Room.box(G.Home.map)));
-      const whole = Math.floor(u * 1.04) >= dpr ? Math.floor(u * 1.04) : u, most = Math.max(whole, baseK, Math.ceil(44 * dpr / TILE));
+      const whole = Math.floor(u * 1.08) >= dpr ? Math.floor(u * 1.08) : u, most = Math.max(whole, baseK, Math.ceil(44 * dpr / TILE));
       if (p.on) {                                               // 看一间：比整个地方大一号，不小于一倍半；又高又窄的（侧着看的屋子）装不下，露出六成，上下拖着看。只有一间的，整间装得下就不凑近
         const [a, b] = room(p.on);
         p.k = p.on.one && whole >= dpr ? 1 : Math.max(Math.round(Math.min(a, b) - 0.2), Math.floor(whole) + 1, Math.floor(Math.min(a, b / 0.58, 1.5 * dpr))) / whole;

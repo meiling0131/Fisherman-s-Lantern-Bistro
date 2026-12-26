@@ -160,18 +160,21 @@
   /** 量一量四边各占了多少，剩下的地方放得下整间屋。 */
   function fit() {
     if (!root) return;
-    const R = root.getBoundingClientRect(), at = (e) => e.getBoundingClientRect(), book = at(el.book), top = at(el.top), rooms = at(el.rooms);
-    pad = { t: upright() && !root.classList.contains('many') ? 8 : rooms.bottom - R.top + 6, r: 4, b: 8, l: 4 };      // 手机横着拿、只有一间的时候，那对钮在屋子两个角上，不占地方
-    if (upright()) { pad.r = R.right - book.left + 8; pad.l = top.right - R.left + 8; }      // 手机横着拿：左边一列字和按钮，右边册子，屋子占满高度
+    const R = root.getBoundingClientRect(), at = (e) => e.getBoundingClientRect(), book = at(el.book), top = at(el.top), rooms = at(el.rooms), tall = upright();
+    const wide = !tall && top.left - R.left > R.width * 0.3;                                 // 平板横着拿、只有一间：顶上那条只在右上角
+    pad = { t: tall && !root.classList.contains('many') || wide ? 4 : rooms.bottom - R.top + 6, r: 4, b: 8, l: 4 };      // 横着拿、只有一间的时候，那对钮在屋子两个角上，不占地方
+    if (tall) { pad.r = R.right - book.left + 8; pad.l = top.right - R.left + 8; }           // 手机横着拿：左边一列字和按钮，右边册子，屋子占满高度
     else {
-      pad.b = R.bottom - book.top + 58;                                                      // 58 是按钮条那一条
-      if (top.left - R.left < R.width * 0.3) pad.t = Math.max(pad.t, top.bottom - R.top + 6); else pad.r = R.right - top.left + 8;      // 顶上那条横着占满，还是只在右上角
+      pad.b = R.bottom - book.top + (wide ? 44 : 58);                                        // 按钮条那一条 58；平板上叫它压着一丝墙脚，屋子好放大一号
+      if (wide) pad.r = R.right - top.left + 8; else pad.t = Math.max(pad.t, top.bottom - R.top + 6);
     }
     if (!root.classList.contains('more')) for (const c of [at(el.cosy), at(el.sets)]) {
       if (!c.width) continue;
       if (c.left - R.left < R.width / 2) pad.l = Math.max(pad.l, c.right - R.left + 8); else pad.r = Math.max(pad.r, R.right - c.left + 8);
     }
-    root.style.setProperty('--mid', (pad.l + R.width - pad.r) / 2 + 'px');      // 屋子的正中，按钮条和提示条对着它
+    root.style.setProperty('--mid', (pad.l + R.width - pad.r) / 2 + 'px');      // 屋子的正中，按钮条和提示条对着它；左右让出来多少，那对钮照着放
+    root.style.setProperty('--l', pad.l + 'px');
+    root.style.setProperty('--r', pad.r + 'px');
     hud.style.setProperty('--mid', (pad.l + R.width - pad.r) / 2 + 'px');
     G.Render.frame(pad);
   }
