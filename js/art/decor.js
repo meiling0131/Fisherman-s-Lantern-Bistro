@@ -710,11 +710,11 @@
   /**
    * 坐在 o 上的人画在哪儿：{ x, y 脚底, sort, dir 脸朝哪边, over 挡在人前头的那一截 }；躺着的给一张画布 { c, x, y, sort, over }。look 是人的样子。
    * 转过来的坐哪儿写在 VIEW 的 sit 里：[往右几像素, 脚离底边多高, 底下多高一截挡在人前头, 摇起来一帧帧往哪儿挪]。
-   * 坐得下两个人的，后来那位坐哪儿写在 mate 里，写法一样；朝右的照着朝左的对翻，两位正好换一头。
+   * 坐得下两个人的，她坐 sit 那头，别人坐的写在 mate 里，写法一样；朝右的照着朝左的对翻，两位正好换一头。
    */
-  A.seat = (o, time, look, mate) => {
+  A.seat = (o, time, look) => {
     const r = o.r || 0, f = frame(o, time), v = VIEW[o.id] || {}, dir = G.Decor.face(o), cx = (o.x + o.w / 2) * TILE, bottom = (o.y + o.h) * TILE;
-    const two = !!v.mate, sit = two && !!mate !== (r === 3) ? v.mate : v.sit, at = sit && (sit['flbr'[r % 4]] || (r === 3 && sit.l && [-sit.l[0], ...sit.l.slice(1)]));
+    const two = !!v.mate, sit = two && (look !== G.Sprites.her(G.state)) !== (r === 3) ? v.mate : v.sit, at = sit && (sit['flbr'[r % 4]] || (r === 3 && sit.l && [-sit.l[0], ...sit.l.slice(1)]));
     const hide = (n) => {                                                     // n 是底下多高一截；写成一张画的，照着画
       const c = memo(`over:${o.id}:${f}:${r}:${sit === v.sit}`, () => {
         if (Array.isArray(n)) return ink(n, false, f, '', r === 3 && !sit.r);

@@ -9,7 +9,7 @@
   /** 站着的照常；坐着的跟着椅子走，躺着的横过来。 */
   function seated(a, look, on) {
     if (!on) return R.queue(a, look);
-    const q = G.DecorArt.seat(on, R.time, look, a !== G.player);      // 坐得下两个人的，别人坐另一头
+    const q = G.DecorArt.seat(on, R.time, look);
     list.push(q.c ? q : { sort: q.sort, y: q.y, actor: { x: q.x, y: q.y, dir: q.dir, moving: false }, look, opts: { up: true } });
     if (q.over) list.push(q.over);                            // 靠背、近处的扶手挡在人前头
   }

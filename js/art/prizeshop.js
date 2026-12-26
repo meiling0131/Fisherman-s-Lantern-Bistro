@@ -88,7 +88,7 @@
   }
 
   /** 边上站着她，看得出那样东西有多大。 */
-  const beside = (g, w, h, s, dir) => g.drawImage(S.char(S.her(s))[dir][0], w - 22, h - 7 - S.CHAR_AY);
+  const beside = (g, w, h, s, dir) => g.drawImage(S.char(S.her(s))[dir][0], 4, h - 7 - S.CHAR_AY);
   /** 家具：摆在自己屋里，坐得下人的坐着她（他在家，两个人）。toy.o 当它就在屋里摆着。 */
   function furn(g, w, h, s, toy, time) {
     const { o } = toy, f = G.FURNITURE[o.id], hung = o.on === 'wall', y = hung ? h - 6 : Math.round(h * 0.58), env = { state: s, time, who: '' };
@@ -96,12 +96,12 @@
     if (hung) { const { c } = A.sprite(o, env); g.drawImage(c, (w - c.width) >> 1, Math.round(h * 0.42 - c.height / 2)); return; }
     const dx = Math.round(w / 2 - o.w * TILE / 2), dy = h - 5 - o.h * TILE, list = [A.sprite(o, env)];
     if (f.use === 'sit') for (const mate of f.seats > 1 && G.Zhou.home(s) ? [false, true] : [false]) {
-      const look = mate ? S.him(s) : S.her(s), q = A.seat(o, time, look, mate);
+      const look = mate ? S.him(s) : S.her(s), q = A.seat(o, time, look);
       list.push({ c: S.char(look)[q.dir][0], x: Math.round(q.x - S.CHAR_AX), y: Math.round(q.y - S.CHAR_AY), sort: q.sort }); if (q.over) list.push(q.over);
     }
     list.sort((a, b) => a.sort - b.sort);
     for (const q of list) g.drawImage(q.c, dx + q.x, dy + q.y);
-    if (h === V.H && f.use !== 'sit') beside(g, w, h, s, 'left');
+    if (h === V.H && f.use !== 'sit') beside(g, w, h, s, 'right');
     if (f.lamp) dusk(g, w, h, w / 2, dy + o.h * TILE - f.tall * 0.6, o.put.off ? 0 : f.lamp * 0.86);
   }
   let up = 0;                              // 碰了一下，蹦起来几个像素（家具自己有动静，不蹦）
@@ -125,7 +125,7 @@
     const c = piece(s, toy, time), y = Math.round(h * 0.58), high = c.width > 60;
     g.drawImage(corner(w, h, y, '', ''), 0, 0);
     g.drawImage(c, (w - c.width) >> 1, (high ? Math.round(y * 0.36 - c.height / 2) : h - 5 - c.height) - up);
-    if (h === V.H) beside(g, w, h, s, high ? 'up' : 'left');
+    if (h === V.H) beside(g, w, h, s, high ? 'up' : 'right');
   }
 
   const HOP = 0.36;

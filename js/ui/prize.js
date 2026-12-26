@@ -4,9 +4,9 @@
   'use strict';
 
   const R = G.Prize, P = G.Panels, A = G.PrizeArt, D = G.Decor, F = G.FURNITURE, TILE = G.TILE;
-  const { ico, esc, phrases: words } = G.UI, name = G.Bazaar.nameOf;
+  const { STALLS, Bazaar: Z } = G, { ico, esc, phrases: words } = G.UI, name = Z.nameOf;
 
-  G.STALLS.prize.panel = 'prize';
+  STALLS.prize.panel = 'prize';
 
   // ---------- 十二件家具碰了的动静 ----------
 
@@ -58,11 +58,19 @@
     G.Audio.play(NOISE[id] || (o.put.off ? 'snuff' : 'lit'));
   }
 
-  const visit = (find) => { const o = G.map.objects.find(find); if (o) G.Sim.visit(o); };
+  const visit = (find) => { const o = G.map.objects.find(find); if (o) G.Sim.visit(o); }, stall = (id) => visit((o) => o.act === 'bazaar' && o.id === id);
   function home(id) { P.close(); want = id; if (G.Home.inside) arrive(); else visit((o) => o.act === 'home'); }
   function arrive() { const id = want; want = ''; if (id) setTimeout(() => G.HomeUI.hold(id), 350); }      // 等进门那一下亮起来
   /** 走到大堂里那样摆设边上，不挡着它；挂在墙上的，站到墙底下。 */
   function look(id) { const [x, y, high] = G.BazaarUI.ROOM[id]; P.close(); G.Sim.navigate({ x: (high ? x : x + 1.6) * TILE, y: (high ? 14.5 : y - 0.5) * TILE }); }
+
+  /** 大集上今天还有彩头可挣的游艺里，剩得最多的那样；都领完了是空串。 */
+  const game = (s) => Object.keys(STALLS).filter((id) => STALLS[id].game && Z.open(s, id) && Z.paidLeft(s, id)).sort((a, b) => Z.paidLeft(s, b) - Z.paidLeft(s, a))[0] || '';
+  /** 彩头不够：钮上写还差几个，按下去就领着去玩一把；今天的都领完了，才按不动。 */
+  function earn(s, lack) {
+    const id = game(s);
+    return id ? `<button class="act alt wide" data-a="earn" data-id="${id}">去${STALLS[id].name}<small>还差 ${lack} 个彩头</small></button>` : `<button class="act wide" disabled>还差 ${lack} 个<small>今天的彩头都领完了</small></button>`;
+  }
 
   /** 换到手的在哪儿：[一句话, 接着做什么, 怎么做]。没什么要做的，只有头一句。 */
   const PLACE = {
@@ -95,7 +103,7 @@
     const g = R.find(pick), d = R.def(pick), have = R.has(s, pick), lack = g.tokens - s.bazaar.tokens, n = R.left(s), [where, todo] = have ? PLACE[g.kind](s, pick) : [];
     return `<div class="pz-show"><div class="pz-stage"><canvas style="${size()}" data-a="poke"></canvas>${toy.o && D.turns(pick) > 1 ? `<button data-a="spin" aria-label="转个向">${ico('turn', 'l')}</button>` : ''}</div>
       <div class="pz-what"><b>${esc(d.name)}</b><p>${words(d.desc)}</p><small>${KIND[g.kind](pick)}</small>${have ? `<p class="ok">${words(where)}</p>${todo ? `<button class="act go wide" data-a="go">${todo}</button>` : ''}`
-      : `<em>${n > 1 ? `还有 ${n} 天下架` : '今天最后一天'}</em><button class="act go wide" data-a="take" ${lack > 0 ? 'disabled' : ''}>${lack > 0 ? `还差 ${lack} 个` : '换走'}<small>${g.tokens} 个彩头</small></button>`}</div></div>`;
+      : `<em>${n > 1 ? `还有 ${n} 天下架` : '今天最后一天'}</em>${lack > 0 ? earn(s, lack) : `<button class="act go wide" data-a="take">换走<small>${g.tokens} 个彩头</small></button>`}`}</div></div>`;
   }
   function card(s, g) {
     const have = R.has(s, g.id), n = R.left(s), t = s.bazaar.tokens;
@@ -115,8 +123,8 @@
     const lack = R.BAG - s.bazaar.tokens;
     return `<div class="sec">${R.BAG} 个彩头一袋 <small>接下来三袋看得见，换走一袋，后头的往前挪</small></div><div class="pz-bags">${R.bags(s).map((b, i) => `<div class="pz-bag${b.gold ? ' gold' : ''}">
       <small>${['这就换', '下一袋', '再下一袋'][i]}</small>${img(A.bag(b.id, b.give[0][0], b.gold), 126, 92)}<b>${esc(b.name)}</b><ul>${inside(b).map(([pic, t]) => `<li>${pic}${esc(t)}</li>`).join('')}</ul>
-      ${i ? '' : `<button class="act go wide" data-a="grab" ${lack > 0 ? 'disabled' : ''}>${lack > 0 ? `还差 ${lack} 个` : '换走'}</button>`}</div>`).join('')}</div>
-      <div class="pz-got${got ? ' on' : ''}">${got || (lack > 0 ? '套圈、捞金鱼、赛螃蟹都给彩头' : `手里的够换 ${Math.floor(s.bazaar.tokens / R.BAG)} 袋`)}</div><div class="note">每第五袋扎着金绳，里头多一支签。袋子换不完，不下架。</div>`;
+      ${i ? '' : lack > 0 ? earn(s, lack) : '<button class="act go wide" data-a="grab">换走</button>'}</div>`).join('')}</div>
+      <div class="pz-got${got ? ' on' : ''}">${got || (lack > 0 ? '套圈、捞金鱼、赛螃蟹都给彩头，赶集那天加倍' : `手里的够换 ${Math.floor(s.bazaar.tokens / R.BAG)} 袋`)}</div><div class="note">每第五袋扎着金绳，里头多一支签。袋子换不完，不下架。</div>`;
   }
 
   const TABS = { new: ['这一季', newPage], bag: ['彩头袋', bagPage], old: ['常备', G.BazaarUI.standing] };
@@ -129,7 +137,7 @@
     R.look(s);
   }
   P.define('prize', {
-    title: G.STALLS.prize.name,
+    title: STALLS.prize.name,
     sub: () => G.BazaarUI.when(G.state),
     cls: 'bz-sheet pz-sheet',
     render: () => {
@@ -143,11 +151,12 @@
       if (a === 'poke') return poke();
       if (a === 'spin') { const { o } = toy; o.r = (o.r + 1) % D.turns(o.id); [o.w, o.h] = D.dims(o.id, o.r); return; }
       if (a === 'go') return PLACE[toy.kind](s, pick)[2]();
+      if (a === 'earn') { P.close(); return stall(d.id); }
       if (a === 'tab') { tab = d.id; got = ''; P.cur.body.scrollTop = 0; }
       if (a === 'pick') choose(d.id);
       if (a === 'take') { R.redeem(s, pick); poke(); }
       if (a === 'grab') { const [b] = R.bags(s); if (R.grab(s) === 'ok') got = `「${esc(b.name)}」到手：${inside(b).map(([, t]) => esc(t)).join('、')}`; }
-      if (a === 'redeem') G.Bazaar.redeem(s, d.id);
+      if (a === 'redeem') Z.redeem(s, d.id);
       P.redraw();
       G.UI.refresh();
     },
@@ -175,7 +184,7 @@
     told = since;
     G.UI.toast(`彩头铺上新了：${season(R.season(s))}这一批，大奖是${R.def(R.shelf(s).find((g) => g.grand).id).name}`, 'good');
   });
-  G.UI.asks.later.push((s) => (call(s) && !G.Hours.due(s) ? { act: 'prize-new', label: '彩头铺上新了 · 去看看', go: () => visit((o) => o.act === 'bazaar' && o.id === 'prize') } : null));
+  G.UI.asks.later.push((s) => (call(s) && !G.Hours.due(s) ? { act: 'prize-new', label: '彩头铺上新了 · 去看看', go: () => stall('prize') } : null));
   G.Render.signs.push(() => {
     const s = G.state, o = G.Map.MARTS.prize, p = G.player;
     if (want && !G.Home.inside && !p.serve && !(p.intent && p.intent.obj && p.intent.obj.act === 'home')) want = '';      // 半路改了主意，回屋就不再替她拿出来

@@ -103,8 +103,8 @@ module.exports = ({ assert, open, forward, settle, says }) => {
     assert.match(await text(p, '.pz-what'), /留影/);
     assert.equal(await tokens(p), 115);
     await p.tap('.pz-card[data-id=pz_moon]');
-    assert.match(await text(p, '.pz-what'), /还差 105 个/);
-    assert.ok(await p.isDisabled('.pz-what [data-a=take]'));
+    assert.match(await text(p, '.pz-what [data-a=earn]'), /去套圈.*还差 105 个/s);
+    assert.equal(await p.locator('.pz-what [data-a=take]').count(), 0);
     await p.tap('.pz-card[data-id=osmanthus]');
     await p.tap('.pz-what [data-a=take]');
     assert.equal(await tokens(p), 5);
@@ -130,7 +130,7 @@ module.exports = ({ assert, open, forward, settle, says }) => {
     await p.tap('.pz-bag [data-a=grab]');
     await p.tap('.pz-bag [data-a=grab]');
     assert.equal(await tokens(p), 13);
-    assert.ok(await p.isDisabled('.pz-bag [data-a=grab]'));
+    assert.match(await text(p, '.pz-bag [data-a=earn]'), /还差 2 个/);
     await roomy(p);
     const three = await names();
     await p.tap('.sheet .x');
@@ -143,6 +143,15 @@ module.exports = ({ assert, open, forward, settle, says }) => {
     await roomy(p);
     await p.tap('[data-a=redeem][data-id=chime]');
     assert.deepEqual(await p.evaluate(() => [G.state.bazaar.tokens, !!G.state.bazaar.decor.chime]), [0, true]);
+    // 没彩头了：领着去还有彩头可挣的那样；三样都领完了，才按不动
+    await p.evaluate(() => { G.state.daily.bazaar.games = { toss: 3, scoop: 2, crab: 3 }; });
+    await p.tap('.pz-tabs [data-id=bag]');
+    await p.tap('.pz-bag [data-a=earn]');
+    await forward(p, () => G.Panels.current() === 'play', 60);
+    assert.match(await text(p, '.sheet .title'), /捞金鱼/);
+    await p.tap('.sheet .x');
+    await p.evaluate(() => { G.state.daily.bazaar.games.scoop = 3; G.Panels.open('prize', { id: 'prize' }); });
+    assert.match(await text(p, '.pz-what button:disabled'), /今天的彩头都领完了/);
   }
 
   /** 换季那天早上说一声，大按钮领着走到铺子跟前，打开就是这一季；看过了就不再提。 */
