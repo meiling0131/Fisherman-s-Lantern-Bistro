@@ -17,6 +17,7 @@
   const BIG_HIT = 5;         // 大个头更好点中（像素）
   const BIG_WORTH = 3;       // 一条大个头顶几份
   const RUN_COOL = 0.5;      // 鱼汛里出手间隔的倍率
+  const DASH = 7;            // 稀罕的汛里挣脱了的，跑得多快（格/秒）
   const STEER = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, Math.PI];   // 逃跑受阻时依次尝试的转向
 
   let map = null;
@@ -28,7 +29,7 @@
   function zoneOk(sp, x, y) {
     const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
     if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return false;
-    return allowed[sp][map.zone[ty * map.w + tx]] === 1;
+    return !!allowed[sp] && allowed[sp][map.zone[ty * map.w + tx]] === 1;      // 只跟着汛来的，这儿没有它的地盘
   }
   /** 这个位置对该鱼种是否合法（留出一点边距，免得半条鱼画到岸上）。 */
   function fits(sp, x, y) {
@@ -123,8 +124,8 @@
     for (const sp of Object.keys(want)) for (let i = 0; i < want[sp]; i++) spawn(sp, null);
   };
 
-  /** 水面让什么占了去（船坞造好、停上了船）：待在那儿的鱼先收走，过会儿在别处冒出来。 */
-  F.shoo = () => { for (let i = G.fish.length - 1; i >= 0; i--) if (!fits(G.fish[i].sp, G.fish[i].x, G.fish[i].y)) G.fish.splice(i, 1); };
+  /** 水面让什么占了去（船坞造好、停上了船）：待在那儿的鱼先收走，过会儿在别处冒出来。汛里的只是路过，不管。 */
+  F.shoo = () => { for (let i = G.fish.length - 1; i >= 0; i--) if (!G.fish[i].run && !fits(G.fish[i].sp, G.fish[i].x, G.fish[i].y)) G.fish.splice(i, 1); };
 
   /** 手上的渔具对付得了、人也去得到（不管钟点）。 */
   F.reachable = (s, sp) => {
@@ -223,20 +224,28 @@
     return false;
   }
 
+  const EASE = 1.5;                      // 快慢之间过渡几格
+  /** 鱼汛里的鱼游到第 at 格时多快（格/秒）。 */
+  function pace(r, at) {
+    if (!r.slow) return r.v;
+    const k = G.clamp(Math.min(at - r.slow[0], r.slow[1] - at) / EASE, 0, 1);
+    return G.lerp(r.v, r.slow[2], k * k * (3 - 2 * k));
+  }
   /**
    * 鱼汛里的鱼顺着一条路线往前赶。
-   * f.run: { kind: 'river'|'sea', lane 离中线几格, v 格/秒, end 到哪一格散去, phase }
+   * f.run: { kind: 'river'|'sea', lane 离中线几格, v 格/秒, end 到哪一格散去, phase }，稀罕的汛多两样：
+   *   slow [从哪一格, 到哪一格, 格/秒] 这一段慢下来，站在岸边看得清也够得着；wave 第几波的
    */
   function swimRun(f, dt) {
     const r = f.run;
     const x0 = f.x, y0 = f.y;
     if (r.kind === 'river') {
-      f.y += r.v * TILE * dt;
+      f.y += pace(r, (f.y - 8) / TILE) * TILE * dt;
       const ty = (f.y - 8) / TILE;
       f.x = (G.Map.riverCenter(ty) + r.lane + Math.sin(ty * 1.7 + r.phase) * 0.18) * TILE + 8;
       if (ty > r.end) f.out = true;
     } else {
-      f.x += r.v * TILE * dt;
+      f.x += pace(r, (f.x - 8) / TILE) * TILE * dt;
       f.y = r.lane * TILE + 8 + Math.sin(f.x / 21 + r.phase) * 5;
       if ((f.x - 8) / TILE > r.end) f.out = true;
     }
@@ -291,8 +300,8 @@
   /** 拉锯完了：赢了收下，输了它一溜烟跑掉。 */
   function settle(state, f, hand, win) {
     if (win) return take(state, f, hand);
-    f.run = null;
-    startle(f, G.player.x, G.player.y);
+    if (allowed[f.sp]) { f.run = null; startle(f, G.player.x, G.player.y); }
+    else { f.out = true; Object.assign(f.run, { v: DASH, slow: null }); }                 // 外头来的，不会留在这儿
     G.bus.emit('fish:escaped', { sp: f.sp, x: f.x, y: f.y, hand, big: true });
   }
 
@@ -318,11 +327,13 @@
     F.scare(sp.x1, sp.y1, r);
   }
 
+  /** 趴着不动的：蛤蜊、海胆。叫稀罕的汛卷来的，跟着潮水走。 */
+  const settled = (f) => f.def.still && !(f.run && f.run.slow);
   /** 这条鱼 t 秒以后大概在哪。 */
   function ahead(f, t) {
-    if (f.def.still) return { x: f.x, y: f.y };
+    if (settled(f)) return { x: f.x, y: f.y };
     if (f.run) {
-      const r = f.run, go = r.v * TILE * t;
+      const r = f.run, go = pace(r, ((r.kind === 'sea' ? f.x : f.y) - 8) / TILE) * TILE * t;
       if (r.kind === 'sea') return { x: f.x + go, y: f.y };
       return { x: f.x + (G.Map.riverCenter((f.y + go - 8) / TILE) - G.Map.riverCenter((f.y - 8) / TILE)) * TILE, y: f.y + go };
     }
@@ -393,7 +404,7 @@
       } else {
         have[f.sp] = (have[f.sp] || 0) + 1;
       }
-      if (def.still) continue;
+      if (settled(f)) continue;
       if (f.run) { swimRun(f, dt); continue; }
 
       const alertR = def.alert * TILE * (calm ? 0.5 : 1);

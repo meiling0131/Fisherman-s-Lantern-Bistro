@@ -1,4 +1,5 @@
 // 一天里自己会来的事：鱼汛、馋猫、旅行团，还有快到饭点时的一声提醒。不依赖 DOM。
+// 这儿的鱼汛是普通的，天天来；水车转起来以后换成稀罕的，见 village/shoal.js。
 // 正在发生的都是运行时的（G.Events.run / cat / tour）；今天来过没有记在 state.daily.fired。
 (function (G) {
   'use strict';
@@ -8,13 +9,11 @@
   const center = (t) => t * TILE + 8;
   let map = null;
 
-  /** 存档里记的稀罕鱼汛：last 上回哪天来的，bag 三类洗牌袋里还剩哪几类，seen { 鱼 -> 哪天头一回见 }，n 一共来过几趟。 */
-  E.blank = () => ({ last: 0, bag: [], seen: {}, n: 0 });
-
   /** 每天早上（以及读档时）重新开始。 */
   E.init = (m, s) => {
     map = m;
     E.run = null; E.tour = null; E.cat = null;
+    if (!G.Sim.extras.includes(E.shore)) G.Sim.extras.unshift(E.shore);
     if (s.cat.home) E.cat = newCat(G.pick(NAPS), 'home');
   };
 
@@ -55,11 +54,13 @@
     return feast ? feast.kind : key === 'pm' && s.day >= 3 && G.tool(s).tier > 0 ? 'sea' : 'river';
   }
 
-  /** 今天的日程，早的在前：{ kind: 'boat' | 'run' | 'lunch' | 'dinner' | 'book', from, to }；鱼汛、订桌没有 to，各多一个 sea、note。 */
+  /** 今天的日程，早的在前：{ kind: 'boat' | 'run' | 'lunch' | 'dinner' | 'book', from, to }；鱼汛、订桌没有 to，各多一个 sea（稀罕的再多一个 rare，就是定好的那一趟）、note。 */
   E.timetable = (s) => {
     const list = G.Hours.of(s).filter((m) => !G.Hours.off(s, m.key)).map(({ key, from, to }) => ({ kind: key, from, to }));
     if (s.day >= G.Boat.DAY) list.push({ kind: 'boat', from: G.Boat.FROM, to: G.Boat.TO });
-    for (const r of today(s)) list.push({ kind: 'run', from: r.at, sea: route(s, r.key) === 'sea' });
+    const rare = E.today(s);
+    if (rare) list.push({ kind: 'run', from: rare.at, sea: rare.kind === 'sea', rare });
+    if (!E.rare(s)) for (const r of today(s)) list.push({ kind: 'run', from: r.at, sea: route(s, r.key) === 'sea' });
     const note = G.Booking.today(s);
     if (note) list.push({ kind: 'book', from: note.at, note });
     return list.sort((a, b) => a.from - b.from);
@@ -119,6 +120,7 @@
   /** 汛里抓到一条（鱼入库之后由 village/fishing.js 调用）。 */
   E.hit = (s, f) => {
     const run = E.run;
+    if (run.rare) return E.land(s, f);
     run.caught++;
     run.streak++;
     run.best = Math.max(run.best, run.streak);
@@ -131,7 +133,7 @@
   E.miss = () => { E.run.streak = 0; };
 
   /** 老板娘出远门了：没人在，鱼汛和馋猫也就不来。 */
-  E.away = () => { E.run = null; coming = []; if (E.catWild()) E.cat = null; };
+  E.away = () => { E.quit(G.state); E.run = null; coming = []; if (E.catWild()) E.cat = null; };
 
   // ---------- 馋猫 ----------
 
@@ -294,7 +296,7 @@
 
   E.update = (dt, ctx) => {
     map = ctx.map;
-    if (!G.Town.at) updateRun(dt, ctx.state);
+    if (!E.tide(dt, ctx.state) && !G.Town.at) updateRun(dt, ctx.state);
     updateRush(ctx.state);
     updateCat(dt, ctx.state);
     updateTour(dt, ctx.state);

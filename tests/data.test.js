@@ -65,13 +65,13 @@ test('大杂烩能卖，但不在菜谱里', () => {
   assert.equal(G.DISH_ORDER.length, G.RECIPE_ORDER.length + 1);
 });
 
-test('村里 13 种鱼，外海 6 种，各镇自有各镇的；水域名合法，且都是计入生鲜上限的物品', () => {
+test('村里 13 种鱼，外海 6 种，只跟着稀罕的汛来的 4 种，各镇自有各镇的；水域名合法，且都是计入生鲜上限的物品', () => {
   const ids = Object.keys(G.FISH), from = (town) => ids.filter((id) => G.FISH[id].town === town).length;
-  assert.deepEqual([from(undefined), from('sea')], [13, 6]);
+  assert.deepEqual([from(undefined), from('sea'), from('run')], [13, 6, 4]);
   for (const id of G.Town.IDS) assert.ok(from(id) >= 1, `${id} 的鱼`);
   for (const id of ids) {
     const f = G.FISH[id];
-    assert.equal(f.zones.length >= 1, f.town !== 'sea', `${id}：外海的鱼成群地游，不分水域`);
+    assert.equal(f.zones.length >= 1, !['sea', 'run'].includes(f.town), `${id}：外海的、跟着汛来的成群地游，不分水域`);
     for (const z of f.zones) assert.ok(ZONES.includes(z), `${id} 的水域 ${z}`);
     assert.equal(G.ITEMS[id].kind, 'fish', `${id} 应是鱼类物品`);
     assert.ok(f.tier >= 0 && f.tier <= 3);

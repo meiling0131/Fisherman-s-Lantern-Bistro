@@ -22,7 +22,8 @@
     ['crab', 'carp', 'sardine', 'bass', 'bream'],
   ];
   const COUNT = { crucian: 5, shrimp: 5, clam: 4, crab: 3, carp: 3, sardine: 4, bass: 2, bream: 2 };
-  const BIG = [20, 50, 60, 80];    // 多大才算够大（厘米）：平常的鱼到不了，鱼汛最后那条一定够
+  const BIG = [20, 50, 60, 80];    // 多大才算够大（厘米），下标是渔具的档：平常的鱼到不了，鱼汛最后那条一定够
+  B.size = (s) => BIG[G.tool(s).tier];
 
   const level = (s) => s.buildings.restaurant;
   const goal = (s, rate) => Math.round(G.Evening.EARN_GOAL[level(s)] * rate);
@@ -48,8 +49,8 @@
   }
   function make(s) {
     const a = crate(s, 'wood', []), b = crate(s, 'stone', [a.sp]);
-    const c = { coins: goal(s, TREAT), done: false };
-    return [a, b, s.day % 2 ? Object.assign(c, { kind: 'big', cm: BIG[G.tool(s).tier] }) : Object.assign(c, { kind: 'mix', n: B.KINDS })];
+    const c = { coins: goal(s, TREAT), done: false }, big = G.Events.rare(s) ? G.Events.today(s) : s.day % 2;      // 要大鱼的那箱，得赶上今天有汛
+    return [a, b, big ? Object.assign(c, { kind: 'big', cm: B.size(s) }) : Object.assign(c, { kind: 'mix', n: B.KINDS })];
   }
 
   /** 三箱都交齐，另给多少金币。 */
@@ -83,8 +84,8 @@
     G.bus.emit('boat:leave', { full });
   }
 
-  /** 手上有哪些鱼，存得多的在前。 */
-  const mine = (s) => Object.keys(G.FISH).filter((sp) => s.inv[sp] > 0).sort((a, b) => s.inv[b] - s.inv[a]);
+  /** 手上有哪些鱼，存得多的在前；只有汛里才有的不拿去凑数。 */
+  const mine = (s) => Object.keys(G.FISH).filter((sp) => s.inv[sp] > 0 && !G.Events.only(sp)).sort((a, b) => s.inv[b] - s.inv[a]);
   /** 这一箱现在备了几份、一共要几份（给界面和 ready 用）。 */
   B.have = (s, o) => {
     if (o.kind === 'fish') return { have: s.inv[o.sp] || 0, need: o.n };
