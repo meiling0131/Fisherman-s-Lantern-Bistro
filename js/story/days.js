@@ -209,6 +209,7 @@
         else if (typeof x === 'string') return { who: '', text: x };
         else if (line(x)) return { who: x[0], text: x[1] };
         else if (Array.isArray(x)) put(x);
+        else if (x.text) return x;                            // { who, text, act }：带着动作的一句
         else if (x.ask) { last = x.ask; return x; }
         else if (x.lines && (pick[x.k || last] || 0) === x.on) put(x.lines);
       }

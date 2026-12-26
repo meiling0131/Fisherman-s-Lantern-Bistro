@@ -140,6 +140,8 @@
   G.Town.add('sand', {
     name: '月牙镇', land: '大漠', road: 2, hours: 0.5, water: '泉里', fish: 'loach', dish: 'cumin_loach', give: 3, goods: { cumin: 12, chili: 10, lamb: 11, flour: 5 },
     desc: '沙丘围着一弯泉水，市集上全是香料',
+    mate: (s) => G.Together.along(s, 'sand'),
+    mateSays: (s) => ['沙子会跟人。它在我鞋里住下了。', '你走前头。你踩过的沙子，硬一点。', s.towns.sand.open.dune ? '那座沙丘真会唱歌。唱得比我爹好。' : '骆驼看人，眼皮都不抬。像我们县学的老先生。', '水囊在我这儿。渴了说一声。'],
     taste: { salt: 2, sweet: 0, sour: 0, hot: 2, aroma: 3 },
     master: { id: 'ma', name: '麻婶', ask: '泉里的银鳅最嫩。你叉三条来，我教你怎么烤。', done: '火要旺，孜然最后撒，香气就锁住了。', known: '回去多烤几回，手就熟了。' },
     second: { dish: 'chili_loach', ask: '你把咱们的口味摸透了。来，我压箱底的那锅也教你。', done: '辣椒先下油锅，油红了再放鱼，一锅都是红的。' },

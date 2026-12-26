@@ -19,13 +19,22 @@
   P.name = (s) => P.NAMES[me(s).said.bear ? 1 : 0];
   P.score = (s) => { const n = me(s).bag.tug || 0; return { her: Math.ceil(n / 2), bear: Math.floor(n / 2) }; };
   P.asleep = () => !!P.it && P.it.pose === 'sleep';
-  const tugs = (s) => did(s, 'tug', 0) + did(s, 'tug', 1), night = (s) => s.clock >= 19, drowsy = (s) => (s.clock >= 13 && s.clock < 14.6) || night(s) || s.clock < 6.5;
+  const tugs = (s) => did(s, 'tug', 0) + did(s, 'tug', 1), night = (s) => s.clock >= 19, drowsy = (s) => (s.clock >= 13 && s.clock < 14.6) || night(s) || s.clock < 6.5 || (!!P.it && P.it.lull > 0);
 
   const set = (mode, t, pose) => Object.assign(P.it, { mode, t }, pose && { pose });
   const go = (d, to, speed) => { d.a.speed = speed; return goTo(d.a, G.map, ...to); };
   const look = (d, x) => { if (Math.abs(x - d.a.x) > 2) d.a.dir = x < d.a.x ? 'left' : 'right'; };
   const say = (text) => G.bus.emit('town:hello', { x: P.it.a.x, y: P.it.a.y - 6, text });
   const emit = (name, more) => G.bus.emit('panda:' + name, { x: P.it.a.x, y: P.it.a.y, ...more });
+
+  const DOZE = 90;      // 听人念完书，睡多久（秒）
+  /** 有人在窝边念书：放下手上的，回窝里睡一阵。正忙着吃、忙着抢的，先不理。 */
+  P.lull = () => {
+    const d = P.it;
+    if (!d || !['idle', 'nap', 'stare', 'tumble', 'offer'].includes(d.mode)) return;
+    d.lull = DOZE;
+    if (d.mode !== 'nap') { stop(d.a); set('nap', 0); }
+  };
 
   // ---------- 摆到地图上 ----------
   let pits = [];      // 还没挖的坑：少了一处，就是刚挖的
@@ -132,7 +141,7 @@
     if (!me(s).open.wood) return;
     if (!P.it) arrive(s);
     const d = P.it;
-    d.t -= dt;
+    d.t -= dt; d.lull = Math.max(0, (d.lull || 0) - dt);
     smell(s); fetch(s);
     DO[d.mode](d, s, dt);
     if (d.a.path) { G.Actor.update(d.a, G.map, dt); if (d.mode !== 'push') d.pose = 'walk'; }

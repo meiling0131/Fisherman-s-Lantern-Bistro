@@ -64,7 +64,7 @@
   /** 只听跟前的动静：人在镇上时，家里的事不算。画面、声音、提示都从这儿订。 */
   T.hear = (evt, fn) => G.bus.on(evt, (e) => { if (!T.muted) fn(e); });
 
-  T.init = () => { T.at = ''; T.muted = false; T.crowd = []; T.mate = null; T.trip = null; T.pack = {}; home = null; wet = 0; G.Outing.reset(); };
+  T.init = () => { T.at = ''; T.muted = false; T.crowd = []; T.mate = null; T.trip = null; T.pack = {}; home = null; wet = 0; G.Outing.reset(); G.Together.init(); };
 
   // ---------- 背在身上的 ----------
 
@@ -136,6 +136,7 @@
     const s = G.state, p = G.player, got = T.haul();
     G.Fight.reset();
     G.Outing.reset();
+    G.Together.end(s);
     const o = home.map.objects.find((q) => q.act === act && (id == null || q.id === id));
     G.map = home.map;
     G.Sim.ctx = { state: s, map: G.map, player: p };
@@ -162,7 +163,7 @@
       const a = G.Actor.create('resident', at.x * TILE + 8, at.y * TILE + 8);
       return { actor: a, seed: s.day * 31 + i * 7 + 1, rest: G.randRange(1, 6) };
     });
-    if (G.TOWNS[id].mate && G.TOWNS[id].mate(s)) join(map.spots.start);
+    if (G.TOWNS[id].mate && G.TOWNS[id].mate(s)) { join(map.spots.start); G.Together.begin(s, id); }
     wet = 0;
     pass(G.TOWNS[id].hours);
     G.bus.emit('town:ride', { id, back: false, mate: !!T.mate });
@@ -202,7 +203,7 @@
 
   T.update = (dt, s) => {
     for (const c of T.crowd) stroll(c, dt);
-    if (T.mate) follow(T.mate, dt);
+    if (T.mate) { follow(T.mate, dt); G.Together.update(dt, s); }
     const p = G.player;
     wet = G.map.hot[under(p)] ? wet + dt : 0;
     if (wet >= SOAK && !s.daily.soak) { s.daily.soak = 1; G.bus.emit('town:soak', { x: p.x, y: p.y }); }
@@ -219,21 +220,45 @@
   }
 
   // ---------- 一起去的人 ----------
-  // 阿舟踩着她的脚印走，隔开 STEPS 个，所以她去得了的地方他都去得了，也不用另外找路；她坐上船，他也在船上
+  // 阿舟踩着她的脚印走，隔开 STEPS 个，所以她去得了的地方他都去得了，也不用另外找路；她骑上什么、坐上什么，他坐在她身后；她滑下坡，他踩着自己那块板跟在后头
+  // to 是叫他站过去的那一格 { x, y, dir }（停留点上，见 story/together.js），站好了 there 是真
 
   const PRINT = 8, STEPS = 5;          // 隔多远留一个脚印（像素）；她身后留几个不踩
+  const TAIL = 34, CATCH = 10;         // 滑坡的时候落后多远（像素）；多快跟得上
   function join(at) {
     const t = G.Map.nearestWalkable(G.map, at.x - 1, at.y, 3) || at;
-    T.mate = { actor: G.Actor.create('resident', t.x * TILE + 8, t.y * TILE + 8), prints: [], aboard: false, n: 0 };
+    T.mate = { actor: G.Actor.create('resident', t.x * TILE + 8, t.y * TILE + 8), prints: [], aboard: false, n: 0, to: null, there: false };
+    T.mate.actor.speed = G.Actor.SPEED.player;
     G.Tale.zhou = null;                // 一个人不能在两处；回了家照样去门口点灯
   }
   function follow(c, dt) {
-    const a = c.actor, p = G.player, was = c.aboard;
-    c.aboard = !!(G.Outing.ride && G.Outing.ride.boat);
-    if (c.aboard) { c.prints.length = 0; return; }
-    if (was) { a.x = p.x; a.y = p.y; }
+    const a = c.actor, p = G.player, { ride, run } = G.Outing, was = c.aboard;
+    c.aboard = !!(ride || run);
+    if (c.aboard) { c.prints.length = 0; along(a, run, dt); return; }
+    if (was) down(a);
+    if (c.to) return stand(c, dt);
     a.moving = T.tail(a, c.prints, p, STEPS, G.Actor.SPEED.player * p.boost, dt);
     if (a.moving) { a.anim += dt; a.still = 0; } else a.still += dt;
+  }
+  /** 骑着、坐着、同一张竹筏上：跟她在一处；各滑各的：在她后头那一段坡上。 */
+  function along(a, run, dt) {
+    const p = G.player, own = run && !run.q.go, at = own && run.L.at(Math.max(0, run.s - TAIL)), k = Math.min(1, dt * CATCH);
+    if (own) { a.x += (at.x + at.nx * run.u * 0.5 - a.x) * k; a.y += (at.y + at.ny * run.u * 0.5 - a.y) * k; } else { a.x = p.x; a.y = p.y; }
+    a.dir = p.dir; a.moving = false;
+  }
+  /** 从骆驼背上、船上、坡上下来：站到她边上走得到的那一格。 */
+  function down(a) {
+    const t = G.Actor.tileOf(G.player), at = [[-1, 0], [1, 0], [0, 1], [0, -1]].map(([x, y]) => [t.x + x, t.y + y]).find(([x, y]) => G.Map.walkable(G.map, x, y)) || [t.x, t.y];
+    G.Actor.place(a, ...at);
+  }
+  /** 走到叫他站的那一格，脸朝着该看的那边。 */
+  function stand(c, dt) {
+    const a = c.actor, { x, y, dir } = c.to;
+    c.prints.length = 0;
+    if (!c.there && !a.path && !G.Actor.goTo(a, G.map, x, y)) G.Actor.place(a, x, y);
+    G.Actor.update(a, G.map, dt);
+    if (a.path || c.there) return;
+    c.there = true; a.dir = dir;
   }
   /** 踩着 lead 的脚印走，隔开 gap 个：他去得了的地方都去得了，不用另外找路。a 是走的那个（像素；有 dir 的会转身），prints 记着还没踩的；返回这一帧动了没有。 */
   T.tail = (a, prints, lead, gap, speed, dt) => {
@@ -381,8 +406,10 @@
     const find = (act) => G.map.objects.find((o) => o.act === act);
     if (s.clock >= LATE) return to(find('cart'), '天晚了 · 回村');
     if (gift()) return to(find('master'), `找${t.master.name}`);
-    const call = G.Outing.calls(s), folk = T.tasters(T.at);
+    const mine = G.Together.guide(s), led = G.Together.led(), call = G.Outing.calls(s), folk = T.tasters(T.at);
+    if (mine && led) return mine;                                         // 说好了一起出来走走的，先走完
     if (call) return call;
+    if (led) return to(find('cart'), '和阿舟回村');
     if (n < folk.length) {
       const far = (o) => G.dist(p.x, p.y, o.x * TILE + 8, o.y * TILE + 8);
       const left = G.map.objects.filter((o) => o.act === 'folk' && folk.some((f) => f.id === o.id && !s.towns[T.at].heard[f.axis]));
@@ -398,6 +425,6 @@
     const more = T.lesson(s);
     if (more && G.Flavor.total(s, T.at) >= more.star) return to(find('master'), `找${t.master.name}学菜`);
     if (!G.Flavor.branchWhy(s, T.at)) return to(find('branch'), '盘下铺子，开分店');
-    return G.Outing.guide(s) || to(find('cart'), '回村');
+    return mine || G.Outing.guide(s) || to(find('cart'), '回村');
   }
 })(globalThis.G = globalThis.G || {});

@@ -53,7 +53,7 @@
     cur.reveal = G.UI.typing(cur.p, l.text);
     write(0);
     portrait();
-    G.bus.emit('talk:line', { who: l.who, small: !!(cur.look && cur.look.small) });
+    G.bus.emit('talk:line', { who: l.who, small: !!(cur.look && cur.look.small), act: l.act });
   }
   /** 露出前 n 个字；出完了、后头接着二选一，就把两句话摆出来。 */
   function write(n) {
