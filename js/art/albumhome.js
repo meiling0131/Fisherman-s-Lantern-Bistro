@@ -2,8 +2,8 @@
 (function (G) {
   'use strict';
 
-  const Px = G.Px, PAL = G.PAL, C = G.Color, X = G.Extras, A = G.AlbumArt, K = A.kit, { hash2, clamp, wrap } = G;
-  const { x2, part, each, prop, set, icon, turf, road, slabs, boards, water, SEA, tree, clump, bough, canopy, lantern, table, bowl, steam, eave, lattice, hall, hole, roundWindow, orb, track, reeds, deck, post, lamppost, scroll, glyph, jar, pot, stars, moon, ridge, glints, shine, mist, birds, fireflies, WOOD, WOODD, WOODL, LINE } = K;
+  const Px = G.Px, C = G.Color, X = G.Extras, A = G.AlbumArt, K = A.kit, { hash2, clamp, wrap } = G;
+  const { x2, part, each, prop, set, turf, road, slabs, boards, water, SEA, tree, clump, bough, lantern, steam, eave, hall, roundWindow, orb, track, reeds, deck, post, lamppost, glyph, jar, pot, moon, ridge, glints, shine, birds, fireflies, WOOD, WOODD, WOODL, LINE } = K;
   const shop = () => G.Scenery.kit.shop(Math.max(1, G.state.buildings.restaurant));
   const catHome = () => G.state.cat.home;
   /** 一只猫蹲在那儿（抱在她怀里的时候就不在这儿了）。 */
@@ -16,7 +16,7 @@
       sky(b, L) { ridge(b, L.hz + 2, 30, C.mix(L.cols[3], '#5f8a78', 0.42), 2.1, L.H); ridge(b, L.hz + 6, 16, C.mix(L.cols[3], '#4f7a68', 0.62), 5.3, L.H); },
       at: (L) => { const c = shop(), x = L.cx - c.width, y = L.gy - 9 - c.height * 2; return { c, x, y }; },
       back(b, L) {
-        const { c, x, y } = this.at(L), { gy, cx, W, H } = L;
+        const { c, x, y } = this.at(L), { gy, cx, H } = L;
         turf(b, L, gy - 20);
         each([[-1, 0, 2], [1, 1, 0], [-1, 2, 1], [1, 2, 2]], (s, v, k) => set(b, tree(v, L.look), cx + s * (c.width + 16 + k * 20), gy - 6 - k * 4));
         road(b, cx, gy - 12, H + 2, 46, 128, ['#e6ded2', '#cfc4b8', '#a89c96']);
@@ -111,7 +111,7 @@
         set(b, scarecrow(), cx + Math.min(76, W * 0.42), gy + 2);
       },
       front(b, L) {
-        const { W, H, gy, cx, look } = L, cold = look === 'snow';
+        const { W, H, cx, look } = L, cold = look === 'snow';
         bed(b, 0, H - 13, W, 14, cold);
         for (let i = 0, x = -8; x < W + 10; x += 27, i++) { if (Math.abs(x - cx) < 20 && L.tall) continue; set(b, cabbage(cold ? 0 : i % 3), x + (i % 2) * 3, H - 3 + (i % 2) * 3); }
         set(b, basket(), cx + Math.min(66, W * 0.34), H - 6);
@@ -130,7 +130,7 @@
       sky(b, L) { ridge(b, L.hz, 20, C.mix(L.cols[3], '#5a7ca8', 0.4), 1.9, L.H); water(b, L.hz, L.gy, SEA[L.phase]); orb(b, L, L.cx + 14, L.hz - 28, 8); },
       air(g, L, t) { track(g, L, L.cx + 14, 8, t); glints(g, L.W, L.hz, L.gy, t, '#ffffff', 22); const c = G.Scenery.kit.speck(1); g.drawImage(c, Math.round(L.cx - 44 + wrap(t * 1.6 + 26, 96)), L.hz - 6); },
       back(b, L) {
-        const { W, H, gy, cx } = L, line = gy - 9;
+        const { W, gy, cx } = L, line = gy - 9;
         plaster(b, L, '#f0dcb4', line);
         roundWindow(b, cx, gy - 58, 37, '#8a5a36', [[-1, 0.62, 1, 0.62], [-0.72, -0.72, -0.72, 0.72], [0.72, -0.72, 0.72, 0.72], [-0.98, -0.2, -0.72, -0.2], [0.72, -0.2, 0.98, -0.2]]);
         b.r(cx - 46, gy - 21, 92, 4, LINE).r(cx - 45, gy - 21, 90, 3, WOODL).r(cx - 45, gy - 19, 90, 1, WOOD);
@@ -141,7 +141,7 @@
         set(b, prop('teaset', 21, 12, (q) => q.ell(6, 6.5, 5, 4.4, '#7fb0a0').r(3, 3, 3, 3, '#a8d0c0').r(5, 0, 2, 2, '#5f9080').r(4, 2, 4, 1, '#5f9080').r(10, 5, 3, 1, '#7fb0a0').r(12, 4, 1, 1, '#7fb0a0').r(15, 6, 5, 4, '#f4efe2').r(15, 6, 5, 1, '#b88a4a').r(1, 11, 20, 1, '#8a5a36')), cx - 30, gy - 20);
       },
       live(g, L, t) { steam(g, L.cx - 21, L.gy - 34, t, 1); flame(g, L.cx + Math.min(78, L.W * 0.42) + 12, L.gy - 47, t); lantern(g, L.cx - Math.min(62, L.W * 0.36), Math.max(0, L.gy - 112), L.gy > 130 ? 22 : 12, t, 2, 1); if (catHome() && L.pose !== 'cat') set(g, G.CatArt('nap', 0, false, 'orange'), L.cx + 24, L.gy - 19 + (Math.sin(t * 1.5) > 0 ? 0 : 0)); },
-      front(b, L) { const { W, cx, gy, look } = L; for (const s of [-1, 1]) { const x = s < 0 ? 0 : W; for (let i = 0; i < 15; i++) { const w = 1, h = gy - 26 + Math.sin(i * 0.9) * 2 - i * 1.2; b.r(s < 0 ? i : W - 1 - i, 0, w, h, ['#5f8fa8', '#7fb0c4', '#a8d0dc', '#7fb0c4', '#4a7890'][i % 5]); } b.r(s < 0 ? 0 : W - 13, gy - 58, 13, 3, '#f2c84a'); } if (!L.tall) bough(b, cx + 40, gy - 92, -1, 30, 5, look === 'snow' ? 'plum' : look, 5, 4); },
+      front(b, L) { const { W, cx, gy, look } = L; for (const s of [-1, 1]) { for (let i = 0; i < 15; i++) { const w = 1, h = gy - 26 + Math.sin(i * 0.9) * 2 - i * 1.2; b.r(s < 0 ? i : W - 1 - i, 0, w, h, ['#5f8fa8', '#7fb0c4', '#a8d0dc', '#7fb0c4', '#4a7890'][i % 5]); } b.r(s < 0 ? 0 : W - 13, gy - 58, 13, 3, '#f2c84a'); } if (!L.tall) bough(b, cx + 40, gy - 92, -1, 30, 5, look === 'snow' ? 'plum' : look, 5, 4); },
       lights: (L) => [{ x: L.cx - Math.min(62, L.W * 0.36), y: L.gy - 88 + (L.gy > 130 ? 10 : 0), r: 110, k: 0.98 }, { x: L.cx + Math.min(78, L.W * 0.42) + 12, y: L.gy - 50, r: 84, k: 0.98 }, { x: L.cx, y: L.gy, r: 90, k: 0.8, dark: 1 }],
     },
 
@@ -203,7 +203,7 @@
       far: 34, only: 'day',
       sky(b, L) { ridge(b, L.hz, 28, C.mix(L.cols[3], '#5f8a88', 0.45), 3.3, L.H); },
       back(b, L) {
-        const { W, H, gy, cx, look } = L, snow = look === 'snow' || L.wet === 'snow', top = gy - 78, x0 = Math.max(-8, cx - 104), x1 = Math.min(W + 8, cx + 104);
+        const { W, gy, cx, look } = L, snow = look === 'snow' || L.wet === 'snow', top = gy - 78, x0 = Math.max(-8, cx - 104), x1 = Math.min(W + 8, cx + 104);
         turf(b, L, gy - 26);
         bamboo(b, 6, gy - 8, 5); bamboo(b, W - 18, gy - 6, 6);
         b.r(x0 + 8, top, x1 - x0 - 16, 74, '#f2ead8').r(x0 + 8, gy - 16, x1 - x0 - 16, 12, '#a8a0a0').r(x0 + 8, gy - 16, x1 - x0 - 16, 1, '#d2cac4');

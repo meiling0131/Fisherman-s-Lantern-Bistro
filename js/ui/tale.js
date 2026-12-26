@@ -39,13 +39,15 @@
       const paper = `<div class="letter">${m.lines.map((t) => `<p>${esc(t)}</p>`).join('')}<b>${G.Story.HIM}</b></div>`;
       if (kept(arg)) return `${paper}${m.said ? `<div class="note">回了他一句：${esc(m.said)}</div>` : ''}
         <div class="btns"><button class="act alt" data-a="turn" data-i="${m.i - 1}" ${m.i > 0 ? '' : 'disabled'}>上一封</button>
-        <button class="act alt" data-a="turn" data-i="${m.i + 1}" ${m.i + 1 < n ? '' : 'disabled'}>下一封</button><button class="act go" data-a="ok">收好</button></div>`;
+        <button class="act alt" data-a="turn" data-i="${m.i + 1}" ${m.i + 1 < n ? '' : 'disabled'}>下一封</button><button class="act go" data-a="ok">收好</button></div>
+        ${G.UI.album && G.Album.open(G.state) ? '<div class="btns"><button class="act alt wide" data-a="album">信底下压着相册 · 翻开</button></div>' : ''}`;
       return `${paper}${m.gift ? `<div class="enclosed">随信寄来：${ico(m.gift.icon)}${esc(m.gift.text)}</div>` : ''}
         ${m.replies.length ? `<div class="note center wide-only">回他一句：</div><div class="btns replies">${m.replies.map((t, i) => `<button class="act alt" data-a="reply" data-i="${i}">${G.UI.phrases(t)}</button>`).join('')}</div>`
     : '<div class="btns"><button class="act wide go" data-a="reply" data-i="0">收好</button></div>'}`;
     },
     on: (a, d, arg) => {
       if (a === 'turn') { arg.i = +d.i; P.cur.body.scrollTop = 0; P.redraw(); return; }
+      if (a === 'album') return G.UI.album();
       if (a === 'reply') { if (P.tooSoon()) return; G.Tale.read(G.state, +d.i); }
       P.close();
       G.UI.refresh();

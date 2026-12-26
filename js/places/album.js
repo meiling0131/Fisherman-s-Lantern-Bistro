@@ -47,7 +47,7 @@
   // ---------- 开没开、听没听说过 ----------
 
   const BY = 6;                    // 过了第几天，没碰上画像先生也照得成（老存档一进来就能用）
-  const NIGHT = 19, NAP = 13;      // 几点以后算夜里；熊猫几点睡午觉（见 places/grovepanda.js）
+  const NIGHT = 19, NAP = [13, 14.5];      // 几点以后算夜里；熊猫几点到几点睡午觉（见 places/grovepanda.js）
   const NEAR = 26;                 // 在家里，离那处几个像素算到了
   const KITS = 3;                  // 学里置办过几样，才好意思在门口画一张
   const told = (s, id) => G.Side.past(s, id), home = (s) => G.Zhou.home(s);
@@ -68,7 +68,20 @@
     field: { at: [31, 9], why: (s) => (G.Farm.open(s) ? '' : '小屋后头那块地还荒着，等种上了再来') },
     bath: { at: [8, 13] }, boat: { at: [35, 30], why: (s) => (told(s, 'sea2') ? '' : '船还没下水。先听老周把船的事讲完') },
     room: { room: true },
-    red: { room: true, why: (s) => { const she = s.bazaar.wear === 'bride', he = s.zhou.wear === 'xipao'; return she && he ? '' : she ? '他还没换上大红喜袍' : he ? '你还没换上红嫁衣' : '两个人都换上喜服，再画这一张'; } },
+    red: { room: true, why: (s) => {
+      const she = s.bazaar.wear === 'bride', he = s.zhou.wear === 'xipao';
+      if (!she && !G.Wear.has(s, 'bride')) return '你的红嫁衣还没裁，大集的布庄做得';
+      if (!he && !G.Zhou.has(s, 'xipao')) return '他的大红喜袍还没裁，大集的布庄做得';
+      return she && he ? '' : she ? '他还没换上大红喜袍' : he ? '你还没换上红嫁衣' : '两个人都换上喜服，再画这一张';
+    } },
+  };
+  const robes = (s) => home(s) && G.Wear.has(s, 'bride') && G.Zhou.has(s, 'xipao');
+  /** 两身喜服都有了：都换上。缺哪身返回 false。 */
+  A.wed = (s) => {
+    if (!robes(s)) return false;
+    if (s.bazaar.wear !== 'bride') G.Wear.put(s, 'bride');
+    if (s.zhou.wear !== 'xipao') { if (G.Zhou.put) G.Zhou.put(s, 'xipao'); else s.zhou.wear = 'xipao'; }
+    return true;
   };
   /** 那一格在哪儿照：家里的 { x, y } 是村里哪儿，{ room } 是在小屋里；外头的多一个 town，还有 r 离多近算到了；过节的在哪儿都行，是 null。 */
   A.where = (s, id) => {
@@ -95,7 +108,7 @@
   A.wait = (s, id) => {
     const d = def(id), o = d.group === 'out' && G.Town.at === d.town && sight(id);
     if (!o || shut(s, id)) return 0;
-    return o.night ? (s.clock < NIGHT ? NIGHT : 0) : id === 'grove_panda' && !G.Panda.asleep() ? (s.clock < NAP ? NAP : s.clock < NIGHT ? NIGHT : 0) : 0;
+    return o.night ? (s.clock < NIGHT ? NIGHT : 0) : id === 'grove_panda' && !G.Panda.asleep() ? (s.clock < NAP[0] ? NAP[0] : s.clock >= NAP[1] && s.clock < NIGHT ? NIGHT : 0) : 0;      // 到了点，它正往窝里走
   };
   /** 除了离得远，还差什么；什么都不差是空串。 */
   function bar(s, id) {
@@ -118,6 +131,7 @@
   A.how = (s, id) => {
     const why = bar(s, id), d = def(id), o = d.group === 'out' && sight(id), t = o && town(id);
     if (!why) return { say: d.group === 'fest' ? '就是今天' : o && gone(s, id) ? `就在镇上，到「${o.name}」跟前` : d.group === 'home' ? '这会儿就照得成' : '就在跟前', go: true };
+    if (id === 'red' && robes(s) && !G.Town.at) return { say: '两身喜服都在柜里，换上就能画', go: true };
     if (!o || !A.open(s) || !A.known(s, id)) return { say: why, go: false };
     if (G.Town.at === d.town) return { say: why, go: A.wait(s, id) > 0 };
     if (shut(s, id)) return { say: shut(s, id), go: false };

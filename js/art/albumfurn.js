@@ -3,7 +3,7 @@
 (function (G) {
   'use strict';
 
-  const PAL = G.PAL, A = G.DecorArt, P = G.AlbumArt, { lit, dim, mix } = G.Color, { WOODL, HI, GOLD, RED } = A.kit.LIT;
+  const PAL = G.PAL, A = G.DecorArt, P = G.AlbumArt, { dim, mix } = G.Color, { WOODL, HI, GOLD, RED } = A.kit.LIT;
   const WOOD = PAL.wood, WOODD = PAL.woodDark, INK = PAL.line;
   const each = (list, fn) => list.forEach((q) => fn(...q));
   const FRONT = {}, VARY = {}, V = {};

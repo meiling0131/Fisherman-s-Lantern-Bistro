@@ -5,7 +5,7 @@
 (function (G) {
   'use strict';
 
-  const Px = G.Px, C = G.Color, A = G.AlbumArt, K = A.kit, { hash2 } = G, { bough, eave, clump, LEAF, LINE } = K;
+  const Px = G.Px, A = G.AlbumArt, K = A.kit, { hash2 } = G, { bough, eave, LINE } = K;
   const M = 7;                                   // 边有几格宽
 
   /** 一张纸：亮边在左上，暗边在右下，散着几道纸纹，四个角磨圆一点。cols = [纸, 亮, 暗, 纹]。 */

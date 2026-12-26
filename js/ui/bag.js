@@ -34,7 +34,8 @@
     bag: ['背包', (s) => {
       const fish = Object.keys(G.ITEMS).filter((id) => G.ITEMS[id].kind === 'fish' && (s.inv[id] || 0) > 0);
       const tool = G.tool(s), pack = G.Town.haul(), mine = Object.keys(pack), sea = G.Town.at === 'sea';
-      let h = !G.Town.at ? '' : `<div class="sec">${sea ? '船上的 <small>返航' : '背在身上的 <small>回村'}就放进鱼篓</small></div>${mine.length ? `<div class="grid">${mine.map((id) => cell(id, pack[id])).join('')}</div>` : `<div class="note">${sea ? '还空着。追上鱼群、捞起漂箱，都收在这儿。' : '还空着手。水里能叉鱼，市集上能买料。'}</div>`}`;
+      let h = G.UI.album && G.Album.open(s) ? line('album', `相册 ${G.Album.count(s)}/${G.Album.IDS.length}`, '在哪儿画过像，一张张都收着', '<button class="act alt" data-a="open" data-id="album">翻开</button>') : '';      // 晚到的，到了才列
+      h += !G.Town.at ? '' : `<div class="sec">${sea ? '船上的 <small>返航' : '背在身上的 <small>回村'}就放进鱼篓</small></div>${mine.length ? `<div class="grid">${mine.map((id) => cell(id, pack[id])).join('')}</div>` : `<div class="note">${sea ? '还空着。追上鱼群、捞起漂箱，都收在这儿。' : '还空着手。水里能叉鱼，市集上能买料。'}</div>`}`;
       h += `<div class="sec">${G.Town.at ? '家里的' : ''}鱼篓 <small>${G.fishCount(s)}/${G.fishCap(s)}${roomier(s)}</small></div>`;
       h += fish.length ? `<div class="grid">${fish.map((id) => cell(id, s.inv[id])).join('')}</div>` : '<div class="note">空空的。走到水边，点圈里的鱼就能抓。</div>';
       h += clearing(s);

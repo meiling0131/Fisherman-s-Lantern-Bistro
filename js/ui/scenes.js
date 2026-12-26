@@ -12,8 +12,9 @@
   let layer = null;
   let cur = null;                  // 正在放的：{ id, lines, i 第几句, stops, view 给 scenery 的参数, shown 出了几个字, done, … }
   let back = null;                 // 标题页的背景：{ canvas, g, view }
+  let guest = null;                // 别处满屏的一页（留影）借这儿画：fn(dt)
 
-  Sc.on = () => !!cur;
+  Sc.on = () => !!cur || !!guest;
 
   // ---------- 画布：整屏，一个像素放大成好几个 ----------
   function fit(o) {
@@ -114,7 +115,7 @@
     const c = cur;
     if (!c) return;
     Sc.stop();
-    if (!G.Panels.isOpen() && !G.UI.titleShown()) G.Sim.paused = false;
+    if (!guest && !G.Panels.isOpen() && !G.UI.titleShown()) G.Sim.paused = false;
     if (c.done) c.done();
   }
   Sc.skip = finish;
@@ -133,6 +134,9 @@
     if (id) Sc.play(id, () => Sc.again(rest), { grade: G.state.tale.grade, again: true });
   };
 
+  /** 别处满屏的一页：开着的时候外面的世界停着、也不画，每帧叫一次 fn(dt)。给 null 就还回来。 */
+  Sc.lend = (fn) => { guest = fn; G.Sim.paused = !!fn || !!cur || G.Panels.isOpen() || G.UI.titleShown(); };
+
   /** 标题页的背景画在这张画布上；给 null 就收起来。 */
   Sc.backdrop = (canvas) => { back = canvas && { canvas, view: { pic: 'title', t: 0, lt: 0, i: 0, mem: {} } }; };
 
@@ -146,6 +150,7 @@
       if (hold && cur.view.lt > hold) next();      // 赶路的那几句不用点，到时候自己往下走
       return true;
     }
+    if (guest) { guest(dt); return true; }
     if (!back) return false;
     back.view.s = G.state;
     paint(back, dt);

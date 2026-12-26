@@ -48,7 +48,7 @@
   const WET = { rain: ['#8a9db0', 0.62], snow: ['#b4c6dc', 0.6] };
   // 地上的东西照白天的颜色画，再照时辰乘一遍
   const TONE = { dawn: [238, 208, 224], day: [255, 255, 255], dusk: [255, 196, 170], night: [86, 100, 172] }, DAMP = { rain: [200, 212, 224], snow: [226, 236, 252] };
-  const WARM = [255, 224, 172], COOL = [206, 222, 255];
+  const WARM = [255, 224, 172];
   const phaseOf = (at) => (at >= 5 && at < 7.5 ? 'dawn' : at >= 7.5 && at < 16.5 ? 'day' : at >= 16.5 && at < 19 ? 'dusk' : 'night');
   const lerp3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
@@ -280,6 +280,8 @@
   A.names = () => Object.keys(SCENES);
   const LOOK = (s, day) => { const q = G.Year.season(s, day); return q === 'winter' ? (G.Year.term(s, day) === '立冬' ? 'autumn' : 'snow') : q || 'autumn'; };
   const sceneOf = (id, theme) => { const { themes } = G.ALBUM[id] || {}; return SCENES[themes ? `${id}:${themes[theme] ? theme : Object.keys(themes)[0]}` : id]; };
+  /** 这一格总是哪个时辰的（night、day），随那天走的是空串。 */
+  A.always = (id, theme) => (sceneOf(id, theme) || {}).only || '';
   // 铺好的底子一套三张（天、人后头、人前头），留最近几套；相册里的小张另外收着，不占这儿
   const sets = new Map(), KEEP = 6;
   function setting(id, q, L) {

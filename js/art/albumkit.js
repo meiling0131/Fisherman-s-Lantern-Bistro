@@ -3,7 +3,7 @@
 (function (G) {
   'use strict';
 
-  const Px = G.Px, PAL = G.PAL, C = G.Color, X = G.Extras, A = G.AlbumArt, K = A.kit, { x2, part, each, ridge, moon, shine } = K, { hash2, clamp, wrap } = G;
+  const Px = G.Px, PAL = G.PAL, C = G.Color, X = G.Extras, A = G.AlbumArt, K = A.kit, { x2, part, each, moon, shine } = K, { hash2, wrap } = G;
   const LINE = PAL.line, WOOD = PAL.wood, WOODD = PAL.woodDark, WOODL = '#d7a468';
 
   /** 眼前的一样东西：fn 往 w × h 的小画布上画，描一圈边，放大一倍。 */

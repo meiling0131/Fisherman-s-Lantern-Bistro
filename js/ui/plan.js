@@ -68,6 +68,7 @@
     }).join('');
     return `<div class="sec">${s.tale.home && Y.year(s) > 1 ? `第 ${Y.year(s)} 年` : '这一年'} <small>${left ? `离中秋还有 ${left} 天` : '今天就是中秋'}</small></div><div class="year">${cells}</div>
       <button class="act alt wide" data-a="terms">二十四节气食单 · ${G.Terms.count(s)}/${G.Terms.list.length}</button>
+      ${G.UI.album && G.Album.open(s) ? `<button class="act alt wide" data-a="album">相册 · ${G.Album.count(s)}/${G.Album.IDS.length}</button>` : ''}
       ${f ? `<div class="note"><u>${f.name}</u>${f.desc}。</div>` : ''}<div class="note"><u>当季</u>${itemName(Y.fish(s))}多五成，用它做的菜卖贵 ${pct(Y.MARKUP)}。</div>
       ${wild ? `<div class="note"><u>时令</u>${itemName(wild)}，村里每天长几处，还剩 ${G.Forage.spots(s).length} 处没捡。能做${G.Forage.dishes(wild).map(itemName).join('、')}。</div>` : ''}
       <div class="note"><u>下个节</u>${to > 1 ? `${to} 天后` : '明天'}是${soon.name}，去节庆台${soon.play}${teach && !G.Cooking.learnt(s, teach) ? `，学做${itemName(teach)}` : ''}。</div>`;
@@ -113,7 +114,7 @@
   P.define('plan', {
     title: '日程',
     sub: () => `${today(G.state)} · ${hm(G.state.clock)}`,
-    on: (a, d) => { if (a === 'terms') P.open('terms', d.id); },
+    on: (a, d) => { if (a === 'terms') P.open('terms', d.id); if (a === 'album') G.UI.album(); },
     render: () => {
       const s = G.state, theme = G.Feast.theme(s), t = G.Feast.today(s), next = G.Feast.nextDay(s.day + (t ? 1 : 0));
       let feast = '<div class="sec">鱼宴</div>';

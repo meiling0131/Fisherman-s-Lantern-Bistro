@@ -2,8 +2,8 @@
 (function (G) {
   'use strict';
 
-  const Px = G.Px, PAL = G.PAL, C = G.Color, X = G.Extras, A = G.AlbumArt, K = A.kit, { hash2, clamp, wrap } = G;
-  const { x2, part, each, prop, set, tree, clump, bough, canopy, willow, lantern, garland, strung, table, bowl, steam, eave, lattice, gate, hall, turf, road, slabs, boards, water, SEA, hole, roundWindow, orb, track, reeds, lamppost, scroll, glyph, lucky, couplet, jar, pot, stars, moon, ridge, glints, shine, mist, birds, fireflies, shade, figure, stand, hollow, WOOD, WOODD, WOODL, LINE } = K;
+  const Px = G.Px, C = G.Color, X = G.Extras, A = G.AlbumArt, K = A.kit, { hash2, wrap } = G;
+  const { x2, part, each, prop, set, tree, clump, bough, canopy, willow, lantern, garland, strung, table, bowl, steam, eave, gate, hall, turf, road, slabs, boards, water, SEA, hole, orb, reeds, scroll, glyph, lucky, couplet, jar, pot, stars, moon, ridge, glints, shine, mist, fireflies, shade, figure, stand, hollow, WOOD, WOODD, WOODL, LINE } = K;
   const RED = '#d8322c', GOLD = '#f2c84a';
   const wide = (L, w) => Math.min(w, L.W - 2);
 
@@ -18,7 +18,7 @@
   }
   /** 冬天的屋里：两边两扇窗，挂着辣椒、蒜、玉米；中间空着给人。 */
   function cosy(b, L, o) {
-    const q = o || {}, { cx, gy, W } = L, d = L.tall ? 24 : 78, y = gy - (L.tall ? 100 : 84);
+    const q = o || {}, { cx, gy } = L, d = L.tall ? 24 : 78, y = gy - (L.tall ? 100 : 84);
     hall(b, L, { wall: q.wall || '#e8cfa2', base: q.base, floor: q.floor });
     if (q.windows !== false) for (const s of [-1, 1]) pane(b, cx + s * d, y, L.tall ? 28 : 36, 38, true);
     if (q.strings !== false && !L.tall) each([[-47, 'garlic'], [47, 'chili']], (dx, kind) => set(b, string(kind), cx + dx, 9 + string(kind).height));
@@ -47,7 +47,6 @@
   });
   /** 砂锅、大盆。 */
   const claypot = () => prop('claypot', 21, 15, (b) => b.ell(10.5, 9, 9.6, 5.4, '#7a4630').ell(9, 8, 7, 3.6, '#9a5e40').r(0, 7, 3, 3, '#7a4630').r(18, 7, 3, 3, '#7a4630').ell(10.5, 5, 9, 3, '#5a3020').ell(10.5, 5, 7.6, 2.2, '#f4ead4').r(5, 4, 4, 2, '#c87850').r(11, 4, 4, 2, '#b8683e').r(8, 5, 3, 1, '#d88a60').p(7, 4, '#6fb450').p(12, 6, '#6fb450').p(10, 4, '#6fb450').p(14, 5, '#e2382c').r(5, 14, 11, 1, '#4a2a1e'));
-  const chopsticks = () => prop('chopsticks', 11, 3, (b) => b.r(0, 0, 11, 1, '#c8302e').r(0, 2, 11, 1, '#c8302e').r(0, 0, 3, 1, GOLD).r(0, 2, 3, 1, GOLD), true);
   const winepot = () => prop('winepot', 13, 14, (b) => b.ell(6, 9, 5, 4.6, '#7fb0a0').ell(5, 8, 3, 2.8, '#b8dcd0').r(4, 2, 4, 4, '#7fb0a0').r(4, 1, 4, 1, '#d8453a').r(10, 6, 3, 1, '#7fb0a0').r(12, 4, 1, 2, '#7fb0a0').r(4, 13, 5, 1, '#5f8a80'));
   const cup = () => prop('winecup', 6, 5, (b) => b.r(0, 0, 6, 2, '#fffdf6').r(1, 0, 4, 1, '#c8e0d8').r(1, 2, 4, 2, '#e8e0d0').r(2, 4, 2, 1, '#c8bfae'));
   const packet = () => prop('redpacket', 9, 11, (b) => b.r(0, 0, 9, 11, '#d8322c').r(0, 0, 9, 1, '#ff7a5a').r(0, 3, 9, 1, '#f2c84a').ell(4.5, 6.4, 2.4, 2.4, '#f2c84a').r(4, 6, 1, 1, '#d8322c').r(0, 10, 9, 1, '#a02426'));
@@ -71,7 +70,7 @@
   function hamlet(b, L, y, snow) { each([[-122, 26], [-92, 22], [-66, 28], [-34, 20], [-10, 24], [18, 22], [44, 28], [76, 22], [102, 26]], (dx, w) => { const x = L.cx + dx, up = Math.abs(dx) % 5; b.r(x, y - 10 - up, w, 11 + up, '#d8c4a8').r(x + 4, y - 7 - up, 4, 4, '#ffe39a').r(x + w - 8, y - 7 - up, 4, 4, '#ffe39a').r(x + (w >> 1) - 2, y - 6, 4, 7, '#7a4c3c'); for (let r = 0; r < 7; r++) b.r(Math.round(x - 3 + r), y - 11 - up - r, w + 6 - r * 2, 1, snow ? (r < 1 ? '#a8b8d4' : '#ffffff') : r % 2 ? '#6a7088' : '#7c829a'); }); }
   /** 街两边的铺子和布篷，过节的街。 */
   function street(b, L) {
-    const { W, H, gy, cx } = L, top = gy - 62;
+    const { gy, cx } = L, top = gy - 62;
     for (const s of [-1, 1]) each([[14, 24, 26], [38, 36, 42], [78, 50, 60]], (d, w, h, i) => { const x = s < 0 ? cx - d - w : cx + d, y = gy - 14 + i * 3; b.r(x, y - h, w, h, ['#c8a084', '#d8b490', '#c89a78'][i]).r(x, y - h, w, 2, '#8a5a40'); for (let r = 0; r < 8; r++) b.r(Math.round(x - 3 + r * 0.8), y - h - 1 - r, Math.round(w + 6 - r * 1.6), 1, r % 3 === 2 ? '#4c5268' : r % 3 ? '#6b7288' : '#8e96ac'); for (let k = 0; k < w / 15; k++) b.r(x + 4 + k * 15, y - h + 8, 9, 9, '#8a5a40').r(x + 5 + k * 15, y - h + 9, 7, 7, '#ffd88a').r(x + 8 + k * 15, y - h + 9, 1, 7, '#8a5a40'); const cl = [['#e2583a', '#fff0d8'], ['#4f8fb8', '#f4f8f4'], ['#e8a03a', '#fff4dc']][(i + (s > 0 ? 1 : 0)) % 3]; for (let k = 0; k < w; k++) b.r(x + k, y - 20 - i, 1, 6 + (k % 6 < 3 ? 1 : 2), cl[Math.floor(k / 6) % 2]); b.r(x, y - 21 - i, w, 1, '#7a4c2c').r(x + 2, y - 8, w - 4, 8, '#a87848').r(x + 2, y - 8, w - 4, 1, '#e0b47c'); for (let k = 0; k < w / 7; k++) b.r(x + 4 + k * 7, y - 11, 4, 3, ['#ffd65a', '#ff8a6a', '#a8dc6a'][k % 3]); });
     slabs(b, gy - 14, ['#d8ccc8', '#b6aaa8', '#8c8084']);
     return top;
@@ -182,7 +181,7 @@
       far: 34, look: 'snow', dx: -22,
       sky(b, L) { ridge(b, L.hz, 26, C.mix(L.cols[3], '#8fa8cc', 0.5), 1.7, L.H); },
       back(b, L) {
-        const { W, H, gy, cx } = L; hamlet(b, L, gy - 24, true); turf(b, L, gy - 26, 'snow');
+        const { W, gy, cx } = L; hamlet(b, L, gy - 24, true); turf(b, L, gy - 26, 'snow');
         each([[-104, 0], [112, 1], [92, 2]], (dx, v) => set(b, tree(v, 'snow'), cx + dx + 22, gy - 8));
         for (const [x, k] of [[cx - 20, 40], [cx + 60, 60]]) for (let i = 0; i < k; i++) b.p(Math.round(x + (hash2(i, 3) - 0.5) * 70), Math.round(gy + 4 + hash2(i, 4) * 22), '#b8cae6');
         set(b, snowman(0), cx + 56, gy + 4); set(b, snowman(1), cx + 92, gy + 8);
@@ -196,7 +195,7 @@
       far: 44, look: 'snow', inside: true,
       sky(b, L) { hamlet(b, L, L.gy - 46, true); b.r(0, L.gy - 46, L.W, 60, L.night ? '#8fa2d0' : '#eef4fc'); },
       back(b, L) {
-        const { W, gy, cx } = L; cosy(b, L, { wall: '#f0d8b4', base: '#a8603c', strings: false });
+        const { gy, cx } = L; cosy(b, L, { wall: '#f0d8b4', base: '#a8603c', strings: false });
         const w = wide(L, 172), x = Math.round(cx - w / 2);
         b.r(x - 1, gy - 50, w + 2, 48, LINE).r(x, gy - 49, w, 46, '#8a4a30').r(x, gy - 49, w, 2, '#c07a4c'); for (let i = 6; i < w - 10; i += 20) b.r(x + i, gy - 45, 15, 8, '#6f3826').r(x + i + 5, gy - 43, 5, 4, GOLD);
         b.r(x + 3, gy - 36, w - 6, 24, '#d83c38').r(x + 3, gy - 36, w - 6, 3, '#f4705a').r(x + 3, gy - 15, w - 6, 3, '#a82a2c'); for (let i = 0; i < w / 16 - 1; i++) { const px = x + 13 + i * 16, py = gy - 28 + (i % 2) * 8; b.r(px - 2, py, 5, 1, GOLD).r(px, py - 2, 1, 5, GOLD).p(px, py, '#fff2b0'); }
@@ -204,7 +203,7 @@
         b.r(x, gy - 12, w, 9, '#a8603c').r(x, gy - 12, w, 1, '#d89a68');
       },
       live(g, L, t) { if (!L.tall) lantern(g, L.cx, 5, 8, t, 2, 1); },
-      group(g, L, q, t) { const p = packet(), small = part('smallpacket', () => { const b = Px.brush(6, 7); b.r(0, 0, 6, 7, '#d8322c').r(0, 0, 6, 1, '#ff7a5a').r(0, 2, 6, 1, GOLD).r(2, 3, 2, 2, GOLD); return b.c; }); stand(g, figure(q.her, 'right', { r: 'give', hold: [small, 12, 12], key: 'pk' }), L.cx - 20, L.gy, { t, tone: q.tone, seed: 1, dir: 'right', mood: 'joy' }); const c = figure(q.him || q.shape, 'left', { r: 'reach' }); if (q.him) stand(g, c, L.cx + 21, L.gy, { t, tone: q.tone, seed: 2, dir: 'left' }); else hollow(g, c, L.cx + 21, L.gy, q.night, t); },
+      group(g, L, q, t) { const small = part('smallpacket', () => { const b = Px.brush(6, 7); b.r(0, 0, 6, 7, '#d8322c').r(0, 0, 6, 1, '#ff7a5a').r(0, 2, 6, 1, GOLD).r(2, 3, 2, 2, GOLD); return b.c; }); stand(g, figure(q.her, 'right', { r: 'give', hold: [small, 12, 12], key: 'pk' }), L.cx - 20, L.gy, { t, tone: q.tone, seed: 1, dir: 'right', mood: 'joy' }); const c = figure(q.him || q.shape, 'left', { r: 'reach' }); if (q.him) stand(g, c, L.cx + 21, L.gy, { t, tone: q.tone, seed: 2, dir: 'left' }); else hollow(g, c, L.cx + 21, L.gy, q.night, t); },
       front(b, L) { set(b, coins(), L.cx - Math.min(74, L.W * 0.36), L.H - 4); set(b, prop('sweetbox', 23, 12, (q) => { q.r(0, 3, 23, 8, '#a02a2c').r(0, 3, 23, 1, '#e8604a').r(0, 10, 23, 1, '#6a1a20'); each([[2, '#ffd65a'], [7, '#ff9ab0'], [12, '#a8dc6a'], [17, '#fff0c8']], (x, c) => q.r(x, 1, 4, 3, c).r(x, 1, 4, 1, C.lit(c, 0.5))); q.r(9, 6, 5, 3, GOLD); }), L.cx + Math.min(74, L.W * 0.36), L.H - 4); },
       lights: (L) => [{ x: L.cx, y: 28, r: 140, k: 0.98 }, { x: L.cx, y: L.gy - 10, r: 120, k: 0.88, dark: 1 }],
     },
@@ -213,7 +212,7 @@
       sky(b, L) { ridge(b, L.hz, 20, C.mix(L.cols[3], '#8a94b8', 0.5), 1.7, L.H); },
       back(b, L) { street(b, Object.assign({}, L, { cx: L.cx + 34 })); crowd(b, L, L.gy - 15, Math.round(L.W / 19)); },
       live(g, L, t) {
-        const y = L.gy - 62; garland(g, -4, L.W + 4, 6, Math.round(L.W / 26), 11, t, 1);
+        garland(g, -4, L.W + 4, 6, Math.round(L.W / 26), 11, t, 1);
         const up = Math.abs(Math.sin(t * 3.2)) * 7, X0 = L.cx + 78; g.fillStyle = 'rgba(30,18,44,.26)'; g.fillRect(X0 - 48, L.gy + 6, 104, 4);
         set(g, K.tint(lion(Math.floor(t * 3.2 / Math.PI * 2) % 2), L.tone), X0, L.gy + 9 - Math.round(up));
         const dy = Math.floor(t * 6.4) % 2; set(g, K.tint(drum(), L.tone), L.cx - 58, L.gy + 9);
@@ -276,7 +275,7 @@
       sky(b, L) { ridge(b, L.hz - 2, 26, C.mix(L.cols[3], '#6fa0a8', 0.45), 1.2, L.H); ridge(b, L.hz + 4, 16, C.mix(L.cols[3], '#6fae78', 0.6), 4.2, L.H); },
       air(g, L, t) { const { cx } = L, d = 34; kite(g, cx + d + Math.sin(t * 0.5) * 6, 20 + Math.sin(t * 0.8) * 4, 'swallow', t, L.tone); kite(g, cx - d * 0.9 + Math.sin(t * 0.4 + 2) * 7, 26 + Math.sin(t * 0.7 + 1) * 4, 'fish', t + 2, L.tone); },
       back(b, L) {
-        const { W, H, gy, cx } = L; turf(b, L, gy - 25, 'spring');
+        const { W, gy, cx } = L; turf(b, L, gy - 25, 'spring');
         for (let i = 0; i < W / 3; i++) { const x = hash2(i, 41) * W, y = gy - 21 + Math.pow(hash2(i, 42), 1.4) * 18; b.r(x, y, 2, 1, ['#ffe04a', '#ffffff', '#ff9ab8'][i % 3]); }
         each([[-98, 1], [94, 1], [-62, 0]], (dx, v) => set(b, tree(v, 'spring'), cx + dx, gy - 12 - (v ? 0 : 6)));
         for (let y = gy - 2; y < gy + 21; y++) { const w = 62 + (y - gy) * 1.2; for (let x = -Math.floor(w); x < w; x++) { const u = Math.floor((x / w) * 6 + 6), v = Math.floor((y - gy + 2) / 4); b.p(cx + x, y, (u + v) % 2 ? '#f4f0e4' : '#e8705a'); } }
@@ -289,7 +288,7 @@
       far: 30, look: 'spring', fall: 'petal',
       sky(b, L) { ridge(b, L.hz - 2, 26, C.mix(L.cols[3], '#6fa0a8', 0.45), 2.8, L.H); ridge(b, L.hz + 4, 16, C.mix(L.cols[3], '#6fae78', 0.6), 5.2, L.H); },
       back(b, L) {
-        const { W, H, gy, cx } = L; turf(b, L, gy - 23, 'spring'); road(b, cx, gy - 24, H + 2, 12, 90, ['#f0dca8', '#dcc084', '#b89a5c'], 60);
+        const { H, gy, cx } = L; turf(b, L, gy - 23, 'spring'); road(b, cx, gy - 24, H + 2, 12, 90, ['#f0dca8', '#dcc084', '#b89a5c'], 60);
         each([[-108, 0], [104, 1]], (dx, v) => set(b, tree(v, 'spring'), cx + dx, gy - 10));
         for (const s of [-1, 1]) for (let i = 0; i < gy + 4; i++) { const x = cx + s * (52 + i * 0.05); b.r(x - 4, i, 9, 1, '#8f6442').r(x - 4, i, 2, 1, '#b88a5c').r(x + 3, i, 2, 1, '#5e3d2c'); }
         b.r(cx - 62, 10, 124, 8, '#8f6442').r(cx - 62, 10, 124, 2, '#b88a5c').r(cx - 62, 17, 124, 1, '#5e3d2c'); for (const s of [-1, 1]) b.r(cx + s * 30 - 3, 9, 7, 10, '#e6cf9a').r(cx + s * 30 - 3, 12, 7, 1, '#b8975a').r(cx + s * 30 - 3, 15, 7, 1, '#b8975a');
@@ -315,7 +314,7 @@
       far: 42, look: 'summer', only: 'day',
       sky(b, L) { ridge(b, L.hz, 24, C.mix(L.cols[3], '#5f98a0', 0.45), 3.2, L.H); ridge(b, L.hz + 1, 11, C.mix(L.cols[3], '#5fa878', 0.6), 6.1, L.hz + 2); water(b, L.hz, L.H, SEA[L.phase]); },
       air(g, L, t) { glints(g, L.W, L.hz, L.gy, t, '#ffffff', 26); dragonboat(g, L, L.hz + 9, t, 0); dragonboat(g, L, L.hz + 22, t + 3.4, 1); },
-      back(b, L) { const { W, H, gy } = L; for (let x = 0; x < W; x++) { const y = Math.round(gy - 9 + Math.sin(x * 0.04) * 3); b.r(x, y - 2, 1, 3, '#f8f0d0'); } turf(b, L, gy - 8, 'summer'); for (const s of [-1, 1]) banner(b, L.cx + s * Math.min(80, W * 0.44), gy - 1, s); },
+      back(b, L) { const { W, gy } = L; for (let x = 0; x < W; x++) { const y = Math.round(gy - 9 + Math.sin(x * 0.04) * 3); b.r(x, y - 2, 1, 3, '#f8f0d0'); } turf(b, L, gy - 8, 'summer'); for (const s of [-1, 1]) banner(b, L.cx + s * Math.min(80, W * 0.44), gy - 1, s); },
       group(g, L, q, t) {
         const a = figure(q.her, 'down', { r: 'out', l: 'lift' }), c = figure(q.him || q.shape, 'down', { l: 'out', r: 'lift' }), { cx, gy } = L;
         if (q.him) stand(g, c, cx + 22, gy, { t, tone: q.tone, seed: 2, mood: t % 6 > 4 ? 'left' : 'open' }); else hollow(g, c, cx + 22, gy, q.night, t);
@@ -363,7 +362,7 @@
       sky(b, L) { galaxy(b, L); ridge(b, L.hz, 18, '#1a2650', 1.9, L.H); },
       air: (g, L, t) => twinkle(g, L, t),
       back(b, L) {
-        const { W, H, gy, cx } = L; turf(b, L, gy - 20, 'summer'); for (let x = -3; x < W; x += 12) b.r(x, gy - 32, 8, 20, '#b08a5a').r(x, gy - 32, 1, 20, '#d8b480').r(x + 2, gy - 34, 4, 2, '#b08a5a').r(x + 7, gy - 32, 1, 20, '#7c5a38'); b.r(0, gy - 27, W, 2, '#8a6844').r(0, gy - 18, W, 2, '#8a6844');
+        const { W, gy, cx } = L; turf(b, L, gy - 20, 'summer'); for (let x = -3; x < W; x += 12) b.r(x, gy - 32, 8, 20, '#b08a5a').r(x, gy - 32, 1, 20, '#d8b480').r(x + 2, gy - 34, 4, 2, '#b08a5a').r(x + 7, gy - 32, 1, 20, '#7c5a38'); b.r(0, gy - 27, W, 2, '#8a6844').r(0, gy - 18, W, 2, '#8a6844');
         for (const s of [-1, 1]) { const x = cx + s * Math.min(88, W * 0.46); b.r(x - 4, 0, 9, gy - 1, LINE).r(x - 3, 0, 7, gy - 2, '#a87848').r(x - 3, 0, 2, gy - 2, '#d0a068'); for (let i = 0; i < 9; i++) clump(b, x + Math.sin(i) * 5, 12 + i * 11, 6, K.LEAF.grape, i * 3 + (s > 0 ? 40 : 0)); }
         set(b, prop('vinebench', 44, 11, (q) => q.r(0, 0, 44, 3, WOODL).r(0, 2, 44, 1, WOOD).r(4, 3, 3, 8, WOOD).r(37, 3, 3, 8, WOODD).r(7, 6, 30, 1, WOODD)), cx, gy - 5);
       },
@@ -378,7 +377,7 @@
       far: 26, foot: 0.74, look: 'autumn', only: 'night', dry: true, clear: true,
       sky(b, L) { const y = L.gy - 42, r = L.tall ? 38 : 40; b.ell(L.cx, y, r + 9, r + 9, '#232f68').ell(L.cx, y, r + 4, r + 4, '#46508c').ell(L.cx, y, r, r, '#fff0c0').ell(L.cx - 3, y - 3, r - 4, r - 4, '#fff9de').ell(L.cx + 15, y - 14, 8, 6, '#f4e2ac').ell(L.cx - 19, y - 8, 6, 5, '#f4e2ac').ell(L.cx - 24, y + 11, 4, 3, '#f4e2ac').ell(L.cx + 24, y + 6, 5, 4, '#f4e2ac').ell(L.cx + 2, y - 28, 5, 3, '#f4e2ac'); },
       air(g, L, t) { mist(g, L.W, L.gy - 36, t, '#8f9cd8', 0.16); mist(g, L.W, L.gy - 74, t + 20, '#8f9cd8', 0.1); },
-      back(b, L) { const { cx, gy, W } = L; each([[-112, 24, 18], [-84, 30, 14], [66, 28, 15], [96, 30, 20]], (dx, w, up) => { const x = cx + dx, y = gy + 10; b.r(x, y - up, w, up + 20, '#c8b8a8').r(x + 5, y - up + 6, 5, 5, '#ffe39a').r(x + w - 10, y - up + 6, 5, 5, '#ffe39a'); for (let r = 0; r < 9; r++) b.r(Math.round(x - 4 + r * 1.2), y - up - r, Math.round(w + 8 - r * 2.4), 1, r % 3 === 2 ? '#4c5268' : '#6b7288'); }); ridgeline(b, L); },
+      back(b, L) { const { cx, gy } = L; each([[-112, 24, 18], [-84, 30, 14], [66, 28, 15], [96, 30, 20]], (dx, w, up) => { const x = cx + dx, y = gy + 10; b.r(x, y - up, w, up + 20, '#c8b8a8').r(x + 5, y - up + 6, 5, 5, '#ffe39a').r(x + w - 10, y - up + 6, 5, 5, '#ffe39a'); for (let r = 0; r < 9; r++) b.r(Math.round(x - 4 + r * 1.2), y - up - r, Math.round(w + 8 - r * 2.4), 1, r % 3 === 2 ? '#4c5268' : '#6b7288'); }); ridgeline(b, L); },
       group(g, L, q, t) { const { cx, gy } = L, c = figure(q.him || q.shape, 'down', { l: 'low' }), a = figure(q.her, 'down', { r: 'low' }); if (q.him) stand(g, c, cx + 17, gy + 3, { t, tone: q.tone, seed: 2, sit: true, mood: t % 6 > 4 ? 'left' : 'open' }); else hollow(g, c, cx + 17, gy + 3, true, t); stand(g, a, cx - 17, gy + 3, { t, tone: q.tone, seed: 1, sit: true, mood: t % 8 > 5 ? 'shut' : 'open' }); },
       live(g, L, t) { if (G.state.cat.home && L.pose !== 'cat') set(g, x2(G.CatArt('back', 0, false, 'orange')), L.cx + Math.min(62, L.W * 0.4), L.gy - 1); },
       front(b, L) { tiles(b, L); set(b, jar(), L.cx - Math.min(56, L.W * 0.38), L.gy + 6); if (!L.tall) set(b, dish('mooncake'), L.cx + 86, L.gy + 9); },

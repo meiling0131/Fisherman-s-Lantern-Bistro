@@ -276,6 +276,7 @@
         else if (G.Booking.offer(s).length) open('book');
         else if (note && !note.state) say(`${note.at} 点，${note.who}来 ${note.n} 位，都吃${G.RECIPES[note.dish].name}`);
         else if (s.tale.read) open('letter', { i: s.tale.read - 1 });
+        else if (G.Album.open(s)) open('album');
         else say('桌上空着，明天早上再来看看');
         break;
       }

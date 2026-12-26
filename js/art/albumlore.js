@@ -25,6 +25,25 @@
   });
   const stool = () => part('album:stool', () => out(Px.brush(12, 8).r(0, 0, 12, 3, WOODL).r(0, 2, 12, 1, WOODD).r(1, 3, 2, 5, WOOD).r(9, 3, 2, 5, WOODD)));
   const teacup = () => part('album:tea', () => out(Px.brush(7, 5).r(0, 0, 7, 3, '#fff8e8').r(1, 3, 5, 2, '#e4d4b4').r(1, 0, 5, 1, '#a8c46a')));
+  /**
+   * 他在画架后头：蹲着画几笔，探出头来看一眼，手边一盏茶冒着气。(x, y) 是画架脚底，t 第几秒。
+   * o = { up 正说着话，身子抬一格; rest 画好了，站起来了; tea 不摆茶凳就给 false }。留影那一页旁边也是他（ui/albumpage.js）。
+   */
+  A.painter = (g, x, y, t, o) => {
+    const { up, rest, tea } = o || {}, man = x + 16, look = S.char(G.DayLore.CAST.painter.look);
+    if (rest) g.drawImage(look.left[0], man - 8, y - 23 - (Math.sin(t * 2.1) > 0.4 ? 1 : 0));
+    else {      // 蹲着：身子短一截
+      g.drawImage(look.left[0], 0, 0, 16, 16, man - 8, y - 18 - (up ? 1 : 0), 16, 16); g.drawImage(look.left[0], 0, 20, 16, 4, man - 8, y - 3, 16, 4);
+      const stroke = t % 5 < 3.4 ? Math.round(Math.sin(t * 6) * 2) : 0;
+      g.fillStyle = WOODD; g.fillRect(man - 9, y - 12 + stroke, 4, 1); g.fillStyle = '#4a4058'; g.fillRect(man - 11, y - 12 + stroke, 2, 1);
+    }
+    g.drawImage(easel(), x - 10, y - 30);
+    g.drawImage(chest(), man + 8, y - 20);
+    if (tea === false) return;
+    g.drawImage(stool(), x - 27, y - 7); g.drawImage(teacup(), x - 24, y - 13);
+    for (let i = 0; i < 3; i++) { const k = wrap(t * 0.32 + i / 3, 1); g.globalAlpha = 0.5 * Math.sin(k * Math.PI); g.fillStyle = '#ffffff'; g.fillRect(Math.round(x - 20 + Math.sin(t * 1.4 + i * 2) * 2), Math.round(y - 14 - k * 12), 2, 2); }
+    g.globalAlpha = 1;
+  };
   /** 摊开的册子，w 宽 h 高；fill(b, x, y, w, h, 第几面) 往两面上画。turn 是正翻着的那一页：0 平在右边，1 翻到了左边。 */
   function book(w, h, fill, turn) {
     const b = Px.brush(w, h), half = (w >> 1) - 3;
@@ -67,15 +86,7 @@
       const hers = at(both ? -58 : -40), his = at(-34), ex = at(26), man = ex + 16, y = gy + 12;
       put(g, v, HER, 'right', hers, y);
       if (both) { put(g, v, HIM, 'right', his, y); g.drawImage(stool(), his - 1, y - 13 - (v.who === HIM && v.lt < 0.2 ? 1 : 0)); }
-      const low = S.char(G.DayLore.CAST.painter.look).left[0], up = v.who === MAN && v.lt < 0.24 ? 1 : 0;      // 他蹲着：身子短一截
-      g.drawImage(low, 0, 0, 16, 16, man - 8, y - 18 - up, 16, 16); g.drawImage(low, 0, 20, 16, 4, man - 8, y - 3, 16, 4);
-      const near = v.t % 5 < 3.4, stroke = near ? Math.round(Math.sin(t * 6) * 2) : 0;      // 画几笔，探出头来看一眼
-      g.fillStyle = WOODD; g.fillRect(man - 9, y - 12 + stroke, 4, 1); g.fillStyle = '#4a4058'; g.fillRect(man - 11, y - 12 + stroke, 2, 1);
-      g.drawImage(easel(), ex - 10, y - 30);
-      g.drawImage(chest(), man + 8, y - 20);
-      if (!both || u > 0.8) { g.drawImage(stool(), ex - 27, y - 7); g.drawImage(teacup(), ex - 24, y - 13); }
-      for (let i = 0; i < 3 && (!both || u > 0.8); i++) { const k = wrap(t * 0.32 + i / 3, 1); g.globalAlpha = 0.5 * Math.sin(k * Math.PI); g.fillStyle = '#ffffff'; g.fillRect(Math.round(ex - 20 + Math.sin(t * 1.4 + i * 2) * 2), Math.round(y - 14 - k * 12), 2, 2); }
-      g.globalAlpha = 1;
+      A.painter(g, ex, y, t, { up: v.who === MAN && v.lt < 0.24, tea: !both || u > 0.8 });
       if (look === 'snow') { g.fillStyle = '#ffffff'; for (let i = 0; i < W / 7; i++) g.fillRect(Math.round(wrap(hash2(i, 21) * W + Math.sin(t * 0.7 + i) * 5, W)), Math.round(wrap(hash2(i, 22) * H + t * (7 + i % 5), H * 0.68)), 1 + (i % 4 ? 0 : 1), 1 + (i % 4 ? 0 : 1)); }
       const paper = since(v, 'paper'), open = since(v, 'book'), w = Math.min(W - 10, 128), h = Math.min(gy + 2, Math.round(w * (H > W ? 1 : 0.68)));
       if (paper >= 0 && open < 0.5) {

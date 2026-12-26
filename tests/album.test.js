@@ -132,6 +132,21 @@ test('家里的：楼没起、地没开、他没回来，都说得出缺什么',
   assert.match(A.why(s, 'red'), /你/);
 });
 
+test('大红的一张：缺哪身说得出去哪儿裁；两身都有了，领着换上就画', () => {
+  const s = year(30, 24);
+  assert.match(A.why(s, 'red'), /红嫁衣.*布庄/);
+  s.bazaar.clothes.bride = 1;
+  assert.match(A.why(s, 'red'), /他.*布庄/);
+  assert.equal(A.how(s, 'red').go, false);
+  assert.equal(A.wed(s), false, '他那身还没有，换不了');
+  s.zhou.own.xipao = 1;
+  assert.equal(A.how(s, 'red').go, true);
+  assert.match(A.how(s, 'red').say, /换上/);
+  assert.equal(A.wed(s), true);
+  assert.deepEqual([s.bazaar.wear, s.zhou.wear, A.why(s, 'red')], ['bride', 'xipao', '']);
+  assert.equal(A.how(s, 'red').go, true);
+});
+
 test('人在外镇：家里那几格先照不了，说得出要回村里', () => {
   const s = year(30, 24);
   at(s, 'sand_crest', 12);
@@ -316,6 +331,8 @@ test('领着去：那一片没通、故事没讲到的，不领人白跑；只�
   const nap = G.Panda.asleep;
   G.Panda.asleep = () => false;
   assert.equal(A.wait(s, 'grove_panda'), 13);
+  s.clock = 13.2;
+  assert.equal(A.wait(s, 'grove_panda'), 0, '到点了，正往窝里走，别让她一坐坐到天黑');
   s.clock = 15;
   assert.equal(A.wait(s, 'grove_panda'), 19);
   G.Panda.asleep = () => true;
