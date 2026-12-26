@@ -26,8 +26,8 @@
   const string = (kind) => prop('string:' + kind, 7, 22, (b) => { b.r(3, 0, 1, 20, '#c9a45a'); for (let i = 0; i < 6; i++) { const y = 2 + i * 3; if (kind === 'chili') b.r(i % 2 ? 4 : 0, y, 3, 2, i % 3 ? '#e2382c' : '#ff6a4a').p(i % 2 ? 6 : 0, y + 2, '#b02a24').p(3, y - 1, '#5fa244'); else if (kind === 'garlic') b.ell(i % 2 ? 5 : 2, y + 1, 1.8, 1.8, '#fbf4e8').p(i % 2 ? 5 : 2, y - 1, '#c8b8d0'); else b.r(i % 2 ? 4 : 0, y, 3, 3, i % 3 ? '#ffc93a' : '#ffe07a').p(i % 2 ? 4 : 2, y + 1, '#d89a28'); } });
 
   // ---------- 桌上的 ----------
-  /** 人前头一张桌，桌上的东西从左到右摆开：[[样子, 离正中几格, 往下几格], …]。 */
-  function spread(b, L, w, cloth, list) { const { cx, gy } = L, y = gy - 2; table(b, cx, y, wide(L, w), cloth); for (const [c, dx, dy] of list) if (Math.abs(dx) < L.W / 2 + 6) set(b, c, cx + dx, y + 10 + (dy || 0)); }
+  /** 人前头一张桌，桌上的东西从左到右摆开：[[样子, 离正中几格, 往下几格], …]。都靠桌子前沿摆，不挡着身上的衣裳。 */
+  function spread(b, L, w, cloth, list) { const { cx, gy } = L, y = gy - 1; table(b, cx, y, wide(L, w), cloth); for (const [c, dx, dy] of list) if (Math.abs(dx) < L.W / 2 + 6) set(b, c, cx + dx, y + 14 + (dy || 0)); }
   const dish = (kind) => prop('dish:' + kind, 21, 11, (b) => {
     b.ell(10.5, 7, 10, 3.6, '#d8d2c4').ell(10.5, 6.2, 10, 3.4, '#fffdf6').ell(10.5, 6.2, 8, 2.4, '#e8f0f4').ell(10.5, 6.2, 9.4, 3, '#fffdf6').r(2, 6, 1, 1, '#6f9ed0').r(18, 6, 1, 1, '#6f9ed0');
     const D = {
@@ -59,8 +59,8 @@
       const q = wrap(t * 0.42 + k, 1);
       if (q < 0.2) { const u = q / 0.2; g.globalAlpha = 0.9; g.fillStyle = '#ffe9b0'; for (let i = 0; i < 5; i++) g.fillRect(Math.round(x + Math.sin(i) * 0.6), Math.round(y + (1 - u) * 46 + i * 2), 1, 2); return; }
       const u = (q - 0.2) / 0.8, size = (r || 24) * (1 - Math.pow(1 - u, 2.6)), a = 1 - Math.pow(u, 2.6);
-      for (let i = 0; i < 28; i++) { const an = i / 14 * 6.283 + (i > 13 ? 0.22 : 0), far = i > 13 ? 0.58 : 1, len = 4 + (1 - u) * 5; for (let j = 0; j < len; j++) { const d = size * far - j * 1.5; if (d < 1) break; const fall = u * u * 15 * (d / size), hot = !j; g.globalAlpha = a * (1 - j / len) * (hot ? 1 : 0.8); g.fillStyle = hot ? '#fff8e0' : c; g.fillRect(Math.round(x + Math.cos(an) * d), Math.round(y + Math.sin(an) * d * 0.94 + fall), hot ? 2 : 1, hot ? 2 : 1); } }
-      if (u < 0.12) { g.globalAlpha = 0.6; g.fillStyle = '#ffffff'; g.fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5); }
+      if (u < 0.09) { for (let i = 0; i < 8; i++) for (let d = 0, n = (3 + u * 60) * (i % 2 ? 0.6 : 1); d < n; d++) { g.globalAlpha = 1 - d / (n + 1); g.fillStyle = d < 2 ? '#fff8e0' : c; g.fillRect(Math.round(x + Math.cos(i * 0.7854) * d), Math.round(y + Math.sin(i * 0.7854) * d), 1, 1); } return; }      // 刚炸开：八道短芒
+      for (let i = 0; i < 28; i++) { const an = i / 14 * 6.283 + (i > 13 ? 0.22 : 0), far = i > 13 ? 0.58 : 1, len = 4 + (1 - u) * 5; for (let j = 0; j < len; j++) { const d = size * far - j * 1.5; if (d < size * far * 0.36) break; const fall = u * u * 15 * (d / size), hot = !j && size * far > 10; g.globalAlpha = a * (1 - j / len) * (hot ? 1 : 0.8); g.fillStyle = hot ? '#fff8e0' : c; g.fillRect(Math.round(x + Math.cos(an) * d), Math.round(y + Math.sin(an) * d * 0.94 + fall), hot ? 2 : 1, hot ? 2 : 1); } }
     });
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   }
@@ -117,14 +117,14 @@
       back(b, L) { cosy(b, L); const x = L.cx - Math.min(98, L.W * 0.62); hearth(b, x, L.gy - 6); },
       live(g, L, t) { const x = L.cx - Math.min(98, L.W * 0.62); licks(g, x, L.gy - 11, t); steam(g, x, L.gy - 52, t, 3); lantern(g, L.cx, 0, L.tall ? 30 : 9, t, 2, 1); },
       front(b, L) { spread(b, L, 168, '', [[claypot(), -62, -1], [bowl('#f4e6cc', 6), -20, 2], [cup(), 0, 3], [bowl('#f4e6cc', 6), 20, 2], [dish('dumpling'), 58, 1]]); },
-      over(g, L, t) { steam(g, L.cx - 62, L.gy - 22, t, 4); steam(g, L.cx - 20, L.gy - 8, t + 3, 1); steam(g, L.cx + 20, L.gy - 8, t + 5, 1); },
+      over(g, L, t) { steam(g, L.cx - 62, L.gy - 17, t, 4); steam(g, L.cx - 20, L.gy - 3, t + 3, 1); steam(g, L.cx + 20, L.gy - 3, t + 5, 1); },
       lights: (L) => [{ x: L.cx, y: L.tall ? 46 : 26, r: 130, k: 0.98 }, { x: L.cx - Math.min(98, L.W * 0.62), y: L.gy - 16, r: 70, k: 0.98 }, { x: L.cx, y: L.gy, r: 110, k: 0.86, dark: 1 }],
     },
     'fest_solstice:nine': {
       far: 44, foot: 0.78, look: 'snow', inside: true,
       sky(b, L) { hamlet(b, L, L.gy - 46, true); b.r(0, L.gy - 46, L.W, 60, L.night ? '#8fa2d0' : '#eef4fc'); },
       back(b, L) {
-        const { cx, gy, W } = L; cosy(b, L, { wall: '#e4dccb', base: '#7a5a4a', strings: false });
+        const { cx, gy, W } = L; cosy(b, L, { wall: '#e4dccb', base: '#7a5a4a', strings: false, windows: !L.tall });
         scroll(b, cx, Math.max(3, gy - 108), 60, 46, (q, x, y, w, h) => { for (let i = 0; i < 46; i++) q.r(x + 3 + i, Math.round(y + h - 5 - i * 0.62 - Math.sin(i * 0.2) * 3), 2, i < 18 ? 3 : 2, '#4a3a40'); for (let i = 0; i < 18; i++) q.p(x + 22 + i, Math.round(y + h - 19 + i * 0.3), '#4a3a40').p(x + 14 - Math.round(i * 0.3), y + h - 13 - i, '#4a3a40'); each([[11, 8], [8, 18], [21, 12], [30, 7], [40, 4], [46, 12], [36, 17], [27, 24], [42, 27]], (dx, dy) => blossom(q, x + dx, y + dy, [[11, 8], [8, 18], [21, 12], [30, 7]].some(([a, b2]) => a === dx && b2 === dy))); q.r(x + w - 8, y + h - 9, 5, 5, '#d8322c').r(x + w - 7, y + h - 8, 1, 3, '#ffd0c0').r(x + w - 5, y + h - 8, 1, 3, '#ffd0c0'); });
         const vx = cx + Math.min(86, W * 0.44); set(b, prop('plumvase', 17, 38, (q) => { q.ell(8.5, 31, 5.6, 6, '#7fb0a0').ell(7, 30, 3, 4, '#b8dcd0').r(6, 22, 5, 5, '#7fb0a0').r(5, 21, 7, 2, '#b8dcd0').r(5, 37, 7, 1, '#5f8a80'); for (let i = 0; i < 20; i++) q.p(8 + Math.round(Math.sin(i * 0.3) * 2 + i * 0.2), 21 - i, '#5a4048').p(8 - Math.round(i * 0.4), 20 - Math.round(i * 0.7), '#5a4048'); each([[11, 2], [14, 7], [8, 8], [4, 9], [1, 6], [10, 13], [5, 15]], (x, y) => q.r(x - 1, y, 3, 1, '#f0506a').r(x, y - 1, 1, 3, '#f0506a').p(x, y, '#ffe27a')); }), vx, gy - 2);
       },
@@ -138,8 +138,8 @@
       sky(b, L) { hamlet(b, L, L.gy - 46, true); b.r(0, L.gy - 46, L.W, 60, L.night ? '#8fa2d0' : '#eef4fc'); },
       back(b, L) { cosy(b, L, { wall: '#dcb884', base: '#8a5230' }); const { cx, gy } = L; for (let y = gy - 5; y < L.H; y++) { const w = 56 + (y - gy) * 1.1; b.r(cx - w, y, w * 2, 1, '#8a5a7a').r(cx - w + 3, y, 2, 1, '#e8b86a').r(cx + w - 5, y, 2, 1, '#e8b86a'); } },
       live(g, L, t) { if (!L.tall) lantern(g, L.cx + 4, 0, 6, t, 2, 1); if (G.state.cat.home && L.pose !== 'cat') set(g, x2(G.CatArt('nap', 0, false, 'orange')), L.cx + Math.min(72, L.W * 0.4), L.gy + 9); },
-      front(b, L) { set(b, brazier(), L.cx, L.H + 5); set(b, prop('orangebasket', 19, 13, (q) => { each([[4, 4], [9, 3], [14, 4], [7, 1], [12, 1]], (x, y) => q.ell(x + 0.5, y + 1, 2.6, 2.4, '#ff9a2e').p(x, y, '#ffd08a').p(x + 1, y - 1, '#4d9a44')); q.r(1, 6, 17, 6, '#c8985a').r(1, 6, 17, 1, '#e8c48c'); for (let i = 1; i < 18; i += 3) q.r(i, 8, 1, 3, '#96683a'); }), L.cx - Math.min(66, L.W * 0.36), L.H - 3); },
-      over(g, L, t) { embers(g, L.cx, L.H - 16, t); steam(g, L.cx + 22, L.H - 42, t, 1); },
+      front(b, L) { set(b, brazier(), L.cx, L.H + 14); set(b, prop('orangebasket', 19, 13, (q) => { each([[4, 4], [9, 3], [14, 4], [7, 1], [12, 1]], (x, y) => q.ell(x + 0.5, y + 1, 2.6, 2.4, '#ff9a2e').p(x, y, '#ffd08a').p(x + 1, y - 1, '#4d9a44')); q.r(1, 6, 17, 6, '#c8985a').r(1, 6, 17, 1, '#e8c48c'); for (let i = 1; i < 18; i += 3) q.r(i, 8, 1, 3, '#96683a'); }), L.cx - Math.min(66, L.W * 0.36), L.H - 3); },
+      over(g, L, t) { embers(g, L.cx, L.H - 8, t); steam(g, L.cx + 38, L.H - 32, t, 1); },
       lights: (L) => [{ x: L.cx, y: L.H - 20, r: 116, k: 1, a: 0.5 }, { x: L.cx + 4, y: L.tall ? 60 : 20, r: 104, k: 0.86 }],
       fall: 'spark',
     },
@@ -156,10 +156,10 @@
       far: 48, foot: 0.75, look: 'snow', inside: true, only: 'night', clear: true,
       sky(b, L) { hamlet(b, L, L.gy - 46, true); b.r(0, L.gy - 46, L.W, 60, '#8fa2d0'); },
       air(g, L, t) { const d = L.tall ? 24 : 78, y = L.gy - (L.tall ? 84 : 68); fireworks(g, t, [[L.cx - d - 6, y, '#ff8a6a', 0], [L.cx + d + 4, y + 2, '#8ae0ff', 0.4], [L.cx - d + 8, y + 6, '#ffd65a', 0.62], [L.cx + d - 8, y - 4, '#ff9ad0', 0.85]], 17); },
-      back(b, L) { cosy(b, L, { wall: '#e2a878', base: '#8a3a30', strings: false }); const { cx, gy } = L, y = Math.max(4, gy - 98); b.r(cx - 24, y, 48, 34, LINE).r(cx - 23, y + 1, 46, 32, GOLD).r(cx - 21, y + 3, 42, 28, RED); glyph(b, 'fu', cx - 11, y + 6, '#ffe08a', 2); },
+      back(b, L) { cosy(b, L, { wall: '#e2a878', base: '#8a3a30', strings: false }); const { cx, gy } = L, y = Math.max(4, gy - 98), w = L.tall ? 15 : 24; b.r(cx - w, y, w * 2, 34, LINE).r(cx - w + 1, y + 1, w * 2 - 2, 32, GOLD).r(cx - w + 3, y + 3, w * 2 - 6, 28, RED); glyph(b, 'fu', cx - 11, y + 6, '#ffe08a', 2); },
       live(g, L, t) { if (!L.tall) for (const s of [-1, 1]) lantern(g, L.cx + s * 44, 6, 6, t, 2, s); },
       front(b, L) { spread(b, L, 190, '#d8403a', [[dish('chicken'), -70, -1], [dish('shrimp'), 48, -2], [dish('dumpling'), -45, 2], [winepot(), 76, -1], [dish('fish'), 0, 3], [dish('meat'), -23, 6], [dish('greens'), 24, 6]]); },
-      over(g, L, t) { steam(g, L.cx - 70, L.gy - 14, t, 2); steam(g, L.cx + 48, L.gy - 14, t + 4, 2); },
+      over(g, L, t) { steam(g, L.cx - 70, L.gy - 9, t, 2); steam(g, L.cx + 48, L.gy - 9, t + 4, 2); },
       lights: (L) => [-1, 1].map((s) => ({ x: L.cx + s * 44, y: 26, r: 110, k: 0.98 })).concat({ x: L.cx, y: L.gy - 6, r: 130, k: 0.9, dark: 1 }),
     },
     'fest_eve:vigil': {
@@ -249,7 +249,7 @@
       back(b, L) { street(b, L); crowd(b, L, L.gy - 14, Math.round(L.W / 21)); },
       live(g, L, t) { garland(g, -4, L.W + 4, 2, Math.round(L.W / 22), 15, t, 1); if (!L.tall) for (const s of [-1, 1]) lantern(g, L.cx + s * 58, L.gy - 78, 8, t, 2, s); },
       front(b, L) { spread(b, L, 158, '', [[tangyuan(), -56, 0], [bowl('#fff6ec', 6), -18, 3], [bowl('#fff6ec', 6), 18, 3], [dish('fruit'), 50, 1], [prop('sugarbowl', 11, 8, (q) => q.r(1, 3, 9, 5, '#6f9ed0').r(1, 3, 9, 1, '#b8d8f0').ell(5.5, 2.6, 4.4, 2, '#ffffff').r(8, 0, 1, 3, '#c8bfae')), 76, 1]]); },
-      over(g, L, t) { steam(g, L.cx - 56, L.gy - 18, t, 4); steam(g, L.cx - 18, L.gy - 8, t + 3, 1); steam(g, L.cx + 18, L.gy - 8, t + 6, 1); },
+      over(g, L, t) { steam(g, L.cx - 56, L.gy - 13, t, 4); steam(g, L.cx - 18, L.gy - 3, t + 3, 1); steam(g, L.cx + 18, L.gy - 3, t + 6, 1); },
       lights: (L) => [-1, 1].map((s) => ({ x: L.cx + s * 58, y: L.gy - 56, r: 78, k: 0.98 })).concat({ x: L.cx, y: L.gy, r: 110, k: 0.88, dark: 1 }, strung(-4, L.W + 4, 2, Math.round(L.W / 22), 15).map((p) => ({ x: p.x, y: p.y + 8, r: 34, k: 0.9 }))),
     },
     'fest_lantern:rabbit': {
@@ -258,7 +258,7 @@
       back(b, L) { cosy(b, L, { wall: '#d8b890', base: '#7a4c38', strings: false }); b.r(0, 11, L.W, 1, '#c9a45a'); },
       live(g, L, t) { const ids = ['fish', 'star', 'lotus', 'round', 'star', 'fish'], xs = L.tall ? [-32, 0, 32] : [-104, -44, -14, 16, 46, 104]; xs.forEach((dx, i) => { const sw = Math.sin(t * 1.1 + i * 1.7) * 2; g.fillStyle = '#6a4a34'; g.fillRect(Math.round(L.cx + dx), 11, 1, 5 + (i % 2) * 4); g.drawImage(lampOf(ids[i]), Math.round(L.cx + dx + sw - lampOf(ids[i]).width / 2), 14 + (i % 2) * 4); }); },
       front(b, L) { spread(b, L, 164, '', [[prop('bamboostrips', 24, 9, (q) => { for (let i = 0; i < 6; i++) q.r(i, 1 + i, 20, 1, i % 2 ? '#d8cc7a' : '#b0a04c'); q.r(9, 0, 3, 8, RED); }), 6, 4], [prop('scissors', 13, 8, (q) => q.ell(2.5, 2, 2.2, 1.8, RED).ell(2.5, 6, 2.2, 1.8, RED).p(2, 2, '#c99058').p(2, 6, '#c99058').r(4, 3, 8, 1, '#c8ccd8').r(4, 5, 8, 1, '#9aa0b4').r(5, 4, 3, 1, '#6a7088')), -24, 4], [prop('paperroll', 17, 8, (q) => q.r(1, 1, 15, 6, '#fff4f0').r(1, 1, 15, 1, '#ffffff').r(1, 6, 15, 1, '#d8c8c0').ell(1.5, 4, 1.4, 3, '#e8dcd4').r(6, 2, 4, 3, '#ffb0b8')), 38, 3], [bowl('#f4ecd8', 5), 62, 2]]); },
-      over(g, L, t) { const c = rabbitlamp(), x = L.cx - Math.min(62, L.W * 0.34), y = L.gy + 9; set(g, c, x, y); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.26 + 0.04 * Math.sin(t * 6); g.drawImage(K.glow.warm(30), x - 30, y - 42); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; },
+      over(g, L, t) { const c = rabbitlamp(), x = L.cx - Math.min(62, L.W * 0.34), y = L.gy + 14; set(g, c, x, y); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.26 + 0.04 * Math.sin(t * 6); g.drawImage(K.glow.warm(30), x - 30, y - 42); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; },
       lights: (L) => (L.tall ? [-32, 0, 32] : [-104, -44, 16, 104]).map((dx) => ({ x: L.cx + dx, y: 26, r: 76, k: 0.94 })).concat({ x: L.cx - 30, y: L.gy - 6, r: 104, k: 0.98, a: 0.2 }),
     },
 
@@ -278,9 +278,9 @@
         const { W, gy, cx } = L; turf(b, L, gy - 25, 'spring');
         for (let i = 0; i < W / 3; i++) { const x = hash2(i, 41) * W, y = gy - 21 + Math.pow(hash2(i, 42), 1.4) * 18; b.r(x, y, 2, 1, ['#ffe04a', '#ffffff', '#ff9ab8'][i % 3]); }
         each([[-98, 1], [94, 1], [-62, 0]], (dx, v) => set(b, tree(v, 'spring'), cx + dx, gy - 12 - (v ? 0 : 6)));
-        for (let y = gy - 2; y < gy + 21; y++) { const w = 62 + (y - gy) * 1.2; for (let x = -Math.floor(w); x < w; x++) { const u = Math.floor((x / w) * 6 + 6), v = Math.floor((y - gy + 2) / 4); b.p(cx + x, y, (u + v) % 2 ? '#f4f0e4' : '#e8705a'); } }
+        for (let y = gy - 2; y < gy + (L.tall ? 32 : 21); y++) { const w = 62 + (y - gy) * 1.2; for (let x = -Math.floor(w); x < w; x++) { const u = Math.floor((x / w) * 6 + 6), v = Math.floor((y - gy + 2) / 4); b.p(cx + x, y, (u + v) % 2 ? '#f4f0e4' : '#e8705a'); } }
       },
-      front(b, L) { const { cx, gy } = L, d = L.tall ? 26 : 44; set(b, dish('cakes'), cx - d, gy + 17); set(b, prop('foodbox', 19, 17, (q) => { q.r(1, 5, 17, 12, '#a8432f').r(1, 5, 17, 1, '#e88a6a').r(1, 9, 17, 1, '#6a2428').r(1, 13, 17, 1, '#6a2428').r(3, 0, 1, 6, WOODD).r(15, 0, 1, 6, WOODD).r(3, 0, 13, 1, WOOD).r(8, 6, 3, 2, GOLD); }), cx + d, gy + 19); set(b, winepot(), cx + 4, gy + 21); set(b, dish('fruit'), cx - 6, gy + 26); for (let i = 0; i < L.W / 6; i++) { const x = i * 6 + hash2(i, 3) * 4, h = 4 + hash2(i, 4) * 7; if (Math.abs(x - cx) < 58) continue; for (let k = 0; k < h; k++) b.p(Math.round(x + (i % 2 ? 1 : -1) * k * 0.3), L.H - k, i % 3 ? '#4f9a40' : '#8cc858'); if (i % 3 === 0) b.r(x - 1, L.H - h - 2, 3, 3, ['#ffe04a', '#ff9ab8', '#ffffff'][i % 9 / 3]).p(x, L.H - h - 1, '#e8a03a'); } },
+      front(b, L) { const { cx } = L, d = L.tall ? 26 : 44, gy = L.gy + (L.tall ? 12 : 0); set(b, dish('cakes'), cx - d, gy + 17); set(b, prop('foodbox', 19, 17, (q) => { q.r(1, 5, 17, 12, '#a8432f').r(1, 5, 17, 1, '#e88a6a').r(1, 9, 17, 1, '#6a2428').r(1, 13, 17, 1, '#6a2428').r(3, 0, 1, 6, WOODD).r(15, 0, 1, 6, WOODD).r(3, 0, 13, 1, WOOD).r(8, 6, 3, 2, GOLD); }), cx + d, gy + 19); set(b, winepot(), cx + 4, gy + 21); set(b, dish('fruit'), cx - 6, gy + 26); for (let i = 0; i < L.W / 6; i++) { const x = i * 6 + hash2(i, 3) * 4, h = 4 + hash2(i, 4) * 7; if (Math.abs(x - cx) < 58) continue; for (let k = 0; k < h; k++) b.p(Math.round(x + (i % 2 ? 1 : -1) * k * 0.3), L.H - k, i % 3 ? '#4f9a40' : '#8cc858'); if (i % 3 === 0) b.r(x - 1, L.H - h - 2, 3, 3, ['#ffe04a', '#ff9ab8', '#ffffff'][i % 9 / 3]).p(x, L.H - h - 1, '#e8a03a'); } },
       over(g, L, t) { each([[-54, -28, '#ffffff', 0], [50, -18, '#ffe04a', 2]], (dx, dy, c, k) => { const x = Math.round(L.cx + dx + Math.sin(t * 0.7 + k) * 13), y = Math.round(L.gy + dy + Math.sin(t * 1.9 + k) * 6), w = Math.floor(t * 9 + k) % 2 ? 3 : 1; g.fillStyle = shade(c, L.tone); g.fillRect(x - w, y - 1, w, 3); g.fillRect(x + 1, y - 1, w, 3); g.fillStyle = '#4a3040'; g.fillRect(x, y - 1, 1, 3); }); },
       lights: (L) => [{ x: L.cx, y: L.gy - 18, r: 100, k: 0.7, dark: 1 }],
     },
@@ -390,7 +390,7 @@
       back(b, L) { courtyard(b, L); set(b, pot('autumn'), L.cx + Math.min(100, L.W * 0.5), L.gy - 2); set(b, pot('autumn'), L.cx - Math.min(100, L.W * 0.5), L.gy - 2); },
       live(g, L, t) { if (!L.tall) for (const s of [-1, 1]) lantern(g, L.cx + s * 50, L.gy - 66, 3, t, 2, s); },
       front(b, L) { bough(b, L.W + 4, 2, -1, Math.min(84, L.W * 0.3), 16, 'osmanthus', 9, 6); spread(b, L, 156, '', [[prop('pomelo', 15, 14, (q) => q.ell(7.5, 8, 7, 5.8, '#c8d85a').ell(6, 6.6, 4.4, 3.4, '#e8f08a').r(7, 1, 1, 2, '#6a4a30').r(8, 0, 4, 2, '#5fa244')), -58, 1], [cup(), -32, 3], [dish('mooncake'), 0, 3], [cup(), 32, 3], [winepot(), 54, 0]]); },
-      over(g, L, t) { steam(g, L.cx + 32, L.gy - 6, t, 1); },
+      over(g, L, t) { steam(g, L.cx + 32, L.gy - 1, t, 1); },
       lights: (L) => [-1, 1].map((s) => ({ x: L.cx + s * 50, y: L.gy - 48, r: 66, k: 0.96 })).concat({ x: L.cx, y: L.gy - 4, r: 108, k: 0.84, dark: 1 }),
     },
     'fest_moon:osmanthus': {
@@ -409,7 +409,7 @@
         const { W, cx, gy } = L, tx = cx + Math.min(70, W * 0.4), top = gy - 72, c = ['#a8d060', '#5fa244', '#4a8a3e', '#2f6238'], blooms = [];
         for (let i = 0; i < W * Math.max(30, top) / 165; i++) { const x = hash2(i, 31) * (W + 60) - 10, y = hash2(i, 32) * (top + 6) - 8, d = Math.abs(x - tx) / 150; if (y > top - d * 34 + 6) continue; clump(b, x, y, 9 + hash2(i, 33) * 5, c, 40 + i * 3); blooms.push([x, y]); }
         for (const [x, y] of blooms) for (let j = 0; j < 5; j++) { const bx = Math.round(x + (hash2(j, x) - 0.5) * 19), by = Math.round(y + (hash2(j, y + 3) - 0.5) * 13); b.r(bx, by, 3, 2, '#ffb428').r(bx, by, 2, 1, '#ffe27a').p(bx + 1, by + 2, '#e8901e'); }
-        set(b, prop('flowerbasket', 19, 13, (q) => { q.ell(9.5, 5, 8.4, 3.6, '#ffc93a'); for (let i = 0; i < 16; i++) q.p(2 + hash2(i, 1) * 15, 2 + hash2(i, 2) * 5, i % 2 ? '#fff2a8' : '#e8941e'); q.r(1, 6, 17, 6, '#c8985a').r(1, 6, 17, 1, '#e8c48c'); for (let i = 1; i < 18; i += 3) q.r(i, 8, 1, 3, '#96683a'); }), cx - Math.min(60, W * 0.34), gy + 14);
+        set(b, prop('flowerbasket', 19, 13, (q) => { q.ell(9.5, 5, 8.4, 3.6, '#ffc93a'); for (let i = 0; i < 16; i++) q.p(2 + hash2(i, 1) * 15, 2 + hash2(i, 2) * 5, i % 2 ? '#fff2a8' : '#e8941e'); q.r(1, 6, 17, 6, '#c8985a').r(1, 6, 17, 1, '#e8c48c'); for (let i = 1; i < 18; i += 3) q.r(i, 8, 1, 3, '#96683a'); }), cx - Math.min(60, W * 0.34), gy + (L.tall ? 27 : 14));
       },
       lights: (L) => [{ x: L.cx, y: L.gy - 22, r: 100, k: 0.72, dark: 1 }],
     },

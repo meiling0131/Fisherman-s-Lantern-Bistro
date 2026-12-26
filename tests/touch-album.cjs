@@ -37,6 +37,8 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
       }
       const art = document.querySelector('.ap-art'), c = art && art.querySelector('canvas').getBoundingClientRect(), a = art && art.getBoundingClientRect(), cap = art && art.querySelector('.ap-cap'), say = cap && cap.firstElementChild;
       if (art && (c.width < a.width - 1 || c.height < a.height * 0.8)) bad.push(`画没铺满 ${c.width}×${c.height} / ${a.width}×${a.height}`);
+      const gift = document.querySelector('.ap-gift'), body = document.querySelector('.ap-body');
+      if (gift && gift.getBoundingClientRect().bottom > body.getBoundingClientRect().bottom + 1) bad.push(`送的礼叫按钮压住了 ${Math.round(gift.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom)}`);
       if (art && cap.offsetParent && (say.offsetHeight > cap.clientHeight + 1 || say.scrollWidth > say.clientWidth + 1 || say.getBoundingClientRect().bottom > a.bottom + 1)) bad.push('题字出格');
       return bad;
     }, sel), []);
@@ -100,6 +102,8 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     await tab(p, 'pose');
     await p.tap('.ap [data-a=pose][data-v=look]');
     await shoot(p);
+    await roomy(p);
+    assert.equal(await p.evaluate(() => { const [a, b] = ['again', 'undo'].map((k) => document.querySelector(`.ap-acts [data-a=${k}]`).getBoundingClientRect().top); return Math.round(a - b); }), 0, '两个小按钮并排，不摞成三层');
     await p.tap('.ap-acts [data-a=undo]');
     await p.waitForFunction(off);
     assert.equal((await pic(p, 'tree')).pose, 'cheer');
@@ -231,6 +235,12 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     await shoot(p);
     await p.tap('.ap-acts [data-a=close]');
     await p.waitForFunction(() => told === true);
+    // 第二十张：名字最长、礼最多的一回，也都摆得下
+    await p.evaluate(() => { const { album } = G.state, A = G.Album; Object.assign(album.got, { 3: 1, 6: 1, 10: 1, 15: 1 }); album.pics = {}; A.why = () => ''; A.IDS.filter((id) => id !== 'fest_solstice').slice(0, 19).forEach((id) => { album.pics[id] = A.sketch(G.state, id); }); G.UI.photo('fest_solstice', { theme: 'stove' }); });
+    await shoot(p);
+    assert.match(await text(p, '.ap-gift'), /集够 20 张.*月洞框/);
+    await roomy(p);
+    await p.tap('.ap-acts [data-a=close]'); await p.waitForFunction(off);
   }
   first.field = true;
   return { '相册：画像先生来的那天': first, '相册：留一张影': shot, '相册：翻一翻、补上他': album, '相册：领着去照': lead, '相册：过节照一张': fest };

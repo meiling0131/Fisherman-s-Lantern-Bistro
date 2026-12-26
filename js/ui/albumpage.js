@@ -194,13 +194,13 @@
     const s = G.state, n = A.count(s), next = A.next(s), { gift } = cur, man = '<canvas class="ap-man" width="84" height="44"></canvas>';
     if (cur.st !== 'done') return `<div class="ap-done">${man}</div>`;
     return `<div class="ap-done${gift ? ' got' : ''}">${man}<div class="ap-n">相册里有 <b>${n}</b> 张了<small>${next ? `再照 ${next.n - n} 张，送你${esc(next.name)}` : '二十八格，都满了'}</small></div>${cur.low ? '' : caption()}
-      ${gift ? `<div class="ap-gift">${V.prize(gift)}<div><b>集够 ${gift.n} 张，先生送你${esc(gift.name)}</b><span>${gift.furn ? '家具收好了，回小屋布置的时候摆出来' : '下回留影就能用，照好的也能换上'}</span></div></div>` : ''}</div>`;
+      ${gift ? `<div class="ap-gift">${V.prize(gift)}<div><b>${U.phrases(`集够 ${gift.n} 张，先生送你${gift.name}`)}</b><span>${U.phrases(!gift.frame ? '家具收好了，回小屋布置的时候摆出来' : gift.furn ? `${G.FRAMES[gift.frame].name}这就能换上，相框回小屋挂起来` : '下回留影就能用，照好的也能换上')}</span></div></div>` : ''}</div>`;
   }
   const lone = () => cur.mode === 'look' && !cur.pic.him && G.Zhou.home(G.state);
   function acts() {
     if (cur.st === 'pose') return btn('shoot', '画下来', 'wide');
     if (cur.st !== 'done') return '';
-    if (cur.mode === 'take') return btn('close', '收进相册', 'go wide') + btn('again', '再画一张', 'alt') + (cur.was ? btn('undo', '还是留原来那张', 'alt') : '');
+    if (cur.mode === 'take') return btn('close', '收进相册', 'go wide') + btn('again', '再画一张', 'alt') + (cur.was ? btn('undo', '留原来那张', 'alt') : '');
     const next = cur.mended && A.lone(G.state)[0];
     return (lone() ? btn('mend', '补上他', 'wide') : next ? btn('to', '还有空着的 · 下一张', 'wide', next) : '') + (cur.extra ? btn('extra', esc(cur.extra.label), 'alt') : '') + (A.why(G.state, cur.slot) ? '' : btn('retake', '重画一张', 'alt'));
   }
@@ -208,7 +208,7 @@
     const { el, mode, st, slot } = cur, list = secs(), both = !!cur.pic.him;
     if (!list.includes(cur.tab)) cur.tab = list[0] || '';
     cur.fit = ''; fit();                                                   // 题字几行变了，画跟着让一让
-    el.title.textContent = mode === 'take' && !cur.fixed ? G.ALBUM[slot].name : name(slot, cur.pic.theme);
+    el.title.innerHTML = (mode === 'take' && !cur.fixed ? G.ALBUM[slot].name : name(slot, cur.pic.theme)).split(' · ').map((t) => `<i class="ph">${esc(t)}</i>`).join(' · ');
     say(mode === 'look' ? `${taken().indexOf(slot) + 1} / ${taken().length} 张` : st === 'pose' ? (both && !G.Town.at && G.Zhou.here && !G.Zhou.here(G.state) ? AWAY : pick(both ? SAYS.two : SAYS.one, cur.seed)) : st === 'done' ? pick(DRY, cur.seed) : pick(WET, cur.seed));
     el.tabs.innerHTML = list.length > 1 ? list.map((k) => `<button data-a="tab" data-v="${k}" class="${k === cur.tab ? 'selected' : ''}">${TITLE[k]}</button>`).join('') : '';
     el.body.innerHTML = list.map((k) => `<section class="ap-sec ${k}${k === cur.tab ? ' on' : ''}"><h4>${TITLE[k]}</h4>${SECTION[k]()}</section>`).join('') + (mode === 'take' && st !== 'pose' ? result() : '');
