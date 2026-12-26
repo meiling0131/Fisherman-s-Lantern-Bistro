@@ -842,6 +842,7 @@ test('第 4 天起，不营业的时候，老周说起小屋后头那块地；�
 test('收过头一茬，天黑了他来尝一口；五样旧东西都挖出来，说那坛酒；阿舟回来以后三个人开封', () => {
   const s = story(5, 15);
   heard(s, 'field1');
+  s.side.seen.album1 = 1;      // 画像先生来过了
   s.farm.total = 3;
   assert.equal(Side().due(s), '', '天还没黑');
   s.clock = 19;

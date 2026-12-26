@@ -31,6 +31,7 @@ function run(seconds, cond) {
 }
 /** 白拿 n 件，摆在 (x, y)。 */
 function set(s, id, x, y, r) { D().give(s, id); return D().put(s, id, x, y, r); }
+for (const q of G.Album.GIFTS) for (const f of q.furn || []) AFAR.add(f);      // 相册集够了张数送的，在 album.test.js 里管
 const thing = (act) => H().map.objects.find((o) => o.act === act);
 const furn = (id) => H().map.objects.find((o) => o.id === id);
 const FLOOR = () => Object.keys(G.FURNITURE).filter((id) => G.FURNITURE[id].on === 'floor');

@@ -501,6 +501,7 @@
       if (r) k.r = r;
       if (q.room && pinned(q.id) && r % 2) k.room = q.room;
       if (q.off && F[q.id].use === 'flip') k.off = 1;
+      if (G.ALBUM[q.pic]) k.pic = q.pic;      // 相框里挂的是哪一格相片，见 places/album.js
       m.put.push(k);
       own[k.id] = Math.max(own[k.id] || 0, D.placed(s, k.id));
     }
