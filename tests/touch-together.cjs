@@ -25,7 +25,7 @@ module.exports = (kit) => {
       s.together = Object.assign(G.Together.blank(), { met: o.met || 0 }); Object.assign(s.daily.together, o.daily); s.zhou.hint = 1;
       G.Restaurant.arrivalRate = () => 0; G.CUSTOMER.residentMeal = 0; G.Bazaar.market = () => false; G.Boat.ready = () => false; G.Tale.visitor = G.Side.visitor = () => null; G.Side.due = () => ''; G.Booking.offer = () => []; G.Days.guide = () => null; G.Farm.level = () => 0;
       if (!o.fest) G.Fest.today = () => '';
-      window.shots = []; G.UI.photo = (slot, q, done) => { window.shots.push([slot, (q && q.theme) || '']); if (done) done(false); };
+      window.shots = []; G.Album.why = () => ''; G.UI.photo = (slot, q, done) => { window.shots.push([slot, (q && q.theme) || '']); if (done) done(false); };
       G.customers.length = 0; G.Map.refresh(G.map, s); G.Residents.sync(s);
       G.Actor.place(G.player, 26, 27); G.UI.refresh();
     }, [n, o]);

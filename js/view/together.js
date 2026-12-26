@@ -35,18 +35,21 @@
     for (const her of [true, false]) wg.drawImage(A.feet(her), X + (her ? m.her : m.him) - m.x - 6, Y - 5);
     add(m.y - 12, sheet.c, m.x - 36, m.y - 20 - m.up);
   }
+  /** 画像先生的牌子正立在这儿：不再叠一块。 */
+  const taken = (m) => G.map.objects.some((o) => o.kind === 'album' && G.dist(mid(o.x), mid(o.y), m.x, m.y) < 40);
   /** 头顶上的小牌子：老远也看得见。末一处是留影，等天黑的画个月亮。 */
   function signs() {
     const m = mark();
-    if (m && !m.on && G.dist(G.player.x, G.player.y, m.her, m.y) > 26) R.remind(m.x, m.y - 36 - m.up, m.q.night && G.state.clock < 19 ? 'moon' : m.last ? 'village_photo' : 'heart', true);
+    if (m && !m.on && G.dist(G.player.x, G.player.y, m.her, m.y) > 26 && !taken(m)) R.remind(m.x, m.y - 36 - m.up, m.q.night && G.state.clock < 19 ? 'moon' : m.last ? 'village_photo' : 'heart', true);
   }
 
   // ---------- 说到哪句，做什么 ----------
 
   const LOW = ['squat', 'sit'], UP = ['hop', 'near', 'back', 'give', 'raise'], LOOK = ['up', 'down', 'left', 'right'];
-  const NEAR = 3, BACK = 6, FLY = 0.45, FOOT = 12;      // 凑近、退一步挪几个像素；递过去飞几秒；脚底离话框多远
-  let play = null;                               // { q 哪一处, her, him, fly, n 第几句 }；人是 { a, x 本来站哪儿, at 眼下在哪儿, to 要挪到哪儿, low 蹲着坐着, arm, act, t, item, way 对方在哪边, pose 给画人那儿的 }
-  const body = (a, way) => ({ a, x: a.x, at: a.x, to: a.x, way, low: '', arm: '', act: '', t: 0, item: '', pose: { sit: false, z: 0 } });
+  const NEAR = 3, BACK = 6, FLY = 0.45, FOOT = 12, SINK = 8;      // 凑近、退一步挪几个像素；递过去飞几秒；脚底离话框多远；在热汤里蹲下，沉多深才只剩眼睛
+  let play = null;                               // { q 哪一处, her, him, fly, n 第几句 }；人是 { a, x 本来站哪儿, at 眼下在哪儿, to 要挪到哪儿, low 蹲着坐着, soak 泡在热汤里, deep 沉下去几成, arm, act, t, item, way 对方在哪边, pose 给画人那儿的 }
+  const soaks = (a) => { const t = G.Actor.tileOf(a); return !!G.map.hot[t.y * G.map.w + t.x]; };
+  const body = (a, way) => ({ a, soak: soaks(a), x: a.x, at: a.x, to: a.x, way, low: '', deep: 0, arm: '', act: '', t: 0, item: '', pose: { sit: false, z: 0 } });
   function cue({ who, act }) {
     const o = T.out, m = G.Town.mate, q = T.next(), v = act || {};
     if (!o || !m || !q || o.st !== 'talk') return;
@@ -77,6 +80,9 @@
       b.a.x = b.at + (b.act === 'shake' && b.t < 0.8 ? Math.round(Math.sin(b.t * 38)) : 0);
       b.pose.sit = !!b.low;
       b.pose.z = b.act === 'hop' && b.t < 0.9 ? Math.round(Math.abs(Math.sin(b.t * 7)) * 6) : b.act === 'sit' && b.t < 0.24 ? Math.round((0.24 - b.t) * 30) : 0;
+      b.deep += ((b.low && b.soak ? 1 : 0) - b.deep) * Math.min(1, dt * 6);
+      b.pose.clip = b.deep > 0.05 ? [[b.a.x - 12, b.a.y - 60, 24, 60]] : null;      // 水面底下的看不见
+      if (b.pose.clip) b.pose.z = -Math.round(b.deep * SINK);
       if (b.hot > 0) { b.hot -= dt; if (Math.random() < dt * 26) R.burst(b.a.x + b.way * 5, b.a.y - R.lift(b.a) - 12, 2, ['#ffd24a', '#ff8a3a', '#e8482a'], 26, -30, 0.5); }
     }
     G.Town.mate.pose = play.him.pose;
@@ -110,6 +116,7 @@
     if (!play) return;
     for (const b of [play.him, play.her]) {
       const { a, way } = b, x = sx(a.x), y = sy(a.y - R.lift(a)) - b.pose.z + (b.low ? 3 : 0), out = -way, look = b === play.her ? S.her(G.state) : S.him(G.state), flat = a.dir === 'left' ? -1 : a.dir === 'right' ? 1 : 0;
+      if (b.pose.clip) { wg.fillStyle = G.PAL.foam; for (const [dx, w] of [[-9, 6], [4, 6], [-4, 8]]) wg.fillRect(sx(a.x) + dx, sy(a.y) - (w > 6 ? 0 : 1), w, 1); }      // 水面一圈涟漪
       if (b.arm === 'point') { if (flat) A.arm(wg, look, x + flat * 4 - 1, y - 9, flat * 8, -2); else A.arm(wg, look, x + out * 5 - 1, y - 9, out * 6, a.dir === 'up' ? -7 : 1); }
       else if (b.arm === 'raise') A.arm(wg, look, x + (flat || out) * 5 - 1, y - 10, (flat || out) * 2, -11);
       else if (b.arm === 'give' && b.t < 1.6) A.arm(wg, look, x + way * 4 - 1, y - 9, way * 6, 0);

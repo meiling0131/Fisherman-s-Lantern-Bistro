@@ -150,8 +150,10 @@
 
   // ---------- 留影、心里甜 ----------
 
-  on('together:done', (e) => { if (e.slot) todo.unshift(() => U.photo(e.slot, {}, () => {})); });
-  on('together:fest', (e) => todo.unshift(() => U.photo(e.slot, { theme: e.theme }, () => {})));
+  /** 末了翻到留影那一页。画像先生还没来过的，不提这茬，免得扫兴。 */
+  const shoot = (slot, o) => todo.unshift(() => { if (!G.Album.why(G.state, slot)) U.photo(slot, o, () => {}); });
+  on('together:done', (e) => { if (e.slot) shoot(e.slot, {}); });
+  on('together:fest', (e) => shoot(e.slot, { theme: e.theme }));
   on('together:sweet', () => todo.push(() => {
     const m = G.Town.mate ? G.Town.mate.actor : G.player;
     for (const a of [G.player, m]) R.float(a.x, a.y - 28, '', { icon: 'heart', dur: 2 });
