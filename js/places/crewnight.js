@@ -12,6 +12,7 @@
   const CALL = 20, LATE = 20.5, HOME = 22;       // 几点以后不再去端菜、不再开船；最晚几点靠岸
   const ROUND = 2;                               // 替灯备菜，料得先够每桌再吃这么多份
   const BAY = C.BAY = 0.28, KNOT = 520, STAY = 0.05;      // 开出（开进）海湾要多久；外头一个钟头开几格；靠上一盏灯停多久（钟头）
+  const CUT = 0.2;                               // 菜钱分船工几成，当这一趟的辛苦钱
   const ROUGH = 1.15, WALK = 0.4;                // 风大，路上慢几成；从端菜到开船大约多久
   const LOOK = 0.04, SLACK = 0.5, STALL = 1.2;   // 隔多久看一眼餐台；头一位提着菜上了船，最多等别人多久；这么久还没走成就算了
   const RING = ['zheng', 'qian', 'cai', 'feng', 'mo', 'luo'];      // 绕一圈的次序
@@ -156,9 +157,9 @@
     for (const x of who) { x.shift = 'sailor'; C.gift(s, x); C.seat(x, true); }
     C.say('crew:dine', { who, ids: q.stops.map((p) => p.id), n: sizeOf(q.hold), to: q.to });
   }
-  /** 靠上下一盏灯：菜照原价，路费照给。她先送到了的，船上那几份原样带回去。 */
+  /** 靠上下一盏灯：菜照原价，分船工两成；路费照给。她先送到了的，船上那几份原样带回去。 */
   function call(s) {
-    const q = dine(s), stop = q.stops[q.k++], o = Z.orders(s).find((x) => x.id === stop.id && !x.story), r = o && Z.feed(s, o, q.hold, 1, q.share[o.id]);
+    const q = dine(s), stop = q.stops[q.k++], o = Z.orders(s).find((x) => x.id === stop.id && !x.story), r = o && Z.feed(s, o, q.hold, 1 - CUT, q.share[o.id]);
     if (!r) return;
     const coins = r.coins + (r.done ? Math.round(Z.FARE[o.id] * (1 + C.knack(s, crewOf(s), 'loud'))) : 0);
     q.purse += coins;
@@ -294,7 +295,7 @@
     if (dine(s).on === 2) return `正挨家送${sum ? `，送到 ${sum.n} 盏了` : ''}，${Math.ceil(dine(s).to)} 点以前回来`;
     if (no) return dine(s).on ? no : done || no;
     if (!s.crew.dine) return `${done && `${done}。`}还有 ${left} 盏灯，得你自己去送`;
-    if (s.clock < Z.LIT) return `今晚 ${left} 盏灯点了菜，${Z.LIT} 点以后送去`;
+    if (s.clock < Z.LIT) return `今晚 ${left} 盏灯点了菜，${Z.LIT} 点以后送去，菜钱分他们两成`;
     return done ? `${done}。剩下的等菜够了再去` : held(s) || (enough(s, false) ? '台上的菜够了，这就来端' : '等台上的菜够一盏灯的，就送去');
   };
   /** 叫他们这就走一趟，开关关着也走，只走这一趟。走不了返回 false。 */

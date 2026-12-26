@@ -433,7 +433,7 @@ test('去不了的时候说得出缘故', () => {
 
 test('今晚送晚饭的情形，面板上一句话说得清：点了几盏、几点去、送到几盏、剩下的谁去', () => {
   const say = (o, fn) => { const s = dusk(o); if (fn) fn(s); return C.tonight(s); }, n = Z.orders(dusk()).length;
-  assert.equal(say({ clock: 15 }), `今晚 ${n} 盏灯点了菜，17 点以后送去`);
+  assert.equal(say({ clock: 15 }), `今晚 ${n} 盏灯点了菜，17 点以后送去，菜钱分他们两成`);
   assert.equal(say({ clock: 15, crew: { dine: false, trips: 5 } }), `还有 ${n} 盏灯，得你自己去送`);
   assert.match(say({ hands: 0 }), /没有船工/);
   assert.match(say({ dishes: {} }), /等台上的菜够一盏灯的/);
@@ -476,12 +476,12 @@ test('没有船工、没有渔船、没开海：一晚上跟从前一样，什�
 
 // ---------- 钱、本事 ----------
 
-test('菜照原价，路费、谢礼照给，没有趁热的那一份；自己趁热去送，同样的菜挣得多', () => {
+test('菜钱分船工两成，路费、谢礼照给，没有趁热的那一份；自己趁热去送，同样的菜挣得多', () => {
   const s = dusk({ dishes: { tuna_bowl: 40, spicy_shrimp: 9, sweet_carp: 9, carp_soup: 5 } });
   away(s);
   const ids = dine(s).stops.map((p) => p.id), sold = {};
   for (const id of Object.keys(dine(s).hold)) sold[id] = dine(s).hold[id].n;
-  const goods = Object.keys(sold).reduce((n, id) => n + sold[id] * G.menuPrice(s, id, true), 0), fare = ids.reduce((n, id) => n + Z.FARE[id], 0);
+  const goods = Object.keys(sold).reduce((n, id) => n + sold[id] * Math.round(G.menuPrice(s, id, true) * 0.8), 0), fare = ids.reduce((n, id) => n + Z.FARE[id], 0);
   home(s);
   assert.equal(dine(s).coins, goods + fare);
   assert.equal(s.stats.earnedToday, 0, '不算小馆的营业收入');
@@ -492,7 +492,8 @@ test('菜照原价，路费、谢礼照给，没有趁热的那一份；自己�
   Z.trip.things.length = 0; Z.trip.shoals.length = 0; Z.trip.wait = Infinity;
   for (const id of ['zheng', 'qian', 'cai', 'feng', 'mo', 'luo'].filter((q) => ids.includes(q))) { Z.sail(id, true); run(90, () => me.daily.sea.fed[id]); assert.ok(me.daily.sea.fed[id], id); }
   const mine = me.daily.sea.coins;
-  assert.ok(mine > dine(s).coins * 1.3 && mine < dine(s).coins * 2, `自己 ${mine}，船工 ${dine(s).coins}，${(mine / dine(s).coins).toFixed(2)} 倍`);
+  assert.match(C.tonight(dusk({ clock: 15 })), /菜钱分他们两成/, '面板上写明白');
+  assert.ok(mine > dine(s).coins * 1.4 && mine < dine(s).coins * 2.4, `自己 ${mine}，船工 ${dine(s).coins}，${(mine / dine(s).coins).toFixed(2)} 倍`);
 });
 
 test('船工各有所长：眼尖、胆大的早回来，嗓门大的路费多要一点，手巧的多装两成；风大慢一点', () => {

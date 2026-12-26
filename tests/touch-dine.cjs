@@ -28,7 +28,7 @@ module.exports = (kit) => {
     await forward(p, () => G.Panels.isOpen(), 30);
     const row = '.crew-sheet .supper[role=switch]', on = () => p.getAttribute(row, 'aria-checked');
     assert.equal(await on(), 'true', '原来就开着');
-    assert.match(await text(p, row), /傍晚帮我送晚饭.*今晚 5 盏灯点了菜，17 点以后送去/s);
+    assert.match(await text(p, row), /傍晚帮我送晚饭.*今晚 5 盏灯点了菜，17 点以后送去，菜钱分他们两成/s);
     assert.ok(await p.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(), b = document.querySelector('.sheet .body').getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= Math.min(b.bottom, innerHeight) + 1; }, row), '不用往下找');
     await roomy(p);
     await p.tap(row);
