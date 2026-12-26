@@ -76,8 +76,13 @@
   const PLACE = {
     furn: (s, id) => (D.left(s, id) ? ['放进小屋的家具册了', '去摆上', () => home(id)] : ['在屋里摆着呢', '回屋看看', () => home('')]),
     wear: (s, id) => (G.HATS[id] ? s.wear.hat === id && ['戴着呢'] : s.bazaar.wear === id && ['穿着呢']) || ['挂进衣橱了', '换上', () => { G.Wear.put(s, id); P.redraw(); }],
-    his: (s, id) => (!G.Zhou.home(s) ? ['叠好了，等他回来给他'] : G.Zhou.on(s).includes(id) ? ['在他身上呢'] : ['放进他的柜子了', '给他换上', () => { G.Zhou.put(s, id); P.redraw(); }]),
-    frame: () => ['下回留影，就能挑它'],
+    his: (s, id) => {
+      const { home, on, put, send } = G.Zhou, { sent, read } = s.zhou;
+      if (home(s)) return on(s).includes(id) ? ['在他身上呢'] : ['放进他的柜子了', '给他换上', () => { put(s, id); P.redraw(); }];
+      if (sent && sent[id]) return [read[id] ? '捎去了，他收到了' : '捎去了，等他回话'];
+      return ['叠好了，等他回来给他'].concat(send ? ['托驿站捎去', () => { send(s, id); P.redraw(); }] : []);
+    },
+    frame: () => ['收进相册了，哪张画都镶得上'].concat(P.has('album') ? ['翻开相册', () => P.open('album')] : []),
     hall: (s, id) => ['摆进大堂了', '去看看', () => look(id)],
   };
 
@@ -98,7 +103,7 @@
     return `width:${A.W * u}px;height:${A.H * u}px`;
   }
 
-  const KIND = { furn: (id) => `摆在小屋里，温馨度 +${F[id].cosy}`, wear: (id) => (G.HATS[id] ? '你戴的' : '你穿的'), his: () => '给他的', frame: () => '留影用的', hall: () => '摆在小馆大堂里' };
+  const KIND = { furn: (id) => `摆在小屋里，温馨度 +${F[id].cosy}`, wear: (id) => (G.HATS[id] ? '你戴的' : '你穿的'), his: () => '给他的', frame: () => '相册里用的', hall: () => '摆在小馆大堂里' };
   function show(s) {
     const g = R.find(pick), d = R.def(pick), have = R.has(s, pick), lack = g.tokens - s.bazaar.tokens, n = R.left(s), [where, todo] = have ? PLACE[g.kind](s, pick) : [];
     return `<div class="pz-show"><div class="pz-stage"><canvas style="${size()}" data-a="poke"></canvas>${toy.o && D.turns(pick) > 1 ? `<button data-a="spin" aria-label="转个向">${ico('turn', 'l')}</button>` : ''}</div>

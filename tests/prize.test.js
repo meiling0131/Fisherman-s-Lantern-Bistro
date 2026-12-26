@@ -45,12 +45,13 @@ test('四季各七样，一共二十八样，代号照规格那张表；每季�
   assert.equal(new Set(ALL).size, 28);
 });
 
-test('一样一样都叫得出名字、有一句话，不出格', () => {
-  const names = new Set();
+test('一样一样都叫得出名字、有一句话，不出格，不说重样的', () => {
+  const names = new Set(), says = new Set();
   for (const id of ALL) {
     const d = P.def(id);
     assert.ok(d && d.name && d.name.length <= 8 && !names.has(d.name), id);
     assert.ok(d.desc && d.desc.length <= 24, `${id}：${d.desc}`);
+    if (P.find(id).kind !== 'his') { assert.ok(!says.has(d.desc), `${id}：${d.desc}`); says.add(d.desc); }
     names.add(d.name);
   }
 });

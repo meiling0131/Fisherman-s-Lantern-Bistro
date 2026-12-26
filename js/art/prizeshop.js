@@ -1,4 +1,4 @@
-// 彩头铺面板里的画：那张大图（家具摆在自己屋里、衣裳穿在身上、摆设搁进大堂），一袋一袋的彩头袋，四种相框的小样。规则在 places/prize.js，开了局才下载。
+// 彩头铺面板里的画：那张大图（家具摆在自己屋里、衣裳穿在身上、摆设搁进大堂），一袋一袋的彩头袋。规则在 places/prize.js，开了局才下载。
 (function (G) {
   'use strict';
 
@@ -25,48 +25,29 @@
 
   // ---------- 相框 ----------
 
-  const PLUM = ['.p.', 'pyp', '.p.'], FLAKE = ['w.w.w', '.www.', 'ww.ww', '.www.', 'w.w.w'];
-  // 画边一圈的颜色，四角的花样：[画什么, 左, 上]
-  const TRIM = {
-    gui: ['#e8a83a', '#fff3cc', (b) => {
-      for (const [x, y, k] of [[3, 3, 1], [50, 34, -1]]) for (const [i, j] of [[0, 4], [5, 0], [9, 3]]) b.ell(x + i * k, y + j, 3, 1.8, '#4f8a4a').ell(x + i * k - 0.6, y + j - 0.5, 1.8, 0.9, '#8fc46a');
-      for (const [x, y] of [[4, 5], [8, 3], [12, 5], [3, 9], [7, 7], [49, 36], [45, 38], [41, 36], [50, 32], [46, 34]]) b.p(x, y, GOLD).p(x + 1, y, GOLD).p(x, y + 1, '#f0a020').p(x + 1, y - 1, '#fff0a0');
-    }],
-    xue: ['#8fc0e0', '#eef8ff', (b) => {
-      const at = (x, y) => b.put(Px.map(FLAKE, { w: '#6fb0dc' }), x, y); at(2, 2); at(46, 33); at(47, 4); at(3, 32);
-      b.r(0, 0, 54, 1, '#ffffff').r(6, 1, 15, 1, '#ffffff').r(30, 1, 11, 1, '#ffffff').r(9, 2, 5, 1, '#ffffff');
-    }],
-    tao: ['#ee8fa8', '#fff0f2', (b) => {
-      b.line(0, 10, 14, 2, '#8a5a48').line(5, 7, 6, 2, '#8a5a48').line(53, 30, 38, 39, '#8a5a48');
-      for (const [x, y] of [[3, 7], [8, 3], [13, 0], [5, 0], [48, 31], [43, 35], [37, 37], [49, 36]]) b.put(Px.map(PLUM, { p: '#f58aa8', y: GOLD }), x, y);
-    }],
-    he: ['#6fae62', '#f1fae4', (b) => {
-      b.ell(7, 36, 7.4, 4.6, '#3f7f4c').ell(6.4, 35.4, 6, 3.6, '#6fb55a').ell(4.6, 34.4, 2.6, 1.3, '#a8d88a').line(7, 36, 12, 34, '#3f7f4c').line(7, 36, 4, 39, '#3f7f4c');
-      b.ell(47, 5, 5.4, 3.4, '#3f7f4c').ell(46.6, 4.6, 4.4, 2.6, '#6fb55a').line(49, 40, 49, 32, '#4f8a4a').ell(49, 31, 2.6, 3.6, '#f29ab0').ell(48.4, 31, 1.4, 3, '#ffd4de').p(49, 27, '#f29ab0');
-    }],
-  };
-  /** 一张照好的画，镶着这种边；里头是她（他在家，两个人）站在海边。 */
-  V.frame = (id, s) => {
-    const two = G.Zhou.home(s), her = S.her(s), key = JSON.stringify([her, two && S.him(s)]);
-    return memo(`frame:${id}:${key}`, () => {
-      const b = Px.brush(54, 44), [edge, paper, motif] = TRIM[id] || TRIM.gui, at = (look, x) => b.g.drawImage(S.char(look).down[0], 0, 0, S.CHAR_AX * 2, 22, x, 12, S.CHAR_AX * 2, 22);
-      b.r(0, 0, 54, 44, edge).r(1, 1, 52, 42, paper).r(6, 5, 42, 30, edge);
-      for (let y = 0; y < 14; y++) b.r(7, 6 + y, 40, 1, G.Color.mix('#bfe6f2', '#fdeccb', y / 14));
-      b.r(7, 20, 40, 6, '#5fb0c8').r(7, 20, 40, 1, '#e8fbff').r(12, 22, 6, 1, '#a8dcea').r(34, 23, 7, 1, '#a8dcea').r(7, 26, 40, 8, '#f0dca8').r(7, 26, 40, 1, '#fff3d0').ell(38, 11, 3, 3, '#fff6cc');
-      if (two) { at(her, 13); at(S.him(s), 26); } else at(her, 20);
-      b.r(20, 38, 14, 1, dim(paper, 0.3)).r(23, 40, 8, 1, dim(paper, 0.2));
-      motif(b);
-      return Px.out(b);
+  const FW = 176, FH = 130, SW = 78, SH = 58;      // 照好的一张多大；货架上的小张多大
+  const album = () => (G.AlbumArt || {}).photo;      // 照好的画是相册那边的（art/albumframe.js），没到以前空着
+  /** 照好的一张，镶着这种边：两个人站在栈桥上；他还没回来，就她一个。 */
+  const pose = (id, s) => ({ day: s.day, at: 10, sky: '晴天', her: [s.bazaar.wear, s.wear.hat], him: G.Zhou.home(s) ? G.Zhou.on(s) : null, pose: G.Zhou.home(s) ? 'hand' : 'side', frame: id });
+  const shot = (g, w, h, pic, t) => album() && album()(g, w, h, 'pier', pic, t, 0);
+  /** 货架上的小张：缩一半，小人正好还是一格一格的。 */
+  function small(id, s) {
+    const pic = pose(id, s);
+    return memo(`shot:${!!album()}:${JSON.stringify([id, pic.her, pic.him])}`, () => {
+      const c = Px.make(SW * 2, SH * 2), half = Px.make(SW, SH);
+      shot(c.getContext('2d'), SW * 2, SH * 2, pic, 0);
+      half.getContext('2d').drawImage(c, 0, 0, SW, SH);
+      return half;
     });
-  };
+  }
 
   // ---------- 大图 ----------
   // 画布多大（画里的像素）；小的东西凑近看，画面小几倍、放大几倍，一格还是一格
   V.W = 96; V.H = 84;
-  /** 凑近几倍看：人三倍，手里拿着东西的两倍（荷叶高过头顶），小件两倍，大件一倍，相框正好满满一张。 */
+  /** 凑近几倍看：人三倍，手里拿着东西的两倍（荷叶高过头顶），小件两倍，大件一倍；照好的一张大，退远一倍。 */
   V.near = (toy) => {
     if (toy.kind === 'wear' || toy.kind === 'his') return toy.kind === 'his' && G.HIS[toy.id].kind === 'hold' ? 2 : 3;
-    if (toy.kind === 'frame') return 1.5;
+    if (toy.kind === 'frame') return 0.5;
     const c = piece(G.state, toy, 0);
     return c && c.width <= 40 && c.height <= 40 ? 2 : 1;
   };
@@ -138,11 +119,16 @@
     if (kind === 'furn') furn(g, w, h, s, toy, time);
     else if (kind === 'hall') hall(g, w, h, s, toy, time);
     else if (kind === 'wear') worn(g, w, h, G.HATS[id] ? S.dressed(s, s.bazaar.wear, id) : S.dressed(s, id, s.wear.hat), time);
-    else if (kind === 'frame') { const c = V.frame(id, s); g.drawImage(corner(w, h, h + 14, '', ''), 0, 0); g.drawImage(c, (w - c.width) >> 1, ((h - c.height) >> 1) - up); }
+    else if (kind === 'frame') {
+      const x = (w - FW) >> 1, y = ((h - FH) >> 1) - up * 2;
+      g.drawImage(corner(w, h, h + 14, '', ''), 0, 0);
+      g.fillStyle = 'rgba(58,36,52,0.22)'; g.fillRect(x + 3, y + 4, FW, FH);
+      g.save(); g.translate(x, y); shot(g, FW, FH, pose(id, s), time); g.restore();
+    }
     else if (!G.Zhou.home(s)) folded(g, w, h, id);
     else { const [robe, hat, hold] = G.Zhou.on(s); worn(g, w, h, S.him(s, G.HIS[id].kind === 'hat' ? [robe, id, hold] : [robe, hat, id]), time); }
   };
   /** 货架上的小图：一张画布。 */
-  V.pic = (s, g) => (g.kind === 'furn' ? A.draw(g.id, 0, 0, s) : g.kind === 'hall' ? piece(s, g, 0) : g.kind === 'frame' ? V.frame(g.id, s)
+  V.pic = (s, g) => (g.kind === 'furn' ? A.draw(g.id, 0, 0, s) : g.kind === 'hall' ? piece(s, g, 0) : g.kind === 'frame' ? small(g.id, s)
     : g.kind === 'wear' ? (G.HATS[g.id] ? G.WearArt.head(s, g.id) : S.char(S.dressed(s, g.id)).down[0]) : G.Icons.has('zhou_' + g.id) ? G.Icons.get('zhou_' + g.id) : S.char(S.him(s)).down[0]);
 })(globalThis.G = globalThis.G || {});

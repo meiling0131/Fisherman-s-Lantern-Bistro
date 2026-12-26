@@ -3,7 +3,7 @@
 module.exports = ({ assert, open, forward, settle, says }) => {
   /**
    * 大集开到顶的第 day 天（故事从第 1 天讲起：22 在秋天、27 刚入冬），手里 tokens 个彩头，站在彩头铺跟前。没有客人，别的杂事都不来抢按钮。
-   * 他的那样、相框要是还没人定义，先垫一份。
+   * 他的那样、相框、照好的画、相册、托驿站捎，都是别处的：还没有的先垫一份。shots 记着照了哪几种框。
    */
   async function shop(p, day, tokens, o = {}) {
     await p.evaluate(([day, tokens, o]) => {
@@ -21,6 +21,11 @@ module.exports = ({ assert, open, forward, settle, says }) => {
       const his = { flowerhat: ['簪花方巾', 'hat'], rabbitlamp: ['兔子灯', 'hold'], kite: ['纸鸢', 'hold'], lotusleaf: ['荷叶伞', 'hold'] }, frames = { gui: '桂花笺', xue: '雪花笺', tao: '桃花笺', he: '荷叶笺' };
       for (const id of Object.keys(his)) G.HIS[id] = G.HIS[id] || { name: his[id][0], kind: his[id][1], from: 'prize', coins: 0, tags: ['fest'], desc: '给他留着' };
       for (const id of Object.keys(frames)) G.FRAMES[id] = G.FRAMES[id] || { name: frames[id], from: 'prize' };
+      const art = (G.AlbumArt = G.AlbumArt || {}), { photo } = art;
+      window.shots = [];
+      art.photo = (g, w, h, id, pic, ...more) => { shots.push(pic.frame); if (photo) photo(g, w, h, id, pic, ...more); else { g.fillStyle = '#e8a83a'; g.fillRect(0, 0, w, h); } };
+      if (!G.Zhou.send) { s.zhou.sent = {}; s.zhou.read = {}; G.Zhou.send = (q, id) => { q.zhou.sent[id] = q.day; }; }
+      if (!G.Panels.has('album')) G.Panels.define('album', { title: '相册', render: () => '' });
       s.bazaar.tokens = tokens; s.home.put = [];
       G.Map.refresh(G.map, s); G.Bazaar.init(G.map, s);
       const at = G.map.objects.find((q) => q.act === 'bazaar' && q.id === 'prize'), t = G.Map.standTile(G.map, at, G.player.x, G.player.y); G.Actor.place(G.player, t.x, t.y); G.UI.refresh();
@@ -45,7 +50,7 @@ module.exports = ({ assert, open, forward, settle, says }) => {
       }
       if (body.scrollWidth > body.clientWidth + 1) bad.push('面板能左右滑');
       const was = body.scrollTop;
-      for (const y of [0, 9999]) { body.scrollTop = y; const r = document.querySelector('.pz-have').getBoundingClientRect(); if (r.top < body.getBoundingClientRect().top - 1 || r.bottom > sheet.bottom) bad.push('彩头数滑没了'); }
+      for (const y of [0, 9999]) { body.scrollTop = y; const r = document.querySelector('.pz-have').getBoundingClientRect(); if (r.top < body.getBoundingClientRect().top - 1 || r.bottom > sheet.bottom) bad.push('彩头数滑没了'); const show = body.querySelector('.pz-show'); if (show && show.getBoundingClientRect().top < body.querySelector('.pz-bar').getBoundingClientRect().bottom - 1) bad.push('大图滑到页签底下去了'); }
       body.scrollTop = was;
       const c = body.querySelector('.pz-stage canvas');
       if (c && new Set(c.getContext('2d').getImageData(0, 0, c.width, c.height).data).size < 20) bad.push('大图是空的');
@@ -88,7 +93,7 @@ module.exports = ({ assert, open, forward, settle, says }) => {
     await p.waitForFunction(() => /咚/.test(document.querySelector('.toasts').textContent));
   }
 
-  /** 各样换走以后去哪儿：她的当场换上；他还没回来，先给他留着；相框下回留影能挑；大堂的去看一眼。彩头不够的点不动。 */
+  /** 各样换走以后去哪儿：她的当场换上；他还没回来，先叠着，也能托驿站捎去；相框进了相册，翻开就能用；大堂的去看一眼。彩头不够的点不动。 */
   async function rest({ p }) {
     await shop(p, 22, 340);
     await p.tap('.pz-card[data-id=pz_jade]');
@@ -100,12 +105,19 @@ module.exports = ({ assert, open, forward, settle, says }) => {
     await p.tap('.pz-what [data-a=take]');
     assert.equal(await p.evaluate(() => G.Zhou.has(G.state, 'flowerhat')), true);
     assert.match(await text(p, '.pz-what'), /等他回来/);
-    assert.equal(await p.locator('.pz-what [data-a=go]').count(), 0);
     await roomy(p);
+    await p.tap('.pz-what [data-a=go]');
+    assert.deepEqual(await p.evaluate(() => Object.keys(G.state.zhou.sent)), ['flowerhat']);
+    assert.match(await text(p, '.pz-what'), /捎去了/);
+    assert.equal(await p.locator('.pz-what [data-a=go]').count(), 0);
     await p.tap('.pz-card[data-id=gui]');
+    assert.ok(await p.evaluate(() => shots.includes('gui')), '相框里是相册照出来的那种画');
     await p.tap('.pz-what [data-a=take]');
-    assert.match(await text(p, '.pz-what'), /留影/);
+    assert.match(await text(p, '.pz-what'), /收进相册了/);
     assert.equal(await tokens(p), 115);
+    await p.tap('.pz-what [data-a=go]');
+    assert.equal(await p.evaluate(() => G.Panels.current()), 'album');
+    await p.evaluate(() => G.Panels.open('prize', { id: 'prize' }));
     await p.tap('.pz-card[data-id=pz_moon]');
     assert.match(await text(p, '.pz-what [data-a=earn]'), /去套圈.*还差 105 个/s);
     assert.equal(await p.locator('.pz-what [data-a=take]').count(), 0);

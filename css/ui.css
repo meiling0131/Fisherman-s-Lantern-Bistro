@@ -1320,7 +1320,7 @@ button.cell { font: inherit; font-size: 12px; line-height: 1.2; }
 .pz-tabs button { min-height: 44px; font-size: 16px; }
 .pz-have { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px 0 8px; background: #fff3c4; border: 2px solid var(--gold); border-radius: 8px; }
 .pz-have b, .pz-show .pz-what > b { font: normal 22px/1.2 var(--font-display); color: #a8580e; }
-.pz-show { position: sticky; top: 46px; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 2px 0 8px; background: var(--paper); }
+.pz-show { position: sticky; top: 52px; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 2px 0 8px; background: var(--paper); }
 .pz-stage { position: relative; place-self: start center; line-height: 0; }
 .pz-stage canvas { border: 3px solid var(--wood-dark); border-radius: 8px; image-rendering: pixelated; cursor: pointer; }
 .pz-stage button { position: absolute; right: 7px; bottom: 7px; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; background: rgba(255, 246, 220, 0.9); border: 2px solid var(--wood-dark); border-radius: 50%; }

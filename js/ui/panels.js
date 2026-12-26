@@ -14,6 +14,7 @@
   const val = (v, arg) => (typeof v === 'function' ? v(arg) : v);
 
   P.define = (name, def) => { defs[name] = def; };
+  P.has = (name) => !!defs[name];
   P.isOpen = () => !!P.cur || !!dialog;
   P.current = () => (P.cur ? P.cur.name : null);
 

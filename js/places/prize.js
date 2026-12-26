@@ -69,10 +69,11 @@
     frame: { def: (id) => G.FRAMES[id], has: (s, id) => !!s.album.frames[id], give: (s, id) => G.Album.give(s, id) },
     hall: { def: (id) => G.DECOR[id], has: (s, id) => !!s.bazaar.decor[id], give: (s, id) => { s.bazaar.decor[id] = 1; } },
   };
+  const SAY = { gui: '画角上搭着一枝桂花，像闻得见', xue: '画边上积着雪，还挂着冰凌', tao: '桃花从画外头，开到画里头', he: '几片荷叶托着画，还开了一朵' };      // 相框那边只有名字，这儿补一句
   /** 这样货叫什么、一句话：{ name, desc }；还没定义的是 null。 */
   P.def = (id) => {
     const g = P.find(id), d = g && KIND[g.kind].def(id);
-    return d ? { name: d.name, desc: d.desc || d.text || (g.kind === 'frame' ? '留影的时候，垫在画底下' : '给他留着') } : null;
+    return d ? { name: d.name, desc: d.desc || d.text || SAY[id] || '给他留着' } : null;
   };
 
   // ---------- 今天摆着哪一批 ----------
