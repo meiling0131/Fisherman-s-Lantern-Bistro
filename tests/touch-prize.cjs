@@ -15,7 +15,7 @@ module.exports = ({ assert, open, forward, settle, says }) => {
       for (const e of G.ERRANDS) s.quest.side[e.id] = 2;
       for (const h of G.Story.HOPES) s.tale.hopes[h.id] = 1;
       s.daily = G.newDaily(day);
-      window.quiet = (q) => { Object.assign(q.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, lunchShut: 1, dinnerShut: 1 }); q.daily.boat.gone = true; };      // 今天的杂事都当过去了
+      window.quiet = (q) => { Object.assign(q.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, lunchShut: 1, dinnerShut: 1 }); q.daily.boat.gone = true; q.daily.event.st = 'off'; };      // 今天的杂事都当过去了，半路没人来搭话
       quiet(s);
       G.Restaurant.arrivalRate = () => 0; G.CUSTOMER.residentMeal = 0; G.Fest.today = () => ''; G.Bazaar.market = () => false; G.Tale.visitor = G.Side.visitor = () => null; G.Side.due = () => ''; G.Tale.due = () => false;
       const his = { flowerhat: ['簪花方巾', 'hat'], rabbitlamp: ['兔子灯', 'hold'], kite: ['纸鸢', 'hold'], lotusleaf: ['荷叶伞', 'hold'] }, frames = { gui: '桂花笺', xue: '雪花笺', tao: '桃花笺', he: '荷叶笺' };
