@@ -128,7 +128,7 @@
   // ---------- 桌子、碗碟 ----------
   /** 眼前的一张桌：y 是桌面后沿，w 多宽；人站在后头，就像坐着。cloth 是桌布颜色，不写是木头的。 */
   function table(b, cx, y, w, cloth) {
-    const c = cloth || WOOD, [hi, mid, low] = cols3(c), x = Math.round(cx - w / 2), top = 13;
+    const c = cloth || WOOD, [hi, mid, low] = cols3(c), x = Math.round(cx - w / 2), top = 16;
     b.r(x - 1, y - 1, w + 2, top + 2, LINE);
     b.r(x, y, w, top, cloth ? hi : '#c99058').r(x, y, w, 1, cloth ? C.lit(hi, 0.4) : '#e8bc84').r(x, y + top - 1, w, 1, mid);
     if (!cloth) for (let i = 0; i < w / 26; i++) b.r(x + 6 + i * 26, y + 4 + (i % 3) * 3, 14, 1, '#b57d48');
