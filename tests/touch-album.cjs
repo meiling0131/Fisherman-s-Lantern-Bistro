@@ -162,6 +162,16 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
 
   /** 「带我去」办到底：村里的走过去就开始画，小屋的进屋再画；外镇的坐上车、到了接着领，天没黑的坐下等。 */
   async function lead({ p }) {
+    // 走到跟前，大按钮上提一句；手指落下去那一刻人已经走开了，照的还是按钮上写的那一格
+    const asks = (yes) => p.waitForFunction((q) => /在这儿画一张/.test((G.UI.ask(G.state) || {}).label) === q, yes);
+    await village(p, 32, { where: 'pier' });
+    await asks(true);
+    const press = await p.evaluateHandle(() => G.UI.ask(G.state).go);
+    await p.evaluate(() => { G.Actor.place(G.player, 30, 18); });
+    await asks(false);
+    await p.evaluate((fn) => fn(), press);
+    assert.equal(await text(p, '.ap-head b'), '栈桥上');
+    await p.tap('.ap-x'); await p.waitForFunction(off);
     await village(p, 32, { home: 0, pics: ['door'] });
     const go = async (group, id) => {
       await p.evaluate(() => G.UI.album());
