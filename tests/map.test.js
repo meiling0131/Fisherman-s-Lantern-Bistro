@@ -206,6 +206,14 @@ test('standTile 返回对象旁的可走格', () => {
   assert.ok(touching, '应紧挨灶台');
 });
 
+test('pickObject：地上的记号让着别的东西，跟前没有别的才点着它', () => {
+  const map = G.Map.build(G.newState()), T = G.TILE, stove = map.objects.find((o) => o.kind === 'stove');
+  const mark = { kind: 'album', act: 'album', mark: true, x: stove.x, y: stove.y + 1, w: 1, h: 1, tall: 34 };      // 灶台跟前地上摆着一个，图标一直高到灶台上头
+  map.objects.push(mark);
+  assert.equal(G.Map.pickObject(map, stove.x * T + 8, stove.y * T + 8), stove);
+  assert.equal(G.Map.pickObject(map, mark.x * T + 8, mark.y * T + 12), mark);
+});
+
 test('pickObject：点灶台得到灶台，点树冠也算点到树，点空地得到 null', () => {
   const { map } = buildAt();
   const stove = map.objects.find((o) => o.act === 'stove');

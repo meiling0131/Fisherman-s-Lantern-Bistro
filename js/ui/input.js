@@ -8,6 +8,7 @@
   const STICK_MOVE = 10;    // 摇杆那半边，挪动这么多就成了摇杆
   const STICK_WAIT = 130;   // 直接按在底座上，过这么多毫秒开始走；更短的算点一下
   const BRIEF = 420;        // 在底座上按了不到这么多毫秒、又没怎么挪，算点了一下底座：船收帆
+  const PAD = 4;            // 东西点偏了这么多（世界里的像素）也算点中
   const PINCH_GAP = 260;    // 两根手指前后脚落下来（毫秒），是捏合
   const ZONE = 0.45;        // 摇杆那半边占屏幕多宽
   const DEAD = 0.18, FULL = 0.6, SLOW = 0.45;    // 圈里多少不动、推到几成就是全速、最慢走几成
@@ -80,7 +81,7 @@
     const home = G.Home.inside, up = G.player.floor === 2;                               // 在屋里、在楼上，只点得到这一层的东西
     return {
       w,
-      obj: home ? G.Home.pick(w.x, w.y, 4) : G.Sim.pick(w.x, w.y, 4),
+      obj: home ? G.Home.pick(w.x, w.y, PAD) : G.Sim.pick(w.x, w.y, PAD),
       fish: home || up ? null : G.Fishing.nearest(w.x, w.y, 12, (f) => !G.Fishing.hidden(f)),
       customer: home || up ? null : G.Restaurant.pick(w.x, w.y, true),
       cat: !home && !up && G.Events.pickCat(w.x, w.y) && G.Events.catWild() && G.Sim.seen(G.Events.cat.actor) ? G.Events.cat : null,      // 馋猫蹲在客人旁边，先点到它
@@ -139,9 +140,9 @@
     if (p.cat) G.Sim.touchCat();
     else if (p.customer) G.Sim.order(p.customer);
     else if (p.pet) G.Cats.touch(p.pet);
-    else if (p.obj) G.Sim.visit(p.obj);
+    else if (p.obj && !p.obj.mark) G.Sim.visit(p.obj);
     else if (p.fish && !p.fish.out && G.tool(G.state).hand) G.Sim.tap(p.fish.x, p.fish.y);
-    else G.Sim.tap(p.w.x, p.w.y);
+    else G.Sim.tap(p.w.x, p.w.y, PAD);                                                 // 地上的记号也归它：上头站着人，点的就是人
   }
   const far = (f) => Math.hypot(f.x - f.x0, f.y - f.y0);
   /** 在底座上轻轻点了一下。 */

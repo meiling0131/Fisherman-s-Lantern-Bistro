@@ -128,7 +128,7 @@
   }
   function spot(slot, q) {
     const t = G.Map.nearestWalkable(G.map, Math.floor(q.x / TILE), Math.floor(q.y / TILE), 3) || { x: Math.floor(q.x / TILE), y: Math.floor(q.y / TILE) };
-    return { kind: 'album', act: 'album', icon: 'albumpen', slot, on: G.map, x: t.x, y: t.y, w: 1, h: 1, tall: 34, flat: true, stands: [t] };
+    return { kind: 'album', act: 'album', mark: true, icon: 'albumpen', slot, on: G.map, x: t.x, y: t.y, w: 1, h: 1, tall: 34, flat: true, stands: [t] };
   }
   const rings = G.Px.memo();
   /** 地上一圈白灰点子，慢慢转：站这儿。 */
@@ -154,11 +154,12 @@
   // ---------- 大按钮 ----------
   const daily = (s, key) => told[key] !== s.day && !G.Hours.due(s), once = (key, fn) => () => { told[key] = G.state.day; fn(); };
   U.asks.soon.push((s) => (near && daily(s, near) ? { act: 'album-here', label: `在这儿画一张 · ${G.ALBUM[near].name}`, go: () => U.photo(near) } : null));
-  U.asks.later.push((s) => {
-    const fest = 'fest_' + (G.Fest.today(s) || ''), n = A.lone(s).length;
-    if (!G.Zhou.home(s) && G.ALBUM[fest] && !pics()[fest] && !A.why(s, fest) && daily(s, fest)) return { act: 'album-fest', label: `${G.ALBUM[fest].name}了 · 画一张，给他留着`, go: once(fest, () => U.photo(fest)) };      // 他回来以后，过节的事另有安排（ui/together.js）
-    return n && daily(s, 'lone') ? { act: 'album-lone', label: `相册里 ${n} 张空着半边 · 去补上他`, go: once('lone', () => V.look(A.lone(G.state)[0])) } : null;
+  // 过节就这一天，排在哪天都能做的前头。他回来以后，过节的事另有安排（ui/together.js）
+  U.asks.later.unshift((s) => {
+    const fest = 'fest_' + (G.Fest.today(s) || '');
+    return !G.Zhou.home(s) && G.ALBUM[fest] && !pics()[fest] && !A.why(s, fest) && daily(s, fest) ? { act: 'album-fest', label: `${G.ALBUM[fest].name}了 · 画一张，给他留着`, go: once(fest, () => U.photo(fest)) } : null;
   });
+  U.asks.later.push((s) => { const n = A.lone(s).length; return n && daily(s, 'lone') ? { act: 'album-lone', label: `相册里 ${n} 张空着半边 · 去补上他`, go: once('lone', () => V.look(A.lone(G.state)[0])) } : null; });
 
   // 先生头一回来过，册子也递到手里了：就在门口照头一张
   G.bus.on('side:step', (e) => { if (e.id === 'album1') setTimeout(() => { if (!P.isOpen() && !G.Scenes.on() && !G.Talk.on() && !A.why(G.state, 'door') && !pics().door) U.photo('door'); }, 700); });

@@ -197,7 +197,7 @@
       const x0 = o.x * TILE, x1 = (o.x + o.w) * TILE;
       const [y0, y1] = o.span || [o.y * TILE - (o.tall || 0), (o.y + o.h) * TILE];      // span：挂在墙上的，见 places/home.js
       if (px < x0 - pad || px >= x1 + pad || py < y0 - pad || py >= y1 + pad) continue;
-      if (!best || o.y + o.h > best.y + best.h) best = o;
+      if (!best || (best.mark && !o.mark) || (!o.mark === !best.mark && o.y + o.h > best.y + best.h)) best = o;      // mark：地上的记号，让着别的东西
     }
     return best;
   };

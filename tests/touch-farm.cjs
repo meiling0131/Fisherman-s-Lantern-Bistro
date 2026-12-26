@@ -330,6 +330,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.evaluate(() => { const a = G.Swap.guest.a; G.Actor.stop(G.player); G.player.intent = null; G.player.x = a.x + 14; G.player.y = a.y + 8; });
     await settle(p);
     await p.waitForFunction(() => document.querySelector('.act-key span').textContent === '换蛤蜊');
+    await p.evaluate(() => { const a = G.Swap.guest.a, t = G.Actor.tileOf(a); G.map.objects.push({ kind: 'album', act: 'album', mark: true, slot: 'field', on: G.map, x: t.x, y: t.y, w: 1, h: 1, tall: 34, flat: true, stands: [t] }); });      // 他脚底下正好有个留影的记号：点人就是点人
     const at = await p.evaluate(() => ({ x: G.Swap.guest.a.x, y: G.Swap.guest.a.y - 10 })), q = await onScreen(p, at.x, at.y);
     await p.touchscreen.tap(q.x, q.y);
     await forward(p, () => G.state.farm.swaps === 2, 8);

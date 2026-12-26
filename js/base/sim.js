@@ -809,7 +809,7 @@
    * 世界里的一次点击（逻辑像素坐标）。
    * 沙滩上的蛤蜊螃蟹：走过去抓。水面：圈内点哪叉哪，圈外走到够得着的地方。其余：走过去。
    */
-  S.tap = (x, y) => {
+  S.tap = (x, y, pad) => {
     const p = G.player, map = G.map;
     if (!p || S.paused || S.dayOver || G.Fight.cur) return 'none';
     if (helm()) return helm().tap(x, y);
@@ -819,15 +819,16 @@
     const met = G.Town.at ? '' : meet(x, y);
     if (met) return met;
     if (!G.Town.at && extra('pick', x, y)) return 'extra';
-    if (!G.Town.at) hail(x, y);
+    const hailed = !G.Town.at && hail(x, y);
 
-    const o = S.pick(x, y);
+    const o = S.pick(x, y, pad);
     const behind = o && over(o, x, y) && G.Fishing.nearest(x, y, PICK_CRITTER, (q) => !G.Fishing.hidden(q));      // 摊子、旗子的上半截挡着水面：手指点的是鱼
     if (behind) return hunt(behind);
     if (!o && onHouse(x, y)) return enter();
     const spent = o && o.depleted && (o.act === 'tree' || o.act === 'rock');     // 树桩、碎石：今天没得采了
-    if (o && o.act && !spent) return use(o);
+    if (o && o.act && !spent && !o.mark) return use(o);
     if (G.Town.at ? G.Town.greet(x, y) : G.Bazaar.greet(x, y)) return 'chat';
+    if (o && o.mark && !hailed) return use(o);
     const fog = map.fog;
     if (fog && tileX(x) >= fog.x && tileX(y) <= fog.y) {             // 点到雾里：带到路口的落石跟前
       toast('东山罩着雾，得先把路修通');
@@ -889,6 +890,7 @@
   function hail(x, y) {
     const npc = G.Residents.pick(x, y);
     if (npc) G.bus.emit('resident:tap', { resident: npc.res, x: npc.actor.x, y: npc.actor.y, text: G.Residents.status(G.state, npc.res) });
+    return !!npc;
   }
 
   /** 这一点上点得到的东西。在二楼只有楼上的；在外头，盖着屋顶的小馆是一整栋，点不到里头的。 */

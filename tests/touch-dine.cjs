@@ -12,7 +12,7 @@ module.exports = (kit) => {
       for (const id of ['spicy_shrimp', 'sweet_carp']) s.known[id] = 1;
       s.dishes = n ? { spicy_shrimp: n, sweet_carp: n, carp_soup: n, tuna_bowl: n, steamed_bass: n } : {};
       s.pot = { got: true, line: 0, n: 0, t: 0 };
-      G.Side.due = () => ''; G.UI.refresh();
+      G.Side.due = () => ''; G.Album.near = () => ''; G.UI.refresh();                   // 就站在船边：不提留影
     }, [o.n == null ? 12 : o.n, o.story]);
   }
   const text = (p, sel) => p.textContent(sel), toasts = (p, re) => p.waitForFunction((q) => new RegExp(q).test(window.said.join('|')), re).catch(async () => { throw new Error(`该说「${re}」，说过的是：${await p.evaluate(() => window.said.join('|'))}`); });
