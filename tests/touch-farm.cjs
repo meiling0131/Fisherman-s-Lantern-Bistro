@@ -10,7 +10,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     if (G.Home.inside) G.Home.leave();
     Object.assign(s, { day: q.day || 18, clock: q.clock || 7, coins: 50000, wood: 300, stone: 300, draws: 99, lots: 0 });
     Object.assign(s.tale, { from: 7, read: 9 });
-    s.flags.wished = s.flags.boat = true; s.flags.told = s.day; s.wear.seen = 1; s.quest.index = 99; s.gate.free = s.side.free = 1;
+    s.flags.wished = s.flags.boat = true; s.flags.told = s.day; s.wear.seen = 1; s.zhou.seen = 2; s.quest.index = 99; s.gate.free = s.side.free = 1;
     s.daily = G.newDaily(s.day); s.daily.event.st = 'off'; s.daily.book.pick = 0; s.daily.weather = '晴天';
     Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, boat: 1 });
     G.Side.due = () => ''; G.Side.visitor = G.Tale.visitor = () => null; G.Booking.offer = () => []; G.Farm.prowls = () => false;
@@ -281,7 +281,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.evaluate(() => {
       const s = G.state;
       Object.assign(s, { day: 4, clock: 8, draws: 99 }); Object.assign(s.tale, { from: 1, read: 9 });
-      s.flags.wished = s.flags.boat = true; s.flags.told = 9; s.wear.seen = 1; s.quest.index = G.QUESTS.length; s.daily = G.newDaily(4); s.daily.event.st = 'off';
+      s.flags.wished = s.flags.boat = true; s.flags.told = 9; s.wear.seen = 1; s.zhou.seen = 2; s.quest.index = G.QUESTS.length; s.daily = G.newDaily(4); s.daily.event.st = 'off';
       Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, boat: 1 });
       for (const a of G.Side.ARCS) if (a.id !== 'field') a.when = () => false;
       G.map = G.Map.build(s); G.UI.refresh();
@@ -458,7 +458,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.evaluate(() => {
       const s = G.state, F = G.Farm;
       Object.assign(s, { day: 16, clock: 9, draws: 99 }); Object.assign(s.tale, { from: 1, read: 9 });
-      s.flags.wished = s.flags.boat = true; s.flags.told = 99; s.wear.seen = 1; s.quest.index = G.QUESTS.length; s.daily = G.newDaily(16); s.daily.event.st = 'off'; s.daily.weather = '晴天';
+      s.flags.wished = s.flags.boat = true; s.flags.told = 99; s.wear.seen = 1; s.zhou.seen = 2; s.quest.index = G.QUESTS.length; s.daily = G.newDaily(16); s.daily.event.st = 'off'; s.daily.weather = '晴天';
       Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, boat: 1 });
       for (const a of G.Side.ARCS) if (a.id !== 'field' && a.id !== 'knots') a.when = () => false;
       F.start(s); s.farm.at = 4; s.farm.total = 700; s.farm.came = 16; s.daily.farm.birds = s.daily.farm.swap = 9; F.prowls = () => false;
@@ -528,7 +528,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await p.evaluate((raw) => {
       const s = G.deserialize(JSON.stringify(raw));
       Object.assign(s, { day: 24, clock: 7, draws: 99, news: 99 }); s.farm.total = 77; Object.assign(s.tale, { from: 7, news: '' });
-      s.flags.told = 99; s.wear.seen = 1; s.quest.index = G.QUESTS.length; s.gate.free = 1; s.cat.name = '柿子';      // 自己弹出来的那几样，都当办过了
+      s.flags.told = 99; s.wear.seen = 1; s.zhou.seen = 2; s.quest.index = G.QUESTS.length; s.gate.free = 1; s.cat.name = '柿子';      // 自己弹出来的那几样，都当办过了
       for (const a of G.Side.ARCS) if (a.id !== 'field' && a.id !== 'knots') a.when = () => false;
       G.Tale.visitor = () => null; G.Booking.offer = () => []; G.Farm.prowls = () => false; G.Pickers.today = () => false; G.VegFair.busy = () => false;
       G.Main.begin(s);

@@ -64,8 +64,8 @@
   kit('wuding', '修学堂的屋顶', 60000, 24, '再不漏雨，墙也刷白了，孩子多来两个', { wood: 1200, stone: 900 });
   /** 学里的名声：攒到 at 就来一件事（见 Z.due）。gift 是送来的东西：food 吃的 | decor 家具 | his 他的衣裳。 */
   Z.RANKS = [{ at: 12, name: '坐满了' }, { at: 34, name: '传开了', gift: ['food', { veg: 6, egg: 4 }] }, { at: 64, name: '写得好', gift: ['decor', 'zhouwords'] }, { at: 96, name: '请得动', gift: ['his', 'shenyi'] }, { at: 130, name: '桃李满门', gift: ['decor', 'zhouplaque'] }];
-  G.Decor.add('wall', 'wall', 'zhouwords', '「吃饱再学」', 2, 1, 0, 0, 7, '学生一人一个字，凑的', { use: 'look', label: '看看', say: ['「饱」字最大，是豆包写的', '「学」字描了三遍，纸都透了', '阿舟说裱歪了。她说，字也歪，正好'] });
-  G.Decor.add('wall', 'wall', 'zhouplaque', '「桃李」匾', 3, 1, 0, 0, 10, '学生抬来的，走三步歇两步', { use: 'look', label: '看看', say: ['书是他教的，饭是我管的', '擦了擦，两个字照得见人', '「李」那头低一点，豆包抬的'] });
+  G.Decor.add('wall', 'wall', 'zhouwords', '「吃饱再学」', 2, 1, 20, 0, 7, '学生一人一个字，凑的', { use: 'look', label: '看看', say: ['「饱」字最大，是豆包写的', '「学」字描了三遍，纸都透了', '阿舟说裱歪了。她说，字也歪，正好'] });
+  G.Decor.add('wall', 'wall', 'zhouplaque', '「桃李」匾', 3, 1, 20, 0, 10, '学生抬来的，走三步歇两步', { use: 'look', label: '看看', say: ['书是他教的，饭是我管的', '擦了擦，两个字照得见人', '「李」那头低一点，豆包抬的'] });
 
   Z.blank = () => ({ own: {}, wear: '', hat: '', hold: '', kit: {}, fame: 0, sent: {}, read: {}, told: {}, rank: 0, box: '', ate: [], auto: 0, seen: 0, hint: 0 });
   /** 只管一天的，早上换新的。 */

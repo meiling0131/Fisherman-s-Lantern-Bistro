@@ -115,7 +115,7 @@ module.exports = ({ assert, forward, says }) => {
       await p.evaluate(() => G.Panels.close());
       await at(p, 4);
       await p.waitForFunction(() => /衣橱/.test(document.querySelector('.service').textContent));
-      await p.evaluate(() => { G.state.wear.seen = 1; });
+      await p.evaluate(() => { G.state.wear.seen = 1; G.state.zhou.seen = 2; });
       await says(p, '今天小雪 · 买豆腐做白菜豆腐锅');
       await forward(p, () => G.Panels.current() === 'shop');
     },

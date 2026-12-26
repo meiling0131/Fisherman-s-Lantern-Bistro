@@ -17,7 +17,7 @@ module.exports = (kit) => {
     Object.assign(s.buildings, { restaurant: 5, stove: 4, workshop: 3, storage: 3, road: 3 });
     Object.assign(s, { day: 12, clock: q.clock || 10, coins: 3000, draws: 99, lots: 0 });
     Object.assign(s.tale, { from: 7, read: 9, home: q.home || 0 });
-    s.flags.wished = s.flags.boat = true; s.flags.told = s.day; s.wear.seen = 1; s.quest.index = 99; s.gate.free = s.side.free = 1;
+    s.flags.wished = s.flags.boat = true; s.flags.told = s.day; s.wear.seen = 1; s.zhou.seen = 2; s.quest.index = 99; s.gate.free = s.side.free = 1;
     s.daily = G.newDaily(s.day); s.daily.event.st = 'off'; s.daily.book.pick = 0; s.daily.weather = '晴天';
     Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, boat: 1 });
     G.Side.due = () => ''; G.Side.visitor = G.Tale.visitor = () => null; G.Booking.offer = () => []; G.Restaurant.arrivalRate = () => 0;

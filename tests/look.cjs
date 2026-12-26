@@ -18,7 +18,7 @@ const [width, height] = o.size.split('x').map(Number), root = resolve(__dirname,
 function begin([id, o]) {
   const s = G.newState(), town = G.TOWNS[id], clock = +o.clock, skip = () => { for (let i = 0; i < 9 && G.Scenes.on(); i++) G.Scenes.skip(); };
   Object.assign(s, { day: +o.day, coins: 9600, draws: 99, news: 99 });
-  Object.assign(s.flags, { wished: true, decor: true, hopes: 1, told: s.day }); Object.assign(s.tale, { from: 1, read: 9, home: o.mate ? 9 : 0 }); s.side.free = s.wear.seen = 1;
+  Object.assign(s.flags, { wished: true, decor: true, hopes: 1, told: s.day }); Object.assign(s.tale, { from: 1, read: 9, home: o.mate ? 9 : 0 }); s.side.free = s.wear.seen = 1; s.zhou.seen = 2;
   for (const k of Object.keys(s.buildings)) s.buildings[k] = G.buildingDef(k).max;
   s.daily = G.newDaily(s.day); Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1 });
   G.Side.due = () => ''; G.Side.visitor = G.Tale.visitor = () => null; G.Tale.due = () => false;      // 支线、他回来的那一晚，都别来打岔

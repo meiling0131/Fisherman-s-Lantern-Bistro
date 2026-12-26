@@ -10,7 +10,7 @@ module.exports = ({ assert, forward, settle, onScreen, says, layout }) => {
       const s = G.state, day = o.day || 18;
       Object.assign(s, { coins: 3000, day, clock: o.clock || 8, open: false, draws: 99, lots: 0 }); s.quest.index = 99; s.flags.told = 999; s.flags.wished = true; s.flags.hopes = 9; s.tale.from = 1; s.stats.served = 9999;
       Object.assign(s.buildings, { restaurant: 4, stove: 3, workshop: 3, wheel: 1, house1: 2 });
-      s.gate.free = s.side.free = s.wear.seen = 1;
+      s.gate.free = s.side.free = s.wear.seen = 1; s.zhou.seen = 2;
       for (const { id } of G.Side.ARCS.flatMap((a) => a.steps)) s.side.seen[id] = 24;
       for (const e of G.ERRANDS) s.quest.side[e.id] = 2;
       s.daily = G.newDaily(day); Object.assign(s.daily.fired, { cat: 1, fair: 1, lunchShut: 1, dinnerShut: 1 }); s.daily.fest.id = ''; s.daily.event.st = 'done';

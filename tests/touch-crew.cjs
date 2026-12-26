@@ -12,7 +12,7 @@ function tools({ assert, settle, onScreen }) {
       const s = G.state;
       Object.assign(s, { coins: 60000, wood: 400, stone: 400, day: 32, clock: o.clock || 6.05, open: false, draws: 99, lots: 0 }); s.quest.index = 99; s.flags.told = 999; s.flags.wished = true; s.flags.hopes = 9; s.tale.from = 1; s.tale.home = 24; s.stats.served = 9999;
       Object.assign(s.buildings, { restaurant: 6, stove: 5, storage: 5, storage2: 5, storage3: 5, pier: 3, dock: 5, house1: 3, house2: 3, trawler: lv });
-      s.gate.free = s.side.free = s.wear.seen = 1;
+      s.gate.free = s.side.free = s.wear.seen = 1; s.zhou.seen = 2;
       for (const { id } of G.Side.ARCS.flatMap((a) => a.steps)) if (!(o.fresh && /^crew[345]$/.test(id))) s.side.seen[id] = 24;
       for (const e of G.ERRANDS) s.quest.side[e.id] = 2;
       s.daily = G.newDaily(32); Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, lunchShut: 1, dinnerShut: 1 }); s.daily.fest.id = '';

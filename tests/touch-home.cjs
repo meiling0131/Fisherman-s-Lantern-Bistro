@@ -5,7 +5,7 @@ module.exports = ({ assert, forward, says, onScreen, settle, layout }) => {
   const calm = (p, cot, own) => p.evaluate(([cot, own]) => {
     const s = G.state;
     G.Home.leave();
-    s.day = 25; s.daily = G.newDaily(25); s.coins = 90000; s.draws = 99; s.tale.read = 99; s.wear.seen = 1;
+    s.day = 25; s.daily = G.newDaily(25); s.coins = 90000; s.draws = 99; s.tale.read = 99; s.wear.seen = 1; s.zhou.seen = 2;
     Object.assign(s.flags, { wished: true, hopes: 1, decor: true, in_wing: true, in_yard: true });
     G.Year.clear(s);
     Object.assign(s.buildings, { restaurant: 6, cottage: cot });
