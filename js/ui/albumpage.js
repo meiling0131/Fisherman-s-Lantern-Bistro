@@ -154,6 +154,7 @@
       if (!c.offsetParent) continue;
       const g = c.getContext('2d'), w = c.width, h = c.height;
       g.imageSmoothingEnabled = false;
+      if (c.dataset.pose === 'side' && Art.busy(cur.slot, p.theme)) { const b = Art.thumb(cur.slot, Object.assign({}, p, { pose: 'side', frame: 'plain' })); g.drawImage(b, (b.width - w) / 2, 38, w, h, 0, 0, w, h); continue; }      // 手上有事的：从那张里裁
       g.fillStyle = '#d3e6ea'; g.fillRect(0, 0, w, h);
       g.fillStyle = '#e4d3a4'; g.fillRect(0, h - 18, w, 18); g.fillStyle = '#cdb888'; g.fillRect(0, h - 18, w, 1);
       Art.couple(g, w / 2, h - 7, { her: S.her(s, p.her), him: p.him ? S.him(s, p.him) : null, shape: S.him(s, ['', '', '']), pose: c.dataset.pose, tone: [255, 255, 255], night: false }, cur.t);
@@ -169,7 +170,7 @@
   }
 
   // ---------- 那一栏 ----------
-  const TITLE = { info: '这一张', theme: '做哪样', pose: '姿势', frame: '相框', line: '题字' };
+  const TITLE = { info: '这一张', theme: '过节', pose: '姿势', frame: '相框', line: '题字' };
   const from = (k) => { const q = G.FRAMES[k]; return q.from === 'prize' ? '彩头铺' : q.from ? `集 ${A.GIFTS.find((o) => o.frame === k).n} 张` : ''; };
   const SECTION = {
     info: () => {
@@ -177,7 +178,7 @@
       return `<p class="ap-when">${V.when(cur.slot, p)}</p>${w ? `<p>${esc(w)}</p>` : ''}${p.late ? `<p>第 ${p.late} 天，补上了他</p>` : ''}${alone ? `<p>${G.Zhou.home(s) ? '旁边还给他空着' : '旁边空着的，是给他留的'}</p>` : ''}${cur.low ? '' : caption()}`;
     },
     theme: () => { const { themes } = G.ALBUM[cur.slot], now = cur.pic.theme; return Object.keys(themes).map((k) => `<button class="ap-line${k === now ? ' on' : ''}" data-a="theme" data-v="${k}">${themes[k]}</button>`).join(''); },
-    pose: () => `<div class="ap-poses">${A.poses(G.state).map((k) => `<button class="${k === cur.pic.pose ? 'on' : ''}" data-a="pose" data-v="${k}"><canvas data-pose="${k}" width="88" height="66"></canvas><b>${A.POSES[k]}</b></button>`).join('')}</div>`,
+    pose: () => `<div class="ap-poses">${A.poses(G.state).map((k) => `<button class="${k === cur.pic.pose ? 'on' : ''}" data-a="pose" data-v="${k}"><canvas data-pose="${k}" width="88" height="66"></canvas><b>${k === 'side' && Art.busy(cur.slot, cur.pic.theme) ? '忙着' : A.POSES[k]}</b></button>`).join('')}</div>`,
     frame: () => { const have = A.frames(G.state); return `<div class="ap-frames">${Object.keys(G.FRAMES).map((k) => `<button class="${k === cur.pic.frame ? 'on' : ''}${have.includes(k) ? '' : ' off'}" data-a="frame" data-v="${k}"><canvas data-frame="${k}" width="68" height="48"></canvas><b>${have.includes(k) ? G.FRAMES[k].name : from(k)}</b></button>`).join('')}</div>`; },
     line: () => W.lines(cur.slot, cur.pic.theme, !!cur.pic.him && !cur.pic.late).map((t, i) => `<button class="ap-line${i === cur.pic.line ? ' on' : ''}" data-a="line" data-v="${i}">${U.phrases(t)}</button>`).join(''),
   };
@@ -186,12 +187,14 @@
   const secs = () => (cur.st === 'pose' ? [!cur.fixed && G.ALBUM[cur.slot].themes && 'theme', 'pose', 'frame', 'line'] : cur.mode === 'look' ? ['info', 'frame', 'line'] : []).filter(Boolean);
   const btn = (a, text, cls, v) => `<button class="act ${cls || ''}" data-a="${a}"${v ? ` data-v="${v}"` : ''}>${text}</button>`;
 
-  /** 照完那一下，旁边写的：第几张，送了什么，下一份礼还差几张。 */
+  /** 一份礼的小图：相框画出来，家具用它自己的图标。相册封面上也用。 */
+  V.prize = (q) => (q.frame ? `<canvas width="45" height="33" data-frame="${q.frame}"></canvas>` : U.ico('fu_' + q.furn[0], 'l'));
+  /** 他在旁边画着；照完了，写着第几张，送了什么，下一份礼还差几张。 */
   function result() {
-    const s = G.state, n = A.count(s), next = A.next(s), gift = cur.gift;
-    return `<div class="ap-done">${cur.low ? '' : caption()}<p class="ap-n">相册里有 <b>${n}</b> 张了</p>
-      ${gift ? `<div class="ap-gift">${G.UI.ico(gift.furn ? 'gift' : 'album', 'l')}<div><b>集够 ${gift.n} 张，先生送你${esc(gift.name)}</b><span>${gift.furn ? '家具收好了，回小屋布置的时候摆出来' : '下回留影就能用，照好的也能换上'}</span></div></div>` : ''}
-      ${next ? `<p class="note">再照 ${next.n - n} 张，送你${esc(next.name)}</p>` : '<p class="note">二十八格，都满了</p>'}</div>`;
+    const s = G.state, n = A.count(s), next = A.next(s), { gift } = cur, man = '<canvas class="ap-man" width="84" height="44"></canvas>';
+    if (cur.st !== 'done') return `<div class="ap-done">${man}</div>`;
+    return `<div class="ap-done${gift ? ' got' : ''}">${man}<div class="ap-n">相册里有 <b>${n}</b> 张了<small>${next ? `再照 ${next.n - n} 张，送你${esc(next.name)}` : '二十八格，都满了'}</small></div>${cur.low ? '' : caption()}
+      ${gift ? `<div class="ap-gift">${V.prize(gift)}<div><b>集够 ${gift.n} 张，先生送你${esc(gift.name)}</b><span>${gift.furn ? '家具收好了，回小屋布置的时候摆出来' : '下回留影就能用，照好的也能换上'}</span></div></div>` : ''}</div>`;
   }
   const lone = () => cur.mode === 'look' && !cur.pic.him && G.Zhou.home(G.state);
   function acts() {
@@ -208,7 +211,7 @@
     el.title.textContent = mode === 'take' && !cur.fixed ? G.ALBUM[slot].name : name(slot, cur.pic.theme);
     say(mode === 'look' ? `${taken().indexOf(slot) + 1} / ${taken().length} 张` : st === 'pose' ? (both && !G.Town.at && G.Zhou.here && !G.Zhou.here(G.state) ? AWAY : pick(both ? SAYS.two : SAYS.one, cur.seed)) : st === 'done' ? pick(DRY, cur.seed) : pick(WET, cur.seed));
     el.tabs.innerHTML = list.length > 1 ? list.map((k) => `<button data-a="tab" data-v="${k}" class="${k === cur.tab ? 'selected' : ''}">${TITLE[k]}</button>`).join('') : '';
-    el.body.innerHTML = list.map((k) => `<section class="ap-sec ${k}${k === cur.tab ? ' on' : ''}"><h4>${TITLE[k]}</h4>${SECTION[k]()}</section>`).join('') + (mode === 'take' && st !== 'pose' ? '<canvas class="ap-man" width="84" height="44"></canvas>' : '') + (mode === 'take' && st === 'done' ? result() : '');
+    el.body.innerHTML = list.map((k) => `<section class="ap-sec ${k}${k === cur.tab ? ' on' : ''}"><h4>${TITLE[k]}</h4>${SECTION[k]()}</section>`).join('') + (mode === 'take' && st !== 'pose' ? result() : '');
     el.body.scrollTop = 0;
     el.acts.innerHTML = acts();
     cur.node.classList.toggle('one', mode !== 'look' || taken().length < 2);
@@ -237,7 +240,8 @@
       if (a === 'frame') last = v;
       cur.pic = A.sketch(s, cur.slot, cur.o);
       mark(); sign(false);
-      if (a === 'theme') { const q = el.body.querySelector('.ap-sec.line'); q.innerHTML = `<h4>${TITLE.line}</h4>${SECTION.line()}`; }
+      if (a === 'theme') for (const k of ['pose', 'line']) el.body.querySelector('.ap-sec.' + k).innerHTML = `<h4>${TITLE[k]}</h4>${SECTION[k]()}`;
+      cur.tt = 9;
       return;
     }
     if (a === 'shoot') return shoot();

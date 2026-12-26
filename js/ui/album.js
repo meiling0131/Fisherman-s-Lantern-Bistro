@@ -20,7 +20,7 @@
     return `<div class="al-cell off"><i class="al-pic" data-id="${id}"></i><b>${A.known(s, id) ? esc(d.name) : '？？'}</b><small>${U.phrases(how.say)}</small>${how.go ? lead(id) : ''}</div>`;
   }
   /** 六份礼排一排，送过的亮着。 */
-  const gifts = (s) => `<div class="al-gifts">${A.GIFTS.map((q) => `<div class="${s.album.got[q.n] ? 'on' : ''}">${q.frame ? `<canvas width="45" height="33" data-frame="${q.frame}"></canvas>` : ico('fu_' + q.furn[0], 'l')}<b>${q.n} 张</b></div>`).join('')}</div>`;
+  const gifts = (s) => `<div class="al-gifts">${A.GIFTS.map((q) => `<div class="${s.album.got[q.n] ? 'on' : ''}">${V.prize(q)}<b>${q.n} 张</b></div>`).join('')}</div>`;
   /** 眼下照得成、还没照过的几处：今天过的节最先，再是村里的，再是外头的。 */
   const RANK = { fest: 0, home: 1, out: 2 };
   const ready = (s) => A.IDS.filter((id) => !pics()[id] && A.how(s, id).go).sort((a, b) => RANK[G.ALBUM[a].group] - RANK[G.ALBUM[b].group]);
@@ -153,11 +153,11 @@
 
   // ---------- 大按钮 ----------
   const daily = (s, key) => told[key] !== s.day && !G.Hours.due(s), once = (key, fn) => () => { told[key] = G.state.day; fn(); };
-  U.asks.soon.push((s) => (near && told[near] !== s.day ? { act: 'album-here', label: `在这儿画一张 · ${G.ALBUM[near].name}`, go: () => U.photo(near) } : null));
+  U.asks.soon.push((s) => (near && daily(s, near) ? { act: 'album-here', label: `在这儿画一张 · ${G.ALBUM[near].name}`, go: () => U.photo(near) } : null));
   U.asks.later.push((s) => {
     const fest = 'fest_' + (G.Fest.today(s) || ''), n = A.lone(s).length;
     if (!G.Zhou.home(s) && G.ALBUM[fest] && !pics()[fest] && !A.why(s, fest) && daily(s, fest)) return { act: 'album-fest', label: `${G.ALBUM[fest].name}了 · 画一张，给他留着`, go: once(fest, () => U.photo(fest)) };      // 他回来以后，过节的事另有安排（ui/together.js）
-    return n && daily(s, 'lone') ? { act: 'album-lone', label: `相册里 ${n} 张空着半边 · 去补上他`, go: once('lone', () => U.album()) } : null;
+    return n && daily(s, 'lone') ? { act: 'album-lone', label: `相册里 ${n} 张空着半边 · 去补上他`, go: once('lone', () => V.look(A.lone(G.state)[0])) } : null;
   });
 
   // 先生头一回来过，册子也递到手里了：就在门口照头一张

@@ -282,6 +282,8 @@
   const sceneOf = (id, theme) => { const { themes } = G.ALBUM[id] || {}; return SCENES[themes ? `${id}:${themes[theme] ? theme : Object.keys(themes)[0]}` : id]; };
   /** 这一格总是哪个时辰的（night、day），随那天走的是空串。 */
   A.always = (id, theme) => (sceneOf(id, theme) || {}).only || '';
+  /** 这一格两个人手上有事做：姿势挑 side，画的就是做那件事。 */
+  A.busy = (id, theme) => !!(sceneOf(id, theme) || {}).group;
   // 铺好的底子一套三张（天、人后头、人前头），留最近几套；相册里的小张另外收着，不占这儿
   const sets = new Map(), KEEP = 6;
   function setting(id, q, L) {
