@@ -158,6 +158,10 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     await roomy(p, '.sheet');
     await p.tap('.sheet [data-a=pick][data-id=bath]');
     assert.deepEqual(await p.evaluate(() => [frame.pic, G.Panels.isOpen(), G.Sim.paused]), ['bath', false, false]);
+    // 收旧的那一页时它又翻开一页（重照到一半，回头要看原来那张）：都收干净，不剩一页关不掉的
+    await p.evaluate(() => { if (G.Panels.isOpen()) G.Panels.close(); G.UI.photo('pier', null, () => G.AlbumPage.look('door')); G.UI.photo('pier'); });
+    assert.equal(await p.locator('.ap:not(.out)').count(), 1);
+    await p.tap('.ap:not(.out) .ap-x'); await p.waitForFunction(off);
   }
 
   /** 「带我去」办到底：村里的走过去就开始画，小屋的进屋再画；外镇的坐上车、到了接着领，天没黑的坐下等。 */

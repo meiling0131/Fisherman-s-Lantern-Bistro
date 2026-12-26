@@ -39,7 +39,7 @@
 
   // ---------- 开、关 ----------
   function open(q) {
-    if (cur) close();
+    while (cur) close();                                                   // 收起来的时候又翻开一页的，也收掉
     const s = G.state, node = U.node(`<div class="ap ${q.mode}" role="dialog" aria-label="${q.mode === 'take' ? '留影' : '相片'}">
       <div class="ap-art"><div class="ap-pic"><canvas></canvas><div class="ap-cap"><div><p class="ap-say"></p><p class="ap-his"></p></div><i class="ap-seal"></i></div></div>
         <button class="ap-turn prev" data-a="prev" aria-label="上一张">‹</button><button class="ap-turn next" data-a="next" aria-label="下一张">›</button></div>
