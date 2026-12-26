@@ -153,6 +153,19 @@ module.exports = ({ assert, open, forward, settle, says }) => {
     await p.tap('.act-key');
     await p.tap('.pz-tabs [data-id=bag]');
     assert.deepEqual(await names(), three);
+    // 哪一种袋子都画得出来；番邦的种子一样样得过来，末了那样也画得出来
+    const drawn = await p.evaluate(() => {
+      const s = G.state, was = JSON.stringify(s.prize), all = ['timber', 'deep', 'lobster', 'trout', 'reef', 'spices', 'grain', 'sea', 'seed'].concat(Object.keys(G.TOWNS).map((id) => 'far:' + id)), out = [];
+      const show = (id) => { s.prize.rack = [id]; G.Panels.redraw(); out.push(document.querySelector('.pz-bag').textContent.replace(/\s+/g, ' ')); };
+      G.Farm.start(s);
+      all.forEach(show);
+      for (const id of G.Farm.ORDER) if (G.Farm.CROPS[id].from === 'boat') { show('seed'); s.farm.known[id] = 1; }
+      s.prize = JSON.parse(was);
+      G.Panels.redraw();
+      return out;
+    });
+    assert.equal(drawn.length, 9 + 5 + 6);
+    assert.match(drawn.at(-1), /红薯种子/);
     await p.evaluate(() => { G.state.bazaar.tokens = 25; });
     await p.tap('.pz-tabs [data-id=old]');
     assert.equal(await p.locator('[data-a=redeem][data-id=osmanthus]').count(), 0, '四季的不混在常备里');
@@ -170,6 +183,28 @@ module.exports = ({ assert, open, forward, settle, says }) => {
     assert.match(await text(p, '.pz-what button:disabled'), /今天的彩头都领完了/);
   }
 
+  /** 四季二十八样，点哪样都看得见大图；能转的转一圈，碰一下，都不出错。 */
+  async function each({ p }) {
+    await shop(p, 22, 300, { home: 20 });
+    await p.waitForTimeout(400);
+    const got = await p.evaluate(async () => {
+      const s = G.state, seen = [], blank = [], frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), $ = (q) => document.querySelector(q);
+      for (let d = s.day; d < 22 + G.Year.DAYS; d += G.Year.DAYS / 4) {
+        s.day = d; G.Panels.redraw();
+        for (const id of [...document.querySelectorAll('.pz-card')].map((e) => e.dataset.id)) {
+          $(`.pz-card[data-id=${id}]`).click(); await frame();
+          const c = $('.pz-stage canvas'), look = () => new Set(c.getContext('2d').getImageData(0, 0, c.width, c.height).data).size;
+          if (look() < 6) blank.push(id);
+          for (let i = 0; i < 4 && $('.pz-stage [data-a=spin]'); i++) { $('.pz-stage [data-a=spin]').click(); await frame(); if (look() < 6) blank.push(id + i); }
+          c.click(); await frame();
+          seen.push(id);
+        }
+      }
+      return { seen: new Set(seen).size, blank };
+    });
+    assert.deepEqual(got, { seen: 28, blank: [] });
+  }
+
   /** 换季那天早上说一声，大按钮领着走到铺子跟前，打开就是这一季；看过了就不再提。 */
   async function fresh({ p }) {
     await shop(p, 26, 90, { key: false, clock: 23 });
@@ -185,5 +220,5 @@ module.exports = ({ assert, open, forward, settle, says }) => {
     assert.ok(!/彩头铺/.test(await text(p, '.service')), '看过了，不再提');
   }
 
-  return { '彩头铺：换一件，回屋摆上': place, '彩头铺：各样换走去哪儿': rest, '彩头铺：彩头袋和常备': bags, '彩头铺：换季领着去看': fresh };
+  return { '彩头铺：换一件，回屋摆上': place, '彩头铺：各样换走去哪儿': rest, '彩头铺：彩头袋和常备': bags, '彩头铺：四季二十八样都看得成': each, '彩头铺：换季领着去看': fresh };
 };
