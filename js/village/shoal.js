@@ -28,13 +28,13 @@
   });
   /** 只有汛里才有的鱼、拿它做的菜：不自动卖，不拿去凑数，谁也不会来要，点了名才做。 */
   E.only = (id) => (G.FISH[id] || G.RECIPES[id] || {}).town === 'run';
-  const dishOf = (sp) => G.RECIPE_ORDER.find((id) => G.RECIPES[id].needs[sp]);
+  const dishOf = (E.dishOf = (sp) => G.RECIPE_ORDER.find((id) => G.RECIPES[id].needs[sp]));
 
   // ---------- 什么时候来、来谁 ----------
 
   const CHANCE = 1 / 3, MOST = 5;                    // 一天有多大机会；最久隔几天
   const CLASSES = ['season', 'sea', 'few'];
-  const SEASON = { spring: 'daoyu', summer: 'shiyu', autumn: 'sisai', winter: 'wuyu' };
+  const SEASON = (E.SEASON = { spring: 'daoyu', summer: 'shiyu', autumn: 'sisai', winter: 'wuyu' });
   const FAR = ['hairtail', 'croaker', 'flyfish', 'urchin', 'grouper'], KING = 'sailfish', FEW = ['lobster', 'tuna', 'trout'];
   const RIVER = ['daoyu', 'shiyu', 'sisai', 'trout'];              // 走河里的；别的都走海边
   const MANY = { season: [2, 3], few: [2, 3], sea: [3, 4], feast: [4, 5] }, LEAST = 6;      // 一波几条；一趟最少几条
@@ -52,7 +52,7 @@
   };
   /** 站在哪儿等：河边、海边。 */
   E.STAND = { river: { x: 13, y: 21 }, sea: { x: 19, y: 30 } };
-  const SOON = 0.6, WAKE = 0.4;                      // 提前多久说快来了、把歇着的她叫起来（游戏小时）
+  const SOON = (E.SOON = 0.6), WAKE = 0.4;           // 提前多久说快来了、把歇着的她叫起来（游戏小时）
   const TOUCH = 17;                                  // 手指离鱼这么近就算点中（像素）
 
   E.blank = () => ({ from: 0, told: 0, last: 0, n: 0, bag: [], plan: null, seen: {}, news: [], lost: null });

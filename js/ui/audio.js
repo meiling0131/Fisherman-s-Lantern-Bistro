@@ -358,7 +358,7 @@
     reward: 'quest:claimed resident:train craft:chosen run:bonus perk:chosen card:chosen branch:open book:done bazaar:redeem wear:got sea:route farm:bed',
     chime: 'resident:new cat:grown shift:end bazaar:ride farm:done swap:done birds:clear', hello: 'resident:tap bazaar:guest swap:come swap:ask', glowFull: 'glow:full out:open', glowOn: 'glow:on',
     glowOff: 'glow:off', haul: 'trap:haul auto:collect tale:fish', steps: 'floor', sheet: 'inn:tidy', potIn: 'pot:new', oar: 'boat:come sea:furl', crate: 'boat:deliver side:box sea:crate farm:clear',
-    fanfare: 'boat:full tale:home out:full', gong: 'feast:medal', rush: 'rush:soon', horn: 'run:start', splash: 'fight:start', meow: 'cat:wait cat:play cat:kitten', hiss: 'cat:steal cat:shoo',
+    fanfare: 'boat:full tale:home out:full', gong: 'feast:medal', rush: 'rush:soon', horn: 'run:start run:wave', splash: 'fight:start', meow: 'cat:wait cat:play cat:kitten', hiss: 'cat:steal cat:shoo',
     wish: 'cat:heart wish:new tale:hello sea:sight', order: 'book:chosen scene:pick', morning: 'home:wake', drum: 'fair:drum', whistle: 'fair:launch', paper: 'fair:open', pluck: 'forage:pick out:pick out:earn',
     coin: 'bazaar:sell store:clear out:trade', grumble: 'bazaar:gone', snip: 'bazaar:dress wear:buy', curtain: 'bazaar:gong', wheel: 'bazaar:turn', camel: 'town:pet', warm: 'town:soak', reef: 'sea:bump',
     snap: 'sea:lost', found: 'sea:note farm:seed', dolphin: 'sea:dolphin', misty: 'sea:mist', dig: 'out:hit', hop: 'out:hop', whoosh: 'out:fly', land: 'out:land', shutter: 'out:sight',
@@ -403,7 +403,7 @@
     for (const name of Object.keys(ON)) for (const evt of ON[name].split(' ')) bus.on(evt, () => play(name));
     bus.on('strike', (e) => play(e.hand ? 'grab' : 'throw'));
     bus.on('splash', (e) => { if (!e.hand) play(e.water ? 'splash' : 'thud', 0.8); });
-    bus.on('fish:caught', (e) => { play(e.big ? 'big' : G.FISH[e.sp].tier === 3 ? 'fanfare' : 'catch'); buzz(18); });
+    bus.on('fish:caught', (e) => { play(e.big ? 'big' : G.FISH[e.sp].tier === 3 || G.Events.only(e.sp) ? 'fanfare' : 'catch'); buzz(18); });
     bus.on('fish:escaped', (e) => play(e.big ? 'snap' : 'miss'));
     bus.on('coins', (e) => play('coin', at(e)));
     bus.on('stove:queued', () => play('sizzle', stove()));

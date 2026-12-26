@@ -21,7 +21,7 @@
   /** 河灯上能许的愿：明天怎么应验。 */
   F.WISHES = [
     { id: 'coin', name: '生意兴隆', desc: '明天菜价多一成半', icon: 'coin' },
-    { id: 'fish', name: '年年有鱼', desc: '明天鱼笼是满的，多来一趟鱼汛', icon: 'carp' },
+    { id: 'fish', name: '年年有鱼', desc: '明天鱼笼是满的，一早来一趟鱼汛', icon: 'carp' },
     { id: 'crowd', name: '高朋满座', desc: '明天客人多三成', icon: 'people' },
   ];
   const PRICE = 0.15, CROWD = 1.3;         // 愿望应验：菜价、客人各多几成

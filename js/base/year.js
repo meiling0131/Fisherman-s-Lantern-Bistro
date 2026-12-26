@@ -29,7 +29,7 @@
     11: { id: 'exam', name: '会试', only: 1, desc: '街坊都点鲤鱼，替他讨彩头', like: (r) => !!r.needs.carp },
     13: { id: 'qingming', name: '清明', desc: '踏青去，地上的艾草多一倍', wild: true },
     14: { id: 'list', name: '放榜', only: 1, desc: '街坊来道喜，客人多三成', crowd: 1.3 },
-    17: { id: 'dragon', name: '端午', desc: '一早多来一趟鱼汛', run: true },
+    17: { id: 'dragon', name: '端午', desc: '一早来一趟大鱼汛', run: true },
     21: { id: 'seven', name: '七夕', desc: '客人成双成对地来', pair: true },
     24: { id: 'moon', name: '中秋', desc: '月亮最圆，客人多三成', crowd: 1.3, clear: true },
   };

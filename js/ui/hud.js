@@ -7,7 +7,6 @@
 
   let hud = null, cache = {}, big = null;      // cache 上一遍写的是什么，没变就不动节点；big 大按钮上现在这句
   const el = {};
-  const RUN_BEACH = { x: 19, y: 29 };       // 海边来鱼汛时，站在这儿够得着
 
   // ---------- 搭建 ----------
   function build() {
@@ -100,13 +99,9 @@
   /** 点顶上的横幅：去该去的地方。 */
   function onEvent(kind) {
     if (U.strips[kind]) { U.strips[kind].tap(); return sync(); }
-    const run = G.Events.run;
     if (kind === 'trip') G.Sim.visit(G.map.objects.find((o) => o.act === 'cart'));
     else if (kind === 'glow') U.toast('渔火时刻：菜价翻倍，客人不会等急');
-    else if (kind === 'run' && run) {
-      const at = run.kind === 'sea' ? RUN_BEACH : G.map.spots.fisherRiver[1];
-      G.Sim.navigate({ x: at.x * G.TILE + 8, y: at.y * G.TILE + 8 });
-    } else if (kind === 'book') {
+    else if (kind === 'book') {
       const it = G.Booking.lack(G.state);
       if (it) G.Panels.seek(it); else G.Panels.open('plan');
     } else if (kind === 'feast') G.Panels.open('plan');
@@ -220,12 +215,11 @@
   }
 
   function syncEvents(s) {
-    const L = G.Glow, run = G.Events.run, home = G.Town.at && G.Town.news(s);
+    const L = G.Glow, home = G.Town.at && G.Town.news(s);
     for (const k of Object.keys(U.strips)) banner(k, U.strips[k].data(s));
     banner('trip', home && { icon: home.open ? 'open' : 'closed', frac: (G.Town.LATE - s.clock) / (G.Town.LATE - G.DAY_START),
       text: home.idle ? '家里到点开了门，没人照应' : home.open ? `家里开着门，${home.guests ? home.guests + ' 位客人' : '等客人来'}` : home.guests ? `家里收了牌，还有 ${home.guests} 位在吃` : '家里' + G.Hours.say(s), n: home.earned ? '+' + home.earned : '' });
     banner('glow', L.active() && { icon: 'open', text: '渔火时刻，菜价翻倍', n: '+' + L.result.earned, frac: L.left / L.dur });
-    banner('run', run && { icon: 'wave', text: run.kind === 'sea' ? '海边来鱼汛了，快去' : '河里来鱼汛了，快去', n: run.streak > 1 ? `连抓 ${run.streak}` : `${run.caught} 条`, frac: 1 - run.t / run.dur });
     const o = G.Booking.today(s), here = o && o.state === 'in', have = o && o.n - G.Booking.short(s);
     banner('book', o && (here || !o.state) && {
       icon: o.dish, frac: here ? o.got / o.n : have / o.n, n: here ? `端上 ${o.got}/${o.n}` : have < o.n ? `料 ${have}/${o.n}` : '料齐了',
@@ -357,6 +351,7 @@
     else if (asked.forte !== G.Craft.pending(s) && G.Craft.pending(s)) G.Panels.open('forte', G.Craft.pending(s));
     else if (asked.draws !== s.draws && G.Perks.pending(s)) { asked.draws = s.draws; G.Panels.open('perk'); }
     else if (G.CatUI.due(s)) G.CatUI.play(s);
+    else if (G.RunUI.due(s)) G.RunUI.play(s);
   }
 
   U.refresh = () => { cache = {}; sync(); };
@@ -370,7 +365,7 @@
   }
 
   // 各块界面：init(hud, layer) 挂上去，update(dt) 每帧。先挂的先听见消息，提示条得排头一个
-  const MODS = ['Toasts', 'Panels', 'Scenes', 'Arcade', 'Fair', 'TownUI', 'OutingUI', 'FlavorUI', 'BazaarUI', 'PlayUI', 'SideUI', 'Talk', 'DayUI', 'DayPlayUI', 'FarmUI', 'CrowdUI', 'TermUI', 'HomeUI', 'WearUI', 'CatUI', 'SeaUI'];
+  const MODS = ['Toasts', 'Panels', 'Scenes', 'Arcade', 'Fair', 'TownUI', 'OutingUI', 'FlavorUI', 'BazaarUI', 'PlayUI', 'SideUI', 'Talk', 'DayUI', 'DayPlayUI', 'FarmUI', 'CrowdUI', 'TermUI', 'HomeUI', 'WearUI', 'CatUI', 'SeaUI', 'RunUI'];
   let keyAcc = 0, acc = 0;
   U.update = (dt) => {
     for (const m of MODS) if (G[m].update) G[m].update(dt);
@@ -381,7 +376,7 @@
   };
 
   // 这些事一出，马上对一遍，不等那 0.2 秒
-  const NOW = ['open:changed', 'floor', 'run:start', 'glow:full', 'glow:on', 'glow:off', 'customer:want', 'customer:ordered', 'customer:swap', 'customer:served', 'wish:new', 'teach:done', 'shift:end', 'trap:haul', 'auto:collect', 'resident:train',
+  const NOW = ['open:changed', 'floor', 'run:start', 'run:wave', 'glow:full', 'glow:on', 'glow:off', 'customer:want', 'customer:ordered', 'customer:swap', 'customer:served', 'wish:new', 'teach:done', 'shift:end', 'trap:haul', 'auto:collect', 'resident:train',
     'book:chosen', 'book:short', 'book:come', 'book:done', 'book:miss', 'inn:ask', 'inn:give', 'inn:tidy', 'inn:pay', 'boat:come', 'boat:leave', 'home:enter', 'home:leave', 'home:wake', 'fest:done', 'tale:meet', 'tale:seat', 'tale:boat', 'tale:home', 'farm:open', 'farm:done', 'farm:prowl', 'farm:shoo'];
   U.init = (opts) => {
     const layer = document.getElementById('layer'), on = G.bus.on, near = G.Town.hear;      // near 只听跟前的，人在外镇时家里的不算

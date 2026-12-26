@@ -32,7 +32,7 @@
    * when(s) 用得上才发；begin(s) 管用的每天早上、还有抽到的时候做一下；by 几点以前抽，今天才算一天；line 是签上那句话。
    */
   G.CARDS = {
-    run: { name: '鱼信', days: 2, desc: '鱼汛每天多来一趟，鱼也更多', icon: 'wave', line: '河神捎话：明早有货' },
+    run: { name: '鱼信', days: 2, get desc() { return G.state && G.Events.rare(G.state) ? '稀罕的鱼汛更容易来' : '鱼汛每天多来一趟，鱼也更多'; }, icon: 'wave', line: '河神捎话：近日有货' },
     giant: { name: '大物', days: 3, desc: '大个头的鱼多两倍', icon: 'carp', line: '今日出门，宜带大桶' },
     critic: { name: '食评家', days: 2, desc: '美食家常来，爱吃完美菜', icon: 'star', line: '有贵客，嘴刁，钱多' },
     night: { name: '夜市', days: 2, desc: '17 点以后客人多七成', icon: 'moon', line: '天黑好办事，先办肚子' },

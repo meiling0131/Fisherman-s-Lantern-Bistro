@@ -91,8 +91,9 @@
   /** 日程里的一行：几点、什么事、过去了没有。 */
   function timeRow(s, x) {
     const run = G.THEMES[G.Feast.theme(s)], end = x.to || x.from + 1.1, boat = s.daily.boat;
-    const past = s.clock >= end || (x.kind === 'boat' && boat.gone) || (x.kind === 'book' && G.Booking.today(s).state !== '');
-    const [icon, text] = x.kind === 'run' ? ['wave', (x.sea ? '海边来鱼汛' : '河里来鱼汛') + (run && run.run === (x.sea ? 'sea' : 'river') ? `，多是${fishOf(G.Feast.theme(s))}` : '')]
+    const past = (x.rare ? s.daily.fired[x.rare.key] : s.clock >= end) || (x.kind === 'boat' && boat.gone) || (x.kind === 'book' && G.Booking.today(s).state !== '');
+    const [icon, text] = x.rare ? [x.rare.waves[0][0], G.RunUI.row(s, x.rare)]
+      : x.kind === 'run' ? ['wave', (x.sea ? '海边来鱼汛' : '河里来鱼汛') + (run && run.run === (x.sea ? 'sea' : 'river') ? `，多是${fishOf(G.Feast.theme(s))}` : '')]
       : x.kind === 'book' ? [x.note.dish, `${x.note.who}来 ${x.note.n} 位，都吃${G.RECIPES[x.note.dish].name}${{ done: '。都端上了', miss: '。没吃成', in: '。已经来了' }[x.note.state] || ''}`]
       : x.kind === 'boat' ? ['boat', boat.gone ? `货船开走了，装了 ${boat.list.filter((o) => o.done).length} 箱` : '货船靠岸，来收三箱鱼']
       : ['open', [x.kind === 'lunch' ? '午市' : '晚市', G.Crowd.meal(G.Crowd.of(s), x.kind)].filter(Boolean).join('，')];
@@ -163,6 +164,7 @@
         const f = sum.feast, name = G.THEMES[f.theme].name;
         left += `<div class="feast-end">${ico('plaque' + f.medal, 'xl')}<div><b>${name} · ${f.medal ? '得了' + G.Feast.MEDALS[f.medal] : '没得匾'}</b><span>卖出 ${f.sold} 份主题菜${f.medal < 3 ? `，${G.Feast.MEDALS[f.medal + 1]}要 ${f.goals[f.medal]} 份` : '，这类菜以后都卖贵 ' + pct(G.Feast.MARKUP[3])}</span></div></div>`;
       }
+      left += G.RunUI.omen(G.state);
       if (sum.story) left += P.speaker(Object.assign({ gift: sum.story }, sum.story), `${sum.story.name} · ${sum.story.title}`);
       tiles += tile('营业收入', `${ico('coin', 's')}+${sum.earned}`, 'plus');
       tiles += tile('其中小费', `${ico('coin', 's')}+${sum.tips}`, 'plus');
