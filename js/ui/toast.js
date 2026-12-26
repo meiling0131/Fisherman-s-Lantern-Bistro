@@ -19,11 +19,12 @@
   /** 攒着没说的都不说了。 */
   T.hush = () => { early.length = 0; };
 
-  U.toast = (text, kind) => {
+  /** wait：不是她点出来的，早上那几个大字还挂着就先攒着。 */
+  U.toast = (text, kind, wait) => {
     if (!box || !text) return;
     if (G.Town.muted) text = '家里捎信：' + text;
     if (G.Sim.resting) return G.CrowdUI.hold(text, kind);      // 歇着呢，起来再说
-    if (performance.now() >= still) return show(text, kind);
+    if (performance.now() >= (wait ? say : still)) return show(text, kind);
     if (!early.some((q) => q[0] === text)) early.push([text, kind]);
   };
   function show(text, kind) {

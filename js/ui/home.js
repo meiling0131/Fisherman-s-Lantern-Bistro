@@ -756,7 +756,7 @@
     around.classList.toggle('off', busy);
     if (enter.hidden) return;
     around.querySelector('b').textContent = WALLS[G.Home.map.frame.v];
-    if (!s.flags.around) { s.flags.around = true; G.UI.toast('整间屋能转着看：按「布置」上头那两个圆钮', 'good'); }
+    if (!s.flags.around) { s.flags.around = true; G.UI.toast('整间屋能转着看：按「布置」上头那两个圆钮', 'good', true); }
     const n = mine(s), dot = enter.querySelector('em');
     dot.hidden = !n;
     dot.textContent = n;
