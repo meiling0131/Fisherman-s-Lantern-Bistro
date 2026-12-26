@@ -301,7 +301,7 @@
         if (d < bestD) { bestD = d; best = o; }
       }
     }
-    return best && { kind: 'thing', label: best.act === 'furn' ? G.FURNITURE[best.id].label : best.act === 'cat' ? '摸摸' + best.who.name : LABELS[best.act], target: best };
+    return best && { kind: 'thing', label: best.act === 'furn' ? G.FURNITURE[best.id].label : best.act === 'cat' ? '摸摸' + best.who.name : best.act === 'guest' && best.who.id === 'zhou' && G.Zhou.panel && G.Zhou.warm() ? '给他换身衣裳' : LABELS[best.act], target: best };
   };
   /** 刚接出来、还没进去过，又走得进去的那一间。 */
   const middle = (q) => ({ x: q.x + (q.w >> 1), y: q.y + (q.h >> 1) + 1 });
@@ -334,6 +334,7 @@
       case 'table': {
         const note = G.Booking.today(s);
         if (G.Tale.mail(s)) open('letter');
+        else if (G.Zhou.panel && G.Zhou.mail(s)) open('zhoumail');
         else if (G.Booking.offer(s).length) open('book');
         else if (note && !note.state) say(`${note.at} 点，${note.who}来 ${note.n} 位，都吃${G.RECIPES[note.dish].name}`);
         else if (s.tale.read) open('letter', { i: s.tale.read - 1 });
@@ -404,7 +405,7 @@
   H.guide = () => {
     const s = G.state, fresh = unseen(s);
     const [act, label] = bedtime(s) ? ['bed', G.Tale.due(s) ? '他今晚就到' : '上床睡觉']
-      : G.Tale.mail(s) ? ['table', '看看桌上的信']
+      : G.Tale.mail(s) ? ['table', '看看桌上的信'] : G.Zhou.panel && G.Zhou.mail(s) ? ['table', '看看他的回话']
       : !s.flags.hopes && G.Year.nth(s) >= 2 ? ['hopes', '看看墙上的灯']
       : fresh ? ['room', fresh.ask]                                                   // 只提这一回，天天有的往后放
       : G.Booking.offer(s).length ? ['table', '看看桌上的条子']

@@ -201,6 +201,8 @@
   /** 绣娘阿锦：藕色衫子，头发挽着，说话很小声。 */
   A.JIN = { skin: 0, hair: 0, style: 'bun', shirtColor: '#c9b4e0', pantsColor: '#7f6aa8', cut: 'dress', trim: '#fff3d6', sash: '#f3d27a' };
 
+  Object.assign(A, { garment, paint, centre });                  // 阿舟的衣裳图标照这几样画，见 art/zhouicons.js
+
   A.stage = () => memo('stage', () => {
     const b = Px.brush(A.W, A.H), wood = PAL.floorWood;
     b.r(0, 0, 36, 24, '#f3e3bd');

@@ -11,9 +11,11 @@
 
   /** 早上驮来、捎来的东西怎么说；什么都没有是空串。 */
   V.morning = (s) => {
-    const got = s.daily.side, ids = Object.keys(got).filter((id) => id !== 'wood'), many = (list) => list.map((id) => `${G.ITEMS[id].name} ×${got[id]}`).join('、');
+    const fee = s.daily.zhou.gift || {}, got = {};                    // 学生家里送的谢礼混在里头，另说一句
+    for (const id of Object.keys(s.daily.side)) if (s.daily.side[id] > (fee[id] || 0)) got[id] = s.daily.side[id] - (fee[id] || 0);
+    const ids = Object.keys(got).filter((id) => id !== 'wood'), many = (list, from) => list.map((id) => `${G.ITEMS[id].name} ×${(from || got)[id]}`).join('、');
     const spice = ids.filter((id) => id === 'cumin' || id === 'chili'), cold = ids.filter((id) => !spice.includes(id));
-    return [spice.length && L.NEWS.camel(many(spice)), got.wood && L.NEWS.wood(got.wood), cold.length && L.NEWS.bei(many(cold))].filter(Boolean).join('。');
+    return [spice.length && L.NEWS.camel(many(spice)), got.wood && L.NEWS.wood(got.wood), cold.length && L.NEWS.bei(many(cold)), G.sum(fee) && G.ZhouLore.FEE(many(Object.keys(fee), fee))].filter(Boolean).join('。');
   };
   /** 能动工了：小馆还差几级的，一并说。 */
   V.open = (s, { site, lv }) => {

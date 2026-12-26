@@ -4,7 +4,7 @@
   'use strict';
 
   const TILE = G.TILE, H = G.Home, F = G.HomeFolk, { mark, thing, person, settle, arrive } = F.kit;
-  const SCHOOL = 9;                             // 几点他去学里教书
+  const SCHOOL = 9, STROLL = 8;                 // 几点他去学里教书；歇课那天几点他出门，在村里转
   const LINGER = { call: 12, zhou: 18 };        // 说完话、打完水，过几秒挪到院子里坐下
   const dry = (s) => s.daily.weather !== '小雨';      // 冬天的「飘雪」也是它
 
@@ -75,12 +75,13 @@
     [dry, '水缸打满了。鞋也打满了。'], [(s) => !dry(s), '下着呢，院子不用浇了。'], [any, '粥在锅里温着，你先吃。'], [has('clothesline'), '衣裳晾上了。袜子只找着一只。'],
     [any, '昨晚改作业。豆包那张，画的是碗。'], [has('henhouse'), '我去摸蛋，它啄我。还是你去。'], [look('autumn'), '高处那几个柿子，留给鸟吧。我够不着。'], [(s) => !dry(s), '伞挂在门后头了，出门记着拿。'],
     [has('hammock'), '吊床我试过了。翻了一回，不疼。'], [look('snow'), '雪扫出一条道了，别踩边上。'], [has('string_lights'), '这一溜灯我数过了，一盏没坏。'], [look('spring'), '草冒出来了。我绕着走的。'],
-    [() => !!F.cat && !!F.fly, () => `${F.cat.name}扑了一早上蝴蝶，一只没扑着。`], [has('arbor'), '藤我绑了三道，风吹不倒。'], [look('summer'), '井里镇着西瓜，晌午回来切。'], [any, '学里还早，我再坐一会儿。'],
+    [() => !!F.cat && !!F.fly, () => `${F.cat.name}扑了一早上蝴蝶，一只没扑着。`], [has('arbor'), '藤我绑了三道，风吹不倒。'], [look('summer'), '井里镇着西瓜，晌午回来切。'], [(s) => !G.Zhou.off(s), '学里还早，我再坐一会儿。'],
+    [(s) => G.Zhou.off(s), '今天歇课。有什么要搬的、要修的，先紧着我。'],
   ];
   /** 今早他在不在院子里：回来了、有院子、还没到上学的钟点，外头也没有他的事。 */
   function around(s) {
     const e = G.Days.today(s), t = e && (typeof e.task === 'function' ? e.task(s) : e.task);
-    return s.tale.home > 0 && s.clock < SCHOOL && !!room('yard') && !(e && e.who === 'azhou') && !(t && t.who && t.who.includes('azhou'));
+    return s.tale.home > 0 && s.clock < (G.Zhou.off(s) ? STROLL : SCHOOL) && !G.Tale.zhou && !!room('yard') && !(e && e.who === 'azhou') && !(t && t.who && t.who.includes('azhou'));
   }
 
   // ---------- 猫 ----------

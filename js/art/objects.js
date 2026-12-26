@@ -313,11 +313,11 @@
     return out(b);
   });
   /** 接他回来的船：不装货，船头挂一盏灯，他就站在灯下。empty 是人已经下船了。 */
-  O.skiff = (empty, step) => memo(`skiff:${empty ? 1 : 0}:${step}`, () => {
+  O.skiff = (empty, step) => memo(`skiff:${empty ? 1 : 0}:${step}:${empty ? '' : G.Zhou.on(G.state)}`, () => {
     const boat = O.boat(0, step), up = 14, b = Px.brush(boat.width + 4, boat.height + up);
     b.put(boat, 0, up);
     b.r(19, up - 6, 1, 22, '#7a4c2c').r(18, up - 6, 3, 1, '#7a4c2c').put(G.Extras.lamp(), 15, up - 5);
-    if (!empty) b.put(S.char(S.ZHOU).right[0], 2, 0);
+    if (!empty) b.put(S.char(S.him(G.state)).right[0], 2, 0);
     return b.c;
   });
   /** 渡口的牌子：木桩上钉一块画着船的板。 */

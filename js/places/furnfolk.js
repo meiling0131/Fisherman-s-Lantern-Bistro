@@ -57,6 +57,7 @@
 
   F.chat = (o) => {
     const p = o.who;
+    if (p.id === 'zhou' && G.Zhou.again()) return;      // 刚跟他说过话：给他换衣裳
     if (!p.on) { G.Actor.face(p.actor, G.player.x, G.player.y); p.hold = TALK; }
     G.bus.emit('home:say', { name: p.name, text: p.lines[p.n++ % p.lines.length], who: p });
   };

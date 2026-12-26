@@ -64,6 +64,7 @@
     for (const [evt, fn] of hooks) { G.bus.off(evt, fn); G.bus.on(evt, fn); }
     G.state = state;
     G.Tale.init();
+    G.Zhou.init();
     G.Side.init();
     G.Town.init();
     G.Sea.init();
@@ -1091,6 +1092,7 @@
     G.Pot.update(s, dt);
     if (me && !s.flags.reachedRiver && nearRiver(G.player)) s.flags.reachedRiver = true;
     G.Tale.update(dt, s);
+    G.Zhou.update(dt, s);
     G.Cats.update(dt, s, me);
     G.Days.update(dt, s, me);
   };
@@ -1201,6 +1203,7 @@
     G.Auto.overnight(s, night);
     G.Farm.overnight(s, night);
     G.Flavor.morning(s);
+    G.Zhou.morning(s);
     G.Side.morning(s);
     G.Sea.morning(s);
     G.Decor.morning(s);
@@ -1271,6 +1274,7 @@
     G.Glow.reset();
     G.Hours.init();
     G.Tale.init();
+    G.Zhou.init();
     G.Side.init();
     G.Farm.init();
     G.Fishing.init(G.map, s);

@@ -172,10 +172,10 @@
   const out = (look) => [{ at: [0, 42, 80, 6], grass: FIELD[look], tuft: dim(FIELD[look][3], 0.1), flowers: look === 'spring' ? [WHITE, '#ffd65a', '#f29aa6', '#c8b4f0'] : FIELD[look], more: 0.8 }];
   A.add('capital', {
     parts: Object.assign(me.parts, { far, slabs, house }),
-    cards: { gate: (b, s) => { const q = A.look('capital', s), S = G.Sprites; K.sky(b, 116, 66, SKY()); b.r(0, 60, 116, 16, FIELD[q][1]); road(b, q, 42, 60, 32, 20); return b.put(far(q === 'snow'), 15, -3).put(plant('capitaltree', 0, q), -26, -4).put(plant('capitaltree', 0, q), 84, -4).put(S.char(S.her(s)).up[0], 43, 50).put(S.char(S.ZHOU).up[0], 57, 50).c; },
+    cards: { gate: (b, s) => { const q = A.look('capital', s), S = G.Sprites; K.sky(b, 116, 66, SKY()); b.r(0, 60, 116, 16, FIELD[q][1]); road(b, q, 42, 60, 32, 20); return b.put(far(q === 'snow'), 15, -3).put(plant('capitaltree', 0, q), -26, -4).put(plant('capitaltree', 0, q), 84, -4).put(S.char(S.her(s)).up[0], 43, 50).put(S.char(S.him(s)).up[0], 57, 50).c; },
       sky: (b, s) => {
         const q = A.look('capital', s), snow = q === 'snow', S = G.Sprites, w = Object.assign(Px.brush(WIDE, 200), { x: 0, y: 0 }), gate = plant('capitalpalace', 0, q);
-        road(w, q, 592, 144, 112, 56, 1); palace(w, snow); b.put(w.c, -582, -92).put(gate, 58 - gate.width / 2, 52 - gate.height).put(S.char(S.her(s)).up[0], 42, 54).put(S.char(S.ZHOU).up[0], 58, 54);
+        road(w, q, 592, 144, 112, 56, 1); palace(w, snow); b.put(w.c, -582, -92).put(gate, 58 - gate.width / 2, 52 - gate.height).put(S.char(S.her(s)).up[0], 42, 54).put(S.char(S.him(s)).up[0], 58, 54);
         times(snow ? 60 : 26, (i) => { const x = hash2(i, 3), y = hash2(3, i), a = i * 0.25; if (snow) b.r(x * 116, y * 76, 1 + i % 2, 1 + i % 2, WHITE); else dove(b.g, 58 + Math.cos(a) * (42 + 14 * x), 25 + Math.sin(a) * (15 + 9 * y), i, i % 3, Math.sin(a) > 0 ? -1 : 1); }); return b.c;
       } },
     seasons: true, song: 'capitalstreet',

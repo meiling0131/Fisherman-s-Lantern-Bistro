@@ -8,7 +8,7 @@
 
   let j = null, c = null;
   const { rect, oval, frame, put, person, number } = G.Arcade.pens(() => c);
-  const big = (look, x, y, k, dir = 'down') => put(S.char(look)[dir][0], x - 8 * k, y - 22 * k, k), her = () => S.her(G.state), mid = (img, x, y, k = 1) => put(img, x - img.width * k / 2, y - img.height * k / 2, k);
+  const big = (look, x, y, k, dir = 'down') => put(S.char(look)[dir][0], x - 8 * k, y - 22 * k, k), her = () => S.her(G.state), him = () => S.him(G.state), mid = (img, x, y, k = 1) => put(img, x - img.width * k / 2, y - img.height * k / 2, k);
   const pale = (a, fn) => { c.globalAlpha = a; fn(); c.globalAlpha = 1; }, glow = (x, y, r, a) => pale(a, () => { c.globalCompositeOperation = 'lighter'; put(T.halo(r), x - r, y - r); c.globalCompositeOperation = 'source-over'; });
   /** 只画一回的底：一层层 [y, 高, 颜色]。 */
   const still = (key, rows, fn) => put(memo(key, () => { const b = G.Px.brush(150, 104); rows.forEach(([y, h, col]) => b.r(0, y, 150, h, col)); if (fn) fn(b); return b.c; }), 0, 0);
@@ -49,7 +49,7 @@
     draw: () => {
       const e = j.eat < 0 ? -1 : j.t - j.from, n = Math.floor(clamp((e - 0.5) / 0.55, 0, 4)), chew = e > 0.5 && e < 3.2 && Math.floor(e * 7) % 2, idle = e < 0 || e > 3, dark = K.dark(G.state);
       still('snack' + dark, [[0, 104, dark ? '#343960' : '#ecc48a'], [78, 26, dark ? '#5a4c60' : '#c8a890']]); put(sprites.capitalsnack(j, j.t), 19, -2, 2);
-      big(her(), 20, 122 + (n % 2 && chew), 3, idle ? 'right' : 'down'); big(S.ZHOU, 130, 122 + (!(n % 2) && chew), 3, idle ? 'left' : 'down');
+      big(her(), 20, 122 + (n % 2 && chew), 3, idle ? 'right' : 'down'); big(him(), 130, 122 + (!(n % 2) && chew), 3, idle ? 'left' : 'down');
       if (e < 0 || n > 3) return;
       const k = 1 - n / 4, y = 104 - Math.min(1, e / 0.4) * 50;
       if (n > j.n) { j.n = n; play('pop', 0.6); j.fx.spark(51 + 48 * k, y + 26, 9, [GOLD, '#e0a04a', PAPER], 30); }
@@ -80,7 +80,7 @@
         rect(x, 7, 1, y - 16, '#8a5a48'); mid(T.lantern((n * 2 + G.state.day) % 5, on), x, y, 2.5);
         if (on) mid(I.get(called(B.riddles[i].a[0])[0]), x, y, 1.5); else if (n === j.k) { rect(x - 5, y + 18, 10, 21, PAPER); rect(x - 5, y + 18, 10, 2, RED); times(3, (k) => { rect(x - 3, y + 24 + k * 5, 6, 1, INK); rect(x - k % 2, y + 22 + k * 5, 1, 4, INK); }); }
       });
-      big(her(), 34, 116, 2, 'up'); big(S.ZHOU, 58, 116, 2, 'up'); big(L.capitalfang, 124, 112, 2, 'left');
+      big(her(), 34, 116, 2, 'up'); big(him(), 58, 116, 2, 'up'); big(L.capitalfang, 124, 112, 2, 'left');
     },
   });
 
@@ -132,7 +132,7 @@
       const x = lerp(84, 73, dip), y = lerp(48, 78, dip), pole = (w, d, col) => times(30, (i) => rect(x + i + d, y - i * 1.7 + d, w, w, col)), tines = (w, d, col) => times(3, (i) => rect(x - 5 + i * 5 + d, y, w, 10, col));
       pole(4, -1, INK); tines(4, -1, INK); pole(2, 0, '#c08a52'); tines(2, 0, '#e2e8f0'); rect(x - 5, y, 12, 2, '#c4c8d4');
       if (j.t - j.up < 1.4) mid(head, x + 1, y + 9 + Math.sin(j.t * 24), 2);
-      person(her(), 18, 38, 'right'); person(S.ZHOU, 36, 38, 'right');
+      person(her(), 18, 38, 'right'); person(him(), 36, 38, 'right');
       times(K.FORK.FISH, (i) => pale(g.log[i] === 'hit' ? 1 : i < g.log.length ? 0.35 : 0.12, () => put(head, 3 + i * 14, 88)));
     },
   });
@@ -154,7 +154,7 @@
       times(8, (i) => { const h = g.hold ? 9 + 7 * Math.sin(j.t * 13 + i * 2) : 3; rect(38 + i * 4, 94 - h, 4, h, i % 2 ? '#f0883a' : GOLD); });
       if (g.hold && Math.random() < 0.5) { play('sizzle', 0.2); j.fx.puff(38 + Math.random() * 30, 14); }
       times(Math.round(clamp((v - 0.45) * 26, 0, 14)), (i) => { const u = (j.t * 0.6 + i / 9) % 1; pale(0.6 * (1 - u), () => oval(52 + Math.sin(i * 2 + j.t) * 12 + u * 20, 20 - u * 30, 4 + u * 9, 3 + u * 6, INK)); });
-      big(L.capitalhu, 108, 88, 2, 'left'); big(S.ZHOU, 135, 90 - (just() ? Math.abs(Math.sin(j.t * 9)) * 5 : 0), 2, 'left');
+      big(L.capitalhu, 108, 88, 2, 'left'); big(him(), 135, 90 - (just() ? Math.abs(Math.sin(j.t * 9)) * 5 : 0), 2, 'left');
       frame(10, 94, 130, 6); [[0, RAW, '#8fb4c8'], [RAW, AU, '#e8b84a'], [AU, JUST, INK], [JUST, FULL, RED]].forEach(([a, b, col]) => rect(10 + a / FULL * 130, 94, (b - a) / FULL * 130, 6, col));
       rect(10 + AU / FULL * 130, 91, (JUST - AU) / FULL * 130, 2, GOLD); rect(9 + v * 130, 90, 3, 13, INK); rect(10 + v * 130, 91, 1, 11, PAPER);
     },
@@ -202,7 +202,7 @@
       if (!(e > 0.6)) pale(e > 0 ? 1 - e / 0.6 : 1, () => put(T.cover(), x - 11, 43 - (e > 0 ? e * 60 : 0)));
     });
     put(sprites.capitalgong({}, j.t - j.bang < 0.7 ? j.t * 9 : 0), 0, 58); person(L.capitaljin, 36, 100);
-    times(6, (i) => put(S.char(i === 2 ? S.ZHOU : CROWD[i]).up[0], 48 + i * 17, 92 - hop(i * 2)));
+    times(6, (i) => put(S.char(i === 2 ? him() : CROWD[i]).up[0], 48 + i * 17, 92 - hop(i * 2)));
   };
   /** 三位跟前。 */
   const bench = () => {

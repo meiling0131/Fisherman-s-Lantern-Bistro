@@ -129,7 +129,7 @@
       boat(Math.round(26 + 6 * Math.sin(t * 0.12)), 66); boat(Math.round(48 + 4 * Math.sin(t * 0.1 + 2)), 62);
       if (dark) {
         const { door, w: W, h: H } = A.YARD;
-        if (s.tale.home > 0) G.Scenery.kit.person(g, G.Sprites.ZHOU, 'down', door + 14, 131);
+        if (s.tale.home > 0) G.Scenery.kit.person(g, G.Sprites.him(s), 'down', door + 14, 131);
         G.Scenery.kit.night(g, W, H, 0.42, pic.lamps.concat({ x: 27, y: 62, r: 9 }, { x: 49, y: 58, r: 8 }));
         if (s.buildings.pier >= 3) { const k = Math.max(0, Math.sin(t * 1.3)); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,236,170,${(0.3 * k).toFixed(2)})`; for (let i = 0; i < 40; i++) g.fillRect(274 - i * 2, 38 - (i >> 3), 2, 2 + (i >> 2)); g.globalCompositeOperation = 'source-over'; }
       } else if (s.tale.home > 0) for (let i = 0; i < 4; i++) { const k = (t * 0.22 + i / 4) % 1, n = 2 + Math.floor(k * 4); g.fillStyle = `rgba(250,246,240,${(0.7 * (1 - k)).toFixed(2)})`; g.fillRect(Math.round(A.YARD.door + 22 + 6 * k + 2 * Math.sin(t + k * 5)), Math.round(pic.top + 4 - 26 * k), n, n); }

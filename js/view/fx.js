@@ -16,8 +16,15 @@
   /** 飘字。opts: { color, icon, dur, big, size 字号（逻辑像素） } */
   R.float = (x, y, text, opts) => {
     const o = opts || {};
-    floats.push({ x, y, text, color: o.color || '#fff8e8', icon: o.icon, t: 0, dur: o.dur || 1.2, size: o.size || (o.big ? 9 : 7) });
+    floats.push({ x, y, text, color: o.color || '#fff8e8', icon: o.icon, t: 0, dur: o.dur || 1.2, size: o.size || (o.big ? 9 : 7), keep: o.keep });
     if (floats.length > 14) floats.shift();
+  };
+  const LINE = 14, STEP = 9, TOP = 8;         // 说一句话：一行几个字，行距，离画面顶上多远（逻辑像素；顶上那一排是牌子）
+  /** 头顶冒出一句话：长的断在标点后头，叠成几行，末一行在 y；人站在画面边上，字也不出去（keep 是第几行）。opts 跟 R.float 一样，不写 dur 就按长短来。 */
+  R.say = (x, y, text, opts) => {
+    const rows = [''];
+    for (const p of text.match(/[^，。！？；：…]*[，。！？；：…]*[」』]?/g)) { const k = rows.length - 1; if (rows[k] && (rows[k] + p).length > LINE) rows.push(p); else rows[k] += p; }
+    rows.forEach((row, i) => R.float(x, y - STEP * (rows.length - 1 - i), row, Object.assign({ dur: 1.7 + text.length * 0.07, keep: i + 1 }, opts)));
   };
   /** 从 (x, y) 迸出 n 点碎屑：speed 多快，grav 往下坠多快，life 飞几秒。 */
   R.burst = (x, y, n, colors, speed, grav, life) => {
@@ -100,7 +107,9 @@
     fg.lineWidth = Math.max(2, U * 1.3); fg.strokeStyle = PAL.line;
     each(floats, dt, (f, k) => {
       fg.font = `${Math.round(f.size * U)}px "ZCOOL KuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif`;
-      const icon = f.icon && 10 * U || 0, x = (f.x - cam.x) * U - (fg.measureText(f.text).width + icon) / 2, y = (f.y - cam.y - 16 * (1 - Math.pow(1 - k, 2))) * U;
+      const icon = f.icon && 10 * U || 0, wide = fg.measureText(f.text).width + icon;
+      let x = (f.x - cam.x) * U - wide / 2, y = (f.y - cam.y - 16 * (1 - Math.pow(1 - k, 2))) * U;
+      if (f.keep && onScreen(f.x - 40, f.y - 60, 80, 90)) { x = G.clamp(x, 3 * U, Math.max(3 * U, fg.canvas.width - wide - 3 * U)); y = Math.max(y, (TOP + STEP * f.keep) * U); }
       fg.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
       if (icon && G.Icons.has(f.icon)) fg.drawImage(G.Icons.get(f.icon), x, y - 5 * U, 9 * U, 9 * U);
       fg.strokeText(f.text, x + icon, y);
@@ -278,7 +287,7 @@
       R.burst(p.x, p.y - lift(p) - 26, 20, ['#ffb0c4', '#ffd65a', '#fff6c8'], 62, 70, 1.3);
     });
     on('tale:lamp', (e) => { R.float(e.x, e.y - 30, '点上了', { icon: 'lantern', big: true, color: GOLD, dur: 2.2 }); R.burst(e.x, e.y - 22, 10, SPARKS, 40, 40, 1); });
-    on('tale:chat', (e) => R.float(e.x, e.y - 30, e.text, { color: '#d8f0ff', dur: 2.4 }));
+    on('tale:chat', (e) => R.say(e.x, e.y - 30, e.text, { color: '#d8f0ff' }));
     // 点到街坊：头顶冒出名字和在做什么
     on('resident:tap', (e) => {
       const r = e.resident;

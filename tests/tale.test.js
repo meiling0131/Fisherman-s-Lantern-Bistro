@@ -491,8 +491,9 @@ test('点他，他说句话', () => {
   const log = record('tale:chat'), z = T().zhou.actor;
   G.Sim.tap(z.x, z.y - 6);
   assert.equal(log.length, 1);
-  assert.ok(W().CHAT.includes(log[0].p.text));
-  for (const t of W().CHAT) assert.ok(t.length <= 18, t);
+  const said = W().CHAT.concat(G.ZhouLore.LAMP);              // 原来那几句，加上他回来以后添的
+  assert.ok(said.includes(log[0].p.text), log[0].p.text);
+  for (const t of said) assert.ok(t.length <= 18, t);
 });
 
 // ---------- 画面上的话 ----------

@@ -111,7 +111,7 @@
   const HER = () => G.Story.HER, HIM = () => G.Story.HIM;
   /** 按名字叫人：look 是他的样子，put 让他站着，说话时颠一下。who(名字) 管阿渔、阿舟以外的人。 */
   const cast = (who) => {
-    const look = (v, n) => (n === HER() ? S.her(v.s) : n === HIM() ? S.ZHOU : who(n));
+    const look = (v, n) => (n === HER() ? S.her(v.s) : n === HIM() ? (G.Zhou.home(v.s) ? S.him(v.s) : S.ZHOU) : who(n));
     return { look, put: (g, v, n, dir, x, y, o) => person(g, (o && o.look) || look(v, n), dir, x, y, Object.assign({ hop: hop(v, n) }, o)) };
   };
   /** 从 a 走到 b：{ x, walk 迈步用的时间，到了是 0 }。at 是几时动身的，speed 一秒几个像素。 */
@@ -127,12 +127,12 @@
     g.drawImage(c, Math.round(x) - (c.width >> 1), Math.round(y) - (c.height >> 1));
   };
 
-  /** 侧面看的乌篷船，船头朝左，64 × 46。who 站在船头（'zhou' 是阿舟，别的名字是船老大，也可以直接给长相），lamp 是船头挂着灯，his 是阿舟撑船。人先画，船帮盖住脚。 */
-  const boat = (who, lamp, step, right, his) => part(`boat:${who.style ? JSON.stringify(who) : who}:${lamp ? 1 : 0}:${step}:${right ? 1 : 0}:${his ? 1 : 0}`, () => {
+  /** 侧面看的乌篷船，船头朝左，64 × 46。who 站在船头（给长相，或者随便一个名字，那是船老大），lamp 是船头挂着灯，his 是撑船的那位的长相，不写是船老大。人先画，船帮盖住脚。 */
+  const boat = (who, lamp, step, right, his) => part(`boat:${who.style ? JSON.stringify(who) : who}:${lamp ? 1 : 0}:${step}:${right ? 1 : 0}:${his ? JSON.stringify(his) : ''}`, () => {
     const b = Px.brush(68, 48);
     b.line(58, 3 + step * 2, 49 + step, 45, '#c9b45a');
-    b.put(S.char(his ? S.ZHOU : S.BOATMAN).left[0], 47, 9);
-    if (who) b.put(S.char(who === 'zhou' ? S.ZHOU : who.style ? who : S.BOATMAN).left[0], 9, 11);
+    b.put(S.char(his || S.BOATMAN).left[0], 47, 9);
+    if (who) b.put(S.char(who.style ? who : S.BOATMAN).left[0], 9, 11);
     const h = Px.brush(66, 32);
     for (let x = 22; x < 48; x++) {                                       // 乌篷
       const d = (x - 34.5) / 13, up = Math.round(14 * Math.sqrt(Math.max(0, 1 - d * d)));
@@ -374,10 +374,10 @@
       const x = Math.round(G.lerp(W + 14, ox + 52, k)), y = gy - 32 + bob, landed = v.i >= 2 && k > 0.98;
       if (landed && m.land == null) m.land = t;
       const j = m.land == null ? 0 : G.clamp((t - m.land) / 0.55, 0, 1);
-      g.drawImage(boat(j > 0 ? '' : 'zhou', true, Math.floor(t * (k < 0.98 ? 2.4 : 0.7)) % 2), x, y);
+      g.drawImage(boat(j > 0 ? '' : S.him(v.s), true, Math.floor(t * (k < 0.98 ? 2.4 : 0.7)) % 2), x, y);
       if (k < 0.98) { g.fillStyle = 'rgba(220,232,255,0.6)'; for (let i = 0; i < 3; i++) g.fillRect(x + 66 + i * 5 + Math.floor(t * 8) % 3, gy + 7 + (i % 2), 4 - i, 1); }
       person(g, S.her(v.s), 'right', ox + 18, gy - 1, { hop: hop(v, HER()) });
-      if (j > 0) person(g, S.ZHOU, 'left', G.lerp(x + 17, ox + 41, j), gy - 1 - Math.round(Math.sin(j * Math.PI) * 9), { hop: hop(v, HIM()), flat: j < 1 });
+      if (j > 0) person(g, S.him(v.s), 'left', G.lerp(x + 17, ox + 41, j), gy - 1 - Math.round(Math.sin(j * Math.PI) * 9), { hop: hop(v, HIM()), flat: j < 1 });
       held(g, ox + 28, gy - 13);
       lights.push({ x: x + 4, y: y + 15, r: 34 });
       reeds(g, W, H, t, '#0c1230', '#5f72a8');
@@ -419,7 +419,7 @@
         if (STOPS[stop]) lights.push(...STOPS[stop](g, Math.round(x - GAP / 2), gy - 3, t, v.s));
       }
       const step = go ? m.step : 0, y = gy + 8;
-      person(g, S.ZHOU, 'right', cx - 13, y, { walk: step, hop: hop(v, HIM()) });
+      person(g, S.him(v.s), 'right', cx - 13, y, { walk: step, hop: hop(v, HIM()) });
       person(g, S.her(v.s), !go && v.who === HER() ? 'left' : 'right', cx + 13, y, { walk: step, hop: hop(v, HER()) });
       held(g, cx + 1, y - 13 + (step ? Math.floor(step * 7) % 2 : 0));
       lights.push({ x: cx + 1, y: y - 7, r: 44 });
@@ -444,7 +444,7 @@
       person(g, S.OLD_ZHOU, 'left', Math.min(W - 11, cx + (lv < 4 ? 40 : 45)), gy + 7, { hop: hop(v, '老周') });
       const x = G.lerp(-30, cx - 14, k), walking = k < 0.99 ? t : 0;
       person(g, S.her(v.s), 'right', x - 21, gy + 9, { walk: walking });
-      person(g, S.ZHOU, 'right', x, gy + 9, { walk: walking, hop: hop(v, HIM()) });
+      person(g, S.him(v.s), 'right', x, gy + 9, { walk: walking, hop: hop(v, HIM()) });
       held(g, x - 11, gy - 4);
       night(g, W, H, 0.42, lights.concat([{ x: x - 11, y: gy + 2, r: 40 }]));
     },
@@ -478,7 +478,7 @@
       g.drawImage(part('biglamp', () => Px.scale(X.lamp(), 2)), lx - 9, ly);
       lights.push({ x: lx, y: ly + 13, r: Math.max(64, gy * 0.6) }, { x: cx, y: gy - 12, r: 58 }, { x: cx, y: wy + 16, r: 40, cool: true });
       const wash = v.i > 8, sip = v.lt < 1.6 && v.i === 0;                 // 最后说到洗碗，他就站起来
-      person(g, S.ZHOU, 'right', cx - 26, gy + 9 - (wash ? 0 : 3), { hop: hop(v, HIM()), flat: true });
+      person(g, S.him(v.s), 'right', cx - 26, gy + 9 - (wash ? 0 : 3), { hop: hop(v, HIM()), flat: true });
       person(g, S.her(v.s), 'left', cx + 27, gy + 9, { hop: hop(v, HER()) });
       const tb = part('board', () => { const b = Px.brush(40, 26); b.r(0, 6, 38, 4, WOODL).r(0, 6, 38, 1, '#ecc48a').r(0, 10, 38, 2, WOODD).r(3, 12, 4, 13, WOOD).r(31, 12, 4, 13, WOOD).r(6, 12, 1, 13, WOODD).r(34, 12, 1, 13, WOODD).r(7, 16, 24, 2, WOOD); return out(b); });
       g.drawImage(tb, cx - 20, gy - 10);
@@ -527,7 +527,7 @@
     if (both) {
       const x = Math.max(sx + 44, Math.round(W * 0.7));
       person(g, S.her(v.s), 'up', x - 9, gy + 11, { flat: true });
-      person(g, S.ZHOU, 'up', x + 8, gy + 11, { flat: true });
+      person(g, S.him(v.s), 'up', x + 8, gy + 11, { flat: true });
       g.fillStyle = '#2c4a40'; g.fillRect(x - 19, gy + 7, 38, 9);          // 坐着：下半身埋在草坡后头
       g.fillStyle = '#4a6f56'; for (let i = 0; i < 38; i++) g.fillRect(x - 19 + i, gy + 6 + Math.round(G.hash2(i, 41)), 1, 1);
       lights.push({ x, y: gy - 2, r: 34, a: 0.22 });

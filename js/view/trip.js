@@ -11,11 +11,11 @@
   function actors(queue) {
     if (!G.Town.at) return;
     for (const c of G.Town.crowd) queue(c.actor, c.look || (c.look = A.stranger(G.Town.at, c.seed)));
-    const m = G.Town.mate, p = G.player;
+    const m = G.Town.mate, p = G.player, him = m && G.Sprites.him(G.state);
     if (!m) return;
-    if (!m.aboard) return queue(m.actor, G.Sprites.ZHOU);
+    if (!m.aboard) return queue(m.actor, him);
     const [x, y] = SEAT[p.dir];
-    queue(Object.assign({}, m.actor, { x: p.x + x, y: p.y + y, dir: p.dir, moving: false }), G.Sprites.ZHOU, R.perch());
+    queue(Object.assign({}, m.actor, { x: p.x + x, y: p.y + y, dir: p.dir, moving: false }), him, R.perch());
   }
 
   // ---------- 冒烟、热气 ----------

@@ -229,6 +229,35 @@ test('他说的话：晴天、雨天、四季、摆了什么，都有的说；�
   assert.ok(all.size >= 12, [...all].join('\n'));
 });
 
+test('歇课那天：八点前还在院子里，出门转去了院子里就没有他；不说「学里还早」', () => {
+  const s = start({ home: 24, clock: 7 });
+  s.day = 25; s.daily = G.newDaily(25);
+  assert.equal(G.Zhou.off(s), true);
+  H.wake();
+  assert.ok(him());
+  assert.ok(him().lines.length >= 4);
+  assert.ok(!him().lines.some((t) => t.includes('学里还早')), '今天不用去学里');
+  F.clear(); s.clock = 8.5; H.enter();
+  assert.equal(him(), undefined, '八点出门，在村里转悠');
+  F.clear(); s.clock = 7.5; G.Tale.zhou = { actor: G.Actor.create('resident', 0, 0), way: 'off' }; H.enter();
+  assert.equal(him(), undefined, '人在外头了');
+  G.Tale.zhou = null;
+});
+
+test('点他：先说一句，紧接着再点就是给他换衣裳；关了再点，接着说下一句', () => {
+  start({ home: 24 });
+  H.wake();
+  const said = record('home:say'), open = record('ui:open'), o = H.map.objects.find((q) => q.who === him());
+  G.Zhou.panel = true;
+  try {
+    H.use(o); assert.deepEqual([said.length, open.length], [1, 0]);
+    H.use(o); assert.deepEqual([said.length, open.length], [1, 1]);
+    assert.equal(open[0].p.panel, 'zhou');
+    H.use(o); assert.deepEqual([said.length, open.length], [2, 1]);
+    assert.notEqual(said[0].p.text, said[1].p.text);
+  } finally { G.Zhou.panel = false; }
+});
+
 // ---------- 屋子变了 ----------
 
 test('布置完了：凳子收走，人不会坐在空气上；已经在院子里的还在院子里', () => {

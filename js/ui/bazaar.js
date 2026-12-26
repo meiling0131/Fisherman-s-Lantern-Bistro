@@ -207,14 +207,17 @@
 
   // ---------- 布庄 ----------
 
+  let men = false;                               // 布庄翻到男装那半边了
   function clothPage(s) {
+    const half = G.Zhou.panel ? `<div class="seg zh-half">${[['', '女装'], ['1', '男装']].map(([v, name]) => `<button data-a="half" data-v="${v}" class="${!!v === men ? 'selected' : ''}">${name}</button>`).join('')}</div>` : '';
+    if (half && men) return half + G.ZhouUI.cloth(s);
     const suit = (id) => {
       const d = G.CLOTHES[id], on = s.bazaar.wear === id, own = !id || s.bazaar.clothes[id], why = id && !own ? Z.whyNot(s, id) : '', poor = !own && !why && s.coins < d.coins;
       const btn = on ? '<span class="maxed">穿着呢</span>' : own ? `<button class="act alt" data-a="wear" data-id="${id}">换上</button>`
         : why ? `<span class="maxed">${words(why)}</span>` : `<button class="act go" data-a="dress" data-id="${id}" ${poor ? 'disabled' : ''}>裁一身<small>${d.coins} 金币</small></button>`;
       return `<div class="bz-suit${on ? ' on' : ''}${why ? ' shut' : ''}"><img src="${url('suit:' + id + (s.tale.met.porter ? 1 : 0), () => S.char(S.dressed(s, id)).down[0])}" alt="" draggable="false"><b>${id ? d.name : '平常那身'}</b><p>${words(id ? d.desc : '系着围裙，干活最顺手')}</p>${btn}</div>`;
     };
-    return `${P.wallet()}<div class="bz-suits">${[''].concat(Object.keys(G.CLOTHES).filter((id) => G.CLOTHES[id].from === 'mart')).map(suit).join('')}</div>
+    return `${half}${P.wallet()}<div class="bz-suits">${[''].concat(Object.keys(G.CLOTHES).filter((id) => G.CLOTHES[id].from === 'mart')).map(suit).join('')}</div>
       <button class="act alt wide" data-a="closet">打开衣橱，看看别的<small>阿锦裁的、人家送的，还有头饰</small></button>`;
   }
 
@@ -232,6 +235,8 @@
       else if (a === 'dress') Z.dress(s, d.id);
       else if (a === 'wear') Z.wear(s, d.id);
       else if (a === 'closet') { P.open('wear'); return; }
+      else if (a === 'half') men = !!d.v;
+      else if (a === 'his') { G.ZhouUI.clothOn(s, d.id); if (!d.id) return; }
       P.redraw();
       G.UI.refresh();
     },
@@ -428,7 +433,7 @@
     const sway = Math.round(Math.sin(clock * 1.3) * 1);
     put(Y.cabin(), 0, sway);
     person(S.her(s), s.tale.home ? 64 : 75, 96 + sway, w.phase === 'ride' ? 'up' : 'down');
-    if (s.tale.home) person(S.ZHOU, 87, 96 + sway, u > 0.3 && u < 0.7 ? 'down' : 'up');
+    if (s.tale.home) person(S.him(s), 87, 96 + sway, u > 0.3 && u < 0.7 ? 'down' : 'up');
     w.fx.draw(dt);
     if (w.phase !== 'ride') return;
     const text = u > 0.2 && u < 0.46 ? w.lines[0] : u >= 0.46 && u < 0.86 ? w.lines[1] : '';

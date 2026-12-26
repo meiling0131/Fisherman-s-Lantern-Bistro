@@ -419,7 +419,7 @@
   /** 桌上放着什么。 */
   Rm.note = (s) => {
     const o = G.Booking.today(s);
-    return G.Tale.mail(s) ? 'letter' : G.Booking.offer(s).length ? 'notes' : o && !o.state ? 'note' : '';
+    return G.Tale.mail(s) || G.Zhou.mail(s) ? 'letter' : G.Booking.offer(s).length ? 'notes' : o && !o.state ? 'note' : '';
   };
   /** 返回 { c, x, y, sort }。o 是小屋地图上的一件；env: { state, time, who 床上的人 }。 */
   Rm.sprite = (o, env) => {

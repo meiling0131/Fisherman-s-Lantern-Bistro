@@ -176,16 +176,22 @@
   /** 长相：衣着的写法（S.char 认的那种），或者一个种子。c 是 G.DayLore.CAST 里的一条，也可以只有名字。 */
   function plain(c) {
     if (c.name === G.Story.HER) return S.her(G.state);
+    if (c.name === G.Story.HIM && c.look == null) return G.Zhou.home(G.state) ? S.him(G.state) : S.ZHOU;
     const reg = G.REGULARS.find((g) => g.name === c.name);
-    const look = c.look != null ? c.look : c.name === G.Story.HIM ? S.ZHOU : OLD[c.name] || (reg && reg.seed) || hash(c.name);
+    const look = c.look != null ? c.look : OLD[c.name] || (reg && reg.seed) || hash(c.name);
     return typeof look === 'number' ? S.look(look) : look;
   }
   A.dress = plain;
+  const CHANGES = () => [G.Story.HER, G.Story.HIM];                            // 这两位会换衣裳，长相不能记死
   /** 这个人的样子：{ sprite 四个方向的小人, bust 半身像用的, small 是不是孩子 }。 */
-  A.look = (c) => { const make = () => { const bust = S.char(plain(c)); return { sprite: c.small ? kid(bust) : bust, bust, small: !!c.small }; }; return c.name === G.Story.HER ? make() : memo('look:' + c.name, make); };
-  const busts = {};
+  A.look = (c) => { const make = () => { const bust = S.char(plain(c)); return { sprite: c.small ? kid(bust) : bust, bust, small: !!c.small }; }; return CHANGES().includes(c.name) ? make() : memo('look:' + c.name, make); };
+  const busts = new WeakMap();                    // 小人 -> 图片地址：换了衣裳就是另一张
   /** 半身像的图片地址，界面里用。who 是人物表里的键。 */
-  A.bust = (who) => busts[who] || (busts[who] = (() => { const c = Px.make(16, 18); c.getContext('2d').drawImage(A.look(G.DayLore.CAST[who] || { name: who }).bust.down[0], 0, 1, 16, 18, 0, 0, 16, 18); return c.toDataURL(); })());
+  A.bust = (who) => {
+    const img = A.look(G.DayLore.CAST[who] || { name: who }).bust.down[0];
+    if (!busts.has(img)) { const c = Px.make(16, 18); c.getContext('2d').drawImage(img, 0, 1, 16, 18, 0, 0, 16, 18); busts.set(img, c.toDataURL()); }
+    return busts.get(img);
+  };
   const kids = new Map();
   /** 孩子：头还是那么大，身子抽掉三行。脚底下的影子画在一起。 */
   function kid(sprite) {

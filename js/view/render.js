@@ -306,8 +306,9 @@
   }
 
   const WALK = [1, 0, 2, 0];
+  R.lit = [];                                  // 这一帧谁手里亮着灯：{ x, y, r }
   function person({ actor: a, look, opts: o, y: foot }) {
-    const frames = S.char(look), step = a.moving ? WALK[Math.floor(a.anim * 8) % 4] : 0, c = (frames[a.dir] || frames.down)[step];
+    const frames = S.char(look), step = a.moving ? WALK[Math.floor(a.anim * 8) % 4] : 0, dir = frames[a.dir] ? a.dir : 'down', c = frames[dir][step];
     let x = sx(a.x) - S.CHAR_AX, y = sy(foot) - S.CHAR_AY - (step ? 1 : 0) - Math.round((a.z || 0) + (o.z || 0));
     if (o.clip) { wg.save(); wg.beginPath(); for (const [u, v, w, h] of o.clip) wg.rect(u - cam.x, v - cam.y, w, h); wg.clip(); }      // 正从墙后头过，只看得见露出来的
     if (!a.wade && !o.sit && !o.up) ellipse(sx(a.x), sy(foot), 5, 2, PAL.shadow);
@@ -317,7 +318,14 @@
       x = Math.round(x); y = Math.round(y);
     }
     if (o.alpha != null) wg.globalAlpha = o.alpha;
-    if (a.wade || o.sit) wg.drawImage(c, 0, 0, 16, 19, x, y + 3, 16, 19); else wg.drawImage(c, x, y);      // 坐着、蹚水：下半身看不见
+    if (a.wade || o.sit) wg.drawImage(c, 0, 0, 16, 19, x, y + 3, 16, 19);      // 坐着、蹚水：下半身看不见
+    else {                                                    // 手里拿的、背着的，有的压在身后，有的在身前；拿着灯的，夜里照亮一圈
+      const held = S.held(look, dir, step);
+      for (const q of held) if (q.under) wg.drawImage(q.c, x + q.x, y + q.y);
+      wg.drawImage(c, x, y);
+      for (const q of held) if (!q.under) wg.drawImage(q.c, x + q.x, y + q.y);
+      for (const l of held.lamps) R.lit.push({ x: cam.x + x + l.x, y: cam.y + y + l.y, r: l.r });
+    }
     if (a.wade) {                                             // 水面一圈涟漪
       const wob = Math.floor(R.time * 3) % 2;
       wg.fillStyle = PAL.foam;
@@ -374,7 +382,7 @@
     G.Fx.draw(dt);
     for (const fn of R.overlays) fn(wg, cam, R.time, dt);
     const dark = L.dark(s.clock), lit = L.lamps(G.map);
-    if (dark) L.night(dark, home ? G.Lodge.lights(lit).concat(W.lit) : lit);
+    if (dark) L.night(dark, (home ? G.Lodge.lights(lit).concat(W.lit) : lit).concat(R.lit));
     for (const fn of R.signs) fn(wg, cam, R.time);
     L.drift(look, sky, s.clock);
     if (home) L.glow(dt);
@@ -382,7 +390,7 @@
 
   R.draw = (dt) => {
     R.time += dt;
-    list.length = 0;
+    list.length = R.lit.length = 0;
     (G.Home.inside ? G.HomeView.draw : G.Town.at === 'sea' ? G.SeaView.draw : ashore)(dt);
     G.Fx.over(dt);
   };

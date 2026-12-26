@@ -336,9 +336,11 @@
     if (chars.size > KEEP) chars.delete(chars.keys().next().value);
     return set;
   };
+  /** 孩子的身量（look.small）：头还是那么大，身子抽掉三行，脚底不动。 */
+  const short = (c) => { const b = Px.brush(16, 24); b.g.drawImage(c, 0, 0, 16, 17, 0, 3, 16, 17); b.g.drawImage(c, 0, 20, 16, 4, 0, 20, 16, 4); return b.c; };
   function frames(look) {
     const out = {};
-    for (const dir of ['down', 'up', 'right']) out[dir] = [0, 1, 2].map((f) => charFrame(look, dir, f));
+    for (const dir of ['down', 'up', 'right']) out[dir] = [0, 1, 2].map((f) => (look.small ? short(charFrame(look, dir, f)) : charFrame(look, dir, f)));
     out.left = out.right.map(Px.flipX);
     return out;
   }
@@ -367,8 +369,11 @@
   };
   /** 阿舟：青衫、方巾。 */
   S.ZHOU = { skin: 0, hair: 1, style: 'short', shirtColor: '#6f9fc4', pantsColor: '#5b88ae', cut: 'robe', hat: 'scholar', hatColor: '#4a4258' };
-  /** 阿舟现在的样子，(s, on)：on 是 [衣裳, 帽子, 手里]（见 G.HIS），不写是眼下这身。 */
-  S.him = () => S.ZHOU;
+  /** 阿舟现在的样子，(s, on)：on 是 [衣裳, 帽子, 手里]（见 G.HIS），后头还能跟着背的、拎的（G.KIT 里的书箱、提灯、食盒），不写是眼下这身。帽子和手里拿的画在 art/zhouicons.js。 */
+  S.him = (s, on) => {
+    const [id, hat, hold, ...bag] = on || G.Zhou.on(s), key = ['him', id, hat, hold].concat(bag).join('|');
+    return key === 'him|||' ? S.ZHOU : worn[key] || (worn[key] = Object.assign({}, S.ZHOU, id && G.HIS[id] && G.HIS[id].look, hat && G.HIS[hat] && { hat: '', pin: hat }, hold && G.HIS[hold] && { hold }, bag.length && { bag }));
+  };
   // 有名有姓的人，不管在哪儿都是同一副模样（按种子认）
   S.CAST = {
     131: { skin: 2, hair: 4, style: 'short', shirtColor: '#8a6a4a', pants: 1, hat: 'straw', beard: true },                                        // 老周
