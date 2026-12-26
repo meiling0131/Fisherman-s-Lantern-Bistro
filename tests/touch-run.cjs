@@ -169,7 +169,7 @@ module.exports = ({ assert, forward, settle, onScreen, says, layout }) => {
     await p.waitForTimeout(300);
     for (const b of await p.$$('.sheet .btns button')) { const r = await b.boundingBox(); assert.ok(r.height >= 44 && r.width >= 44); }
     await p.tap('.sheet [data-a=cook]');
-    assert.equal(await p.evaluate(() => { G.Sim.paused = false; return G.player.intent && G.player.intent.type; }) !== null, true, '「去做一份」走到灶台去');
+    assert.equal(await p.evaluate(() => { G.Sim.paused = false; return G.player.intent && G.player.intent.type; }) !== null, true, '「去做这道菜」走到灶台去');
     await forward(p, () => G.Panels.isOpen() || G.Arcade.current(), 30);
   }
   return { 稀客报信: letter, 稀客上岸: shoot, 稀客大按钮: button, 稀客没赶上: late, 稀客翻得到: pages };

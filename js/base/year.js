@@ -20,7 +20,7 @@
   Y.MARKUP = 0.1;                  // 用它做的菜卖贵几成
 
   // 一年里第几天过什么节。only 是只有第几年才有。带来的变化：
-  //   crowd 客人多几倍 | tip 小费几倍 | glow 渔火攒得快几倍 | like(菜谱) 客人偏爱什么 | run 多来一趟鱼汛 | pair 成双来 | wild 地上的时令料多一倍 | clear 一定放晴
+  //   crowd 客人多几倍 | tip 小费几倍 | glow 渔火攒得快几倍 | like(菜谱) 客人偏爱什么 | run 一早来一趟鱼汛 | pair 成双来 | wild 地上的时令料多一倍 | clear 一定放晴
   const FESTS = {
     6: { id: 'solstice', name: '冬至', desc: '都想喝口热汤', like: (r) => r.style === 'stew' },
     8: { id: 'eve', name: '除夕', desc: '来吃年夜饭，客人多三成', crowd: 1.3 },

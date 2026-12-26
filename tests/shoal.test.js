@@ -72,6 +72,13 @@ test('水车转起来，当天还照旧，第二天起换成稀罕的；头一�
   assert.ok(list[0].rare, '头一趟不用等');
 });
 
+test('造水车以前就说清楚：转起来以后普通的汛不来了；造好了的不再啰嗦', () => {
+  assert.match(G.buildingEffect('wheel', 1), /普通的鱼汛不来了，老周改盯稀罕的/);
+  assert.doesNotMatch(G.buildingEffect('wheel', 2), /鱼汛/);
+  assert.doesNotMatch(G.buildingEffect('wheel', 1, true), /鱼汛/);
+  assert.doesNotMatch(G.buildingEffect('net', 1), /鱼汛/);
+});
+
 test('半夜才完工的水车：早上醒来那天还照旧，再过一天才换', () => {
   const s = grown(9);
   s.buildings.wheel = 0;
@@ -171,7 +178,7 @@ test('都在关着门的时候：早上赶在早市开门前过完，下午等�
     const seen = new Set();
     for (const p of year(600, (s) => { if (tide) s.perks.tide = 1; })) {
       const end = p.at + E.lasts(p.waves.length);
-      assert.ok(p.key === 'am' ? p.at >= 8.3 && end <= 10 : p.at >= 14.6 && end <= 16.4, `${p.key} ${p.at.toFixed(2)}–${end.toFixed(2)}`);
+      assert.ok(p.key === 'am' ? p.at >= 8.3 && end <= 10 : p.at >= 15.1 && p.at <= 16 && end <= 16.61, `${p.key} ${p.at.toFixed(2)}–${end.toFixed(2)}`);      // 三点十分，十天里有九天店里已经没有等菜的
       assert.ok(near(p.at * 6, Math.round(p.at * 6)), `${p.at} 不是整十分`);
       seen.add(p.key + p.at.toFixed(2));
     }

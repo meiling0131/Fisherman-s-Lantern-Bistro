@@ -97,7 +97,7 @@
         <div class="row food">${ico(id, 'l')}<div><div class="name">学会了${esc(G.RECIPES[id].name)} ${price(G.menuPrice(s, id, true))}</div>
           <div class="needs">${needs.map((it) => `<span class="need ${s.inv[it] ? 'ok' : 'lack'}">${ico(it, 's')}${itemName(it)} ${s.inv[it] || 0}</span>`).join('')}</div>
           <div class="desc">${low ? '灶台 2 级就能做。' : ''}要点了名，厨师才动这种鱼；也不会自己卖掉。</div></div></div>
-        <div class="btns"><button class="act${can ? ' alt' : ' wide go'}" data-a="ok">收下</button>${can ? '<button class="act go" data-a="cook">去做一份</button>' : ''}</div>`;
+        <div class="btns"><button class="act${can ? ' alt' : ' wide go'}" data-a="ok">收下</button>${can ? '<button class="act go" data-a="cook">去做这道菜</button>' : ''}</div>`;
     },
     on: (a, d, sp) => { P.close(); if (a === 'cook') G.Sim.cook(E.dishOf(sp)); },
   });

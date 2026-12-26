@@ -39,7 +39,7 @@
   const RIVER = ['daoyu', 'shiyu', 'sisai', 'trout'];              // 走河里的；别的都走海边
   const MANY = { season: [2, 3], few: [2, 3], sea: [3, 4], feast: [4, 5] }, LEAST = 6;      // 一波几条；一趟最少几条
   const WAVE = { gap: 8.5, each: 1.1, most: 5, tail: 14 };      // 一波和一波隔几秒，一波里一条和一条隔几秒、最多几条，末一条从露面到游远要几秒
-  const SLOT = { am: [50, 60], pm: [88, 98.4] };     // 早上、下午各从几点到几点，一格十分钟：连早市都没开门，午市的客人也走了
+  const SLOT = { am: [50, 60], pm: [91, 99.6] };     // 早上、下午各从几点到几点，一格十分钟：连早市都没开门；三点十分，午市的客人十天有九天走光了
   const LATE = 0.5;                                  // 人在外头，等她这么久（游戏小时）
   const GLOW = 3;                                    // 抓到一条，渔火添多少
   const TOP = 1.9;                                   // 大个头顶多是常见尺寸的几倍，见 village/fishing.js
