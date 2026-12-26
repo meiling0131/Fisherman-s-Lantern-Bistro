@@ -698,6 +698,9 @@ async function later({ p }) {
   assert.equal(await q.evaluate(() => !!G.TownArt.stranger('sand', 7) && G.Town.at), '', '那边来的客人照样进得了店');
   await q.waitForTimeout(200);
   assert.equal(site.asked[LATE[1]], undefined, '一个跟一个地下');
+  await q.waitForTimeout(400);                    // 刚醒来那一下冒的话都先攒着
+  await q.evaluate(() => G.Panels.open('zhou'));      // 界面还没到就点开了：说一声等等，别说成没开放
+  await q.waitForSelector('.toast:has-text("还在路上")', { timeout: 3000 });
   fate = 0; slow = LATE.filter((f) => /\/sand/.test(f)).pop();
   site.release(LATE[0], 503);                     // 头一个断了：过一会儿自己再要
   for (let i = 0; i < 90 && !site.asked[slow]; i++) await q.waitForTimeout(100);

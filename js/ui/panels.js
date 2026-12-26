@@ -48,7 +48,7 @@
 
   P.open = (name, arg) => {
     const def = defs[name];
-    if (!def) { G.UI.toast('这个还没开放'); return; }
+    if (!def) { G.UI.toast((G.LATE || []).length ? '还在路上，过几秒再点' : '这个还没开放'); return; }      // 晚到的界面开了局才下载
     shut();
     G.Sim.paused = true;
     G.Sim.cooking = name === 'cook' || name === 'wok';
