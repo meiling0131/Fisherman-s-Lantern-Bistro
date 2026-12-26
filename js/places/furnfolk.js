@@ -19,8 +19,9 @@
   /** 照着现在站的、坐的地方改一改。 */
   function mark(p) {
     const o = p.obj, b = p.on ? end(p.on) : Object.assign({ w: 1, h: 1 }, G.Actor.tileOf(p.actor));
+    o.span = b.span;
     if (o.x === b.x && o.y === b.y && o.w === b.w && o.h === b.h) return;
-    o.x = b.x; o.y = b.y; o.w = b.w; o.h = b.h; o.span = b.span; o.stands = [];
+    o.x = b.x; o.y = b.y; o.w = b.w; o.h = b.h; o.stands = [];
     for (let y = b.y - 1; y <= b.y + b.h; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) if (x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h) o.stands.push({ x, y });
   }
   function attach() {

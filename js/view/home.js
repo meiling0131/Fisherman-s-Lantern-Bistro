@@ -6,10 +6,10 @@
   const R = G.Render, { wg, cam, list } = R, S = G.Sprites, Rm = G.Room, TILE = G.TILE;
   const ZED = ['111', '001', '010', '100', '111'], VOID = '#241b2c';      // 睡着了冒的字；墙外头的黑
 
-  /** 站着的照常；坐着的跟着椅子走，躺着的横过来。mate：坐得下两个人的，是另一头那位。 */
-  function seated(a, look, on, mate) {
+  /** 站着的照常；坐着的跟着椅子走，躺着的横过来。 */
+  function seated(a, look, on) {
     if (!on) return R.queue(a, look);
-    const q = G.DecorArt.seat(on, R.time, look, mate);
+    const q = G.DecorArt.seat(on, R.time, look, a !== G.player);      // 坐得下两个人的，别人坐另一头
     list.push(q.c ? q : { sort: q.sort, y: q.y, actor: { x: q.x, y: q.y, dir: q.dir, moving: false }, look, opts: { up: true } });
     if (q.over) list.push(q.over);                            // 靠背、近处的扶手挡在人前头
   }
@@ -43,7 +43,7 @@
     for (const fn of R.rooms) fn(wg, cam, R.time, false);
     list.push(...things.filter((q) => q.sort >= 0), ...H.map.gates.map(Rm.sill), ...(yard ? Rm.posts(yard, s) : []));
     if (!abed && !fit) seated(G.player, S.her(s), H.seat);
-    for (const g of folk) seated(g.actor, g.id === 'zhou' ? S.ZHOU : S.jobLook(S.look(g.actor.seed), g.actor.job), g.on, true);
+    for (const g of folk) seated(g.actor, g.id === 'zhou' ? S.ZHOU : S.jobLook(S.look(g.actor.seed), g.actor.job), g.on);
     if (yard && !fit) list.push(...Rm.pets(G.HomeFolk, R.time));
     R.paint(list);
     if (yard) Rm.air(yard, s);
