@@ -24,9 +24,9 @@
   const mine = (s) => G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id));
 
   A.wait = (s) => (bag(s).fair ? Math.max(0, bag(s).fair + EVERY - s.day) : 0);
-  /** 这一回的题目；她一道对题的都不会，就往下挪。 */
+  /** 这一回的题目；她一道对题的都不会，就往下挪。稀罕的鱼做的不算会：那条鱼不是想要就有。 */
   A.theme = (s) => {
-    const n = A.THEMES.length, from = bag(s).topic || 0, can = mine(s);
+    const n = A.THEMES.length, from = bag(s).topic || 0, can = mine(s).filter((id) => !G.Events.only(id));
     for (let k = 0; k < n; k++) { const t = A.THEMES[(from + k) % n]; if (can.some(t.is)) return t; }
     return A.THEMES[0];
   };

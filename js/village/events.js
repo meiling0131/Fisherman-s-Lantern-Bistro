@@ -277,7 +277,7 @@
   function tourDish(s) {
     const inv = G.Orders.plan(s).inv;
     const n = (id) => Math.min(TOUR.size, ...Object.keys(G.RECIPES[id].needs).map((it) => Math.floor((inv[it] || 0) / G.RECIPES[id].needs[it])));
-    return G.Orders.menu(s).filter((id) => G.serves(id) === 1).sort((a, b) => n(b) - n(a) || G.menuPrice(s, b) - G.menuPrice(s, a))[0] || '';
+    return G.Orders.menu(s).filter((id) => G.serves(id) === 1 && !E.only(id)).sort((a, b) => n(b) - n(a) || G.menuPrice(s, b) - G.menuPrice(s, a))[0] || '';
   }
 
   // ---------- 快到饭点了 ----------

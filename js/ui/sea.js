@@ -34,7 +34,7 @@
   /** 差一道这样的菜，做哪道好：料缺得少的先挑，一样齐的挑贵的；一道也不会是空串。 */
   V.suggest = (s, kind) => {
     const lack = (id) => { const q = G.RECIPES[id].needs; return Object.keys(q).filter((it) => (s.inv[it] || 0) < q[it]).length; };
-    return Object.keys(G.RECIPES).filter((id) => G.Cooking.unlocked(s, id) && Z.KINDS[kind](id)).sort((a, b) => lack(a) - lack(b) || dear(s)(a, b))[0] || '';
+    return Object.keys(G.RECIPES).filter((id) => G.Cooking.unlocked(s, id) && !G.Events.only(id) && Z.KINDS[kind](id)).sort((a, b) => lack(a) - lack(b) || dear(s)(a, b))[0] || '';
   };
   /** 要装的比出餐台上的多，或者船舱装不下，就减到装得下。 */
   V.trim = (s, load) => {

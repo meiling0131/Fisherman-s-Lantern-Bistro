@@ -152,8 +152,8 @@
   G.fishCap = (s) => G.STORE_IDS.reduce((n, id) => n + G.BUILDINGS[id].cap[s.buildings[id]], 0) + (G.has(s, 'basket') ? 10 : 0);
   G.tableCount = (s) => G.BUILDINGS.restaurant.tables[s.buildings.restaurant];
   G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant] + (G.has(s, 'menu') ? 0.08 : 0);
-  /** 菜谱上的价钱；时令菜、节日菜、节气菜、地里来的新菜跟着灶台长。 */
-  G.basePrice = (s, id) => { const r = G.RECIPES[id], up = r.season || r.fest || r.term ? G.SEASONAL : r.farm ? G.HOMELY : null; return r.price * (up ? up[s.buildings.stove] : 1); };
+  /** 菜谱上的价钱；时令菜、节日菜、节气菜、稀罕的鱼做的菜、地里来的新菜跟着灶台长。 */
+  G.basePrice = (s, id) => { const r = G.RECIPES[id], up = r.season || r.fest || r.term || r.town === 'run' ? G.SEASONAL : r.farm ? G.HOMELY : null; return r.price * (up ? up[s.buildings.stove] : 1); };
   /** 菜单上写的价，也是收的价。fresh 为真时不算吃腻，也不算今天爱点：别处的客人、明天的鱼宴用。 */
   G.menuPrice = (s, id, fresh) => {
     const more = G.priceBonus(s) + G.Cards.markup(s, id) + (s.daily.special === id ? 0.2 : 0) + G.Craft.markup(s, id) + G.Feast.markup(s, id)

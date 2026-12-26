@@ -20,7 +20,7 @@
   /** 菜分五类，好在单子上翻：一道只归一类。先看是不是外镇学来的、自己种的、到了时候才有的，剩下的看主料是海里的还是河里的。 */
   C.KINDS = { river: '河里', sea: '海里', farm: '地里', time: '时令', town: '外镇' };
   C.kind = (id) => {
-    const r = G.RECIPES[id], salty = r.town === 'sea' || Object.keys(r.needs).some((it) => G.FISH[it] && /^(sea|beach)/.test(G.FISH[it].zones[0]));
+    const r = G.RECIPES[id], salty = r.town === 'sea' || Object.keys(r.needs).some((it) => G.FISH[it] && (G.FISH[it].salt || /^(sea|beach)/.test(G.FISH[it].zones[0])));
     return G.TOWNS[r.town] ? 'town' : r.farm ? 'farm' : r.season || r.fest || r.term ? 'time' : salty ? 'sea' : 'river';
   };
 

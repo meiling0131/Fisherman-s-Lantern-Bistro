@@ -631,3 +631,87 @@ test('快来了：箭头指到岸边，走过去就到；站在那儿等着就�
     G.Sim.wake();
   }
 });
+
+// ---------- 谁也不会来要 ----------
+
+const DISHES = ['daoyu_wonton', 'shiyu_steam', 'sisai_soup', 'wuyu_roe'];
+/** 四样都到过手、四道菜都会做，灶台到顶。 */
+function met(s, stove = 5) {
+  s.buildings.stove = stove;
+  for (const sp of NEW) s.run.seen[sp] = s.day;
+  for (const id of DISHES) s.known[id] = 1;
+  return s;
+}
+const guest = (more) => { const c = Object.assign({ state: 'wait', want: '', hint: '', order: null, patience: 50, patienceMax: 60, stage: '', table: G.customers.length }, more); G.customers.push(c); return c; };
+
+test('四道新菜跟着灶台涨价，灶台到顶和旗鱼排差不多；归在河里、海里两类', () => {
+  const s = met(wheeled(20));
+  const top = G.basePrice(s, 'pepper_sailfish');
+  for (const id of DISHES) assert.ok(Math.abs(G.basePrice(s, id) / top - 1) < 0.12, `${G.RECIPES[id].name} ${G.basePrice(s, id)}，旗鱼排 ${top}`);
+  s.buildings.stove = 3;
+  for (const id of DISHES) assert.ok(G.basePrice(s, id) < top * 0.7, '灶台没到顶，卖不到那个价');
+  assert.deepEqual(DISHES.map(G.Cooking.kind), ['river', 'river', 'river', 'sea']);
+});
+
+test('要点名才上：只说个大概的客人、厨师补货、旅行团都不动稀罕的鱼', () => {
+  const s = met(wheeled(20));
+  Object.assign(s.inv, { daoyu: 6, veg: 20, spice: 20, rice: 20 });
+  for (const id of G.RECIPE_ORDER) s.craft[id] = 99;
+  G.customers.length = 0;
+  const loose = guest({ hint: 'soup' });
+  assert.equal(G.Orders.plan(s).at.get(loose).stage, 'lack', '来碗热汤：不拿刀鱼去煮');
+  s.dishes.daoyu_wonton = 1;
+  assert.equal(G.Orders.ready(s, loose), '', '台上那碗也留给点名的');
+  assert.notEqual(G.Orders.plan(s).at.get(loose).id, 'daoyu_wonton');
+  const named = guest({ want: 'daoyu_wonton' });
+  assert.equal(G.Orders.plan(s).at.get(named).stage, 'ready');
+  G.customers.length = 0;
+  s.dishes = {};
+  assert.equal(G.Residents.chefCook(s), null, '没人点，厨师不动');
+  guest({ want: 'daoyu_wonton' });
+  assert.equal(G.Orders.next(s).id, 'daoyu_wonton', '点了才做');
+  G.customers.length = 0;
+  Object.assign(s.inv, { crucian: 6 });
+  s.open = true; s.clock = 12; s.daily.fired = { cat: 1 };
+  s.cards.on = [{ id: 'tour', until: s.day + 1 }];
+  E.tour = null;
+  for (let t = 0; t < 40 && !E.tour; t++) { E.update(DT, G.Sim.ctx); s.clock += 0.1; }
+  if (E.tour) assert.ok(!DISHES.includes(E.tour.ask), E.tour.ask);
+});
+
+test('签上挑一道菜、送一箱料，试菜，今天爱点的：都不会挑到稀罕的鱼', () => {
+  const s = met(wheeled(20));
+  Object.assign(s.inv, { daoyu: 6, wuyu: 6, veg: 20, spice: 20 });
+  s.cards.only = '';
+  G.CARDS.only.begin(s);
+  assert.ok(s.cards.only && !DISHES.includes(s.cards.only), s.cards.only);
+  const out = {};
+  G.CARDS.pie.now(s, out);
+  assert.ok(Object.keys(out.got).length && !NEW.some((sp) => out.got[sp]));
+  for (let d = 9; d < 60; d++) { s.day = d; assert.ok(!DISHES.some((id) => G.Crowd.likes(s, id)), `第 ${d} 天爱点的`); }
+  const items = G.Lab.items(s);
+  assert.ok(items.includes('veg') && !NEW.some((sp) => items.includes(sp)), '下错了锅就白瞎一条');
+});
+
+test('连过四十天，存档里除了鱼汛自己那一格，没有一处向她要这四种鱼、这四道菜', () => {
+  const s = met(wheeled(9));
+  Object.assign(s.buildings, { market: 2, pier: 3, house1: 2, house2: 2 });
+  s.coins = 5e5;
+  const asks = [];
+  for (let i = 0; i < 40; i++) {
+    for (const clock of [6.5, 8.2, 12, 18]) {
+      s.clock = clock;
+      G.Sim.update(DT);
+      s.run.plan = null; E.run = null;
+      const text = JSON.stringify([s.daily, s.boat, s.feast, s.quests, s.bazaar, s.cards, s.tale, s.booking].filter(Boolean));
+      const hit = [...NEW, ...DISHES].filter((id) => text.includes(`"${id}"`));
+      if (hit.length) asks.push(`第 ${s.day} 天 ${clock} 点：${hit}`);
+    }
+    G.Booking.offer(s).forEach((o) => { if (DISHES.includes(o.dish)) asks.push(`订桌 ${o.dish}`); });
+    G.Sim.dayOver = false;
+    G.Sim.sleep();
+    if (!G.Sim.dayOver) { s.daily.event.st = 'done'; G.Sim.sleep(); }
+    G.Sim.nextDay();
+  }
+  assert.deepEqual(asks, []);
+});

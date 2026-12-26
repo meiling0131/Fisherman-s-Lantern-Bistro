@@ -55,7 +55,7 @@
       const left = t.list.filter((c) => !c.order).length;
       if (!left) continue;
       if (t.id) n[t.id] = left;
-      else for (const id of G.RECIPE_ORDER) if (G.Orders.match(t.hint, id)) fit[id] = G.Orders.HINTS[t.hint];
+      else for (const id of G.RECIPE_ORDER) if (G.Orders.suits(t.hint, id)) fit[id] = G.Orders.HINTS[t.hint];
     }
     return { n, fit };
   }

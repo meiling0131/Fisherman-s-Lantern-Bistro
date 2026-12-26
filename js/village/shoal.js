@@ -17,7 +17,7 @@
       daoyu: { name: '刀鱼', zones: [], tier: 1, hand: 0, cruise: 1.2, flee: 3.6, alert: 2.5, from: 6, to: 24, count: 0, len: 15, cm: 32 },
       shiyu: { name: '鲥鱼', zones: [], tier: 1, hand: 0, cruise: 1.3, flee: 3.8, alert: 2.5, from: 6, to: 24, count: 0, len: 14, cm: 50 },
       sisai: { name: '四鳃鲈', zones: [], tier: 1, hand: 0, cruise: 0.8, flee: 3.0, alert: 2.5, from: 6, to: 24, count: 0, len: 11, cm: 18 },
-      wuyu: { name: '乌鱼', zones: [], tier: 1, hand: 0, cruise: 1.4, flee: 4.0, alert: 2.5, from: 6, to: 24, count: 0, len: 16, cm: 55 },
+      wuyu: { name: '乌鱼', zones: [], tier: 1, hand: 0, cruise: 1.4, flee: 4.0, alert: 2.5, from: 6, to: 24, count: 0, len: 16, cm: 55, salt: true },
     },
     recipes: {
       daoyu_wonton: { name: '刀鱼馄饨', tier: 2, needs: { daoyu: 1, veg: 1 }, time: 12, price: 180, style: 'stew' },
@@ -26,8 +26,8 @@
       wuyu_roe: { name: '炭烤乌鱼子', tier: 2, needs: { wuyu: 1, spice: 1 }, time: 12, price: 180, style: 'heat' },
     },
   });
-  /** 只有汛里才有的鱼：不自动卖、不拿去凑数，谁也不会来要。 */
-  E.only = (sp) => !!G.FISH[sp] && G.FISH[sp].town === 'run';
+  /** 只有汛里才有的鱼、拿它做的菜：不自动卖，不拿去凑数，谁也不会来要，点了名才做。 */
+  E.only = (id) => (G.FISH[id] || G.RECIPES[id] || {}).town === 'run';
   const dishOf = (sp) => G.RECIPE_ORDER.find((id) => G.RECIPES[id].needs[sp]);
 
   // ---------- 什么时候来、来谁 ----------

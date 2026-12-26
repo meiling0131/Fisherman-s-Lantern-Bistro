@@ -15,12 +15,12 @@
   const canBuild = (s) => Object.keys(s.buildings).some((id) => G.Building.nextCost(s, id));
   /** 菜单上最贵的那道；做出来过的优先，免得挑中一道从没做成的。 */
   function dearest(s) {
-    const menu = G.Orders.menu(s), made = menu.filter((id) => s.stats.cooked[id] > 0);
+    const menu = G.Orders.menu(s).filter((id) => !G.Events.only(id)), made = menu.filter((id) => s.stats.cooked[id] > 0);
     return (made.length ? made : menu).sort((a, b) => G.menuPrice(s, b) - G.menuPrice(s, a))[0] || '';
   }
   /** 一箱料：手上做得出的最值钱的三道菜，各够做四份；今天有节气菜，再添四份它的料。 */
   function box(s) {
-    const best = G.RECIPE_ORDER.filter((id) => !G.RECIPES[id].term && G.serves(id) === 1 && G.Cooking.unlocked(s, id))
+    const best = G.RECIPE_ORDER.filter((id) => !G.RECIPES[id].term && !G.Events.only(id) && G.serves(id) === 1 && G.Cooking.unlocked(s, id))
       .sort((a, b) => G.menuPrice(s, b) - G.menuPrice(s, a)).slice(0, 3);
     const got = {};
     for (const id of best.concat(G.Terms.now(s) || [])) for (const it of Object.keys(G.RECIPES[id].needs)) got[it] = (got[it] || 0) + 4 * G.RECIPES[id].needs[it];
