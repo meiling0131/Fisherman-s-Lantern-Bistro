@@ -11,13 +11,12 @@
   const todo = [];
   const quiet = () => !G.Sim.paused && !P.isOpen() && !G.Talk.on() && !G.Scenes.on();
 
-  /** 他在村里走着：叫到跟前来，两个人脸对脸。 */
+  /** 他到跟前来，两个人脸对脸：在村里走着的叫过来，清早还在屋里的就出来（白天在村里的他怎么记，见 places/zhou.js）。 */
   function call() {
-    const z = G.Tale.zhou, p = G.player, t = G.Actor.tileOf(p);
-    if (!z) return;
-    const at = G.dist(z.actor.x, z.actor.y, p.x, p.y) > 40 && [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => [t.x + x, t.y + y]).find(([x, y]) => G.Map.walkable(G.map, x, y));
-    if (at) G.Actor.place(z.actor, ...at);
-    G.Actor.face(z.actor, p.x, p.y); G.Actor.face(p, z.actor.x, z.actor.y);
+    const p = G.player, t = G.Actor.tileOf(p), z = G.Tale.zhou || (G.Tale.zhou = { actor: G.Actor.create('resident', -99, -99), way: 'off', where: 'off', at: 0, stay: 2, hold: 0, cool: 0 }), a = z.actor;
+    const at = G.dist(a.x, a.y, p.x, p.y) > 40 && [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => [t.x + x, t.y + y]).find(([x, y]) => G.Map.walkable(G.map, x, y));
+    if (at) G.Actor.place(a, ...at);
+    G.Actor.face(a, p.x, p.y); G.Actor.face(p, a.x, a.y);
   }
 
   // ---------- 约他出门 ----------
@@ -102,7 +101,7 @@
       say(ofDay(W.dress.on), choose);
     }, got);
   }
-  const choose = () => P.open('tgfest', {});
+  const choose = () => { if (T.festival(G.state)) P.open('tgfest', {}); };
   const theme = (s, id) => ({ theme: id, her: [s.bazaar.wear, s.wear.hat], him: G.Zhou.on(s) });
   /** 一样一张小画：就是待会儿说话、留影的那地方。 */
   function thumb(s, slot, id) {
@@ -156,7 +155,7 @@
   on('together:fest', (e) => shoot(e.slot, { theme: e.theme }));
   on('together:sweet', () => todo.push(() => {
     const m = G.Town.mate ? G.Town.mate.actor : G.player;
-    for (const a of [G.player, m]) R.float(a.x, a.y - 28, '', { icon: 'heart', dur: 2 });
+    for (const a of [G.player, m]) R.float(a.x, a.y - 28 - R.lift(a), '', { icon: 'heart', dur: 2 });
     U.toast('心里甜，今天晚市的小费多半成', 'good');
   }));
   on('together:tease', (e) => R.float(e.x, e.y - 30, e.text, { color: '#ffe0e8', dur: 3.2 }));

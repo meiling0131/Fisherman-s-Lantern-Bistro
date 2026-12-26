@@ -74,6 +74,7 @@ module.exports = (kit) => {
   async function trip({ p }) {
     await day(p, 31, { clock: 6.4 });
     await says(p, '阿舟今天歇课 · 去哪儿走走');
+    assert.ok(await p.evaluate(() => { const z = G.Tale.zhou && G.Tale.zhou.actor, u = G.player, back = { left: 'right', right: 'left', up: 'down', down: 'up' }; return !!z && G.dist(z.x, z.y, u.x, u.y) < 24 && back[z.dir] === u.dir; }), '清早他出来站到她跟前，脸对脸');
     assert.ok((await kit.chat(p)).includes('头一天开学，就散了？'), '他回来的第二天，头一回约');
     await p.waitForSelector('.tg-sheet');
     assert.equal(await p.locator('.tg-sheet .tr-stop').count(), 5);
