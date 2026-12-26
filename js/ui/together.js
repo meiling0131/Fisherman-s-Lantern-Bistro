@@ -94,7 +94,7 @@
     const s = G.state, f = T.festival(s), got = {}, [her, his] = changes(s), ask = her || his;
     if (!f) return;
     call();
-    say([W.hail[f.id], ask && [ofDay(W.dress.ask), { ask: 'dress', opts: [her && his ? '两个人都换上' : '换上', '就穿这身'] }, { on: 1, lines: [ofDay(W.dress.off)] }]], () => {
+    say([T.tell(s, W.hail[f.id]), ask && [ofDay(W.dress.ask), { ask: 'dress', opts: [her && his ? '两个人都换上' : '换上', '就穿这身'] }, { on: 1, lines: [ofDay(W.dress.off)] }]], () => {
       if (!ask || got.dress) return choose();
       G.Wear.dressUp(s);
       if (G.Zhou.dressUp) G.Zhou.dressUp(s);
@@ -103,11 +103,11 @@
     }, got);
   }
   const choose = () => P.open('tgfest', {});
-  const theme = (s, slot, id) => ({ theme: id, her: [s.bazaar.wear, s.wear.hat], him: G.Zhou.on(s) });
+  const theme = (s, id) => ({ theme: id, her: [s.bazaar.wear, s.wear.hat], him: G.Zhou.on(s) });
   /** 一样一张小画：就是待会儿说话、留影的那地方。 */
   function thumb(s, slot, id) {
     const c = G.Px.make(132, 84);
-    A.behind(c.getContext('2d'), 132, 84, slot, Object.assign(theme(s, slot, id), { still: true }), 1);
+    A.behind(c.getContext('2d'), 132, 84, slot, Object.assign(theme(s, id), { still: true }), 1);
     return c.toDataURL();
   }
   P.define('tgfest', {
@@ -132,14 +132,19 @@
     },
   });
 
-  // 二十四段，一段一幕；布景是相册里那一格的
-  const scenes = {}, lineOf = (l) => Object.assign({ pic: 'tg_fest', who: '' }, Array.isArray(l) ? { who: l[0], text: l[1] } : l);
-  for (const [fest, all] of Object.entries(W.fests)) for (const [id, lines] of Object.entries(all)) scenes[`tg_${fest}_${id}`] = () => lines.map(lineOf);
+  // 二十四段，一段一幕；布景是相册里那一格的。手上有事的时候，镜头往左挪一挪，给小框让出地方
+  const scenes = {}, handy = new Set(), lineOf = (l) => Object.assign({ pic: 'tg_fest', who: '' }, Array.isArray(l) ? { who: l[0], text: l[1] } : l), show = (lines) => () => T.tell(G.state, lines).map(lineOf);
+  for (const [fest, all] of Object.entries(W.fests)) for (const [id, lines] of Object.entries(all)) { const at = `tg_${fest}_${id}`; scenes[at] = show(lines); if (lines.some((l) => l.hand)) handy.add(at); }
   G.Lore.add({ scenes });
   G.Scenery.add({ tg_fest: (g, w, h, v) => {
-    const [, fest, id] = v.id.split('_');
-    if (v.l.pose) v.mem.pose = v.l.pose;
-    A.behind(g, w, h, 'fest_' + fest, Object.assign(theme(v.s, '', id), { pose: v.mem.pose || 'side' }), v.t);
+    const [, fest, id] = v.id.split('_'), { mem } = v, aside = handy.has(v.id) ? A.aside(w, h) : 0;
+    if (v.l.pose) mem.pose = v.l.pose;
+    mem.k = G.clamp((mem.k || 0) + (v.hand ? 4 : -4) * (v.dt || 0), 0, 1);
+    const { pose = 'side', k } = mem;
+    g.save();
+    g.translate(Math.round(aside * (k * k * (3 - 2 * k) - 1)), 0);
+    A.behind(g, w + aside * 2, h, 'fest_' + fest, Object.assign(theme(v.s, id), { pose, foot: w > h ? 0.62 : A.FOOT }), v.t);      // foot：底下让出字框的地方
+    g.restore();
     if (v.hand) A.hand(g, w, h, v.hand);
   } });
 
@@ -187,7 +192,7 @@
     },
     on: (a) => { if (a === 'tg-list') list(); },
   };
-  if (U.zhouTabs) U.zhouTabs.push(page);
+  (U.zhouTabs = U.zhouTabs || []).push(page);
 
   T.ui = { invite, hail, list, page };
 })(globalThis.G = globalThis.G || {});

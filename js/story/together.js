@@ -75,7 +75,14 @@
     if (stops && (raw || !(stops[at].lack || stops[at].late))) return { id, n, at, casual: false, stops };
     return { id, n, at: 0, casual: true, stops: [chat(s, id)].filter(Boolean) };
   };
-  T.lines = (id, q) => (q.key === 'idle' ? T.words.idle[id][q.idle].lines : T.words.stops[id][q.key]);
+  /** 照今天说得通的话：他回来满一年了，「去年」就改口叫「那年」。 */
+  T.tell = (s, l) => {
+    if (typeof l === 'function') return T.tell(s, l(s));
+    if (!l || s.day - s.tale.home <= G.Year.DAYS) return l;
+    if (Array.isArray(l)) return l.map((q) => (typeof q === 'string' ? q.replace(/去年/g, '那年') : T.tell(s, q)));
+    return Object.assign({}, l, l.text && { text: l.text.replace(/去年/g, '那年') });
+  };
+  T.lines = (id, q) => T.tell(G.state, q.key === 'idle' ? T.words.idle[id][q.idle].lines : T.words.stops[id][q.key]);
 
   // ---------- 约不约得到 ----------
 

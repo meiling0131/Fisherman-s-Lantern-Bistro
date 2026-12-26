@@ -92,9 +92,9 @@
     } });
 
   // ---------- 扎兔子灯 ----------
-  const slide = (t, i) => 15 + Math.sin(t * 2.3 + i * 1.9) * 8;
+  const slide = (t, i) => 16 + Math.sin(t * 2.3 + i * 1.9) * 5;
   make('bind', { opts: ['扎上'], need: 2, beat: 0.3, stay: 3, begin: () => ({ y: [] }),
-    tap(q) { const { y } = q.m, i = y.length, v = slide(q.t, i), d = i ? v - y[0] : 9; y.push(Math.abs(d) < 6 ? y[0] + (y[0] > 15 ? -7 : 7) : v); },      // 两只不会一样高
+    tap(q) { const { y } = q.m, i = y.length, v = slide(q.t, i), d = i ? v - y[0] : 9; y.push(Math.abs(d) < 6 ? y[0] + (y[0] > 16 ? -6 : 6) : v); },      // 两只不会一样高
     draw(b, q) {
       const lit = q.over && q.stay < 3, k = lit ? 0.9 + 0.1 * Math.sin(q.t * 7) : 0, paper = lit ? '#ffe9b0' : '#f6ecd8', rib = lit ? '#e8a85a' : '#c8b48c';
       fill(b, lit ? '#4a2c44' : '#6a4a3c').r(0, 54, W, 10, lit ? '#3a2036' : '#533628').r(0, 54, W, 1, lit ? '#8a5a4a' : '#8a6248');
@@ -112,7 +112,7 @@
 
   // ---------- 推秋千 ----------
   const SWAY = [0.14, 0.42, 0.74, 1.02], PACE = 3.3;
-  make('push', { opts: ['推'], need: 3, beat: 0.5, stay: 3, begin: () => ({ a: 0.14, p: 0, want: 0, reach: 0 }),
+  make('push', { opts: ['推'], need: 3, beat: 0.5, stay: 5, begin: () => ({ a: 0.14, p: 0, want: 0, reach: 0 }),
     tap(q) { q.m.want = 1; return false; },      // 早点晚点都行，记着，荡回来他就推
     tick(q, dt) {
       const { m } = q, was = Math.cos(m.p);
@@ -122,7 +122,7 @@
     draw(b, q) {
       b.put(Px.bands(W, H, ['#a8dcf4', '#cfeef2', '#f4f6dc'], 0.3), 0, 0).ell(14, 62, 40, 12, '#8ec85a').ell(74, 64, 44, 12, '#7ab84e').r(0, 58, W, 6, '#6aa844');
       b.r(70, 48, 5, 4, '#b8462e').r(68, 46, 9, 3, '#d8604a').r(80, 50, 12, 3, '#6ab8d8').r(82, 44, 1, 6, '#6b4630').r(83, 44, 5, 4, '#fff6e2');      // 小馆的屋顶、河湾里一张帆
-      b.r(0, 0, W, 5, '#6b4630').r(0, 0, W, 1, '#8a6242'); for (let i = 0; i < 12; i++) b.ell(i * 9 + 2, 3 + (i % 3), 6, 4, i % 2 ? '#7cc454' : '#5fae48');
+      b.r(0, 0, W, 5, '#6b4630').r(0, 0, W, 1, '#8a6242'); for (let i = 0; i < 12; i++) b.ell(i * 9 + 2, 3 + (i % 3), 6, 4, i % 2 ? '#f6a8c4' : '#e27fa6');
       const a = Math.sin(q.m.p) * q.m.a, L = 35, ox = 50, oy = 5, x = ox + Math.sin(a) * L, y = oy + Math.cos(a) * L, her = S.char(S.her(G.state)).right[0], him = S.char(S.him(G.state)).right[q.m.reach > 0.3 ? 1 : 0];
       for (const d of [-3, 3]) b.line(ox + d, oy, x + d, y + 1, '#a87848');
       b.g.drawImage(her, 0, 0, 16, 19, Math.round(x) - 8, Math.round(y) - 17, 16, 19);
@@ -134,17 +134,17 @@
 
   // ---------- 系五色线 ----------
   const FIVE = ['#3f9a5a', '#d8362e', '#fffaf0', '#3a3444', '#eab62e'];
-  make('tie', { opts: ['绕过去', '拉紧'].slice(0, 1), need: 3, beat: 0.5, stay: 2, draw(b, q) {
+  make('tie', { opts: ['绕过去'], need: 3, beat: 0.5, stay: 2, draw(b, q) {
     fill(b, '#f4e2b8'); for (let i = 0; i < 7; i++) b.r(0, 5 + i * 9, W, 1, '#ead2a0');
-    const pal = S.pal(S.her(G.state)), k = (i) => (q.n > i ? 1 : q.n === i ? 0 : 0) * (q.n === i + 1 ? ease(q.k) : 1), tight = k(2), pinch = Math.round(tight * 2);
+    const pal = S.pal(S.her(G.state)), k = (i) => (q.n > i + 1 ? 1 : q.n > i ? ease(q.k) : 0), tight = k(2), pinch = Math.round(tight * 2);
     b.r(0, 23, 60, 20, LINE).r(0, 24, 60, 18, SKIN).r(0, 38, 60, 4, PINK).ell(66, 33, 12, 11, LINE).ell(66, 33, 11, 10, SKIN).r(72, 27, 14, 4, SKIN).r(73, 32, 14, 4, SKIN).r(72, 37, 11, 4, SKIN).r(74, 31, 12, 1, PINK).r(74, 36, 12, 1, PINK);
     b.r(0, 19, 20, 28, LINE).r(0, 20, 19, 26, pal.c).r(0, 40, 19, 6, C.dim(pal.c, 0.25)).r(16, 20, 3, 26, pal.r || '#fff');
     const cord = (fn) => FIVE.forEach((c, i) => fn(i, c)), at = 40, top = 22 + pinch, low = 44 - pinch, end = k(0);
     if (q.n === 0) { cord((i, c) => { for (let x = 26; x < 62; x++) b.r(x, 8 + i + Math.sin(x * 0.2 + q.t * 2) * 2, 1, 1, c); }); mitt(b, 24, 10, 'left', true); mitt(b, 64, 10, 'right', true); return; }
     cord((i, c) => b.r(at - 4 + i * 2, top, 2, Math.round((low - top) * end), c));                      // 绕在手腕上的一圈
     b.r(at - 5, top, 1, Math.round((low - top) * end), LINE).r(at + 6, top, 1, Math.round((low - top) * end), LINE);
-    const cross = k(1), pull = 8 + tight * 12;
-    if (q.n >= 2) for (const d of [-1, 1]) cord((i, c) => { for (let u = 0; u < pull; u++) b.r(at + 1 + d * (u * 1.5 + 2) * cross, 32 + i - 2 + (tight ? 0 : Math.sin(u * 0.5) * 3) + (1 - tight) * u * 0.5, 2, 1, c); });
+    const cross = k(1), pull = q.over ? 7 : 8 + tight * 12, drop = q.over ? 1.1 : (1 - tight) * 0.5;      // 系好了，两头垂下来一小截
+    if (q.n >= 2) for (const d of [-1, 1]) cord((i, c) => { for (let u = 0; u < pull; u++) b.r(at + 1 + d * (u * 1.5 + 2) * cross, 32 + i - 2 + (tight ? 0 : Math.sin(u * 0.5) * 3) + u * drop, 2, 1, c); });
     if (q.n >= 2) b.ell(at + 1, 32, 4.4 - tight, 4.4 - tight, LINE).ell(at + 1, 32, 3.4 - tight, 3.4 - tight, '#d8362e').r(at, 31, 1, 1, '#fffaf0');
     if (!q.over) { const d = q.n < 2 ? 12 : 14 + tight * 15; mitt(b, Math.round(at - d), q.n < 2 ? 50 : 38, q.n < 2 ? 'down' : 'left', true); mitt(b, Math.round(at + d), q.n < 2 ? 50 : 38, q.n < 2 ? 'down' : 'right', true); }
     else for (const [x, y] of [[at - 11, 27], [at - 13, 32], [at + 14, 27], [at + 16, 32]]) b.r(x, y, 3, 1, LINE);
@@ -154,7 +154,8 @@
   make('needle', { opts: ['穿'], need: 2, beat: 0.6, stay: 3, draw(b, q) {
     b.put(Px.bands(W, H, ['#0e1640', '#1b2860', '#34407c'], 0.3), 0, 0);
     for (let i = 0; i < 16; i++) b.r(G.hash2(i, 9) * W, G.hash2(i, 8) * 40, 1, 1, Math.sin(q.t * 2 + i) > 0 ? '#fff6d8' : '#8a96c8');
-    b.ell(20, 17, 11, 11, '#fff0b8').ell(20, 17, 9.4, 9.4, '#ffe28a').r(20, 4, 12, 27, '#1b2860').r(20, 4, 12, 6, '#141d4c');      // 半个月亮
+    b.ell(18, 20, 12, 12, '#fff0b8').ell(18, 20, 10.4, 10.4, '#ffe9a8').ell(14, 17, 2.4, 2, '#f0cf80').ell(21, 24, 1.8, 1.4, '#f0cf80');
+    b.r(0, 24, 40, 40, '#232c5e').r(0, 23, 40, 2, LINE); for (let x = 0; x < 40; x += 6) b.ell(x + 3, 24, 3.4, 2.6, LINE).ell(x + 3, 23.6, 2.4, 1.8, '#5a6498');      // 月亮刚爬过墙头
     const through = q.over && q.stay <= 0, nx = 64, ey = 25;
     mitt(b, nx, 58, 'down', through);
     b.r(nx - 2, 14, 5, 40, LINE).r(nx - 1, 15, 3, 38, '#dfe6f2').r(nx + 1, 15, 1, 38, '#98a4bc').ell(nx + 0.5, ey, 4.4, 7.4, LINE).ell(nx + 0.5, ey, 3.4, 6.4, '#dfe6f2').ell(nx + 0.5, ey, 1.8, 4.6, '#2a3670');
@@ -185,10 +186,13 @@
     } });
 
   // ---------- 摆在布景上头 ----------
-  const sheet = Px.brush(W, H, true);
+  const sheet = Px.brush(W, H, true), PAIR = 56;      // 两个人（连凳子、灯笼）一边占多宽
+  A.FOOT = 0.72;                                 // 竖屏的时候，人脚踩在几成高的地方
+  /** 横屏：小框在左边，两个人往右让几个像素才不挡着；竖屏框在头顶上，不用让。 */
+  A.aside = (w, h) => (h > w ? 0 : Math.max(0, Math.round(W + 8 + PAIR - w / 2)));
   /** 小框摆哪儿：横屏放在两个人左边，竖屏放在他们头顶上。 */
   A.hand = (g, w, h, q) => {
-    const tall = h > w, x = tall ? Math.round((w - W) / 2) : Math.max(5, Math.round(w / 2 - 32 - W)), y = tall ? Math.round(h * 0.17) : Math.round(h * 0.1);
+    const tall = h > w, x = tall ? Math.round((w - W) / 2) : Math.round(w / 2) + A.aside(w, h) - PAIR - W, y = tall ? Math.max(14, Math.round(h * A.FOOT) - 56 - H) : Math.round(h * 0.1);
     q.draw(sheet, q);
     g.fillStyle = 'rgba(20,10,30,.35)'; g.fillRect(x - 1, y + 1, W + 4, H + 4);
     g.fillStyle = LINE; g.fillRect(x - 3, y - 3, W + 6, H + 6);

@@ -417,6 +417,7 @@ test('每一处、每一样都有词：一句不超过 34 字，谁说的都认�
     const q = Array.isArray(l) ? { who: l[0], text: l[1] } : l;
     if (q.hand) { assert.ok(q.text.length <= 14, `${at}：${q.text}`); return n; }
     assert.ok(faces.has(q.who), `${at}：${q.who}`);
+    assert.ok(!q.pose || ['side', 'hand', 'lean', 'look', 'cheer', 'cat'].includes(q.pose), `${at}：${q.pose}`);
     assert.ok(q.text.length <= 34, `${at}：${q.text}（${q.text.length}）`);
     assert.ok(!seen.has(q.text) || q.text.length < 8, `${at} 和 ${seen.get(q.text)} 重了：${q.text}`);
     seen.set(q.text, at);
@@ -438,6 +439,16 @@ test('每一处、每一样都有词：一句不超过 34 字，谁说的都认�
   }
   walk(W.first.next, '头一回'); walk(W.first.later, '头一回·老存档');
   for (const t of [...W.tease, ...W.father, ...W.open]) assert.ok(t.length <= 34, t);
+});
+
+test('他回来满一年以后，话里的「去年」改口叫「那年」：同一个节过第二回，话还说得通', () => {
+  const s = begin(), W = T.words, all = [...Object.values(W.hail), ...Object.values(W.fests).flatMap(Object.values)];
+  const text = (day) => { s.day = day; return all.map((l) => JSON.stringify(T.tell(s, l))).join() + JSON.stringify(TOWNS.map((id) => T.TRIPS[id].flat().map((key) => T.lines(id, { key })))); };
+  assert.match(text(HOME + 24), /去年/);
+  const late = text(HOME + 25);
+  assert.doesNotMatch(late, /去年/);
+  assert.match(late, /那年/);
+  assert.doesNotMatch(late, /那那年/, '念着别拗口');
 });
 
 test('坏的存档收拾得干净：数不对的、不认得的都去掉，读得回来', () => {
