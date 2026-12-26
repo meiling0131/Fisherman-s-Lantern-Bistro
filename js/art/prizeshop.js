@@ -63,9 +63,9 @@
   // ---------- 大图 ----------
   // 画布多大（画里的像素）；小的东西凑近看，画面小几倍、放大几倍，一格还是一格
   V.W = 96; V.H = 84;
-  /** 凑近几倍看：人三倍，小件两倍，大件一倍，相框正好满满一张。 */
+  /** 凑近几倍看：人三倍，手里拿着东西的两倍（荷叶高过头顶），小件两倍，大件一倍，相框正好满满一张。 */
   V.near = (toy) => {
-    if (toy.kind === 'wear' || toy.kind === 'his') return 3;
+    if (toy.kind === 'wear' || toy.kind === 'his') return toy.kind === 'his' && G.HIS[toy.id].kind === 'hold' ? 2 : 3;
     if (toy.kind === 'frame') return 1.5;
     const c = piece(G.state, toy, 0);
     return c && c.width <= 40 && c.height <= 40 ? 2 : 1;
@@ -105,20 +105,22 @@
     if (f.lamp) dusk(g, w, h, w / 2, dy + o.h * TILE - f.tall * 0.6, o.put.off ? 0 : f.lamp * 0.86);
   }
   let up = 0;                              // 碰了一下，蹦起来几个像素（家具自己有动静，不蹦）
+  /** 试衣裳的地方：衣橱跟前那块地毯；退远一点看的，是屋里的一角。 */
+  const stage = (g, w, h) => { if (w > G.WearArt.W) g.drawImage(corner(w, h, h - 16, G.state.home.wall, G.state.home.board), 0, 0); else g.drawImage(G.WearArt.stage(), 0, h - G.WearArt.H); };
   /** 穿在身上、拿在手里：慢慢转着身。look 是她或者他的样子。 */
   function worn(g, w, h, look, time) {
-    const side = ['down', 'right', 'up', 'left'][Math.floor(time / 0.9) % 4], step = [0, 1, 0, 2][Math.floor(time * 5) % 4];
-    g.drawImage(G.WearArt.stage(), 0, h - G.WearArt.H);
-    g.fillStyle = 'rgba(58,36,52,0.22)'; g.fillRect(12, h - 6, 12, 2);
-    g.drawImage(S.char(look)[side][step], w / 2 - S.CHAR_AX, h - 5 - S.CHAR_AY - up);
+    const side = ['down', 'right', 'up', 'left'][Math.floor(time / 0.9) % 4], step = [0, 1, 0, 2][Math.floor(time * 5) % 4], x = w / 2 - S.CHAR_AX, y = h - 5 - S.CHAR_AY - up;
+    stage(g, w, h);
+    g.fillStyle = 'rgba(58,36,52,0.22)'; g.fillRect(w / 2 - 6, h - 6, 12, 2);
+    if (S.figure) S.figure(g, look, side, step, x, y); else g.drawImage(S.char(look)[side][step], x, y);      // figure 连手里拿的一起画
   }
   /** 他还没回来：叠好了搁在包袱皮上。 */
   function folded(g, w, h, id) {
-    g.drawImage(G.WearArt.stage(), 0, h - G.WearArt.H);
+    stage(g, w, h);
     const b = Px.brush(24, 12), c = '#4a6cb0';
     b.r(1, 6, 22, 4, WOOD).r(1, 6, 22, 1, WOODL).r(3, 10, 2, 2, WOODD).r(19, 10, 2, 2, WOODD).r(3, 2, 18, 4, c).r(3, 2, 18, 1, lit(c, 0.4)).r(5, 5, 14, 1, dim(c, 0.3)).p(1, 5, c).p(22, 5, c);
-    g.drawImage(Px.out(b), 5, h - 17);
-    if (G.Icons.has('zhou_' + id)) g.drawImage(G.Icons.get('zhou_' + id), 10, h - 30 - up);
+    g.drawImage(Px.out(b), w / 2 - 13, h - 17);
+    if (G.Icons.has('zhou_' + id)) { const c = G.Icons.get('zhou_' + id); g.drawImage(c, (w - c.width) >> 1, h - (G.HIS[id].kind === 'hat' ? 11 : 12) - c.height - up); }
   }
   /** 大堂里的一角：摆设搁在墙跟前，挂的挂在墙上。 */
   function hall(g, w, h, s, toy, time) {
