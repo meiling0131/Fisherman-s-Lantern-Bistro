@@ -247,6 +247,8 @@ test('走了两处就回家：下回接着走，不从头来；说过的不再�
     assert.equal(T.out, null);
     const back = G.deserialize(G.serialize(s));
     assert.equal(back.together.half.maple, 2, '存得下');
+    back.daily.together.sweet = 0;
+    assert.equal(T.sweet(G.deserialize(G.serialize(back))), true, '说过话、没回到家就关了的：重开以后，这一天照样甜');
     s.clock = 8; T.lead = 'maple'; G.Town.go('maple');
     assert.match(G.Town.guide().label, /桥心/);
     G.Actor.place(G.player, stops[2].at[0], stops[2].at[1]); run(7);

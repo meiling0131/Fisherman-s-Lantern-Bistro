@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
 
-  const Px = G.Px, C = G.Color, A = (G.TogetherArt = {}), LINE = G.PAL.line;
+  const Px = G.Px, A = (G.TogetherArt = {}), LINE = G.PAL.line;
   const memo = Px.memo();
 
   /** 一双脚印，她的小一点。 */
@@ -51,6 +51,4 @@
   };
   /** 过节说话时背后的那一幅。 */
   A.behind = (g, W, H, slot, o, t) => (G.AlbumArt && G.AlbumArt.draw || A.plain)(g, W, H, slot, o, t);
-
-  A.kit = { memo, C };
 })(globalThis.G = globalThis.G || {});

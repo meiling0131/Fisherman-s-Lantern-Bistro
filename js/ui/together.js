@@ -150,8 +150,8 @@
 
   // ---------- 留影、心里甜 ----------
 
-  on('together:done', (e) => { if (e.slot) todo.unshift(() => U.photo(e.slot, {})); });
-  on('together:fest', (e) => todo.unshift(() => U.photo(e.slot, { theme: e.theme })));
+  on('together:done', (e) => { if (e.slot) todo.unshift(() => U.photo(e.slot, {}, () => {})); });
+  on('together:fest', (e) => todo.unshift(() => U.photo(e.slot, { theme: e.theme }, () => {})));
   on('together:sweet', () => todo.push(() => {
     const m = G.Town.mate ? G.Town.mate.actor : G.player;
     for (const a of [G.player, m]) R.float(a.x, a.y - 28, '', { icon: 'heart', dur: 2 });

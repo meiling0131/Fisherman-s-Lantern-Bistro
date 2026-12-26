@@ -312,5 +312,6 @@
     out.last = day(g.last); out.met = day(g.met);
     s.daily.together = Object.assign(T.daily(), obj(s.daily.together));
     if (!Array.isArray(s.daily.together.spots)) s.daily.together.spots = [];
+    if (s.daily.together.spots.length) s.daily.together.sweet = 1;      // 说过话、没回到家就关了的
   };
 })(globalThis.G = globalThis.G || {});
