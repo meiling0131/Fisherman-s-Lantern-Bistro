@@ -1,5 +1,5 @@
 // 一天里自己会来的事：鱼汛、馋猫、旅行团，还有快到饭点时的一声提醒。不依赖 DOM。
-// 这儿的鱼汛是普通的，天天来；水车转起来以后换成稀罕的，见 village/shoal.js。
+// 这儿的鱼汛是普通的，天天来；水车、起网机都转起来以后换成稀罕的，见 village/shoal.js。
 // 正在发生的都是运行时的（G.Events.run / cat / tour）；今天来过没有记在 state.daily.fired。
 (function (G) {
   'use strict';

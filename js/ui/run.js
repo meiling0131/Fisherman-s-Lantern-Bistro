@@ -42,7 +42,7 @@
     const s = G.state, p = E.due(s);
     P.close();
     if (p && p.waves.some((w) => w[0] === sp)) { U.toast(`${word(p)}。先去等着`, 'good'); if (E.soon(s)) go(); return; }
-    U.toast(`${itemName(sp)}只跟着稀罕的鱼汛来，${when(sp)}最多见。${E.rare(s) ? '水色一变，老周头天晚上就捎信' : '等水车转起来，老周就替你盯着'}`);
+    U.toast(`${itemName(sp)}只跟着稀罕的鱼汛来，${when(sp)}最多见。${E.rare(s) ? '水色一变，老周头天晚上就捎信' : '等水车、起网机都转起来，老周就替你盯着'}`);
   };
 
   // ---------- 横幅、大按钮 ----------
@@ -81,7 +81,7 @@
     if (s.run.told) return P.open('runfish', s.run.news[0]);
     const p = E.due(s), say = (text) => [G.Story.FATHER, text];
     s.run.told = 1;
-    G.Talk.play([say('水车转起来了？好。寻常的鱼有它捞着，用不着我喊了。'), say('往后我只替你盯稀罕的。水色一变，头天晚上就给你捎信。'),
+    G.Talk.play([say('河里有水车，海里有起网机。好。寻常的鱼有它们捞着，用不着我喊了。'), say('往后我只替你盯稀罕的。水色一变，头天晚上就给你捎信。'),
       say(p ? `今天就有一趟：${word(p)}。一共没几条，早点去等着。` : '隔两三天准有一趟。来了别贪睡，一共没几条。')], () => {});
   };
   P.define('runfish', {

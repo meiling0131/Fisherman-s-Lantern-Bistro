@@ -7,10 +7,10 @@ const { G, fresh, record, grown } = require('./helpers');
 const E = G.Events, DT = 0.05, NEW = ['daoyu', 'shiyu', 'sisai', 'wuyu'];
 const near = (a, b) => Math.abs(a - b) < 1e-6;
 
-/** 有水车、有三齿钢叉的一局，第 day 天早上，今天起只来稀罕的。 */
+/** 水车、起网机都转着，手上三齿钢叉的一局，第 day 天早上，今天起只来稀罕的。 */
 function wheeled(day = 9, seed, tier = 3) {
   const s = grown(day, seed);
-  Object.assign(s.buildings, { workshop: tier, wheel: 1, pier: 3 });
+  Object.assign(s.buildings, { workshop: tier, wheel: 1, net: 1, pier: 3 });
   s.run.from = day;
   s.clock = 6;
   G.Sim.init(s);
@@ -43,24 +43,29 @@ function book(s, more) {
 
 // ---------- 什么时候换过来 ----------
 
-test('没有水车：普通的汛照旧，一天两趟；存档里那一格一个字也不动', () => {
-  const s = grown(9);
-  s.buildings.wheel = 0;
-  s.clock = 6;
-  G.Sim.init(s);
-  assert.equal(E.rare(s), false);
-  assert.equal(E.timetable(s).filter((x) => x.kind === 'run').length, 2);
-  run(2);
-  E.settle(s);
-  E.morning(s);
-  assert.deepEqual(s.run, E.blank());
+test('水车、起网机少一架：普通的汛照旧，一天两趟；存档里那一格一个字也不动', () => {
+  for (const have of [{ wheel: 0, net: 0 }, { wheel: 3, net: 0 }, { wheel: 0, net: 2 }]) {
+    const s = grown(9);
+    Object.assign(s.buildings, have);
+    s.clock = 6;
+    G.Sim.init(s);
+    assert.equal(E.rare(s), false);
+    assert.equal(E.timetable(s).filter((x) => x.kind === 'run').length, 2);
+    run(2);
+    E.settle(s);
+    E.morning(s);
+    assert.deepEqual(s.run, E.blank(), JSON.stringify(have));
+  }
 });
 
-test('水车转起来，当天还照旧，第二天起换成稀罕的；头一趟第二天就来', () => {
+test('水车和起网机都转起来，当天还照旧，第二天起换成稀罕的；头一趟第二天就来', () => {
   const s = grown(9);
   s.clock = 6;
   G.Sim.init(s);
   s.buildings.wheel = 1;
+  run(0.2);
+  assert.equal(s.run.from, 0, '海里的还没有机器捞');
+  s.buildings.net = 1;
   run(0.2);
   assert.equal(E.rare(s), false, '今天的已经说好了，不收回');
   assert.equal(E.timetable(s).filter((x) => x.kind === 'run').length, 2);
@@ -72,27 +77,27 @@ test('水车转起来，当天还照旧，第二天起换成稀罕的；头一�
   assert.ok(list[0].rare, '头一趟不用等');
 });
 
-test('造水车以前就说清楚：转起来以后普通的汛不来了；造好了的不再啰嗦', () => {
-  assert.match(G.buildingEffect('wheel', 1), /普通的鱼汛不来了，老周改盯稀罕的/);
-  assert.doesNotMatch(G.buildingEffect('wheel', 2), /鱼汛/);
-  assert.doesNotMatch(G.buildingEffect('wheel', 1, true), /鱼汛/);
-  assert.doesNotMatch(G.buildingEffect('net', 1), /鱼汛/);
+test('造起网机以前就说清楚：跟水车都转起来，普通的汛就不来了；造好了的不再啰嗦', () => {
+  assert.match(G.buildingEffect('net', 1), /普通的鱼汛就不来了，老周改盯稀罕的/);
+  assert.doesNotMatch(G.buildingEffect('net', 2), /鱼汛/);
+  assert.doesNotMatch(G.buildingEffect('net', 1, true), /鱼汛/);
+  assert.doesNotMatch(G.buildingEffect('wheel', 1), /鱼汛/);
 });
 
-test('半夜才完工的水车：早上醒来那天还照旧，再过一天才换', () => {
+test('半夜才完工的起网机：早上醒来那天还照旧，再过一天才换', () => {
   const s = grown(9);
-  s.buildings.wheel = 0;
+  Object.assign(s.buildings, { wheel: 1, net: 0 });
   E.settle(s);
-  s.buildings.wheel = 1;                 // 睡着的时候完的工
+  s.buildings.net = 1;                   // 睡着的时候完的工
   s.day = 10; s.daily = G.newDaily(10); s.clock = 6;
   E.morning(s);
   assert.equal(s.run.from, 11);
   assert.equal(E.rare(s), false);
 });
 
-test('还空着手的，有了水车也先不换：稀罕的鱼空手抓不住', () => {
+test('还空着手的，机器都有了也先不换：稀罕的鱼空手抓不住', () => {
   const s = grown(9);
-  Object.assign(s.buildings, { workshop: 0, wheel: 1 });
+  Object.assign(s.buildings, { workshop: 0, wheel: 1, net: 1 });
   s.clock = 6;
   G.Sim.init(s);
   run(0.2);
@@ -102,9 +107,9 @@ test('还空着手的，有了水车也先不换：稀罕的鱼空手抓不住',
   assert.equal(s.run.from, 10);
 });
 
-test('以前的存档：有水车的读进来当天就是新规矩，今天那趟也用同一副骰子定；过了钟点的不补', () => {
+test('以前的存档：两样都有的读进来当天就是新规矩，今天那趟也用同一副骰子定；过了钟点的不补', () => {
   const s = grown(20);
-  Object.assign(s.buildings, { workshop: 4, wheel: 5 });
+  Object.assign(s.buildings, { workshop: 4, wheel: 5, net: 5 });
   s.clock = 6;
   delete s.run;
   const a = G.deserialize(G.serialize(s)), b = G.deserialize(G.serialize(s));
@@ -119,13 +124,13 @@ test('以前的存档：有水车的读进来当天就是新规矩，今天那�
   assert.equal(late.run.n, 0);
   E.settle(late);
   assert.equal(late.run.plan.day, 21, '明天一定来');
-  s.buildings.wheel = 0;
+  s.buildings.net = 0;
   assert.deepEqual(G.deserialize(G.serialize(s)).run, E.blank());
 });
 
 test('坏了的存档收拾干净，不拦着玩', () => {
   const s = grown(20);
-  Object.assign(s.buildings, { workshop: 4, wheel: 5 });
+  Object.assign(s.buildings, { workshop: 4, wheel: 5, net: 5 });
   for (const bad of [{ from: 5, plan: { day: 20, waves: 'x' } }, { from: 5, plan: { day: 20, key: 'am', at: 9, kind: 'river', cls: 'few', waves: [['nope', 3]] } }, { from: 5, bag: ['x', 1], seen: { nope: 3 }, news: ['nope'], lost: { sp: 'nope', n: 2 } }, 7, null]) {
     s.run = bad;
     const q = G.deserialize(G.serialize(s));
@@ -269,7 +274,7 @@ test('不管有没有听涛、鱼信、河灯愿，端午也好，鱼宴备料�
   }
   // 老存档头一回打开，正赶上端午
   const old = grown(20);
-  Object.assign(old.buildings, { workshop: 4, wheel: 5 });
+  Object.assign(old.buildings, { workshop: 4, wheel: 5, net: 5 });
   old.perks.tide = 1;
   while (G.Year.of(old) !== 17) old.day++;
   old.clock = 6;

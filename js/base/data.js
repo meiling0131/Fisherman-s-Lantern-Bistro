@@ -214,7 +214,7 @@
     if (def.unit) return `每小时 ${def.rate[lv]} ${def.unit}${def.thing}，箱子装 ${def.cap[lv]} ${def.unit}${keep}`;
     if (def.rate) {
       const more = now ? '' : def.gets[lv].map((it) => G.ITEMS[it].name).join('、');
-      return `每小时 ${def.rate[lv]} 条，箱子装 ${def.cap[lv]} 条` + (more ? `，能捞${more}` : '') + keep + (id === 'wheel' && lv === 1 && !now ? '。转起来以后，普通的鱼汛不来了，老周改盯稀罕的' : '');
+      return `每小时 ${def.rate[lv]} 条，箱子装 ${def.cap[lv]} 条` + (more ? `，能捞${more}` : '') + keep + (id === 'net' && lv === 1 && !now ? '。跟水车都转起来，普通的鱼汛就不来了，老周改盯稀罕的' : '');
     }
     return '';
   };

@@ -1,4 +1,5 @@
-// 稀罕的鱼汛：水车转起来以后，寻常的鱼有机器捞着，普通的汛就不来了；老周只替她盯难得一见的几样。不依赖 DOM。
+// 稀罕的鱼汛：河里有水车、海里有起网机以后，寻常的鱼有机器捞着，普通的汛就不来了；老周只替她盯难得一见的几样。不依赖 DOM。
+// 两样都有了才换：光有一架一级水车，顶不上一天两趟的汛，换早了反倒断货。
 // 学《潜水员戴夫》的金枪鱼派对：事先来信，平时难得一见。哪天来、几点、在哪儿、来谁、来几波，头天打烊时就定好写进存档，日结、日程、大按钮、指路和真来的那一趟，读的是同一份。
 // state.run = {
 //   from 从哪天起只来稀罕的（0 还照旧来普通的，见 village/events.js）, told 老周交代过了没有, last 上一趟是哪天, n 来过几趟, bag 三类洗牌袋里还没来的,
@@ -69,8 +70,8 @@
   /** 几波的汛，从头到尾多久（游戏小时）。 */
   E.lasts = (waves) => (WAVE.gap * (waves - 1) + WAVE.each * (WAVE.most - 1) + WAVE.tail) / G.SEC_PER_HOUR;
 
-  /** 水车转着、手上有叉子了：稀罕的鱼空手抓不住。 */
-  const ready = (s) => s.buildings.wheel > 0 && G.tool(s).tier > 0;
+  /** 水车、起网机都转着，手上有叉子了：稀罕的鱼空手抓不住。 */
+  const ready = (s) => s.buildings.wheel > 0 && s.buildings.net > 0 && G.tool(s).tier > 0;
   /** 那一天的骰子：同一天每次掷都一样。 */
   const dice = (day, salt) => G.dice(Math.floor(G.hash2(day, salt) * 4294967296) >>> 0);
   /** 这种鱼来了有没有用：渔具抓得住，灶台上也做得出。只有汛里才有的，抓到就会做。 */
@@ -122,7 +123,7 @@
     s.run.plan = null;
     book(s, decide(s, s.day + 1));
   };
-  /** 每天早上：半夜完工的水车，明天起换规矩；鱼宴快到了，今天又没有稀客，就来一趟主题鱼的小汛。存档时会拿一份副本先走一遍，只许改传进来的 s。 */
+  /** 每天早上：半夜完工的机器，明天起换规矩；鱼宴快到了，今天又没有稀客，就来一趟主题鱼的小汛。存档时会拿一份副本先走一遍，只许改传进来的 s。 */
   E.morning = (s) => {
     if (!s.run.from && ready(s)) s.run.from = s.day + 1;
     const f = E.rare(s) && !E.today(s) && G.Feast.phase(s) === 'prep' && G.Feast.run(s);
@@ -130,7 +131,7 @@
     const rnd = dice(s.day, 89);
     s.run.plan = plan(s, s.day, 'feast', f.fish, rnd() < 0.4 ? 3 : 2, false, rnd);
   };
-  /** 读档时：坏了的收拾干净；还没有这一格的时候存的，水车早就转着，当天起就是新规矩。 */
+  /** 读档时：坏了的收拾干净；还没有这一格的时候存的，两样机器早就转着，当天起就是新规矩。 */
   E.clean = (s) => {
     const r = s.run, p = r.plan, fish = (sp) => !!G.FISH[sp];
     const sound = p && Array.isArray(p.waves) && p.waves.length > 0 && p.waves.every((w) => Array.isArray(w) && fish(w[0]) && w[1] > 0) && WAY[p.kind] && SLOT[p.key] && [p.day, p.at, p.out, p.got].every(Number.isFinite);
