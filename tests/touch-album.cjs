@@ -139,6 +139,9 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     await p.tap('.ap [data-a=mend]');
     await p.waitForFunction(() => document.querySelector('.ap [data-a=to]'), null, { timeout: 9000 });
     await roomy(p);
+    await tab(p, 'frame');
+    await p.waitForFunction(() => document.querySelector('.ap [data-frame=plain][data-ok]'));
+    assert.equal(await p.evaluate(() => document.querySelector('.ap [data-frame=plain]').getContext('2d').getImageData(34, 24, 1, 1).data[3]), 255, '相框里垫着这张画，不是空的');
     assert.deepEqual(await p.evaluate(() => { const { him, late } = G.state.album.pics.door; return [him, late]; }), [['', '', ''], 32]);
     await p.tap('.ap [data-a=to]');
     assert.equal(await name(), '栈桥上', '还有空着的，接着补');

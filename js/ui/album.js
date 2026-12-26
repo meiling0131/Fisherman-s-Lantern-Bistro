@@ -62,7 +62,7 @@
   });
   U.album = (id, more) => {
     if (id && V.look(id, more)) return;
-    P.open('album', { tab: id ? G.ALBUM[id].group : 'cover' });
+    P.open('album', { tab: (G.ALBUM[id] || {}).group || 'cover' });
   };
 
   // ---------- 挑一张 ----------

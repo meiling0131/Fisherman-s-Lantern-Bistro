@@ -124,7 +124,7 @@
     while (k > 3 && h / k < 132) k--;
     const w1 = clamp(Math.ceil(w / k), 118, 236), h1 = Math.min(Math.ceil(h / k), Math.ceil(w1 * 1.28)), big = Math.min(vw, vh) > 640;
     Object.assign(cur, { k, W: w1, H: h1, low: short ? 0 : Math.ceil(((big ? 64 : 54) + (his ? 24 : 0)) / k) });
-    canvas.width = w1; canvas.height = h1;
+    if (canvas.width !== w1 || canvas.height !== h1) { canvas.width = w1; canvas.height = h1; }      // 大小没变就别动它：一动，画就白了
     canvas.style.width = w1 * k + 'px'; canvas.style.height = h1 * k + 'px';
     el.cap.style.cssText = `left:${10 * k}px;right:${9 * k}px;top:${(h1 - cur.low - 3) * k}px;height:${cur.low * k}px`;
   }
