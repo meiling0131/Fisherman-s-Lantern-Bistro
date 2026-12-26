@@ -51,6 +51,12 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
   /** 头一个早上大按钮提一回；裁一身当场换上，他说一句；她也换上，就是一对；帽子、手里拿的戴上又摘下；换到她那只衣橱又换回来；别人添的一页也在。 */
   async function dress({ p }) {
     await p.evaluate(() => { G.state.bazaar.clothes.bamboo = 1; });
+    // 大按钮只在头一回出现的那天提：当天一直在，第二天、重新开了页面都不再说
+    const asks = () => p.evaluate(() => (G.UI.asks.soon.concat(G.UI.asks.later).map((fn) => fn(G.state)).find((q) => q && q.act === 'zhou') || {}).label || '');
+    await days(p, 2); assert.equal(await asks(), '给阿舟添身衣裳'); assert.equal(await asks(), '给阿舟添身衣裳');
+    await days(p, 3); assert.equal(await asks(), '');
+    assert.equal(await p.evaluate(() => G.state.zhou.hint), 32, '哪天提的记在存档里');
+    await p.evaluate(() => { G.state.zhou.hint = 0; });
     await days(p, 1);
     await says(p, '给阿舟添身衣裳');
     assert.equal(await open(p), 'zhou');
@@ -93,7 +99,17 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     assert.equal(await open(p), 'zhou');
     await p.tap('.sheet .x');
     assert.equal(await p.evaluate(() => G.Sprites.him(G.state, G.Zhou.carry(G.state)).shirtColor), '#8fbf6a', '外头走着的他，穿的就是这身');
-    assert.equal(await p.evaluate(() => G.UI.asks.later.some((fn) => (fn(G.state) || {}).act === 'zhou')), false, '看过了，不再提');
+    assert.equal(await asks(), '', '看过了，不再提');
+    // 大集的布庄翻到男装：买了就穿上；没去过的地方，那一身先灰着；最底下通到他的衣橱
+    await p.evaluate(() => { G.state.towns.sand.been = 1; G.Panels.open('bazaar', { id: 'cloth' }); });
+    await p.tap('[data-a=half][data-v="1"]');
+    await roomy(p);
+    await p.tap('[data-a=his][data-id=hufu]');
+    assert.equal((await zhou(p)).wear, 'hufu');
+    assert.equal(await p.locator('[data-a=his][data-id=dachang]').count(), 0, '还没去过云顶镇');
+    await p.tap('.sheet .body [data-a=his][data-id=""]');
+    assert.equal(await open(p), 'zhou');
+    assert.match(await text(p, '.wr-what'), /大漠胡服/);
   }
   dress.field = true;
 

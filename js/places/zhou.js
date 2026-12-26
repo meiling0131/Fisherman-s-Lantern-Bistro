@@ -3,7 +3,7 @@
 //   own { 衣裳、帽子、手里拿的 -> 1 }, wear 身上那身, hat 头上的, hold 手里的（空串是他平常那样）,
 //   sent { 他没回来时寄去的 -> 哪天寄的 }, read { 哪样的回话读过了 -> 1 },
 //   kit { 学里的东西 -> 哪天置办的 }, told { 哪样用上了，他说过了 -> 1 }, fame 学里的名声, rank 名声带来的事来过几档,
-//   box 食盒里带去的、还没说吃得怎么样, ate [最近几天带的，最近的在后], auto 天天照着多的装, seen 翻过他的衣橱：1 他没回来的时候，2 回来以后 }
+//   box 食盒里带去的、还没说吃得怎么样, ate [最近几天带的，最近的在后], auto 天天照着多的装, seen 翻过他的衣橱：1 他没回来的时候，2 回来以后, hint 大按钮哪天提过一回 }
 // state.daily.zhou = { lunch 今天带的那样, said 傍晚他怎么说的, heard 她听见了, kids 中午来了几位小客人, gone 早上出过门了, gift 今早的束脩 { 料 -> 几份 } }
 (function (G) {
   'use strict';
@@ -67,7 +67,7 @@
   G.Decor.add('wall', 'wall', 'zhouwords', '「吃饱再学」', 2, 1, 0, 0, 7, '学生一人一个字，凑的', { use: 'look', label: '看看', say: ['「饱」字最大，是豆包写的', '「学」字描了三遍，纸都透了', '阿舟说裱歪了。她说，字也歪，正好'] });
   G.Decor.add('wall', 'wall', 'zhouplaque', '「桃李」匾', 3, 1, 0, 0, 10, '学生抬来的，走三步歇两步', { use: 'look', label: '看看', say: ['书是他教的，饭是我管的', '擦了擦，两个字照得见人', '「李」那头低一点，豆包抬的'] });
 
-  Z.blank = () => ({ own: {}, wear: '', hat: '', hold: '', kit: {}, fame: 0, sent: {}, read: {}, told: {}, rank: 0, box: '', ate: [], auto: 0, seen: 0 });
+  Z.blank = () => ({ own: {}, wear: '', hat: '', hold: '', kit: {}, fame: 0, sent: {}, read: {}, told: {}, rank: 0, box: '', ate: [], auto: 0, seen: 0, hint: 0 });
   /** 只管一天的，早上换新的。 */
   Z.daily = () => ({ lunch: '', said: '', heard: 0, kids: 0, gone: 0, gift: null });
   /** 读档时收拾坏的：认不得的东西不要，数目不对的归零。他已经回来的老存档，唱名那天的袍子补上。 */
@@ -76,7 +76,7 @@
     const day = (n) => Number.isFinite(n) && n > 0, num = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
     z.own = keep(z.own, G.HIS, Boolean); z.sent = keep(z.sent, G.HIS, day); z.read = keep(z.read, G.HIS, Boolean);
     z.kit = keep(z.kit, G.KIT, day); z.told = keep(z.told, G.KIT, Boolean);
-    z.fame = num(z.fame); z.rank = Math.min(Z.RANKS.length, num(z.rank)); z.auto = z.auto ? 1 : 0;
+    z.fame = num(z.fame); z.rank = Math.min(Z.RANKS.length, num(z.rank)); z.auto = z.auto ? 1 : 0; z.seen = num(z.seen); z.hint = num(z.hint);
     z.ate = Array.isArray(z.ate) ? z.ate.filter((id) => has(G.RECIPES, id)).slice(-3) : [];
     if (!has(G.RECIPES, z.box)) z.box = '';
     for (const [slot, kind] of [['wear', 'robe'], ['hat', 'hat'], ['hold', 'hold']]) if (!has(G.HIS, z[slot]) || G.HIS[z[slot]].kind !== kind || !z.own[z[slot]]) z[slot] = '';

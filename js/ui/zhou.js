@@ -307,15 +307,18 @@
 
   // ---------- 大按钮 ----------
 
-  const HINT = 6, asked = [0, 0];                // 等到第几个节气，才提给他捎衣裳；两句话各是哪天提的
+  const HINT = 6;                                // 等到第几个节气，才提给他捎衣裳
   let skipped = 0;
-  // 他回来的头一个早上提一回：添身衣裳。没回来的时候也提一回：也给他做一身。翻过了、过了那天就不再说
-  G.UI.asks.later.push((s) => {
-    const home = Z.home(s), k = home ? 1 : 0;
-    if (s.zhou.seen > k || s.clock > 11 || (asked[k] && asked[k] !== s.day) || (home ? s.day <= s.tale.home : !s.wear.seen || Z.why(s) || G.Year.nth(s) < HINT)) return null;
-    asked[k] = s.day;
-    return { act: 'zhou', label: home ? '给阿舟添身衣裳' : '给阿舟也做身衣裳', go: () => P.open('zhou') };
-  });
+  /** 只提一个早上：翻过了，过了那天，都不再说。since 是从哪天算起的，seen 翻到第几回算翻过。 */
+  const once = (s, since, seen, label) => {
+    const z = s.zhou;
+    if (z.seen >= seen || s.clock > TILL || (z.hint > since && z.hint !== s.day)) return null;
+    z.hint = s.day;
+    return { act: 'zhou', label, go: () => P.open('zhou') };
+  };
+  // 他回来的头一个早上，先提这一句；没回来的时候手上没别的事了，也提一回
+  G.UI.asks.soon.unshift((s) => (Z.home(s) && s.day > s.tale.home ? once(s, s.tale.home, 2, '给阿舟添身衣裳') : null));
+  G.UI.asks.later.push((s) => (!Z.home(s) && s.wear.seen && !Z.why(s) && G.Year.nth(s) >= HINT ? once(s, 0, 1, '给阿舟也做身衣裳') : null));
   // 食盒：上学的早上，菜出锅了还没装。点开看过今天就不再提
   G.UI.asks.later.push((s) => (s.zhou.kit.shihe && !s.zhou.auto && skipped !== s.day && s.clock >= 8 && !G.Hours.due(s) && !Z.whyPack(s) ? { act: 'zhou-box', label: '孩子们的食盒还空着 · 去装一样', go: () => { skipped = s.day; P.open('zhou', { tab: 'school' }); } } : null));
 
