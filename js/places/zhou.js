@@ -21,7 +21,7 @@
   /** 他回来了没有。 */
   Z.home = (s) => s.tale.home > 0;
   /** 今天学里放不放假：上两天歇一天，过节也放。他回来的第二天正好歇着。 */
-  Z.off = (s) => Z.home(s) && s.day > s.tale.home && (s.day % 3 === 1 || !!G.FESTS[(G.Year.fest(s) || {}).id]);
+  Z.off = (s) => Z.home(s) && s.day > s.tale.home && ((s.day - s.tale.home) % 3 === 1 || !!G.FESTS[(G.Year.fest(s) || {}).id]);
   /** 眼下这身：[衣裳, 帽子, 手里]。相片里他的穿戴就存这三个。 */
   Z.on = (s) => [s.zhou.wear, s.zhou.hat, s.zhou.hold];
   Z.has = (s, id) => !!s.zhou.own[id];
