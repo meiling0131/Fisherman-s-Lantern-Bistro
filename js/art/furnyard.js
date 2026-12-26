@@ -9,9 +9,9 @@
   // 第几面，四边各是什么：flower 花墙、bamboo 篱笆、gate 开着院门的篱笆、house 屋子；l t r b 是地面外头左、上、右、下再多画多少，免得一出院子就是黑的
   const FACES = [
     { l: 8, t: 140, r: 160, b: 112, back: 'flower', left: 'house', right: 'bamboo', front: 'gate' },
-    { l: 150, t: 140, r: 150, b: 44, back: 'bamboo', left: 'flower', right: 'gate', front: 'house' },
+    { l: 200, t: 140, r: 200, b: 44, back: 'bamboo', left: 'flower', right: 'gate', front: 'house' },
     { l: 160, t: 140, r: 8, b: 112, back: 'gate', left: 'bamboo', right: 'house', front: 'flower' },
-    { l: 150, t: 150, r: 150, b: 112, back: 'house', left: 'gate', right: 'flower', front: 'bamboo' },
+    { l: 200, t: 150, r: 200, b: 112, back: 'house', left: 'gate', right: 'flower', front: 'bamboo' },
   ].map((q, v) => { const w = v % 2 ? D : W, h = v % 2 ? W : D; return Object.assign(q, { v, w, h, W: q.l + w + q.r, H: q.t + h + q.b }); });
   /** 朝北那面的一点，在第 v 面的哪儿；un 换回去。 */
   const pt = (v, x, y) => [[x, y], [y, W - x], [W - x, D - y], [D - y, x]][v], un = (v, x, y) => [[x, y], [W - y, x], [W - x, D - y], [y, D - x]][v];

@@ -282,6 +282,20 @@ test('坏数据：转到没有的那一面、挂在没有的墙上、零头对�
   for (const q of back.home.put) assert.equal(D.why(back, q.id, q.x, q.y, back.home.put.indexOf(q), q.r, q.room), '');
 });
 
+test('手里拿着还没放下的：换到眼下这一面看是什么样，跟真放下去的一模一样；挂在别的墙上的看不见', () => {
+  const s = start({ cot: 7 }), same = ['x', 'y', 'w', 'h', 'r', 'box'];
+  H.enter();
+  for (const [id, x, y, r, room] of [['bench', 8, 6, 1], ['daybed', 27.5, 7, 0], ['scroll', 9, 0.25, 0], ['scroll', 4, 0, 1, 'wing'], ['nianhua', 30.5, 0, 2]]) for (const v of VIEWS) {
+    turnTo(s, v); s.home.put = []; H.refresh();
+    const ghost = H.onto({ id, x, y, r, room, w: D.dims(id, r)[0], h: D.dims(id, r)[1], on: F[id].on, tall: F[id].tall, kind: 'furn' });
+    const i = set(s, id, x, y, r, room); H.refresh();
+    const real = at(i);
+    assert.equal(!ghost, !real, `${id} 第 ${v} 面`);
+    if (F[id].on === 'wall') assert.equal(!!real, v === r, `${id} 挂在第 ${r} 面墙上，第 ${v} 面`);
+    if (real) for (const k of same) assert.deepEqual(ghost[k], real[k], `${id} 第 ${v} 面的 ${k}`);
+  }
+});
+
 test('新拿的一件先比在整格上，好对齐；说了离哪儿近的，就挑最近的，半格也行', () => {
   const s = start({ cot: 5 });
   for (const id of ['bookcase', 'stool', 'scroll', 'tapestry']) { const q = D.spot(s, id); assert.ok(q.x % 1 === 0 && q.y % 1 === 0, `${id}：${JSON.stringify(q)}`); }
