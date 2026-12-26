@@ -92,7 +92,7 @@
   /** 家具：摆在自己屋里，坐得下人的坐着她（他在家，两个人）。toy.o 当它就在屋里摆着。 */
   function furn(g, w, h, s, toy, time) {
     const { o } = toy, f = G.FURNITURE[o.id], hung = o.on === 'wall', y = hung ? h - 6 : Math.round(h * 0.58), env = { state: s, time, who: '' };
-    g.drawImage(corner(w, h, y, s.home.wall, s.home.board), 0, 0);
+    g.drawImage(corner(w, h, y, s.home.wall, s.home.floor), 0, 0);
     if (hung) { const { c } = A.sprite(o, env); g.drawImage(c, (w - c.width) >> 1, Math.round(h * 0.42 - c.height / 2)); return; }
     const dx = Math.round(w / 2 - o.w * TILE / 2), dy = h - 5 - o.h * TILE, list = [A.sprite(o, env)];
     if (f.use === 'sit') for (const mate of f.seats > 1 && G.Zhou.home(s) ? [false, true] : [false]) {
@@ -106,7 +106,7 @@
   }
   let up = 0;                              // 碰了一下，蹦起来几个像素（家具自己有动静，不蹦）
   /** 试衣裳的地方：衣橱跟前那块地毯；退远一点看的，是屋里的一角。 */
-  const stage = (g, w, h) => { if (w > G.WearArt.W) g.drawImage(corner(w, h, h - 16, G.state.home.wall, G.state.home.board), 0, 0); else g.drawImage(G.WearArt.stage(), 0, h - G.WearArt.H); };
+  const stage = (g, w, h) => { if (w > G.WearArt.W) g.drawImage(corner(w, h, h - 16, G.state.home.wall, G.state.home.floor), 0, 0); else g.drawImage(G.WearArt.stage(), 0, h - G.WearArt.H); };
   /** 穿在身上、拿在手里：慢慢转着身。look 是她或者他的样子。 */
   function worn(g, w, h, look, time) {
     const side = ['down', 'right', 'up', 'left'][Math.floor(time / 0.9) % 4], step = [0, 1, 0, 2][Math.floor(time * 5) % 4], x = w / 2 - S.CHAR_AX, y = h - 5 - S.CHAR_AY - up;

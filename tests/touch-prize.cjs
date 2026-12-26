@@ -63,6 +63,10 @@ module.exports = ({ assert, open, forward, settle, says }) => {
     assert.match(await text(p, '.pz-card[data-id=pz_cricket]'), /还有 5 天/);
     await roomy(p);
     assert.match(await text(p, '.pz-what'), /月亮椅/, '一打开先看大奖');
+    const edge = () => p.evaluate(() => { const c = document.querySelector('.pz-stage canvas'), g = c.getContext('2d'); return [0, c.height - 4].map((y) => [...g.getImageData(0, y, 12, 4).data]); }), bare = await edge();      // 大图左上角是墙，左下角是地板
+    await p.evaluate(() => { Object.assign(G.state.home, { wall: 'w_peach', floor: 'f_tile' }); });
+    await p.waitForTimeout(80);
+    (await edge()).forEach((q, i) => assert.ok(q.reduce((n, v, k) => n + Math.abs(v - bare[i][k]), 0) > q.length * 3, `大图照她眼下的${['墙纸', '地板'][i]}画`));
     await p.tap('.pz-card[data-id=pz_rabbit]');
     assert.match(await text(p, '.pz-what'), /捣药的月兔.*还有 5 天下架/s);
     const face = () => p.evaluate(() => { const c = document.querySelector('.pz-stage canvas'); return c.toDataURL(); }), front = await face();
