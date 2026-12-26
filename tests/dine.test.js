@@ -167,6 +167,20 @@ test('一家一份配好了再走：先到的那盏不会把后头几家要的�
   assert.ok(runs >= 40, `跑了 ${runs} 趟`);
 });
 
+test('走到餐台，菜刚让客人点走：说一声就回去，人不卡在那儿；台上又够了，再来一回', () => {
+  const s = dusk(), log = record('crew:take', 'crew:undo');
+  run(20, () => dine(s).on === 1);
+  s.dishes = {};
+  run(40, () => log.length);
+  assert.deepEqual([log[0].evt, dine(s).on, dine(s).n], ['crew:undo', 0, 0]);
+  const pick = G.map.restaurant.pickup[0];
+  assert.ok(G.dist(log[0].p.x, log[0].p.y, pick.x * 16 + 8, pick.y * 16 + 8) < 40, '话是在餐台前头说的');
+  assert.ok(npcs(s).every((n) => !n.sea && !n.box && !n.actor.carry), '船工都下来了，手是空的');
+  Object.assign(s.dishes, FULL);
+  run(60, () => log.length > 1);
+  assert.equal(log[1].evt, 'crew:take');
+});
+
 test('客人点了的一份不动：等着上菜的、订了桌的都留着；开着店，每样再留平常备的一半', () => {
   const larder = (s) => C.larder(s, G.Orders.plan(s)), s = dusk({ open: true, dishes: { spicy_shrimp: 7, steamed_bass: 7 } });
   assert.equal(R.stockTarget(s), 6);

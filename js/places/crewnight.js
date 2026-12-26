@@ -139,13 +139,13 @@
   const beached = (r, i) => { const n = C.seat(r, false); if (n) { G.Actor.place(n.actor, C.GANG[i % 3].x, C.GANG[i % 3].y); n.actor.dir = 'up'; } };
   /** 这几位不去了：上了船的下来，手上的放下。 */
   const drop = (list) => list.forEach((r, i) => { const n = npcOf(r); if (n && n.sea) beached(r, i); else if (n) { n.dest = null; n.box = false; n.actor.carry = null; } });
-  /** 走不成了：菜放回餐台，人散了。 */
-  function undo(s) {
+  /** 走不成了：菜放回餐台，人散了。at 是哪位船工站在餐台前头，扑了个空。 */
+  function undo(s, at) {
     const q = dine(s), ask = q.ask;
     Z.unload(s, q.hold);
     drop(crewOf(s));
     Object.assign(q, { on: 0, ask: 0 }, bare());
-    C.say('crew:undo', { ask });
+    C.say('crew:undo', Object.assign({ ask }, at));
   }
   /** 开船。临走再算一遍，赶不回来的就不去了。 */
   function cast(s, who, t) {
@@ -227,7 +227,7 @@
       R.go(n, at[i % at.length]);
       if (!R.there(n, dt)) return true;
       const fresh = !sizeOf(q.hold);
-      if (fresh && !pack(s, crewOf(s), s.clock)) { undo(s); return true; }                          // 走过来这一会儿，客人先点走了
+      if (fresh && !pack(s, crewOf(s), s.clock)) { undo(s, { x: a.x, y: a.y }); return true; }      // 走过来这一会儿，客人先点走了
       n.box = true;
       a.dir = 'up';
       a.carry = BOX;

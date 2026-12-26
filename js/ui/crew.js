@@ -127,6 +127,7 @@
   hear('crew:take', (e) => { R.float(e.x, e.y - 36, '给海上的灯送去！', { color: '#fff3d6', dur: 2.4 }); play('crate', e.x, e.y, 0.6); });
   hear('crew:dine', () => call('开船喽——！'));
   on('crew:dine', (e) => toast(`渔船点着灯出去了，给${e.ids.length > 2 ? ` ${e.ids.length} 盏灯` : lamps(e.ids)}送晚饭，${Math.ceil(e.to)} 点以前回来`));
+  hear('crew:undo', (e) => { if (e.x) R.float(e.x, e.y - 36, '先紧着客人，过会儿再来', { color: '#fff3d6', dur: 2.4 }); });
   on('crew:undo', (e) => { if (e.ask) toast('菜让客人先点走了，这一趟没走成', 'warn'); });
   on('crew:fed', (e) => { const l = G.Sea.trip && G.SeaMap.light(e.id); if (l) R.float(l.x * TILE, l.y * TILE - G.SeaView.MAST[e.id] - 6, `船工送到了 +${e.coins}`, { color: '#ffe0a0', dur: 2.6 }); });
   hear('crew:dined', () => call('回来喽——！'));
