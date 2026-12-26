@@ -316,9 +316,10 @@
     z.hint = s.day;
     return { act: 'zhou', label, go: () => P.open('zhou') };
   };
-  // 他回来的头一个早上，先提这一句；没回来的时候手上没别的事了，也提一回
-  G.UI.asks.soon.unshift((s) => (Z.home(s) && s.day > s.tale.home ? once(s, s.tale.home, 2, '给阿舟添身衣裳') : null));
-  G.UI.asks.later.push((s) => (!Z.home(s) && s.wear.seen && !Z.why(s) && G.Year.nth(s) >= HINT ? once(s, 0, 1, '给阿舟也做身衣裳') : null));
+  const dress = (s) => (Z.home(s) && s.day > s.tale.home ? once(s, s.tale.home, 2, '给阿舟添身衣裳') : null);
+  // 他回来的头一个早上，先提这一句；老存档里他早回来了，跟没回来的时候一样，手上没别的事了才提
+  G.UI.asks.soon.unshift((s) => (s.day === s.tale.home + 1 ? dress(s) : null));
+  G.UI.asks.later.push(dress, (s) => (!Z.home(s) && s.wear.seen && !Z.why(s) && G.Year.nth(s) >= HINT ? once(s, 0, 1, '给阿舟也做身衣裳') : null));
   // 食盒：上学的早上，菜出锅了还没装。点开看过今天就不再提
   G.UI.asks.later.push((s) => (s.zhou.kit.shihe && !s.zhou.auto && skipped !== s.day && s.clock >= 8 && !G.Hours.due(s) && !Z.whyPack(s) ? { act: 'zhou-box', label: '孩子们的食盒还空着 · 去装一样', go: () => { skipped = s.day; P.open('zhou', { tab: 'school' }); } } : null));
 

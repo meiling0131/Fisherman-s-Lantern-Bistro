@@ -1,7 +1,7 @@
 'use strict';
 // 阿舟的衣裳、学里的东西：给他买、换、穿成一对，没回来时寄去，学里一样样添，食盒，歇课那天来的小客人。由 tests/touch.cjs 带着跑：node tests/touch.cjs 阿舟
 module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
-  /** 他回来以后的第 n 天（1 是歇课，2 是上学；n 是 0 就还没回来）。o：clock 几点，coins，zhou 他那份存档里先写好的，dishes 出餐台上的，at 她站哪儿。没有客人、没有别的急事。 */
+  /** 他回来以后的第 n 天（1 是歇课，2 是上学；n 是 0 就还没回来）。o：clock 几点，coins，zhou 他那份存档里先写好的，dishes 出餐台上的（不写就备得足足的，大按钮不催备料），at 她站哪儿。没有客人、没有别的急事。 */
   async function days(p, n, o = {}) {
     await p.evaluate(([n, o]) => {
       const s = G.state, day = n ? 30 + n : 12;
@@ -11,7 +11,7 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
       for (const { id } of G.Side.ARCS.flatMap((a) => a.steps)) s.side.seen[id] = 24;
       for (const e of G.ERRANDS) s.quest.side[e.id] = 2;
       s.daily = G.newDaily(day); Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, lunchShut: 1, dinnerShut: 1 }); s.daily.fest.id = ''; s.daily.event.st = 'done'; s.daily.weather = '晴天'; G.Year.clear(s); s.daily.weather = '晴天';
-      Object.assign(s.zhou, o.zhou); s.dishes = Object.assign({}, o.dishes);
+      Object.assign(s.zhou, o.zhou); s.dishes = Object.assign({}, o.dishes || { big_soup: 60 });
       G.Restaurant.arrivalRate = () => 0; G.CUSTOMER.residentMeal = 0; G.Fest.today = () => ''; G.Bazaar.market = () => false; G.Boat.ready = () => false; G.Tale.visitor = G.Side.visitor = () => null; G.Days.today = () => null; G.Days.guide = () => null; G.Farm.level = () => 0;
       G.Tale.zhou = null; G.customers.length = 0;
       G.Map.refresh(G.map, s); G.Residents.sync(s); G.Zhou.init();
