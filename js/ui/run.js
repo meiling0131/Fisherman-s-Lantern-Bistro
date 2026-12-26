@@ -5,7 +5,7 @@
 
   const R = (G.RunUI = {}), U = G.UI, P = G.Panels, E = G.Events, TILE = G.TILE;
   const { ico, esc } = U, { itemName, price } = P;
-  const WHERE = { river: '河边', sea: '海边' }, NTH = ['头一波', '第二波', '第三波', '第四波'], N = ['', '一', '两', '三', '四'];
+  const WHERE = { river: '河边', sea: '海边' }, NTH = ['头一波', '第二波', '第三波'], N = ['', '一', '两', '三'];
   const SEASON = { spring: '春天', summer: '夏天', autumn: '秋天', winter: '冬天' };
   const when = (sp) => SEASON[Object.keys(E.SEASON).find((k) => E.SEASON[k] === sp)];
 

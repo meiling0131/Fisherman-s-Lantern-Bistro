@@ -239,12 +239,42 @@ test('端午一定来，三波；河灯许了「年年有鱼」一定来；都�
   }
 });
 
-test('鱼信签把机会翻一倍，听涛多来一波', () => {
+test('鱼信签把机会翻一倍', () => {
   const often = (on) => year(1000, (s) => { if (on) s.cards.on.run = 9999; }).length;
   const a = often(false), b = often(true);
   assert.ok(b > a * 1.4, `${a} 趟变 ${b} 趟`);
-  const waves = year(300, (s) => { s.perks.tide = 1; }).map((p) => p.waves.length);
-  assert.ok(waves.every((n) => n === 3 || n === 4));
+});
+
+test('听涛：每一波多一条，别的一样不变——哪天来、几点、来谁、几波', () => {
+  const plain = year(400), tide = year(400, (s) => { s.perks.tide = 1; });
+  assert.ok(plain.length > 100);
+  assert.deepEqual(tide.map((p) => Object.assign(p, { waves: p.waves.map(([sp, n]) => [sp, n - 1]) })), plain);
+});
+
+test('不管有没有听涛、鱼信、河灯愿，端午也好，鱼宴备料也好，波数只会是两波或三波', () => {
+  for (const tide of [0, 1]) for (const wish of [0, 1]) for (const card of [0, 1]) {
+    const s = wheeled(9, 7), met = { feast: 0, dragon: 0, wish: 0, plain: 0 };
+    if (tide) s.perks.tide = 1;
+    if (card) s.cards.on.run = 9999;
+    for (let i = 0; i < 400; i++) {
+      s.wish = wish && i % 5 === 0 ? 'fish' : '';
+      const asked = s.wish;
+      turn(s);
+      const p = E.today(s);
+      if (!p) continue;
+      met[p.cls === 'feast' ? 'feast' : G.Year.run(s) ? 'dragon' : asked ? 'wish' : 'plain']++;
+      assert.ok([2, 3].includes(p.waves.length), `第 ${s.day} 天（${JSON.stringify({ tide, wish, card, cls: p.cls })}）来了 ${p.waves.length} 波`);
+    }
+    for (const k of ['feast', 'dragon', 'plain'].concat(wish ? 'wish' : [])) assert.ok(met[k] > 3, `${k} 才 ${met[k]} 趟，没量着`);
+  }
+  // 老存档头一回打开，正赶上端午
+  const old = grown(20);
+  Object.assign(old.buildings, { workshop: 4, wheel: 5 });
+  old.perks.tide = 1;
+  while (G.Year.of(old) !== 17) old.day++;
+  old.clock = 6;
+  delete old.run;
+  assert.equal(E.today(G.deserialize(G.serialize(old))).waves.length, 3);
 });
 
 test('他回来那天，下午要去渡口等：只排早上', () => {

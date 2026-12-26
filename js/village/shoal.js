@@ -37,8 +37,8 @@
   const SEASON = (E.SEASON = { spring: 'daoyu', summer: 'shiyu', autumn: 'sisai', winter: 'wuyu' });
   const FAR = ['hairtail', 'croaker', 'flyfish', 'urchin', 'grouper'], KING = 'sailfish', FEW = ['lobster', 'tuna', 'trout'];
   const RIVER = ['daoyu', 'shiyu', 'sisai', 'trout'];              // 走河里的；别的都走海边
-  const MANY = { season: [2, 3], few: [2, 3], sea: [3, 4], feast: [4, 5] }, LEAST = 6;      // 一波几条；一趟最少几条
-  const WAVE = { gap: 8.5, each: 1.1, most: 5, tail: 14 };      // 一波和一波隔几秒，一波里一条和一条隔几秒、最多几条，末一条从露面到游远要几秒
+  const MANY = { season: [2, 3], few: [2, 3], sea: [3, 4], feast: [4, 5] }, LEAST = 6;      // 一波几条（有听涛再多一条）；一趟最少几条
+  const WAVE = { gap: 8.5, each: 1.1, most: 5, tail: 14 };      // 一波和一波隔几秒，一波里一条和一条隔几秒、最多几条（备料的小汛有听涛会到六条，晚散一秒，不碍事），末一条从露面到游远要几秒
   const SLOT = { am: [50, 60], pm: [91, 99.6] };     // 早上、下午各从几点到几点，一格十分钟：连早市都没开门；三点十分，午市的客人十天有九天走光了
   const LATE = 0.5;                                  // 人在外头，等她这么久（游戏小时）
   const GLOW = 3;                                    // 抓到一条，渔火添多少
@@ -91,12 +91,13 @@
     if (cls) bag.splice(bag.indexOf(cls), 1);
     return [cls, bag];
   }
-  /** 排一趟：哪一类、有谁、几波。early 是只排早上。 */
+  /** 排一趟：哪一类、有谁、几波（只会是两波或三波）。early 是只排早上。 */
   function plan(s, day, cls, fish, n, early, rnd) {
     const [few, many] = MANY[cls], list = G.shuffle(fish, rnd), kind = cls === 'feast' ? G.Feast.run(s).kind : RIVER.includes(list[0]) ? 'river' : 'sea';
     const same = cls === 'feast' ? list : list.filter((sp) => RIVER.includes(sp) === (kind === 'river')), waves = [];
     for (let i = 0; i < n; i++) waves.push([same[i % same.length], few + Math.floor(rnd() * (many - few + 1))]);
     for (let i = 0; G.sum(waves.map((w) => w[1])) < LEAST; i++) waves[i % n][1] = many;
+    if (G.has(s, 'tide')) for (const w of waves) w[1]++;              // 听涛添在每一波里，波数不动：玩的人说一趟两三波就够了
     const key = early || rnd() < 0.5 ? 'am' : 'pm', [from, to] = SLOT[key], slots = Math.floor(to - from - E.lasts(n) * 6 + 1e-6) + 1;
     const at = (from + Math.floor(rnd() * slots)) / 6, king = cls === 'sea' && rnd() < 0.3 && useful(s, KING) ? 1 : 0;
     return { day, key, at, kind, cls, waves, king, out: 0, got: 0, rung: 0 };
@@ -109,7 +110,7 @@
     const [cls, bag] = draw(s, day, rnd);
     if (!cls) return null;
     const him = s.tale.from > 0 && !s.tale.home && G.Year.nth(s, day) >= G.Year.DAYS;            // 他回来那天，下午要去渡口等
-    return { bag, plan: plan(s, day, cls, guests(s, cls, day), (dragon || more < 0.4 ? 3 : 2) + (G.has(s, 'tide') ? 1 : 0), dragon || wish || him, rnd) };
+    return { bag, plan: plan(s, day, cls, guests(s, cls, day), dragon || more < 0.4 ? 3 : 2, dragon || wish || him, rnd) };
   }
   function book(s, q) { if (q) Object.assign(s.run, { plan: q.plan, bag: q.bag, last: q.plan.day, n: s.run.n + 1 }); }
 
@@ -127,7 +128,7 @@
     const f = E.rare(s) && !E.today(s) && G.Feast.phase(s) === 'prep' && G.Feast.run(s);
     if (!f) return;
     const rnd = dice(s.day, 89);
-    s.run.plan = plan(s, s.day, 'feast', f.fish, (rnd() < 0.4 ? 3 : 2) + (G.has(s, 'tide') ? 1 : 0), false, rnd);
+    s.run.plan = plan(s, s.day, 'feast', f.fish, rnd() < 0.4 ? 3 : 2, false, rnd);
   };
   /** 读档时：坏了的收拾干净；还没有这一格的时候存的，水车早就转着，当天起就是新规矩。 */
   E.clean = (s) => {

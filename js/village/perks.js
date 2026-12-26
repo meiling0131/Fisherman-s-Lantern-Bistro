@@ -25,7 +25,7 @@
     fresh: { name: '鲜字诀', desc: '当天的鲜鱼，小费更多', icon: 'shrimp' },
     wish: { name: '有求必应', desc: '点名菜付三倍价', icon: 'heart' },
     grip: { name: '铁腕', desc: '大鱼拉得更快', icon: 'spear' },
-    tide: { name: '听涛', desc: '鱼汛多来一波鱼', icon: 'wave' },
+    tide: { name: '听涛', desc: '鱼汛多来几条鱼', icon: 'wave' },
     smile: { name: '嘴甜', desc: '小费多三成', icon: 'perk_smile' },
     voice: { name: '好嗓门', desc: '招客多一成', icon: 'perk_voice' },
     almanac: { name: '老黄历', desc: '时令、节日、节气菜贵一成半', icon: 'perk_almanac' },
