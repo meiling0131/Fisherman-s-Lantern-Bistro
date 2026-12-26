@@ -515,7 +515,8 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .ap.tall .ap-x { right: calc(6px + var(--safe-r)); top: calc(6px + var(--safe-t)); background: rgba(43, 34, 51, 0.55); color: #fff3d6; }
 .ap.tall .ap-head { padding-right: 0; min-height: 0; grid-template-columns: auto 1fr; align-items: baseline; gap: 10px; }
 .ap.tall .ap-head span { text-align: right; }
-.ap.tall.tabs .ap-poses canvas { max-width: 78px; }
+.ap.tall.tabs .ap-poses canvas { max-width: 78px; } .ap.tall .ap-body { padding-bottom: 0; }
+.ap.tall .ap-acts .act { flex: 1 0 auto; } .ap.tall .ap-acts .wide { flex: 2 0 auto; width: auto; }
 .ap.tall .ap-man, .ap.short .ap-man { width: 168px; } .ap.short .got .ap-man, .ap.short .got blockquote, .ap.short .got small { display: none; } .ap.short .got .ap-n { margin: 0; }
 .ap.tall.tabs .ap-done { grid-template-columns: auto 1fr; } .ap.tall.tabs .ap-gift { grid-column: 1 / -1; }
 .ap.tall:not(.tabs) .ap-body { display: grid; grid-template-columns: 1.1fr 1.1fr 1fr; gap: 0 16px; align-content: start; }
@@ -525,6 +526,12 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .ap.tall:not(.tabs) .ap-done { grid-column: 1 / -1; }
 .ap.short .ap-side { padding-top: calc(4px + var(--safe-t)); padding-bottom: calc(7px + var(--safe-b)); }
 .ap.short .ap-frames { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* 矮的手机（浏览器的地址栏占着一截的也算）：六个姿势、八样相框、三句题字、送的礼，都一眼看全 */
+@media (max-height: 700px) {
+  .ap.tall .ap-side { height: calc(306px + var(--safe-b)); }
+  .ap.tall .ap-poses button { grid-template-columns: auto 1fr; align-items: center; padding: 2px 3px; } .ap.tall.tabs .ap-poses canvas { width: 52px; }
+  .ap.tall .ap-frames canvas { width: 54px; } .ap.tall .ap-line { margin-bottom: 3px; } .ap.tall .ap-man { width: 126px; }
+}
 @media (min-width: 700px) and (min-height: 700px) {
   .ap-cap { font-size: 23px; }
   .ap-seal { width: 36px; height: 36px; font-size: 21px; }
