@@ -81,7 +81,7 @@
       const s = G.state, why = W.why(s);
       if (why) return `<div class="empty">${words(why)}</div>`;
       const hats = Object.keys(G.HATS), all = Object.keys(G.CLOTHES), got = (list) => list.filter((id) => W.has(s, id)).length;
-      return `${jin(s)}<div class="wr"><div class="wr-me"><canvas width="${A.W}" height="${A.H}" data-a="spin" aria-label="转个身"></canvas><div class="wr-what">${about(s)}</div></div>
+      return `${G.Zhou.panel ? `<div class="zh-nav">${G.ZhouUI.who('wear')}</div>` : ''}${jin(s)}<div class="wr"><div class="wr-me"><canvas width="${A.W}" height="${A.H}" data-a="spin" aria-label="转个身"></canvas><div class="wr-what">${about(s)}</div></div>
         <div class="wr-side"><div class="filters"><button data-a="tab" data-id="dress" class="${tab === 'dress' ? 'selected' : ''}">衣裳 ${got(all)}/${all.length}</button><button data-a="tab" data-id="hat" class="${tab === 'hat' ? 'selected' : ''}">头饰 ${got(hats)}/${hats.length}</button></div>
         ${tab === 'hat' ? hatPage(s) : dressPage(s)}</div></div>`;
     },
@@ -96,6 +96,7 @@
     },
     on: (a, d) => {
       const s = G.state;
+      if (a === 'who') { if (d.v !== 'wear') G.ZhouUI.swap(d.v); return; }      // 旁边那只是阿舟的
       if (a === 'spin') { turn = (Math.floor(turn / TURN) + 1) * TURN; return; }
       if (a === 'tab') { tab = d.id; pick = tab === 'hat' ? look.hat : look.dress; }
       if (a === 'best') { W.dressUp(s); real(s); pick = tab === 'hat' ? look.hat : look.dress; shine = 0.7; }

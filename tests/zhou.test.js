@@ -25,6 +25,12 @@ function before(day, coins) {
 
 // ---------- 有哪些 ----------
 
+test('他头上戴的，哪一身都不是绿的', () => {
+  const green = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return g > r + 12 && g > b + 12; };
+  assert.ok(green('#4f7a4a'));
+  for (const [id, { name, look }] of Object.entries(G.HIS)) assert.ok(!look.hatColor || !green(look.hatColor), `${id} ${name} 配了顶绿帽子`);
+});
+
 test('十四身衣裳、七顶帽子、九样手里拿的，一样不少', () => {
   assert.deepEqual(of('robe'), JIN.concat(['jinpao', 'hufu', 'dachang', 'xipao', 'jinshi', 'shenyi']));
   assert.deepEqual(of('hat').sort(), ['caomao', 'dongpo', 'douliu', 'flowerhat', 'futou', 'lunjin', 'zhanmao']);
@@ -274,24 +280,49 @@ test('置办一样：扣钱扣料，记下哪天，名声往上走；钱、料�
   assert.deepEqual(log.map((x) => x.p.id), ['dengzi']);
 });
 
-test('名声五档：一档一件事，到了就给，只给一回；全套加几顿饭够得到顶', () => {
+/** 名声够了的那几件事，一件件都来过。 */
+const settle = (s) => { while (Z.due(s)) Z.award(s); };
+
+test('名声五档：一档一件事，只来一回；全套加几顿饭够得到顶', () => {
   assert.equal(Z.RANKS.length, 5);
   const at = Z.RANKS.map((r) => r.at);
   assert.deepEqual(at, at.slice().sort((a, b) => a - b));
   const s = after(1, 1e7), log = record('zhou:rank');
-  s.wood = s.stone = 1e5;
+  s.wood = s.stone = 1e5; s.clock = 9;
   for (const id of Object.keys(G.KIT)) assert.equal(Z.kitBuy(s, id), 'ok', id);
   assert.ok(Z.rank(s) >= 4, '东西置办齐了至少四档：' + s.zhou.fame);
   let days = 0;
   while (Z.rank(s) < 5 && days++ < 40) Z.gain(s, 2);
   assert.equal(Z.rank(s), 5);
   assert.ok(days <= 10, '再送十来顿饭就到顶：' + days);
+  assert.equal(log.length, 0, '名声到了，事还没来');
+  assert.equal(G.Decor.owns(s, 'zhouwords'), false);
+  settle(s);
   assert.deepEqual(log.map((x) => x.p.n), [1, 2, 3, 4, 5]);
+  assert.deepEqual([s.inv.veg || 0, s.inv.egg || 0], [6, 4], '第二档：头一篮谢礼，当场收下');
   assert.ok(Z.has(s, 'shenyi'), '第四档：先生的深衣');
   assert.ok(G.Decor.owns(s, 'zhouwords'), '第三档：学生写的字');
   assert.ok(G.Decor.owns(s, 'zhouplaque'), '第五档：桃李匾');
   Z.gain(s, 50);
+  settle(s);
   assert.equal(log.length, 5);
+});
+
+test('那几件事里都有他的话：他人在跟前才来，上学的白天、跟着出门的时候先等着', () => {
+  const s = after(2);
+  G.Sim.init(s);
+  assert.equal(Z.off(s), false);
+  s.zhou.fame = Z.RANKS[0].at;
+  s.clock = 7; assert.equal(Z.due(s), 1, '早上还没出门');
+  s.clock = 13; assert.equal(Z.due(s), 0, '在学里');
+  s.clock = 18.2; G.Tale.zhou = { actor: G.Actor.create('resident', 0, 0) }; assert.equal(Z.due(s), 1, '回来点灯了');
+  G.Tale.zhou = null;
+  const off = after(1);
+  off.zhou.fame = Z.RANKS[0].at; off.clock = 13;
+  assert.equal(Z.due(off), 1, '歇课，整天都在');
+  G.Town.mate = {}; assert.equal(Z.due(off), 0, '跟着出门了'); G.Town.mate = null;
+  Z.award(off);
+  assert.equal(Z.due(off), 0);
 });
 
 test('只买得起食盒的，光靠送饭也到得了顶', () => {
@@ -305,7 +336,7 @@ test('只买得起食盒的，光靠送饭也到得了顶', () => {
 
 // ---------- 食盒 ----------
 
-/** 上学的日子，早上，餐台上有菜，食盒买了。 */
+/** 上学的日子，早上，出餐台上有菜，食盒买了。 */
 function schoolday(dishes) {
   const s = after(2, 0);
   s.zhou.kit.shihe = 25;
@@ -314,7 +345,7 @@ function schoolday(dishes) {
   return s;
 }
 
-test('食盒：早上装一样，从餐台上拿走一份；一天一样；放假、没买食盒、过了钟点装不了', () => {
+test('食盒：早上装一样，从出餐台上拿走一份；一天一样；放假、没买食盒、过了钟点装不了', () => {
   const s = schoolday();
   assert.equal(Z.off(s), false);
   assert.equal(Z.whyPack(s), '');
@@ -343,7 +374,7 @@ test('装走的是最末一份：好的那几份跟着少，账不会对不上',
   assert.ok(!(s.fine.big_soup > 0));
 });
 
-test('天天照着多的装：挑餐台上最多的；只剩一份的不动，等厨师添上', () => {
+test('天天照着多的装：挑出餐台上最多的；只剩一份的不动，等厨师添上', () => {
   const s = schoolday({ big_soup: 1, salt_shrimp: 1 });
   s.zhou.auto = 1;
   Z.autoPack(s);
@@ -370,6 +401,24 @@ test('傍晚回来说谁吃了：换着花样名声涨得多，连着两天一�
   const f = s.zhou.fame;
   Z.back(s);
   assert.equal(s.zhou.fame, f, '一天只算一回');
+});
+
+test('吃得怎么样那句：她在跟前他当场就说；不在跟前，回头点他先说这句，只说一回', () => {
+  const s = schoolday({ big_soup: 20 });
+  G.Sim.init(s);
+  const say = record('tale:chat'), him = () => { G.Tale.zhou = { actor: G.Actor.create('resident', 19 * G.TILE, 23 * G.TILE) }; return G.Tale.zhou.actor; };
+  Z.pack(s, 'big_soup'); s.clock = 17.8;
+  G.Actor.place(G.player, 22, 24); him();
+  Z.back(s);
+  assert.equal(say.length, 1); assert.equal(say[0].p.text, s.daily.zhou.said);
+  assert.notEqual(Z.say(s), s.daily.zhou.said, '说过了，不再说');
+  s.day += 1; s.daily = G.newDaily(s.day); s.clock = 7; s.daily.zhou.lunch = ''; assert.equal(Z.off(s), false); Z.pack(s, 'big_soup'); s.clock = 17.8;
+  G.Actor.place(G.player, 50, 24); him();
+  Z.back(s);
+  assert.equal(say.length, 1, '隔得远，不喊');
+  assert.equal(Z.say(s), s.daily.zhou.said);
+  assert.notEqual(Z.say(s), s.daily.zhou.said);
+  G.Tale.zhou = null;
 });
 
 // ---------- 路上背的、手里提的 ----------
@@ -429,11 +478,11 @@ test('学生送的字和匾，小屋三级起的后墙上挂得下', () => {
 test('束脩：第二档起隔几天早上送一回，走支线那条路进鱼篓', () => {
   const s = after(1);
   G.Sim.init(s);
-  s.zhou.fame = Z.RANKS[1].at - 1;
+  s.zhou.fame = Z.RANKS[1].at; s.zhou.rank = 1;
   let got = 0;
   for (let i = 0; i < 12; i++) { s.day++; s.daily = G.newDaily(s.day); if (Z.gifts(s)) got++; }
-  assert.equal(got, 0);
-  s.zhou.fame = Z.RANKS[1].at;
+  assert.equal(got, 0, '头一篮还没送来过，往后的不先来');
+  s.zhou.rank = 2;
   const days = [];
   for (let i = 0; i < 16; i++) { s.day++; s.daily = G.newDaily(s.day); Z.morning(s); if (Object.keys(s.daily.side).length) days.push(s.day); }
   assert.ok(days.length >= 3 && days.length <= 5, String(days));
@@ -441,12 +490,12 @@ test('束脩：第二档起隔几天早上送一回，走支线那条路进鱼�
   assert.ok(days.every((d, i) => !i || d - days[i - 1] === days[1] - days[0]), '隔的天数一样');
 });
 
-test('歇课那天中午，孩子们来吃饭：点餐台上最多的，不排队、不点名、不添乱', () => {
+test('歇课那天中午，孩子们来吃饭：点出餐台上最多的，不排队、不点名、不添乱', () => {
   const s = grown(26);
   s.tale.home = 25; s.day = 26; s.daily = G.newDaily(26);
   G.Sim.init(s);
   assert.equal(Z.off(s), true);
-  s.zhou.fame = Z.RANKS[0].at;
+  s.zhou.fame = Z.RANKS[0].at; s.zhou.rank = 1;
   s.dishes = { big_soup: 9, salt_shrimp: 2 };
   s.open = true; s.clock = 12;
   G.customers.length = 0;

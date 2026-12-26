@@ -2,9 +2,9 @@
 // state.zhou = {
 //   own { 衣裳、帽子、手里拿的 -> 1 }, wear 身上那身, hat 头上的, hold 手里的（空串是他平常那样）,
 //   sent { 他没回来时寄去的 -> 哪天寄的 }, read { 哪样的回话读过了 -> 1 },
-//   kit { 学里的东西 -> 哪天置办的 }, told { 哪样用上了，他说过了 -> 1 }, fame 学里的名声, rank 名声带来的事办到第几档,
-//   box 食盒里带去的、还没说吃得怎么样, ate [最近几天带的，最近的在后], auto 天天照着多的装 }
-// state.daily.zhou = { lunch 今天带的那样, said 傍晚他怎么说的, kids 中午来了几位小客人, gone 早上出过门了, gift 今早的束脩 { 料 -> 几份 } }
+//   kit { 学里的东西 -> 哪天置办的 }, told { 哪样用上了，他说过了 -> 1 }, fame 学里的名声, rank 名声带来的事来过几档,
+//   box 食盒里带去的、还没说吃得怎么样, ate [最近几天带的，最近的在后], auto 天天照着多的装, seen 翻过他的衣橱：1 他没回来的时候，2 回来以后 }
+// state.daily.zhou = { lunch 今天带的那样, said 傍晚他怎么说的, heard 她听见了, kids 中午来了几位小客人, gone 早上出过门了, gift 今早的束脩 { 料 -> 几份 } }
 (function (G) {
   'use strict';
 
@@ -18,13 +18,13 @@
   const add = (kind, from, id, name, coins, tags, desc, look, more) => G.join(G.HIS, { [id]: Object.assign({ name, kind, from, coins, tags: tags.split(' '), desc, look: look || {} }, more) });
   const robe = (...a) => add('robe', ...a), hat = (from, id, name, coins, tags, desc) => add('hat', from, id, name, coins, tags, desc), hold = (from, id, name, coins, tags, desc) => add('hold', from, id, name, coins, tags, desc);
   const NAVY = '#2f4f86', CREAM = '#fdf8ec', GOLD = '#ffcf4d';
-  // 跟她成对的那几身，颜色、花样都照着她那身配
-  robe('jin', 'zhu', '竹青直裰', 1500, 'spring', '竹子一样直，走路带风', { shirtColor: '#8fbf6a', pantsColor: '#7aa958', sash: '#d8c27a', trim: '#4f7a4a', hatColor: '#4f7a4a', print: { kind: 'bamboo', ink: '#4f7a4a', on: 'skirt' } }, { pair: 'bamboo' });
-  robe('jin', 'xiabu', '夏布凉衫', 1200, 'summer', '轻得像没穿，透风', { shirtColor: '#8fd0a4', pantsColor: '#6fbf8c', sleeve: 'bare', sash: '#f7a3ba', trim: '#ffd9e2', hatColor: '#3f8a5c', print: { kind: 'petal', ink: '#ffd9e2', on: 'skirt' } }, { pair: 'lotus' });
+  // 跟她成对的那几身，颜色、花样都照着她那身配；头上戴的别用绿的
+  robe('jin', 'zhu', '竹青直裰', 1500, 'spring', '竹子一样直，走路带风', { shirtColor: '#8fbf6a', pantsColor: '#7aa958', sash: '#d8c27a', trim: '#4f7a4a', hatColor: '#4a4258', print: { kind: 'bamboo', ink: '#4f7a4a', on: 'skirt' } }, { pair: 'bamboo' });
+  robe('jin', 'xiabu', '夏布凉衫', 1200, 'summer', '轻得像没穿，透风', { shirtColor: '#8fd0a4', pantsColor: '#6fbf8c', sleeve: 'bare', sash: '#f7a3ba', trim: '#ffd9e2', hatColor: '#7a5a5e', print: { kind: 'petal', ink: '#ffd9e2', on: 'skirt' } }, { pair: 'lotus' });
   robe('jin', 'feng', '枫色长衫', 1500, 'autumn', '往树底下一站，找不着人', { shirtColor: '#f0a43c', pantsColor: '#d8842c', sash: '#7a2a22', trim: '#b8452c', hatColor: '#7a2a22', print: { kind: 'maple', ink: '#c8381e', on: 'skirt' } }, { pair: 'maple' });
   robe('jin', 'zang', '藏蓝棉袍', 2000, 'winter', '絮了新棉花，雪天也坐得住', { shirtColor: '#34457a', pantsColor: '#2a3866', sash: '#c8304a', trim: '#e6ecf5', hatColor: '#c8304a', print: { kind: 'flower', ink: '#f0f4fb', on: 'skirt' } }, { pair: 'plum' });
   robe('jin', 'duanda', '渔家短打', 900, 'sea', '老周年轻时就这么穿', { shirtColor: NAVY, pantsColor: '#f4ead2', cut: '', sleeve: CREAM, sash: '#d8402e', hat: 'band', hatColor: '#d8402e', print: { kind: 'buttons', ink: '#ffd04a', on: 'top' } }, { pair: 'captain' });
-  robe('jin', 'suo', '蓑衣', 800, 'rain', '一身稻草，雨进不来', { shirtColor: '#7f97a4', pantsColor: '#566a78', cut: '', cape: 'straw', capeColor: '#cfa75c', hat: 'straw' }, { pair: 'straw' });
+  robe('jin', 'suo', '蓑衣', 800, 'rain', '一身稻草，雨进不来', { shirtColor: '#7f97a4', pantsColor: '#566a78', cut: '', cape: 'straw', capeColor: '#cfa75c', hat: 'straw', hatColor: '#d8b45c' }, { pair: 'straw' });
   robe('jin', 'yuebai', '月白襕衫', 4500, 'fest', '月亮底下，最亮的就是他', { shirtColor: '#f3f6fd', pantsColor: '#dfe8f7', shade: '#c9d6ef', sash: '#f3d27a', trim: '#8fa8d8', hatColor: '#5f78b0', print: { kind: 'stars', ink: '#a9c3e6', on: 'skirt' } }, { pair: 'moon' });
   robe('jin', 'hongao', '过年的红袄', 2600, 'joy fest winter', '胸口一个福，正着贴的', { shirtColor: '#d8322c', pantsColor: '#4a2f3a', cut: 'coat', fur: '#fff8e8', trim: '#ffd04a', hat: 'cap', hatColor: '#4a2f3a', print: { kind: 'fu', ink: '#ffd04a', on: 'top' } }, { pair: 'newyear' });
   robe('mart', 'jinpao', '织锦袍', 6000, 'joy fest', '走一步，亮三下', { shirtColor: '#7f4496', pantsColor: '#5f3080', sash: '#e2483a', trim: '#ffd04a', hatColor: '#4a2660', print: { kind: 'gold', ink: '#ffd04a', on: 'all' } }, { pair: 'brocade' });
@@ -51,25 +51,25 @@
   hold('prize', 'lotusleaf', '荷叶伞', 0, 'summer rain', '池塘里现摘的，遮得住半个人');
 
   const kit = (id, name, coins, fame, desc, more) => G.join(G.KIT, { [id]: Object.assign({ name, coins, fame, desc }, more) });
-  kit('bi', '湖笔一套', 1200, 6, '一人一支，不用两个人合着使了');
-  kit('mo', '徽墨', 2400, 6, '磨开有松香味，字也黑了');
+  kit('bi', '湖笔一套', 1200, 6, '桌上立起笔架，孩子们一人一支');
+  kit('mo', '徽墨', 2400, 6, '字写得黑亮。铁蛋嘴上也黑了一块');
   kit('zhi', '宣纸十刀', 4000, 8, '不在沙盘里划了，写好的挂一墙');
-  kit('yan', '端砚', 7000, 8, '先生桌上一方好砚，墨磨得匀');
-  kit('shuxiang', '竹书箱', 10000, 8, '早上背着去，傍晚背着回');
-  kit('shihe', '食盒', 13000, 10, '每天早上装一样菜，给孩子们带去');
-  kit('tideng', '提灯', 16000, 8, '傍晚走回来，老远就看见一点亮');
-  kit('shu', '一箱新书', 22000, 14, '京城的货，一架子都是没看过的');
-  kit('dengzi', '二十张小凳', 28000, 14, '不坐地上了，多来六个孩子', { wood: 600 });
+  kit('yan', '端砚', 7000, 8, '换张正经书桌，当中摆一方好砚');
+  kit('shuxiang', '竹书箱', 10000, 8, '他早上背着去，傍晚背着回');
+  kit('shihe', '食盒', 13000, 10, '每天早上装一样菜，孩子也多来一个');
+  kit('tideng', '提灯', 16000, 8, '学里门口添盏灯，傍晚他提着走回来');
+  kit('shu', '一箱新书', 22000, 14, '立起一架子京城的新书，孩子又多一个');
+  kit('dengzi', '二十张小凳', 28000, 14, '不坐地上了，孩子多来六个', { wood: 600 });
   kit('zhong', '上课的铜钟', 36000, 14, '檐下一口钟，当当两声就开讲');
-  kit('wuding', '修学堂的屋顶', 60000, 24, '再不漏雨，接水的盆也收了', { wood: 1200, stone: 900 });
-  /** 学里的名声：攒到 at 就来一件事。gift 是送来的东西：decor 家具 | his 他的衣裳。 */
-  Z.RANKS = [{ at: 12, name: '坐满了' }, { at: 34, name: '传开了' }, { at: 64, name: '写得好', gift: ['decor', 'zhouwords'] }, { at: 96, name: '请得动', gift: ['his', 'shenyi'] }, { at: 130, name: '桃李满门', gift: ['decor', 'zhouplaque'] }];
+  kit('wuding', '修学堂的屋顶', 60000, 24, '再不漏雨，墙也刷白了，孩子多来两个', { wood: 1200, stone: 900 });
+  /** 学里的名声：攒到 at 就来一件事（见 Z.due）。gift 是送来的东西：food 吃的 | decor 家具 | his 他的衣裳。 */
+  Z.RANKS = [{ at: 12, name: '坐满了' }, { at: 34, name: '传开了', gift: ['food', { veg: 6, egg: 4 }] }, { at: 64, name: '写得好', gift: ['decor', 'zhouwords'] }, { at: 96, name: '请得动', gift: ['his', 'shenyi'] }, { at: 130, name: '桃李满门', gift: ['decor', 'zhouplaque'] }];
   G.Decor.add('wall', 'wall', 'zhouwords', '「吃饱再学」', 2, 1, 0, 0, 7, '学生一人一个字，凑的', { use: 'look', label: '看看', say: ['「饱」字最大，是豆包写的', '「学」字描了三遍，纸都透了', '阿舟说裱歪了。她说，字也歪，正好'] });
   G.Decor.add('wall', 'wall', 'zhouplaque', '「桃李」匾', 3, 1, 0, 0, 10, '学生抬来的，走三步歇两步', { use: 'look', label: '看看', say: ['书是他教的，饭是我管的', '擦了擦，两个字照得见人', '「李」那头低一点，豆包抬的'] });
 
-  Z.blank = () => ({ own: {}, wear: '', hat: '', hold: '', kit: {}, fame: 0, sent: {}, read: {}, told: {}, rank: 0, box: '', ate: [], auto: 0 });
+  Z.blank = () => ({ own: {}, wear: '', hat: '', hold: '', kit: {}, fame: 0, sent: {}, read: {}, told: {}, rank: 0, box: '', ate: [], auto: 0, seen: 0 });
   /** 只管一天的，早上换新的。 */
-  Z.daily = () => ({ lunch: '', said: '', kids: 0, gone: 0, gift: null });
+  Z.daily = () => ({ lunch: '', said: '', heard: 0, kids: 0, gone: 0, gift: null });
   /** 读档时收拾坏的：认不得的东西不要，数目不对的归零。他已经回来的老存档，唱名那天的袍子补上。 */
   Z.clean = (s) => {
     const z = s.zhou, keep = (o, table, ok) => { const out = {}; if (o && typeof o === 'object') for (const id of Object.keys(o)) if (has(table, id) && ok(o[id])) out[id] = o[id]; return out; };
@@ -199,17 +199,19 @@
     Z.gain(s, k.fame);
     return 'ok';
   };
-  /** 名声到第几档了（0–5）。 */
+  /** 名声够第几档了（0–5）。那一档的事来过没有，看 s.zhou.rank。 */
   Z.rank = (s) => Z.RANKS.filter((r) => s.zhou.fame >= r.at).length;
-  /** 名声涨 n；升了档的，那一档的事当场就来。 */
-  Z.gain = (s, n) => { s.zhou.fame += n; award(s); };
-  function award(s) {
-    while (s.zhou.rank < Z.rank(s)) {
-      const gift = Z.RANKS[s.zhou.rank++].gift;
-      if (gift) (gift[0] === 'decor' ? G.Decor.give : Z.give)(s, gift[1]);
-      G.bus.emit('zhou:rank', { n: s.zhou.rank });
-    }
-  }
+  Z.gain = (s, n) => { s.zhou.fame += n; };
+  /** 他这会儿在村里：还没出门去学里、歇课、傍晚回来了；跟着她出门的不算。 */
+  Z.here = (s) => Z.home(s) && !G.Town.mate && !G.Town.at && (Z.off(s) || s.clock < GO || !!G.Tale.zhou);
+  /** 名声够了、该来的那件事是第几档（1–5），没有是 0。里头都有他的话，他人在才来；什么时候得空放，归界面管。 */
+  Z.due = (s) => (s.zhou.rank < Z.rank(s) && Z.here(s) ? s.zhou.rank + 1 : 0);
+  /** 那件事来过了：有礼的收下。 */
+  Z.award = (s) => {
+    const [kind, what] = Z.RANKS[s.zhou.rank++].gift || [];
+    if (kind === 'food') for (const id of Object.keys(what)) G.addItem(s, id, what[id], true); else if (kind) (kind === 'decor' ? G.Decor.give : Z.give)(s, what);
+    G.bus.emit('zhou:rank', { n: s.zhou.rank });
+  };
 
   // ---------- 食盒 ----------
 
@@ -217,8 +219,8 @@
   const MOOD = { good: 2, same: 1, again: 0 };   // 换着花样 | 跟昨天一样 | 连着三天一样：名声涨多少
   /** 这会儿为什么装不了；装得了是空串。 */
   Z.whyPack = (s) => (!Z.home(s) || !s.zhou.kit.shihe ? '还没有食盒' : Z.off(s) ? '今天歇课，不用带饭' : s.daily.zhou.lunch ? `今天带的是${G.RECIPES[s.daily.zhou.lunch].name}`
-    : s.clock >= LUNCH ? '这会儿学里已经开饭了' : G.Town.at ? '人在外头，回村再装' : Object.keys(s.dishes).some((id) => s.dishes[id] > 0) ? '' : '餐台上还空着，等菜出锅');
-  /** 从餐台上装一份走。 */
+    : s.clock >= LUNCH ? '这会儿学里已经开饭了' : G.Town.at ? '人在外头，回村再装' : Object.keys(s.dishes).some((id) => s.dishes[id] > 0) ? '' : '出餐台上还空着，等菜出锅');
+  /** 从出餐台上装一份走。 */
   Z.pack = (s, id) => {
     if (Z.whyPack(s) || !(s.dishes[id] > 0)) return false;
     const n = --s.dishes[id];
@@ -227,7 +229,7 @@
     G.bus.emit('zhou:pack', { id });
     return true;
   };
-  /** 餐台上最多的那样；都少于 least 份是空串。 */
+  /** 出餐台上最多的那样；都少于 least 份是空串。 */
   const most = (s, least) => Object.keys(s.dishes).filter((id) => s.dishes[id] >= least && G.RECIPES[id]).sort((a, b) => s.dishes[b] - s.dishes[a])[0] || '';
   /** 天天照着多的装：只剩一份的不动，先紧着客人。 */
   Z.autoPack = (s) => { if (s.zhou.auto && !s.daily.zhou.lunch && !Z.whyPack(s)) { const id = most(s, 2); if (id) Z.pack(s, id); } };
@@ -239,21 +241,22 @@
     s.zhou.fame += MOOD[mood];
     return mood;
   }
-  /** 傍晚他回来了：说说今天那顿谁吃了、好不好吃。一天一回。 */
+  /** 傍晚他回来了：说说今天那顿谁吃了、好不好吃。一天一回；她在跟前当场就说，不在跟前，等她来搭话（见 Z.say）。 */
   Z.back = (s) => {
     const d = s.daily.zhou;
     if (d.said || Z.off(s) || !s.zhou.kit.shihe) return;
     const id = s.zhou.box, mood = id ? eaten(s) : 'none';
     d.said = G.ZhouLore.lunch(s, id, mood, G.hash2(s.day, 41));
     G.bus.emit('zhou:fed', { id, mood, text: d.said });
-    award(s);
+    const a = G.Tale.zhou && G.Tale.zhou.actor;
+    if (a && near(a, EAR)) { d.heard = 1; G.bus.emit('tale:chat', { text: d.said, x: a.x, y: a.y }); }
   };
 
   // ---------- 名声带来的事 ----------
 
   const EVERY = 4, FEES = [{ veg: 6, egg: 4 }, { rice: 6, tofu: 4 }, { radish: 6, scallion: 4 }, { egg: 6, mushroom: 3 }];      // 束脩：隔几天送一回，轮着送什么
   /** 今早该不该有人送束脩来：送什么；没有是 null。 */
-  Z.gifts = (s) => { const n = s.day - s.tale.home; return Z.home(s) && Z.rank(s) >= 2 && n > 0 && n % EVERY === 0 ? FEES[(n / EVERY) % FEES.length] : null; };
+  Z.gifts = (s) => { const n = s.day - s.tale.home; return Z.home(s) && s.zhou.rank >= 2 && n > 0 && n % EVERY === 0 ? FEES[(n / EVERY) % FEES.length] : null; };
   /** 翻到第二天早上：只改数据，不报信（存档要拿副本翻一遍）。排在支线前头，束脩跟着 daily.side 一起收进来。 */
   Z.morning = (s) => {
     if (s.zhou.box) eaten(s);                    // 昨天没等到他回来就睡了，那顿照算
@@ -263,10 +266,10 @@
 
   const NOON = [11.5, 13.2], GAP = 2, KIDS = [0, 2, 3, 3, 4, 4];      // 歇课那天几点来吃饭；隔几秒进来一位；第几档来几位
   let gap = 0;
-  /** 歇课那天中午，几个孩子来吃饭：有空桌、餐台上有现成的才来，点的就是最多的那样。 */
+  /** 歇课那天中午，几个孩子来吃饭：有空桌、出餐台上有现成的才来，点的就是最多的那样。 */
   Z.kids = (dt, s) => {
     const d = s.daily.zhou;
-    if (d.kids >= KIDS[Z.rank(s)] || s.clock < NOON[0] || s.clock > NOON[1] || !Z.off(s) || !G.Hours.admit(s) || (gap -= dt) > 0) return;
+    if (d.kids >= KIDS[s.zhou.rank] || s.clock < NOON[0] || s.clock > NOON[1] || !Z.off(s) || !G.Hours.admit(s) || (gap -= dt) > 0) return;
     gap = GAP;
     const ask = most(s, 3), busy = G.customers.filter((c) => c.state !== 'leave').length;
     if (!ask || busy >= G.tableCount(s) - 1) return;
@@ -282,7 +285,7 @@
 
   const UP = 8, GO = 9, LATE = 10.5, OUT = 17.4;
   Z.GO = GO;
-  const NEAR = 30, REACH = 22, PAUSE = 2.4, COOL = 7, AGAIN = 9;      // 她走到多近他停下来；动作键够得着多近；停几秒；停过多久再停；刚说完话几秒里再点就是换衣裳（像素、秒）
+  const NEAR = 30, REACH = 22, EAR = 110, PAUSE = 2.4, COOL = 7, AGAIN = 9;      // 她走到多近他停下来；动作键够得着多近；说话听得见多远；停几秒；停过多久再停；刚说完话几秒里再点就是换衣裳（像素、秒）
   const STOPS = [
     ['door', (m) => [m.restaurant.door[0].x + 3, m.restaurant.door[0].y + 3]], ['pier', (m) => (m.spots.fisherPier ? [24, 33] : [16, 23])],
     ['off', (m) => [m.spots.home.x + 1, m.spots.home.y + 1]], ['tree', () => [52, 23]], ['off', () => [40, 22]],
@@ -356,19 +359,26 @@
   Z.panel = false;
   /** 他这会儿说哪一句：先说今天那顿饭、新置办的用上了，再是随口的。 */
   Z.say = (s) => {
-    const z = G.Tale.zhou, eve = s.clock >= OUT, fresh = eve && Z.unsaid(s);
+    const z = G.Tale.zhou, d = s.daily.zhou, eve = s.clock >= OUT, fresh = eve && Z.unsaid(s);
+    if (d.said && !d.heard) { d.heard = 1; return d.said; }
     if (fresh) { s.zhou.told[fresh] = 1; return G.ZhouLore.KIT[fresh]; }
     return G.ZhouLore.chat(s, eve || !z || !z.way ? 'lamp' : z.where, turn++);
   };
   /** 哪一样带去学里用上了，他还没说过；没有是空串。买的当天他不在学里，第二个上学的日子才说得上。 */
   Z.unsaid = (s) => (Z.off(s) ? '' : Object.keys(s.zhou.kit).find((id) => s.zhou.kit[id] < s.day && !s.zhou.told[id]) || '');
-  /** 刚跟他说过话：这会儿再点他，就是要给他换衣裳。 */
-  Z.warm = () => spoke > 0;
-  /** 跟他打照面：头一下说句话，紧接着再一下打开他的衣橱（面板装好了才开）。 */
+  /** 刚跟他说过话：这会儿再点他，就是要给他换衣裳。since 是说完至少过了几秒。 */
+  Z.warm = (since) => spoke > 0 && spoke <= AGAIN - (since || 0);
+  /** 点了他一下：刚说过话的，打开他的衣橱（面板装好了才开），返回 true；不然就该他说句话，返回 false。 */
+  Z.again = () => {
+    const open = spoke > 0 && Z.panel;
+    spoke = open ? 0 : AGAIN;
+    if (open) G.bus.emit('ui:open', { panel: 'zhou' });
+    return open;
+  };
+  /** 在村里跟他打照面。 */
   Z.greet = (s) => {
     const a = G.Tale.zhou.actor;
-    if (spoke > 0 && Z.panel) { spoke = 0; G.bus.emit('ui:open', { panel: 'zhou' }); return; }
-    spoke = AGAIN;
+    if (Z.again()) return;
     if (near(a, 60)) G.Actor.face(a, G.player.x, G.player.y);
     G.bus.emit('tale:chat', { text: Z.say(s), x: a.x, y: a.y });
   };
@@ -386,7 +396,6 @@
     if (!Z.home(s)) return;
     spoke = Math.max(0, spoke - dt);
     if (!Z.has(s, 'jinshi')) Z.give(s, 'jinshi');
-    if (s.zhou.rank < Z.rank(s)) award(s);
     if (s.clock < OUT) { daytime(dt, s); Z.autoPack(s); Z.kids(dt, s); } else if (G.Tale.zhou && !G.Tale.zhou.actor.path) Z.back(s);
   };
 })(globalThis.G = globalThis.G || {});

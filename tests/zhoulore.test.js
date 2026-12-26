@@ -56,6 +56,15 @@ test('五档名声：一档一小段，三到七句；说话的都认得', () =>
   }
 });
 
+test('面板上、店里说的：他站着让人打扮的、阿锦小声的、客人夸一对的、四个孩子进门和吃好的、名声下一档是什么', () => {
+  for (const k of ['STAND', 'BOTH']) { assert.ok(L[k].length >= 5, k); for (const t of L[k]) short(t, 24); assert.equal(new Set(L[k]).size, L[k].length, k); }
+  for (const k of ['none', 'have', 'sent']) short(L.JIN[k], 30);
+  for (const k of ['KID', 'FULL']) { assert.equal(L[k].length, 4, k); for (const two of L[k]) { assert.equal(two.length, 2); for (const t of two) short(t, 18); } }
+  assert.equal(L.NEXT.length, Z.RANKS.length + 1);
+  for (const t of L.NEXT) short(t, 20);
+  for (const t of flat([L.JIN])) assert.doesNotMatch(t, /中了|放榜|中秋|后天|学里|县学/, t);
+});
+
 test('早上、放假、傍晚随口说的：各有几句，跟原来六句不重样', () => {
   const s = fresh(1);
   for (const k of ['GO', 'DOOR', 'TREE', 'PIER', 'OFF', 'LAMP']) { assert.ok(L[k].length >= 3, k); for (const t of L[k]) short(t, 30); }
