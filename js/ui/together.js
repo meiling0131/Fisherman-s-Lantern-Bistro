@@ -102,7 +102,7 @@
       say(ofDay(W.dress.on), choose);
     }, got);
   }
-  const choose = () => P.open('tgfest', {});
+  const choose = () => { if (T.festival(G.state)) P.open('tgfest', {}); };
   const theme = (s, id) => ({ theme: id, her: [s.bazaar.wear, s.wear.hat], him: G.Zhou.on(s) });
   /** 一样一张小画：就是待会儿说话、留影的那地方。 */
   function thumb(s, slot, id) {
