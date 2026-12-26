@@ -37,7 +37,10 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
       }
       const art = document.querySelector('.ap-art'), c = art && art.querySelector('canvas').getBoundingClientRect(), a = art && art.getBoundingClientRect(), cap = art && art.querySelector('.ap-cap'), say = cap && cap.firstElementChild;
       if (art && (c.width < a.width - 1 || c.height < a.height * 0.8)) bad.push(`画没铺满 ${c.width}×${c.height} / ${a.width}×${a.height}`);
+      const tall = art && ((cap.offsetParent ? cap.getBoundingClientRect().top : c.bottom) - c.top) / c.width * art.querySelector('canvas').width;
+      if (art && tall < 108) bad.push(`画太矮，前头的东西要挡着人 ${Math.round(tall)}`);
       const gift = document.querySelector('.ap-gift'), body = document.querySelector('.ap-body');
+      if (document.querySelector('.ap.tall.tabs') && body.scrollHeight > body.clientHeight + 1) bad.push(`这一栏没摆全，差 ${body.scrollHeight - body.clientHeight}`);
       if (gift && gift.getBoundingClientRect().bottom > body.getBoundingClientRect().bottom + 1) bad.push(`送的礼叫按钮压住了 ${Math.round(gift.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom)}`);
       if (art && cap.offsetParent && (say.offsetHeight > cap.clientHeight + 1 || say.scrollWidth > say.clientWidth + 1 || say.getBoundingClientRect().bottom > a.bottom + 1)) bad.push('题字出格');
       return bad;
