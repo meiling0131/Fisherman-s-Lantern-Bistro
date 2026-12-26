@@ -65,7 +65,7 @@
   const supper = (q) => (q ? [`晚上又跑一趟，给${q.fed.map(lamp).join('、')}送了饭。`, q.say ? C.tell(q.say) : ''].filter(Boolean) : []);
   /** 从刚送到的这几盏里挑一盏捎话，它那几句轮着说：{ id, k 第几句 }。 */
   C.word = (s, ids) => { const id = ids[Math.floor(G.hash2(s.day, s.daily.crew.dine.n + 3) * ids.length)]; return { id, k: (s.sea.fed[id] - 1) % C.WORDS[id].length }; };
-  C.tell = ({ id, k }) => `${lamp(id)}让带句话：「${C.WORDS[id][k]}」`;
+  C.tell = ({ id, k }) => `${lamp(id)}让带句话：「${C.WORDS[id][G.wrap(k, C.WORDS[id].length)]}」`;
   /** 灯底下的人让船工捎给她的。脾气见 story/sealore.js。 */
   C.WORDS = {
     zheng: ['今天两碗端反了。各吃各的，谁也没吭声。', '碗是我洗的。……是她洗的。行了，一人一只。', '跟掌柜的说，饭送到了，架也吵完了。', '你们慢点开。这话是他叫我喊的。'],

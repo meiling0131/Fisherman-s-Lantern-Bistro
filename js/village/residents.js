@@ -239,7 +239,7 @@
     const clock = s.clock;
     if (r.job === 'chef' || r.job === 'waiter') {
       const chef = r.job === 'chef';
-      return s.open || G.customers.some((c) => c.state !== 'leave') ? (chef ? '在灶台忙着' : '在店里招呼客人') : chef && G.Hours.due(s) ? '在灶台备菜' : '等小馆开门';
+      return s.open || G.customers.some((c) => c.state !== 'leave') ? (chef ? '在灶台忙着' : '在店里招呼客人') : chef && G.Hours.due(s) ? '在灶台备菜' : chef && G.Crew.cooks(s) ? '替海上的灯备着晚饭' : '等小馆开门';
     }
     const def = r.job && G.JOBS[r.job];
     const n0 = R.bag(r);

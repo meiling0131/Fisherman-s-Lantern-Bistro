@@ -1,5 +1,5 @@
-// 雇人开的渔船，看得见的那一半：船开出海湾、开回来、拖着浪；号子、冒的字泡；点船、点人的回应。
-// 规则在 village/crew.js，船怎么画在 art/crew.js。盖了船才用得着，跟着晚到的那一批下载，一装进来就自己挂上。
+// 雇人开的渔船，看得见的那一半：船开出海湾、开回来、拖着浪；夜里点着灯去送晚饭；号子、冒的字泡；点船、点人的回应。
+// 规则在 village/crew.js、places/crewnight.js，船怎么画在 art/crew.js。盖了船才用得着，跟着晚到的那一批下载，一装进来就自己挂上。
 (function (G) {
   'use strict';
 
@@ -10,19 +10,24 @@
   const trail = [];                            // 尾浪：{ x, y, ang, k 多浓, t }
   let at = null;                               // 船这会儿在哪儿（像素）；停着、在外头是 null。她出了海，说的就是海图上
 
-  /** 舱里看得见几篓：打鱼的回来满着，卖货的出去满着。 */
-  const cargo = (d, out) => ((d.job === 'sell') === out && d.job !== 'scout' ? 3 : d.job === 'scout' && !out ? 1 : 0);
+  /** 舱里看得见几篓：打鱼的回来满着，卖货的出去满着；送晚饭的是食盒，送掉一家少一摞。 */
+  function cargo(d, out) {
+    const q = d.dine;
+    return q && q.on ? Math.ceil(3 * (1 - q.k / (q.stops.length || 1))) : (d.job === 'sell') === out && d.job !== 'scout' ? 3 : d.job === 'scout' && !out ? 1 : 0;
+  }
   /** 正开着的船，跟人和房子一起按前后排。停着的归 G.Objects 画。 */
   function things(add, env) {
     const s = env.state, q = !G.Town.at && C.where(s);
     at = null;
     if (!q || !q.go) return;
-    const { st, u } = C.phase(s), out = st === 'leave', x = q.x * TILE, y = q.y * TILE;
+    const { st, u } = C.phase(s), { night } = C.voyage(s), out = st === 'leave', x = q.x * TILE, y = q.y * TILE;
     const hoist = clamp(out ? (u - 0.05) / 0.3 : (1 - u) / 0.24, 0, 1);      // 出去一路升帆，快到了落帆
-    const p = A.ship({ lv: C.level(s), ang: q.bow, hoist, k: Math.floor(env.time * 2.6) % 2, crew: A.aboard(), load: cargo(s.daily.crew, out) });
+    const p = A.ship({ lv: C.level(s), ang: q.bow, hoist, k: Math.floor(env.time * 2.6) % 2, crew: A.aboard(), load: cargo(s.daily.crew, out), meal: night });
     at = { x, y, ang: q.bow, go: q.go, seen: q.seen };
     add(y + 15, p.c, Math.round(x - p.ax), Math.round(y - p.ay + Math.sin(env.time * 1.8)), q.seen);
-    if (!G.Town.muted) G.Water.lit.push({ x: x + p.lamp.x, y: y + p.lamp.y, r: 44 });
+    if (G.Town.muted) return;
+    G.Water.lit.push({ x: x + p.lamp.x, y: y + p.lamp.y, r: 44 * q.seen });
+    if (night) G.Water.lit.push({ x, y: y - 14, r: 60 * q.seen });
   }
   /** 尾浪：船尾两道往外散开的白沫，中间一道搅碎的水。 */
   function wake(wg, cam, time, dt) {
@@ -42,23 +47,25 @@
     }
   }
 
-  // 她也在海上：渔船在那片海里绕着圈下网，船尾一串浮子。开到跟前，喊她一声
-  const CRY = ['掌柜的——！', '哎——！这边！', '掌柜的来啦！', '嘿——哟！'];
+  // 她也在海上：渔船在那片海里绕着圈下网，船尾一串浮子；夜里点着灯，一盏一盏挨家送。开到跟前，喊她一声
+  const CRY = [['掌柜的——！', '哎——！这边！', '掌柜的来啦！', '嘿——哟！'], ['开饭喽——！', '这几家我们送！', '掌柜的，歇着吧！', '汤没洒——！']];
   let near = false;
-  function meet(add, dt) {
-    const s = G.state, d = s.daily.crew, q = d.on === 1 && C.spot(s), time = R.time;
+  function meet(add, dt, lamps) {
+    const s = G.state, d = s.daily.crew, v = C.voyage(s), q = v && C.spot(s), time = R.time;
     at = null;
     if (q) {
       const x = q.x * TILE, y = q.y * TILE, far = G.dist(x, y, G.player.x, G.player.y) / TILE, slow = q.go < 1;
       at = { x, y, ang: q.bow, go: q.go, seen: 1 };
-      if (slow && d.job === 'fish') for (let i = 3; i < 14; i++) {
+      if (slow && !v.night && d.job === 'fish') for (let i = 3; i < 14; i++) {
         const f = C.spot(s, i * 0.045), bob = Math.round(Math.sin(time * 2 + i));
         R.wg.fillStyle = '#e8f7fb'; R.wg.fillRect(R.sx(f.x * TILE) - 2, R.sy(f.y * TILE) + 2 + bob, 5, 1);
         R.wg.fillStyle = i % 2 ? '#e8663c' : '#fff1d4'; R.wg.fillRect(R.sx(f.x * TILE) - 1, R.sy(f.y * TILE) - 1 + bob, 3, 3);
       }
       R.wg.drawImage(G.SeaArt.shade(34, 14), R.sx(x) - 34, R.sy(y) - 8);
-      add(y, A.ship({ lv: C.level(s), ang: q.bow, hoist: slow ? 0.5 : 1, k: Math.floor(time * 2.6) % 2, crew: A.aboard(), load: cargo(d, C.landAt(s) - s.clock > 4) }), x, y, Math.round(Math.sin(time * 1.6)));
-      if (!near && far < C.MEET) { R.float(x, y - 46, G.pick(CRY), { color: '#fff3d6', dur: 2.6, big: true }); G.Audio.play('shanty', 0.7); }
+      const p = A.ship({ lv: C.level(s), ang: q.bow, hoist: slow ? 0.5 : 1, k: Math.floor(time * 2.6) % 2, crew: A.aboard(), load: cargo(d, v.to - s.clock > 4), meal: v.night });
+      add(y, p, x, y, Math.round(Math.sin(time * 1.6)));
+      lamps.push({ x: x + p.lamp.x, y: y + p.lamp.y, r: 46, foot: y + 14 }, { x, y: y - 14, r: 54 });
+      if (!near && far < C.MEET) { R.float(x, y - 46, G.pick(CRY[+v.night]), { color: '#fff3d6', dur: 2.6, big: true }); G.Audio.play('shanty', 0.7); }
       near = far < C.MEET + (near ? 4 : 0);
     } else near = false;
     wake(R.wg, R.cam, time, dt);
@@ -72,11 +79,11 @@
     if (todo.length) setTimeout(brew, 30);
   }
   function ahead(s) {
-    const d = s.daily.crew, back = d.on === 1, near = back ? C.landAt(s) - s.clock < 1 : C.aboard() > 0 && C.aboard() >= C.hands(s).length, key = `${s.day}:${back}:${C.aboard()}:${C.level(s)}`;
-    if (!near || d.on > 1 || ready === key) return;
+    const d = s.daily.crew, q = d.dine, v = C.voyage(s), back = !!v, n = C.aboard(), key = `${s.day}:${back}:${q.on ? `晚 ${q.n}` : n}:${C.level(s)}`;
+    if (ready === key || !(v ? v.to - s.clock < 1 : q.on || (d.on === 0 && n > 0 && n >= C.hands(s).length))) return;      // 晚上人一齐就走，去端菜的时候就得备上
     ready = key;
     const busy = todo.length;
-    todo = A.ahead(C.level(s), A.aboard(), cargo(back ? d : { job: s.crew.job }, !back), back);
+    todo = A.ahead({ lv: C.level(s), crew: A.aboard(q.on === 1 && q.who), load: cargo(back || q.on ? d : { job: s.crew.job }, !back), meal: q.on > 0, back });
     if (!busy) brew();
   }
 
@@ -103,7 +110,7 @@
     const f = e.find && C.FINDS.find((q) => q.id === e.find), got = [e.sold ? `${e.sold} 条都卖了` : '', all ? `带回 ${all} 条鱼` : '', f ? `带回${f.name}` : ''].filter(Boolean);
     return `渔船回来了，${got.length ? `${got.join('，')}，` : ''}挣了 ${e.coins} 金币`;
   }
-  const { hear } = G.Town, { on } = G.bus, toast = G.UI.toast;
+  const { hear } = G.Town, { on } = G.bus, toast = G.UI.toast, told = {};
   hear('crew:aboard', (e) => { R.burst(e.x, e.y + 6, 7, ['#e9fbff', '#a9dcea'], 30, 110, 0.5); play('hop', e.x, e.y, 0.5); });
   hear('crew:cast', (e) => { call('嘿——哟！'); if (e.first) toast('渔船出海了，下午四点多回来'); });
   hear('crew:back', () => call('回来喽——！'));
@@ -113,6 +120,23 @@
   hear('crew:lift', (e) => { const n = G.npcs.find((q) => q.res === e.resident); if (n && R.sees(n.actor.x, n.actor.y)) play('crate', n.actor.x, n.actor.y, 0.3); });
   on('crew:grow', (e) => toast(`${e.resident.name}「${C.GIFTS[C.gift(G.state, e.resident)].name}」，又长一颗星`, 'good'));
   on('decor:use', (e) => { if (e.id === 'seabell') G.Audio.play('toll', 0.7); });
+
+  // 傍晚送晚饭：来端菜、开船、靠岸各说一声。人在外镇，也捎个信
+  const lamps = (ids) => ids.map((id) => G.SeaLore.PEOPLE[id].name).join('、');
+  on('crew:fetch', (e) => { if (e.first) toast('船工来端菜了，替你给海上的灯送晚饭。不想叫他们送，点渔船关掉'); });
+  hear('crew:take', (e) => { R.float(e.x, e.y - 36, '给海上的灯送去！', { color: '#fff3d6', dur: 2.4 }); play('crate', e.x, e.y, 0.6); });
+  hear('crew:dine', () => call('开船喽——！'));
+  on('crew:dine', (e) => toast(`渔船点着灯出去了，给${e.ids.length > 2 ? ` ${e.ids.length} 盏灯` : lamps(e.ids)}送晚饭，${Math.ceil(e.to)} 点以前回来`));
+  on('crew:undo', (e) => { if (e.ask) toast('菜让客人先点走了，这一趟没走成', 'warn'); });
+  on('crew:fed', (e) => { const l = G.Sea.trip && G.SeaMap.light(e.id); if (l) R.float(l.x * TILE, l.y * TILE - G.SeaView.MAST[e.id] - 6, `船工送到了 +${e.coins}`, { color: '#ffe0a0', dur: 2.6 }); });
+  hear('crew:dined', () => call('回来喽——！'));
+  on('crew:dined', (e) => {
+    const { ids, coins, gift, word, story } = e, thanks = Object.keys(gift).map((it) => `${G.Panels.itemName(it)} ×${gift[it]}`).join('、'), next = story && told.next !== G.state.day;
+    toast(!ids.length ? '送晚饭的船回来了，灯底下的都吃过了，菜放回台上了' : `送晚饭的船回来了，${ids.length > 2 ? `${ids.length} 盏灯都吃上了` : `给${lamps(ids)}送到了`}，挣了 ${coins} 金币${thanks && `，捎回${thanks}`}`, 'good');
+    if (next) told.next = G.state.day;                                          // 一天提一回
+    [word && C.tell(word), next && `单子上写着「${G.SeaLore.LIST[G.SeaMap.LIGHTS.findIndex((l) => l.id === story)]}」的那盏灯，等你亲自去`]
+      .filter(Boolean).forEach((text, i) => setTimeout(() => toast(text), 1600 * (i + 1)));      // 一句一句说，别挤成一堆
+  });
 
   // ---------- 点得着 ----------
   const P = G.Panels, { fresh } = G.CrewUI, diary = () => P.open('crewlog');
@@ -131,7 +155,7 @@
   on('side:step', (e) => { if (e.id === 'crew4') setTimeout(() => { if (fresh(G.state) && !P.isOpen() && !G.Scenes.on()) diary(); }, 700); });
 
   // ---------- 大按钮 ----------
-  const asks = G.UI.asks, told = {}, daily = (s, key) => told[key] !== s.day && !G.Hours.due(s);      // 一天提一回的
+  const asks = G.UI.asks, daily = (s, key) => told[key] !== s.day && !G.Hours.due(s);      // 一天提一回的
   const pier = () => { const q = C.GANG[0]; G.Sim.navigate({ x: (q.x + 0.5) * TILE, y: (q.y + 0.5) * TILE }); };
   asks.soon.push((s) => (C.aboard() && C.waits(s) ? { act: 'crew-off', label: '船工上了船，等你一句话 · 去送送', go: pier } : null));
   asks.later.push((s) => {

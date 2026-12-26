@@ -111,6 +111,8 @@
 
   Z.room = (s) => Z.CAP[level(s)];
   Z.loaded = () => (Z.trip ? Object.values(Z.trip.hold).reduce((a, h) => a + h.n, 0) : 0);
+  /** 船工正送过去的，见 crewnight.js：她就不用再带一份了。 */
+  const sent = (s, o) => G.Crew.hand(s, o.id) === 'way';
   /**
    * 照单装：出餐台上对得上口味的先装，贵的在前，装到满为止。more：剩下的地方也装满，路上卖给饿了的小船。
    * 返回 { 菜: 几份 }，只是算，不动出餐台。
@@ -125,7 +127,7 @@
       if (k > 0) { left[id] -= k; room -= k; out[id] = (out[id] || 0) + k; }
       return Math.max(0, k);
     };
-    for (const o of Z.orders(s)) for (const p of o.parts) {
+    for (const o of Z.orders(s)) if (!sent(s, o)) for (const p of o.parts) {
       let want = p.n - p.got;
       for (const id of ids) if (want > 0 && Z.KINDS[p.kind](id)) want -= take(id, want);
     }
@@ -683,7 +685,7 @@
     if (s.clock >= LAST) return home('天晚了 · 返航');
     if (Z.lit(s)) {
       const q = at(), far = (o) => { const l = M.light(o.id); return Math.hypot(l.x - q.x, l.y - q.y) + (o.story ? 0 : 20); };
-      const o = Z.orders(s).filter((x) => match(s, x, aboard()).length).sort((a, b) => far(a) - far(b))[0];
+      const o = Z.orders(s).filter((x) => !sent(s, x) && match(s, x, aboard()).length).sort((a, b) => far(a) - far(b))[0];
       if (o) { const l = M.light(o.id); return { x: px(l.x), y: px(l.y), label: '送到' + (o.story ? '那盏灯' : G.SeaLore.PEOPLE[o.id].name), light: o.id }; }
     }
     return home('返航');

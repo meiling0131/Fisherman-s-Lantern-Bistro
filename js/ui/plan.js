@@ -136,6 +136,8 @@
     for (const [it, name] of [['wood', '木头'], ['stone', '石头'], ['veg', '青菜']]) { const n = all((w) => w.got[it] || 0); if (n) out.push(`${name} ${n}`); }
     for (const [of, name, unit] of [[(w) => G.sum(w.cook), '做菜', ''], [(w) => w.serve, '上菜', ''], [(w) => w.room, '客房', ' 趟'], [(w) => w.bath, '照看泡汤的', ' 位'], [(w) => w.hit, '工地敲了', ' 下']]) { const n = all(of); if (n) out.push(`${name} ${n}${unit}`); }
     if (crew.some((r) => s.daily.crew.who.includes(r.id))) out.push('出海一趟');
+    const fed = G.Crew.dined(s);
+    if (fed && crew.some((r) => s.daily.crew.dine.who.includes(r.id))) out.push(`送晚饭 ${fed.n} 盏`);
     return out.map((t) => `<em>${t}</em>`).join(' ');
   }
   /** 帮手们今天：人少一位一格；多了按岗位并成一格，几张脸挨着。 */
@@ -179,6 +181,7 @@
       if (sum.bath) tiles += tile(esc(G.state.bath.name), `${ico('coin', 's')}+${sum.bath}`, 'plus');
       if (sum.sea) tiles += tile('出海', `${ico('coin', 's')}+${sum.sea}`, 'plus');
       if (sum.crew) tiles += tile('渔船', `${ico('coin', 's')}+${sum.crew}`, 'plus');
+      if (sum.dine) tiles += tile('船工送晚饭', `${ico('coin', 's')}+${sum.dine.coins}<small>${sum.dine.n} 盏灯</small>`, 'plus');
       if (sum.wages) tiles += tile('发工资', `${ico('coin', 's')}−${sum.wages}`, 'minus');
       if (sum.fix) tiles += tile('修机器', `${ico('coin', 's')}−${sum.fix}`, 'minus');
       right += `<div class="tiles">${tiles}</div>`;

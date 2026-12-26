@@ -99,15 +99,15 @@
       }
       list.push(b);
     };
-    for (const p of q.stops) { const c = beside(p.id); to(c.x, c.y, p.at); list.push({ x: c.x, y: c.y, t: p.at + STAY }); }
+    for (const p of q.stops) { const c = beside(p.id); to(c.x, c.y, p.at); list.push({ x: c.x, y: c.y, t: p.at + STAY, stay: true }); }
     to(C.MOUTH[1], C.MOUTH[2], q.to - BAY);
     track = { key, list };
     return list;
   }
-  /** t 点的时候，送晚饭的船在海图的哪儿：{ x, y, go 走得多快 }。 */
+  /** t 点的时候，送晚饭的船在海图的哪儿：{ x, y, bow 船头朝哪边, go 走得多快 }。靠在灯跟前，船头还朝着来的方向。 */
   C.round = (s, t) => {
-    const list = points(s), i = G.clamp(list.findIndex((p) => p.t > t), 1, list.length - 1), a = list[i - 1], b = list[i], k = G.clamp((t - a.t) / (b.t - a.t || 1), 0, 1);
-    return { x: G.lerp(a.x, b.x, k), y: G.lerp(a.y, b.y, k), go: a.x === b.x && a.y === b.y ? 0.2 : 1 };
+    const list = points(s), n = list.findIndex((p) => p.t > t), i = n < 0 ? list.length - 1 : Math.max(1, n), a = list[i - 1], b = list[i], k = G.clamp((t - a.t) / (b.t - a.t || 1), 0, 1), from = b.stay ? list[i - 2] : a;
+    return { x: G.lerp(a.x, b.x, k), y: G.lerp(a.y, b.y, k), bow: Math.atan2(b.y - from.y, b.x - from.x), go: b.stay ? 0.2 : 1 };
   };
 
   // ---------- 一趟 ----------
@@ -278,19 +278,28 @@
   C.dined = (s) => { const q = dine(s), n = Object.keys(q.fed).length; return n ? { n, coins: q.coins } : null; };
   /** 今晚还有没有要他们送的。 */
   C.due = (s) => s.clock < CALL && running(s) && open(s).length > 0;
-  /** 现在为什么叫不动他们；叫得动是空串。 */
-  C.dineWhy = (s) => {
+  /** 今晚压根儿走不了，或者已经在跑了：为什么。 */
+  function stuck(s) {
     const q = dine(s), list = Z.orders(s);
     if (!C.level(s) || !hands(s).length) return '渔船上还没有船工';
     if (!s.crew.trips) return '等船工白天跑过一趟，认得路了再说';
     if (G.Tale.night || G.Tale.due(s)) return '他今晚就到了，哪儿也不去';
     if (q.on) return q.on === 1 ? '正往船上端菜，这就走' : `送晚饭去了，${Math.ceil(q.to)} 点以前回来`;
     if (list.every((o) => o.story)) return list.length ? '剩下那一盏，得你亲自去' : '今晚点菜的都送到了';
-    if (s.clock < Z.LIT) return `海上的灯 ${Z.LIT} 点才亮`;
-    if (s.clock >= CALL) return '太晚了，船工不出海了';
-    if (!idle(s)) return '白天的鱼还没搬完';
-    if (G.Glow.active()) return '渔火亮着，先紧着店里';
-    return enough(s, true) ? '' : '台上腾得出来的菜，还不够一盏灯的';
+    return s.clock >= CALL ? '太晚了，船工不出海了' : '';
+  }
+  /** 有人点了菜，这会儿还走不开：为什么。 */
+  const held = (s) => (!idle(s) ? '白天的鱼还没搬完' : G.Glow.active() ? '渔火亮着，先紧着店里' : '');
+  /** 现在为什么叫不动他们；叫得动是空串。 */
+  C.dineWhy = (s) => stuck(s) || (s.clock < Z.LIT ? `海上的灯 ${Z.LIT} 点才亮` : held(s) || (enough(s, true) ? '' : '台上腾得出来的菜，还不够一盏灯的'));
+  /** 今晚送晚饭的情形，一句话：渔船、船坞两块面板上都写它。 */
+  C.tonight = (s) => {
+    const sum = C.dined(s), done = sum ? `今晚送到 ${sum.n} 盏，挣了 ${sum.coins} 金币` : '', no = stuck(s), left = no ? 0 : open(s).length;
+    if (dine(s).on === 2) return `正挨家送${sum ? `，送到 ${sum.n} 盏了` : ''}，${Math.ceil(dine(s).to)} 点以前回来`;
+    if (no) return dine(s).on ? no : done || no;
+    if (!s.crew.dine) return `${done && `${done}。`}还有 ${left} 盏灯，得你自己去送`;
+    if (s.clock < Z.LIT) return `今晚 ${left} 盏灯点了菜，${Z.LIT} 点以后送去`;
+    return done ? `${done}。剩下的等菜够了再去` : held(s) || (enough(s, false) ? '台上的菜够了，这就来端' : '等台上的菜够一盏灯的，就送去');
   };
   /** 叫他们这就走一趟，开关关着也走，只走这一趟。走不了返回 false。 */
   C.callDine = (s) => { if (C.dineWhy(s)) return false; dine(s).ask = 1; start(s); return true; };

@@ -54,11 +54,11 @@
 
   // ---------- 船工的本事 ----------
 
-  C.GIFTS = {
-    eye: { name: '眼尖', job: 'fish', text: '远远看得见鱼影子，打鱼多打' },
-    loud: { name: '嗓门大', job: 'sell', text: '隔着两条船也讲得成价，卖货卖得贵' },
-    bold: { name: '胆大', job: 'scout', text: '船再小也敢往外闯一程，探路多带钱' },
-    deft: { name: '手巧', job: 'all', text: '网不破、缆不断，风大也不少带，多装两成回家' },
+  C.GIFTS = {      // night 是送晚饭的时候怎么样，见 places/crewnight.js
+    eye: { name: '眼尖', job: 'fish', text: '远远看得见鱼影子，打鱼多打', night: '夜里送饭，也看得清路' },
+    loud: { name: '嗓门大', job: 'sell', text: '隔着两条船也讲得成价，卖货卖得贵', night: '送饭的路费，多要得到' },
+    bold: { name: '胆大', job: 'scout', text: '船再小也敢往外闯一程，探路多带钱', night: '摸黑送饭，也敢快开' },
+    deft: { name: '手巧', job: 'all', text: '网不破、缆不断，风大也不少带，多装两成回家', night: '食盒也多码两成' },
   };
   const UPS = [0, 8, 20], EDGE = [0, 0.1, 0.15, 0.2];      // 出过几趟长一颗星；几颗星多几成
   /** 这位船工的本事是哪一样。头一回当船工就定下，尽量跟别人不一样。 */
@@ -251,9 +251,10 @@
   C.spot = (s, ago) => {
     const at = C.where(s), M = G.SeaMap.HOME, t = s.clock - (ago || 0);
     if (at) return Object.assign(at, { x: at.x + M.x, y: at.y + M.y });
-    const v = C.voyage(s), way = v && v.night ? C.round : course;
-    if (!level(s) || (!v.night && s.daily.crew.job === 'scout')) return null;
-    const q = way(s, t), to = way(s, t + 0.004);
+    if (!level(s)) return null;
+    if (C.voyage(s).night) return C.round(s, t);
+    if (s.daily.crew.job === 'scout') return null;
+    const q = course(s, t), to = course(s, t + 0.004);
     return Object.assign(q, { bow: Math.atan2(to.y - q.y, to.x - q.x) });
   };
   /** 船身占着的水面，她的船得绕开，格式同 G.SeaMap.LIGHTS。 */
@@ -443,7 +444,11 @@
     c.want = pickOf(c.want, (k, v) => v && C.CATCH.includes(k)); c.off = pickOf(c.off, (k, v) => v && G.FISH[k]);
     c.trips = whole(c.trips); c.found = whole(c.found, C.FINDS.length);
     c.n = pickOf(c.n, (k, v) => C.JOBS[k] && Number.isInteger(v)); c.seen = pickOf(c.seen, (k, v) => Number.isFinite(v)); c.tale = pickOf(c.tale, (k, v) => isObj(v) && Number.isInteger(v.n) && Number.isFinite(v.t));
-    const dined = (e) => { if (e.dine && !(isObj(e.dine) && Array.isArray(e.dine.fed))) delete e.dine; return !!e.dine; };
+    const lamp = (id) => !!G.SeaMap.light(id), dined = (e) => {      // 送晚饭那一笔坏了，就只留白天的
+      const q = isObj(e.dine) && Array.isArray(e.dine.fed) && e.dine.fed.every(lamp) ? e.dine : null;
+      if (q) q.say = isObj(q.say) && lamp(q.say.id) && Number.isInteger(q.say.k) ? q.say : null; else delete e.dine;
+      return !!q;
+    };
     c.log = c.log.filter((e) => isObj(e) && (dined(e) || C.JOBS[e.job]) && Array.isArray(e.who) && isObj(e.got)).slice(-LOG);
     if (!isObj(c.ask) || typeof c.ask.id !== 'string' || !Number.isInteger(c.ask.pick)) c.ask = null;
     for (const r of s.residents) if (r.sea) { if (!isObj(r.sea) || !C.GIFTS[r.sea.k]) delete r.sea; else r.sea.n = whole(r.sea.n); }

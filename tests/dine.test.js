@@ -404,6 +404,38 @@ test('去不了的时候说得出缘故', () => {
   assert.match(C.dineWhy(s), /都送到了/);
 });
 
+test('今晚送晚饭的情形，面板上一句话说得清：点了几盏、几点去、送到几盏、剩下的谁去', () => {
+  const say = (o, fn) => { const s = dusk(o); if (fn) fn(s); return C.tonight(s); }, n = Z.orders(dusk()).length;
+  assert.equal(say({ clock: 15 }), `今晚 ${n} 盏灯点了菜，17 点以后送去`);
+  assert.equal(say({ clock: 15, crew: { dine: false, trips: 5 } }), `还有 ${n} 盏灯，得你自己去送`);
+  assert.match(say({ hands: 0 }), /没有船工/);
+  assert.match(say({ dishes: {} }), /等台上的菜够一盏灯的/);
+  assert.match(say({ on: 2, clock: 17 }, (s) => { s.daily.crew.goods = { bream: 3 }; }), /没搬完/);
+  assert.match(say({ clock: 21 }), /太晚/);
+  const s = dusk({ dishes: { spicy_shrimp: 6, steamed_bass: 6 } });
+  away(s);
+  assert.match(C.tonight(s), /^正挨家送，\d+ 点以前回来$/);
+  run(120, () => dine(s).k > 0);
+  assert.match(C.tonight(s), /^正挨家送，送到 1 盏了，/);
+  home(s);
+  assert.match(C.tonight(s), /^今晚送到 \d 盏，挣了 \d+ 金币。剩下的等菜够了再去$/);
+  s.clock = 21;
+  assert.match(C.tonight(s), /^今晚送到 \d 盏，挣了 \d+ 金币$/);
+  for (const o of [{}, { clock: 15 }, { clock: 21 }, { hands: 0 }]) assert.ok([...say(o)].length <= 34);
+});
+
+test('船工正送过去的那盏，她照单装船、海上的路标都不再算它；菜凑不齐的照旧归她', () => {
+  const s = dusk();
+  away(s);
+  const [first] = dine(s).stops, kinds = Z.USUAL[first.id].map((p) => p.kind);
+  s.dishes = Object.fromEntries(Object.keys(FULL).map((id) => [id, 30]));
+  const load = Z.fill(s, false), orders = Z.orders(s).filter((o) => C.hand(s, o.id) !== 'way');
+  assert.equal(G.sum(load), orders.reduce((n, o) => n + Z.lack(o), 0), `不替${first.id}装：${kinds}`);
+  G.Sea.go(s, load.carp_soup ? load : { carp_soup: 4, spicy_shrimp: 4, sweet_carp: 4 });
+  for (const p of dine(s).stops) if (G.Sea.trip) assert.notEqual((Z.guide() || {}).light, p.id);
+  Z.back('');
+});
+
 test('没有船工、没有渔船、没开海：一晚上跟从前一样，什么都没变', () => {
   for (const o of [{ hands: 0 }, { lv: 0, hands: 0 }, { lights: 0, hands: 2 }]) {
     const s = dusk(Object.assign({ staff: true, inv: { shrimp: 20, spice: 20 } }, o)), log = record('crew:take', 'crew:dine', 'crew:dined');
@@ -461,6 +493,11 @@ test('日结里单有一项；日记当天那一页添一行，白天没出海�
   assert.ok(C.read(e).length, '念得出来');
   const t = G.deserialize(G.serialize(s));
   assert.equal(t.crew.log.length, 1, '读档还在');
+  assert.deepEqual(t.crew.log[0].dine, e.dine);
+  const raw = JSON.parse(G.serialize(s)), page = raw.crew.log[0];
+  raw.crew.log = [Object.assign({}, page, { dine: { fed: ['没这盏灯'], coins: 5 } }), Object.assign({}, page, { dine: { fed: ['zheng'], coins: 5, say: { id: 'x', k: 1 } } }), Object.assign({}, page, { dine: { fed: ['zheng'], coins: 5, say: { id: 'zheng', k: 99 } } })];
+  const odd = G.deserialize(JSON.stringify(raw)).crew.log;
+  assert.deepEqual(odd.map((q) => C.read(q).join('').includes('undefined')), [false, false], '坏的那一页撕掉，话对不上的不念错');
   const b = dusk({ clock: 16, on: 0 });
   b.clock = 6.6; C.cast(b); b.clock = C.landAt(b); C.land(b); C.settle(b); b.daily.crew.dine = G.newDaily(b.day).crew.dine; b.dishes = Object.assign({}, FULL); b.daily.sea.fed = {}; b.clock = 17;
   delete b.crew.log[0].dine;
@@ -484,7 +521,7 @@ test('捎话那一册还没下载到：照样送、照样回来，只是没有�
   assert.ok(log[0].p.ids.length && !log[0].p.word);
 });
 
-test('船工这会儿在做什么，点一下说得出来', () => {
+test('船工、厨师这会儿在做什么，点一下说得出来', () => {
   const s = dusk({ clock: 16.5 }), r = npcs(s)[0].res, say = () => R.status(s, r), seen = new Set();
   assert.match(say(), /傍晚去给海上的灯送晚饭/);
   run(130, () => { seen.add(say().replace(/\d+[:：]\d+/, '')); return dine(s).n > 0; });
@@ -495,4 +532,8 @@ test('船工这会儿在做什么，点一下说得出来', () => {
   assert.match(say(), /再送一趟/, '还有没轮上的');
   for (const id of LAMPS) s.daily.sea.fed[id] = 1;
   assert.match(say(), /明天一早出海/);
+  const k = dusk({ clock: 14.5, staff: true }), chef = k.residents.find((q) => q.job === 'chef');
+  assert.match(R.status(k, chef), /替海上的灯/);
+  k.crew.dine = false;
+  assert.match(R.status(k, chef), /等小馆开门/);
 });

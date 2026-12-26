@@ -4,7 +4,7 @@
   'use strict';
 
   const V = (G.SeaUI = {});
-  const P = G.Panels, Z = G.Sea, M = G.SeaMap, L = G.SeaLore;
+  const P = G.Panels, Z = G.Sea, M = G.SeaMap, L = G.SeaLore, C = G.Crew;
   const { ico, esc } = G.UI, name = (it) => ({ coins: '金币', wood: '木头', stone: '石头' }[it] || P.itemName(it));
   const dear = (s) => (a, b) => G.menuPrice(s, b, true) - G.menuPrice(s, a, true);      // 贵的在前。和 places/sea.js 一样按原价比，不管本村吃腻了什么
 
@@ -66,36 +66,44 @@
     const n = Z.known(s).length, star = Z.chart(s), smear = star && s.side.pick.ink === 0, c = G.SeaArt.chart(W, H, { n, star, smear });
     const spot = (x, y) => { const q = c.at(x, y); return `left:${(q.x / W * 100).toFixed(1)}%;top:${(q.y / H * 100).toFixed(1)}%`; };
     const asks = Z.orders(s).map((o) => o.id), next = Z.next(s), w = V.wind(s);
-    const marks = Z.shown(s).map((id) => { const l = M.light(id); return `<button class="mark${asks.includes(id) ? ' ask' : ''}${id === next ? ' next' : ''}${id === pick ? ' sel' : ''}" data-a="light" data-id="${id}" style="${spot(l.x, l.y)}">${ico('lantern')}<b>${id === next ? '？' : L.PEOPLE[id].name}</b></button>`; });
-    const me = Z.trip ? `<i class="me" style="${spot(G.player.x / G.TILE, G.player.y / G.TILE)}">${ico('sloop')}</i>` : '', crew = s.daily.crew.on === 1 && G.Crew.spot(s), ours = crew ? `<i class="me" style="${spot(crew.x, crew.y)}">${ico('trawler')}</i>` : '';      // 自家的渔船，见 village/crew.js
+    const marks = Z.shown(s).map((id) => { const l = M.light(id); return `<button class="mark${asks.includes(id) ? ' ask' : s.daily.sea.fed[id] ? ' fed' : ''}${id === next ? ' next' : ''}${id === pick ? ' sel' : ''}" data-a="light" data-id="${id}" style="${spot(l.x, l.y)}">${ico('lantern')}<b>${id === next ? '？' : L.PEOPLE[id].name}</b></button>`; });
+    const me = Z.trip ? `<i class="me" style="${spot(G.player.x / G.TILE, G.player.y / G.TILE)}">${ico('sloop')}</i>` : '', crew = C.voyage(s) && C.spot(s), ours = crew ? `<i class="me" style="${spot(crew.x, crew.y)}">${ico('trawler')}</i>` : '';      // 自家的渔船，见 village/crew.js
     return `<div class="sea-map"><div class="sea-chart"><img src="${url(['chart', n, star, smear].join(), () => c)}" alt="" draggable="false">
       <span class="gust">${ico('wind')}${w.name}<b>${w.arrow}</b></span>${marks.join('')}${ours}${me}</div>${tip(s)}</div>`;
   }
+  const HAND = { soon: '船工替你送', way: '船工正送过去', fed: '船工送到了' };      // 这盏灯的饭归谁，见 places/crewnight.js 的 C.hand
   /** 海图底下那几句：点了灯说灯，没点说风和钟点。 */
   function tip(s) {
     if (!pick) {
-      const lit = Z.lit(s);
+      const lit = Z.lit(s), v = C.voyage(s);
       return `<div class="sea-tip"><p>${ico('lantern', 's')}${lit ? '灯都亮着，有人等着吃饭' : `${G.fmtTime(Z.LIT)} 亮灯。白天去，捞鱼捡箱子`}</p>
-        <p>${ico('warm', 's')}菜越热越值钱：刚出锅翻倍，凉了照原价</p>${s.daily.crew.on === 1 && G.Crew.spot(s) ? `<p>${ico('trawler', 's')}小渔船是自家的，碰得上就打个招呼</p>` : ''}<p class="soft">点一盏灯，看看有多远${Z.chart(s) ? '，去过的能自己开过去' : ''}</p></div>`;
+        <p>${ico('warm', 's')}菜越热越值钱：刚出锅翻倍，凉了照原价</p>${v && C.spot(s) ? `<p>${ico('trawler', 's')}${v.night ? '小渔船是自家的，正替你送晚饭' : '小渔船是自家的，碰得上就打个招呼'}</p>` : ''}<p class="soft">点一盏灯，看看有多远${Z.chart(s) ? '，去过的能自己开过去' : ''}</p></div>`;
     }
-    const known = Z.known(s).includes(pick), who = L.PEOPLE[pick], i = M.LIGHTS.findIndex((l) => l.id === pick), o = Z.orders(s).some((q) => q.id === pick);
+    const known = Z.known(s).includes(pick), who = L.PEOPLE[pick], i = M.LIGHTS.findIndex((l) => l.id === pick), o = Z.orders(s).some((q) => q.id === pick), hand = C.hand(s, pick);
     return `<div class="sea-tip"><p><b>${known ? who.name : '那盏灯'}</b> ${known ? `${who.place}，${who.boat}` : `单子上的第 ${i + 1} 行`}</p><p>${way(s, pick)}</p>
-      <p class="soft">${o ? '今天点了菜' : s.daily.sea.fed[pick] ? '今天送过了' : '今天没点菜'}${s.sea.fed[pick] ? `，前后送到 ${s.sea.fed[pick]} 回` : ''}</p>
+      <p class="soft">${o ? `今天点了菜${hand && `，${HAND[hand]}`}` : hand ? `${HAND.fed}，挣了 ${s.daily.crew.dine.fed[pick]} 金币` : s.daily.sea.fed[pick] ? '今天送过了' : '今天没点菜'}${s.sea.fed[pick] ? `，前后送到 ${s.sea.fed[pick]} 回` : ''}</p>
       ${Z.trip && known && Z.chart(s) ? `<button class="act go wide" data-a="sail" data-id="${pick}">开过去</button>` : ''}</div>`;
   }
 
   // ---------- 单子、船舱 ----------
 
+  /** 船工今晚送晚饭的情形；叫得动的时候，一个按钮叫他们这就去。没有渔船就没有这一条。 */
+  function helpers(s) {
+    if (!C.level(s)) return '';
+    const now = C.tonight(s), why = C.dineWhy(s), fed = Object.entries(s.daily.crew.dine.fed);
+    return `<div class="supper">${ico('trawler', 'l')}<span><b>船工送晚饭</b><small>${G.UI.phrases(now)}</small></span>${Z.trip || s.daily.crew.dine.on || why === now ? '' : `<button class="act alt" data-a="dine" ${why ? 'disabled' : ''}>这就走一趟${why && `<small>${G.UI.phrases(why)}</small>`}</button>`}
+      ${fed.length ? `<div class="needs">${HAND.fed}：${fed.map(([id, n]) => `<span class="need">${L.PEOPLE[id].name} ${ico('coin', 's')}+${n}</span>`).join('')}</div>` : ''}</div>`;
+  }
   function orders(s, have) {
     const all = V.check(s, have);
     if (!all.length) return `<div class="note">${G.sum(s.daily.sea.fed) ? '今天点菜的都送到了。明天换几家等着。' : '今天没人点菜。'}</div>`;
     const best = Z.trip ? all : V.check(s, Z.fill(s, false));                  // 出餐台上的全用上，能凑到几份
     return all.map((o, i) => {
-      const lack = o.parts.find((p, k) => p.on < p.n && best[i].parts[k].on < p.n), dish = lack && !Z.trip ? V.suggest(s, lack.kind) : '';
+      const lack = o.parts.find((p, k) => p.on < p.n && best[i].parts[k].on < p.n), hand = C.hand(s, o.id), dish = lack && !Z.trip && hand !== 'way' ? V.suggest(s, lack.kind) : '';
       return `<div class="sea-order${o.story ? ' story' : ''}${o.id === pick ? ' sel' : ''}" role="button" data-a="light" data-id="${o.id}">
         ${o.story ? ico('lantern', 'l') : faces(o.id)}
-        <div class="who"><b>${o.story ? '单子上的下一盏' : L.PEOPLE[o.id].name}</b><small>${way(s, o.id)}</small>${o.story ? `<em>「${L.LIST[M.LIGHTS.findIndex((l) => l.id === o.id)]}」</em>` : ''}</div>
-        <div class="want">${o.parts.map((p, k) => `<span class="${p.on >= p.n ? 'ok' : best[i].parts[k].on >= p.n ? 'can' : 'lack'}">${ico('ask_' + p.kind)}${KIND[p.kind]}<b>${p.on}/${p.n}</b></span>`).join('')}
+        <div class="who"><b>${o.story ? '单子上的下一盏' : L.PEOPLE[o.id].name}</b><small>${way(s, o.id)}</small>${hand ? `<small class="by-crew">${ico('crew_box', 's')}${HAND[hand]}</small>` : ''}${o.story ? `<em>「${L.LIST[M.LIGHTS.findIndex((l) => l.id === o.id)]}」</em>` : ''}</div>
+        <div class="want">${o.parts.map((p, k) => `<span class="${hand === 'way' ? 'can' : p.on >= p.n ? 'ok' : best[i].parts[k].on >= p.n ? 'can' : 'lack'}">${ico('ask_' + p.kind)}${KIND[p.kind]}<b>${hand === 'way' ? `×${p.n}` : `${p.on}/${p.n}`}</b></span>`).join('')}
         ${dish ? `<button class="act alt" data-a="cook" data-id="${dish}">去做${esc(name(dish))}</button>` : ''}</div></div>`;
     }).join('');
   }
@@ -145,9 +153,9 @@
     const lit = Z.lit(s), sec = (t, small) => `<div class="sec">${t} <small>${small}</small></div>`;
     if (Z.trip) {
       const have = aboard();
-      return `${sec('谁在等菜', lit ? '灯都亮着' : `${G.fmtTime(Z.LIT)} 亮灯`)}${orders(s, have)}${sec('船舱', G.sum(have) ? `还有 ${G.sum(have)} 份，现在卖 ${Z.rate().toFixed(1)} 倍价` : '空着')}${cells(have)}`;
+      return `${helpers(s)}${sec('谁在等菜', lit ? '灯都亮着' : `${G.fmtTime(Z.LIT)} 亮灯`)}${orders(s, have)}${sec('船舱', G.sum(have) ? `还有 ${G.sum(have)} 份，现在卖 ${Z.rate().toFixed(1)} 倍价` : '空着')}${cells(have)}`;
     }
-    return `${sec('谁在等菜', lit ? '灯都亮着' : `${G.fmtTime(Z.LIT)} 亮灯`)}${orders(s, load)}${sec('出餐台上的菜', '点加号装上船')}${hold(s)}`;
+    return `${helpers(s)}${sec('谁在等菜', lit ? '灯都亮着' : `${G.fmtTime(Z.LIT)} 亮灯`)}${orders(s, load)}${sec('出餐台上的菜', '点加号装上船')}${hold(s)}`;
   }
   P.define('sea', {
     title: () => (Z.trip ? '海图' : '出海'),
@@ -165,6 +173,7 @@
       if (a === 'light') pick = pick === d.id ? '' : d.id;
       else if (a === 'tab') tab = d.id;
       else if (a === 'fill') load = Z.fill(s, true);
+      else if (a === 'dine') C.callDine(s);
       else if (a === 'more') load[d.id] = (load[d.id] || 0) + 1;
       else if (a === 'less') load[d.id] = Math.max(0, (load[d.id] || 0) - 1);
       else if (a === 'route') Z.openRoute(s, d.id);
@@ -269,10 +278,10 @@
     },
     tap: () => { if (!G.Fight.cur) P.open('sea'); },
   };
-  // 晚上没别的急事：灯亮了，出餐台上又有人家要的菜，提一句
+  // 晚上没别的急事：灯亮了，出餐台上又有人家要的菜，提一句。船工会去送的不催她
   G.UI.asks.later.push((s) => {
     if (G.Town.at || !Z.lit(s) || Z.why(s)) return null;
-    const have = Z.fill(s, false), n = V.check(s, have).filter((o) => o.parts.some((p) => p.on)).length;
+    const have = Z.fill(s, false), n = V.check(s, have).filter((o) => o.parts.some((p) => p.on) && !C.hand(s, o.id)).length;
     return n ? { act: 'sail', label: `外海 ${n} 盏灯等着吃饭 · 出海`, go: () => G.Sim.visit(G.map.objects.find((o) => o.act === 'build' && o.id === 'dock')) } : null;
   });
 

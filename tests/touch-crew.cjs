@@ -1,6 +1,8 @@
 'use strict';
 // 雇人开的渔船：请船工、去送、派差事、念日记、叫渔船拉去卖。由 tests/touch.cjs 带着跑：node tests/touch.cjs 渔船
-module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
+
+/** 摆场景、量面板、点世界里的一处：touch-dine.cjs 也用。 */
+function tools({ assert, settle, onScreen }) {
   /**
    * 船坞边上，第 32 天早上六点刚过，渔船 lv 级，hands 位船工。o：fresh 头一趟还没送过，job 差事，found 探到第几样，trips 出过几趟，clock 几点，full 鱼篓塞满。
    * 别的支线都讲完了，没有客人，不赶集不过节，货船没有要紧事。
@@ -23,25 +25,29 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     }, [lv, hands, o]);
     await settle(p);
   }
-  const crew = (p) => p.evaluate(() => { const { on, job, sea } = G.state.daily.crew; return { on, job, sea, st: G.Crew.phase(G.state).st, trips: G.state.crew.trips }; });
-  const text = (p, sel) => p.textContent(sel);
-  /** 面板里的按钮都够手指按，不出格；放不下的可以往下滑，左右不许出去。 */
-  async function roomy(p) {
+  /** 面板里的按钮都够手指按，不出格；放不下的可以往下滑，左右不许出去。within 是只看面板的哪一块。 */
+  async function roomy(p, within = '.sheet .body') {
     await p.waitForTimeout(260);                                                // 对话框弹出来那一下是缩着的
-    const bad = await p.evaluate(() => {
+    const bad = await p.evaluate((q) => {
       const sheet = document.querySelector('.sheet').getBoundingClientRect(), bad = [];
-      for (const b of document.querySelectorAll('.sheet .body button')) {
+      for (const b of document.querySelectorAll(`${q} button`)) {
         const r = b.getBoundingClientRect(), t = b.textContent.slice(0, 8);
         if (r.width < 44 || r.height < 43.5) bad.push(`${t} 太小 ${Math.round(r.width)}×${Math.round(r.height)}`);
         if (r.left < sheet.left || r.right > sheet.right) bad.push(`${t} 出了面板`);
         if (b.scrollWidth > b.clientWidth + 1) bad.push(`${t} 字出格`);
       }
       return bad;
-    });
+    }, within);
     assert.deepEqual(bad, []);
   }
   /** 手指点世界里的一处。 */
   async function poke(p, touch, x, y) { const q = await onScreen(p, x, y); await touch('touchStart', q.x, q.y); await touch('touchEnd'); }
+  return { bay, roomy, poke };
+}
+module.exports = (kit) => {
+  const { assert, skip, forward, settle, onScreen, says } = kit, { bay, roomy, poke } = tools(kit);
+  const crew = (p) => p.evaluate(() => { const { on, job, sea } = G.state.daily.crew; return { on, job, sea, st: G.Crew.phase(G.state).st, trips: G.state.crew.trips }; });
+  const text = (p, sel) => p.textContent(sel);
   const page = () => document.querySelector('.crew-log');
 
   /** 头一趟：请一位船工，早上去送，看着船开走；下午老周来看船底，递过来一个本子，头一页当场就念。 */
@@ -169,3 +175,4 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
 
   return { '渔船：头一趟，去送、去接、念头一页': first, '渔船：海上碰面': meet, '渔船：派差事': jobs, '渔船：念日记、拿主意': diary, '渔船：鱼篓满了拉去卖': sell };
 };
+module.exports.tools = tools;
