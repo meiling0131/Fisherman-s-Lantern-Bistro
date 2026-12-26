@@ -323,7 +323,7 @@
     const s = G.state, p = G.player, f = G.FURNITURE[o.id];
     const taken = G.HomeFolk.on(o);
     if (f.use === 'open') { G.bus.emit('ui:open', Object.assign({}, f.open)); return; }
-    if (taken && (f.use === 'sit' || f.use === 'rest')) { G.bus.emit('toast', { text: `${taken.name}正坐着呢，${taken === H.guest ? '让客人先坐' : '换一张吧'}`, kind: 'info' }); return; }
+    if (taken && !G.HomeFolk.roomy(o) && (f.use === 'sit' || f.use === 'rest')) { G.bus.emit('toast', { text: `${taken.name}正坐着呢，${taken === H.guest ? '让客人先坐' : '换一张吧'}`, kind: 'info' }); return; }
     const lit = f.use === 'flip' ? G.Decor.flip(s, o.i) : null, n = lit === null ? o.n : lit ? 0 : 1;      // 点着说头一句，熄了说第二句
     o.n++; o.t = 0;
     if (lit !== null) light(H.map, s);

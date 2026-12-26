@@ -9,11 +9,18 @@
 
   // ---------- 地图上算哪件东西：点得着，走得过去 ----------
 
+  /** 坐着的占多大一块：坐得下两个人的（seats: 2），他只占一头，点那头是点他，空着的那头还是椅子。哪一头跟画里对得上，见 art/decor.js 的 seat。 */
+  function end(o) {
+    const r = (o.r || 0) % 4, { x, y, w, h } = o;
+    if (!F.roomy(o)) return o;
+    if (r === 3) return { x, y, w, h, span: [y * TILE - 14, (y + h / 2) * TILE] };      // 靠里那一头：前后一样靠前，点着的才是人，不是椅子
+    return r === 1 ? { x, y: y + h - 1, w, h: 1 } : { x: r ? x : x + w - 1, y, w: 1, h };
+  }
   /** 照着现在站的、坐的地方改一改。 */
   function mark(p) {
-    const o = p.obj, b = p.on || Object.assign({ w: 1, h: 1 }, G.Actor.tileOf(p.actor));
+    const o = p.obj, b = p.on ? end(p.on) : Object.assign({ w: 1, h: 1 }, G.Actor.tileOf(p.actor));
     if (o.x === b.x && o.y === b.y && o.w === b.w && o.h === b.h) return;
-    o.x = b.x; o.y = b.y; o.w = b.w; o.h = b.h; o.stands = [];
+    o.x = b.x; o.y = b.y; o.w = b.w; o.h = b.h; o.span = b.span; o.stands = [];
     for (let y = b.y - 1; y <= b.y + b.h; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) if (x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h) o.stands.push({ x, y });
   }
   function attach() {
@@ -59,6 +66,8 @@
   };
   /** 这件上头坐着谁。 */
   F.on = (o) => F.list.find((p) => p.on === o) || null;
+  /** 坐得下两个人：来的人只占一头，另一头总给她留着。 */
+  F.roomy = (o) => G.FURNITURE[o.id].seats > 1;
   /** 摸摸院子里的猫。 */
   F.stroke = (o) => {
     const c = o.who, first = G.Cats.pet(G.state, c.id, true);
