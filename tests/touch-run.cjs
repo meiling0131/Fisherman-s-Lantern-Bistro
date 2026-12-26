@@ -22,6 +22,7 @@ module.exports = ({ assert, forward, settle, onScreen, says, layout }) => {
       G.Map.refresh(G.map, s); G.Residents.sync(s);
       s.residents.forEach((r, i) => { r.job = i < (o.fisher || 0) ? 'fisher' : ''; });
       G.Actor.place(G.player, 24, 22); G.UI.refresh();
+      window.tug = () => { const F = G.Fight.cur; if (F) G.Fight.hold = F.phase !== 'surge' && F.tension < 75; return !!F; };      // 冒出大个头就替手指按着：拉锯另有一段测
     }, o);
     await settle(p);
   }
@@ -84,11 +85,10 @@ module.exports = ({ assert, forward, settle, onScreen, says, layout }) => {
       await p.waitForFunction(() => G.Events.run, null, { timeout: 8000 });
       const before = await p.evaluate((sp) => G.state.inv[sp] || 0, sp);
       let best = 0, total = 0;
-      for (let i = 0; i < 160; i++) {
+      for (let i = 0; i < 400; i++) {      // 过完了自己会停；圈数给足，碰巧来几条大个头要拉锯，也等得完
         const at = await p.evaluate(() => {
-          const run = G.Events.run, n = run && !G.spears.length && !G.Fight.cur && G.Events.shore.near(G.player);
-          if (G.Fight.cur) G.Fight.hold = G.Fight.cur.phase !== 'surge' && G.Fight.cur.tension < 75;      // 末一条是大个头：拉锯另有一段测，这儿替手指按着
-          return { over: !run && !G.Fight.cur, caught: run && run.caught, total: run && run.total, x: n && n.kind === 'fish' && n.target.x, y: n && n.target.y };
+          const run = G.Events.run, busy = tug(), n = run && !G.spears.length && !busy && G.Events.shore.near(G.player);
+          return { over: !run && !busy, caught: run && run.caught, total: run && run.total, x: n && n.kind === 'fish' && n.target.x, y: n && n.target.y };
         });
         if (at.over) break;
         if (at.total) { best = at.caught; total = at.total; }
@@ -116,13 +116,14 @@ module.exports = ({ assert, forward, settle, onScreen, says, layout }) => {
     await shore(p, { clock: 8.9, plan: { at: 9, kind: 'river', waves: [['shiyu', 3], ['shiyu', 3]] } });
     await says(p, '去河边');
     await forward(p, () => !!G.Events.run, 20);
-    for (let i = 0; i < 140; i++) {
-      const at = await p.evaluate(() => { const b = document.querySelector('.service'), r = b.getBoundingClientRect(); const F = G.Fight.cur; if (F) G.Fight.hold = F.phase !== 'surge' && F.tension < 75; return { on: !!G.Events.run || !!F, spear: !F && !b.hidden && b.textContent.startsWith('叉'), x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    for (let i = 0; i < 400; i++) {
+      const at = await p.evaluate(() => { const b = document.querySelector('.service'), r = b.getBoundingClientRect(), busy = tug(); return { on: !!G.Events.run || busy, spear: !busy && !b.hidden && b.textContent.startsWith('叉'), x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       if (!at.on) break;
       if (at.spear) { await touch('touchStart', at.x, at.y); await touch('touchEnd'); }
       await p.waitForTimeout(220);
     }
-    assert.ok(await p.evaluate(() => G.state.run.plan.got) >= 4, '只点大按钮，一多半抓得着');
+    const got = await p.evaluate(() => G.state.run.plan.got);
+    assert.ok(got >= 4, `只点大按钮，六条抓到 ${got} 条`);
 
     await shore(p, { clock: 8.98, plan: { at: 9, kind: 'river', waves: [['shiyu', 3], ['shiyu', 3]] } });
     await p.evaluate(() => G.Actor.place(G.player, 16, 19));
@@ -130,7 +131,7 @@ module.exports = ({ assert, forward, settle, onScreen, says, layout }) => {
     await p.waitForFunction(() => G.fish.some((f) => f.run && !G.Fishing.hidden(f) && f.y > 19.5 * 16), null, { timeout: 15000 });
     const f = await p.evaluate(() => { const f = G.fish.find((q) => q.run && !G.Fishing.hidden(q) && q.y > 19.5 * 16); return { x: f.x, y: f.y }; });
     await poke(p, touch, f.x, f.y);
-    await p.waitForFunction(() => G.state.run.plan.got > 0, null, { timeout: 9000 });
+    await p.waitForFunction(() => { tug(); return G.state.run.plan.got > 0; }, null, { timeout: 15000 });
   }
 
   /** 没赶上：人在外镇，回来有人说一声；有渔夫就替她拦下几条，没有就只说错过了。 */
