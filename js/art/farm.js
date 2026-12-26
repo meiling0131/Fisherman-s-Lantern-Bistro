@@ -626,11 +626,12 @@
     melon: ['..mRm..', '.RmRmR.', 'hRmRmRk', 'hRmRmRk', 'hRmRmRk', '.RmRmk.', '..mkk..'], taro: ['...P...', '..hRk..', '.hRRRk.', 'kkRRkkk', '.hRRRk.', '.kkkkk.', '..RRk..'],
     tomato: ['..G.G..', '.GGGG..', '.hRGRk.', 'hhRRRRk', 'hRRRRRk', '.RRRRk.', '..kkk..'], chili: ['.....G.', '....GG.', '...hRG.', '..hRRk.', '.hRRk..', 'hRRk...', 'Rk.....'],
     corn: ['...YY..', '..YYYO.', '..YOYO.', '.GYYYOG', '.GYOYOG', '.LGYOG.', '..LGG..'], potato: ['..hRR..', '.hRRRR.', 'hRRkRRk', 'hRRRRRk', 'RRkRRRk', '.RRRRk.', '..kkk..'], pumpkin: ['...G...', '..GD...', '.hRmRk.', 'hRmRmRk', 'hRmRmRk', 'hRmRmRk', '.RmRmk.'],
+    sweetpotato: ['.....G.', '...hRGL', '.hhRRR.', 'hRRmRRk', 'RRRRmk.', '.mRRk..', '..kk...'],
   };
-  const ABROAD = ['tomato', 'chili', 'corn', 'potato', 'pumpkin'];      // 货船带来的番邦种子，包里没有她的条子
+  const ABROAD = ['tomato', 'chili', 'corn', 'potato', 'pumpkin', 'sweetpotato'];      // 货船带来的番邦种子，包里没有她的条子
   /** 她留的记号：一盏小灯。 */
   const lampMark = (b, x, y) => b.p(x + 1, y, '#8a5a34').r(x, y + 1, 3, 3, '#e2483a').r(x, y + 1, 1, 2, '#ffc09a').p(x + 1, y + 2, PAL.gold).p(x + 1, y + 4, '#d89a2a');
-  /** 种子包，16 见方。她的那十样是折好的纸包，角上画一盏灯；番邦的五样是扎口的麻布袋，盖着船上的蓝戳。 */
+  /** 种子包，16 见方。她的那十样是折好的纸包，角上画一盏灯；番邦的六样是扎口的麻布袋，盖着船上的蓝戳。 */
   F.packet = (id) => memo('packet:' + id, () => {
     const b = Px.brush(14, 14), mini = Px.map(MINI[id], inkOf(id));
     if (ABROAD.includes(id)) {

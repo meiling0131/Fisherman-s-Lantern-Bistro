@@ -83,6 +83,7 @@ test('后添的九样：长相晚一步到，没到的时候画成刚冒芽，�
   }
   assert.ok(F.crop('cane', 4, 0).height > 28, '甘蔗比人高');
   assert.notEqual(F.crop('peanut', 4, 0), wait);
+  for (const id of Object.keys(G.Farm.CROPS)) if (G.Farm.CROPS[id].from === 'boat') assert.deepEqual(size(F.packet(id)), [16, 16], `船上的${G.Farm.CROPS[id].name}也有一包种子`);
   for (const id of words('carrot_stand yam_stove peanut_bench')) assert.ok(G.DecorArt.draw(id, 0).width > 12, id);
   for (const id of words('carrot sweetpotato peanut')) { const [w, h] = size(F.giant(id)); assert.ok(w === 48 && h >= 40 && h <= 64, `大个头 ${id} 是 ${w}×${h}`); }
 });
