@@ -411,16 +411,20 @@
   /**
    * 厨师看一眼：有空灶眼时，先照单做最急的；没有单了再补货，主题菜在前，然后哪样最缺先补哪样，一样缺就先补贵的。
    * 邻镇的菜不拿来补货：那儿的鱼要自己跑一趟去叉，客人点了才动。
+   * 海上的灯要的晚饭，排在客人的单后头、补货前头，见 places/crewnight.js。shut：打了烊，不用补货。
    * 返回下锅的菜，没得做返回 null。
    */
-  R.chefCook = (s) => {
+  R.chefCook = (s, shut) => {
     if (G.Cooking.pending(s) >= G.stoveDef(s).slots) return null;
     const know = (q) => G.Craft.taught(s, q), ticket = G.Orders.next(s, know);      // 没教过的留给老板娘
     if (ticket && G.Cooking.enqueue(s, ticket.id, 1)) return ticket.id;
     // 补货只用没被点走的料；货船要的、鱼宴要攒的，也不能动
-    const inv = G.Orders.plan(s).inv, keep = G.Boat.reserve(s), feast = G.Feast.reserve(s);
+    const plan = G.Orders.plan(s), { inv } = plan, keep = G.Boat.reserve(s), feast = G.Feast.reserve(s);
     for (const sp of Object.keys(feast)) keep[sp] = (keep[sp] || 0) + feast[sp];
-    const spare = (id) => Object.keys(G.RECIPES[id].needs).every((it) => (inv[it] || 0) - (keep[it] || 0) >= G.RECIPES[id].needs[it]);
+    const spare = (id) => Math.max(0, Math.floor(Math.min(...Object.entries(G.RECIPES[id].needs).map(([it, n]) => ((inv[it] || 0) - (keep[it] || 0)) / n))));      // 还够做几回
+    const away = G.Crew.dish(s, plan, spare);
+    if (away && G.Cooking.enqueue(s, away, 1)) { G.Crew.booked(s, away); return away; }
+    if (shut) return null;
     const have = (id) => (s.dishes[id] || 0) + G.Cooking.making(s, id);
     const target = R.stockTarget(s);
     const id = G.Orders.menu(s).filter((q) => !G.RECIPES[q].town && know(q) && have(q) < target && spare(q))
@@ -433,11 +437,12 @@
     if (!there(n, dt)) return;
     n.actor.dir = 'up';
     G.Cooking.update(s, dt * (COOK_SKILL * rank(n.res) + R.pace(s, n.res) - 1));        // 有好师傅守着，灶上熟得快
-    if (!s.open && !G.Hours.due(s) && !G.Orders.next(s, (q) => G.Craft.taught(s, q))) return;      // 开门前一个钟头先备几份；打了烊，只把客人点了的（他会做的）做完
+    const shut = !s.open && !G.Hours.due(s) && !G.Orders.next(s, (q) => G.Craft.taught(s, q));      // 开门前一个钟头先备几份；打了烊，只把客人点了的（他会做的）做完
+    if (shut && !G.Crew.cooks(s)) return;                                                            // 还有海上的灯等着吃饭
     n.think -= dt;
     if (n.think > 0) return;
     n.think = CHEF_THINK;
-    const id = R.chefCook(s);
+    const id = R.chefCook(s, shut);
     if (!id) return;
     const cook = book(s, n.res).cook;
     cook[id] = (cook[id] || 0) + 1;

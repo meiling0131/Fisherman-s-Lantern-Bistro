@@ -1,7 +1,7 @@
-// 渔船：雇来的船工一天开一趟，清早解缆、下午靠岸，打鱼、卖货、探路三样挑一样。她自己那条船和定期航线在 places/sea.js，两不相干。不依赖 DOM。
+// 渔船：雇来的船工白天开一趟，清早解缆、下午靠岸，打鱼、卖货、探路三样挑一样；傍晚再跑一趟送晚饭，另写在 places/crewnight.js。她自己那条船和定期航线在 places/sea.js，两不相干。不依赖 DOM。
 // 出处：《潜水员戴夫》的派遣：人派出去，隔一阵带东西回来（https://gamepressure.com/dave-the-diver/how-to-use-the-dispatch-command/z410d78）。
 // state.crew = { job 天天干哪样, sea 去哪片海, want { 点名要的鱼: 1 }, off { 不卖的: 1 }, keep 卖货时每样留几条, name 新渔场叫什么, trips 出过几趟, n { 哪样差事: 几趟 },
-//   found 探到第几样了, seen { 日记哪一页: 第几趟写的 }, tale { 连着的故事: 讲到第几段 }, log [最近十二趟，见 C.land；read 是念过了], ask null | { id 问的是哪一页, pick 挑了第几样，-1 还没挑 } }
+//   found 探到第几样了, seen { 日记哪一页: 第几趟写的 }, tale { 连着的故事: 讲到第几段 }, log [最近十二天，见 C.land；read 是念过了，dine 是晚上送饭那一笔], dine 见 crewnight.js, ask null | { id 问的是哪一页, pick 挑了第几样，-1 还没挑 } }
 // state.daily.crew = { on 0 停着 | 1 在外头 | 2 靠了岸，东西还没搬完 | 3 办完了, who [船上的人], job, sea, at 几点解的缆, load { 装去卖的 }, due 说好的价钱,
 //   goods { 还没往仓库送的 }, ship 里头几条还在船上、没提到沙滩, all 带回来几件, coins, find 探到什么, met 今天在海上碰过面了 }
 // 船工的本事记在居民身上，换了岗也还在：r.sea = { k 哪一样, n 出过几趟 }。
@@ -16,7 +16,7 @@
   const SLACK = 0.5;                             // 头一位上了船，最多再等别人多久
   const TIDY = 1.4;                              // 靠岸这么久还没搬完，剩下的一起进仓库
   const ROUGH = 0.22, DELAY = 0.35, LESS = 0.12; // 风多大算风大；晚多久回来，少带几成
-  const LOG = 12;                                // 日记留最近几趟
+  const LOG = C.LOG = 12;                        // 日记留最近几天
   const MEET = C.MEET = 5.5;                     // 在海上，离多近算碰了面（格）
 
   const level = C.level = (s) => s.buildings.trawler || 0;
@@ -202,7 +202,7 @@
   const GANG = C.GANG = [2, 1, 0].map((k) => ({ x: G.Map.JETTY.x, y: G.Map.JETTY.y + k }));      // 栈桥从头到根：上船、下船站在这儿
   const PILE = [{ x: 42, y: 30 }, { x: 42, y: 29 }, { x: 41, y: 28 }];                           // 卸下来的鱼篓码在场子上，从这几格去提
   let first = 0, quiet = false;                  // 头一位几点上的船；睡觉时结账，不出声
-  const say = (evt, p) => { if (!quiet) G.bus.emit(evt, p); };
+  const say = C.say = (evt, p) => { if (!quiet) G.bus.emit(evt, p); };
 
   /** 今天还开不开船：有船、有人、没出过海、还没过中午。 */
   C.going = (s) => level(s) > 0 && s.daily.crew.on === 0 && s.clock < NOON && hands(s).length > 0;
@@ -211,13 +211,15 @@
   /** 上了船、还没解缆的有几位。 */
   C.aboard = () => G.npcs.reduce((n, q) => n + (q.sea ? 1 : 0), 0);
 
+  /** 正在外头的这一趟：{ at 几点走的, to 几点靠岸, out、back 开出和开进海湾各要多久, night 是不是送晚饭 }；船停着是 null。 */
+  C.voyage = (s) => { const d = s.daily.crew, q = d.dine; return d.on === 1 ? { at: d.at, to: C.landAt(s), out: LEAVE, back: COME, night: false } : q.on === 2 ? { at: q.at, to: q.to, out: C.BAY, back: C.BAY, night: true } : null; };
   /** 船在哪儿：{ st: 'moor' 停着 | 'leave' 正开出去 | 'gone' 在外头 | 'come' 正回来, u 这一段走了几成 }。只看钟点，读档、快进都一样。 */
   C.phase = (s) => {
-    const d = s.daily.crew;
-    if (d.on !== 1) return { st: 'moor', u: 0 };
-    const out = s.clock - d.at, left = C.landAt(s) - s.clock;
-    if (left < COME) return { st: 'come', u: G.clamp(1 - left / COME, 0, 1) };
-    return out < LEAVE ? { st: 'leave', u: Math.max(0, out / LEAVE) } : { st: 'gone', u: 0 };
+    const v = C.voyage(s);
+    if (!v) return { st: 'moor', u: 0 };
+    const out = s.clock - v.at, left = v.to - s.clock;
+    if (left < v.back) return { st: 'come', u: G.clamp(1 - left / v.back, 0, 1) };
+    return out < v.out ? { st: 'leave', u: Math.max(0, out / v.out) } : { st: 'gone', u: 0 };
   };
   // 开出去、开回来各走一条弯线（格）：先是一段贝塞尔，再直着出去。bow 是船头朝哪边（弧度）
   const DOCKED = { x: 42.2, y: 35, bow: Math.PI };
@@ -239,7 +241,7 @@
   };
 
   // 她自己也在海上的时候，渔船在海图的哪儿：从海湾口开过去，绕着圈下网，再开回来。卖货去外锚地；探路去了图外头，看不见
-  const SPOT = { near: [100, 50], pearl: [139, 65], anchor: [100, 97], reef: [59, 110], far: [125, 159], own: [134, 134] }, MOUTH = [111.9, 113.7, 42], KNOT = 210;      // 海湾口：出去、回来；一个钟头开几格
+  const SPOT = { near: [100, 50], pearl: [139, 65], anchor: [100, 97], reef: [59, 110], far: [125, 159], own: [134, 134] }, MOUTH = C.MOUTH = [111.9, 113.7, 42], KNOT = 210;      // 海湾口：出去、回来；一个钟头开几格
   function course(s, t) {
     const d = s.daily.crew, [cx, cy] = SPOT[d.job === 'sell' ? 'anchor' : d.sea], out = t - d.at - LEAVE, back = C.landAt(s) - COME - t, x = MOUTH[out < back ? 0 : 1], y = MOUTH[2];
     const k = G.clamp(Math.min(out, back) * KNOT / Math.hypot(cx - x, cy - y), 0, 1);
@@ -249,8 +251,9 @@
   C.spot = (s, ago) => {
     const at = C.where(s), M = G.SeaMap.HOME, t = s.clock - (ago || 0);
     if (at) return Object.assign(at, { x: at.x + M.x, y: at.y + M.y });
-    if (!level(s) || s.daily.crew.job === 'scout') return null;
-    const q = course(s, t), to = course(s, t + 0.004);
+    const v = C.voyage(s), way = v && v.night ? C.round : course;
+    if (!level(s) || (!v.night && s.daily.crew.job === 'scout')) return null;
+    const q = way(s, t), to = way(s, t + 0.004);
     return Object.assign(q, { bow: Math.atan2(to.y - q.y, to.x - q.x) });
   };
   /** 船身占着的水面，她的船得绕开，格式同 G.SeaMap.LIGHTS。 */
@@ -265,7 +268,7 @@
     return got;
   };
 
-  const seat = (r, on) => { const n = npcOf(r); if (n) { n.sea = n.inside = on; n.dest = null; n.actor.carry = null; G.Actor.stop(n.actor); } return n; };
+  const seat = C.seat = (r, on) => { const n = npcOf(r); if (n) { n.sea = n.inside = on; n.dest = null; n.actor.carry = null; G.Actor.stop(n.actor); } return n; };
   /** 解缆。who 不写就是所有船工。卖货的当场装船，钱等回来再给；没什么可卖的改去打鱼。 */
   C.cast = (s, who) => {
     const d = s.daily.crew, list = (who || hands(s)).slice(0, G.BUILDINGS.trawler.crew[level(s)] || 0);
@@ -341,6 +344,7 @@
       if (here.length === all.length || s.clock - first > SLACK) C.cast(s, here);
     } else if (d.on === 1 && s.clock >= C.landAt(s)) C.land(s);
     else if (d.on === 2 && s.clock >= C.landAt(s) + TIDY) done(s, true);
+    C.evening(s);
   };
   /** 早早睡下：没走的也算走了一趟，在外头的算回来了，没搬完的算搬完了。 */
   C.settle = (s) => {
@@ -348,10 +352,11 @@
     if (C.going(s)) C.cast(s);
     if (s.daily.crew.on === 1) C.land(s);
     done(s, true);
+    C.closing(s);
     quiet = false;
   };
   /** 早上、读档：在外头的人坐回船上。 */
-  C.init = (s) => { first = 0; if (s.daily.crew.on === 1) for (const r of crewOf(s)) seat(r, true); };
+  C.init = (s) => { first = 0; if (s.daily.crew.on === 1) for (const r of crewOf(s)) seat(r, true); C.rejoin(s); };
 
   /** 送去哪座仓库：离沙滩最近的那座，都没盖就放在小馆门口。 */
   C.store = (s) => { const id = ['storage3', 'storage2', 'storage'].find((q) => s.buildings[q] > 0); return id ? G.map.plots[id].stands[0] : G.map.spots.drop; };
@@ -368,11 +373,11 @@
     r.load = load;
     return Object.keys(load).sort((a, b) => load[b] - load[a])[0];
   }
-  /** 船工的一步：早上去栈桥头上船；靠了岸，先一篓一篓提到沙滩上，船空了再送去仓库。归它管返回 true，见 residents.js。 */
+  /** 船工的一步：早上去栈桥头上船；靠了岸，先一篓一篓提到沙滩上，船空了再送去仓库；傍晚去餐台端菜。归它管返回 true，见 residents.js。 */
   C.step = (n, dt, s) => {
     const r = n.res, a = n.actor, d = s.daily.crew, R = G.Residents;
     if (d.on === 0) {
-      if (r.job !== 'sailor' || !C.going(s)) return false;
+      if (r.job !== 'sailor' || !C.going(s)) return C.fetch(n, dt, s);
       R.go(n, GANG[0]);
       if (!R.there(n, dt)) return true;
       if (!C.aboard()) first = s.clock;
@@ -380,7 +385,7 @@
       say('crew:aboard', { resident: r, n: C.aboard(), x: a.x, y: a.y });
       return true;
     }
-    if (!C.bearer(s, r)) return false;
+    if (!C.bearer(s, r)) return C.fetch(n, dt, s);
     const i = d.who.indexOf(r.id) % 3;
     if (!G.sum(r.load)) {
       if (!G.sum(d.goods)) return false;                 // 没有要搬的了
@@ -413,12 +418,13 @@
   };
   /** 这个人跟船有关的时候在做什么；没关系是空串。 */
   C.status = (s, r, n) => {
-    const d = s.daily.crew;
+    const d = s.daily.crew, night = C.dining(s, r, n);
+    if (night) return night;
     if (n && n.sea) return d.on === 1 ? `在${d.job === 'scout' ? '外头探路' : C.seaName(s, d.sea) + (d.job === 'sell' ? '那头卖货' : '打鱼')}，下午四点多回来` : C.waits(s) ? '在船上，等你去送一送' : '在船上，正要解缆';
     if (d.on === 2 && C.bearer(s, r)) return G.sum(r.load) && !(n && n.shore) ? `背着 ${G.sum(r.load)} 条鱼往仓库送` : '在沙滩上卸货';
     if (r.job !== 'sailor') return '';
     if (d.on === 0 && s.clock < NOON) return '往船边走';
-    return d.on && d.who.includes(r.id) ? '今天这趟跑完了，歇着呢' : '明天一早出海';
+    return C.due(s) ? (d.dine.n ? '歇口气，等菜够了再送一趟晚饭' : '歇口气，傍晚去给海上的灯送晚饭') : d.on && d.who.includes(r.id) ? '今天这趟跑完了，歇着呢' : '明天一早出海';
   };
 
   // ---------- 存档 ----------
@@ -437,12 +443,14 @@
     c.want = pickOf(c.want, (k, v) => v && C.CATCH.includes(k)); c.off = pickOf(c.off, (k, v) => v && G.FISH[k]);
     c.trips = whole(c.trips); c.found = whole(c.found, C.FINDS.length);
     c.n = pickOf(c.n, (k, v) => C.JOBS[k] && Number.isInteger(v)); c.seen = pickOf(c.seen, (k, v) => Number.isFinite(v)); c.tale = pickOf(c.tale, (k, v) => isObj(v) && Number.isInteger(v.n) && Number.isFinite(v.t));
-    c.log = c.log.filter((e) => isObj(e) && C.JOBS[e.job] && Array.isArray(e.who) && isObj(e.got)).slice(-LOG);
+    const dined = (e) => { if (e.dine && !(isObj(e.dine) && Array.isArray(e.dine.fed))) delete e.dine; return !!e.dine; };
+    c.log = c.log.filter((e) => isObj(e) && (dined(e) || C.JOBS[e.job]) && Array.isArray(e.who) && isObj(e.got)).slice(-LOG);
     if (!isObj(c.ask) || typeof c.ask.id !== 'string' || !Number.isInteger(c.ask.pick)) c.ask = null;
     for (const r of s.residents) if (r.sea) { if (!isObj(r.sea) || !C.GIFTS[r.sea.k]) delete r.sea; else r.sea.n = whole(r.sea.n); }
     d.who = d.who.filter((id) => s.residents.some((r) => r.id === id));
     if (![0, 1, 2, 3].includes(d.on) || (d.on === 1 && (!d.who.length || !C.JOBS[d.job]))) d.on = 3;
     if (!C.SEAS[d.sea]) d.sea = d.on ? 'near' : '';
     d.goods = load(d.goods); d.load = load(d.load); d.ship = whole(d.ship, G.sum(d.goods));
+    C.wash(s, { isObj, whole, pickOf });
   };
 })(globalThis.G = globalThis.G || {});
