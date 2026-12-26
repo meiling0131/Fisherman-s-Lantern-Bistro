@@ -47,7 +47,8 @@
   // ---------- 开没开、听没听说过 ----------
 
   const BY = 6;                    // 过了第几天，没碰上画像先生也照得成（老存档一进来就能用）
-  const NIGHT = 19, NEAR = 26;     // 几点以后算夜里；在家里，离那处几个像素算到了
+  const NIGHT = 19, NAP = 13;      // 几点以后算夜里；熊猫几点睡午觉（见 places/grovepanda.js）
+  const NEAR = 26;                 // 在家里，离那处几个像素算到了
   const KITS = 3;                  // 学里置办过几样，才好意思在门口画一张
   const told = (s, id) => G.Side.past(s, id), home = (s) => G.Zhou.home(s);
   const def = (id) => G.ALBUM[id], festOf = (id) => id.slice(5), town = (id) => G.TOWNS[def(id).town], sight = (id) => town(id).out.sights.find((q) => q.id === def(id).sight);
@@ -83,6 +84,19 @@
   const joins = (id) => !!town(id).mate;
   // 那一景眼下看不看得见，看不见是差什么；景自己写的 when 不会说话，这儿替它说
   const UNSEEN = { maple_bridge: '白天站上桥心，两头的水路才看得清', maple_eight: '桥底下那盏还没点上', grove_panda: '它醒着，坐不住。等它睡着了再来', capital_lamps: '城墙上的灯，故事还没讲到' };
+  // 人不在镇上也说得准的：故事讲到了才有的那两处
+  const LATER = { maple_eight: 1, capital_lamps: 1 };
+  /** 去了也照不成的：那一片还没通，故事还没讲到；没这回事是空串。 */
+  function shut(s, id) {
+    const o = sight(id), t = town(id), m = s.towns[def(id).town];
+    return o.area && !m.open[o.area] ? `${t.name}的那一片还没通，先去跟镇上人聊聊` : LATER[id] && !o.when(s, m) ? UNSEEN[id] : '';
+  }
+  /** 就差时辰的，坐着等到几点就行；不是差时辰、不差什么，是 0。只说这会儿人在的那处。 */
+  A.wait = (s, id) => {
+    const d = def(id), o = d.group === 'out' && G.Town.at === d.town && sight(id);
+    if (!o || shut(s, id)) return 0;
+    return o.night ? (s.clock < NIGHT ? NIGHT : 0) : id === 'grove_panda' && !G.Panda.asleep() ? (s.clock < NAP ? NAP : s.clock < NIGHT ? NIGHT : 0) : 0;
+  };
   /** 除了离得远，还差什么；什么都不差是空串。 */
   function bar(s, id) {
     if (!A.open(s)) return '还没碰上画像先生';
@@ -92,7 +106,7 @@
     if (d.group === 'home') return (HOME[id].why && HOME[id].why(s)) || (G.Town.at ? '人在外头，等回村了再画' : '');
     const o = sight(id), m = s.towns[d.town];
     if (G.Town.at !== d.town) return `要到${town(id).name}去，站在「${o.name}」跟前`;
-    if (!G.Outing.isOpen(s, o.area)) return '那边的路还没通';
+    if (shut(s, id)) return shut(s, id);
     if (o.night && s.clock < NIGHT) return '天黑了才看得见，晚上七点以后来';
     if (o.when && !o.when(s, m)) return UNSEEN[id];
     return home(s) && joins(id) && !G.Town.mate ? '他没跟来。等他放假，两个人一块儿来' : '';
@@ -104,7 +118,9 @@
   A.how = (s, id) => {
     const why = bar(s, id), d = def(id), o = d.group === 'out' && sight(id), t = o && town(id);
     if (!why) return { say: d.group === 'fest' ? '就是今天' : o && gone(s, id) ? `就在镇上，到「${o.name}」跟前` : d.group === 'home' ? '这会儿就照得成' : '就在跟前', go: true };
-    if (!o || !A.open(s) || !A.known(s, id) || G.Town.at === d.town) return { say: why, go: false };
+    if (!o || !A.open(s) || !A.known(s, id)) return { say: why, go: false };
+    if (G.Town.at === d.town) return { say: why, go: A.wait(s, id) > 0 };
+    if (shut(s, id)) return { say: shut(s, id), go: false };
     if (home(s) && joins(id) && !t.mate(s)) return { say: `他今天去不了${t.name}。等他放假，一块儿去`, go: false };
     return { say: G.Town.why(s, d.town) || `去${t.name}，${o.night ? '等天黑，' : ''}站到「${o.name}」跟前`, go: !G.Town.why(s, d.town) };
   };
@@ -143,6 +159,15 @@
       if (q.frame) A.give(s, q.frame);
       G.bus.emit('album:gift', q);
     }
+  };
+  /** 新的不要了，把原来那张放回去。 */
+  A.keep = (s, id, pic) => { s.album.pics[id] = pic; G.bus.emit('album:keep', { slot: id }); };
+  /** 照好的那张换个框、换句题字：o 是 { frame, line }，没有的、写错的不理。 */
+  A.dress = (s, id, o) => {
+    const p = s.album.pics[id];
+    if (!p) return;
+    if (A.frames(s).includes(o.frame)) p.frame = o.frame;
+    if (Number.isInteger(o.line) && o.line >= 0 && o.line < A.LINES) p.line = o.line;
   };
   /** 下一份礼；都给完了是 null。 */
   A.next = (s) => A.GIFTS.find((q) => !s.album.got[q.n]) || null;

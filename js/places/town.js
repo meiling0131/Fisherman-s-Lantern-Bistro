@@ -374,7 +374,9 @@
   };
 
   /** 镇上该做什么，格式和 Sim.guide() 一样；label 直接写在大按钮上。 */
-  T.guide = () => G.Outing.lift(lead());
+  /** 别处要在镇上领她去哪儿的（去留影），登记一个 (s) => 指路的目标 | null，头一个答得上来的算数。 */
+  T.leads = [];
+  T.guide = () => { for (const fn of T.leads) { const at = fn(G.state); if (at) return at; } return G.Outing.lift(lead()); };
   function lead() {
     const s = G.state, p = G.player, t = G.TOWNS[T.at], n = T.heard(s, T.at);
     const to = (o, label) => ({ x: (o.x + o.w / 2) * TILE, y: o.y * TILE + 8, label, obj: o });

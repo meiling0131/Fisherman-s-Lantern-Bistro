@@ -284,9 +284,81 @@ test('怎么才照得成：每一格都有一句人话；眼下办得到的才�
   assert.equal(A.how(s, 'fest_moon').go, false);
   assert.equal(A.how(on(s, 24), 'fest_moon').go, true);
   on(s, 9);
+  s.towns.sand.open.dune = 1;
   assert.equal(A.how(s, 'sand_crest').go, true, '驿站的车还开着');
   s.clock = 22;
   assert.equal(A.how(s, 'sand_crest').go, false, '没车了');
+});
+
+test('领着去：那一片没通、故事没讲到的，不领人白跑；只差天黑、只差它没睡着的，说得出等到几点', () => {
+  const s = year(9), open = (town, area) => { if (area) s.towns[town].open[area] = 1; else s.towns[town].open = {}; };
+  open('sand');
+  assert.equal(A.how(s, 'sand_crest').go, false, '沙丘那片还没开，去了也上不去');
+  assert.match(A.how(s, 'sand_crest').say, /月牙镇.*没通/);
+  open('sand', 'dune');
+  assert.equal(A.how(s, 'sand_crest').go, true);
+  s.towns.maple.bag.mplamps = 0;
+  assert.equal(A.how(s, 'maple_eight').go, false);
+  s.towns.maple.bag.mplamps = 1;
+  assert.equal(A.how(s, 'maple_eight').go, true);
+  // 到了镇上，天还没黑
+  at(s, 'sand_spring', 15);
+  assert.equal(A.wait(s, 'sand_spring'), 19);
+  assert.equal(A.how(s, 'sand_spring').go, true, '坐着等得到');
+  assert.match(A.how(s, 'sand_spring').say, /天黑/);
+  assert.notEqual(A.why(s, 'sand_spring'), '', '等归等，这会儿还是照不了');
+  s.clock = 19.5;
+  assert.equal(A.wait(s, 'sand_spring'), 0);
+  assert.equal(A.wait(s, 'sand_crest'), 0, '白天夜里都行的，不用等');
+  G.Town.back();
+  // 它醒着
+  at(s, 'grove_panda', 10);
+  const nap = G.Panda.asleep;
+  G.Panda.asleep = () => false;
+  assert.equal(A.wait(s, 'grove_panda'), 13);
+  s.clock = 15;
+  assert.equal(A.wait(s, 'grove_panda'), 19);
+  G.Panda.asleep = () => true;
+  assert.equal(A.wait(s, 'grove_panda'), 0);
+  G.Panda.asleep = nap;
+  G.Town.back();
+  assert.equal(A.wait(s, 'door'), 0);
+  assert.equal(A.wait(s, 'fest_eve'), 0);
+});
+
+test('镇上的指路：别处登记了要领她去哪儿的先答，答不上来的照旧', () => {
+  const s = at(year(9), 'sand_spring', 15), was = G.Town.guide().label, there = { x: 1, y: 2, label: '去泉边留影' };
+  let on = true;
+  const mine = (q) => (assert.equal(q, s), on ? there : null);
+  G.Town.leads.push(mine);
+  assert.equal(G.Town.guide(), there);
+  assert.equal(G.Sim.guide(), there);
+  on = false;
+  assert.equal(G.Town.guide().label, was);
+  G.Town.leads.splice(G.Town.leads.indexOf(mine), 1);
+  G.Town.back();
+});
+
+test('重画了又后悔，原来那张放得回去；照好的随时能换个框、换句题字', () => {
+  const s = year(9), seen = record('album:take', 'album:gift', 'album:keep', 'album:frame');
+  A.take(s, 'door', { pose: 'hand', line: 1 });
+  const old = s.album.pics.door;
+  s.bazaar.wear = ''; s.day = 12;
+  A.take(s, 'door', { pose: 'cheer' });
+  assert.equal(s.album.pics.door.pose, 'cheer');
+  A.keep(s, 'door', old);
+  assert.equal(s.album.pics.door, old);
+  assert.deepEqual(seen.at(-1), { evt: 'album:keep', p: { slot: 'door' } });
+  A.dress(s, 'door', { frame: 'tao' });
+  assert.equal(old.frame, 'plain', '没有的框换不上');
+  A.give(s, 'tao');
+  A.dress(s, 'door', { frame: 'tao' });
+  assert.deepEqual([old.frame, old.line], ['tao', 1], '只换框，题字还是那句');
+  A.dress(s, 'door', { line: 2 });
+  assert.deepEqual([old.frame, old.line, old.pose, old.day], ['tao', 2, 'hand', 9]);
+  A.dress(s, 'door', { line: 7 });
+  assert.equal(old.line, 2);
+  assert.doesNotThrow(() => A.dress(s, 'tree', { line: 1 }), '没照过的，什么都不做');
 });
 
 test('读档：坏的收拾干净，好的一样不少', () => {
