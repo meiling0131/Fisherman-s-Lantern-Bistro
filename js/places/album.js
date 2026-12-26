@@ -40,8 +40,8 @@
     { n: 15, name: '织锦边和一只相框', frame: 'jin', furn: ['photoframe'] }, { n: 20, name: '月洞框和一只相框', frame: 'yue', furn: ['photoframe'] }, { n: 28, name: '走影灯', furn: ['picturelamp'] },
   ];
 
-  G.Decor.add('wall', 'wall', 'photoframe', '相框', 2, 1, 22, 0, 8, '挂一张相片，挂哪张自己挑', { use: 'open', label: '看相片', open: { panel: 'album' } });
-  G.Decor.add('home', 'floor', 'pairbench', '两个人的长椅', 2, 1, 14, 0, 12, '一左一右，坐两个人正好', { turn: 4, use: 'sit', label: '坐坐', say: [(s) => (s.tale.home ? '坐这边，那边是他的' : '坐这一边，那一边先空着'), '椅背上刻了两条鱼，头挨着头'] });
+  G.Decor.add('wall', 'wall', 'photoframe', '相框', 2, 1, 29, 0, 8, '挂一张相片，挂哪张自己挑', { use: 'open', label: '看相片', open: { panel: 'album' } });
+  G.Decor.add('home', 'floor', 'pairbench', '两个人的长椅', 2, 1, 14, 0, 12, '一左一右，坐两个人正好', { turn: 4, use: 'sit', seats: 2, label: '坐坐', say: [(s) => (s.tale.home ? '坐这边，那边是他的' : '坐这一边，那一边先空着'), '椅背上刻了两条鱼，头挨着头'] });
   G.Decor.add('glow', 'floor', 'picturelamp', '走影灯', 2, 2, 40, 0, 20, '点上灯，相册里的事一件件转过去', { use: 'flip', label: '点灯', lamp: 80, say: ['灯一转，一年的事都从墙上走过去了', '灯停了。停在笑得最傻的那张'] });
 
   // ---------- 开没开、听没听说过 ----------

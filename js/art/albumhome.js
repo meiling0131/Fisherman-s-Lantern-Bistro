@@ -26,7 +26,7 @@
         set(b, jar(), cx - 68, gy + 1); set(b, jar(), cx - 54, gy - 5); set(b, pot(L.look), cx + 58, gy - 3); set(b, pot(L.look), cx + 74, gy + 2);
       },
       live(g, L, t) { const { x, y, c } = this.at(L); if (c.width > 63) steam(g, x + c.width * 1.55, y + (c.height > 60 ? 6 : 8), t, 1, '#f4f0ea'); sitter(g, L, L.cx + 45, L.gy + 1, t); },
-      front(b, L) { const { W, H } = L, look = L.look === 'snow' ? 'plum' : L.look; bough(b, -4, 4, 1, Math.min(64, W * 0.3), 16, look, 9, 3); bough(b, W + 3, 10, -1, Math.min(52, W * 0.25), 12, look, 8, 8); },
+      front(b, L) { const { W, H } = L, look = L.look === 'snow' ? 'plum' : L.look; if (H < 90) return; bough(b, -4, 4, 1, Math.min(64, W * 0.3), 16, look, 9, 3); bough(b, W + 3, 10, -1, Math.min(52, W * 0.25), 12, look, 8, 8); },
       lights(L) { const { x, y, c } = this.at(L); return c.lights.map((l) => ({ x: x + l.x * 2, y: y + l.y * 2, r: l.r * 1.9, k: 0.95 })).concat({ x: L.cx, y: L.gy - 6, r: 84, k: 0.86, dark: 1 }); },
       fall: 'auto',
     },

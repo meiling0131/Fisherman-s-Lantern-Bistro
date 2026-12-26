@@ -111,7 +111,7 @@
   const small = new Map(), FEW = 90;
   const keep = (key, make) => { let c = small.get(key); if (c) small.delete(key); else { c = make(); if (small.size >= FEW) small.delete(small.keys().next().value); } small.set(key, c); return c; };
   /** 相片换了没有：日子、穿戴、相框……有一样不同就是另一张。 */
-  const mark = (pic) => JSON.stringify([pic.day, pic.at, pic.sky, pic.theme, pic.her, pic.him, pic.pose, pic.frame]);
+  const mark = A.mark = (pic) => JSON.stringify([pic.day, pic.at, pic.sky, pic.theme, pic.her, pic.him, pic.pose, pic.frame]);
   const T0 = 2.4;                                // 小张停在第几秒：眼睛睁着，灯不歪
   A.thumb = (id, pic) => keep(`t:${id}:${mark(pic)}`, () => { const c = Px.make(A.TW, A.TH); A.photo(c.getContext('2d'), A.TW, A.TH, id, pic, T0, 0); return c; });
   /** 画好了没有。没画好的一帧画一张，翻页就不卡。 */
