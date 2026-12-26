@@ -27,7 +27,7 @@
     add(y + 15, p.c, Math.round(x - p.ax), Math.round(y - p.ay + Math.sin(env.time * 1.8)), q.seen);
     if (G.Town.muted) return;
     glow(p, 44 * q.seen);
-    if (night) G.Water.lit.push({ x, y: y - 14, r: 60 * q.seen });
+    if (night) G.Water.lit.push({ x, y: y - 14, r: 60 * q.seen, cool: true });      // 整条船看得清就够了：再添一层暖光，站船头的脸就白了
   }
   /** 尾浪：船尾两道往外散开的白沫，中间一道搅碎的水。 */
   function wake(wg, cam, time, dt) {

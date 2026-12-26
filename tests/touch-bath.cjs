@@ -179,7 +179,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     await yard(p, { lv: 4, clock: 13.95, hands: 2 });
     await stand(p, 20, 19);
     // 两点一到自己开汤：横幅上看几位；请了人，大按钮不催
-    await forward(p, () => G.state.daily.bath.got[0].n >= 3, 60);
+    await forward(p, () => G.state.daily.bath.got[0].n >= 3, 110);                           // 六十秒里来不满三位的，五回里有一回
     await p.waitForFunction(() => /听雪汤来了 \d+ 位/.test(document.querySelector('.ev.bath').textContent));
     await p.waitForTimeout(400);
     assert.deepEqual((await p.evaluate(layout)).bad, []);
