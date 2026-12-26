@@ -39,6 +39,8 @@
     decor: { bought: {}, call: '', gave: '', lot: false, tree: 0, got: {} },      // 今天买的家具 -> 几件（当天能退）；院子里的柿子摘过没有，今天从哪几件家具里拿过东西；今早谁来串门、东西放下没有、多给的那支签给了没有，见 places/decor.js
     out: {},                 // 今天在外头滑过、挖过、摘过、换过的，见 places/outing.js
     bath: { got: [0, 1].map(() => ({ n: 0, ok: 0, coins: 0, best: 0, say: null })), warm: 0 },      // 温泉馆：下午、夜里两场的条子；warm 昨晚泡透了，见 places/bath.js
+    zhou: G.Zhou.daily(),            // 阿舟：今天的食盒里装了什么，见 places/zhou.js
+    together: G.Together.daily(),    // 今天和他一起去了哪儿，见 story/together.js
     crew: { on: 0, who: [], job: '', sea: '', at: 0, load: {}, due: 0, goods: {}, ship: 0, all: 0, coins: 0, find: '', met: 0 },      // 渔船今天这一趟，每一项是什么见 village/crew.js 开头
     bazaar: { want: [], sold: {}, bought: {}, guests: 0, coins: 0, games: {}, show: '', ride: 0 },      // 大集：want 今天急收哪两样；coins 今天卖货一共进账多少；收货摊收了几件、鲜货摊买了几包、招呼过几位买主、每样游艺玩了几把、看了哪出戏、坐没坐观海轮，见 places/bazaar.js
   });
@@ -116,6 +118,11 @@
     sea: { got: {}, fed: {}, route: {}, notes: {}, trips: 0, best: { coins: 0, fish: 0 } },      // 出海：灯 -> 这一单每样收了几份、灯 -> 送到过几回、开了哪几条航线、漂流瓶里的条子 -> 哪天捞到、出过几趟、最好的一趟，见 places/sea.js
     bath: { name: '', day: 0, fame: 0, guests: 0, three: 0, eggs: 0, seen: {}, quiet: 0, left: '', crew: {}, dip: 0, met: {}, slip: [] },      // 温泉馆：门头上的名字、名声……每一项是什么见 places/bath.js 开头
     crew: { job: 'fish', sea: 'near', want: {}, off: {}, keep: 20, name: '', trips: 0, n: {}, found: 0, seen: {}, tale: {}, log: [], ask: null },      // 雇人开的渔船，每一项是什么见 village/crew.js 开头
+    run: G.Events.blank(),             // 稀罕的鱼汛：上回哪天来的、见过哪几种，见 village/events.js
+    prize: G.Prize.blank(),            // 彩头铺「这一季」换走的，见 places/prize.js
+    zhou: G.Zhou.blank(),              // 阿舟的衣裳、学里的东西，见 places/zhou.js
+    album: G.Album.blank(),            // 相册，见 places/album.js
+    together: G.Together.blank(),      // 和他一起出过哪几趟门、过过哪几个节，见 story/together.js
     stats: {
       abroad: 0,                       // 吃得惯的外地客人有几位
       served: 0, lost: 0, cookedTotal: 0, cooked: {}, caught: {}, harvests: 0, totalEarned: 0, bestDay: 0,
@@ -270,6 +277,7 @@
     G.Decor.clean(data);
     G.Bath.clean(data);
     G.Crew.clean(data);
+    for (const m of [G.Prize, G.Zhou, G.Album, G.Together]) m.clean(data);
     return data;
   };
   /** 2.0 以前一次只盖一处，记在 construction 里：搬成 sites 里的一条，工期照旧。坏的就不要了。 */

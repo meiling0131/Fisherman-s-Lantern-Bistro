@@ -24,7 +24,7 @@
   // 有文件没下载下来就自己补：从断的那个起，隔一会儿重新下载；补不回来，就写明是哪个、为什么。
   // 它自己不能是单独的文件，要赶在头一个文件前面，写法也要老浏览器读得懂。一个都没断的时候，它什么也不做。
   (function () {
-    var BUILD = '2.3';                           // 版次，和 js/core.js 里的 G.BUILD 一样。每上线一回就一起换一个
+    var BUILD = '2.3.1';                         // 版次，和 js/core.js 里的 G.BUILD 一样。每上线一回就一起换一个
     var doc = document, win = window, CSS = 'css/ui.css';
     var WAIT = [500, 1500, 3000, 5000];       // 每次重试之前等多久（毫秒）
     var SLOW = 3000;                           // 等了这么久还没开局，就说一声
@@ -263,6 +263,7 @@
 <script src="js/village/crew.js"></script>
 <script src="js/village/quests.js"></script>
 <script src="js/village/events.js"></script>
+<script src="js/places/spin.js"></script>
 <script src="js/places/decor.js"></script>
 <script src="js/places/furnmore.js"></script>
 <script src="js/places/home.js"></script>
@@ -292,12 +293,16 @@
 <script src="js/places/capitalfair.js"></script>
 <script src="js/places/capital.js"></script>
 <script src="js/places/bazaar.js"></script>
+<script src="js/places/prize.js"></script>
 <script src="js/places/bath.js"></script>
 <script src="js/places/wear.js"></script>
+<script src="js/places/zhou.js"></script>
+<script src="js/places/album.js"></script>
 <script src="js/places/seamap.js"></script>
 <script src="js/places/sea.js"></script>
 <script src="js/story/news.js"></script>
 <script src="js/story/story.js"></script>
+<script src="js/story/zhoulore.js"></script>
 <script src="js/story/lore.js"></script>
 <script src="js/story/sealore.js"></script>
 <script src="js/story/farmlore.js"></script>
@@ -308,6 +313,7 @@
 <script src="js/story/daylore.js"></script>
 <script src="js/story/days.js"></script>
 <script src="js/story/dayplay.js"></script>
+<script src="js/story/together.js"></script>
 <script src="js/story/bathlore.js"></script>
 <script src="js/story/crewlore.js"></script>
 <!-- 外镇自己的线：故事怎么走到那儿。一处一份，写在自己那行底下 -->
@@ -435,6 +441,14 @@
 <script type="late" src="js/art/crewbook.js"></script>
 <script type="late" src="js/ui/crewpanel.js"></script>
 <script type="late" src="js/ui/crew.js"></script>
+
+<!-- 他回来以后：阿舟的衣裳和学里、相册、一起出门；彩头铺的新货 -->
+<script type="late" src="js/art/prize.js"></script>
+<script type="late" src="js/art/zhou.js"></script>
+<script type="late" src="js/ui/zhou.js"></script>
+<script type="late" src="js/art/album.js"></script>
+<script type="late" src="js/ui/album.js"></script>
+<script type="late" src="js/ui/together.js"></script>
 
 <!-- 温泉馆 -->
 <script type="late" src="js/places/bathwater.js"></script>

@@ -357,7 +357,7 @@
   const HER = { skin: 0, hair: 0, style: 'twin', shirtColor: '#f6b25a', pantsColor: '#c94f48', cut: 'dress', apron: true, hatColor: '#e2483a' };
   const HERS = (S.HERS = [HER, Object.assign({}, HER, { shirtColor: '#fbe3d6', pantsColor: '#4f9d93' })]);
   /** 女主现在的样子：衣裳盖在平常那身上，见 G.CLOTHES；头饰见 G.HATS，画在 art/wear.js。 */
-  S.her = (s) => S.dressed(s, s.bazaar.wear, s.wear.hat);
+  S.her = (s, on) => (on ? S.dressed(s, on[0], on[1]) : S.dressed(s, s.bazaar.wear, s.wear.hat));      // on 是 [衣裳, 头饰]，不写是眼下这身
   const worn = {};
   S.dressed = (s, id, hat) => {
     const base = s.tale.met.porter ? 1 : 0;
@@ -367,6 +367,8 @@
   };
   /** 阿舟：青衫、方巾。 */
   S.ZHOU = { skin: 0, hair: 1, style: 'short', shirtColor: '#6f9fc4', pantsColor: '#5b88ae', cut: 'robe', hat: 'scholar', hatColor: '#4a4258' };
+  /** 阿舟现在的样子，(s, on)：on 是 [衣裳, 帽子, 手里]（见 G.HIS），不写是眼下这身。 */
+  S.him = () => S.ZHOU;
   // 有名有姓的人，不管在哪儿都是同一副模样（按种子认）
   S.CAST = {
     131: { skin: 2, hair: 4, style: 'short', shirtColor: '#8a6a4a', pants: 1, hat: 'straw', beard: true },                                        // 老周

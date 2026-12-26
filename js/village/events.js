@@ -8,6 +8,9 @@
   const center = (t) => t * TILE + 8;
   let map = null;
 
+  /** 存档里记的稀罕鱼汛：last 上回哪天来的，bag 三类洗牌袋里还剩哪几类，seen { 鱼 -> 哪天头一回见 }，n 一共来过几趟。 */
+  E.blank = () => ({ last: 0, bag: [], seen: {}, n: 0 });
+
   /** 每天早上（以及读档时）重新开始。 */
   E.init = (m, s) => {
     map = m;

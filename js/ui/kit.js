@@ -59,6 +59,9 @@
     e.preventDefault();
   });
 
+  /** 留一张影，(格子, { theme }, done)：照完、不照都叫一次 done(照了没有)。真的在 ui/album.js，晚到；没到以前当作没照。 */
+  U.photo = (slot, o, done) => { if (done) done(false); };
+
   U.starsHtml = (n, cls) => {
     let out = '';
     for (let i = 1; i <= 5; i++) out += ico(i <= n ? 'star' : 'starOff', cls);
