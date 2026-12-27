@@ -363,7 +363,7 @@
     wish: 'cat:heart wish:new tale:hello sea:sight', order: 'book:chosen scene:pick', morning: 'home:wake', drum: 'fair:drum', whistle: 'fair:launch', paper: 'fair:open', pluck: 'forage:pick out:pick out:earn',
     coin: 'bazaar:sell store:clear out:trade', grumble: 'bazaar:gone', snip: 'bazaar:dress wear:buy', curtain: 'bazaar:gong', wheel: 'bazaar:turn', camel: 'town:pet', warm: 'town:soak', reef: 'sea:bump',
     snap: 'sea:lost', found: 'sea:note farm:seed', dolphin: 'sea:dolphin', misty: 'sea:mist', dig: 'out:hit', hop: 'out:hop', whoosh: 'out:fly', land: 'out:land', shutter: 'out:sight',
-    bird: 'birds:come', flutter: 'birds:hop birds:off', stars: 'farm:relic', mow: 'farm:cut', throw: 'farm:shoo',
+    bird: 'birds:come', flutter: 'birds:hop birds:off birds:shoo', stars: 'farm:relic', mow: 'farm:cut', throw: 'farm:shoo birds:shoo',
     clearing: 'sea:clear', purr: 'cat:fed cat:home cat:pet cat:eat cat:round', door: 'home:enter home:leave',
   };
 

@@ -16,6 +16,7 @@
   const SWING = 0.9;             // 杂工多久抡一下
   const TAP = 0.45, REST = 2.2, TAPS = 4;            // 工匠连着敲几下（隔多久一下），再歇多久（秒）
   const TEND = 1.1;              // 农人收一下、种一下、浇一下，各要多久（秒）
+  const DASH = 1.9, WATCH = 0.9; // 农人跑去赶麻雀快几倍；喊完了，看着它们飞走多久（秒）
   const WOOD_PER_STONE = 1.3;    // 盖房子木头比石头费，杂工照这个比例备
   const NEAR_SITES = 8;          // 杂工只去离村子最近的这么多处
   const FISHER_BAG = 6, LABORER_BAG = 8;             // 背满这么多件，往回送一趟
@@ -194,6 +195,7 @@
       site: null, stint: 0, swing: 0, wood: 0, stone: 0,   // 杂工
       works: '', foot: null,   // 工匠：在盖哪座楼、站在哪儿敲（swing 和杂工合用）
       cell: -1,            // 农人：正照看第几格
+      watch: 0,            // 农人：喊完了，还看麻雀飞走多久
       sea: false,          // 船工：在渔船上（不画），见 crew.js
       think: 0,            // 隔一会儿想一下的事
     };
@@ -251,7 +253,7 @@
       if (r.job === 'builder') return `在给${G.buildingName((n && n.works) || s.sites[0].id)}敲敲打打`;
       if (r.job === 'bather') return G.Bath.coming(s) < 0 ? '这会儿没客人，晚点再开汤' : n && n.tub ? `在照看${n.tub.def.name}` : '在池边候着';
       if (r.job === 'page') return G.Inn.todo(s).length ? '在楼上忙着' : '在二楼楼梯口候着';
-      if (r.job === 'farmer') return n && n.cell >= 0 ? '在地里忙着' : '在田头看着，这会儿没活';
+      if (r.job === 'farmer') return n && G.Birds.by === n ? '赶麻雀去了' : n && n.cell >= 0 ? '在地里忙着' : '在田头看着，这会儿没活';
       return (r.job !== 'fisher' ? '在砍柴采石' : plenty(s, r) ? '鱼够多了，在水边歇着' : '在水边抓鱼') + (n0 ? `，手上有 ${n0} 件` : '');
     }
     return clock >= HOME_HOUR ? '回家路上' : '在村里闲逛';
@@ -554,8 +556,10 @@
 
   /** 地里照看着：熟了的收，空了的照旧种，干了的浇。两位各看各的；没活在田头站着。 */
   function farmer(n, dt, s) {
-    const F = G.Farm, r = n.res;
+    const F = G.Farm, r = n.res, bird = G.Birds.call(s, n);
+    if (bird) { shoo(n, dt, s, bird); return; }
     n.swing -= dt;
+    if ((n.watch -= dt) > 0) return;
     if (n.cell < 0 || !F.todo(s, n.cell, r)) {
       if (n.swing > 0) return;
       n.swing = 0;
@@ -572,6 +576,19 @@
     n.swing = TEND / ((1 + BY_SKILL * rank(r)) * R.pace(s, r));
     n.actor.act = { type: 'grab', t: 0, dur: 0.3 };
     F.work(s, n.cell, r);
+  }
+
+  /** 麻雀落下来了：丢下手里的活跑过去，到了跟前喊一声。 */
+  function shoo(n, dt, s, b) {
+    go(n, { x: Math.floor(b.x / TILE), y: Math.floor(b.y / TILE) });
+    there(n, dt);
+    if (!G.Birds.reach(n, b)) return;
+    G.Actor.stop(n.actor);
+    G.Actor.face(n.actor, b.x, b.y);
+    n.actor.act = { type: 'shoo', t: 0, dur: 0.3 };
+    n.dest = null;
+    n.watch = WATCH;
+    G.Birds.shoo(s, n);
   }
 
   // ---------- 工匠 ----------
@@ -610,7 +627,7 @@
     a.speed = G.Actor.SPEED[r.job ? 'worker' : 'resident'];
     if (r.job) a.speed *= R.pace(s, r);
     if (r.job === 'waiter' || r.job === 'page') a.speed *= 1 + WALK_SKILL * rank(r);
-    a.boost = G.Glow.active() ? GLOW_WALK : 1;
+    a.boost = G.Birds.by === n ? DASH + WALK_SKILL * rank(r) : G.Glow.active() ? GLOW_WALK : 1;
 
     // 正在小馆里吃饭：身体归营业模块管，吃完再回来
     if (n.customer) {

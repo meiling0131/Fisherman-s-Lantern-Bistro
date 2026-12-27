@@ -156,11 +156,20 @@
   /** 落着的一下一下啄；换地方划一道弧；飞走的越飞越高。 */
   function sparrows(add, env) {
     for (const b of G.Birds.list) {
-      const u = Math.min(1, b.t / b.dur), sit = b.st === 'sit', far = b.st === 'off', left = sit ? b.i % 2 > 0 : far ? b.side < 0 : b.x < b.fx;
+      const u = G.clamp(b.t / b.dur, 0, 1), sit = b.st === 'sit', far = b.st === 'off', left = sit ? b.i % 2 > 0 : far ? b.side < 0 : b.x < b.fx;
       const x = sit ? b.x : far ? b.fx + b.side * u * 150 : G.lerp(b.fx, b.x, u), y = sit || far ? b.y : G.lerp(b.fy, b.y, u), z = PERCH + (sit ? 0 : far ? u * 140 : Math.sin(Math.PI * u) * 20);
       const c = A.sparrow(sit ? (Math.sin(env.time * 7 + b.i * 2.1) > 0.4 ? 1 : 0) : 2 + (Math.floor(env.time * 15 + b.i) & 1), left);
       add(y + 2, c, Math.round(x - c.width / 2), Math.round(y - c.height - z));
     }
+  }
+
+  const swing = { n: null, till: 0 };          // 哪位农人喊完了还在抡竹竿，抡到几时
+  /** 农人举着竹竿跑过去；到了跟前抡几下。 */
+  function whisk(add, env) {
+    const go = G.Birds.by, n = go || (env.time < swing.till ? swing.n : null);
+    if (!n || n.inside) return;
+    const a = n.actor, left = a.dir === 'left', c = A.whisk(Math.floor(env.time * (go ? 4 : 8)) % 2, left);
+    add(a.y + (a.dir === 'up' ? -0.5 : 0.5), c, Math.round(a.x + (left ? 1 - c.width : -1)), Math.round(a.y - 6 - c.height));
   }
 
   // ---------- 排进画面 ----------
@@ -199,6 +208,7 @@
     coop(add, s, dt);
     haulers(add, env);
     sparrows(add, env);
+    whisk(add, env);
     const b = F.beast;
     if (b) { const c = A.critter(b.kind, b.dir, b.st === 'eat' ? 3 : Math.floor(env.time * 9) % 3); add(b.y, c, Math.round(b.x - c.width / 2), Math.round(b.y - c.height + 2)); }
   }
@@ -292,6 +302,12 @@
     const FLUFF = ['#c08a56', '#ead9b8', '#fff6e6'];
     on('birds:hop', (e) => R.burst(e.x, e.y - 8, 3, FLUFF, 30, 60, 0.5));
     on('birds:off', (e) => { R.burst(e.x, e.y - 8, 5, FLUFF, 36, 60, 0.6); R.gather(e.x, e.y, { [e.item]: e.n }, true); });
+    on('birds:shoo', (e) => {
+      Object.assign(swing, { n: G.npcs.find((n) => n.res === e.resident), till: R.time + 0.9 });
+      R.float(e.x + (swing.n && swing.n.actor.dir === 'left' ? 24 : -24), Math.max(e.y - 16, 40), '去！去！', { big: true, color: '#fff3d6', dur: 1.5 });      // 喊在脸旁边：地在最北头，再高就让顶栏挡住了
+      for (const b of G.Birds.list) R.burst(b.x, b.y - 8, 4, FLUFF, 34, 60, 0.6);
+      if (e.got) R.gather(e.x, e.y - 20, { [e.item]: e.got }, true);
+    });
     on('birds:clear', (e) => { R.float(G.player.x, G.player.y - 34, `一只不剩！+${e.n}`, { icon: e.item, big: true, color: G.PAL.gold, dur: 2.2 }); R.burst(G.player.x, G.player.y - 20, 16, JOY, 56, 70, 0.9); });
     const said = (e) => R.float(e.x, e.y - (e.lack ? 58 : 34), `${e.name}：${e.text}`, { color: '#fff3d6', dur: 2.4 });      // 没换成，气泡还在：话冒在气泡上头
     on('swap:ask', said);

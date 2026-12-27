@@ -158,7 +158,7 @@
       ['farm', '田：土、田埂、荒着的时候', () => [
         ...FOUR.map((i) => ['干土', F.soil(i, false)]), ...FOUR.map((i) => ['湿土', F.soil(i, true)]), ...[9, 1, 3, 8, 2, 12, 4, 6].map((m) => ['田埂 ' + m, F.edge(m)]),
         ...LOOKS.map(([q, name]) => ['草 ' + name, row(FOUR.map((v) => F.weed(v, q)))]), ...FOUR.slice(0, 3).map((h) => ['石头 敲了' + h + '下', row(FOUR.slice(0, 3).map((v) => F.rock(v, h)))]), ...FOUR.slice(0, 3).map((h) => ['树桩 敲了' + h + '下', row(TWO.map((v) => F.stump(v, h)))]),
-        ['矮竹篱', row([F.fence('h', 0), F.fence('h', 1), F.fence('v', 0)])], ['田头木牌', F.sign()], ['稻草人', F.scare()], ['挂灯的竹竿', F.pole()],
+        ['矮竹篱', row([F.fence('h', 0), F.fence('h', 1), F.fence('v', 0)])], ['田头木牌', F.sign()], ['稻草人', F.scare()], ['赶麻雀的竹竿', row([F.whisk(0), F.whisk(1)])], ['挂灯的竹竿', F.pole()],
         ...LOOKS.map(([q, name]) => ['小树、酒坛 ' + name, row([F.kept('tree', q), F.kept('wine', q)])]),
       ]],
       ['crops', '作物：刚下种、冒芽、半大、快熟、熟了', () => [...F.IDS.map((id) => [named(id), row([0, 1, 2, 3, 4].map((q) => F.crop(id, q, 0)))]), ...F.IDS.map((id) => ['一片 ' + named(id), patch(id, 4)])]],

@@ -135,8 +135,10 @@
     const work = crew.map((r) => G.Residents.work(s, r)), all = (of) => work.reduce((n, w) => n + of(w), 0), out = [];
     const fish = all((w) => Object.keys(w.got).reduce((n, it) => n + (G.ITEMS[it] && G.ITEMS[it].kind === 'fish' ? w.got[it] : 0), 0));
     if (fish) out.push(`抓鱼 ${fish}`);
-    for (const [it, name] of [['wood', '木头'], ['stone', '石头'], ['veg', '青菜']]) { const n = all((w) => w.got[it] || 0); if (n) out.push(`${name} ${n}`); }
-    for (const [of, name, unit] of [[(w) => G.sum(w.cook), '做菜', ''], [(w) => w.serve, '上菜', ''], [(w) => w.room, '客房', ' 趟'], [(w) => w.bath, '照看泡汤的', ' 位'], [(w) => w.hit, '工地敲了', ' 下']]) { const n = all(of); if (n) out.push(`${name} ${n}${unit}`); }
+    for (const [it, name] of [['wood', '木头'], ['stone', '石头']]) { const n = all((w) => w.got[it] || 0); if (n) out.push(`${name} ${n}`); }
+    const crop = all((w) => G.Farm.ORDER.reduce((n, id) => n + (w.got[G.Farm.CROPS[id].item] || 0), 0));
+    if (crop) out.push(`收菜 ${crop}`);
+    for (const [of, name, unit] of [[(w) => G.sum(w.cook), '做菜', ''], [(w) => w.serve, '上菜', ''], [(w) => w.room, '客房', ' 趟'], [(w) => w.bath, '照看泡汤的', ' 位'], [(w) => w.hit, '工地敲了', ' 下'], [(w) => w.shoo, '赶麻雀', ' 只']]) { const n = all(of); if (n) out.push(`${name} ${n}${unit}`); }
     if (crew.some((r) => s.daily.crew.who.includes(r.id))) out.push('出海一趟');
     const fed = G.Crew.dined(s);
     if (fed && crew.some((r) => s.daily.crew.dine.who.includes(r.id))) out.push(`送晚饭 ${fed.n} 盏`);

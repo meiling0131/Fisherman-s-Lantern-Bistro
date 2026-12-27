@@ -134,3 +134,109 @@ test('人在客栈二楼点「去赶」：先下楼，再一只一只赶走', ()
   assert.ok(until(() => !B.list.length, 60), '还剩 ' + B.list.length);
   assert.notEqual(G.player.floor, 2);
 });
+
+// ---------- 农人来赶，走路见 residents.js 的 shoo ----------
+
+/** 请几位农人，站在 at 那几格上（地里浇过了、没熟，手上没活）。返回他们的小人。 */
+function hire(s, ...at) {
+  s.buildings.house1 = s.buildings.house2 = 3;
+  G.Residents.sync(s);
+  s.residents.slice(0, at.length).forEach((r) => { r.job = 'farmer'; });
+  G.Sim.update(1 / 30);
+  return at.map(([x, y], i) => { const n = G.npcs.find((q) => q.res === s.residents[i]); stand(n, x, y); return n; });
+}
+const stand = (n, x, y) => { G.Actor.place(n.actor, x, y); n.dest = null; };
+/** 等头一只落下来；给了 at，那一刻把几位农人挪回去：没活的时候他们会往田头走。 */
+const landed = (npcs = [], ...at) => { const ok = until(() => B.list.some((b) => b.st === 'sit')); npcs.forEach((n, i) => stand(n, ...at[i])); return ok; };
+
+test('有农人上着工：落下来一两秒，他跑过去，到了跟前一轮全飞；两只一份米，账上写着赶了几只', () => {
+  const s = world(), [n] = hire(s, [44, 12]), log = record('birds:off', 'birds:shoo', 'birds:clear', 'birds:leave'), rice = s.inv.rice || 0, was = s.farm.bed.map((b) => !!b);
+  assert.ok(landed([n], [44, 12]));
+  assert.ok(B.minded(s), '有人管，用不着她');
+  const k = B.list.length;
+  assert.equal(until(() => !!B.by, 0.9), false, '刚落下，他还没瞧见');
+  assert.ok(until(() => B.by === n, 1.2));
+  assert.match(G.Residents.status(s, n.res), /赶麻雀/);
+  assert.ok(until(() => log.length > 0, 8), '跑到了');
+  assert.equal(log[0].evt, 'birds:shoo');
+  const e = log[0].p;
+  assert.deepEqual([e.n, e.got, e.item, e.resident], [k, Math.floor(k / 2), 'rice', n.res]);
+  assert.ok(B.list.length === k && B.list.every((b) => b.st === 'off'), '一轮全飞');
+  assert.ok(G.dist(e.x, e.y, n.actor.x, n.actor.y) < 1);
+  assert.deepEqual([(s.inv.rice || 0) - rice, G.Residents.work(s, n.res).shoo, G.Residents.work(s, n.res).got.rice], [e.got, k, e.got]);
+  assert.equal(B.by, null);
+  assert.ok(until(() => !B.list.length, 5));
+  assert.equal(log.length, 1, '不算她的，也没有落下的');
+  assert.ok(was.every((b, i) => !b || s.farm.bed[i].id === 'greens'), '菜一棵没少');
+});
+
+test('两位农人只去离得近的一位；赶完了接着干活', () => {
+  const s = world(), [near, far] = hire(s, [28, 10], [44, 12]), log = record('birds:shoo'), went = new Set();
+  landed([near, far], [28, 12], [44, 12]);
+  s.farm.bed[0].wet = 0;                                    // 有一格等着浇
+  assert.ok(until(() => { if (B.by) went.add(B.by); return log.length; }, 10));
+  assert.deepEqual([...went], [near]);
+  assert.equal(log[0].p.resident, near.res);
+  s.farm.bed[1].wet = 0;
+  assert.ok(until(() => s.farm.bed[0].wet > 0 && s.farm.bed[1].wet > 0, 20), '浇上了');
+});
+
+test('她先动了手，农人让给她；她撂下不管，过几秒他才去。她赶走的算她的', () => {
+  const s = world(), [n] = hire(s, [44, 12]), log = record('birds:off', 'birds:shoo', 'birds:clear');
+  until(sat);
+  B.list.forEach((b, i) => { b.left = i < 2 ? 1 : 2; });
+  const k = B.list.length, rice = s.inv.rice || 0;
+  for (const b of B.list.slice(0, 2)) { at(b); G.Sim.update(1 / 30); }
+  const hers = log.filter((q) => q.evt === 'birds:off').length;
+  assert.ok(hers >= 2);
+  G.Actor.place(G.player, 33, 13);
+  assert.equal(B.minded(s), false, '她正忙着，大按钮还提');
+  assert.equal(until(() => !!B.by, 2.5), false);
+  stand(n, 44, 12);
+  assert.ok(until(() => B.by === n, 3), '她歇手了');
+  assert.ok(until(() => log.some((q) => q.evt === 'birds:shoo'), 8));
+  const e = log.find((q) => q.evt === 'birds:shoo').p, c = log.find((q) => q.evt === 'birds:clear').p;
+  assert.deepEqual([e.n, c.n], [k - hers, hers]);
+  assert.equal((s.inv.rice || 0) - rice, hers * 2 + e.got);
+});
+
+test('她按了去赶，农人不来抢；没到上工的时候、一位也没请，照旧归她', () => {
+  const s = world(), [n] = hire(s, [44, 12]), log = record('birds:shoo', 'birds:clear');
+  until(sat);
+  B.chase();
+  assert.ok(until(() => { assert.equal(B.by, null); return log.length; }, 40));
+  assert.equal(log[0].evt, 'birds:clear');
+  assert.equal(G.Residents.work(s, n.res).shoo, undefined);
+  const t = world();
+  until(sat);
+  assert.deepEqual([B.hand(t), B.minded(t)], [null, false]);
+  const u = world(), [m] = hire(u, [30, 10]);
+  until(sat);
+  u.clock = 6.5;
+  assert.equal(B.hand(u), null, '还没上工');
+  u.clock = 9; m.res.job = null;
+  assert.equal(B.hand(u), null, '不干这份工了');
+});
+
+test('没等他赶到就开了门：都飞了，他回去接着干活，不得米', () => {
+  const s = world(), [n] = hire(s, [44, 12]), log = record('birds:shoo', 'birds:leave'), rice = s.inv.rice || 0;
+  landed([n], [44, 14]);
+  assert.ok(until(() => B.by === n, 3));
+  s.clock = 11;
+  assert.ok(until(() => !B.list.length, 4));
+  assert.deepEqual(log.map((q) => q.evt), ['birds:leave']);
+  assert.deepEqual([B.by, s.inv.rice || 0], [null, rice]);
+  assert.doesNotMatch(G.Residents.status(s, n.res), /麻雀/);
+});
+
+test('跑到半道让他歇着了：另一位接着去；一位也没有了，大按钮又提她', () => {
+  const s = world(), [a, b] = hire(s, [40, 12], [44, 14]);
+  landed([a, b], [40, 12], [44, 14]);
+  assert.ok(until(() => B.by === a, 3));
+  G.Residents.assign(s, a.res.id, null);
+  G.Sim.update(1 / 30); G.Sim.update(1 / 30);
+  assert.equal(B.by, b);
+  G.Residents.assign(s, b.res.id, null);
+  G.Sim.update(1 / 30);
+  assert.deepEqual([B.by, B.minded(s)], [null, false]);
+});

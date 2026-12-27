@@ -245,10 +245,11 @@
     if (w.room) h += `<span>客房 ${w.room} 趟</span>`;
     if (w.hit) h += `<span>工地敲了 ${w.hit} 下</span>`;
     if (w.bath) h += `<span>照看了 ${w.bath} 位</span>`;
+    if (w.shoo) h += `<span>赶了 ${w.shoo} 只麻雀</span>`;
     return h ? `<div class="did"><i>今天</i>${h}</div>` : r.job ? '<div class="did none"><i>今天</i><span>还没忙出成果</span></div>' : '';
   }
   /** 手艺好了有什么用，按岗位说。 */
-  const SKILL = { fisher: '抓鱼快两成半，老师傅抓得住金鳟', laborer: '干活快两成半', farmer: '干活快两成半', chef: '灶上熟得快一成', waiter: '走路快一成，老师傅一趟端两盘', page: '走路快一成', bather: '药拿对的多一成，蛋也捞得更准', builder: '几处工地的工期都短半成', sailor: '一趟多挣一成多' };
+  const SKILL = { fisher: '抓鱼快两成半，老师傅抓得住金鳟', laborer: '干活快两成半', farmer: '干活快两成半，赶麻雀跑得更快', chef: '灶上熟得快一成', waiter: '走路快一成，老师傅一趟端两盘', page: '走路快一成', bather: '药拿对的多一成，蛋也捞得更准', builder: '几处工地的工期都短半成', sailor: '一趟多挣一成多' };
 
   /** 这一位能去的岗位，一排按钮。 */
   function jobsOf(s, r) {
