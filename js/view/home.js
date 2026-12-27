@@ -49,6 +49,23 @@
     wg.drawImage(wg.canvas, x, 0); wg.drawImage(swing.c, x - R.w * swing.d, 0);
   }
 
+  // ---------- 隔墙挡着人 ----------
+  const veils = new WeakMap(), THIN = 0.36;      // 哪一道眼下淡成几成；最淡几成
+  V.thin = false;                             // 正拿着落地的家具比地方：隔墙都淡一点，后头看得见
+  /** 墙后头有人的、正比着地方的，那道墙慢慢变淡；挂在上头的跟着。返回 { 哪一件 -> 几成 }。 */
+  const veil = (V.veil = (objects, people, dt) => {
+    const walls = objects.filter((o) => o.part && o.w > 1), out = new Map();
+    for (const w of walls) {
+      const x0 = w.x * TILE - 5, x1 = (w.x + w.w) * TILE + 5, y1 = (w.y + 1) * TILE, hide = V.thin || people.some((a) => a.x > x0 && a.x < x1 && a.y < y1 - 2 && a.y > y1 - G.Home.PART - 2);
+      const was = veils.has(w.put) ? veils.get(w.put) : 1, now = hide ? Math.max(THIN, was - dt * 5) : Math.min(1, was + dt * 5);
+      veils.set(w.put, now);
+      if (now === 1) continue;
+      out.set(w, now);
+      for (const o of objects) if (o.low && o.base === w.y + 1 && o.x >= w.x && o.x < w.x + w.w) out.set(o, now);
+    }
+    return out;
+  });
+
   V.draw = (dt) => {
     const s = G.state, H = G.Home, fit = !!R.pad, folk = fit ? [] : G.HomeFolk.list;      // fit：正在布置，人和猫都先躲开，点着大灯
     const abed = H.waking > 0 || H.asleep, who = !abed ? '' : H.asleep || H.waking > 0.8 ? 'asleep' : 'awake';
@@ -61,7 +78,8 @@
     for (const o of H.map.objects) if (o.kind === 'furn') o.busy = !fit && (H.seat === o || folk.some((g) => g.on === o));      // 有人坐着的摇椅、秋千一直晃
     // 画面外头的不画：往两边伸出去最远的是柿子树冠，不到两格；往上最高的也是它
     const seen = (o) => !o.live && !o.held && (o.x - 2) * TILE < cam.x + R.w && (o.x + o.w + 2) * TILE > cam.x && (o.box ? o.box[0] : o.y * TILE - 80) < cam.y + R.h && (o.box ? o.box[1] : (o.y + o.h) * TILE) > cam.y - 8;
-    const env = { state: s, time: R.time, who, snowy: G.Year.look(s) === 'snow' }, things = H.map.objects.filter(seen).map((o) => { const q = Rm.sprite(o, env); if (o.hop) q.y -= V.hop(o.hop); return q; });
+    const env = { state: s, time: R.time, who, snowy: G.Year.look(s) === 'snow' }, faint = veil(H.map.objects, abed || fit ? [] : [G.player, ...folk.map((g) => g.actor)], dt);
+    const things = H.map.objects.filter(seen).map((o) => { const q = Rm.sprite(o, env); if (o.hop) q.y -= V.hop(o.hop); if (faint.has(o)) q.alpha = faint.get(o); return q; });
     const arches = H.map.gates.filter((g) => g.w === 1);      // 侧着看的月洞门；开在后墙上的已经画在墙上了
     R.paint(things.filter((q) => q.sort < 0).concat(arches.map((g) => Rm.gate(g))));      // 挂墙上的、铺地上的
     Rm.beam(wg, cam.x, cam.y, s, H.map);

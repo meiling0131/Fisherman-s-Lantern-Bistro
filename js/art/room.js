@@ -422,6 +422,8 @@
     return G.Tale.mail(s) || G.Zhou.mail(s) ? 'letter' : G.Booking.offer(s).length ? 'notes' : o && !o.state ? 'note' : '';
   };
   /** 返回 { c, x, y, sort }。o 是小屋地图上的一件；env: { state, time, who 床上的人 }。 */
+  /** 挂着的画在哪儿起（像素）：对着它占的几格居中；挂在隔墙上的，不探出墙的两头。w 是画多宽。 */
+  Rm.across = (o, w) => { const x = o.x * TILE + Math.round((o.w * TILE - w) / 2), [a, z] = o.edge || [-Infinity, Infinity]; return z - a < w ? x : G.clamp(x, a, z - w); };
   Rm.sprite = (o, env) => {
     if (o.kind === 'furn') return G.DecorArt.sprite(o, env);
     const s = env.state, slow = Math.floor(env.time * 1.6) % 2, quick = Math.floor(env.time * 6) % 2;
@@ -436,7 +438,7 @@
       seaview: () => seaview(Rm.sky(s), wet, Math.floor(env.time * (wet ? 4 : 0.7)) % 3, G.Year.look(s)),
     }[o.kind] || (() => (Rm.extra[o.kind] ? Rm.extra[o.kind](s) : Px.make(1, 1))))();
     const x = o.x * TILE + Math.round((o.w * TILE - c.width) / 2), bottom = (o.y + o.h) * TILE;
-    if (o.box) return { c, x, y: Math.round(o.on === 'beam' ? o.box[0] : (o.box[0] + o.box[1] - c.height) / 2), sort: o.on === 'beam' ? -48 : -50 };
+    if (o.box) return { c, x: Rm.across(o, c.width), y: Math.round(o.on === 'beam' ? o.box[0] : (o.box[0] + o.box[1] - c.height) / 2), sort: o.low ? o.base * TILE - 0.6 : o.on === 'beam' ? -48 : -50 };
     if (o.kind === 'door') { const [dx, dy] = { down: [0, -14], up: [0, 14], right: [-14, 0], left: [14, 0] }[o.side || 'down']; return { c, x: x + dx, y: o.y * TILE + Math.round((TILE - c.height) / 2) + dy, sort: -40 }; }
     if (o.kind === 'rug') return { c, x, y: o.y * TILE + Math.round((o.h * TILE - c.height) / 2), sort: -45 };
     return { c, x, y: bottom - c.height + 1, sort: bottom - 1 };

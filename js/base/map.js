@@ -185,6 +185,8 @@
     return best;
   };
 
+  /** 它的脚站在第几行（格）：两样叠着，脚在前头的那样挡着后头的。挂在隔墙上的另记着 foot，见 places/home.js。 */
+  M.foot = (o) => o.foot || o.y + o.h;
   /** 像素点上的可互动对象（高个子的精灵上半截也算）；没有返回 null。 */
   M.pickObject = (map, px, py, pad = 0) => {
     if (pad) {
@@ -197,7 +199,7 @@
       const x0 = o.x * TILE, x1 = (o.x + o.w) * TILE;
       const [y0, y1] = o.span || [o.y * TILE - (o.tall || 0), (o.y + o.h) * TILE];      // span：挂在墙上的，见 places/home.js
       if (px < x0 - pad || px >= x1 + pad || py < y0 - pad || py >= y1 + pad) continue;
-      if (!best || (best.mark && !o.mark) || (!o.mark === !best.mark && o.y + o.h > best.y + best.h)) best = o;      // mark：地上的记号，让着别的东西
+      if (!best || (best.mark && !o.mark) || (!o.mark === !best.mark && M.foot(o) > M.foot(best))) best = o;      // mark：地上的记号，让着别的东西
     }
     return best;
   };

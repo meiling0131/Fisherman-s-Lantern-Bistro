@@ -64,19 +64,26 @@
   });
 
   const hung = (o) => o.on === 'wall' || o.on === 'beam';
+  H.PART = 52;                        // 隔墙多高（像素），连墙头
   /** 挂着的：画从哪儿到哪儿（box，世界里的 y，像素），手指点哪一截算点着它（span）。下排的连着底下的护墙板。 */
   H.hang = (o, rows) => {
+    if (o.low) {                                                                    // 挂在隔墙上的：墙矮，挂得也低些
+      const floor = o.base * TILE, mid = floor - 26, half = (o.tall || 28) / 2;
+      o.box = [mid - half, mid + half]; o.span = [Math.min(o.box[0], mid - 12), floor - 1]; o.foot = o.base + 0.01;      // 比墙靠前一丁点
+      return o;
+    }
     const foot = (o.base - 2) * TILE, up = foot + 4 - H.TOP(rows), mid = foot - 5 - (1 - o.y) * H.ROW, half = (o.tall || 28) / 2, near = Math.max(half, 12);
     o.box = o.on === 'beam' ? [up, up + 15] : o.h > 1 ? [foot + 26 - o.tall, foot + 26] : [mid - half, mid + half];      // 占两排的是落地窗，底边坐在护墙板上
     o.span = o.on === 'beam' ? o.box : [Math.min(o.box[0], mid - near), o.y + o.h > 1.5 ? foot + 32 : mid + near];
     return o;
   };
-  /** 朝北那张图上的一件，换到眼下看着的这一面；挂在别的墙上的看不见，是 null。at 是存档里的那个位置。 */
-  function onto(f, o) {
-    const at = { x: o.x, y: o.y, r: o.r || 0 }, q = hung(o) ? f.hang(o) : f.rect(o);
+  /** 朝北那张图上的一件，换到眼下看着的这一面；挂在别的墙上的看不见，是 null。at 是存档里的那个位置。part 是它挂着的那道隔墙，不写就照存档里的。 */
+  function onto(f, o, part) {
+    const at = { x: o.x, y: o.y, r: o.r || 0 }, b = hung(o) && (part || G.Decor.slab(G.state, o.room)), q = b ? f.mount(o, b) : hung(o) ? f.hang(o) : f.rect(o);
     if (o.room) at.room = o.room;
     if (!q) return null;
     Object.assign(o, q, { at });
+    if (b) { const t = f.rect(b); o.edge = [t.x * TILE + 1, (t.x + t.w) * TILE - 1]; }      // 画得比格子宽的，别探出隔墙两头
     if (hung(o)) return Object.assign(o, { r: 0 });
     o.r = Sp.r(o.id || o.kind, at.r, f.v);
     const inn = inside(f.rooms, o.x + o.w / 2, o.y + o.h / 2);
@@ -84,8 +91,8 @@
     if (o.back) o.flue = !inn ? '' : o.y === inn.y ? 'back' : o.x === inn.x ? 'left' : o.x + o.w === inn.x + inn.w ? 'right' : '';      // 烟管从挨着的那道墙出去：后头的、左边右边的；挨着跟前那道的，直着往上走
     return o;
   }
-  /** 当它就摆在屋里，换到眼下这一面看是什么样；挂在别的墙上的看不见，是 null。写法同 map.objects，坐标给存档里的。 */
-  H.onto = (o) => { const q = onto(H.map.frame, o); return q && hung(q) ? H.hang(q, H.map.rows) : q; };
+  /** 当它就摆在屋里，换到眼下这一面看是什么样；挂在别的墙上的看不见，是 null。写法同 map.objects，坐标给存档里的；part 同上。 */
+  H.onto = (o, part) => { const q = onto(H.map.frame, o, part); return q && hung(q) ? H.hang(q, H.map.rows) : q; };
   /** (x, y)（格）在不在 q 这一间里；在哪一间，墙里、门洞里、屋外是 undefined。 */
   H.within = (q, x, y) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h;
   const inside = (H.roomAt = (rooms, x, y) => rooms.find((q) => H.within(q, x, y)));
@@ -135,7 +142,7 @@
   /** 一件摆出来的家具，写成地图上的东西。 */
   function furn(s, q) {
     const f = G.FURNITURE[q.id];
-    return { kind: 'furn', act: f.use ? 'furn' : '', id: q.id, i: q.i, on: q.on, put: s.home.put[q.i], x: q.x, y: q.y, w: q.w, h: q.h, r: q.r, room: q.room, tall: f.tall, lamp: f.lamp || 0, n: 0, t: 99 };
+    return { kind: 'furn', act: f.use ? 'furn' : '', id: q.id, i: q.i, on: q.on, put: s.home.put[q.i], x: q.x, y: q.y, w: q.w, h: q.h, r: q.r, room: q.room, tall: f.tall, lamp: f.lamp || 0, part: !!f.part, n: 0, t: 99 };
   }
   /** 屋里变了（摆了家具、盖大了）：照着重搭一遍，人站的地方不动。 */
   H.refresh = () => {
@@ -150,7 +157,10 @@
   };
   const thing = (act) => H.map.objects.find((o) => o.act === act);
   /** 这样东西挂在别的墙上，眼下看不见：写成一样「先转过去」的，behind 是在哪面墙上。看得见、收起来了的是 undefined。 */
-  const behind = (act) => { const o = H.layout(G.state).find((t) => t.act === act && hung(t) && !t.off), p = G.player; return o && (o.r || 0) !== H.map.frame.v ? { act, behind: o.r || 0, x: p.x / TILE - 0.5, y: p.y / TILE - 3, w: 1, h: 1 } : undefined; };
+  const behind = (act) => { const o = H.layout(G.state).find((t) => t.act === act && hung(t) && !t.off), p = G.player; const v = o && G.Decor.faces(G.state, o); return o && v !== H.map.frame.v ? { act, behind: v, x: p.x / TILE - 0.5, y: p.y / TILE - 3, w: 1, h: 1 } : undefined; };
+
+  /** 屋里管这件事的那样东西；挂在别的墙上的，见 behind。 */
+  H.aim = (act) => thing(act) || behind(act);
 
   // ---------- 转着看 ----------
 
@@ -295,7 +305,7 @@
     if (H.seat) return { kind: 'thing', label: '起来', target: { act: 'up', x: H.seat.x, y: H.seat.y, w: H.seat.w, h: H.seat.h, tall: H.seat.tall } };
     let best = null, bestD = 26;                       // 站在它的站位上，或者差半步
     for (const o of H.map.objects) {
-      if (!o.act || !o.stands || (o.act === 'bed' && G.state.clock < BEDTIME) || (o.act === 'trophy' && !H.biggest(G.state))) continue;      // 早上刚起来，不催人再躺下；还没挂上鱼的空板也不提
+      if (!o.act || !o.stands || o.part || (o.act === 'bed' && G.state.clock < BEDTIME) || (o.act === 'trophy' && !H.biggest(G.state))) continue;      // 早上刚起来，不催人再躺下；还没挂上鱼的空板、光光的隔墙也不提
       for (const t of o.stands) {
         const d = G.dist(p.x, p.y, t.x * TILE + 8, t.y * TILE + 8) + (o.act === 'door' ? 0 : 1) + (o.tall > 20 || hung(o) ? 3 : 0);
         if (d < bestD) { bestD = d; best = o; }
@@ -414,7 +424,7 @@
       : s.day >= 4 && !s.wear.seen && thing('wardrobe') ? ['wardrobe', '看看新来的衣橱']
       : !s.flags.decor && !G.Decor.wait(s) ? ['decorate', '布置小屋'] : ['door', '出门'];
     const p = G.player, near = (q) => G.dist(p.x, p.y, (q.x + 0.5) * TILE, q.y * TILE);
-    const o = (act === 'room' ? Object.assign({ act, w: 1, h: 1 }, middle(fresh)) : act === 'door' ? H.map.objects.filter((q) => q.act === act).sort((a, b) => near(a) - near(b))[0] : thing(act) || behind(act)) || { act, away: true, x: 5, y: 4, w: 1, h: 1 };      // 门有两扇，说最近的那扇
+    const o = (act === 'room' ? Object.assign({ act, w: 1, h: 1 }, middle(fresh)) : act === 'door' ? H.map.objects.filter((q) => q.act === act).sort((a, b) => near(a) - near(b))[0] : H.aim(act)) || { act, away: true, x: 5, y: 4, w: 1, h: 1 };      // 门有两扇，说最近的那扇
     return { x: (o.x + o.w / 2) * TILE, y: o.span ? o.span[1] + 17 : o.y * TILE + 8, label, obj: o };
   };
 })(globalThis.G = globalThis.G || {});

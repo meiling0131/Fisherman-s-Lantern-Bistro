@@ -58,6 +58,16 @@
       const x = v === 1 ? o.x - 1 : v === 2 ? W - o.x - o.w : v === 3 ? H - o.x - o.w : o.x;
       return { x, y: o.y, w: o.w, h: o.h, base: side ? (f.rooms.find((q) => q.id === o.room) || f.rooms[0]).y : 2 };
     };
+    /** 挂在隔墙上的 { x, y, w, h, r 0 正面 1 背面 }，b 是那道墙占的地方（见 Decor.slab）：换成眼下看见的，写法同 hang，low 是挂得矮；没朝着人的那面是 null。 */
+    f.mount = (o, b) => {
+      const q = f.rect(b), back = o.r === 1;
+      return ((back ? 2 : 0) + b.r) % 4 === v ? { x: back ? q.x + q.w - o.x - o.w : q.x + o.x, y: o.y, w: o.w, h: o.h, base: q.y + 1, low: true } : null;
+    };
+    /** 反过来：眼下从第 x 格起、挂在 b 上的，是哪一面、从左头数第几格；这道墙正侧着就是 null。 */
+    f.unmount = (o, b) => {
+      const q = f.rect(b), r = (((v - b.r) % 4) + 4) % 4 / 2;
+      return r % 1 ? null : { x: r ? q.x + q.w - o.x - o.w : o.x - q.x, y: 1, r };
+    };
     f.unhang = (o) => {
       const x = v === 1 ? o.x + 1 : v === 2 ? W - o.x - o.w : v === 3 ? H - o.x - o.w : o.x, q = side && f.rooms.find((t) => t.y === o.base), out = { x, y: o.y, r: v };
       if (q && q !== f.rooms[0]) out.room = q.id;

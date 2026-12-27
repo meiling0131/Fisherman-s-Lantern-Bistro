@@ -145,7 +145,7 @@ test('家具五十来件，墙纸地板各四五种，送的二十三件；价�
     assert.ok(f.text.length <= 30, `${id} 的介绍太长`);
     assert.ok(G.FURN_TABS.some(([k]) => k === f.tab), id);
     if (f.price) assert.ok(Number.isInteger(f.price), id);
-    if (f.on !== 'paper' && f.on !== 'board') assert.ok(f.w >= 1 && f.h >= 1 && f.w <= 4 && f.h <= 3, id);
+    if (f.on !== 'paper' && f.on !== 'board') assert.ok(f.w >= 1 && f.h >= 1 && f.w <= (f.part ? 5 : 4) && f.h <= 3, id);
   }
 });
 
@@ -949,8 +949,8 @@ test('家具册：分好类，写明价钱、手里几件、还差多少；送�
   assert.deepEqual(D().shelf(s, 'paper')[0], { id: '', price: 0, left: 0, placed: 1, short: 0, wait: false });
   D().give(s, 'w_bamboo'); D().paint(s, 'paper', 'w_bamboo');
   assert.deepEqual([row('paper', 'w_bamboo').placed, D().shelf(s, 'paper')[0].placed], [1, 0]);
-  // 便宜的在前
-  for (const [tab] of G.FURN_TABS) { const p = D().shelf(s, tab).map((q) => q.price).filter(Boolean); assert.deepEqual(p, p.slice().sort((a, b) => a - b)); }
+  // 便宜的在前，隔墙不算（它排在最前头，见 part.test.js）
+  for (const [tab] of G.FURN_TABS) { const p = D().shelf(s, tab).filter((q) => !(G.FURNITURE[q.id] || {}).part).map((q) => q.price).filter(Boolean); assert.deepEqual(p, p.slice().sort((a, b) => a - b)); }
 });
 
 test('没到第 5 天：册子能翻，卖的都写着要等；手里有的照样能摆', () => {
