@@ -337,9 +337,9 @@
   // 2.4 和以前的页面不认识新来的这些：她身上穿着，衣橱会打不开；他柜子里的，会当坏的扔掉。所以存出去的时候，她身上那身先记在 rack 里，
   // 他有的、穿的也抄一份在 rack 里（不认识的字段旧页面原样留着），读回来再各归各位。
   const isNew = (id) => NEW.includes(id), his = (id) => !!G.HIS[id] && isNew(G.HIS[id].pair);
-  /** 存出去的样子；手上这局不动。 */
+  /** 存出去的样子；手上这局不动。已经收拾过的（快照），再收拾一回还是那样。 */
   Z.pack = (s) => {
-    const b = s.bazaar, z = s.zhou, own = Object.keys(z.own).filter((id) => z.own[id] && his(id)), she = isNew(b.wear) ? b.wear : '', him = his(z.wear) ? z.wear : '';
+    const b = s.bazaar, z = s.zhou, own = Object.keys(z.own).filter((id) => z.own[id] && his(id)), she = isNew(b.wear) ? b.wear : b.wear ? '' : b.rack.wear, him = his(z.wear) ? z.wear : '';
     return she || own.length ? Object.assign({}, s, { bazaar: Object.assign({}, b, { wear: she ? '' : b.wear, rack: Object.assign({}, b.rack, { own, wear: she, him }) }) }) : s;
   };
   /** 读档时收拾：给旧页面留的底放回原处，坏的不要。排在 G.Zhou.clean 前头。旧页面里自己换过衣裳的，照她换的。 */

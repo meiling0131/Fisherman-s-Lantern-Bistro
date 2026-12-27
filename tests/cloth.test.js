@@ -221,6 +221,17 @@ test('存出去再读回来：两人穿着什么、有哪些，一样不变', ()
   }
 });
 
+test('搬存档、留底：先拿快照再写成字，身上那身照样在；收拾两回跟收拾一回一样', () => {
+  const s = begin(40, 5);
+  s.tale.home = 24; s.bazaar.clothes[LAST] = 1; Z.wear(s, LAST);
+  Object.assign(s.zhou.own, { [his(LAST)]: 1 }); H.put(s, his(LAST));
+  assert.deepEqual(Z.pack(Z.pack(s)), Z.pack(s));
+  const back = G.deserialize(G.serialize(G.Sim.snapshot()));
+  assert.deepEqual([back.bazaar.wear, back.zhou.wear, back.bazaar.rack.wear], [LAST, his(LAST), '']);
+  Z.wear(back, '');      // 脱了就是脱了，不会又冒出来
+  assert.equal(G.deserialize(G.serialize(back)).bazaar.wear, '');
+});
+
 test('拿旧页面打开又存了一回，再回到新的：衣裳一身不少，穿着的也穿回来', () => {
   const s = begin(40, 5);
   s.tale.home = 24; s.bazaar.rack.day = 24;
