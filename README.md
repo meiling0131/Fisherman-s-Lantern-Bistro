@@ -259,7 +259,7 @@ node tests/touch.cjs
 | `index.html`、`css/` | 页面骨架和界面样式。脚本一个个按先后载入，不用打包 |
 | `js/core.js`、`js/main.js` | 头一个和最后一个：公用的小工具；开张、每一帧叫谁 |
 | `js/base/` | 地基：数值 `data.js`、能吃的 `food.js`（食材、鱼、菜谱、价钱）、存档 `state.js`、节气和四季 `year.js`、村子的地图 `map.js`、寻路 `pathfind.js`、走动 `actor.js`、一天怎么过 `sim.js`、云存档 `cloudsync.js`、存档搬家和留底 `carry.js` |
-| `js/shop/` | 开店：点单 `orders.js`、灶台 `cooking.js`、掌勺 `wok.js`、手艺 `craft.js`、小馆 `restaurant.js`、钟点 `hours.js`、客流 `crowd.js`、订桌、敲锣 `hawk.js`、鱼宴、老汤锅、渔火、试菜、改良菜、节气菜 |
+| `js/shop/` | 开店：点单 `orders.js`、灶台 `cooking.js`、掌勺 `wok.js`、手艺 `craft.js`、小馆 `restaurant.js`、钟点 `hours.js`、客流 `crowd.js`、订桌、敲锣 `hawk.js`、`hawkfolk.js`、鱼宴、老汤锅、渔火、试菜、改良菜、节气菜 |
 | `js/village/` | 村里的事：盖房、帮手、机器和运输线、种地（`farm.js`，种什么 `farmcrops.js`，成色 `farmgrade.js`，添置 `farmyard.js`，来摘菜的 `farmpick.js`，来换东西的 `swap.js`，菜王赛 `farmfair.js`，麻雀 `birds.js`）、雇人开的渔船 `crew.js`、鱼笼、抓鱼、大鱼、稀罕的鱼汛 `shoal.js`、货船、时令料、任务、锦囊、抽签、节日 |
 | `js/places/` | 去处：小屋和家具（`home.js`、`decor.js`，四面怎么转 `spin.js`，后添的家具 `furnmore.js`，院子里的人和猫 `furnfolk.js`）、衣橱、阿舟的衣裳和学堂 `zhou.js`、相册 `album.js`、彩头铺 `prize.js`、船工送晚饭 `crewnight.js`、二楼客栈、猫、海湾大集和游艺、外海、温泉馆（`bath.js` 是头一批，`bathwater.js`、`bathguest.js`、`bathnight.js` 盖起来才用得上，晚一步下载）；外镇的规矩在 `town.js`，地图怎么铺在 `townmap.js`，外头能玩的（滑坡、挖、采、换、骑、看景）在 `outing.js`，镇上的人和东西一处一份或几份，文件名以代号开头（`sand` 月牙镇、`snow` 云顶镇、`maple` 枫桥、`grove` 竹溪、`capital` 京城） |
 | `js/story/` | 故事。`story.js`、`lore.js`、`sealore.js`、`farmlore.js`、`farmknots.js`、`bathlore.js`、`crewlore.js`、`daylore.js` 和外镇的几份 `…lore.js` 只是话；`tale.js`、`side.js`、`days.js`、`dayplay.js`、`together.js`（和阿舟一起出门、过节）是怎么往下讲 |

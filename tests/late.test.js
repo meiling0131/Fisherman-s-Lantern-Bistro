@@ -127,6 +127,20 @@ test('自家村里晚到的几份没到：盖好了的照样开得了局、过�
   assert.ok(!lacking(G, s).includes('bath'));
 });
 
+test('敲着锣重开页面，那群人的规则还没下到：照样做生意；到了当场接上，不再收钱', () => {
+  const box = browser(), G = run(box, early), s = begin(G);
+  Object.assign(s.hawk, { last: s.day, n: 1, fee: 6000, size: 24, came: 6, left: 20, sold: 4, coins: 800, t: 20 });
+  G.Sim.init(s); s.clock = 12;
+  G.Restaurant.setOpen(s, true);
+  for (let t = 0; t < 3; t += 0.05) G.Sim.update(0.05);
+  assert.deepEqual([s.hawk.left, G.Hawk.on()], [20, false]);
+  const was = s.coins;
+  run(box, home);
+  G.Sim.update(0.05);
+  assert.deepEqual([s.hawk.left, G.Hawk.on(), s.hawk.n], [20, true, 1]);
+  assert.ok(s.coins >= was);
+});
+
 test('石桥底下过长船：船头刚伸进去、船尾还没出来，都压在桥底下，不盖住桥面', () => {
   const G = run(browser(), files), s = begin(G), env = { state: s, time: 1, frame: 0, look: '' };
   let crossed = 0;
