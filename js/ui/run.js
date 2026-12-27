@@ -70,7 +70,7 @@
     if (!p) return null;
     const name = run ? itemName(run.waves[run.wave].sp) : fish(p);
     if (!waiting()) return { act: 'run', label: run ? `${name}来了 · 去${WHERE[p.kind]}` : `${G.fmtTime(p.at)} 来${name} · 去${WHERE[p.kind]}`, go };
-    const n = run && E.shore.near(G.player), next = run && (G.fish.some((f) => f.run && !f.out) ? name + '这就到' : '下一波这就来');
+    const n = run && E.shore.near(G.player), next = run && (!run.t || G.fish.some((f) => f.run && !f.out) ? name + '这就到' : '下一波这就来');
     return n ? { act: 'spear', label: n.label, go: () => G.Sim.act() } : { act: 'wait', label: run ? next + ' · 盯着水面' : `${G.fmtTime(p.at)} 来${name} · 在这儿等`, go: () => U.toast('游到跟前会慢下来，那时候再出手') };
   });
 

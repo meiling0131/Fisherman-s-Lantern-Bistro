@@ -67,10 +67,11 @@ module.exports = ({ assert, forward, settle, onScreen, says, layout }) => {
     await forward(p, () => { const at = G.Events.STAND[G.state.run.plan.kind]; return G.dist(G.player.x, G.player.y, at.x * 16 + 8, at.y * 16 + 8) < 6; }, 30);
     await says(p, `${q.clock} 来${q.fish} · 在这儿等`);
     await told(p, '游到跟前会慢下来');
-    await p.evaluate(() => { G.state.clock = Math.max(G.state.clock, G.state.run.plan.at - 0.05); });
+    await p.evaluate(() => { G.state.clock = Math.max(G.state.clock, G.state.run.plan.at - 0.05); G.bus.on('run:start', () => { G.UI.refresh(); window.atOnce = document.querySelector('.service').textContent; }); });
     const came = await p.evaluate(() => { for (let t = 0; t < 10 && !G.Events.run; t += 1 / 60) G.Sim.update(1 / 60); const r = G.Events.run; return r && [G.state.clock, r.kind, r.waves[0].sp, r.waves.length]; });
     assert.ok(came && Math.abs(came[0] - q.at) < 0.02, `说好 ${q.at}，来的时候是 ${came && came[0]}`);
     assert.deepEqual([came[1], came[3]], [q.kind, q.n]);
+    assert.equal(await p.evaluate(() => window.atOnce), `${q.fish}这就到 · 盯着水面`, '头一波刚来，不说「下一波」');
     assert.equal(await p.evaluate((sp) => G.ITEMS[sp].name, came[2]), q.fish);
     await p.waitForFunction((t) => document.querySelector('.ev.run').textContent.includes(t), `头一波 · ${q.fish}`);
   }
