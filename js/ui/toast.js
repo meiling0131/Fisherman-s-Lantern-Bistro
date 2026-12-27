@@ -128,7 +128,7 @@
       if (G.Bazaar.level(s) && G.Bazaar.market(s)) U.toast(`今天赶集！摊上多来 ${G.Bazaar.RULES.extra} 位买主${G.Bazaar.level(s) > 1 ? '，游艺的彩头加倍' : ''}${G.Bazaar.level(s) > 3 ? '，晚上有戏' : ''}`, 'good');
     });
     // 海湾大集
-    on('bazaar:fame', (e) => U.toast(`摊位名气升到 ${e.level} 级，每天多来一位买主，要的也多`, 'good'));
+    on('bazaar:fame', (e) => U.toast(`摊位名气升到 ${e.level} 级${e.level > 4 ? '：' + G.Bazaar.RANKS[e.level][1] : '，每天多来一位买主，要的也多'}`, 'good'));
     on('bazaar:redeem', (e) => {
       const d = G.DECOR[e.id];
       U.toast(e.decor ? `${d.name}摆进大堂了，${d.desc.split('，').pop()}` : `换到${G.SWAPS[e.id].give.map(([id, n]) => `${G.Bazaar.nameOf(id)} ×${n}`).join('、')}`, 'good');

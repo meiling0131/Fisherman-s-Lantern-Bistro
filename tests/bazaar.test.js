@@ -295,9 +295,140 @@ test('买主一天就那么几位：平日三位，赶集日多三位，名气�
   assert.equal(Z().guests(s), 0);
   s.day = 6; s.daily = G.newDaily(6); s.bazaar.sold = 0;
   assert.equal(Z().guests(s), 6);
-  s.bazaar.sold = 1e6; s.day = 7; s.daily = G.newDaily(7);
+  s.bazaar.sold = 1e5; s.day = 7; s.daily = G.newDaily(7);
   assert.equal(Z().fame(s), 4);
   assert.equal(Z().guests(s), 7);
+});
+
+// ---------- 名气 5–8 级 ----------
+
+/** 名气正好到 lv 级，今天是第 day 天。 */
+function famed(lv, day, seed) {
+  const s = begin(5, seed);
+  s.bazaar.sold = lv ? RULES().fame[lv - 1] : 0; s.bazaar.told = lv;
+  s.day = day || 38; s.daily = G.newDaily(s.day);
+  return s;
+}
+/** 今天的买主全请一遍；每位先加 raises 回再成交。返回 { n 几位, sum 一共卖了多少, deals }。 */
+function sellOut(s, raises) {
+  const deals = [], from = s.bazaar.sold;
+  let d;
+  while ((d = Z().call(s))) { while (d.state === 'talk' && d.raises < Math.min(d.limit, raises || 0)) Z().more(s, d); Z().accept(s, d); deals.push(d); }
+  return { n: deals.length, sum: s.bazaar.sold - from, deals };
+}
+
+test('名气满了四级还能往上：再四级，每级多带一样', () => {
+  const at = RULES().fame;
+  assert.deepEqual(at.slice(4), [160000, 240000, 340000, 460000]);
+  at.forEach((n, i) => {
+    const s = begin(5);
+    s.bazaar.sold = n - 1; assert.deepEqual([Z().fame(s), Z().fameNext(s)], [i, n]);
+    s.bazaar.sold = n; assert.equal(Z().fame(s), i + 1);
+  });
+  assert.equal(Z().fameNext(famed(8)), 0, '到顶了');
+  for (const lv of [5, 6, 7, 8]) { const [name, gain] = Z().RANKS[lv]; assert.ok(name && gain && gain.length <= 24, `${lv} 级要说得出多了什么`); }
+});
+
+test('五级起货台多一格：摆得下五样；没到五级还是四样', () => {
+  for (const [lv, n] of [[0, 4], [4, 4], [5, 5], [8, 5]]) {
+    const s = famed(lv);
+    s.inv = { crucian: 9, veg: 9, rice: 9 }; s.wood = s.stone = 20; s.dishes = { grilled_fish: 5 };
+    assert.equal(Z().slots(s), n);
+    const all = ['crucian', 'veg', 'wood', 'grilled_fish', 'stone', 'rice'].map((id) => Z().put(s, id));
+    assert.deepEqual(all, all.map((_, i) => i < n), `${lv} 级`);
+  }
+});
+
+test('五级起要货的量封住；单价一级多 3%，四级往下一个子儿不变', () => {
+  const span = (lv, id) => {
+    const s = famed(lv), got = new Set();
+    s.wood = 1e6; s.inv = { crucian: 1e6 }; s.dishes = { grilled_fish: 1e6 };
+    Z().put(s, id);
+    for (let i = 0; i < 300; i++) { s.daily = G.newDaily(s.day); got.add(Z().call(s).n); }
+    return [Math.min(...got), Math.max(...got)];
+  };
+  for (const id of ['grilled_fish', 'crucian', 'wood']) {
+    assert.ok(span(5, id)[0] > span(4, id)[0], '五级比四级多要一点');
+    for (const lv of [6, 7, 8]) assert.deepEqual(span(lv, id), span(5, id), `${lv} 级 ${id}`);
+  }
+  const unit = (lv, id) => Z().unit(famed(lv), id);
+  for (const id of ['grilled_fish', 'crucian', 'wood']) {
+    for (const lv of [1, 2, 3, 4]) assert.equal(unit(lv, id), unit(0, id));
+    for (const lv of [5, 6, 7, 8]) assert.ok(Math.abs(unit(lv, id) / unit(4, id) - (1 + 0.03 * (lv - 4))) < 1e-9, `${lv} 级 ${id}`);
+  }
+});
+
+test('六级金字招牌：哪种脾气的都肯多加一回', () => {
+  const limits = (lv) => {
+    const s = famed(lv), out = {};
+    s.wood = 1e6; Z().put(s, 'wood');
+    for (let i = 0; i < 900; i++) { s.daily = G.newDaily(s.day); const d = Z().call(s); (out[d.type] = out[d.type] || []).push(d.limit); }
+    return Object.fromEntries(Object.keys(G.BUYERS).map((k) => [k, [Math.min(...out[k]), Math.max(...out[k])]]));
+  };
+  const was = limits(5), now = limits(6);
+  for (const k of Object.keys(was)) { assert.deepEqual(was[k], G.BUYERS[k].limit); assert.deepEqual(now[k], was[k].map((n) => n + 1), k); }
+});
+
+test('八级百年老摊：赶集才来的那三位，平日也来一半（一天一位、一天两位）；赶集的日子照旧', () => {
+  const n = (lv, day) => Z().guests(famed(lv, day));
+  for (const day of [38, 40, 43, 44]) for (const lv of [5, 6, 7]) assert.equal(n(lv, day), n(4, day), '五到七级，人数不再多');
+  const more = [37, 38, 40, 41].map((d) => n(8, d) - n(7, d));
+  assert.deepEqual(more, [1, 2, 1, 2]);
+  assert.equal(n(8, 39), n(7, 39));
+  assert.equal(n(7, 39), n(7, 38) + RULES().extra);
+});
+
+test('一天卖多少：一级比一级多，八级也不过四级的一倍半多点', () => {
+  const day = (lv) => {
+    let sum = 0;
+    for (const D of [37, 38, 40, 41, 43, 44]) for (let k = 1; k <= 12; k++) {
+      const s = famed(lv, D, k), best = G.RECIPE_ORDER.filter((id) => G.Cooking.unlocked(s, id)).sort((a, b) => Z().unit(s, b) - Z().unit(s, a)).slice(0, Z().slots(s));
+      for (const id of best) { s.dishes[id] = 99; Z().put(s, id); }
+      sum += sellOut(s, 2).sum;
+    }
+    return sum / 72;
+  };
+  const by = [4, 5, 6, 7, 8].map(day), [four] = by;
+  by.slice(1).forEach((n, i) => assert.ok(n > by[i], `${i + 5} 级 ${Math.round(n)}，还不如下一级的 ${Math.round(by[i])}`));
+  assert.ok(by[4] < four * 1.65, `八级 ${Math.round(by[4])}，四级 ${Math.round(four)}`);
+});
+
+test('从前卖过了头的：一更新就升上来，隔几秒报一级，不一口气弹四个；存了再读不重报', () => {
+  const s = begin(5), old = JSON.parse(G.serialize(s));
+  delete old.bazaar.told; old.bazaar.sold = 5e5;                    // 2.4 存的：没有这一格
+  const t = G.deserialize(JSON.stringify(old)), log = [];
+  assert.deepEqual([Z().fame(t), t.bazaar.told], [8, 4], '四级以前的早报过了');
+  G.Sim.init(t);
+  G.bus.on('bazaar:fame', (e) => log.push([e.level, now]));
+  let now = 0;
+  for (; now < 60; now += 0.1) Z().update(0.1, t);
+  assert.deepEqual(log.map((q) => q[0]), [5, 6, 7, 8]);
+  assert.ok(log[0][1] >= 3, '刚进来先让她站稳');
+  for (let i = 1; i < 4; i++) assert.ok(log[i][1] - log[i - 1][1] >= 4, '隔开几秒');
+  assert.equal(t.bazaar.told, 8);
+  G.Sim.init(G.deserialize(G.serialize(t)));
+  for (let i = 0; i < 400; i++) Z().update(0.1, G.state);
+  assert.equal(log.length, 4, '报过的不再报');
+});
+
+test('摊上卖到了数，当场报一级，只报一回', () => {
+  const s = famed(4), log = record('bazaar:fame', 'bazaar:deal');
+  s.bazaar.sold = RULES().fame[4] - 1; s.wood = 1e4;
+  Z().put(s, 'wood');
+  Z().accept(s, Z().call(s));
+  assert.deepEqual(log.map((q) => q.evt), ['bazaar:deal', 'bazaar:fame']);
+  assert.deepEqual([log[1].p.level, s.bazaar.told], [5, 5]);
+  for (let i = 0; i < 300; i++) Z().update(0.1, s);
+  assert.equal(log.length, 2);
+});
+
+test('名气的存档：新开的局照旧是空白的；坏了的收拾干净', () => {
+  assert.ok(G.isBlank(fresh()) && G.isBlank(G.deserialize(G.serialize(fresh()))));
+  const read = (more) => { const s = JSON.parse(G.serialize(begin(5))); Object.assign(s.bazaar, more); return G.deserialize(JSON.stringify(s)).bazaar; };
+  assert.equal(read({ sold: 9000, told: 'x' }).told, 2);
+  assert.equal(read({ sold: 0, told: 99 }).told, 0);
+  assert.equal(read({ sold: 2e5, told: 5 }).told, 5);
+  assert.deepEqual(read({ sold: 2e5, tray: ['wood', 'nothing', 'wood', 7, 'stone', 'veg', 'rice', 'crucian', 'carp'] }).tray, ['wood', 'stone', 'veg', 'rice', 'crucian']);
 });
 
 test('摊上没货就没人来，也不白费一位买主', () => {

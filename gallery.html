@@ -77,6 +77,7 @@
 <script src="js/places/capitalfair.js"></script>
 <script src="js/places/capital.js"></script>
 <script src="js/places/bazaar.js"></script>
+<script src="js/places/patron.js"></script>
 <script src="js/places/bath.js"></script>
 <script src="js/places/bathwater.js"></script>
 <script src="js/places/bathguest.js"></script>
@@ -119,6 +120,7 @@
 <script src="js/art/ride.js"></script>
 <script src="js/art/bazaar.js"></script>
 <script src="js/art/play.js"></script>
+<script src="js/art/oldstall.js"></script>
 <script src="js/art/house.js"></script>
 <script src="js/art/fest.js"></script>
 <script src="js/art/room.js"></script>
@@ -271,7 +273,7 @@
     for (const id of G.Town.IDS) show(row, G.RideArt.card(id), 3, '', G.TOWNS[id].name);
   }
   if ((row = section('bazaar', '海湾大集')) && G.BazaarArt) {
-    for (const [cap, c, cls] of G.BazaarArt.gallery()) show(row, c, 3, cls || '', cap);
+    for (const [cap, c, cls] of G.BazaarArt.gallery().concat(G.StallArt.gallery())) show(row, c, 3, cls || '', cap);
   }
   if ((row = section('play', '游艺和买主')) && G.PlayArt) {
     for (const [cap, c, cls] of G.PlayArt.gallery()) show(row, c, 3, cls || '', cap);

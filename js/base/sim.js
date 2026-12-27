@@ -1089,7 +1089,7 @@
     G.Restaurant.update(dt, S.ctx);
     G.Hawk.update(dt, s, me);
     G.Inn.update(dt, s);
-    G.Bazaar.update(dt, s);
+    G.Bazaar.update(dt, s, me);
     G.Bath.update(dt, s, me);
     G.Hours.update(dt, s);
     G.Cooking.update(s, dt);

@@ -429,6 +429,8 @@
     const away = G.Crew.dish(s, plan, spare);
     if (away && G.Cooking.enqueue(s, away, 1)) { G.Crew.booked(s, away); return away; }
     if (shut) return null;
+    const big = G.Bazaar.asked(s, spare);
+    if (big && G.Cooking.enqueue(s, big, 1)) return big;
     const have = (id) => (s.dishes[id] || 0) + G.Cooking.making(s, id);
     const target = R.stockTarget(s);
     const id = G.Orders.menu(s).filter((q) => !G.RECIPES[q].town && know(q) && have(q) < target && spare(q))

@@ -1,6 +1,6 @@
 // 海湾大集：村口外头的集市。收货摊、鲜货摊、自家摊位（讲价）、彩头铺、布庄、戏台、观海轮，还有三样游艺的账；逢三赶集。
 // 摊子在哪见 base/map.js，游艺怎么玩见 places/play.js，面板见 ui/bazaar.js。不依赖 DOM。
-// state.bazaar = { sold 自家摊位一共卖了多少, tokens 彩头, tray 摊上摆的几样, decor 换来的摆设, fish 养的金鱼, clothes 买了的衣裳, wear 身上这身, best 游艺最好成绩, shows 看过的戏 }
+// state.bazaar = { sold 自家摊位一共卖了多少, told 名气报到第几级了, big 大主顾要的（见 places/patron.js）, tokens 彩头, tray 摊上摆的几样, decor 换来的摆设, fish 养的金鱼, clothes 买了的衣裳, wear 身上这身, best 游艺最好成绩, shows 看过的戏 }
 // 每天的货单、急收什么都按日子算出来，不用随机数；没建大集的局什么都不变。
 (function (G) {
   'use strict';
@@ -23,8 +23,8 @@
   };
 
   // quota 急收的一样收几件；fee 玩一把几个金币，paid 每样每天头几把给彩头；packs 一样货一天卖几包
-  // guests 平日几位买主，extra 赶集日多几位；step 加一回价涨几分；slots 摊上摆几样
-  const RULES = { every: 3, quota: 15, fee: 40, paid: 3, packs: 3, deals: 3, guests: 3, extra: 3, step: 1.15, slots: 4, fame: [1500, 8000, 30000, 100000], show: 1.3, night: 1.2, level: 0.03, fish: 0.01 };
+  // guests 平日几位买主，extra 赶集日多几位；step 加一回价涨几分；slots 摊上摆几样；fame 名气几级要卖到多少，dear 四级往上一级贵几分
+  const RULES = { every: 3, quota: 15, fee: 40, paid: 3, packs: 3, deals: 3, guests: 3, extra: 3, step: 1.15, slots: 4, fame: [1500, 8000, 30000, 100000, 160000, 240000, 340000, 460000], dear: 0.03, show: 1.3, night: 1.2, level: 0.03, fish: 0.01 };
   Z.RULES = RULES;
   const DUSK = 17;                         // 观海轮从几点起点上灯招客人
   const STAGE = [18, 23.5];                // 戏台几点到几点：收了晚市还赶得上
@@ -163,30 +163,37 @@
   };
   const KINDS = Object.keys(G.BUYERS);
 
-  /** 摊位名气 0–4，一级多来一位买主，要的货也多。 */
+  /** 摊位名气 0–8。头四级一级多来一位买主，要的货也多；往后人数封在四级，要货封在五级，一级多带一样，见 Z.RANKS。 */
   Z.fame = (s) => RULES.fame.filter((n) => s.bazaar.sold >= n).length;
   Z.fameNext = (s) => RULES.fame[Z.fame(s)] || 0;
+  const MANY = 4, RACK = 5, SIGN = 6, OLD = 8;
+  // 五级往上：[叫什么, 升上来多了什么]
+  Z.RANKS = { 5: ['五格货台', '货台多一格，能摆五样'], 6: ['金字招牌', '换上金字招牌，买主肯多加一回'], 7: ['大主顾', '隔三天来位大主顾，一要十几份'], 8: ['百年老摊', '赶集才来的买主，平日也来一半'] };
+  /** 摊上摆得下几样。 */
+  Z.slots = (s) => RULES.slots + (Z.fame(s) >= RACK ? 1 : 0);
+  /** 今天比平日多几位：赶集多三位；百年老摊，平日也来一半，一天一位、一天两位。 */
+  const more = (s) => (Z.market(s) ? RULES.extra : Z.fame(s) >= OLD ? s.day % RULES.every : 0);
   /** 今天还有几位买主。 */
-  Z.guests = (s) => Math.max(0, RULES.guests + Z.fame(s) + (Z.market(s) ? RULES.extra : 0) + (G.Side.done(s, 'tags') ? 1 : 0) - s.daily.bazaar.guests);
+  Z.guests = (s) => Math.max(0, RULES.guests + Math.min(MANY, Z.fame(s)) + more(s) + (G.Side.done(s, 'tags') ? 1 : 0) - s.daily.bazaar.guests);
   Z.put = (s, id) => {
     const t = s.bazaar.tray;
-    if (t.length >= RULES.slots || t.includes(id) || Z.stock(s, id) <= 0) return false;
+    if (t.length >= Z.slots(s) || t.includes(id) || Z.stock(s, id) <= 0) return false;
     t.push(id);
     return true;
   };
   Z.unput = (s, id) => { s.bazaar.tray = s.bazaar.tray.filter((q) => q !== id); };
   /** 摊上卖一件，公道价是多少。 */
-  Z.unit = (s, id) => (isDish(id) ? G.menuPrice(s, id) * 0.9 : isFish(id) ? G.Boat.worth(id) * 0.8 : G.worth(id) * 0.6);
+  Z.unit = (s, id) => (isDish(id) ? G.menuPrice(s, id) * 0.9 : isFish(id) ? G.Boat.worth(id) * 0.8 : G.worth(id) * 0.6) * (1 + RULES.dear * Math.max(0, Z.fame(s) - MANY));
 
   /** 来一位买主，挑摊上一样东西开价；没货或者今天的人都来过了，返回 null。 */
   Z.call = (s) => {
     const on = s.bazaar.tray.filter((id) => Z.stock(s, id) > 0);
     if (!on.length || !Z.guests(s)) return null;
     s.daily.bazaar.guests++;
-    const item = G.pick(on), type = G.pick(KINDS), b = G.BUYERS[type], f = Z.fame(s);
+    const item = G.pick(on), type = G.pick(KINDS), b = G.BUYERS[type], lv = Z.fame(s), f = Math.min(RACK, lv);
     const want = isDish(item) ? 1 + f + G.randInt(0, 1) : isFish(item) ? 2 + 2 * f + G.randInt(0, 2) : 6 + 4 * f + G.randInt(0, 4);
     const n = Math.min(want, Z.stock(s, item)), worth = Z.unit(s, item) * n;
-    const d = { type, who: G.randInt(0, b.who.length - 1), item, n, worth, raw: worth * b.open, offer: 0, raises: 0, limit: G.randInt(b.limit[0], b.limit[1]), face: 0, line: G.pick(b.ask), state: 'talk' };
+    const d = { type, who: G.randInt(0, b.who.length - 1), item, n, worth, raw: worth * b.open, offer: 0, raises: 0, limit: G.randInt(b.limit[0], b.limit[1]) + (lv >= SIGN ? 1 : 0), face: 0, line: G.pick(b.ask), state: 'talk' };
     d.offer = Math.max(1, Math.round(d.raw));
     d.face = b.face(d.limit, G.random());
     G.bus.emit('bazaar:guest', { type, item, n });
@@ -212,14 +219,30 @@
   /** 成交。 */
   Z.accept = (s, d) => {
     if (d.state !== 'talk') return;
-    const f = Z.fame(s);
     d.state = 'sold'; d.face = 0; d.line = G.pick(G.BUYERS[d.type].yes);
-    take(s, d.item, d.n);
     if (isDish(d.item)) G.sold(s, d.item, d.n);
-    earn(s, d.offer);
-    s.bazaar.sold += d.offer;
-    G.bus.emit('bazaar:deal', { item: d.item, n: d.n, coins: d.offer, good: d.raises >= d.limit });
-    if (Z.fame(s) > f) G.bus.emit('bazaar:fame', { level: Z.fame(s) });
+    Z.hand(s, d.item, d.n, d.offer, d.raises >= d.limit);
+  };
+  /** 摊上卖出去一笔：东西给他，钱收下，名气跟着涨；刚好升一级，当场报。 */
+  Z.hand = (s, id, n, coins, good) => {
+    const f = Z.fame(s);
+    take(s, id, n);
+    earn(s, coins);
+    s.bazaar.sold += coins;
+    G.bus.emit('bazaar:deal', { item: id, n, coins, good });
+    if (s.bazaar.told === f && Z.fame(s) > f) tell(s);
+  };
+  const GAP = 6;                           // 欠着好几级没报的（从前卖过了头），隔几秒报一级
+  let hush = 0;
+  // 大主顾（名气七级）见 places/patron.js，晚到的，没下到以前谁也不来。serve 每帧叫一回，asked 是厨师该替他备哪道
+  Object.assign(Z, { serve() {}, asked: () => '' });
+  function tell(s) { hush = GAP; G.bus.emit('bazaar:fame', { level: ++s.bazaar.told }); }
+  Z.clean = (s) => {
+    const b = s.bazaar, f = Z.fame(s);
+    b.told = G.clamp(Math.floor(b.told), Math.min(MANY, f), f);      // 四级往下，从前都报过了
+    const o = b.big, int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+    b.big = o && G.RECIPES[o.item] && int(o.day, 0, s.day + 1) && int(o.who, 0, 1e3) && int(o.n, 1, 20) && int(o.got, 0, o.n - 1) && int(o.price, 1, 2e3) && int(o.paid, 0, 4e4) ? o : null;
+    b.tray = b.tray.filter((id, i, all) => all.indexOf(id) === i && (STUFF[id] || G.RECIPES[id] || G.ITEMS[id])).slice(0, Z.slots(s));
   };
 
   // ---------- 彩头铺：摆设 ----------
@@ -385,7 +408,9 @@
 
   const late = (s) => s.clock >= HOME[Z.market(s) ? 1 : 0];
   Z.init = (m, s) => {
-    map = m;
+    map = Z.map = m;
+    hush = GAP;
+    Z.serve(0, s, false, true);
     Z.folk = [];
     const lv = Z.level(s), n = lv && !late(s) ? Math.round((2 + 1.5 * lv) * (Z.market(s) ? 2 : 1)) : 0;
     for (let i = 0; i < n; i++) {
@@ -393,7 +418,9 @@
       Z.folk.push({ actor: G.Actor.create('resident', at.x * TILE + 8, at.y * TILE + 8), seed: 5000 + s.day * 37 + i * 11, rest: G.randRange(0, 5) });
     }
   };
-  Z.update = (dt, s) => {
+  Z.update = (dt, s, me) => {
+    if ((hush -= dt) <= 0 && Z.fame(s) > s.bazaar.told) tell(s);
+    Z.serve(dt, s, me);
     if (!Z.folk.length) return;
     const home = late(s);
     Z.folk = Z.folk.filter((c) => {

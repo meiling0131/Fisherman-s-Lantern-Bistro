@@ -90,8 +90,8 @@
     const s = env.state, lv = Z.level(s), g = A.GROUND, wave = Math.floor(env.time * 1.3) % 2;
     hall(add, env);
     arch(add, env);
-    for (const [k, x, y, need] of A.PROPS) {
-      if (lv < need) continue;
+    for (const [k, x, y, need, till] of A.PROPS) {
+      if (lv < need || Z.fame(s) >= till) continue;
       let c = A.prop(k, k === 'flags' ? wave : 0);
       if (env.look === 'snow' && k !== 'shells') c = c.snow || (c.snow = G.Objects.kit.snowed(c, 2));
       add(k === 'shells' ? -0.5 : y * TILE - 1, c, Math.round(x * TILE - c.width / 2), Math.round(y * TILE) - c.height + 1);
@@ -144,7 +144,7 @@
     const over = (id, dy) => { const o = MARTS[id]; return [(o.x + o.w / 2) * TILE, (o.y + o.h) * TILE - dy]; };
     const want = Z.wants(s).find((id) => Z.wantLeft(s, id) > 0 && Z.stock(s, id) > 0);
     if (want) R.remind(...over('buy', 66), want);
-    if (Z.guests(s) && s.bazaar.tray.some((id) => Z.stock(s, id) > 0)) R.remind(...over('mine', 66), 'chat');
+    if (Z.guests(s) && s.bazaar.tray.some((id) => Z.stock(s, id) > 0)) R.remind(...over('mine', 66 + (G.StallArt ? G.StallArt.up(Z.fame(s)) : 0)), 'chat');
     if (Z.show(s)) R.remind(...over('stage', 100), 'mask', true);
   }
 
@@ -269,13 +269,14 @@
   const goods = (s) => Object.keys(s.dishes).filter((id) => s.dishes[id] > 0).map((id) => ({ id })).concat(Z.sellable(s)).map((g) => g.id);
   /** 能摆的东西：正摆着的一直在前头，次序开面板的时候定下来，点着点着不换位置。 */
   function trayHtml(s) {
-    const on = s.bazaar.tray, full = on.length >= Z.RULES.slots, list = win.order.filter((id) => Z.stock(s, id) > 0 || on.includes(id));
-    return `<div class="sec">摆什么 <small>${on.length}/${Z.RULES.slots} 样，点一下摆上、拿下</small></div>
+    const on = s.bazaar.tray, slots = Z.slots(s), full = on.length >= slots, list = win.order.filter((id) => Z.stock(s, id) > 0 || on.includes(id));
+    return `<div class="sec">摆什么 <small>${on.length}/${slots} 样，点一下摆上、拿下</small></div>
       <div class="grid hg-pool">${list.map((id) => { const has = on.includes(id), n = Z.stock(s, id); return `<button class="cell${has ? ' on' : full || !n ? ' dim' : ''}" data-a="put" data-id="${id}">${ico(id, 'l')}<span class="n">${n}</span><span>${esc(name(id))}</span><small>${P.price(Math.round(Z.unit(s, id)))}</small></button>`; }).join('') || '<div class="note">手上还没有东西。先去打几条鱼，或者多做几份菜。</div>'}</div>`;
   }
   function fameHtml(s) {
-    const lv = Z.fame(s), next = Z.fameNext(s), from = lv ? Z.RULES.fame[lv - 1] : 0;
-    return `<div class="hg-fame"><b>摊位名气 ${lv} 级</b>${next ? `<div class="bar"><i style="width:${Math.round(100 * (s.bazaar.sold - from) / (next - from))}%"></i></div><span>再卖 ${next - s.bazaar.sold} 金币，多来一位买主，要的也多</span>` : '<span>远近都知道你这个摊子了</span>'}</div>`;
+    const lv = Z.fame(s), next = Z.fameNext(s), from = lv ? Z.RULES.fame[lv - 1] : 0, rank = Z.RANKS;
+    const tags = lv > 3 ? `<p>${Object.keys(rank).map((k) => `<em class="${lv >= k ? 'on' : ''}">${rank[k][0]}</em>`).join('')}</p>` : '';
+    return `<div class="hg-fame"><b>摊位名气 ${lv} 级</b>${next ? `<div class="bar"><i style="width:${Math.round(100 * (s.bazaar.sold - from) / (next - from))}%"></i></div><span>${words(`再卖 ${next - s.bazaar.sold} 金币，${lv > 3 ? rank[lv + 1][1] : '多来一位买主，要的也多'}`)}</span>` : '<span>远近都知道你这个摊子了</span>'}${tags}</div>`;
   }
   function haggle() {
     const s = G.state, d = win.deal, tip = q('.wok-tip'), foot = q('.wok-foot'), left = Z.guests(s), b = d && G.BUYERS[d.type], ready = s.bazaar.tray.some((id) => Z.stock(s, id) > 0);
@@ -285,26 +286,26 @@
       foot.innerHTML = '<button class="act alt" data-a="more">再添点</button><button class="act go" data-a="accept">成交</button>';
     } else if (d) {
       const sold = d.state === 'sold', top = sold && d.raises >= d.limit;
-      tip.innerHTML = `<p class="hg-line">${words(d.line)}</p>${sold ? `<div class="hg-offer">${ico('coin')}<b>+${d.offer}</b></div><small>${top ? '卖到顶了！再加一口就走人' : d.offer >= d.worth ? '比行价还高' : '好像还能再添一点'}</small>` : '<small>谈崩了，东西还在摊上</small>'}`;
+      tip.innerHTML = `<p class="hg-line">${words(d.line)}</p>${sold ? `<div class="hg-offer">${ico('coin')}<b>+${d.offer}</b></div><small>${d.tip || (top ? '卖到顶了！再加一口就走人' : d.offer >= d.worth ? '比行价还高' : '好像还能再添一点')}</small>` : '<small>谈崩了，东西还在摊上</small>'}`;
       foot.innerHTML = next || `<button class="act alt" data-a="close">${left ? '摊上空了，添点东西' : '今天的买主都来过了'}</button>`;
     } else {
       tip.innerHTML = `<p class="hg-line">${!left ? '今天的买主都来过了，明天再摆。' : ready ? '东西摆好了，请人来看看？' : '先挑几样东西摆上。'}</p><small>${left && ready ? '他开价，你说「再添点」。看脸色收手，加过头人就走了' : `${when(s)}，赶集的日子多来 ${Z.RULES.extra} 位买主`}</small>`;
       foot.innerHTML = next;
     }
-    win.root.parentElement.querySelector('.hg-side').innerHTML = fameHtml(s) + trayHtml(s);
+    win.root.parentElement.querySelector('.hg-side').innerHTML = (G.StallUI ? G.StallUI.card(s, d) : '') + fameHtml(s) + trayHtml(s);
   }
   /** 站在柜台跟前的人放大一倍：脸色要看得清。 */
   const near = (img) => img.near || (img.near = G.Px.scale(img, 2));
-  const SPOTS = [22, 45, 106, 129];              // 东西摆在柜台上哪几处：正中间让给买主
+  const SPOTS = [22, 45, 106, 129], RACK = [[34, 15], [106], [129], [20], [48]];      // 东西摆在柜台上哪几处：正中间让给买主。五格货台：头一样高出一层，摆在架子上
   function drawHaggle(dt) {
-    const s = G.state, d = win.deal;
+    const s = G.state, d = win.deal, lv = Z.fame(s), X = lv > 4 && G.StallArt, gold = X && lv > 5;
     win.t += dt;
-    put(Y.counter(), 0, 0);
+    put((gold ? X : Y).counter(), 0, 0);
     // 路过的人
-    for (let i = 0; i < 3; i++) { const u = ((clock * (0.035 + i * 0.012) + i * 0.4) % 1), left = i % 2, x = left ? 160 - u * 170 : u * 170 - 10; person(win.pass[i], x, 58 + i, left ? 'left' : 'right', Math.floor(clock * 6 + i) % 3); }
+    for (let i = 0; i < win.pass.length; i++) { const u = ((clock * (0.035 + i * 0.012) + i * 0.4) % 1), left = i % 2, x = left ? 160 - u * 170 : u * 170 - 10; person(win.pass[i], x, 58 + i, left ? 'left' : 'right', Math.floor(clock * 6 + i) % 3); }
     if (s.clock >= 17.5) { c.fillStyle = 'rgba(24,20,60,0.42)'; c.fillRect(8, 12, 134, 52); }
     if (d) {
-      const look = Y.BUYERS[d.type][d.who], t = win.t, inn = EASE(t / 0.5), away = d.state === 'talk' ? 0 : EASE((t - 0.7) / 0.8), dirOut = d.state === 'sold' ? -1 : 1;
+      const look = d.look || Y.BUYERS[d.type][d.who], t = win.t, inn = EASE(t / 0.5), away = d.state === 'talk' ? 0 : EASE((t - 0.7) / 0.8), dirOut = d.state === 'sold' ? -1 : 1;
       const x = HALF + (1 - inn) * 90 + away * 100 * dirOut, walk = (inn < 1 && d.state === 'talk') || away > 0, mad = d.state === 'talk' && d.face === 3 && !walk ? Math.round(Math.sin(clock * 40)) : 0;
       put(near(S.char(look)[walk ? (away ? (dirOut < 0 ? 'left' : 'right') : 'left') : 'down'][walk ? Math.floor(clock * 9) % 3 : 0]), x + mad - 16, 19 - (d.state === 'sold' && t < 0.6 ? Math.abs(Math.sin(t * 10)) * 5 : 0));
       if (inn > 0.9 && away < 0.5) {
@@ -315,12 +316,13 @@
       }
       if (d.state === 'sold' && away < 1) put(G.Icons.get(d.item), x - 8, 50);
     }
-    put(Y.desk(), 0, DESK);
     const on = s.bazaar.tray.filter((id) => Z.stock(s, id) > 0);
+    if (X && on.length) put(X.rack(gold), 16, DESK - 15);
+    put((gold ? X : Y).desk(), 0, DESK);
     on.forEach((id, i) => {
-      const x = SPOTS[on.length < 3 ? i + 1 : i], picked = d && d.state === 'talk' && d.item === id, img = G.Icons.get(id);
-      oval(x, DESK + 1, 6, 1, 'rgba(58,36,52,0.35)');
-      put(img, x - img.width / 2, DESK + 1 - img.height - (picked ? Math.abs(Math.sin(clock * 5)) * 4 : 0));
+      const [x, up = 0] = X ? RACK[i] : [SPOTS[on.length < 3 ? i + 1 : i]], picked = d && d.state === 'talk' && d.item === id, img = G.Icons.get(id), y = DESK + 1 - up;
+      oval(x, y, 6, 1, 'rgba(58,36,52,0.35)');
+      put(img, x - img.width / 2, y - img.height - (picked ? Math.abs(Math.sin(clock * 5)) * 4 : 0));
     });
     win.faceT = (win.faceT || 0) + dt;
     win.fx.draw(dt);
@@ -332,15 +334,16 @@
     render: () => `<div class="hg">${G.Arcade.html('hg-talk', '', 80)}<div class="hg-side"></div></div>`,
     onOpen: (body) => {
       const s = G.state, tray = s.bazaar.tray, seed = Math.floor(Math.random() * 400);
-      openWin('haggle', body, { deal: null, order: tray.concat(goods(s).filter((id) => !tray.includes(id))), pass: [0, 1, 2].map((i) => S.look(seed + i * 13)), faceT: 9 });
+      openWin('haggle', body, { deal: null, order: tray.concat(goods(s).filter((id) => !tray.includes(id))), pass: [0, 1, 2, 3, 4].slice(0, Z.fame(s) > 7 ? 5 : 3).map((i) => S.look(seed + i * 13)), faceT: 9 });
       haggle();
     },
     onClose: shut,
     on: (a, d) => {
       const s = G.state, w = win;
       if (a === 'close') return P.close();
-      if (a === 'put') { if (s.bazaar.tray.includes(d.id)) Z.unput(s, d.id); else if (!Z.put(s, d.id)) G.UI.toast(s.bazaar.tray.length >= Z.RULES.slots ? '摊上摆满了，先拿下一样' : '手上没有了', 'warn'); }
+      if (a === 'put') { if (s.bazaar.tray.includes(d.id)) Z.unput(s, d.id); else if (!Z.put(s, d.id)) G.UI.toast(s.bazaar.tray.length >= Z.slots(s) ? '摊上摆满了，先拿下一样' : '手上没有了', 'warn'); }
       else if (a === 'call') { w.deal = Z.call(s); w.t = 0; w.faceT = 0; }
+      else if (a === 'big') { const r = G.StallUI.hand(s, d.k); if (!r) return; w.deal = r; w.t = 0; w.fx.spark(HALF, 50, 40, ['#ffe27a', '#fff6c8', '#ff9a3c'], 80, 50); }
       else if (a === 'more' && w.t > 0.35) { Z.more(s, w.deal); w.faceT = 0; if (w.deal.state !== 'talk') w.t = 0; }
       else if (a === 'accept' && w.t > 0.35) { Z.accept(s, w.deal); w.t = 0; w.fx.spark(HALF, 50, 26, ['#ffe27a', '#fff6c8', '#ff9a3c'], 70, 50); }
       haggle();
