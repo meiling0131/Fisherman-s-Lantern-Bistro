@@ -37,7 +37,7 @@
   /** 他肯要的：厨师会做、明天还做得了的，厨师一道不会就挑她会的；大锅菜、应景的、外镇的、稀罕鱼做的、鱼宴这两天要用的不算。 */
   function menu(s) {
     const feast = s.feast.day > s.day && s.feast.day <= s.day + 2 ? G.Feast.dishes(s.feast.theme) : [];
-    const all = G.RECIPE_ORDER.filter((id) => { const r = G.RECIPES[id]; return G.Cooking.unlocked(s, id) && G.serves(id) === 1 && !r.season && !r.fest && !r.term && !r.town && !G.Events.only(id) && !feast.includes(id); });
+    const all = G.RECIPE_ORDER.filter((id) => { const r = G.RECIPES[id]; return G.Cooking.unlocked(s, id) && G.serves(id) === 1 && !r.season && !r.fest && !r.term && !r.town && !feast.includes(id); });
     const easy = all.filter((id) => G.Craft.taught(s, id));
     return easy.length ? easy : all;
   }

@@ -224,6 +224,10 @@ test('厨师接着做的，补得上外头要的；店里有客人的时候给�
   G.Restaurant.spawn('traveler', { from: { x: 23, y: 19 } });
   const ids = []; for (let i = 0; i < 9; i++) ids.push(H.dish(q, G.Orders.plan(q), () => 9) && G.Cooking.enqueue(q, 'steamed_bass', 1));
   assert.equal(G.Cooking.pending(q), G.stoveDef(q).slots - 1);
+  const e = feast(6, 'river'); e.inv = { bass: 90, veg: 90 }; H.strike(e); run(1);
+  const next = () => H.dish(e, G.Orders.plan(e), () => 9);
+  e.dishes.steamed_bass = e.hawk.left - 1; assert.ok(next(), '还差一份，接着做');
+  e.dishes.steamed_bass++; assert.equal(next(), '', '台上够外头的人拿了，就停');
 });
 
 test('鱼宴当天只要主题菜，算进匾里；别的菜堆着也不要', () => {
@@ -343,11 +347,12 @@ test('新开的一局、老存档，这一栏一样；坏的收拾干净；空�
   delete old.hawk;
   assert.deepEqual(G.deserialize(JSON.stringify(old)).hawk, n.hawk);
   assert.equal(G.isBlank(G.deserialize(JSON.stringify(old))), true);
-  for (const bad of [null, 7, [], { last: 'x', n: -3, left: 1e9, size: 2.5, fee: null }, { last: 3, n: 1, size: 30, left: 31, sold: -1, coins: 'a', t: 1e9 }]) {
+  for (const bad of [null, 7, [], { last: 'x', n: -3, left: 1e9, size: 2.5, fee: null }, { last: 3, n: 1, size: 30, left: 31, sold: -1, coins: 'a', t: 1e9 }, { last: 999 }]) {
     const s = G.deserialize(G.serialize(Object.assign({}, n, { hawk: bad })));
     assert.deepEqual(Object.keys(s.hawk).sort(), Object.keys(n.hawk).sort());
     for (const v of Object.values(s.hawk)) assert.ok(Number.isInteger(v * 10) && v >= 0 || Number.isFinite(v) && v >= 0, JSON.stringify(s.hawk));
     assert.ok(s.hawk.left <= s.hawk.size && s.hawk.size <= 30 && s.hawk.t <= G.SEC_PER_HOUR, JSON.stringify(s.hawk));
+    assert.ok(s.hawk.last <= s.day, '上一回写在将来，就老也敲不了');
     assert.doesNotThrow(() => { G.Sim.init(s); run(1); });
   }
 });

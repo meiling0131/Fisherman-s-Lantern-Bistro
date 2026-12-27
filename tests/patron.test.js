@@ -64,6 +64,10 @@ test('要的是值钱的、做得出来的一样，十二到二十份；大锅�
     assert.ok(o.who >= 0 && o.who < B.WHO.length);
   }
   assert.ok(seen.size >= 5, '别老要那一两样：' + [...seen].join());
+  const all = shop(7);      // 外镇学来的、稀罕鱼做的，会做、料也有，一样不要
+  for (const id of G.RECIPE_ORDER) { all.known[id] = 1; for (const it of Object.keys(G.RECIPES[id].needs)) all.inv[it] = 60; }
+  assert.ok(G.RECIPE_ORDER.some((id) => G.RECIPES[id].town === 'run' && G.Cooking.unlocked(all, id) && B.can(all, id) >= 12));
+  for (let k = 0; k < 24; k++) { all.day = 37 + 3 * k; const { item } = B.write(all); assert.ok(!G.RECIPES[item].town, G.RECIPES[item].name); }
   const s = shop(7); s.taught = { grilled_fish: 1, steamed_bass: 1 };
   for (let k = 0; k < 9; k++) { s.day = 37 + 3 * k; assert.ok(['grilled_fish', 'steamed_bass'].includes(B.write(s).item)); }
   const f = shop(7, 40, 17, { feast: { day: 41, theme: 'bass' in G.THEMES ? 'bass' : Object.keys(G.THEMES)[0] } });
