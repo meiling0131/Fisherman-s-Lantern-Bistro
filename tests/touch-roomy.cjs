@@ -8,13 +8,13 @@ module.exports = ({ assert, layout, settle, onScreen }) => ({
       Object.assign(s.buildings, { restaurant: 4, storage: 4, bazaar: 1, workshop: 1 });
       G.Map.refresh(G.map, s);
       s.daily.bazaar.want = ['squid', 'wood'];
-      s.inv = { sardine: 200, crucian: 50 };
+      s.inv = { sardine: 350, crucian: 50 };
       G.Fishing.bigChance = () => 0;
       window.fishOne = () => { const q = G.player; G.Actor.place(q, bank.x, bank.y); q.cooldown = 0; G.fish.length = 0; Object.assign(G.FISH.crucian, { cruise: 0, flee: 0, alert: 0 }); G.Fishing.add('crucian', q.x - 10, q.y); };
       G.Panels.open('bag');
     });
     const text = await p.textContent('.sheet .body');
-    assert.match(text, /鱼篓 250\/250/);
+    assert.match(text, /鱼篓 400\/400/);
     assert.match(text, /满了让大集收走多的/);
     await chip(true);
     await p.tap('.sheet [data-a=sell][data-v="0"]');
@@ -35,11 +35,11 @@ module.exports = ({ assert, layout, settle, onScreen }) => ({
     await p.tap('.sheet [data-a=sell][data-v="1"]');
     await p.tap('.sheet .x');
     await fish();
-    await p.waitForFunction(() => /腾地方：大集收走沙丁鱼 25 条，\+\d+ 金币/.test(document.querySelector('.toasts').textContent));
-    assert.deepEqual(await p.evaluate(() => [G.state.inv.sardine, G.state.inv.crucian]), [175, 51]);
+    await p.waitForFunction(() => /腾地方：大集收走沙丁鱼 40 条，\+\d+ 金币/.test(document.querySelector('.toasts').textContent));
+    assert.deepEqual(await p.evaluate(() => [G.state.inv.sardine, G.state.inv.crucian]), [310, 51]);
     await chip(false);
     await p.evaluate(() => G.Panels.open('bag'));
-    assert.match(await p.textContent('.sheet .body'), /今天腾了 1 回，收走 25 条，\+\d+ 金币/);
+    assert.match(await p.textContent('.sheet .body'), /今天腾了 1 回，收走 40 条，\+\d+ 金币/);
     assert.deepEqual((await p.evaluate(layout)).bad, []);
   },
 });
