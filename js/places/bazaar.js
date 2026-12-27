@@ -1,7 +1,6 @@
 // 海湾大集：村口外头的集市。收货摊、鲜货摊、自家摊位（讲价）、彩头铺、布庄、戏台、观海轮，还有三样游艺的账；逢三赶集。
 // 摊子在哪见 base/map.js，游艺怎么玩见 places/play.js，面板见 ui/bazaar.js。不依赖 DOM。
-// state.bazaar = { sold 自家摊位一共卖了多少, tokens 彩头, tray 摊上摆的几样, decor 换来的摆设, fish 养的金鱼, clothes 买了的衣裳, wear 身上这身, best 游艺最好成绩, shows 看过的戏,
-//   rack { day 布庄从哪天起上新, seen [看过的新货], own、wear、him 只在存档里有，见 Z.pack } }
+// state.bazaar = { sold 自家摊位一共卖了多少, tokens 彩头, tray 摊上摆的几样, decor 换来的摆设, fish 养的金鱼, clothes 买了的衣裳, wear 身上这身, best 游艺最好成绩, shows 看过的戏 }
 // 每天的货单、急收什么都按日子算出来，不用随机数；没建大集的局什么都不变。
 (function (G) {
   'use strict';
@@ -291,7 +290,7 @@
   };
 
   // 上新：外镇那五对，去过那个镇就有。应季的、压箱底的排着队：布庄开张那天（老存档是更新那天）先上当季那一对，往后赶集的日子一天一对，压箱底的最后。
-  // 一对只记她那身的编号，他那身跟着走。
+  // 一对只记她那身的编号，他那身跟着走。记在 state.bazaar.rack = { day 从哪天起上新, seen [看过的新货] }；另外三样 own、wear、him 只在存档里有东西，见 Z.pack
   const NEW = Object.keys(G.CLOTHES).filter((id) => G.CLOTHES[id].rack), blank = () => ({ day: 0, seen: [], own: [], wear: '', him: '' });
   /** 排着队的几对：[{ id, day 哪天上 }]；布庄还没开张是空的。 */
   Z.line = (s) => {
@@ -343,7 +342,7 @@
     return she || own.length ? Object.assign({}, s, { bazaar: Object.assign({}, b, { wear: she ? '' : b.wear, rack: Object.assign({}, b.rack, { own, wear: she, him }) }) }) : s;
   };
   /** 读档时收拾：给旧页面留的底放回原处，坏的不要。排在 G.Zhou.clean 前头。旧页面里自己换过衣裳的，照她换的。 */
-  Z.clean = (s) => {
+  Z.unpack = (s) => {
     const b = s.bazaar, r = Object.assign(blank(), b.rack), z = s.zhou, list = (v, ok) => (Array.isArray(v) ? v.filter((id, i) => ok(id) && v.indexOf(id) === i) : []), day = Number.isInteger(r.day) && r.day > 0 && r.day <= s.day ? r.day : 0;
     if (z && z.own && typeof z.own === 'object') { for (const id of list(r.own, his)) z.own[id] = 1; if (!z.wear && his(r.him) && z.own[r.him]) z.wear = r.him; }
     if (!b.wear && isNew(r.wear)) b.wear = r.wear;

@@ -280,7 +280,7 @@
     G.Terms.clean(data);
     G.Farm.clean(data);
     G.Decor.clean(data);
-    G.Bazaar.clean(data);
+    G.Bazaar.unpack(data);
     G.Bath.clean(data);
     G.Crew.clean(data);
     for (const m of [G.Prize, G.Zhou, G.Album, G.Together, G.Events]) m.clean(data);
