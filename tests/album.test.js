@@ -178,8 +178,8 @@ test('家里那几处都走得到：一处一个站得住的地方，两处不�
 test('照一张：只记那几样；姿势、相框、题字写错了的照平常的来', () => {
   const s = year(9), log = record('album:take');
   s.bazaar.wear = 'moon'; s.clock = 13.3333;
-  A.take(s, 'door', { pose: 'hand', line: 2 });
-  assert.deepEqual(s.album.pics.door, { day: 9, at: 13.3, sky: G.Year.sky(s), theme: '', her: ['moon', s.wear.hat], him: null, pose: 'hand', frame: 'plain', line: 2 });
+  A.take(s, 'door', { pose: 'wave', line: 2 });
+  assert.deepEqual(s.album.pics.door, { day: 9, at: 13.3, sky: G.Year.sky(s), theme: '', her: ['moon', s.wear.hat], him: null, pose: 'wave', frame: 'plain', line: 2 });
   assert.deepEqual(log[0].p, { slot: 'door', first: true });
   s.cat.home = false;
   A.take(s, 'door', { pose: 'cat', frame: 'gui', line: 9 });
@@ -191,6 +191,75 @@ test('照一张：只记那几样；姿势、相框、题字写错了的照平�
   A.take(s, 'door', { pose: 'cat' });
   assert.equal(s.album.pics.door.pose, 'cat');
   assert.equal(A.count(s), 1);
+});
+
+const PAIR = 'hand lean hug carry umbrella brow feed back sit spin'.split(' '), LONE = 'wave akimbo chin fish'.split(' ');      // 只有两个人才摆得成的；只在一个人的时候给的
+/** 每一格、每一样，挨个来一遍：fn(格子, 哪样)。 */
+const spots = (fn) => { for (const id of IDS) for (const theme of Object.keys(G.ALBUM[id].themes || { '': 1 })) fn(id, theme); };
+
+test('姿势：两个人的十四种，一个人的八种；名字两到四个字，不重样', () => {
+  const s = year(30, 24), names = Object.values(A.POSES);
+  s.cat.home = 1;
+  assert.equal(A.poses(s).length, 14);
+  for (const k of ['side', 'look', 'cheer', 'cat', ...PAIR]) assert.ok(A.poses(s).includes(k), k);
+  s.tale.home = 0;
+  assert.deepEqual(A.poses(s).slice().sort(), ['side', 'look', 'cheer', 'cat', ...LONE].sort());
+  assert.equal(new Set(names).size, names.length);
+  for (const n of names) assert.ok(n.length >= 2 && n.length <= 4, n);
+  for (const k of A.poses(s)) assert.doesNotMatch(A.poseName(k, false), /他|并|两|阿舟/, '他没回来，按钮上不露他');
+  assert.equal(A.poseName('side', true), '并肩');
+  s.cat.home = 0;
+  for (const home of [0, 24]) { s.tale.home = home; assert.ok(!A.poses(s).includes('cat'), '没猫，没得抱'); }
+});
+
+test('新姿势存得进、读得出；他不在的时候挑两个人的、他在的时候挑一个人的，都照平常的站', () => {
+  for (const home of [0, 24]) {
+    const s = year(30, home), [fit, not] = home ? [PAIR, LONE] : [LONE, PAIR];
+    for (const pose of fit) {
+      A.take(s, 'door', { pose, line: 3 });
+      assert.deepEqual([s.album.pics.door.pose, s.album.pics.door.line], [pose, 3]);
+      assert.deepEqual(G.deserialize(G.serialize(s)).album, s.album, pose);
+    }
+    for (const pose of not) assert.equal(A.sketch(s, 'door', { pose }).pose, 'side', pose);
+  }
+  const s = at(year(30, 24), 'maple_bridge');
+  G.Town.mate = null;                                                              // 他回来了，那天没跟着
+  assert.equal(A.sketch(s, 'maple_bridge', { pose: 'hug' }).pose, 'side');
+  assert.equal(A.sketch(s, 'maple_bridge', { pose: 'fish' }).pose, 'fish');
+  G.Town.mate = { actor: G.Actor.create('resident', 0, 0) };
+  assert.equal(A.sketch(s, 'maple_bridge', { pose: 'hug' }).pose, 'hug');
+  G.Town.back();
+});
+
+test('摆不下的那几格不给：屋里、棚子底下不撑伞，跟前有桌子的不坐、不转、不背；每一格还是有得挑', () => {
+  const s = year(30, 24), NOT = { room: ['umbrella'], 'fest_eve:feast': ['umbrella', 'sit', 'spin', 'carry'], 'fest_moon:cake': ['sit', 'spin', 'carry'], 'fest_moon:roof': ['sit', 'spin', 'carry'], maple_eight: ['umbrella'], 'fest_seven:grape': ['umbrella'] };
+  s.cat.home = 1;
+  for (const home of [24, 0]) {
+    s.tale.home = home;
+    spots((id, theme) => {
+      G.Town.mate = home ? {} : null;
+      const list = A.poses(s, id, theme), key = theme ? `${id}:${theme}` : id;
+      assert.equal(list[0], 'side', key);
+      assert.equal(new Set(list).size, list.length);
+      assert.ok(list.length >= (home ? 9 : 6), `${key} 只剩 ${list.length} 样`);
+      for (const k of list) assert.ok(A.POSES[k] && !(home ? LONE : PAIR).includes(k), `${key} ${k}`);
+      for (const k of NOT[key] || []) { assert.ok(!list.includes(k), `${key} 摆不下 ${k}`); assert.equal(A.sketch(s, id, { theme, pose: k }).pose, 'side'); }
+    });
+  }
+  G.Town.mate = null;
+});
+
+test('从前照的一张不变：一个人牵手、靠肩的老相片，读进来、补上他，姿势都还是那个；认不得的名字才换成并肩', () => {
+  const s = year(30, 24);
+  for (const pose of ['hand', 'lean', 'look', 'cheer', 'cat', 'side']) {
+    s.album.pics.door = Object.assign(A.sketch(s, 'door'), { pose, him: null, line: 1 });
+    const t = G.deserialize(G.serialize(s));
+    assert.deepEqual(t.album.pics.door, s.album.pics.door, pose);
+    assert.equal(A.mend(t, 'door'), true);
+    assert.equal(t.album.pics.door.pose, pose);
+  }
+  for (const pose of ['fly', 'constructor', 'toString', '', 7, null]) { s.album.pics.door = Object.assign(A.sketch(s, 'door'), { pose }); assert.equal(G.deserialize(G.serialize(s)).album.pics.door.pose, 'side', String(pose)); }
+  for (const line of [9, -1, 1.5, 'x', null, 4]) { s.album.pics.door = Object.assign(A.sketch(s, 'door'), { line }); assert.equal(G.deserialize(G.serialize(s)).album.pics.door.line, 0, String(line)); }
 });
 
 test('过节的记着挑了哪一样；没挑、挑错了算头一样', () => {
@@ -358,7 +427,7 @@ test('镇上的指路：别处登记了要领她去哪儿的先答，答不上�
 
 test('重画了又后悔，原来那张放得回去；照好的随时能换个框、换句题字', () => {
   const s = year(9), seen = record('album:take', 'album:gift', 'album:keep', 'album:frame');
-  A.take(s, 'door', { pose: 'hand', line: 1 });
+  A.take(s, 'door', { pose: 'wave', line: 1 });
   const old = s.album.pics.door;
   s.bazaar.wear = ''; s.day = 12;
   A.take(s, 'door', { pose: 'cheer' });
@@ -372,15 +441,17 @@ test('重画了又后悔，原来那张放得回去；照好的随时能换个�
   A.dress(s, 'door', { frame: 'tao' });
   assert.deepEqual([old.frame, old.line], ['tao', 1], '只换框，题字还是那句');
   A.dress(s, 'door', { line: 2 });
-  assert.deepEqual([old.frame, old.line, old.pose, old.day], ['tao', 2, 'hand', 9]);
+  assert.deepEqual([old.frame, old.line, old.pose, old.day], ['tao', 2, 'wave', 9]);
   A.dress(s, 'door', { line: 7 });
   assert.equal(old.line, 2);
+  A.dress(s, 'door', { line: 3 });
+  assert.equal(old.line, 3, '照姿势写的那句也换得上');
   assert.doesNotThrow(() => A.dress(s, 'tree', { line: 1 }), '没照过的，什么都不做');
 });
 
 test('读档：坏的收拾干净，好的一样不少', () => {
   const s = year(9);
-  A.take(s, 'door', { pose: 'lean' }); A.give(s, 'tao');
+  A.take(s, 'door', { pose: 'chin' }); A.give(s, 'tao');
   const good = JSON.stringify(s.album);
   assert.equal(JSON.stringify(G.deserialize(G.serialize(s)).album), good);
   s.album = {
@@ -423,6 +494,28 @@ test('题字：每格三句，他在不在各一套，补上他以后他添一�
   assert.equal(W.of('fest_eve', p).text, '多摆了一双筷子。没动');
   assert.deepEqual(W.of('fest_eve', Object.assign(p, { him: ['', '', ''], late: 30 })), { text: '多摆了一双筷子。没动', his: W.his('fest_eve') });
   assert.deepEqual(W.of('fest_eve', { theme: 'feast', line: 1, him: ['', '', ''] }), { text: '年年有今天。就这么说定了', his: '' });
+});
+
+test('题字：新姿势各多一句配得上的，排在那一格的三句后头；换了姿势跟着换，老姿势还是三句；一个人的不提他', () => {
+  const W = G.AlbumWords, all = new Set(IDS.flatMap((id) => [true, false].flatMap((both) => W.lines(id, '', both)))), mine = new Map();
+  for (const both of [true, false]) for (const k of Object.keys(A.POSES)) for (const id of IDS) {
+    const lines = W.lines(id, '', both, k), fits = (both ? PAIR.slice(2) : LONE).includes(k);
+    assert.deepEqual(lines.slice(0, 3), W.lines(id, '', both), `${id} ${k}`);
+    assert.equal(lines.length, fits ? 4 : 3, `${k} ${both}`);
+    if (!fits) continue;
+    const l = lines[3];
+    assert.ok(l && l.length <= 15 && !all.has(l), `${k} ${l}`);
+    assert.doesNotMatch(l, /undefined|系统|功能|点击|考中|中了|进士|先生娘|裙/, '她那天不一定穿裙子');
+    if (!both) assert.doesNotMatch(l, /他|咱|我们|两个人/, l);
+    if (mine.has(l)) assert.equal(mine.get(l), k, '两样姿势重了一句 ' + l);
+    mine.set(l, k);
+  }
+  assert.ok(mine.size >= 12 && mine.size <= 24, `${mine.size} 句`);
+  const p = { theme: '', line: 3, pose: 'hug', him: ['', '', ''] };
+  assert.equal(W.of('door', p).text, W.lines('door', '', true, 'hug')[3]);
+  assert.equal(W.of('door', Object.assign({}, p, { pose: 'side' })).text, W.lines('door', '', true)[0], '这个姿势没有自己的那句，写头一句');
+  const q = { theme: '', line: 3, pose: 'wave', him: ['', '', ''], late: 30 };
+  assert.equal(W.of('door', q).text, W.lines('door', '', false, 'wave')[3], '补上他以后，她写的那句留着');
 });
 
 test('画像先生头一回来：第五天起，不营业的时候；讲完就能照，话不长', () => {

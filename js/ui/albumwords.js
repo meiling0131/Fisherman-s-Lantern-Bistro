@@ -1,5 +1,5 @@
 // 相片上的题字：每格三句，都是她写的；他不在的时候另有三句，写给他看；补上他以后，他在底下添一句。只有文字。
-// 过节的头一句跟着那天挑的事走，后两句挑哪样都合适。
+// 过节的头一句跟着那天挑的事走，后两句挑哪样都合适。有的姿势自己还有一句，排在那三句后头。
 (function (G) {
   'use strict';
 
@@ -72,10 +72,22 @@
     room: '椅子挪了。我一进门就知道', bath: '热气里那个，就是我', boat: '下回我划，你坐着',
   };
 
-  /** 这一格能题的三句；both 是他在不在。 */
-  W.lines = (id, theme, both) => ((!both && ONE[id]) || TWO[id]).map((q) => (typeof q === 'string' ? q : q[theme] || Object.values(q)[0]));
+  // 照姿势写的，一样两句，挨着的两格换着用。下雨出太阳、白天夜里、穿什么都说得通
+  const PAIR = {
+    hug: ['说好就抱一下。数到十', '勒得慌。也没叫他松手'], umbrella: ['伞又往我这头歪。说了没用', '一把伞够了，多了费钱'], carry: ['他说不沉。脸都憋红了', '我说下来走，他说还早'], feed: ['尝尝咸淡。一碗都尝没了', '张嘴。没毒，我自己做的'],
+    brow: ['碰一下，看谁先笑。他输了', '试试烫不烫。是他脸烫'], spin: ['转晕了。站不稳，算他的', '他举着手，我转我的'], sit: ['就坐一会儿。又一会儿', '凳子不长，挤挤正好'], back: ['谁也不许回头。都回头了', '背靠着背，省得扶墙'],
+  };
+  const LONE = {
+    wave: ['手举酸了，看见没有', '冲你招手呢。别装没看见'], akimbo: ['掌柜的，就得这个架势', '腰都叉上了，像不像厉害人'], chin: ['想事情呢。没想谁', '坐一边，那边没让别人坐'], fish: ['今天捞的。它比我上相', '这么大的鱼，就等你来吃'],
+  };
+
+  /** 这一格能题的三句；both 是他在不在。给了姿势 pose，它自己有一句的，排在第四。 */
+  W.lines = (id, theme, both, pose) => {
+    const own = (both ? PAIR : LONE)[pose], list = ((!both && ONE[id]) || TWO[id]).map((q) => (typeof q === 'string' ? q : q[theme] || Object.values(q)[0]));
+    return own ? [...list, own[G.Album.IDS.indexOf(id) % own.length]] : list;
+  };
   /** 一张相片底下写的：{ text 她题的, his 补上他以后他添的，没有是空串 }。 */
-  W.of = (id, p) => ({ text: W.lines(id, p.theme, !!p.him && !p.late)[p.line] || '', his: p.late ? HIS[id] || '' : '' });
+  W.of = (id, p) => { const list = W.lines(id, p.theme, !!p.him && !p.late, p.pose); return { text: list[p.line] || list[0], his: p.late ? HIS[id] || '' : '' }; };
   /** 他不在的时候也照得成的，补上他那天他说的话。 */
   W.his = (id) => HIS[id] || '';
 })(globalThis.G = globalThis.G || {});

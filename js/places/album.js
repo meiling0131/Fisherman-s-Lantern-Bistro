@@ -27,8 +27,16 @@
   };
   A.IDS = Object.keys(G.ALBUM);
   A.GROUPS = { out: '外头', fest: '过节', home: '家里' };
-  A.POSES = { side: '并肩', hand: '牵手', lean: '靠肩', look: '看远处', cheer: '蹦起来', cat: '抱着猫' };
-  A.LINES = 3;                     // 每格几句题字
+  /** 姿势，照这个先后列给她挑。画在 art/album.js、art/albumpose.js，配的题字在 ui/albumwords.js。 */
+  A.POSES = {
+    side: '并肩', hand: '牵手', hug: '抱一抱', lean: '靠肩', umbrella: '撑把伞', carry: '背着走', feed: '喂一口', brow: '碰额头', spin: '转个圈', sit: '并排坐', back: '背靠背',
+    wave: '招招手', akimbo: '叉着腰', chin: '托着腮', fish: '举着鱼', look: '看远处', cheer: '蹦起来', cat: '抱着猫',
+  };
+  const words = (s) => s.split(' '), DUO = words('hand hug lean umbrella carry feed brow spin sit back'), SOLO = words('wave akimbo chin fish');      // 两个人都在才摆得成的；一个人的时候才给的
+  // 摆不下的：姿势 -> 哪几格，过节的说到哪一样。跟前有桌子、炉子的，坐着、转圈、背着都叫它挡了，伞也撑不开；屋脊上站稳就好；有秋千、有长凳的不再添一张凳子；屋里、灯底下、棚子底下不撑伞
+  const TABLE = words('fest_solstice:lamb fest_solstice:nine fest_solstice:stove fest_eve:feast fest_lantern:tangyuan fest_lantern:rabbit fest_dragon:zongzi fest_seven:needle fest_moon:cake'), ROOF = [...TABLE, 'fest_moon:roof'], SEAT = [...ROOF, 'fest_qingming:swing', 'fest_seven:grape'];
+  const BAR = { sit: SEAT, chin: SEAT, spin: ROOF, carry: ROOF, umbrella: [...TABLE, ...words('room red maple_eight fest_newyear:coin fest_seven:grape')] };
+  A.LINES = 3;                     // 每格几句题字；再往后一句是照姿势写的，有的姿势才有
   /** 相框、底纸：{ name, from 'prize' 彩头铺换 | 'album' 集出来的 }。plain 是素边，谁都有。 */
   G.FRAMES = {
     plain: { name: '素边' }, gui: { name: '桂花笺', from: 'prize' }, xue: { name: '雪花笺', from: 'prize' }, tao: { name: '桃花笺', from: 'prize' }, he: { name: '荷叶笺', from: 'prize' },
@@ -148,17 +156,24 @@
 
   A.blank = () => ({ pics: {}, frames: {}, got: {} });
   A.count = (s) => Object.keys(s.album.pics).length;
-  A.poses = (s) => Object.keys(A.POSES).filter((k) => k !== 'cat' || s.cat.home);
   A.frames = (s) => Object.keys(G.FRAMES).filter((k) => k === 'plain' || s.album.frames[k]);
   const themeOf = (id, theme) => { const t = def(id).themes; return t ? (t[theme] ? theme : Object.keys(t)[0]) : ''; };
   /** 他在不在这一张里：回来了，外头的还得跟了来。 */
   A.both = (s, id) => home(s) && (def(id).group !== 'out' || !!G.Town.mate);
+  /** 这一格这会儿挑得着哪些姿势；不写格子，是说他在不在家、有没有猫。 */
+  A.poses = (s, id, theme) => {
+    const not = (id ? A.both(s, id) : home(s)) ? SOLO : DUO, at = id && [id, themeOf(id, theme)].filter(Boolean).join(':');
+    return Object.keys(A.POSES).filter((k) => !not.includes(k) && (k !== 'cat' || s.cat.home) && !(BAR[k] || []).includes(at));
+  };
+  /** 姿势叫什么：一个人站着，不叫并肩。 */
+  A.poseName = (k, both) => (k === 'side' && !both ? '站好' : A.POSES[k]);
+  const lineOf = (n) => (Number.isInteger(n) && n > 0 && n <= A.LINES ? n : 0);
   /** 眼下照这一格是什么样：o 是 { theme, pose, frame, line }，写错了、没有的照平常的来；其余的照眼下的记。 */
   A.sketch = (s, id, o) => {
-    const q = o || {};
+    const q = o || {}, theme = themeOf(id, q.theme);
     return {
-      day: s.day, at: Math.round(s.clock * 10) / 10, sky: G.Year.sky(s), theme: themeOf(id, q.theme), her: [s.bazaar.wear, s.wear.hat], him: A.both(s, id) ? G.Zhou.on(s) : null,
-      pose: A.poses(s).includes(q.pose) ? q.pose : 'side', frame: A.frames(s).includes(q.frame) ? q.frame : 'plain', line: q.line > 0 && q.line < A.LINES ? Math.floor(q.line) : 0,
+      day: s.day, at: Math.round(s.clock * 10) / 10, sky: G.Year.sky(s), theme, her: [s.bazaar.wear, s.wear.hat], him: A.both(s, id) ? G.Zhou.on(s) : null,
+      pose: A.poses(s, id, theme).includes(q.pose) ? q.pose : 'side', frame: A.frames(s).includes(q.frame) ? q.frame : 'plain', line: lineOf(q.line),
     };
   };
   /** 照下来，收进那一格（原来那张盖掉），发 album:take { slot, first 头一回照 }；集够了张数，礼当场给，发 album:gift { n, name, furn, frame }。 */
@@ -181,7 +196,7 @@
     const p = s.album.pics[id];
     if (!p) return;
     if (A.frames(s).includes(o.frame)) p.frame = o.frame;
-    if (Number.isInteger(o.line) && o.line >= 0 && o.line < A.LINES) p.line = o.line;
+    if (o.line === 0 || lineOf(o.line)) p.line = o.line;
   };
   /** 下一份礼；都给完了是 null。 */
   A.next = (s) => A.GIFTS.find((q) => !s.album.got[q.n]) || null;
@@ -232,7 +247,7 @@
       out.pics[id] = {
         day: day(p.day) ? p.day : Math.max(1, s.day || 1), at: G.clamp(+p.at || 12, 0, 24), sky: typeof p.sky === 'string' ? p.sky : '晴天', theme: themeOf(id, p.theme),
         her: dress(p.her, [G.CLOTHES, G.HATS]), him: Array.isArray(p.him) ? dress(p.him, [G.HIS, G.HIS, G.HIS]) : null,
-        pose: A.POSES[p.pose] ? p.pose : 'side', frame: p.frame === 'plain' || out.frames[p.frame] ? p.frame : 'plain', line: [1, 2].includes(p.line) ? p.line : 0,
+        pose: Object.hasOwn(A.POSES, p.pose) ? p.pose : 'side', frame: p.frame === 'plain' || out.frames[p.frame] ? p.frame : 'plain', line: lineOf(p.line),
       };
       if (day(p.late) && out.pics[id].him) out.pics[id].late = p.late;
     }
