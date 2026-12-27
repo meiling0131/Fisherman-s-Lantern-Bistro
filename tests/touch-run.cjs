@@ -126,6 +126,18 @@ module.exports = ({ assert, forward, settle, onScreen, says, layout }) => {
     const got = await p.evaluate(() => G.state.run.plan.got);
     assert.ok(got >= 4, `只点大按钮，六条抓到 ${got} 条`);
 
+    // 最后一条刚到手、按钮上的字还没换过来，又落下一指：人留在岸边等下一波，平常的鱼远近都不去管
+    await shore(p, { clock: 8.98, plan: { at: 9, kind: 'river', waves: [['shiyu', 3], ['shiyu', 3]] } });
+    await p.evaluate(() => { G.Actor.place(G.player, 13, 21); });
+    await p.waitForFunction(() => { G.UI.refresh(); return document.querySelector('.service').dataset.action === 'spear'; }, null, { timeout: 15000 });
+    assert.equal(await p.evaluate(() => {
+      const me = G.player;
+      G.fish.length = G.spears.length = me.cooldown = 0;
+      for (const d of [24, G.tool(G.state).range * 16 + 30]) Object.assign(G.Fishing.add('trout', me.x - 8, me.y - d), { x: me.x - 8, y: me.y - d });
+      document.querySelector('.service').click();
+      return `${me.intent ? '走开了' : '留在岸边'}，叉出去 ${G.spears.length} 下`;
+    }), '留在岸边，叉出去 0 下');
+
     await shore(p, { clock: 8.98, plan: { at: 9, kind: 'river', waves: [['shiyu', 3], ['shiyu', 3]] } });
     await p.evaluate(() => G.Actor.place(G.player, 16, 19));
     await settle(p);

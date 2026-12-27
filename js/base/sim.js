@@ -608,6 +608,8 @@
     const c = G.Restaurant.waiting().filter((q) => !p.orders.includes(q) && far(q) < BY_TABLE).sort((a, b) => far(a) - far(b))[0];
     return c ? { kind: 'serve', label: p.serve ? '再端一份' : '上菜', target: c } : null;
   }
+  /** 正站在岸边等稀客：远处平常的鱼不去追，走开了就错过下一波。 */
+  const waits = (s) => { const q = !G.Town.at && G.Events.shore.guide(s); return !!q && !!q.hush; };
   /** 圈里的鱼、跟前的东西、稍远一点的鱼。镇上的人和摊子都挨着水，跟前有正事就先办。 */
   function around(s, p) {
     const best = beside();
@@ -619,7 +621,7 @@
     if (f) return { kind: 'fish', label: verb(f), target: f };
 
     if (best) return best;
-    const g = !p.steer && G.Fishing.nearest(p.x, p.y, r + FAR_FISH, (q) => ok(q) && findStand(q.x, q.y, r - 2));
+    const g = !p.steer && !waits(s) && G.Fishing.nearest(p.x, p.y, r + FAR_FISH, (q) => ok(q) && findStand(q.x, q.y, r - 2));
     return g ? { kind: 'far', label: verb(g), target: g } : null;
   }
 

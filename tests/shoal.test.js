@@ -658,6 +658,26 @@ test('隔得远的，点一下就走过去、够得着了自己出手；动作�
   assert.ok(k.run.plan.got >= 5, `只按动作键，抓到 ${k.run.plan.got} 条`);
 });
 
+test('站在岸边等稀客：动作键不领着人去追远处平常的鱼，跟前的照样抓；没有稀客的日子、人不在岸边，照旧', () => {
+  const s = onShore('river', 'shiyu', 3), p = G.player, far = G.tool(s).range * 16 + 30;
+  const put = (d) => { G.fish.length = 0; const f = G.Fishing.add('trout', p.x - 8, p.y - d); f.x = p.x - 8; f.y = p.y - d; return f; };
+  const f = put(far), plan = s.run.plan;
+  s.run.plan = null;
+  assert.deepEqual([(G.Sim.near() || {}).kind, (G.Sim.near() || {}).target === f], ['far', true], '平常日子，走过去抓');
+  s.run.plan = plan;
+  assert.notEqual((G.Sim.near() || {}).kind, 'far', '快来了，站着等');
+  s.clock = 8.5; G.Sim.update(1 / 30);
+  assert.ok(E.run && E.run.rare);
+  put(far);
+  assert.notEqual((G.Sim.near() || {}).kind, 'far', '两波当中，站着等');
+  put(20);
+  assert.equal(G.Sim.near().kind, 'fish', '跟前的照样抓');
+  G.Actor.place(p, 13, 27);
+  put(far);
+  assert.equal(E.shore.guide(s).hush, undefined, '走开了');
+  assert.equal((G.Sim.near() || {}).kind, 'far', '走开了的，照旧');
+});
+
 test('快来了：箭头指到岸边，走过去就到；站在那儿等着就不指了；歇着的提前叫起来', () => {
   for (const kind of ['river', 'sea']) {
     const s = wheeled(9), at = E.STAND[kind];
