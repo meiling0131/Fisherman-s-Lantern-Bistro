@@ -11,14 +11,14 @@ const code = ['base/carry.js', 'base/cloudsync.js', 'ui/save.js'].map((f) => new
 const raw = (day, clock, did, more) => JSON.stringify(Object.assign({ v: 1, savedAt: day, day, clock, coins: 0, buildings: { restaurant: 5 }, did }, more));
 const dids = (text) => { try { return JSON.parse(text).did; } catch (e) { return []; } };
 
-/** 一个浏览器存着的东西。full：满了，留底写不进去，别的照常；room：一共放得下多少字。 */
+/** 一个浏览器存着的东西。full：满了，留底写不进去，别的照常；room：一共放得下多少字；left：再写几回这一页就让系统收走了。 */
 function browser(text) {
   const m = new Map(text ? [[KEY, text]] : []);
   const box = {
-    full: false, room: Infinity,
+    full: false, room: Infinity, left: Infinity,
     size: () => [...m.values()].join('').length,
     getItem: (k) => (m.has(k) ? m.get(k) : null),
-    setItem: (k, v) => { if ((box.full && /kept$/.test(k)) || box.size() - (m.get(k) || '').length + v.length > box.room) throw new Error('满了'); m.set(k, String(v)); },
+    setItem: (k, v) => { if (--box.left < 0) return; if ((box.full && /kept$/.test(k)) || box.size() - (m.get(k) || '').length + v.length > box.room) throw new Error('满了'); m.set(k, String(v)); },
     removeItem: (k) => m.delete(k),
     has: (word) => [...m.values()].some((v) => v.includes(word)),
   };
@@ -205,6 +205,17 @@ test('设备一个字也多放不下了：眼下这份最要紧，另存的那�
     a.play('又玩了好一会儿' + i);
     assert.equal(a.S.now('auto'), true);
     assert.deepEqual(main(box), [36, 12 + i]);
+  }
+});
+
+test('存到一半页面让系统收走了：下回打开是新的那份，不是上回存的', () => {
+  for (const left of [1, 2]) {
+    const box = browser(raw(36, 6, [1])), a = open(box);
+    a.start(); a.play('家具', 0);
+    box.left = left;
+    a.S.now('auto');
+    box.left = Infinity;
+    assert.deepEqual(open(box).G.state.did, [1, '家具'], `写完 ${left} 回`);
   }
 });
 

@@ -118,9 +118,10 @@
   Sv.fate = () => (store ? '收进留底，在「搬存档」里换得回来' : '就没了，这个浏览器存不住');
   /** 手里这份的原文；还没玩过是空的。停在标题页的时候就是存着的那份，几时存的照原样写着。 */
   Sv.raw = () => {
-    if (G.isBlank(G.state)) return '';
-    if (known && G.UI.titleShown() && read(KEY) === known) return known;
-    try { return G.serialize(G.Sim.snapshot()); } catch (e) { return known; }
+    let s;
+    try { s = G.Sim.snapshot(); } catch (e) { return known; }
+    if (G.isBlank(s)) return '';
+    return known && G.UI.titleShown() && read(KEY) === known ? known : G.serialize(s);
   };
 
   /**
@@ -155,9 +156,9 @@
     try { snap = G.Sim.snapshot(); } catch (e) { return false; }
     const text = JSON.stringify(snap);
     if (hit) keep(read(KEY), 'tab');
-    const ok = !!store && (!owed.length || shelf(Sv.kept())) && (write(KEY, text) || (drop(LAST_KEY), write(KEY, text)));
+    // 另存的那一遍在前：写到一半页面没了，留下的也是新的。地方不够就不要它，也别留着老的来对
+    const ok = !!store && (!owed.length || shelf(Sv.kept())) && ((write(LAST_KEY, text) && write(KEY, text)) || (drop(LAST_KEY), write(KEY, text)));
     if (ok) {
-      if (!write(LAST_KEY, text)) drop(LAST_KEY);           // 另存的一遍放不下就不要，别留着老的来对
       known = text;
       status.local = 'ok';
       status.savedAt = snap.savedAt;

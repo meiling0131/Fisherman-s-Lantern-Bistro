@@ -173,10 +173,10 @@ module.exports = ({ assert, WIDE, TALL }) => {
   /** 每晚睡下留一个存档点：日结里说存好了没有，进度只在这一处就提醒带走一份；隔天后悔了，点一下回到那一晚，回去过一趟它也还在。 */
   async function nightly({ p }) {
     const q = await device(p, { raw: await save(p, 35) }), line = () => q.textContent('.sum-sheet .saved'), nights = () => q.evaluate(() => G.Save.kept().filter((k) => k.why === 'night').map((k) => JSON.parse(k.raw).day));
-    const sleep = async () => {
-      await q.evaluate(() => { G.Panels.close(); if (G.Scenes.on()) G.Scenes.stop(); for (const w of [G.Tale, G.Side, G.Days]) w.hold = () => false; G.Side.due = () => ''; G.Tale.due = () => false; G.Sim.sleep(); });
-      await q.waitForSelector('.sum-sheet .saved');
-    };
+    const sleep = async (at = q) => {
+      await at.evaluate(() => { G.Panels.close(); if (G.Scenes.on()) G.Scenes.stop(); for (const w of [G.Tale, G.Side, G.Days]) w.hold = () => false; G.Side.due = () => ''; G.Tale.due = () => false; G.Sim.sleep(); });
+      await at.waitForSelector('.sum-sheet .saved');
+    }, broke = (at) => at.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('满了'); }; });
     await q.tap('[data-a=start]');
     await q.waitForFunction(() => !G.UI.titleShown());
     await sleep();
@@ -207,11 +207,20 @@ module.exports = ({ assert, WIDE, TALL }) => {
     assert.doesNotMatch(await line(), /就没了/, '这几天带走过了，别天天催');
     // 存不进去的那晚：如实说，不说存好了
     await q.tap('.sum-sheet [data-a=next]');
-    await q.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('满了'); }; });
+    await broke(q);
     await sleep();
     assert.match(await line(), /没存上/);
     assert.equal(await q.locator('.sum-sheet [data-a=file]').count(), 1);
-    await done(q);
+    // 头一天什么都没干就睡了，又存不进去：也带得走
+    const first = await device(p, {});
+    await first.tap('[data-a=start]');
+    await first.waitForFunction(() => !G.UI.titleShown());
+    await broke(first);
+    await sleep(first);
+    await first.tap('.sum-sheet [data-a=file]');
+    await first.waitForFunction(() => window.SENT);
+    assert.match(await first.evaluate(() => window.SENT[0]), /第2天/);
+    await done(q, first);
   }
 
   /** 存档读不出来：不当成没玩过，说一声；就算从头玩起，原来那份一个字不少地收着，能存成文件发出来。 */
