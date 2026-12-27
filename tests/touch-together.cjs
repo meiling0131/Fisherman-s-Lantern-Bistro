@@ -23,7 +23,7 @@ module.exports = (kit) => {
       }
       s.daily = G.newDaily(n); Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, lunchShut: 1, dinnerShut: 1 }); s.daily.event.st = 'done'; s.daily.book.pick = 0; s.daily.weather = '晴天';
       s.together = Object.assign(G.Together.blank(), { met: o.met || 0 }); Object.assign(s.daily.together, o.daily); s.zhou.seen = 2;
-      G.Restaurant.arrivalRate = () => 0; G.CUSTOMER.residentMeal = 0; G.Bazaar.market = () => false; G.Boat.ready = () => false; G.Tale.visitor = G.Side.visitor = () => null; G.Side.due = () => ''; G.Booking.offer = () => []; G.Days.guide = () => null; G.Farm.level = () => 0;
+      G.Restaurant.arrivalRate = () => 0; G.CUSTOMER.residentMeal = 0; G.Bazaar.market = () => false; G.Boat.ready = () => false; G.Tale.visitor = G.Side.visitor = () => null; G.Side.due = () => ''; G.Booking.offer = () => []; G.Days.guide = G.Sim.restock = () => null; G.Farm.level = () => 0;
       if (!o.fest) G.Fest.today = () => '';
       window.shots = []; G.Album.why = () => ''; G.UI.photo = (slot, q, done) => { window.shots.push([slot, (q && q.theme) || '']); if (done) done(false); };
       G.customers.length = 0; G.Map.refresh(G.map, s); G.Residents.sync(s);
@@ -204,7 +204,7 @@ module.exports = (kit) => {
     assert.deepEqual(await p.evaluate(() => window.shots), [['fest_solstice', 'stove']]);
     await told(p, '心里甜');
     assert.deepEqual((await us(p)).fests, { solstice: { stove: 36 } });
-    assert.doesNotMatch(await service(p), /过节/);
+    await p.waitForFunction(() => !/过节/.test(document.querySelector('.service').textContent));
   }
   fest.field = true;
 

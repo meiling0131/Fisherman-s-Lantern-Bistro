@@ -118,10 +118,10 @@ module.exports = ({ assert, forward, settle, onScreen, says, layout }) => {
     await says(p, '去河边');
     await forward(p, () => !!G.Events.run, 20);
     for (let i = 0; i < 400; i++) {
-      const at = await p.evaluate(() => { const b = document.querySelector('.service'), r = b.getBoundingClientRect(), busy = tug(); return { on: !!G.Events.run || busy, spear: !busy && !b.hidden && b.textContent.startsWith('叉'), x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      const t0 = Date.now(), at = await p.evaluate(() => { const b = document.querySelector('.service'), r = b.getBoundingClientRect(), busy = tug(); return { on: !!G.Events.run || busy, spear: !busy && !b.hidden && b.textContent.startsWith('叉'), x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       if (!at.on) break;
       if (at.spear) { await touch('touchStart', at.x, at.y); await touch('touchEnd'); }
-      await p.waitForTimeout(220);
+      await p.waitForTimeout(Math.max(0, 220 - Date.now() + t0));      // 机器忙的时候一来一回就慢，别让她点得更慢
     }
     const got = await p.evaluate(() => G.state.run.plan.got);
     assert.ok(got >= 4, `只点大按钮，六条抓到 ${got} 条`);
