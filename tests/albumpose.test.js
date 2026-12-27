@@ -15,7 +15,7 @@ const paper = () => {
 };
 globalThis.document = { createElement: paper, addEventListener() {} };
 globalThis.CanvasRenderingContext2D = class { drawImage() {} };
-for (const [, f] of readFileSync(resolve(root, 'index.html'), 'utf8').matchAll(/<script (?:type="late" )?src="(js\/art\/[^"]+)"/g)) require(resolve(root, f));
+for (const [, f] of readFileSync(resolve(root, 'index.html'), 'utf8').matchAll(/<script (?:type="late" )?src="(js\/art\/(?!furnturn)[^"]+)"/g)) require(resolve(root, f));
 
 const A = G.Album, Art = G.AlbumArt, S = G.Sprites, WHEN = [0, 0.5, 1.1, 2.7, 4.9, 6.2];
 const s = Object.assign(G.newState(), { day: 40 });
