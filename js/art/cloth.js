@@ -1,4 +1,5 @@
 // 布庄后来上的十对衣裳，整身照字符画：四季各一对、五个外镇各一对、压箱底的一对；还有各自头上戴的。开了局才下载，没到以前照 look 里的剪裁凑合着画，见 art/sprites.js 的 S.SUIT。
+// 最底下是铺子里的：镜子跟前那一小间、柜台两头的木头人、「新」字牌子。
 // 小人内框 14 × 22：头在第 3–13 行，衣裳从第 14 行画到脚底（第 21 行）。s 是皮肤，w、x 是白和白的暗部，别的字母在各自的 pal 里；行和行之间写 /。
 (function (G) {
   'use strict';
@@ -248,4 +249,41 @@
       '......00....../....hhhhhk..../....2hhhh2..../....222222..../.222222222222./............../.....4..4...../.....4..4...../.....4..4...../.....0..0.....',
       '......00....../....hhhhhk..../....2hhhh2..../....222232..../.222222222342./4............./4............./4............./0.............'),
   });
+
+  // ---------- 铺子里 ----------
+
+  const A = (G.ClothArt = {}), { Px, PAL } = G, { dim, lit } = G.Color, memo = Px.memo();
+  const WOOD = '#a86f42', WOODD = '#7a4a2c', WOODL = '#d29a62';
+  /** 试衣裳的地方，见 ui/cloth.js：她站 her 那儿，他站 him 那儿；只她一个，站 one 那儿。脚都踩在 foot。 */
+  A.STAGE = { w: 48, h: 42, her: 15, him: 33, one: 24, foot: 38 };
+  A.stage = () => memo('stage', () => {
+    const { w, h } = A.STAGE, b = Px.brush(w, h);
+    b.r(0, 0, w, 30, '#f2dcc4');
+    for (let x = 1; x < w; x += 4) b.r(x, 0, 1, 27, '#ead0b4');
+    b.r(0, 27, w, 2, WOOD).r(0, 27, w, 1, WOODL).r(0, 29, w, 1, WOODD).r(0, 30, w, 12, '#c98f5c');
+    for (const [x, y, q] of [[0, 30, 22], [22, 30, 26], [0, 34, 34], [34, 34, 14], [0, 38, 16], [16, 38, 32]]) b.r(x, y, q, 1, '#dba873').r(x + q - 1, y, 1, 4, '#a9713f').r(x, y + 3, q, 1, '#a9713f');
+    // 顶上一根竹竿，挂着染好的料子；两边架上一卷一卷的布头
+    b.r(0, 2, w, 1, WOODD).r(0, 1, w, 1, WOODL);
+    [[6, 7, 12, '#e98aa8'], [13, 6, 9, '#ffd98a'], [19, 9, 14, '#8fc7e8'], [28, 7, 10, '#c8b0ec'], [35, 7, 12, '#a8d48c']].forEach(([x, q, n, c]) => { b.r(x, 1, q, n, c).r(x, 1, 1, n, lit(c, 0.35)).r(x + q - 1, 1, 1, n, dim(c, 0.18)).r(x, n, q, 1, dim(c, 0.25)); for (let i = 1; i < q - 1; i += 2) b.r(x + i, 3 + (i % 4), 1, n - 5, lit(c, 0.18)); });
+    for (const [x, list] of [[0, ['#d8504a', '#5a86c8', '#f0b44a']], [43, ['#6fb0a0', '#c86a9a', '#7a6ac0']]]) { b.r(x, 14, 5, 13, WOODD); list.forEach((c, i) => b.r(x, 15 + i * 4, 5, 3, c).r(x, 15 + i * 4, 5, 1, lit(c, 0.35)).p(x + 2, 16 + i * 4, dim(c, 0.35))); }
+    b.ell(24, 37.6, 22, 4.2, '#8a3a44').ell(24, 37.3, 21, 3.6, '#c8505a').ell(24, 37.3, 18.4, 2.7, '#ffe0b4').ell(24, 37.3, 17, 2.1, '#d86a72');
+    return b.c;
+  });
+
+  // 木头人穿上这一身：没有脸，头上几道木纹，脚底下一块圆座
+  A.doll = (look) => memo('doll:' + JSON.stringify(look), () => {
+    const p = S.pal(look), b = Px.brush(16, 28), g = b.g, turn = {};
+    for (const [from, to] of [[p.s, '#e2b27a'], [p.d, '#e2b27a'], [p.h, '#cf9a64'], [p.k, '#b9834f'], [p.l, '#dba873']]) turn[parseInt(from.slice(1), 16)] = G.Color.hex2rgb(to);
+    b.r(2, 23, 12, 3, PAL.line).r(3, 22, 10, 5, PAL.line).r(3, 23, 10, 3, WOODD).r(3, 23, 10, 2, WOOD).r(4, 24, 8, 1, WOODL);
+    g.drawImage(S.char(look).down[0], 0, 0);
+    const img = g.getImageData(0, 0, 16, 24), d = img.data, face = G.Color.hex2rgb('#e2b27a');
+    for (let i = 0; i < d.length; i += 4) {
+      const x = (i / 4) % 16, y = i / 64 | 0, to = turn[(d[i] << 16) | (d[i + 1] << 8) | d[i + 2]] || (x > 3 && x < 12 && y > 8 && y < 14 && d[i] < 70 && d[i + 1] < 50 ? face : 0);      // 眼睛也抹平
+      if (d[i + 3] && to) [d[i], d[i + 1], d[i + 2]] = to;
+    }
+    g.putImageData(img, 0, 0);
+    for (const [x, y, n] of [[5, 10, 4], [7, 12, 4], [4, 13, 2]]) b.r(x, y, n, 1, '#c48e58');
+    return b.c;
+  });
+  G.Icons.defineMap('cloth_new', ['.rrrrrrrrrrrr.', 'rRRRRRRRRRRRRr', 'rRRwRRRRwwwRRr', 'rwwwwwRwwRRRRr', 'rRwRwRRwRRRRRr', 'rwwwwwRwwwwwRr', 'rRRwRRRwRwRRRr', 'rwwwwwRwRwRRRr', 'rRwwwRRwRwRRRr', 'rwRwRwwRRwRRRr', 'rRRwRRRRRwRRRr', 'rRRRRRRRRRRRRr', '.rrrrrrrrrrrr.'], { r: '#a8281e', R: '#e2442e', w: '#fff6dc' });
 })(globalThis.G = globalThis.G || {});

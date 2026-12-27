@@ -22,7 +22,7 @@
   const urls = {};
   const url = (key, fn) => urls[key] || (urls[key] = fn().toDataURL());
   /** 她穿着这身（戴着这样）的小图。 */
-  const photo = (s, id, hat) => { const k = `${id}|${s.tale.met.porter ? 1 : 0}`; return hat ? url('hat:' + k, () => A.head(s, id)) : url('suit:' + k, () => S.char(S.dressed(s, id)).down[0]); };
+  const photo = (s, id, hat) => { const k = `${id}|${s.tale.met.porter ? 1 : 0}${S.SUIT[id] ? 1 : ''}`; return hat ? url('hat:' + k, () => A.head(s, id)) : url('suit:' + k, () => S.char(S.dressed(s, id)).down[0]); };
   const real = (s) => { look = { dress: s.bazaar.wear, hat: s.wear.hat }; };
 
   // ---------- 右边：一格一件 ----------
@@ -35,9 +35,11 @@
     return `<button class="${cls}" data-a="pick" data-id="${id}" data-hat="${hat ? 1 : ''}">${fit ? '<i>应景</i>' : ''}<img class="${hat ? 'pate' : ''}" src="${photo(s, id, hat)}" alt="" draggable="false">
       <b>${dark ? '？？？' : id ? it.name : '平常那身'}</b><small>${hat && on ? '戴着' : say}</small></button>`;
   }
+  /** 衣橱里列哪几身：布庄还没上架的先不提。 */
+  const dresses = (s) => Object.keys(G.CLOTHES).filter((id) => G.CLOTHES[id].from !== 'mart' || G.Bazaar.shown(s, id));
   const grid = (list) => `<div class="wr-grid">${list.join('')}</div>`;
   function dressPage(s) {
-    const of = (from) => Object.keys(G.CLOTHES).filter((id) => G.CLOTHES[id].from === from);
+    const of = (from) => dresses(s).filter((id) => G.CLOTHES[id].from === from);
     return `<div class="sec">阿锦裁的</div>${grid([card(s, '')].concat(of('jin').map((id) => card(s, id))))}
       <div class="sec">人家送的</div>${grid(of('gift').map((id) => card(s, id)))}
       <div class="sec">大集布庄 <small>${G.Bazaar.level(s) > 2 ? '想要就去大集裁' : '大集升到 3 级，布庄就开张'}</small></div>${grid(of('mart').map((id) => card(s, id)))}
@@ -70,7 +72,7 @@
   function jin(s) {
     const today = W.today(s), fit = W.fit(s), best = !fit && W.best(s);
     return `<div class="wr-jin"><img class="face" src="${url('jin', () => S.char(A.JIN).down[0])}" alt="" draggable="false">
-      <p><b>阿锦（小声）</b>${words(JIN[today[0]])}</p>
+      <p><b>阿锦（小声）</b>${words(W.jin(s) || JIN[today[0]])}</p>
       <div class="wr-now${fit ? ' ok' : ''}">${fit ? `<b>${words(fit)}</b><span>今天小费多一成</span>` : `<b>今天应景 <span class="wr-tags">${today.map((t) => `<span class="on">${W.TAGS[t].name}</span>`).join('')}</span></b><span>有一样对上，小费就多一成</span>`}
       ${best ? '<button class="act" data-a="best">帮我搭一身</button>' : ''}</div></div>`;
   }
@@ -82,7 +84,7 @@
     render: (arg) => {
       const s = G.state, why = W.why(s);
       if (why) return `<div class="empty">${words(why)}</div>`;
-      const hats = Object.keys(G.HATS), all = Object.keys(G.CLOTHES), got = (list) => list.filter((id) => W.has(s, id)).length;
+      const hats = Object.keys(G.HATS), all = dresses(s), got = (list) => list.filter((id) => W.has(s, id)).length;
       return `${G.Zhou.panel ? `<div class="zh-nav">${G.ZhouUI.who('wear')}</div>` : ''}${jin(s)}<div class="wr"><div class="wr-me"><canvas width="${A.W}" height="${A.H}" data-a="spin" aria-label="转个身"></canvas><div class="wr-what">${about(s)}</div></div>
         <div class="wr-side"><div class="filters"><button data-a="tab" data-id="dress" class="${tab === 'dress' ? 'selected' : ''}">衣裳 ${got(all)}/${all.length}</button><button data-a="tab" data-id="hat" class="${tab === 'hat' ? 'selected' : ''}">头饰 ${got(hats)}/${hats.length}</button></div>
         ${tab === 'hat' ? hatPage(s) : dressPage(s)}</div></div>`;
@@ -138,10 +140,10 @@
     G.bus.on('wear:got', ({ id }) => { gift = id; G.UI.toast(`收到「${thing(id).name}」，挂进衣橱了`, 'good'); });
     // 衣橱到日子的那天早上说一声（别的到日子的东西在 ui/toast.js 里说）
     G.bus.on('day:start', () => { const s = G.state; if (!s.wear.seen && G.Gate.today(s).some((q) => q.key === 'wardrobe')) G.UI.toast('小屋里多了只衣橱，条子上只有两个字：阿锦', 'good'); });
-    // 客人夸一句：只有真应景的日子
+    // 客人夸一句：应景的日子，或者身上那身值得单说
     G.Town.hear('customer:served', ({ customer: c }) => {
       const s = G.state;
-      if (c.home || !W.wears(s) || !G.Sim.seen(c.actor)) return;
+      if (c.home || !W.praise(s, 0) || !G.Sim.seen(c.actor)) return;
       if (praised === s.day && Math.random() >= PRAISE) return;
       praised = s.day;
       G.Render.float(c.actor.x, c.actor.y - 38, W.praise(s, Math.random()), { color: '#ffe9a8', dur: 2.6 });

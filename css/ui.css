@@ -2755,6 +2755,28 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
   .zh-view { position: relative; top: 0; padding: 0; }
 }
 
+/* 布庄：镜子里站两个人，一张卡是一对 */
+.cl-me { align-items: center; }
+.cl-what { justify-self: stretch; display: flex; flex-direction: column; gap: 8px; }
+.cl-what p, .cl-row p { margin: 0; }
+.cl-row { grid-column: 1 / -1; justify-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) 118px; align-items: center; gap: 8px; }
+.cl-row p { font-size: 13px; line-height: 1.35; color: var(--ink-soft); }
+.cl-row b { display: block; font: normal 18px/1.25 var(--font-display); color: var(--wood-dark); }
+.cl-row .maxed { padding: 0; font-size: 14px; text-align: center; }
+.cl-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.cl-card b span { display: block; }
+.cl-next { grid-template-columns: 90px minmax(0, 1fr); }
+.cl-sheet .wr-side > .act { margin-top: 10px; }
+.cl-next img { height: 72px; filter: brightness(0); opacity: 0.32; }
+@media (max-width: 699px) {
+  .cl-me { grid-template-columns: 198px minmax(0, 1fr); }
+  .zh-sheet .cl-me canvas { width: 192px; height: 168px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .cl-sheet .wr { grid-template-columns: 250px minmax(0, 1fr); }
+  .cl-me { grid-template-columns: 150px minmax(0, 1fr); }
+}
+
 /* ---------- 和阿舟一起出门、过节 ---------- */
 .dest .with { display: flex; align-items: center; gap: 5px; margin: 0 0 4px; color: #b0324a; }
 .dest .with.off { color: var(--ink-soft); } .dest .with.off img { filter: grayscale(1); opacity: 0.5; }
