@@ -229,6 +229,21 @@ module.exports = ({ assert, WIDE, TALL }) => {
     await q.waitForFunction(() => window.SENT);
     assert.equal(await q.evaluate(() => window.SENT[1]), raw);
     await done(q);
+    // 读得出来，可是有一处坏了、开不了局：标题页照样出来；换回来也不成，眼下这局不动，那份能存成文件带出来
+    const hurt = JSON.stringify(Object.assign(JSON.parse(await save(p, 35)), { residents: [{ house: '没有这间' }] })), h = await device(p, { raw: hurt });
+    assert.match(await h.textContent('.title-page'), /没读出来/);
+    await h.tap('[data-a=start]');
+    await h.evaluate(() => { if (G.Scenes.on()) G.Scenes.stop(); G.state.day = 2; G.Save.now('manual'); G.Panels.open('carry'); });
+    await h.tap('.sheet .row:has-text("第 35 天"):has-text("换回来")');
+    await yes(h);
+    await h.waitForSelector('.sheet .note.warn:has-text("打不开")');
+    assert.deepEqual(await h.evaluate(() => [G.state.day, G.UI.titleShown()]), [2, false]);
+    await h.tap('.sheet .row:has-text("第 35 天"):has-text("存成文件")');
+    await h.waitForFunction(() => window.SENT);
+    assert.equal(await h.evaluate(() => window.SENT[1]), hurt);
+    await h.evaluate(() => G.Panels.close());
+    assert.equal(await h.evaluate(() => G.Save.now('manual')), true, '接着玩、照常存');
+    await done(h);
     // 浏览器干脆不让存：留不了底，就别说收进留底
     const ctx = await p.context().browser().newContext(PHONE);
     await ctx.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('不让'); } }));
@@ -241,7 +256,7 @@ module.exports = ({ assert, WIDE, TALL }) => {
     await done(r);
   }
 
-  /** 同一个浏览器开着两页：在新的那页玩了几天，回旧的那页看一眼再走，进度不能退回去；旧的那页回到标题页，接着新的玩。 */
+  /** 同一个浏览器开着几页：在新的那页玩了几天，回旧的那页看一眼再走，进度不能退回去；旧的那页回到标题页，接着新的玩。 */
   async function twice({ p }) {
     const old = await save(p, 36), a = await device(p, { raw: old }), b = await tab(a.context()), title = await tab(a.context());
     await a.tap('[data-a=start]');
@@ -265,18 +280,31 @@ module.exports = ({ assert, WIDE, TALL }) => {
     await a.evaluate(() => { G.state.day = 42; G.Save.now('manual'); });
     assert.equal(await stored(a), 42, '接上以后，照常存');
     // 还开着一页旧版的（2.4 和以前的不看这些），拿三十六天的又盖了一回：这边玩得更久，接着玩、存回来，那份也不扔
+    const back = (q) => q.evaluate(([k, t]) => localStorage.setItem(k, JSON.stringify(Object.assign(JSON.parse(t), { savedAt: Date.now() + 9000 }))), [KEY, old]);
     for (const how of ['存一次', '回来看一眼再存']) {
-      await a.evaluate(([k, t]) => localStorage.setItem(k, JSON.stringify(Object.assign(JSON.parse(t), { savedAt: Date.now() + 9000 }))), [KEY, old]);
+      await back(a);
       if (how !== '存一次') { await turn(a, false); await a.waitForTimeout(200); }
       assert.deepEqual(await a.evaluate(() => [G.UI.titleShown(), G.Save.now('manual'), G.state.day]), [false, true, 42], how);
       assert.equal(await stored(a), 42, how);
     }
-    assert.deepEqual(await a.evaluate(() => G.Save.kept().filter((k) => k.why === 'tab').map((k) => JSON.parse(k.raw).day)), [36], '只留最近的一份，不把别的挤掉');
+    assert.equal(await a.evaluate((t) => G.Save.kept().filter((k) => k.why === 'tab' && G.Carry.same(k.raw, t)).length, old), 1, '一样的只留一份，不把别的挤掉');
     // 一直停在标题页的那页，上头写的还是老日子：点了继续也得是新的
     await title.tap('[data-a=start]');
     await playing(title, 42);
     assert.equal(await stored(title), 42);
-    await done(a);
+    // 新的全关了，旧版的那页才盖：再打开，还是玩到四十三天的那份
+    await title.evaluate(() => { G.state.day = 43; G.Save.now('manual'); });
+    const blank = await a.context().newPage();
+    await blank.goto(PAGE.replace('index.html', 'css/ui.css'));
+    for (const q of [a, b, title]) { assert.deepEqual(q.errors, []); await q.close(); }
+    await back(blank);
+    assert.equal(await stored(blank), 36);
+    const again = await tab(blank.context());
+    assert.match(await again.textContent('[data-a=start]'), /第 43 天/);
+    await again.tap('[data-a=start]');
+    await playing(again, 43);
+    assert.equal(await stored(again), 43);
+    await done(again);
   }
 
   /** 在 Claude 里打开的：云端那份不用它，盖掉以前也留个底；那儿不让下载、不让分享、不让读剪贴板，就只摆能用的，不说假话。 */

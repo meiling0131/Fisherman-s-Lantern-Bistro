@@ -85,8 +85,29 @@ test('每晚睡下的存档点另算：最近三晚的都在，重开多少回�
   assert.deepEqual(nights(), [105, 104, 103], '换下来的几份把存档点挤掉了');
   list = C.keep(list, raw(5), 'swap', 300);
   assert.deepEqual(nights(), [105, 104, 103], '和存档点一模一样的一份换下来，存档点也还在');
-  for (let i = 0; i < 4; i++) list = C.keep(list, raw(60 + i), 'tab', 400 + i);
-  assert.deepEqual([nights(), list.length, list.filter((k) => k.why === 'tab').map((k) => k.at)], [[105, 104, 103], C.KEEP + 1 + 3 + 1, [403]], '两页你盖我、我盖你，也只占一个位置');
+});
+
+test('另一个页面的另算：两页你盖我、我盖你，也只占两个位置，玩得久的那份挤不掉', () => {
+  let list = [{ raw: raw(50), why: 'new', at: 1 }];
+  const tabs = () => list.filter((k) => k.why === 'tab').map((k) => [C.card(k.raw).day, k.at]);
+  for (const [day, at] of [[41, 400], [36, 401], [37, 402], [36, 403]]) list = C.keep(list, raw(day), 'tab', at);
+  assert.deepEqual(tabs(), [[36, 403], [41, 400]]);
+  list = C.keep(list, raw(41).replace(/"savedAt":\d+/, '"savedAt":9'), 'tab', 404);
+  assert.deepEqual(tabs(), [[41, 404], [36, 403]], '只差几时存的，算同一份');
+  assert.equal(list.length, 3);
+});
+
+test('同一时刻放进去的几份各有各的号：点哪份换哪份，不会认错', () => {
+  let list = [];
+  for (const [day, why] of [[30, 'new'], [31, 'swap'], [32, 'tab'], [33, 'night']]) list = C.keep(list, raw(day), why, 7);
+  assert.deepEqual(list.map((k) => [C.card(k.raw).day, k.at]), [[33, 10], [32, 9], [31, 8], [30, 7]]);
+});
+
+test('谁玩得久：先比天数再比钟点，读不出来的最短', () => {
+  const at = (day, clock) => ({ day, clock });
+  assert.ok(C.more(at(5, 6), at(4, 23)) > 0 && C.more(at(5, 6), at(5, 7)) < 0);
+  assert.deepEqual([C.more(at(5, 6), at(5, 6)), C.more(null, null)], [0, 0]);
+  assert.ok(C.more(null, at(1, 6)) < 0 && C.more(at(1, 6), null) > 0);
 });
 
 test('换新版以前的那份另算：只留最近一回的，不占别的位置', () => {

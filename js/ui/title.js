@@ -21,7 +21,7 @@
     title: '重新开始',
     text: `从第一天重新来。\n现在这份${G.Save.fate()}。`,
     yes: '重新开始', no: '算了',
-    onYes: () => { if (G.Save.wipe()) { G.Panels.close(); G.Main.begin(G.newState()); done(); } },
+    onYes: () => { if (G.Save.wipe()) { G.Main.begin(G.newState()); done(); } },
   });
 
   U.showTitle = (hasSave) => {
@@ -47,11 +47,7 @@
       G.Audio.unlock();
       if (b.dataset.a === 'carry') G.Panels.open('carry');
       else if (b.dataset.a === 'new') U.restart(hide);
-      else {
-        const s = G.Save.newer();                       // 停在这儿的时候，别的页面又玩了几天
-        if (s) G.Main.begin(s);
-        hide();
-      }
+      else { G.Save.newer(); hide(); }                  // 停在这儿的时候，别的页面可能又玩了几天
     });
     document.getElementById('layer').appendChild(page);
     G.Scenes.backdrop(page.querySelector('canvas'));

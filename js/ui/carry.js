@@ -4,8 +4,9 @@
 
   const P = G.Panels, C = G.Carry, { node } = G.UI, U = (G.CarryUI = {});
   const EARLY = 3;                 // 头两晚还没什么好丢的，不提醒
-  const WHY = { night: '睡下时存的', new: '重新开始以前的', swap: '换下来的', broken: '这一版读不出来，原样收着', build: '换新版以前的', tab: '另一个页面存的' };
+  const WHY = { night: '睡下时存的', new: '重新开始以前的', swap: '换下来的', broken: '这一版读不出来，原样收着', build: '换新版以前的', tab: '另一个页面的' };
   const BAD = { none: '这里头没有存档码。', cut: '这串不全，回去重新复制一遍。', newer: '这是更新的版本存的。先刷新一下，再来搬。' };
+  let dud = 0;                     // 留底里哪一条试过打不开（它的 at）：换不回来，就让它能存成文件带走
 
   const when = (t) => { const d = new Date(t); return `${d.getMonth() + 1} 月 ${d.getDate()} 日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   /** 一处的回话：out 带走那边，into 搬进来那边。直接改字，不重画，粘贴框里的东西还在。 */
@@ -48,10 +49,10 @@
   U.take = () => { const raw = G.Save.raw(); if (G.Save.boxed()) clip(); else send(C.pack(raw), fileName(C.card(raw).day), took); };
   /** 日结底下的一句：今晚存好了没有；进度只在这一处的，提醒带走一份。 */
   U.night = () => {
-    const bad = G.Save.status.local !== 'ok', alone = G.state.day >= EARLY && G.Save.alone();
-    const text = bad ? '这台设备存不下，关掉页面就没了。' : !alone ? '想回到这一晚，去设置里点「搬存档」。'
+    const { local, night } = G.Save.status, bad = local !== 'ok', alone = G.state.day >= EARLY && G.Save.alone();
+    const text = bad ? '这台设备存不下，关掉页面就没了。' : !night ? '可是设备满了，存档点留不下。' : !alone ? '想回到这一晚，去设置里点「搬存档」。'
       : G.UI.desk() ? '只在桌面版里，删了图标就没了。' : '只在这个浏览器里，清了数据就没了。';
-    return `<div class="saved"><p class="note${bad ? ' warn' : ''}"><b>${bad ? '今晚没存上' : '今晚存好了'}</b>${G.UI.phrases(text)}</p>${bad || alone ? '<button class="act alt" data-a="file">带走一份</button>' : ''}</div>`;
+    return `<div class="saved"><p class="note${bad || !night ? ' warn' : ''}"><b>${bad ? '今晚没存上' : '今晚存好了'}</b>${G.UI.phrases(text)}</p>${bad || !night || alone ? '<button class="act alt" data-a="file">带走一份</button>' : ''}</div>`;
   };
 
   // ---------- 搬进来 ----------
@@ -61,7 +62,12 @@
     P.confirm({
       title: from ? '换回这一份' : '接着这份玩', yes: '接着玩', no: '算了', danger: false,
       text: `${C.line(c)}${c.savedAt ? `\n${when(c.savedAt)}存的` : ''}${mine ? `\n眼下这份（第 ${mine.day} 天）${G.Save.fate()}。` : ''}`,
-      onYes: () => G.Save.swap(state, from ? 'back' : 'carry', `接上了，第 ${c.day} 天`, from),
+      onYes: () => {
+        if (G.Save.swap(state, from ? 'back' : 'carry', `接上了，第 ${c.day} 天`, from)) return;
+        if (from) dud = from.at;
+        P.open('carry');
+        say('into', '这一份有地方坏了，打不开。原来的没动。', true);
+      },
     });
   }
   /** 收到一段字：是存档就问，不是就说哪儿不对。 */
@@ -79,7 +85,7 @@
   const row = (k) => {
     const c = C.unpack(k.raw).state && C.card(k.raw);
     return `<button class="row news keep" data-a="kept" data-at="${k.at}"><span><b class="name">${c ? C.line(c) : '读不出来的一份'}</b>
-      <span class="desc">${WHY[k.why]} · ${when(k.at)}</span></span><b>${c ? '换回来' : G.Save.boxed() ? '复制' : '存成文件'}</b></button>`;
+      <span class="desc">${WHY[k.why]} · ${when(k.at)}</span></span><b>${c && k.at !== dud ? '换回来' : G.Save.boxed() ? '复制' : '存成文件'}</b></button>`;
   };
   const rows = (name, tip, list) => (list.length ? `<div class="sec">${name}<small>${tip}</small></div>${list.map(row).join('')}` : '');
   P.define('carry', {
@@ -114,7 +120,7 @@
       else if (a === 'paste') paste();
       else if (a === 'kept') {
         const k = G.Save.kept().find((q) => q.at === +d.at), got = C.unpack(k.raw);
-        if (got.state) offer(got.state, k);
+        if (got.state && k.at !== dud) offer(got.state, k);
         else if (G.Save.boxed()) copy(k.raw).then((ok) => tell(ok ? '复制好了。' : '这儿不让复制。', !ok));
         else send(k.raw, fileName('？'), tell);
       }

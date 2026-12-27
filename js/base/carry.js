@@ -5,7 +5,7 @@
 
   const C = (G.Carry = {});
   C.KEEP = 3;                                  // 换下来的最多留几份
-  C.OWN = { night: 3, build: 1, tab: 1 };      // 这几样另算，各留最近的几份，换回来过也还在：每晚睡下的存档点、换新版以前的、另一个页面存的
+  C.OWN = { night: 3, build: 1, tab: 2 };      // 这几样另算，各留各的，换回来过也还在：每晚睡下的存档点、换新版以前的、另一个页面的
 
   /** 一份存档原文的摘要；读不出来是 null。 */
   C.card = (raw) => {
@@ -14,6 +14,11 @@
       return s.day > 0 ? { day: s.day, clock: s.clock, coins: s.coins, level: s.buildings.restaurant, savedAt: s.savedAt || 0 } : null;
     } catch (e) { return null; }
   };
+  /** a 比 b 多玩了多少：正的是 a 更久，0 一样久。给摘要或者一局状态，没有的（读不出来的）最短。 */
+  C.more = (a, b) => (a && b ? a.day - b.day || a.clock - b.clock : !!a - !!b);
+  /** 两份原文是不是同一份：只差几时存的，算同一份。 */
+  C.same = (a, b) => bare(a) === bare(b);
+  const bare = (raw) => raw.replace(/"savedAt":\d+/, '');
   /** 摘要说成一句话。 */
   C.line = (c) => `第 ${c.day} 天 · ${c.coins} 金币 · 小馆 ${c.level} 级`;
 
@@ -45,26 +50,26 @@
       const raw = code ? open(code[2]) : String(said).trim();
       if (JSON.parse(raw).v > G.SAVE_VERSION) return { bad: 'newer' };
       const state = G.deserialize(raw);
-      if (state) return { state };
+      if (state && state.day > 0) return { state };
     } catch (e) { /* 不是存档 */ }
     return { bad: 'none' };
   };
 
   // ---------- 留底 ----------
-  const bare = (raw) => raw.replace(/"savedAt":\d+/, '');                              // 只差几时存的，算同一份
-  const worth = (k) => { const c = C.card(k.raw); return c ? c.day : Infinity; };      // 读不出来的最金贵：丢了就真没了
+  const worth = (k) => { const c = C.card(k.raw); return c ? c.day + c.clock / 24 : Infinity; };      // 读不出来的最金贵：丢了就真没了
   /**
-   * 一份放进留底，返回新的一份单子，新的在前。why：night 睡下时的，new 重新开始，swap 换上了别的，broken 读不出来，build 换新版以前的，tab 另一个页面存的。
-   * 换下来的留满了先丢天数最少的：玩了很久的那份，后头再重开多少回也挤不掉。刚放进来的总在。
+   * 一份放进留底，返回新的一份单子，新的在前。why：night 睡下时的，new 重新开始，swap 换上了别的，broken 读不出来，build 换新版以前的，tab 另一个页面的。
+   * 满了，存档点丢最早的一晚，别的丢玩得最短的：玩了很久的那份，后头再重开多少回也挤不掉。刚放进来的总在。
+   * at 是几时放的，也拿它认是哪一份，所以各不一样。
    */
   C.keep = (list, raw, why, at) => {
-    let room = C.OWN[why];
-    if (room) return [{ raw, why, at }].concat(list.filter((k) => k.why !== why || --room > 0));
-    const out = [{ raw, why, at }].concat(list.filter((k) => C.OWN[k.why] || bare(k.raw) !== bare(raw)));
+    const own = C.OWN[why], peer = (k) => (own ? k.why === why : !C.OWN[k.why]);
+    while (list.some((k) => k.at === at)) at++;
+    const out = [{ raw, why, at }].concat(list.filter((k) => !peer(k) || !C.same(k.raw, raw)));
     for (;;) {
-      const rest = out.filter((k, i) => i && !C.OWN[k.why]);
-      if (rest.length < C.KEEP) return out;
-      out.splice(out.indexOf(rest.reduce((a, b) => (worth(b) <= worth(a) ? b : a))), 1);
+      const rest = out.filter((k, i) => i && peer(k));
+      if (rest.length < (own || C.KEEP)) return out;
+      out.splice(out.indexOf(why === 'night' ? rest.pop() : rest.reduce((a, b) => (worth(b) <= worth(a) ? b : a))), 1);
     }
   };
 })(globalThis.G = globalThis.G || {});

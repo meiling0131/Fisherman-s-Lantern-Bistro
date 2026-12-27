@@ -27,13 +27,18 @@
     try { G.Px.tend(dt); if (G.Scenes.frame(dt)) G.Render.ahead(); else G.Render.draw(dt); } catch (e) { report('draw', e); }
   }
 
-  /** 用给定状态（或新游戏）开局。 */
-  M.begin = (state) => {
+  const open = (state) => {
+    G.Panels.shut();                 // 从前那局的面板不作数了
     G.Scenes.stop();
-    G.Sim.init(state || G.newState());
+    G.Sim.init(state);
     G.Render.reset();
     if (!G.UI.titleShown()) M.enter();
     G.UI.refresh();
+  };
+  /** 换上这一份（没给就是新的一局）开局，返回成没成：读得出来的，有一处坏了也会断在半路，那就退回手里这局。 */
+  M.begin = (state = G.newState()) => {
+    const was = G.state;
+    try { open(state); return true; } catch (e) { console.error('[begin]', e); open(was); return false; }
   };
   /** 进到这一局里：正好是早上，就从小屋的床上醒来。 */
   M.enter = () => { if (G.Home.morning(G.state) && !G.Home.inside) G.Home.wake(); };
@@ -41,13 +46,14 @@
   function start(hot) {
     if (started) return;
     started = true;
-    let state = null, resumed = false;
-    try {
-      if (hot && hot.state) { state = G.deserialize(JSON.stringify(hot.state)); resumed = !!state; }
-    } catch (e) { state = null; }
-    const saved = state ? null : G.Save.loadLocal();
+    const opens = (s) => { try { G.Sim.init(s); return true; } catch (e) { console.error('[start]', e); return false; } };
+    let state = null;
+    try { if (hot && hot.state) state = G.deserialize(JSON.stringify(hot.state)); } catch (e) { state = null; }
+    const resumed = !!state && opens(state);
+    let saved = resumed ? null : G.Save.loadLocal();
+    if (saved && !opens(saved)) { G.Save.spoiled(); saved = null; }       // 标题页照样出来
+    if (!resumed && !saved) G.Sim.init(G.newState());
 
-    G.Sim.init(state || saved || G.newState());
     G.Works.init(); G.FarmView.init();
     G.Lodge.init();
     G.Dress.init();
@@ -60,10 +66,7 @@
     G.Save.init();                                  // 排在界面前头：日结上要说今晚存好了没有，得先存
     G.UI.init({ hasSave: !!saved, resumed });
 
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) G.Save.glance();
-      else if (!G.UI.titleShown()) G.Save.now('hidden');       // 还在标题页，没什么好存的
-    });
+    document.addEventListener('visibilitychange', () => G.Save.turn(document.hidden));
     last = performance.now();
     requestAnimationFrame(frame);
   }
