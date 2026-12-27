@@ -288,7 +288,8 @@
 
   // ---------- 布庄 ----------
 
-  // look 盖在平常那身上，见 art/sprites.js 的 S.her；need：sand、snow 要先去过那个镇，home 要等他回来；tags 哪些日子应景，见 places/wear.js（阿锦裁的、人家送的也写在那儿）
+  // look 盖在平常那身上，见 art/sprites.js 的 S.her；need：写镇的代号是要先去过那个镇，home 要等他回来；tags 哪些日子应景，见 places/wear.js（阿锦裁的、人家送的也写在那儿）
+  // rack：后来上的那十身，哪天有货见下头的「上新」，town 是去过那个镇就有。suit 是整身的画，晚到（art/cloth.js），没到以前照后头那几样凑合。每身都有他的一身配着，见 places/zhou.js
   G.CLOTHES = {
     indigo: { name: '蓝印花布', from: 'mart', tags: ['spring'], coins: 800, desc: '耐洗，沾了鱼腥也不怕', look: { shirtColor: '#4f7fc4', pantsColor: '#35508c', hatColor: '#dfe8f6', apron: false, print: { kind: 'calico', ink: '#eaf1fb', on: 'all' } } },
     bamboo: { name: '竹青短打', from: 'mart', tags: ['summer'], coins: 1500, desc: '袖口扎紧，跑堂利索', look: { shirtColor: '#8fbf6a', pantsColor: '#4f7a4a', cut: '', hatColor: '#d8c27a', sash: '#d8c27a', trim: '#4f7a4a' } },
@@ -299,10 +300,40 @@
     desert: { name: '大漠纱衣', from: 'mart', tags: ['summer'], coins: 14000, need: 'sand', desc: '月牙镇的织娘缝的，沙子进不去', look: { shirtColor: '#f0b04a', pantsColor: '#b8493c', apron: false, hat: 'veil', hatColor: '#e8604c', trim: '#ffe08a', sash: '#4aa3a0' } },
     fur: { name: '雪岭皮袄', from: 'mart', tags: ['winter', 'snow'], coins: 14000, need: 'snow', desc: '云顶镇的皮子，三九天也暖和', look: { shirtColor: '#b98a5f', pantsColor: '#7a4e36', apron: false, cut: 'coat', fur: '#f4efe6', hat: 'fur', hatColor: '#f4efe6' } },
     bride: { name: '红嫁衣', from: 'mart', tags: ['joy'], coins: 30000, need: 'home', desc: '等他回来，就能穿了', look: { shirtColor: '#d8322c', pantsColor: '#b82226', apron: false, hatColor: '#ffcf4d', cut: 'fairy', trim: '#ffcf4d', sash: '#ffcf4d', print: { kind: 'hem', ink: '#ffcf4d', on: 'skirt' } } },
+    huachao: { name: '花朝裙', from: 'mart', tags: ['spring', 'joy'], coins: 5200, rack: 'spring', desc: '一层一层的花瓣，坐下像开了一朵', look: { suit: 'huachao', shirtColor: '#ffe9ee', pantsColor: '#f59ab4', cut: 'gown', apron: false, sash: '#7fc05a', pin: 'c_huachao', hatColor: '#f59ab4', print: { kind: 'petal', ink: '#ffe9ee', on: 'skirt' } } },
+    langhua: { name: '浪花裙', from: 'mart', tags: ['summer', 'sea'], coins: 6000, rack: 'summer', desc: '裙边滚着一道浪，走一步涨一回潮', look: { suit: 'langhua', shirtColor: '#fbfeff', pantsColor: '#4fb0d8', cut: 'gown', apron: false, sleeve: 'bare', sash: '#ffe3a0', pin: 'c_langhua', hatColor: '#4fb0d8', print: { kind: 'petal', ink: '#fbfeff', on: 'skirt' } } },
+    yinxing: { name: '银杏裙', from: 'mart', tags: ['autumn'], coins: 7200, rack: 'autumn', desc: '裙摆一撑开，就是一片大银杏叶', look: { suit: 'yinxing', shirtColor: '#fff8e0', pantsColor: '#ffcf3a', cut: 'gown', apron: false, sash: '#b8642a', pin: 'c_yinxing', hatColor: '#b8642a', print: { kind: 'bars', ink: '#fff0a0', on: 'skirt' } } },
+    xunmei: { name: '寻梅斗篷', from: 'mart', tags: ['winter', 'snow'], coins: 9000, rack: 'winter', desc: '手笼里暖着，梅花替你开在外头', look: { suit: 'xunmei', shirtColor: '#f4eefb', pantsColor: '#a996d8', apron: false, cape: 'cloak', capeColor: '#b3a2dc', fur: '#fffaf4', pin: 'c_xunmei', hatColor: '#d8364e' } },
+    jiangfeng: { name: '江枫裙', from: 'mart', tags: ['autumn', 'fest'], coins: 9000, rack: 'town', need: 'maple', desc: '上头是枫树，下头是河，河里还有灯', look: { suit: 'jiangfeng', shirtColor: '#fff2dc', pantsColor: '#3a3a70', cut: 'gown', apron: false, trim: '#d8402a', sash: '#d8402a', pin: 'c_jiangfeng', hatColor: '#d8402a', print: { kind: 'hem', ink: '#ffc84a', on: 'skirt' } } },
+    gungun: { name: '滚滚斗篷', from: 'mart', tags: ['rain', 'spring'], coins: 11000, rack: 'town', need: 'grove', desc: '戴上帽子，就该坐下来啃笋了', look: { suit: 'gungun', shirtColor: '#46424f', pantsColor: '#46424f', apron: false, cape: 'cloak', capeColor: '#fffdf6', fur: '#46424f', pin: 'c_gungun', hatColor: '#7fc05a' } },
+    feitian: { name: '泉边舞衣', from: 'mart', tags: ['joy', 'fest'], coins: 13000, rack: 'town', need: 'sand', desc: '转一个圈，带子要过一会儿才落下来', look: { suit: 'feitian', shirtColor: '#f0704a', pantsColor: '#2fa8a4', cut: 'gown', apron: false, sleeve: 'bare', sash: '#ffd24a', pin: 'c_feitian', hatColor: '#ffd24a', print: { kind: 'hem', ink: '#ffd24a', on: 'skirt' } } },
+    xueshan: { name: '雪山节盛装', from: 'mart', tags: ['fest', 'winter'], coins: 16000, rack: 'town', need: 'snow', desc: '一身叮叮当当，走到哪儿都知道是你', look: { suit: 'xueshan', shirtColor: '#e0567e', pantsColor: '#3a3f72', apron: false, trim: '#fff8ec', sash: '#ffd24a', pin: 'c_xueshan', hatColor: '#e2483a', print: { kind: 'bars', ink: '#ffd24a', on: 'skirt' } } },
+    mamian: { name: '织金马面裙', from: 'mart', tags: ['joy', 'fest'], coins: 18000, rack: 'town', need: 'capital', desc: '一百道褶子，坐下再站起来，一道不乱', look: { suit: 'mamian', shirtColor: '#fff0d8', pantsColor: '#1f6f9a', cut: 'gown', apron: false, trim: '#ffcf4d', sash: '#d8362c', pin: 'c_mamian', hatColor: '#ffcf4d', print: { kind: 'hem', ink: '#ffcf4d', on: 'skirt' } } },
+    tianyi: { name: '银河天衣', from: 'mart', tags: ['joy', 'fest'], coins: 60000, rack: 'last', desc: '里外翻遍了，找不着一个针脚', look: { suit: 'tianyi', shirtColor: '#f6d3ee', shade: '#c9a2f0', pantsColor: '#3a3f9a', cut: 'fairy', apron: false, trim: '#fff3c0', sash: '#ffe08a', pin: 'c_tianyi', hatColor: '#ffe08a', print: { kind: 'stars', ink: '#fff6c0', on: 'skirt' } } },
   };
+
+  // 上新：外镇那五对，去过那个镇就有。应季的、压箱底的排着队：布庄开张那天（老存档是更新那天）先上当季那一对，往后赶集的日子一天一对，压箱底的最后。
+  // 一对只记她那身的编号，他那身跟着走。记在 state.bazaar.rack = { day 从哪天起上新, seen [看过的新货] }；另外三样 own、wear、him 只在存档里有东西，见 Z.pack
+  const NEW = Object.keys(G.CLOTHES).filter((id) => G.CLOTHES[id].rack), blank = () => ({ day: 0, seen: [], own: [], wear: '', him: '' });
+  /** 排着队的几对：[{ id, day 哪天上 }]；布庄还没开张是空的。 */
+  Z.line = (s) => {
+    const { day } = s.bazaar.rack, order = Object.keys(G.Year.SEASONS), from = Math.max(0, order.indexOf(G.Year.season(s, day))), n = RULES.every;
+    return day ? order.slice(from).concat(order.slice(0, from), 'last').map((q, i) => ({ id: NEW.find((id) => G.CLOTHES[id].rack === q), day: i ? (Math.floor(day / n) + i) * n : day })) : [];
+  };
+  const coming = (s, id) => Z.line(s).find((q) => q.id === id) || { day: Infinity };
+  /** 这一对上架了没有；老早就有的那几身一直在。 */
+  Z.onRack = (s, id) => { const { rack, need } = G.CLOTHES[id]; return !rack || (rack === 'town' ? !G.Town.unseen(s, need) : coming(s, id).day <= s.day); };
+  /** 单子上列不列：排着队还没到的先不提，外镇的列着，好知道该往哪儿去。 */
+  Z.shown = (s, id) => !!s.bazaar.clothes[id] || G.CLOTHES[id].rack === 'town' || Z.onRack(s, id);
+  /** 上了架、还没看过的。 */
+  Z.fresh = (s) => (Z.open(s, 'cloth') ? NEW.filter((id) => Z.onRack(s, id) && !s.bazaar.rack.seen.includes(id)) : []);
+  Z.looked = (s) => { s.bazaar.rack.seen.push(...Z.fresh(s)); };
+  /** 下一对是哪一对、再过几天来：{ id, days }；都来齐了是 null。 */
+  Z.soon = (s) => { const q = Z.line(s).find((o) => o.day > s.day); return q ? { id: q.id, days: q.day - s.day } : null; };
   /** 这身现在为什么裁不了；裁得了是空串。 */
   Z.whyNot = (s, id) => {
-    const need = G.CLOTHES[id].need;
+    const { need, rack } = G.CLOTHES[id], days = coming(s, id).day - s.day;
+    if (rack && rack !== 'town') return Z.onRack(s, id) ? '' : days < 2 ? '明天赶集就到货' : days < Infinity ? `再过 ${days} 天到货` : '布庄还没开张';
     return !need ? '' : need === 'home' ? (s.tale.home > 0 ? '' : '等他回来再裁') : G.Town.unseen(s, need);
   };
   /** 买一身，买了就换上：ok | have | lock | poor。 */
@@ -323,6 +354,23 @@
     s.bazaar.wear = id;
     G.bus.emit('bazaar:wear', { id });
     return true;
+  };
+
+  // 2.4 和以前的页面不认识新来的这些：她身上穿着，衣橱会打不开；他柜子里的，会当坏的扔掉。所以存出去的时候，她身上那身先记在 rack 里，
+  // 他有的、穿的也抄一份在 rack 里（不认识的字段旧页面原样留着），读回来再各归各位。
+  const isNew = (id) => NEW.includes(id), his = (id) => !!G.HIS[id] && isNew(G.HIS[id].pair);
+  /** 存出去的样子；手上这局不动。已经收拾过的（快照），再收拾一回还是那样。 */
+  Z.pack = (s) => {
+    const b = s.bazaar, z = s.zhou, own = Object.keys(z.own).filter((id) => z.own[id] && his(id)), she = isNew(b.wear) ? b.wear : b.wear ? '' : b.rack.wear, him = his(z.wear) ? z.wear : '';
+    return she || own.length ? Object.assign({}, s, { bazaar: Object.assign({}, b, { wear: she ? '' : b.wear, rack: Object.assign({}, b.rack, { own, wear: she, him }) }) }) : s;
+  };
+  /** 读档时收拾：给旧页面留的底放回原处，坏的不要。排在 G.Zhou.clean 前头。旧页面里自己换过衣裳的，照她换的。 */
+  Z.unpack = (s) => {
+    const b = s.bazaar, r = Object.assign(blank(), b.rack), z = s.zhou, list = (v, ok) => (Array.isArray(v) ? v.filter((id, i) => ok(id) && v.indexOf(id) === i) : []), day = Number.isInteger(r.day) && r.day > 0 && r.day <= s.day ? r.day : 0;
+    if (z && z.own && typeof z.own === 'object') { for (const id of list(r.own, his)) z.own[id] = 1; if (!z.wear && his(r.him) && z.own[r.him]) z.wear = r.him; }
+    if (!b.wear && isNew(r.wear)) b.wear = r.wear;
+    if (!b.clothes[b.wear] || !G.CLOTHES[b.wear]) b.wear = '';
+    b.rack = Object.assign(blank(), { day, seen: list(r.seen, isNew) });
   };
 
   // ---------- 戏台 ----------
@@ -412,6 +460,7 @@
     hush = GAP;
     Z.serve(0, s, false, true);
     Z.folk = [];
+    if (!s.bazaar.rack.day && Z.open(s, 'cloth')) s.bazaar.rack.day = s.day;
     const lv = Z.level(s), n = lv && !late(s) ? Math.round((2 + 1.5 * lv) * (Z.market(s) ? 2 : 1)) : 0;
     for (let i = 0; i < n; i++) {
       const at = G.pick(m.spots.fair);

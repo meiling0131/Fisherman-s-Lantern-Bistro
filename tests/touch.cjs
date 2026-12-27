@@ -1496,13 +1496,15 @@ async function market({ p }) {
   await p.waitForFunction(() => /贝壳风铃摆进大堂了/.test(document.querySelector('.toasts').textContent));
   await p.tap('.sheet .x');
 
-  // 布庄：裁一身，当场换上，再换回平常那身
+  // 布庄：挑一身，裁了当场换上；再从底下那颗按钮到衣橱里，换回平常那身
   await stand(p, 'cloth', '看衣裳');
   await p.tap('.act-key');
   await p.evaluate(() => { G.state.coins = 1500; G.Panels.redraw(); });
-  await p.tap('[data-a=dress][data-id=bamboo]');
+  await p.tap('.cl-card[data-id=bamboo]');
+  await p.tap('[data-a=hers][data-id=bamboo]');
   assert.deepEqual(await p.evaluate(() => [G.state.coins, G.state.bazaar.wear]), [0, 'bamboo']);
-  await p.tap('[data-a=wear][data-id=""]');
+  await p.tap('.sheet .body [data-a=closet]');
+  await p.tap('.wr-card[data-id=""]');
   assert.equal(await p.evaluate(() => G.state.bazaar.wear), '');
 }
 

@@ -115,7 +115,7 @@
     flavor: each(() => ({})),          // 改良过的菜：镇 -> 菜 -> { star, add, cut }，见 shop/flavor.js
     branch: each(() => 0),             // 分店哪天开的，0 没开
     full: each(() => 60),              // 分店头几颗星算整价，见 shop/flavor.js
-    bazaar: { sold: 0, told: 0, big: null, tokens: 0, tray: [], decor: {}, fish: {}, clothes: {}, wear: '', best: {}, shows: {} },      // 大集：自家摊位一共卖了多少、彩头、摊上摆什么、换来的摆设、养的金鱼、衣裳、游艺最好成绩、看过的戏，见 places/bazaar.js
+    bazaar: { sold: 0, told: 0, big: null, tokens: 0, tray: [], decor: {}, fish: {}, clothes: {}, wear: '', best: {}, shows: {}, rack: { day: 0, seen: [], own: [], wear: '', him: '' } },      // 大集：自家摊位一共卖了多少、彩头、摊上摆什么、换来的摆设、养的金鱼、衣裳、游艺最好成绩、看过的戏，见 places/bazaar.js
     sea: { got: {}, fed: {}, route: {}, notes: {}, trips: 0, best: { coins: 0, fish: 0 } },      // 出海：灯 -> 这一单每样收了几份、灯 -> 送到过几回、开了哪几条航线、漂流瓶里的条子 -> 哪天捞到、出过几趟、最好的一趟，见 places/sea.js
     bath: { name: '', day: 0, fame: 0, guests: 0, three: 0, eggs: 0, seen: {}, quiet: 0, left: '', crew: {}, dip: 0, met: {}, slip: [] },      // 温泉馆：门头上的名字、名声……每一项是什么见 places/bath.js 开头
     crew: { job: 'fish', sea: 'near', want: {}, off: {}, keep: 20, name: '', trips: 0, n: {}, found: 0, seen: {}, tale: {}, log: [], ask: null, dine: true },      // 雇人开的渔船，每一项是什么见 village/crew.js 开头
@@ -247,8 +247,8 @@
     return target;
   }
 
-  /** 写成存档文件里的那段字。要写成字的只走这一条路：文件里楼的级数是老号，见 levels.js。 */
-  G.serialize = (s) => JSON.stringify(G.Levels.pack(s));
+  /** 写成存档文件里的那段字。要写成字的只走这一条路：文件里楼的级数是老号，见 levels.js；身上的新衣裳给旧页面留了底，见 places/bazaar.js 的 Z.pack。 */
+  G.serialize = (s) => JSON.stringify(G.Levels.pack(G.Bazaar.pack(s)));
 
   /** 解析存档；坏数据返回 null。旧版本或缺字段的存档补齐后可继续用。 */
   G.deserialize = (json) => {
@@ -281,6 +281,7 @@
     G.Terms.clean(data);
     G.Farm.clean(data);
     G.Decor.clean(data);
+    G.Bazaar.unpack(data);
     G.Bath.clean(data);
     G.Crew.clean(data);
     for (const m of [G.Prize, G.Zhou, G.Album, G.Together, G.Events, G.Hawk, G.Bazaar]) m.clean(data);

@@ -1,5 +1,5 @@
 // 「阿舟」那块面板：衣裳（他站在左边让人打扮，旁边是她）、学里（一间学堂，买一样多一样）；别的模块能往里添一页，见 G.UI.zhouTabs。
-// 桌上他的回话、布庄的男装，还有跟他有关的提示、气泡、大按钮也在这儿。规则在 places/zhou.js，话在 story/zhoulore.js，画在 art/zhou.js。开了局才下载。
+// 桌上他的回话，还有跟他有关的提示、气泡、大按钮也在这儿。规则在 places/zhou.js，话在 story/zhoulore.js，画在 art/zhou.js。开了局才下载。
 (function (G) {
   'use strict';
 
@@ -32,7 +32,7 @@
   // ---------- 衣裳：右边一格一件 ----------
 
   function photo(s, id, k) {
-    if (k === 'robe') return url('robe:' + id, () => S.char(S.him(s, [id, '', ''])).down[0]);
+    if (k === 'robe') return url(`robe:${id}${S.SUIT[id] ? 1 : ''}`, () => S.char(S.him(s, [id, '', ''])).down[0]);
     return url(`hat:${id}:${look[0]}`, () => { const c = G.Px.make(16, 15); c.getContext('2d').drawImage(S.char(S.him(s, [look[0], id, ''])).down[0], 0, 0); return c; });
   }
   function card(s, id, k) {
@@ -43,8 +43,10 @@
     return `<button class="${['wr-card', on && 'on', own && 'own', dark && 'dark', why && 'shut', pick === id && 'look'].filter(Boolean).join(' ')}" data-a="pick" data-id="${id}">${it && here && today(s, it) ? '<i>应景</i>' : ''}${pic}<b>${dark ? '？？？' : it ? it.name : base[0]}</b><small>${say}</small></button>`;
   }
   const FROM = [['jin', '阿锦裁的'], ['gift', '人家送的'], ['mart', '大集布庄'], ['prize', '大集彩头铺']];
+  /** 列哪几样：布庄还没上架的，跟她那身一样先不提。 */
+  const listed = (s, k) => Z.list(s, k).filter((id) => { const { pair, from } = G.HIS[id]; return from !== 'mart' || Z.has(s, id) || !G.CLOTHES[pair].rack || G.Bazaar.shown(s, pair); });
   function cards(s) {
-    const list = Z.list(s, kind);
+    const list = listed(s, kind);
     return FROM.map(([from, name]) => {
       const ids = list.filter((id) => G.HIS[id].from === from), all = (from === 'jin' ? [''] : []).concat(ids);
       return all.length ? `<div class="sec">${kind === 'robe' || from !== 'jin' ? name : '阿锦捎来的'}</div><div class="wr-grid">${all.map((id) => card(s, id, kind)).join('')}</div>` : '';
@@ -83,7 +85,7 @@
       <div class="wr-now${two || fit ? ' ok' : ''}"><b>${note[0]}</b><span>${note[1]}</span>${here && better(s) ? '<button class="act" data-a="best">帮他搭一身</button>' : ''}</div></div>`;
   }
   function clothesPage(s) {
-    const count = (k) => { const l = Z.list(s, k); return `${l.filter((id) => Z.has(s, id)).length}/${l.length}`; };
+    const count = (k) => { const l = listed(s, k); return `${l.filter((id) => Z.has(s, id)).length}/${l.length}`; };
     return `${top(s)}<div class="wr zh-wr"><div class="wr-me"><canvas width="${T.w}" height="${T.h}" data-a="spin" aria-label="转个身"></canvas><div class="wr-what">${about(s)}</div></div>
       <div class="wr-side"><div class="filters">${Object.keys(KINDS).map((k) => `<button data-a="kind" data-id="${k}" class="${k === kind ? 'selected' : ''}">${KINDS[k].name} ${count(k)}</button>`).join('')}</div>${cards(s)}</div></div>`;
   }
@@ -247,28 +249,14 @@
     on: () => { if (P.tooSoon()) return; const m = Z.mail(G.state); if (m) Z.read(G.state, m.id); P.close(); G.UI.refresh(); },
   });
 
-  // ---------- 布庄的男装 ----------
-
-  /** 布庄那页翻到男装：他人在，买了就换上；没回来的先叠着。按钮的 data-a 都是 his。 */
-  U.cloth = (s) => `${P.wallet()}<div class="bz-suits">${Z.list(s, 'robe').filter((id) => G.HIS[id].from === 'mart').map((id) => {
-    const it = G.HIS[id], own = Z.has(s, id), on = Z.home(s) && s.zhou.wear === id, why = own ? '' : Z.why(s) || Z.whyNot(s, id), mate = G.CLOTHES[it.pair];
-    const btn = on ? '<span class="maxed">他穿着呢</span>' : own ? (Z.home(s) ? `<button class="act alt" data-a="his" data-id="${id}">给他换上</button>` : '<span class="maxed">做好叠着了</span>') : why ? `<span class="maxed">${words(why)}</span>` : `<button class="act go" data-a="his" data-id="${id}" ${s.coins < it.coins ? 'disabled' : ''}>裁一身<small>${it.coins} 金币</small></button>`;
-    return `<div class="bz-suit${on ? ' on' : ''}${why ? ' shut' : ''}"><img src="${photo(s, id, 'robe')}" alt="" draggable="false"><b>${it.name}</b><p>${words(it.desc)}</p><p class="zh-pair">${words(`跟「${mate.name}」，是一对`)}</p>${btn}</div>`;
-  }).join('')}</div><button class="act alt wide" data-a="his" data-id="">打开他的衣橱，看看别的<small>阿锦裁的，还有帽子、手里拿的</small></button>`;
-  U.clothOn = (s, id) => {
-    if (!id) { P.open('zhou'); return; }
-    if (Z.has(s, id)) { if (!Z.put(s, id)) return; } else if (Z.buy(s, id, 'mart') !== 'ok') return; else G.Audio.play('coin');
-    toast(Z.home(s) ? `${HIM}：${L.WEAR[id]}` : '裁好了，先叠着。想叫他先穿上，衣橱里能捎去', 'good');
-  };
-
   // ---------- 外头的提示、气泡 ----------
 
   const on = G.bus.on, near = G.Town.hear;
   on('zhou:got', ({ id }) => { if (id !== 'jinshi') toast(`收到「${G.HIS[id].name}」，挂进他的衣橱了`, 'good'); });      // 唱名那身是他自己带回来的，那晚不打岔
   on('zhou:kit', ({ id }) => toast(`${G.KIT[id].name}，送到学里了`, 'good'));
   on('zhou:pack', ({ id }) => { if (P.current() !== 'zhou' || G.state.zhou.auto) toast(`食盒里装上${G.RECIPES[id].name}，带去学里了`, 'good'); });
-  /** 客人头顶冒一句。她那身应景的日子，客人还会夸她（见 ui/wear.js），给那一行让出地方。 */
-  const over = (c, text, more) => { if (G.Sim.seen(c.actor)) R.say(c.actor.x, c.actor.y - (W.wears(G.state) ? 49 : 38), text, Object.assign({ color: '#fff3d6', dur: 2.6 }, more)); };
+  /** 客人头顶冒一句。她那身有得夸的日子，客人还会夸她（见 ui/wear.js），给那一行让出地方。 */
+  const over = (c, text, more) => { if (G.Sim.seen(c.actor)) R.say(c.actor.x, c.actor.y - (W.praise(G.state, 0) ? 49 : 38), text, Object.assign({ color: '#fff3d6', dur: 2.6 }, more)); };
   near('customer:ordered', ({ customer: c }) => { if (c.pupil) over(c, L.KID[(c.pupil - 1) % 4][G.state.day % 2]); });
   let was = 0;                           // 上一帧是几秒
   const bye = [], TURNED = 1.1;          // 吃好了往外走的孩子：走出几步（秒）才回头说一句，不跟桌上冒的饭钱叠在一起

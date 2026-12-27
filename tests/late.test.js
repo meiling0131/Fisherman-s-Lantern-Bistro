@@ -12,7 +12,7 @@ const { LATER } = require('./helpers');
 
 const read = (f) => readFileSync(resolve(__dirname, '..', f), 'utf8');
 const files = [...read('index.html').matchAll(/<script (?:type="late" )?src="([^"]+)"/g)].map((m) => m[1]).filter((f) => f !== 'js/main.js');
-for (const [after, f] of [['js/places/snow.js', 'js/places/demo.js'], [files.filter((f) => f.startsWith('js/story/')).pop(), 'js/story/demolore.js'], ['js/art/snowicons.js', 'js/art/demoicons.js'], [files[files.length - 1], 'js/art/demo.js']]) files.splice(files.indexOf(after) + 1, 0, 'tests/sample/' + f);
+for (const [after, f] of [['js/places/snow.js', 'js/places/demo.js'], [files.filter((f) => f.startsWith('js/story/') && !LATER.some((re) => re.test(f))).pop(), 'js/story/demolore.js'], ['js/art/snowicons.js', 'js/art/demoicons.js'], [files[files.length - 1], 'js/art/demo.js']]) files.splice(files.indexOf(after) + 1, 0, 'tests/sample/' + f);
 
 /** 假的浏览器：画布什么都答应，读像素给一片透明；元素什么都有。 */
 function browser() {

@@ -248,6 +248,9 @@
     right: [11, '........ssh...', '......hhhhhk..', '......hhhhkk..', '.......hhkk...'],
   };
 
+  /** 整身的画（look.suit）：{ pal 自己的颜色, down、up、right 各三帧 }，一帧是 [起始行, 行...]，一直画到脚底。写在晚到的 art/cloth.js，没到以前照上头那几样剪裁凑合。 */
+  S.SUIT = {};
+
   const ROWS = 22, COLS = 14;
 
   function charPal(look) {
@@ -320,20 +323,23 @@
   function charFrame(look, dir, frame) {
     const grid = [];
     for (let y = 0; y < ROWS; y++) grid.push(new Array(COLS).fill('.'));
-    const [top, under] = CUT[look.cut] || [BODY, LEGS], pin = !look.hat && G.Pins && G.Pins[look.pin];
+    const [top, under] = CUT[look.cut] || [BODY, LEGS], pin = !look.hat && G.Pins && G.Pins[look.pin], suit = S.SUIT[look.suit];
     stamp(grid, HEAD[dir], 3);
-    stamp(grid, under[dir][frame], 19);
-    stamp(grid, top[dir], 14);
-    tailor(grid, look, dir);
-    if (look.apron) { stamp(grid, APRON[dir], 14); if (look.cut && dir !== 'up') stamp(grid, [APRON[dir][4]], 19); }
-    if (look.cape) drape(grid, look, dir, frame);
+    if (suit) stamp(grid, suit[dir][frame].slice(1), suit[dir][frame][0]);
+    else {
+      stamp(grid, under[dir][frame], 19);
+      stamp(grid, top[dir], 14);
+      tailor(grid, look, dir);
+      if (look.apron) { stamp(grid, APRON[dir], 14); if (look.cut && dir !== 'up') stamp(grid, [APRON[dir][4]], 19); }
+      if (look.cape) drape(grid, look, dir, frame);
+    }
     const hair = (pin && pin.cap && look.style === 'twin' ? LOCKS : HAIR[look.style] || HAIR.short)[dir];
     if (hair) stamp(grid, hair.slice(1), hair[0]);
     const hat = look.hat && (HAT[look.hat][dir] || HAT[look.hat]);
     if (hat) stamp(grid, hat.slice(1), hat[0]);
     if (pin && pin[dir]) stamp(grid, pin[dir].slice(1), pin[dir][0]);
     if (look.beard && BEARD[dir]) stamp(grid, BEARD[dir].slice(1), BEARD[dir][0]);
-    return out(Px.map(grid.map((r) => r.join('')), Object.assign(charPal(look), pin && pin.pal)));
+    return out(Px.map(grid.map((r) => r.join('')), Object.assign(charPal(look), suit && suit.pal, pin && pin.pal)));
   }
 
   // 路人的长相有上千种，画过就全留着会越攒越多。只留最近用过的这么多种，丢了的再来时重画一套
@@ -346,6 +352,8 @@
     if (chars.size > KEEP) chars.delete(chars.keys().next().value);
     return set;
   };
+  /** 衣裳的画晚到了一步：存着的都重画。 */
+  S.sew = (suits) => { G.join(S.SUIT, suits); chars.clear(); };
   /** 孩子的身量（look.small）：头还是那么大，身子抽掉三行，脚底不动。 */
   const short = (c) => { const b = Px.brush(16, 24); b.g.drawImage(c, 0, 0, 16, 17, 0, 3, 16, 17); b.g.drawImage(c, 0, 20, 16, 4, 0, 20, 16, 4); return b.c; };
   function frames(look) {

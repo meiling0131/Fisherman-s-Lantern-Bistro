@@ -23,7 +23,7 @@
   const recent = (key, make) => { const c = kept.get(key) || make(); kept.delete(key); kept.set(key, c); if (kept.size > KEEP) kept.delete(kept.keys().next().value); return c; };
   /** 泡着的一位：肩膀以上。look 是平时的长相，mood 见 FACE，f 是喘气的那一下。18 × 21，水面在最底下一排。 */
   A.bather = (look, mood, f = 0) => {
-    const who = Object.assign({}, look, { hat: '', cape: '', pin: '', print: null });
+    const who = Object.assign({}, look, { hat: '', cape: '', pin: '', suit: '', print: null });
     return recent(`${JSON.stringify([who.skin, who.hair, who.style, who.beard])}:${mood}:${f}`, () => {
       const b = Px.brush(18, 21), head = S.char(who).down[0], q = FACE[mood] || FACE.so, base = PAL.skin[(who.skin || 0) % PAL.skin.length], skin = q.tint ? mix(base, q.tint, q.k) : base, low = dim(skin, 0.22), y0 = 1 - f, twin = who.style === 'twin', bun = who.style === 'bun';
       b.r(4, 16, 10, 5, LINE).r(3, 17, 12, 4, LINE).r(2, 18, 14, 3, LINE).r(5, 16, 8, 5, skin).r(4, 17, 10, 4, skin).r(3, 18, 12, 3, skin).r(13, 18, 2, 3, low).r(12, 17, 1, 4, low).r(6, 16, 6, 1, low).r(6, 19, 2, 1, low).r(10, 19, 2, 1, low);      // 肩膀、锁骨
@@ -39,7 +39,7 @@
     });
   };
   /** 换好了、还没下水的，起来了的：一身白底蓝边的浴衣。 */
-  A.wrap = (look) => Object.assign({}, look, { hat: '', cape: '', pin: '', print: null, apron: false, cut: 'robe', shirtColor: '#eef3fa', pantsColor: '#a9c4e2' });
+  A.wrap = (look) => Object.assign({}, look, { hat: '', cape: '', pin: '', suit: '', print: null, apron: false, cut: 'robe', shirtColor: '#eef3fa', pantsColor: '#a9c4e2' });
   /** 身子没进水的那一圈：水面漫过肩膀，荡开一道细纹。26 × 8，正中 (13, 4) 对着人的脚。 */
   A.ripple = (f, herb) => memo(`ripple:${f}:${herb || ''}`, () => {
     const b = Px.brush(26, 8), cols = A.HERB[herb] || A.WATER, r = 6.5 + f;

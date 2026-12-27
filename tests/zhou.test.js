@@ -31,8 +31,10 @@ test('他头上戴的，哪一身都不是绿的', () => {
   for (const [id, { name, look }] of Object.entries(G.HIS)) assert.ok(!look.hatColor || !green(look.hatColor), `${id} ${name} 配了顶绿帽子`);
 });
 
-test('十四身衣裳、七顶帽子、九样手里拿的，一样不少', () => {
-  assert.deepEqual(of('robe'), JIN.concat(['jinpao', 'hufu', 'dachang', 'xipao', 'jinshi', 'shenyi']));
+/** 布庄后来一对一对上的那十身不算在里头，它们见 cloth.test.js。 */
+const robes = () => of('robe').filter((id) => !(G.CLOTHES[G.HIS[id].pair] || {}).rack);
+test('原先十四身衣裳、七顶帽子、九样手里拿的，一样不少', () => {
+  assert.deepEqual(robes(), JIN.concat(['jinpao', 'hufu', 'dachang', 'xipao', 'jinshi', 'shenyi']));
   assert.deepEqual(of('hat').sort(), ['caomao', 'dongpo', 'douliu', 'flowerhat', 'futou', 'lunjin', 'zhanmao']);
   assert.deepEqual(of('hold').sort(), ['denglong', 'kite', 'lotusleaf', 'rabbitlamp', 'shujuan', 'tanghulu', 'youzhi', 'yugan', 'zheshan']);
   assert.deepEqual(JIN.filter((id) => G.HIS[id].from !== 'jin'), []);
@@ -55,9 +57,9 @@ test('名字、编号不和她的重；标签都认得，跟她哪身成对照�
   const all = Object.values(G.HIS).map((q) => q.name);
   assert.equal(new Set(all).size, all.length);
   const pair = { zhu: 'bamboo', xiabu: 'lotus', feng: 'maple', zang: 'plum', duanda: 'captain', suo: 'straw', yuebai: 'moon', hongao: 'newyear', jinpao: 'brocade', hufu: 'desert', dachang: 'fur', xipao: 'bride', jinshi: 'scholar' };
-  for (const id of of('robe')) assert.equal(G.HIS[id].pair || '', pair[id] || '', id);
+  for (const id of robes()) assert.equal(G.HIS[id].pair || '', pair[id] || '', id);
   const tags = { zhu: 'spring', xiabu: 'summer', feng: 'autumn', zang: 'winter', duanda: 'sea', suo: 'rain', yuebai: 'fest', hongao: 'joy fest winter', jinpao: 'joy fest', hufu: 'autumn fest', dachang: 'snow winter', xipao: 'joy', jinshi: 'exam', shenyi: 'exam' };
-  for (const id of of('robe')) assert.deepEqual(G.HIS[id].tags, tags[id].split(' '), id);
+  for (const id of robes()) assert.deepEqual(G.HIS[id].tags, tags[id].split(' '), id);
 });
 
 test('衣裳的价钱跟她的同档：阿锦的从便宜到贵不过六千，布庄的跟成对那身一样贵', () => {

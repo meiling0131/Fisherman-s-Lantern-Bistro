@@ -100,14 +100,16 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     await p.tap('.sheet .x');
     assert.equal(await p.evaluate(() => G.Sprites.him(G.state, G.Zhou.carry(G.state)).shirtColor), '#8fbf6a', '外头走着的他，穿的就是这身');
     assert.equal(await asks(), '', '看过了，不再提');
-    // 大集的布庄翻到男装：买了就穿上；没去过的地方，那一身先灰着；最底下通到他的衣橱
-    await p.evaluate(() => { G.state.towns.sand.been = 1; G.Panels.open('bazaar', { id: 'cloth' }); });
-    await p.tap('[data-a=half][data-v="1"]');
+    // 大集的布庄：他那身买了就穿上；没去过的地方，那一对先灰着；最底下通到衣橱
+    await p.evaluate(() => { G.state.towns.sand.been = 1; G.Bazaar.use({ id: 'cloth' }); });
     await roomy(p);
+    await p.tap('.cl-card[data-id=desert]');
     await p.tap('[data-a=his][data-id=hufu]');
     assert.equal((await zhou(p)).wear, 'hufu');
+    await p.tap('.cl-card[data-id=fur]');
     assert.equal(await p.locator('[data-a=his][data-id=dachang]').count(), 0, '还没去过云顶镇');
-    await p.tap('.sheet .body [data-a=his][data-id=""]');
+    await p.tap('.sheet .body [data-a=closet]');
+    await p.tap('.zh-nav [data-v=zhou]');
     assert.equal(await open(p), 'zhou');
     assert.match(await text(p, '.wr-what'), /大漠胡服/);
   }

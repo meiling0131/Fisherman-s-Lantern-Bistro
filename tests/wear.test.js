@@ -14,9 +14,10 @@ function onDay(n, seed) {
 
 // ---------- 有哪些衣裳 ----------
 
-test('二十来身衣裳：布庄九身照旧，阿锦的一百五到六千，送的四身一样不少', () => {
-  assert.deepEqual(by('mart'), ['indigo', 'bamboo', 'peach', 'fisher', 'chef', 'scholar', 'desert', 'fur', 'bride']);
-  assert.deepEqual(by('mart').map((id) => G.CLOTHES[id].coins), [800, 1500, 3000, 4500, 7000, 9000, 14000, 14000, 30000]);
+test('三十来身衣裳：布庄原先九身照旧（后来上的十身见 cloth.test.js），阿锦的一百五到六千，送的四身一样不少', () => {
+  const mart = by('mart').filter((id) => !G.CLOTHES[id].rack);
+  assert.deepEqual(mart, ['indigo', 'bamboo', 'peach', 'fisher', 'chef', 'scholar', 'desert', 'fur', 'bride']);
+  assert.deepEqual(mart.map((id) => G.CLOTHES[id].coins), [800, 1500, 3000, 4500, 7000, 9000, 14000, 14000, 30000]);
   assert.deepEqual(by('gift').sort(), ['captain', 'newyear', 'padded', 'sundress']);
   const jin = by('jin').map((id) => G.CLOTHES[id].coins);
   assert.ok(jin.length >= 11);
@@ -25,7 +26,7 @@ test('二十来身衣裳：布庄九身照旧，阿锦的一百五到六千，�
   assert.deepEqual(jin, jin.slice().sort((a, b) => a - b), '从便宜到贵');
   assert.ok(jin.slice(0, 3).every((n) => n <= 300), '前三身三百以内');
   const n = Object.keys(G.CLOTHES).length;
-  assert.ok(n >= 24 && n <= 28, String(n));
+  assert.ok(n >= 34 && n <= 38, String(n));
 });
 
 test('头饰十六样，名字、编号都不和衣裳重', () => {

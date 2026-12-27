@@ -1,5 +1,5 @@
 // 衣橱：衣裳（G.CLOTHES，存在 state.bazaar.clothes / wear）和头饰（G.HATS），今天穿得应不应景。不依赖 DOM。
-// 绣娘阿锦上门裁衣，在小屋的衣橱里挑；布庄那九身在大集买，写在 places/bazaar.js；还有几身是人家送的，不卖。
+// 绣娘阿锦上门裁衣，在小屋的衣橱里挑；布庄的在大集买，写在 places/bazaar.js；还有几身是人家送的，不卖。
 // state.wear = { own: { 头饰 -> 1 }, hat 头上戴的, seen 开过衣橱没有 }
 (function (G) {
   'use strict';
@@ -98,10 +98,10 @@
 
   /** 手里的东西今天怎么搭最应景：{ dress, hat }，已经对的不动，贵的先拿；一样都对不上返回 null。 */
   W.best = (s) => {
-    const tags = W.today(s), on = (id) => !!id && thing(id).tags.some((t) => tags.includes(t));
-    const pick = (now, own) => (on(now) ? now : Object.keys(own).filter((id) => own[id] && thing(id) && on(id)).sort((a, b) => thing(b).coins - thing(a).coins)[0] || now);
+    const tags = W.today(s), on = (id) => !!thing(id) && thing(id).tags.some((t) => tags.includes(t));
+    const pick = (now, own) => (on(now) ? now : Object.keys(own).filter((id) => own[id] && on(id)).sort((a, b) => thing(b).coins - thing(a).coins)[0] || now);
     const out = { dress: pick(s.bazaar.wear, s.bazaar.clothes), hat: pick(s.wear.hat, s.wear.own) };
-    if (!on(out.dress) && on(out.hat) && out.dress && G.CLOTHES[out.dress].look.hat) out.dress = '';      // 帽子会盖住头饰，换回平常那身
+    if (!on(out.dress) && on(out.hat) && W.covered({ bazaar: { wear: out.dress } })) out.dress = '';      // 帽子会盖住头饰，换回平常那身
     return on(out.dress) || on(out.hat) ? out : null;
   };
   /** 照 best 说的换上；没有合适的返回 false。 */
@@ -127,8 +127,12 @@
     autumn: ['和外头的树一个颜色', '秋天数你最好看', '这颜色，看着就饿了'],
     winter: ['看着就暖和', '裹成这样，还跑得动呀', '冬天就该这么穿'],
   };
-  /** 应景的时候客人说哪一句，dice 是 0–1；不应景是空串。 */
-  W.praise = (s, dice) => { const m = match(s); return m ? W.PRAISE[m.tag][Math.floor(dice * W.PRAISE[m.tag].length)] : ''; };
+  /** 布庄后来上的那几身，单有人说：{ 编号: { jin 阿锦说的, guests 客人说的 } }，写在晚到的 story/clothlore.js。 */
+  W.SAID = {};
+  const said = (s) => W.SAID[s.bazaar.wear] || { jin: '', guests: [] };
+  W.jin = (s) => said(s).jin;
+  /** 客人说哪一句，dice 是 0–1：身上那身单有的话，应景的再添几句；都没有是空串。 */
+  W.praise = (s, dice) => { const m = match(s), all = said(s).guests.concat(m ? W.PRAISE[m.tag] : []); return all[Math.floor(dice * all.length)] || ''; };
 
   // ---------- 买、送、换 ----------
 
