@@ -140,6 +140,7 @@
     if (canvas.width !== w1 || canvas.height !== h1) { canvas.width = w1; canvas.height = h1; }      // 大小没变就别动它：一动，画就白了
     canvas.style.width = w1 * k + 'px'; canvas.style.height = h1 * k + 'px';
     el.cap.style.cssText = `left:${10 * k}px;right:${9 * k}px;top:${(h1 - cur.low - 3) * k}px;height:${cur.low * k}px`;
+    reach();                                                               // 转了个方向：那一排姿势，要不要翻也跟着变
   }
   function paint(dt) {
     fit();
@@ -165,8 +166,8 @@
     }
     const row = strip(), [x0, x1] = row ? [row.scrollLeft, row.scrollLeft + row.clientWidth] : [];
     for (const c of row ? row.querySelectorAll('canvas') : []) {
-      const b = c.parentNode;
-      if (!c.offsetParent || b.offsetLeft > x1 || b.offsetLeft + b.offsetWidth < x0) continue;      // 翻过去的、还没露出来的，不画
+      const at = c.parentNode;
+      if (!c.offsetParent || at.offsetLeft > x1 || at.offsetLeft + at.offsetWidth < x0) continue;      // 翻过去的、还没露出来的，不画
       const g = c.getContext('2d'), w = c.width, h = c.height;
       g.imageSmoothingEnabled = false;
       if (c.dataset.pose === 'side' && Art.busy(cur.slot, p.theme)) { const b = Art.thumb(cur.slot, Object.assign({}, p, { pose: 'side', frame: 'plain' })); g.drawImage(b, (b.width - w) / 2, 38, w, h, 0, 0, w, h); continue; }      // 手上有事的：从那张里裁
@@ -184,14 +185,14 @@
     }
   }
 
-  // ---------- 挑姿势那一排：两行，横着翻 ----------
+  // ---------- 挑姿势那一排：两三行，横着翻 ----------
   const EDGE = 50, strip = () => cur && cur.el.body.querySelector('.ap-poses');      // EDGE 翻页的按钮占着边上几格
   /** 哪边还有，哪边亮出翻页的按钮。 */
   function edges() {
     const row = strip();
     if (!row) return;
     const [l, r] = row.parentNode.querySelectorAll('.ap-roll'), x = row.scrollLeft;
-    l.hidden = x < 4; r.hidden = x > row.scrollWidth - row.clientWidth - 4;
+    l.hidden = x < 6; r.hidden = x > row.scrollWidth - row.clientWidth - 6;
   }
   /** 往后（v 是 1）、往前（-1）翻：头一个没露全的，翻到露全。 */
   function roll(v) {
@@ -216,7 +217,7 @@
     theme: () => { const { themes } = G.ALBUM[cur.slot], now = cur.pic.theme; return Object.keys(themes).map((k) => `<button class="ap-line${k === now ? ' on' : ''}" data-a="theme" data-v="${k}">${themes[k]}</button>`).join(''); },
     pose: () => {
       const { pic, slot } = cur, list = A.poses(G.state, slot, pic.theme);
-      return `<div class="ap-strip"><div class="ap-poses${list.length > 8 ? '' : ' few'}">${list.map((k) => `<button class="${k === pic.pose ? 'on' : ''}" data-a="pose" data-v="${k}"><canvas data-pose="${k}" width="88" height="66"></canvas><b>${k === 'side' && Art.busy(slot, pic.theme) ? '忙着' : A.poseName(k, !!pic.him)}</b></button>`).join('')}</div>
+      return `<div class="ap-strip"><div class="ap-poses${list.length > 12 ? '' : list.length > 8 ? ' some' : ' few'}">${list.map((k) => `<button class="${k === pic.pose ? 'on' : ''}" data-a="pose" data-v="${k}"><canvas data-pose="${k}" width="88" height="66"></canvas><b>${k === 'side' && Art.busy(slot, pic.theme) ? '忙着' : A.poseName(k, !!pic.him)}</b></button>`).join('')}</div>
         <button class="ap-roll prev" data-a="roll" data-v="-1" aria-label="往前翻" hidden><i>‹</i></button><button class="ap-roll next" data-a="roll" data-v="1" aria-label="往后翻" hidden><i>›</i></button></div>`;
     },
     frame: () => { const have = A.frames(G.state); return `<div class="ap-frames">${Object.keys(G.FRAMES).map((k) => `<button class="${k === cur.pic.frame ? 'on' : ''}${have.includes(k) ? '' : ' off'}" data-a="frame" data-v="${k}"><canvas data-frame="${k}" width="68" height="48"></canvas><b>${have.includes(k) ? G.FRAMES[k].name : from(k)}</b></button>`).join('')}</div>`; },

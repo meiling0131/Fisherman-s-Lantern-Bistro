@@ -317,6 +317,18 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     assert.deepEqual(await chosen(p, 'pose'), ['hug'], '上回挑的，下回还在');
     assert.ok((await free()).includes('hug'), '挑中的那个，一打开就看得见');
     await p.tap('.ap-x'); await p.waitForFunction(off);
+    // 转个方向：十样的这一格，竖着要翻，横着一屏摆完。该翻的翻得动，用不着的按钮收起来
+    await p.evaluate(() => { G.Album.why = () => ''; G.UI.photo('fest_moon', { theme: 'cake' }); });
+    await paged(p);
+    const { width, height } = p.viewportSize();
+    for (const [w, h, more] of [[390, 844, true], [844, 390, false], [390, 844, true], [820, 1180, false], [1180, 710, true], [width, height]]) {
+      await p.setViewportSize({ width: w, height: h });
+      await p.waitForTimeout(250);
+      if (more == null) continue;
+      assert.deepEqual(await row(), { x: 0, back: false, more }, `${w}×${h}`);
+      if (!more) assert.equal((await free()).length, 10, `${w}×${h} 十样都露着`);
+    }
+    await p.tap('.ap-x'); await p.waitForFunction(off);
   }
 
   /** 他没回来：八样，一屏摆完；一个人牵不了手的不列，一个字不提他；这一格坐不下就站好，换一格又坐回来。 */
