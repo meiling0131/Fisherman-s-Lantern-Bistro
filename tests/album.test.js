@@ -562,3 +562,28 @@ test('中秋走回家的路上，他翻开那本册子：一张都没照过就�
   assert.ok(G.Story.scene('walk', s).some((l) => /空着半边/.test(l.text)));
   for (const [, l] of G.Lore.WALK.album(s)) assert.ok(l.length <= 34);
 });
+
+test('老页面读过再存回来：新姿势、新衣裳的那几张还是原样；在老页面里重照了、补上他的，照她后来的', () => {
+  const s = year(40, 24), pic = (more) => Object.assign({ day: 30, at: 12.5, sky: '晴天', theme: '', her: ['', ''], him: ['', '', ''], pose: 'side', frame: 'plain', line: 0 }, more);
+  Object.assign(s.album.pics, { door: pic({ pose: 'hug', her: ['tianyi', ''], him: ['xingdou', '', ''] }), pier: pic({ her: ['gungun', ''], him: null }), tree: pic({ pose: 'hand' }), field: pic({ pose: 'spin' }) });
+  const raw = JSON.parse(G.serialize(s)), want = JSON.parse(JSON.stringify(s.album.pics)), OLD = ['side', 'hand', 'lean', 'look', 'cheer', 'cat'];
+  assert.deepEqual(Object.keys(raw.shots), ['door', 'pier', 'field'], '认得的不用抄');
+  assert.equal('shots' in s, false, '手里这局不动');
+  // 2.4 读一遍：不认识的都当平常的，别的字段原样留着
+  const known = (id) => (id && ((G.CLOTHES[id] || {}).rack || (G.CLOTHES[(G.HIS[id] || {}).pair] || {}).rack) ? '' : id);
+  for (const p of Object.values(raw.album.pics)) Object.assign(p, { pose: OLD.includes(p.pose) ? p.pose : 'side', her: p.her.map(known), him: p.him && p.him.map(known) });
+  assert.equal(raw.album.pics.door.pose, 'side');
+  const back = G.deserialize(JSON.stringify(raw));
+  assert.deepEqual(back.album.pics, want);
+  assert.equal('shots' in back, false);
+  // 在老页面里补上了他、另照了一张
+  raw.album.pics.pier.him = ['', '', '']; raw.album.pics.pier.late = 38;
+  Object.assign(raw.album.pics.door, { day: 39, pose: 'cheer' });
+  const later = G.deserialize(JSON.stringify(raw)).album.pics;
+  assert.deepEqual([later.pier.him, later.pier.late, later.pier.her[0], later.door.pose, later.door.her[0]], [['', '', ''], 38, 'gungun', 'cheer', '']);
+  // 坏的底不认
+  for (const bad of [3, [], { door: 7 }, { door: [30, 12.5] }, { door: [30, 12.5, 'fly', ['x'], 5] }, { nowhere: [1, 2, 'hug', [], []] }]) {
+    raw.shots = bad; raw.album.pics.door = pic({});
+    assert.deepEqual(G.deserialize(JSON.stringify(raw)).album.pics.door, pic({}));
+  }
+});

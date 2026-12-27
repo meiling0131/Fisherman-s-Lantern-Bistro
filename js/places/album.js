@@ -236,9 +236,21 @@
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), day = (v) => Number.isInteger(v) && v > 0;
   /** 三样穿戴：认得的留下，认不得的当平常那样。books 是各在哪本册子里找。 */
   const dress = (v, books) => books.map((book, i) => (Array.isArray(v) && typeof v[i] === 'string' && Object.hasOwn(book, v[i]) ? v[i] : ''));
+  // 2.4 和以前的页面不认识新姿势、新衣裳，读的时候会换成平常的。所以存出去的时候抄一份在 shots 里（不认识的字段它原样留着），读回来还是同一张的，照抄的来
+  const OLD = words('side hand lean look cheer cat'), late = (v) => Array.isArray(v) && !!(G.CLOTHES[v[0]] || G.CLOTHES[(G.HIS[v[0]] || {}).pair] || {}).rack;
+  /** 存出去的样子；手上这局不动。 */
+  A.pack = (s) => {
+    const list = Object.entries(s.album.pics).filter(([, p]) => p && (!OLD.includes(p.pose) || late(p.her) || late(p.him)));
+    return list.length ? Object.assign({}, s, { shots: Object.fromEntries(list.map(([id, p]) => [id, [p.day, p.at, p.pose, p.her, p.him]])) }) : s;
+  };
   /** 读档时收拾坏的。 */
   A.clean = (s) => {
-    const a = obj(s.album), out = (s.album = A.blank()), old = obj(a.pics);
+    const a = obj(s.album), out = (s.album = A.blank()), old = obj(a.pics), shots = obj(s.shots);
+    delete s.shots;
+    for (const id of A.IDS) {
+      const p = obj(old[id]), [on, at, pose, her, him] = Array.isArray(shots[id]) ? shots[id] : [];
+      if (Object.hasOwn(A.POSES, pose) && p.day === on && p.at === at) Object.assign(p, { pose, her, him: Array.isArray(him) ? him : p.him });
+    }
     for (const k of Object.keys(obj(a.frames))) if (a.frames[k] && G.FRAMES[k] && G.FRAMES[k].from) out.frames[k] = 1;
     for (const q of A.GIFTS) if (day(obj(a.got)[q.n])) out.got[q.n] = a.got[q.n];
     for (const id of A.IDS) {

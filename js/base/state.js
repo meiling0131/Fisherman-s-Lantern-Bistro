@@ -247,8 +247,8 @@
     return target;
   }
 
-  /** 写成存档文件里的那段字。要写成字的只走这一条路：文件里楼的级数是老号，见 levels.js；身上的新衣裳给旧页面留了底，见 places/bazaar.js 的 Z.pack。 */
-  G.serialize = (s) => JSON.stringify(G.Levels.pack(G.Bazaar.pack(s)));
+  /** 写成存档文件里的那段字。要写成字的只走这一条路：文件里楼的级数是老号，见 levels.js；身上、相片里的新衣裳给旧页面留了底，见 places/bazaar.js 的 Z.pack、places/album.js 的 A.pack。 */
+  G.serialize = (s) => JSON.stringify(G.Levels.pack(G.Bazaar.pack(G.Album.pack(s))));
 
   /** 解析存档；坏数据返回 null。旧版本或缺字段的存档补齐后可继续用。 */
   G.deserialize = (json) => {
