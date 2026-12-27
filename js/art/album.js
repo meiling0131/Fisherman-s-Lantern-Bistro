@@ -115,7 +115,7 @@
     if (own) delete q.r;
     let c = figures.get(key);
     if (!c) {
-      const pal = S.pal(look), sleeve = look.cape ? pal.y : pal.j && pal.j !== 'bare' ? pal.j : pal.c, under = C.dim(sleeve, 0.24), bare = look.sleeve === 'bare';
+      const pal = S.pal(look), sleeve = pal.j && pal.j !== 'bare' ? pal.j : look.cape ? pal.y : pal.c, under = C.dim(sleeve, 0.24), bare = look.sleeve === 'bare';
       const b = Px.brush(BW, BH), side = dir === 'left' || dir === 'right';
       if (LOWER[q.legs]) { b.g.translate(PX, PY); LOWER[q.legs](b, look, pal, side); b.g.translate(-PX, -PY); }
       if (!q.only) strip(b, look, dir, q.step || 0, { l: q.l, r: q.r }, !!q.legs);

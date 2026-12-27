@@ -48,6 +48,19 @@ test('名单和画对得上：列着的都有画，画了的都列着；用到�
   }
 });
 
+test('胳膊的颜色照长相里的通用字段来：写了袖子的照袖子，披着的没写就照披的，都没有照衣裳', () => {
+  const real = document.createElement, used = [];
+  document.createElement = () => { const c = paper(), g = c.getContext(); g.fillRect = () => used.push(g.fillStyle); return c; };
+  try {
+    const arm = (o) => { const look = Object.assign({}, her[0], { shirtColor: '#111111', sleeve: '', cape: '' }, o); S.char(look); used.length = 0; Art.figure(look, 'down', { l: 'hip' }); return ['#111111', '#222222', '#333333'].filter((k) => used.includes(k)); };
+    assert.deepEqual(arm({}), ['#111111']);
+    assert.deepEqual(arm({ sleeve: '#333333' }), ['#333333']);
+    assert.deepEqual(arm({ cape: 'cloak', capeColor: '#222222' }), ['#222222']);
+    assert.deepEqual(arm({ cape: 'cloak', capeColor: '#222222', sleeve: '#333333' }), ['#333333'], '白斗篷底下黑胳膊的，抬起来还是黑胳膊');
+    assert.deepEqual(arm({ cape: 'cloak', capeColor: '#222222', sleeve: 'bare' }), ['#222222'], '披着的，挽着袖子也看不见');
+  } finally { document.createElement = real; }
+});
+
 test('他手里拿着东西：两只手都有事的先收起来，别的姿势照旧拿着', () => {
   const g = paper().getContext(), real = S.held, shape = him('');
   let seen = 0;
