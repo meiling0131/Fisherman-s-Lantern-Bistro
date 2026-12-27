@@ -19,9 +19,9 @@
   /** 从第一天重新来：先问一声，点了头才清存档；done 是新的一局摆好以后做的。 */
   U.restart = (done) => G.Panels.confirm({
     title: '重新开始',
-    text: '从第一天重新来。\n现在这份收进留底，想换回来，去「搬存档」里找。',
+    text: `从第一天重新来。\n现在这份${G.Save.fate()}。`,
     yes: '重新开始', no: '算了',
-    onYes: () => { G.Panels.close(); G.Save.wipe(); G.Main.begin(G.newState()); done(); },
+    onYes: () => { if (G.Save.wipe()) { G.Panels.close(); G.Main.begin(G.newState()); done(); } },
   });
 
   U.showTitle = (hasSave) => {

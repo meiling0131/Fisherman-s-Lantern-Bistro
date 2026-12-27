@@ -60,7 +60,7 @@
     const c = C.card(G.serialize(state)), mine = C.card(G.Save.raw());
     P.confirm({
       title: from ? '换回这一份' : '接着这份玩', yes: '接着玩', no: '算了', danger: false,
-      text: `${C.line(c)}${c.savedAt ? `\n${when(c.savedAt)}存的` : ''}${mine ? `\n眼下这份（第 ${mine.day} 天）收进留底，随时换得回来。` : ''}`,
+      text: `${C.line(c)}${c.savedAt ? `\n${when(c.savedAt)}存的` : ''}${mine ? `\n眼下这份（第 ${mine.day} 天）${G.Save.fate()}。` : ''}`,
       onYes: () => G.Save.swap(state, from ? 'back' : 'carry', `接上了，第 ${c.day} 天`, from),
     });
   }

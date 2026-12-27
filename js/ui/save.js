@@ -48,9 +48,9 @@
     return s;
   };
 
-  /** 本机零碎的几样：读不到是 null，存不下就算了，不耽误玩。 */
+  /** 本机零碎的几样：读不到是 null，存不下不耽误玩，返回存没存上。 */
   const read = (key) => { try { return store.getItem(key); } catch (e) { return null; } };
-  const write = (key, text) => { try { store.setItem(key, text); } catch (e) { /* 见上 */ } };
+  const write = (key, text) => { try { store.setItem(key, text); return true; } catch (e) { return false; } };
   /** 存着的那份是什么时候存的；没有是 0。 */
   const there = () => (G.Carry.card(read(KEY)) || {}).savedAt || 0;
   /**
@@ -74,6 +74,14 @@
   Sv.kept = () => { try { return [].concat(JSON.parse(read(KEPT_KEY)) || []); } catch (e) { return []; } };
   const shelf = (list) => write(KEPT_KEY, JSON.stringify(list));
   const keep = (raw, why) => shelf(G.Carry.keep(Sv.kept(), raw, why, Date.now()));
+  /** 换掉一份以前先留底，ok 是留没留下：留不下就先不动，跟她说。浏览器干脆不让存的不拦，问的时候就说明白了。 */
+  const safe = (ok) => {
+    if (ok || !store) return true;
+    G.Panels.confirm({ title: '先没动', text: '这台设备满了，留不下底，两份都还在原处。\n先带走一份，腾点地方再来。', yes: '带走一份', no: '知道了', danger: false, onYes: () => G.Panels.open('carry') });
+    return false;
+  };
+  /** 换下来的那份往后在哪儿：问的时候说。 */
+  Sv.fate = () => (store ? '收进留底，在「搬存档」里换得回来' : '就没了，这个浏览器存不住');
   /** 眼下这份的原文；还没玩过是空的。停在标题页的时候就是存着的那份，几时存的照原样写着。 */
   Sv.raw = () => {
     if (G.isBlank(G.state)) return '';
@@ -89,7 +97,7 @@
     mine();
     const once = from && !G.Carry.OWN[from.why], raw = Sv.raw(), rest = Sv.kept().filter((k) => !once || k.at !== from.at);
     const list = raw ? G.Carry.keep(rest, raw, 'swap', Date.now()) : rest;
-    shelf(once ? list.concat(from) : list);
+    if (!safe(shelf(once ? list.concat(from) : list))) return;
     G.Panels.shut();
     G.Main.begin(state);
     if (G.UI.titleShown()) G.UI.enter();
@@ -132,13 +140,14 @@
   /** 睡下了：存好（读回来是第二天一早），再单留一份当存档点。 */
   Sv.night = () => { if (Sv.now('day:end')) keep(read(KEY), 'night'); };
 
-  /** 从头来：眼下这份先留底，再清掉。 */
+  /** 从头来：眼下这份先留底，再清掉。返回清没清。 */
   Sv.wipe = () => {
     mine();
     const raw = Sv.raw();
-    if (raw) keep(raw, 'new');
+    if (raw && !safe(keep(raw, 'new'))) return false;
     try { if (store) store.removeItem(KEY); } catch (e) { /* 存不了也删不了，不要紧 */ }
     status.savedAt = 0;
+    return true;
   };
 
   Sv.update = (dt) => {
@@ -209,17 +218,19 @@
   /** 云端有一份本机没见过的进度：问玩家用哪份。没选的那份留个底。 */
   function askCloud(info, answer) {
     const c = info.cloud, l = info.local, line = G.Carry.line;
-    const local = () => { keep(G.serialize(info.state), 'swap'); answer(false); };
+    /** 没选的是 raw；留不下底就先不答，两边都不动，下回打开再问。 */
+    const pick = (raw, useCloud) => { if (!raw || safe(keep(raw, 'swap'))) answer(useCloud); };
+    const cloud = () => pick(Sv.raw(), true), local = () => pick(G.serialize(info.state), false);
     G.Panels.confirm(l.fresh ? {
       title: '找到云端存档',
       text: `云端有一份进度：${line(c)}（${ago(c.savedAt)}保存）。\n要接着这份玩吗？`,
       yes: '接着玩', no: '重新开始', danger: false,
-      onYes: () => answer(true), onNo: local,
+      onYes: cloud, onNo: local,
     } : {
       title: '云端有另一份进度',
-      text: `云端：${line(c)}（${ago(c.savedAt)}保存）\n本机：${line(l)}\n没选的那份收进留底，在设置的「搬存档」里换得回来。`,
+      text: `云端：${line(c)}（${ago(c.savedAt)}保存）\n本机：${line(l)}\n没选的那份${Sv.fate()}。`,
       yes: '读取云端', no: '留用本机', danger: false,
-      onYes: () => answer(true), onNo: local,
+      onYes: cloud, onNo: local,
     });
   }
 

@@ -50,6 +50,12 @@ module.exports = ({ assert, WIDE, TALL }) => {
   const stored = (q) => q.evaluate((k) => { const t = localStorage.getItem(k); return t && JSON.parse(t).day; }, KEY);
   const turn = (q, away) => q.evaluate((v) => { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }, away);
   const yes = (q) => q.tap('[role=alertdialog] [data-a=yes]');
+  /** 设备满了：留底写不进去，别的照常；再叫一次 full(q, false) 就腾出地方来了。 */
+  const full = (q, on = true) => q.evaluate((v) => {
+    const set = window.SET = window.SET || Storage.prototype.setItem;
+    Storage.prototype.setItem = v ? function (k, t) { if (/kept$/.test(k)) throw new Error('满了'); return set.call(this, k, t); } : set;
+  }, on);
+  const stuck = (q) => q.waitForSelector('[role=alertdialog]:has-text("留不下底")');
   const playing = (q, day) => q.waitForFunction((d) => !G.UI.titleShown() && G.state.day === d, day);
   /** 标题页上的字和按钮都在屏幕里、互不压着，按钮够手指点。 */
   const tidy = (q) => q.evaluate(() => {
@@ -134,6 +140,21 @@ module.exports = ({ assert, WIDE, TALL }) => {
     await q.reload();
     await q.waitForSelector('[data-a=start]');
     assert.equal((await kept()).length, 1);
+    await full(q);                                  // 留不下底，就不从头来
+    await q.tap('.title-page [data-a=new]');
+    await yes(q);
+    await stuck(q);
+    assert.deepEqual([await stored(q), await q.evaluate(() => [G.state.day, G.UI.titleShown()])], [35, [35, true]]);
+    await yes(q);                                   // 带去搬存档；换上别的一样不行
+    await q.waitForSelector('.carry-sheet');
+    await q.evaluate((t) => { window.CLIP = t; }, await p.evaluate((t) => G.Carry.pack(t), await save(p, 4)));
+    await q.tap('.sheet [data-a=paste]');
+    await yes(q);
+    await stuck(q);
+    assert.deepEqual([await stored(q), await q.evaluate(() => G.state.day)], [35, 35]);
+    await q.tap('[role=alertdialog] [data-a=no]');
+    await full(q, false);
+    await q.evaluate(() => G.Panels.close());
     await q.tap('.title-page [data-a=new]');
     await q.waitForSelector('[role=alertdialog]:has-text("留底")');
     await yes(q);
@@ -208,6 +229,16 @@ module.exports = ({ assert, WIDE, TALL }) => {
     await q.waitForFunction(() => window.SENT);
     assert.equal(await q.evaluate(() => window.SENT[1]), raw);
     await done(q);
+    // 浏览器干脆不让存：留不了底，就别说收进留底
+    const ctx = await p.context().browser().newContext(PHONE);
+    await ctx.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('不让'); } }));
+    const r = await tab(ctx);
+    await r.evaluate(() => { G.state.day = 3; G.UI.restart(() => {}); });
+    assert.match(await r.textContent('[role=alertdialog]'), /就没了/);
+    assert.doesNotMatch(await r.textContent('[role=alertdialog]'), /留底/);
+    await yes(r);
+    await r.waitForFunction(() => G.state.day === 1);
+    await done(r);
   }
 
   /** 同一个浏览器开着两页：在新的那页玩了几天，回旧的那页看一眼再走，进度不能退回去；旧的那页回到标题页，接着新的玩。 */
@@ -258,11 +289,18 @@ module.exports = ({ assert, WIDE, TALL }) => {
       navigator.share = no;
       HTMLAnchorElement.prototype.click = () => { window.DOWN = true; };
       const s = JSON.parse(t), doc = { v: 1, device: '别的设备', savedAt: 77, day: s.day, coins: s.coins, level: 5, blob: t };
-      const ref = { onSnapshot: (next) => { setTimeout(() => next({ exists: true, data: () => doc, metadata: {} }), 100); return () => {}; }, set: (d) => { window.CLOUD = d.day; return Promise.resolve(); } };
+      const ref = { onSnapshot: (next) => { window.PUSH = (d) => next({ exists: true, data: () => Object.assign({}, doc, d), metadata: {} }); setTimeout(PUSH, 100); return () => {}; }, set: (d) => { window.CLOUD = d.day; return Promise.resolve(); } };
       window.claude = { use: (n) => Promise.resolve(n === 'user' ? { id: () => Promise.resolve('u1') } : { doc: () => ref }) };
     }, cloud);
     const q = await tab(ctx);
     await q.evaluate(([k, t]) => { localStorage.clear(); localStorage.setItem(k, t); }, [KEY, await save(p, 4)]);
+    await q.reload();
+    await q.waitForSelector('[role=alertdialog]:has-text("云端有另一份进度")');
+    await full(q);                                  // 留不下底：两边都不动，下回打开再问
+    await q.tap('[role=alertdialog] [data-a=no]');
+    await stuck(q);
+    assert.deepEqual(await q.evaluate(() => [window.CLOUD, G.Save.status.cloud, G.state.day]), [undefined, 'ask', 4]);
+    await full(q, false);
     await q.reload();
     await q.waitForSelector('[role=alertdialog]:has-text("云端有另一份进度")');
     await q.tap('[role=alertdialog] [data-a=no]');
@@ -284,6 +322,11 @@ module.exports = ({ assert, WIDE, TALL }) => {
     await q.tap('.sum-sheet [data-a=file]');
     await q.waitForFunction(() => /^渔火小馆的存档/.test(window.CLIP));
     assert.equal(await q.evaluate(() => !!window.DOWN), false);
+    // 玩到一半，另一台设备存过：读取云端的，本机这份留一份底，只留一份
+    await q.evaluate(() => { G.Panels.shut(); PUSH({ savedAt: 88 }); });
+    await yes(q);
+    await playing(q, 36);
+    assert.deepEqual(await q.evaluate(() => G.Save.kept().filter((k) => k.why === 'swap').map((k) => JSON.parse(k.raw).day)), [5, 36]);
     await done(q);
   }
 

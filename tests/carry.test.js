@@ -54,7 +54,7 @@ test('换下来的留个底：新的在前，一模一样的只留一份', () =>
   list = C.keep(list, raw(8), 'swap', 200);
   assert.deepEqual(list.map((k) => [k.why, k.at]), [['swap', 200], ['new', 100]]);
   assert.deepEqual(days(list), [8, 3]);
-  list = C.keep(list, raw(3), 'swap', 300);
+  list = C.keep(list, raw(3, { savedAt: 77 }), 'swap', 300);      // 只差几时存的，算一样
   assert.deepEqual(days(list), [3, 8]);
 });
 

@@ -51,6 +51,7 @@
   };
 
   // ---------- 留底 ----------
+  const bare = (raw) => raw.replace(/"savedAt":\d+/, '');                              // 只差几时存的，算同一份
   const worth = (k) => { const c = C.card(k.raw); return c ? c.day : Infinity; };      // 读不出来的最金贵：丢了就真没了
   /**
    * 一份放进留底，返回新的一份单子，新的在前。why：night 睡下时的，new 重新开始，swap 换上了别的，broken 读不出来，build 换新版以前的，tab 另一个页面存的。
@@ -59,7 +60,7 @@
   C.keep = (list, raw, why, at) => {
     let room = C.OWN[why];
     if (room) return [{ raw, why, at }].concat(list.filter((k) => k.why !== why || --room > 0));
-    const out = [{ raw, why, at }].concat(list.filter((k) => C.OWN[k.why] || k.raw !== raw));
+    const out = [{ raw, why, at }].concat(list.filter((k) => C.OWN[k.why] || bare(k.raw) !== bare(raw)));
     for (;;) {
       const rest = out.filter((k, i) => i && !C.OWN[k.why]);
       if (rest.length < C.KEEP) return out;
