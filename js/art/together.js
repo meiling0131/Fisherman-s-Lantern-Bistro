@@ -28,7 +28,7 @@
 
   /** 抬起来的一只胳膊，从肩膀 (x, y) 画到 (x + dx, y + dy)：袖子是衣裳的颜色，末了露出手。 */
   A.arm = (g, look, x, y, dx, dy) => {
-    const pal = G.Sprites.pal(look), sleeve = look.cape ? pal.y : pal.j && pal.j !== 'bare' ? pal.j : pal.c, n = Math.max(Math.abs(dx), Math.abs(dy)), at = (i) => [Math.round(x + dx * i / n), Math.round(y + dy * i / n)];
+    const pal = G.Sprites.pal(look), sleeve = pal.j && pal.j !== 'bare' ? pal.j : look.cape ? pal.y : pal.c, n = Math.max(Math.abs(dx), Math.abs(dy)), at = (i) => [Math.round(x + dx * i / n), Math.round(y + dy * i / n)];
     g.fillStyle = LINE;
     for (let i = 0; i <= n; i++) { const [px, py] = at(i); g.fillRect(px - 1, py, 4, 2); g.fillRect(px, py - 1, 2, 4); }
     for (let i = 0; i <= n; i++) { const [px, py] = at(i); g.fillStyle = i > n - 2 ? pal.s : sleeve; g.fillRect(px, py, 2, 2); }
