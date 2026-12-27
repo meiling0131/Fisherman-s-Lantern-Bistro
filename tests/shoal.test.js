@@ -525,6 +525,19 @@ test('还没来就去睡了，也算没赶上；第二天早上说', () => {
   assert.equal(s.run.lost.who, '阿拙');
 });
 
+test('正游着的时候这一趟没了着落（日子换了）：作罢，画面照走，水里的自己游走', () => {
+  const s = wheeled(9, 5);
+  book(s);
+  s.clock = 8.5;
+  run(20, () => G.fish.some((f) => f.run));
+  assert.ok(E.run && E.run.rare);
+  s.day++;
+  s.daily = G.newDaily(s.day);
+  run(12);
+  assert.equal(E.run, null);
+  assert.ok(!G.fish.some((f) => f.run && !f.out));
+});
+
 test('放到一半存了档：读回来接着放后面几波，抓过的还算数；都放完了的不再来', () => {
   const s = wheeled(9);
   book(s, { waves: [['daoyu', 3], ['daoyu', 3], ['daoyu', 3]] });

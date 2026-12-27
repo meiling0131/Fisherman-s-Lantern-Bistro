@@ -179,12 +179,14 @@
     const [x, y] = c.run.kind === 'sea' ? [center(from), center(lane)] : [center(G.Map.riverCenter(from) + lane), center(from)];
     G.Fishing.add(c.sp, x, y, { big: c.big, k: c.k, run: c.run });
   }
+  /** 水里剩下的不等人了，自己游走。 */
+  const drift = () => { for (const f of G.fish) if (f.run) f.out = true; };
   /** 这一趟过去了。抓着了报个数；一条没抓着算没赶上：当班的渔夫替她拦下两三条，回头说一声。 */
   function over(s, p) {
     const run = E.run;
     s.daily.fired[p.key] = 1;
     E.run = null; queue = [];
-    for (const f of G.fish) if (f.run) f.out = true;
+    drift();
     if (p.got) return run && G.bus.emit('run:end', { rare: true, caught: p.got, total: run.total, best: 0, waves: run.waves });
     const hand = s.residents.find((r) => r.job === 'fisher'), sp = p.waves[0][0], n = hand ? 2 + Math.floor(dice(p.day, 97)() * 2) : 0;
     if (n) { G.stow(s, sp, n); G.Auto.log(s, 'fisher', n); meet(s, sp); }
@@ -206,6 +208,7 @@
     }
     const run = E.run;
     if (!run) return true;
+    if (!p) { E.run = null; queue = []; drift(); return true; }          // 没了着落（日子换了）：作罢
     run.t += dt;
     while (queue.length && queue[0].at <= run.t) {
       const c = queue.shift();
