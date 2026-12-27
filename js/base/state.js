@@ -276,9 +276,10 @@
     G.Terms.clean(data);
     G.Farm.clean(data);
     G.Decor.clean(data);
+    G.Bazaar.clean(data);
     G.Bath.clean(data);
     G.Crew.clean(data);
-    for (const m of [G.Bazaar, G.Prize, G.Zhou, G.Album, G.Together, G.Events]) m.clean(data);
+    for (const m of [G.Prize, G.Zhou, G.Album, G.Together, G.Events]) m.clean(data);
     return data;
   };
   /** 2.0 以前一次只盖一处，记在 construction 里：搬成 sites 里的一条，工期照旧。坏的就不要了。 */
