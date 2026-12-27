@@ -20,6 +20,19 @@
   Sp.r = (id, r, v) => { const n = G.Decor.turns(id); return n === 1 ? 0 : n === 2 ? (r + v) % 2 : r === 4 ? (v ? turn(0, v) : 4) : turn(r, v); };
   Sp.unr = (id, r, v) => { const n = G.Decor.turns(id); return n === 1 ? 0 : n === 2 ? (r + v) % 2 : r === 4 ? (v ? turn(0, -v) : 4) : turn(r, -v); };
 
+  // ---------- 转到一半 ----------
+
+  /** 一段路 (x, y) 转 k 面（带小数）：正的顺着钟走。 */
+  Sp.tilt = (x, y, k) => { const c = Math.cos(k * Math.PI / 2), s = Math.sin(k * Math.PI / 2); return { x: x * c - y * s, y: x * s + y * c }; };
+  /**
+   * 从 a 那一面往右手边转到 b 那一面，走了 t 成（0–1）：地上的一点画在离 hub 多远的地方（格）。hub 是绕着转的那一点，两样都是朝北的坐标。
+   * 一间屋整块地转，里头谁离谁多远都不变；隔着的墙从一格慢慢拉开成 GAP 行，或者收回来。
+   */
+  Sp.between = (a, b, t, hub) => {
+    const o = a.pt(hub.x, hub.y), q = b.pt(hub.x, hub.y);
+    return (X, Y) => { const u = a.pt(X, Y), v = b.pt(X, Y), w = Sp.tilt(v.x - q.x, v.y - q.y, 1); return Sp.tilt((u.x - o.x) * (1 - t) + w.x * t, (u.y - o.y) * (1 - t) + w.y * t, -t); };
+  };
+
   // ---------- 坐标 ----------
 
   /**

@@ -96,10 +96,10 @@
   /** (x, y)（格）在不在 q 这一间里；在哪一间，墙里、门洞里、屋外是 undefined。 */
   H.within = (q, x, y) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h;
   const inside = (H.roomAt = (rooms, x, y) => rooms.find((q) => H.within(q, x, y)));
-  /** 照着格子图搭一遍眼下这一面。open 是从门口走得到的格子，frame 是坐标怎么换。 */
-  function build(s) {
+  /** 照着格子图搭一遍第 v 面，不说就是眼下这一面。open 是从门口走得到的格子，frame 是坐标怎么换。 */
+  function build(s, v = Sp.view(s)) {
     G.Decor.pierce(s);
-    const p = G.Decor.plan(s), seen = G.Decor.flood(p), f = Sp.frame(p, Sp.view(s), H.doors(s)), { w, h, rooms, gates, doors } = f, layer = () => new Uint8Array(w * h);
+    const p = G.Decor.plan(s), seen = G.Decor.flood(p), f = Sp.frame(p, v, H.doors(s)), { w, h, rooms, gates, doors } = f, layer = () => new Uint8Array(w * h);
     const map = { w, h, rows: p.rows, rooms, gates, doors, frame: f, terrain: layer().fill(T.FLOOR), zone: layer(), deck: layer(), blocked: layer().fill(1), slow: layer(), open: layer(), objects: [], lights: [] };
     const copy = (x, y) => { const q = f.rect({ x, y, w: 1, h: 1 }), k = y * p.w + x; for (let j = q.y; j < q.y + q.h; j++) for (let i = q.x; i < q.x + q.w; i++) { map.blocked[j * w + i] = p.grid[k]; map.open[j * w + i] = seen[k]; } };
     for (const q of p.rooms) for (let y = 2; y < p.h - 1; y++) for (let x = q.x; x < q.x + q.w; x++) copy(x, y);
@@ -126,17 +126,23 @@
     });
     return best;
   });
-  /** 屋里的灯：桌上的油灯、炉火、宫灯、亮着的心愿灯，和点着的家具；月洞门边、院门两边各有挂着的。 */
+  /**
+   * 屋里的灯：桌上的油灯、炉火、宫灯、亮着的心愿灯，和点着的家具；月洞门边、院门两边各有挂着的。
+   * { x, y, r 照多远, id 是哪一盏，转到哪面都是这个名字, up 离地多高（像素）}
+   */
   function light(map, s) {
-    const add = (x, y, r) => map.lights.push({ x, y, r });
+    const add = (id, x, y, r, up) => map.lights.push({ id, x, y, r, up });
     map.lights = [];
-    for (const g of map.gates) add((g.x + g.w / 2) * TILE, g.w > 1 ? (g.y + g.h) * TILE - 34 : g.y * TILE - 6, 66);      // 门在后墙上的，灯笼挂在门洞两边
-    for (const d of map.doors.slice(1)) for (const k of [-1, 1]) if (d.side === 'down' || d.side === 'up') add((d.x + 0.5 + k) * TILE, d.y * TILE - 6, 44); else add((d.x + 0.5) * TILE, (d.y + 0.5 + k) * TILE - 14, 44);
+    map.gates.forEach((g, i) => add('gate' + i, (g.x + g.w / 2) * TILE, g.w > 1 ? (g.y + g.h) * TILE - 34 : g.y * TILE - 6, 66, g.w > 1 ? 42 : 22));      // 门在后墙上的，灯笼挂在门洞两边
+    for (const d of map.doors.slice(1)) for (const k of [-1, 1]) {
+      const flat = d.side === 'down' || d.side === 'up', x = d.x + 0.5 + (flat ? k : 0), y = d.y + 0.5 + (flat ? 0 : k);
+      add('door' + Math.floor(map.frame.unpt(x, y).x), x * TILE, y * TILE - 14, 44, 14);
+    }
     for (const o of map.objects) {
-      if (o.kind === 'table' || o.kind === 'heater') add((o.x + o.w / 2) * TILE, o.y * TILE, 62);
-      if (o.kind === 'palace') add((o.x + 0.5) * TILE, (o.y - 0.5) * TILE, 58);
-      if (o.kind === 'lamps') G.Tale.hopes(s).forEach((h, i) => { if (h.day) add(o.x * TILE + 4 + i * 9.35, o.span[1] - 6, 22); });      // 点亮的那几盏
-      if (o.lamp && G.Decor.lit(o.put)) add((o.x + o.w / 2) * TILE, (o.y + o.h) * TILE - 10 - o.tall / 2, o.lamp);
+      if (o.kind === 'table' || o.kind === 'heater') add(o.kind, (o.x + o.w / 2) * TILE, o.y * TILE, 62, o.h * 8);
+      if (o.kind === 'palace') add(o.kind, (o.x + 0.5) * TILE, (o.y - 0.5) * TILE, 58, 16);
+      if (o.kind === 'lamps') G.Tale.hopes(s).forEach((h, i) => { if (h.day) add('hope' + i, o.x * TILE + 4 + i * 9.35, o.span[1] - 6, 22, o.base * TILE - o.span[1] + 6); });      // 点亮的那几盏
+      if (o.lamp && G.Decor.lit(o.put)) { const y = (o.y + o.h) * TILE - 10 - o.tall / 2; add('furn' + o.i, (o.x + o.w / 2) * TILE, y, o.lamp, (hung(o) ? o.base : o.y + o.h / 2) * TILE - y); }
     }
   }
   /** 一件摆出来的家具，写成地图上的东西。 */
@@ -164,12 +170,43 @@
 
   // ---------- 转着看 ----------
 
+  const FLING = 0.25;                 // 松手那会儿的劲头，再往前带这么久（秒）
+  let grip = false;                   // 手指正按着滑
+  /** 画面比眼下这一面多转了几面：正的往右手边。手指正滑着、刚按了圆钮还没转到的时候才不是 0；走路、点东西一直照着眼下这一面，它总是离画面最近的。 */
+  H.sway = 0;
+  const upright = () => { H.sway = 0; grip = false; };
+  let sides = {};                     // 看过一眼的别的面，屋里没变就留着：of 是照着哪张搭的
+  /** 第 v 面是什么样：人和东西都不动，只看一眼。写法同 H.map。 */
+  H.side = (v) => {
+    v = ((v % 4) + 4) % 4;
+    if (v === H.map.frame.v) return H.map;
+    if (sides.of !== H.map) sides = { of: H.map };
+    return sides[v] || (sides[v] = build(G.state, v));
+  };
+  /** 手指又滑过去 k 面（带小数，正的往右手边转）：滑过一半，就算转到下一面了。 */
+  H.slide = (k) => {
+    if (!H.inside || H.asleep || H.waking > 0) return;
+    grip = true;
+    H.sway += k;
+    while (Math.abs(H.sway) > 0.5) H.spin(Math.sign(H.sway));
+  };
+  /** 松手：停在近的那一面；正往哪边甩（speed，一秒几面），就再转过去一面。 */
+  H.settle = (speed) => {
+    if (!grip) return;
+    grip = false;
+    const to = G.clamp(Math.round(H.sway + speed * FLING), -1, 1);
+    if (to) H.spin(to);
+  };
+  /** 没按着的时候，画面一点点转正。每一帧叫一回。 */
+  H.ease = (dt) => { if (!grip && H.sway) { const n = Math.abs(H.sway), to = n - (8 * n + 0.7) * dt; H.sway = to > 0 ? to * Math.sign(H.sway) : 0; } };
+
   /** 整间屋转一面：d 是 1（镜头往右手边转）或 -1。人和东西都在原处。返回转到了哪面。 */
   H.spin = (d) => H.face((Sp.view(G.state) + d + 4) % 4, d);
   /** 转到看得见第 v 面墙。d 是从哪边转过去，不说就挑近的。 */
   H.face = (v, d) => {
     const old = H.map, from = old && old.frame;
     if (!H.inside || v === from.v) return Sp.view(G.state);
+    const far = (v - from.v + 4) % 4, n = d < 0 || (!d && far === 3) ? far - 4 : far;      // 转几面，往哪边
     G.state.home.view = v;
     G.bus.emit('home:turning', {});                        // 画面趁这会儿把转以前的样子留下来
     H.map = build(G.state);
@@ -188,7 +225,8 @@
     if (H.seat) { H.seat = same(H.seat); p.dir = G.Decor.face(H.seat); }
     if (it && it.type === 'use') { const o = it.obj.live ? it.obj : same(it.obj); if (o) p.intent = { type: 'use', obj: o, stand: tile(it.stand) }; else { G.Actor.stop(p); p.intent = null; } }
     G.HomeFolk.turn({ actor, same, tile, pt });
-    G.bus.emit('home:spin', { view: v, d: d || ((v - from.v + 4) % 4 === 3 ? -1 : 1) });
+    H.sway -= n;                                           // 画面还在原来那面，慢慢转过来
+    G.bus.emit('home:spin', { view: v, n });
     return v;
   };
   /** 从床的哪边下来：右手边靠下最好，走不到就换一边。 */
@@ -198,6 +236,7 @@
   function step(where, dir) {
     const p = G.player;
     H.inside = true; H.asleep = false; H.waking = 0; H.seat = null;
+    upright();
     H.map = build(G.state);
     const at = where();
     G.Actor.place(p, at.x, at.y);
@@ -208,6 +247,7 @@
 
   H.reset = () => {
     H.inside = false; H.asleep = false; H.waking = 0; H.map = null; H.seat = null;
+    upright();
     G.HomeFolk.clear();
     G.bus.off('rest:end', rested); G.bus.on('rest:end', rested);
   };
@@ -285,7 +325,8 @@
     if (H.waking > 0) { H.waking = Math.max(0, H.waking - dt); return; }
     if (p.steer) { p.intent = null; H.seat = null; }
     if (H.seat) return;
-    const r = p.steer ? G.Actor.steer(p, H.map, p.steer.x, p.steer.y, dt) : G.Actor.update(p, H.map, dt);
+    const to = p.steer && Sp.tilt(p.steer.x, p.steer.y, H.sway);      // 屋子转到一半，也往屏幕上推的那边走
+    const r = to ? G.Actor.steer(p, H.map, to.x, to.y, dt) : G.Actor.update(p, H.map, dt);
     const at = G.Actor.tileOf(p), it = p.intent, q = unseen(G.state);
     if (q && H.within(q, at.x, at.y)) { G.state.flags['in_' + q.id] = true; G.bus.emit('home:room', { id: q.id, name: q.name, text: q.text }); }
     if (H.map.doors.some((d) => d.x === at.x && d.y === at.y)) return H.leave();

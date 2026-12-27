@@ -1,4 +1,4 @@
-// 小屋里头的一帧：四面墙和地板、摆着的东西、坐着躺着的人、窗里照进来的光。屋子和家具长什么样在 art/room.js、art/decor.js，摆在哪归 places/home.js 和 places/decor.js。
+// 小屋里头的一帧：四面墙和地板、摆着的东西、坐着躺着的人、窗里照进来的光。屋子和家具长什么样在 art/room.js、art/decor.js，摆在哪归 places/home.js 和 places/decor.js；转到一半的样子在 art/furnturn.js。
 (function (G) {
   'use strict';
 
@@ -37,17 +37,17 @@
   }
 
   // ---------- 转一面 ----------
-  const SWING = 0.32;                         // 转过去要多久（秒）
-  let swing = null;                           // { c 转以前那一帧, t 哪一刻转的, d 往哪边 }
-  G.bus.on('home:turning', () => { const c = G.Px.make(R.w, R.h); c.getContext('2d').drawImage(wg.canvas, 0, 0); swing = { c, t: R.time, d: 1 }; });
-  G.bus.on('home:spin', (e) => { if (swing) swing.d = e.d; G.Fx.sweep(false); });
-  /** 旧的那一面滑出去，新的跟着滑进来。 */
-  function slide() {
-    const k = (R.time - swing.t) / SWING;
-    if (!(k >= 0 && k < 1) || swing.c.width !== R.w || swing.c.height !== R.h) { swing = null; return; }
-    const x = Math.round(R.w * Math.pow(1 - k, 3)) * swing.d;
-    wg.drawImage(wg.canvas, x, 0); wg.drawImage(swing.c, x - R.w * swing.d, 0);
-  }
+  let turning = false;                        // 上一帧正转着
+  G.bus.on('home:spin', () => G.Fx.sweep(false));
+  /** 转到一半的时候，世界里的一点画在画面哪儿；静着的时候没有。 */
+  V.turned = null;
+  /** 世界里的一点，这一帧在画面哪儿（逻辑像素）。 */
+  V.spot = (x, y) => (V.turned ? V.turned(x, y) : { x: x - cam.x, y: y - cam.y });
+  /** 屋子的壳，照眼下贴的墙纸、铺的地板；布置的时候正试着的也算。 */
+  V.shell = (map) => { const { wall, floor } = G.state.home, { paper = wall, board = floor } = (R.pad && R.trying) || {}; return Rm.shell(map, paper, board); };
+  /** 屋里看得见的人，躺着的不算：{ a 这个人, look 长什么样, on 坐在哪件上 }。 */
+  V.crowd = (s) => [...(G.Home.waking > 0 || G.Home.asleep ? [] : [{ a: G.player, look: S.her(s), on: G.Home.seat }]),
+    ...G.HomeFolk.list.map((g) => ({ a: g.actor, look: g.id === 'zhou' ? S.him(s, [s.zhou.wear, s.zhou.hat, '']) : S.jobLook(S.look(g.actor.seed), g.actor.job), on: g.on }))];
 
   // ---------- 隔墙挡着人 ----------
   const veils = new WeakMap(), THIN = 0.36;      // 哪一道眼下淡成几成；最淡几成
@@ -65,28 +65,32 @@
     }
     return out;
   });
+  /** 这道隔墙眼下淡成几成。 */
+  V.haze = (o) => (veils.has(o.put) ? veils.get(o.put) : 1);
 
   V.draw = (dt) => {
-    const s = G.state, H = G.Home, fit = !!R.pad, folk = fit ? [] : G.HomeFolk.list;      // fit：正在布置，人和猫都先躲开，点着大灯
+    const s = G.state, H = G.Home, fit = !!R.pad, crowd = fit ? [] : V.crowd(s);      // fit：正在布置，人和猫都先躲开，点着大灯
     const abed = H.waking > 0 || H.asleep, who = !abed ? '' : H.asleep || H.waking > 0.8 ? 'asleep' : 'awake';
-    const box = Rm.box(H.map, true), { paper = s.home.wall, board = s.home.floor } = (fit && R.trying) || {};      // 正试着哪张墙纸、哪种地板
+    H.ease(dt);
+    if (H.sway && !abed && V.whirl && (Rm.plot || !H.map.rooms.some((q) => q.out))) { V.whirl(dt, !turning); turning = true; return; }      // 画还没下到：不画当中那一段，一转就到
+    turning = false; V.turned = null;
+    const box = Rm.box(H.map, true);
     R.follow(dt);
     const left = box.x - cam.x, roof = box.y - cam.y, right = left + box.w, foot = roof + box.h;
     const yard = H.map.rooms.find((q) => q.out);
     if (yard) { wg.fillStyle = VOID; wg.fillRect(0, 0, R.w, R.h); Rm.yard(yard, s); }
-    wg.drawImage(Rm.shell(H.map, paper, board), left, roof);
-    for (const o of H.map.objects) if (o.kind === 'furn') o.busy = !fit && (H.seat === o || folk.some((g) => g.on === o));      // 有人坐着的摇椅、秋千一直晃
+    wg.drawImage(V.shell(H.map), left, roof);
+    for (const o of H.map.objects) if (o.kind === 'furn') o.busy = crowd.some((g) => g.on === o);      // 有人坐着的摇椅、秋千一直晃
     // 画面外头的不画：往两边伸出去最远的是柿子树冠，不到两格；往上最高的也是它
     const seen = (o) => !o.live && !o.held && (o.x - 2) * TILE < cam.x + R.w && (o.x + o.w + 2) * TILE > cam.x && (o.box ? o.box[0] : o.y * TILE - 80) < cam.y + R.h && (o.box ? o.box[1] : (o.y + o.h) * TILE) > cam.y - 8;
-    const env = { state: s, time: R.time, who, snowy: G.Year.look(s) === 'snow' }, faint = veil(H.map.objects, abed || fit ? [] : [G.player, ...folk.map((g) => g.actor)], dt);
+    const env = { state: s, time: R.time, who, snowy: G.Year.look(s) === 'snow' }, faint = veil(H.map.objects, abed ? [] : crowd.map((g) => g.a), dt);
     const things = H.map.objects.filter(seen).map((o) => { const q = Rm.sprite(o, env); if (o.hop) q.y -= V.hop(o.hop); if (faint.has(o)) q.alpha = faint.get(o); return q; });
     const arches = H.map.gates.filter((g) => g.w === 1);      // 侧着看的月洞门；开在后墙上的已经画在墙上了
     R.paint(things.filter((q) => q.sort < 0).concat(arches.map((g) => Rm.gate(g))));      // 挂墙上的、铺地上的
     Rm.beam(wg, cam.x, cam.y, s, H.map);
     for (const fn of R.rooms) fn(wg, cam, R.time, false);
     list.push(...things.filter((q) => q.sort >= 0), ...arches.map((g) => Rm.gate(g, true)), ...(yard ? Rm.posts(yard, s) : []));
-    if (!abed && !fit) seated(G.player, S.her(s), H.seat);
-    for (const g of folk) seated(g.actor, g.id === 'zhou' ? S.him(s, [s.zhou.wear, s.zhou.hat, '']) : S.jobLook(S.look(g.actor.seed), g.actor.job), g.on);
+    for (const g of crowd) seated(g.a, g.look, g.on);
     if (yard && !fit) list.push(...Rm.pets(G.HomeFolk, R.time));
     R.paint(list);
     if (yard) Rm.air(yard, s);
@@ -97,6 +101,6 @@
     if (dark > 0.01) G.Light.night(dark, abed ? [] : H.map.lights.concat(R.lit), !abed);
     hush(left, roof, right, foot, yard ? ['right', 'up', 'left', 'down'][H.map.frame.v] : '');
     if (who === 'asleep') snore();
-    if (swing) slide();
+    if (V.ahead) V.ahead();
   };
 })(globalThis.G = globalThis.G || {});

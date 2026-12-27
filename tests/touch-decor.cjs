@@ -201,8 +201,8 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
   }
   rearrange.indoors = true;
 
-  /** 屋子比画面大：走到墙边看得到墙头，拖着画面能看别处，动作键上写着回到身边。 */
-  async function roomy({ p, touch }) {
+  /** 屋子比画面大：走到墙边看得到墙头，两根手指拖着能看别处，动作键上写着回到身边。 */
+  async function roomy({ p, fingers }) {
     await calm(p, { cottage: 5 });
     const frame = () => p.evaluate(() => { const c = G.Render.cam, v = G.Render, b = G.Room.box(G.Home.map); return { up: (b.y - c.y) * v.scale, right: (b.x + b.w - c.x) * v.scale - innerWidth, x: c.x }; });
     await p.evaluate(() => { G.Actor.place(G.player, 9, 2); });
@@ -213,7 +213,10 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
     const a = await frame();
     if (a.right < 90) return;                                     // 屏幕够宽，一眼看得到右墙
     const y = await p.evaluate(() => innerHeight * 0.5), x = await p.evaluate(() => innerWidth * 0.85);
-    await slide(p, touch, { x, y }, { x: x - 150, y });
+    const two = (d) => [[0, x - d, y], [1, x - 60 - d, y]];        // 一根手指横着滑是转屋子，两根一起拖才是看别处
+    await fingers('touchStart', two(0).slice(0, 1)); await fingers('touchStart', two(0));
+    for (let d = 15; d <= 150; d += 15) { await fingers('touchMove', two(d)); await p.waitForTimeout(16); }
+    await fingers('touchEnd', []);
     const b = await frame();
     assert.ok(b.x > a.x + 20, '拖着看到了右边');
     if (await p.evaluate(() => G.Render.away() > 5)) {

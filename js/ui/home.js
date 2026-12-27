@@ -53,7 +53,7 @@
     root.addEventListener('pointerdown', down);
     root.addEventListener('pointermove', move);
     root.addEventListener('pointerup', up);
-    root.addEventListener('pointercancel', (e) => { pinch = null; if (finger && e.pointerId === finger.id) { finger = null; if (held && held.i != null) letGo(); } });
+    root.addEventListener('pointercancel', (e) => { pinch = null; if (finger && e.pointerId === finger.id) { still(); if (held && held.i != null) letGo(); } });
     root.addEventListener('click', click);
     root.addEventListener('wheel', (e) => { if (e.target.closest('.deco-ui')) return; e.preventDefault(); G.Render.near(G.Render.pad.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), e.clientX, e.clientY); }, { passive: false });
     el.list.addEventListener('touchmove', (e) => { const t = e.touches[0]; if (finger && (!finger.cell || pulls(finger, t.clientX, t.clientY)) && e.cancelable) e.preventDefault(); }, { passive: false });      // 往屋里拖的时候，册子别跟着滑
@@ -99,8 +99,8 @@
   }
   /** 看一间，id 是空串就看整个地方。拿着东西的，跟着过去。stay：手里的先别动。 */
   function look(id, stay) {
-    const { rooms, rows } = G.Home.map, one = rooms.length < 2, q = one ? rooms[0] : rooms.find((r) => r.id === id), top = q && q.out ? 62 : G.Home.TOP(rows) + 35;      // 院子上头是花墙和天，露一截就够
-    G.Render.show(q && { id, one, x: q.x * TILE - 8, y: q.y * TILE - top, w: q.w * TILE + 16, h: q.h * TILE + top + 14 });
+    const { rooms, rows } = G.Home.map, one = rooms.length < 2, room = (m) => (one ? m.rooms[0] : m.rooms.find((r) => r.id === id)), q = room(G.Home.map), top = q && q.out ? 62 : G.Home.TOP(rows) + 35;      // 院子上头是花墙和天，露一截就够
+    G.Render.show(q && ((m) => { const t = room(m); return { id, one, x: t.x * TILE - 8, y: t.y * TILE - top, w: t.w * TILE + 16, h: t.h * TILE + top + 14 }; }));
     if (!held) bar();
     if (!held || !q || stay) return;
     if (finger && finger.moved) { track(); return; }                                       // 一只手拖着，另一只手点的：还在手指底下
@@ -541,7 +541,7 @@
     if (finger) {                                                // 又来一根手指：手里没拖着东西就是捏合
       if (pinch || c || finger.cell || (finger.moved && held)) return;
       pinch = { at: { [finger.id]: { x: finger.nx, y: finger.ny }, [e.pointerId]: { x: e.clientX, y: e.clientY } }, d: Math.max(30, Math.hypot(e.clientX - finger.nx, e.clientY - finger.ny)), k: G.Render.pad.k };
-      finger = null;
+      still();
       return;
     }
     if (pinch) return;
@@ -553,6 +553,8 @@
     if (held) aim(w.x, w.y);
     else { f.obj = hit(w.x, w.y); if (f.obj) { f.ox = w.x - (f.obj.x + f.obj.w / 2) * TILE; f.oy = w.y - middle(f.obj); } }
   }
+  /** 手指不管了；正滑着转屋子的，停在近的那一面。 */
+  function still() { if (finger && finger.wheel) finger.wheel.end(true); finger = null; }
   /** 两根手指捏开、捏拢：凑近、退远；一起挪就是拖着看。 */
   function spread(e) {
     const q = pinch.at[e.pointerId];
@@ -580,9 +582,12 @@
     if (!f.moved) {
       if (Math.hypot(dx, dy) < SLOP) return;
       f.moved = true;
-      if (f.obj && !held) lift(f.obj); else if (!held) G.Render.look(dx - mx, dy - my);
+      if (f.obj && !held) lift(f.obj);
+      else if (!held && G.Render.pad.k <= 1 && Math.abs(dx) > Math.abs(dy)) f.wheel = G.Input.wheel(e.clientX);
+      else if (!held) G.Render.look(dx - mx, dy - my);
     }
-    if (!held) { G.Render.look(mx, my); return; }                // 按着空地：拖着看
+    if (f.wheel) { f.wheel.to(e.clientX); return; }              // 按着空地横着滑：屋子跟着转
+    if (!held) { G.Render.look(mx, my); return; }                // 竖着滑、凑近了的：拖着看
     const book = el.book.getBoundingClientRect(), drop = (held.i != null || f.fresh) && e.clientX >= book.left && e.clientY >= book.top;
     track();
     if (drop !== !!held.drop) { held.drop = drop; root.classList.toggle('drop', drop && held.i != null && !def(held.id).keep); bar(); }
@@ -606,6 +611,7 @@
     finger = null;
     root.classList.remove('drop');
     if (f.moved) dragged = performance.now();
+    if (f.wheel) { f.wheel.end(); return; }
     if (f.cell) return;                                          // 点了一下册子，归 click 管
     if (held) {
       if (!held.drop) put(); else if (held.i != null) take(held.i); else { letGo(); bar(); mark(); }      // 拖回册子上松手：收起来
@@ -622,7 +628,7 @@
 
   /** 地上淡淡的格子，挂东西的时候墙上也有；手里拿着东西时，摆不下的地方标红，东西跟着手指走。 */
   function draw(g, cam, time, above) {
-    if (!root) return;
+    if (!root || (G.Home.sway && !held)) return;                // 正转着：只画手里拿的
     const m = G.Home.map, X = (x) => x * TILE - cam.x, Y = (y) => y * TILE - cam.y;
     if (!above) {
       const up = !!held && pinned(held.id);
@@ -697,9 +703,9 @@
   }
   function hush() { if (words) { words.node.remove(); words = null; } }
   function place() {
-    const g = words.who, cam = G.Render.cam, { scale } = G.Render, box = words.node.parentElement.getBoundingClientRect(), half = words.node.offsetWidth / 2 + 8;
-    const x = ((g.on ? (g.on.x + g.on.w / 2) * TILE : g.actor.x) - cam.x) * scale, y = ((g.on ? (g.on.y + g.on.h) * TILE - 6 : g.actor.y) - 24 - cam.y) * scale;
-    words.node.style.transform = `translate(${Math.round(G.clamp(x, half, box.width - half))}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+    const { on, actor } = words.who, { scale } = G.Render, box = words.node.parentElement.getBoundingClientRect(), half = words.node.offsetWidth / 2 + 8;
+    const { x, y } = G.HomeView.spot(on ? (on.x + on.w / 2) * TILE : actor.x, on ? (on.y + on.h) * TILE - 6 : actor.y);
+    words.node.style.transform = `translate(${Math.round(G.clamp(x * scale, half, box.width - half))}px, ${Math.round((y - 24) * scale)}px) translate(-50%, -100%)`;
   }
 
   // ---------- 碰一下冒点什么 ----------
@@ -808,7 +814,7 @@
     around.classList.toggle('off', busy);
     if (enter.hidden) return;
     facing();
-    if (!s.flags.around) { s.flags.around = true; G.UI.toast('整间屋能转着看：按「布置」上头那两个圆钮', 'good', true); }
+    if (!s.flags.slid) { s.flags.slid = true; G.UI.toast('整间屋能转着看：手指在屋里横着滑，按「布置」上头那两个圆钮也行', 'good', true); }
     const n = mine(s), dot = enter.querySelector('em');
     dot.hidden = !n;
     dot.textContent = n;

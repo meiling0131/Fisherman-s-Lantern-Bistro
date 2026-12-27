@@ -31,25 +31,32 @@
   const ZOOM = [0.5, 1.6];
   let baseK = 7;                              // 不放大不缩小时，一个逻辑像素占几个设备像素
   const reach = () => (G.Town.at === 'sea' ? FAR : 1);
+  const glass = { W: 0, H: 0, dpr: 1 };       // 画布多宽多高（CSS 像素），一个 CSS 像素是几个设备像素
+
+  /**
+   * 布置小屋的时候，map 这一面放多大。on 是正看着哪一间占的范围，没有就照凑近的 k 倍看整个地方。返回 { k, unit 一个逻辑像素占几个设备像素 }。
+   * 1 倍是整个地方都看得见：放整数倍，边上切掉一丝墙不要紧；一个逻辑像素占不到一个 CSS 像素的，就不讲究整数了。最近凑到平常那么大，一格不小于 44（CSS 像素），手指点得准
+   */
+  function sized(map, on, k) {
+    const p = R.pad, { W, H, dpr } = glass, room = (q) => [(W - p.l - p.r) * dpr / q.w, (H - p.t - p.b) * dpr / q.h], u = Math.min(...room(G.Room.box(map)));
+    const whole = Math.floor(u * 1.08) >= dpr ? Math.floor(u * 1.08) : u, most = Math.max(whole, baseK, Math.ceil(44 * dpr / TILE));
+    if (on) {                                                   // 看一间：比整个地方大一号，不小于一倍半；又高又窄的（侧着看的屋子）装不下，露出六成，上下拖着看。只有一间的，整间装得下就不凑近
+      const [a, b] = room(on);
+      k = on.one && whole >= dpr ? 1 : Math.max(Math.round(Math.min(a, b) - 0.2), Math.floor(whole) + 1, Math.floor(Math.min(a, b / 0.58, 1.5 * dpr))) / whole;
+    }
+    k = G.clamp(k, 1, most / whole);
+    return { k, unit: k > 1 ? Math.max(Math.ceil(whole), Math.round(whole * k)) : whole };
+  }
 
   R.resize = () => {
     const box = world.parentElement.getBoundingClientRect(), W = box.width, H = box.height;
     if (W < 2 || H < 2) return;
     const dpr = Math.min(3, window.devicePixelRatio || 1), mapW = G.map.w * TILE, mapH = G.map.h * TILE;
+    Object.assign(glass, { W, H, dpr });
     baseK = Math.max(1, Math.round((G.clamp(Math.min(W, H) / 10, 36, 56) / TILE) * dpr));
     // 屏幕特别大、或者缩得太小时，别让画面比地图还宽
     R.unit = Math.max(1, Math.round(baseK * R.zoom() * reach()), Math.ceil((W * dpr) / mapW), Math.ceil((H * dpr) / mapH));
-    if (R.pad && G.Home.inside) {
-      // 1 倍是整个地方都看得见：放整数倍，边上切掉一丝墙不要紧；一个逻辑像素占不到一个 CSS 像素的，就不讲究整数了。最近凑到平常那么大，一格不小于 44（CSS 像素），手指点得准
-      const p = R.pad, room = (q) => [(W - p.l - p.r) * dpr / q.w, (H - p.t - p.b) * dpr / q.h], u = Math.min(...room(G.Room.box(G.Home.map)));
-      const whole = Math.floor(u * 1.08) >= dpr ? Math.floor(u * 1.08) : u, most = Math.max(whole, baseK, Math.ceil(44 * dpr / TILE));
-      if (p.on) {                                               // 看一间：比整个地方大一号，不小于一倍半；又高又窄的（侧着看的屋子）装不下，露出六成，上下拖着看。只有一间的，整间装得下就不凑近
-        const [a, b] = room(p.on);
-        p.k = p.on.one && whole >= dpr ? 1 : Math.max(Math.round(Math.min(a, b) - 0.2), Math.floor(whole) + 1, Math.floor(Math.min(a, b / 0.58, 1.5 * dpr))) / whole;
-      }
-      p.k = G.clamp(p.k, 1, most / whole);
-      R.unit = p.k > 1 ? Math.max(Math.ceil(whole), Math.round(whole * p.k)) : whole;
-    }
+    if (R.pad && G.Home.inside) { const q = sized(G.Home.map, R.pad.on, R.pad.k); R.pad.k = q.k; R.unit = q.unit; }
     world.style.imageRendering = R.unit % 1 ? 'auto' : '';
     R.scale = R.unit / dpr;
     R.w = Math.ceil(W / R.scale); R.h = Math.ceil(H / R.scale);
@@ -81,8 +88,8 @@
   };
   /** 布置小屋的时候整间屋一起看，pad 是四边让出来多少（凑近了的照旧凑着）；不给就回到跟着人走。 */
   R.frame = (pad) => { R.pad = pad ? Object.assign(R.pad || { k: 1, x: 0, y: 0 }, pad) : null; R.resize(); };
-  /** 布置的时候看一间：on 是它占的范围（世界里），one 是只有这一间；不给就是整个地方。 */
-  R.show = (on) => { const p = R.pad; p.on = on || null; p.k = 1; R.resize(); aim(); };
+  /** 布置的时候看一间：span(map) 是它在那一面占的范围（世界里），one 是只有这一间；不给就是整个地方。 */
+  R.show = (span) => { const p = R.pad; p.span = span; p.on = span ? span(G.Home.map) : null; p.k = 1; R.resize(); aim(); };
   /** 布置的时候凑近看：放大到 k 倍，屏幕上 (cx, cy) 底下的那一点不动。 */
   R.near = (k, cx, cy) => {
     const p = R.pad, at = R.toWorld(cx, cy);
@@ -91,14 +98,18 @@
     p.x += at.x - now.x; p.y += at.y - now.y;
     aim();
   };
-  /** 布置的时候镜头在哪：对着 pad 的 (x, y)，不出屋子；整间都看得见就摆在让出来的那块正中。看一间看不全的，先看后墙那头。 */
-  function aim() {
-    const p = R.pad, b = G.Room.box(G.Home.map), k = 1 / R.scale, w = R.w - (p.l + p.r) * k, h = R.h - (p.t + p.b) * k;
-    const mid = (at, lo, size, room) => (size <= room ? lo + size / 2 : G.clamp(at, lo + room / 2 - 6, lo + size - room / 2 + 6)), { on } = p;
-    if (on) { p.x = on.x + on.w / 2; p.y = on.h > h ? on.y + Math.min(24, (on.h - h) / 2) + h / 2 : on.y + on.h / 2; }
-    p.x = mid(p.x, b.x, b.w, w); p.y = mid(p.y, b.y, b.h, h);
-    cam.x = Math.round(p.x - w / 2 - p.l * k); cam.y = Math.round(p.y - h / 2 - p.t * k);
+  /**
+   * 布置的时候镜头在哪：对着 (x, y)，不出屋子；整间都看得见就摆在让出来的那块正中。看一间（on）看不全的，先看后墙那头。
+   * scale 是放多大（见 R.scale）。返回 { x, y 对着哪儿, left, top 画面左上角 }。
+   */
+  function aimed(map, on, x, y, scale) {
+    const p = R.pad, b = G.Room.box(map), k = 1 / scale, w = Math.ceil(glass.W / scale) - (p.l + p.r) * k, h = Math.ceil(glass.H / scale) - (p.t + p.b) * k;
+    const mid = (at, lo, size, room) => (size <= room ? lo + size / 2 : G.clamp(at, lo + room / 2 - 6, lo + size - room / 2 + 6));
+    if (on) { x = on.x + on.w / 2; y = on.h > h ? on.y + Math.min(24, (on.h - h) / 2) + h / 2 : on.y + on.h / 2; }
+    x = mid(x, b.x, b.w, w); y = mid(y, b.y, b.h, h);
+    return { x, y, left: Math.round(x - w / 2 - p.l * k), top: Math.round(y - h / 2 - p.t * k) };
   }
+  function aim() { const p = R.pad, q = aimed(G.Home.map, p.on, p.x, p.y, R.scale); p.x = q.x; p.y = q.y; cam.x = q.left; cam.y = q.top; }
 
   // ---------- 镜头 ----------
   const TILT = 46;                            // 站在小馆门前，镜头最多往上抬多少，好看见整栋楼
@@ -127,49 +138,61 @@
   /** 画面里比地图上高多少：二楼画得高一截，拱桥的桥面也是。 */
   const lift = (R.lift = (a) => (a.floor === 2 ? G.Inn.LIFT : G.Outing.rise(a)));
 
-  /** 镜头看得到哪儿为止（世界里）：[左, 上, 右, 下]。镇子最上面几行就是远景，不用再往上看；屋里连顶栏、按钮挡住的那截一起算。 */
-  function edges() {
-    if (!G.Home.inside) return [0, G.Town.at ? 0 : -Math.min(NORTH, inset.top), G.map.w * TILE, G.map.h * TILE];
-    const b = G.Room.box(G.Home.map), many = G.Home.map.rooms.length > 1;      // 隔成几间的，两头和底下让出摇杆、按钮占的：走到角落里人也不压在它们底下
-    return [b.x - 4 - (many && G.Home.map.frame.v === 2 ? inset.left : 0), b.y - Math.round(TOP_BAR / R.scale), b.x + b.w + 4 + (many ? inset.right : 0), b.y + b.h + Math.round((many && R.h > R.w ? KEYS : FOOT) / R.scale)];
+  /** 镜头看得到哪儿为止（世界里）：[左, 上, 右, 下]。镇子最上面几行就是远景，不用再往上看；屋里（map 是哪一面）连顶栏、按钮挡住的那截一起算。 */
+  function edges(map) {
+    if (!map) return [0, G.Town.at ? 0 : -Math.min(NORTH, inset.top), G.map.w * TILE, G.map.h * TILE];
+    const b = G.Room.box(map), many = map.rooms.length > 1;      // 隔成几间的，两头和底下让出摇杆、按钮占的：走到角落里人也不压在它们底下
+    return [b.x - 4 - (many && map.frame.v === 2 ? inset.left : 0), b.y - Math.round(TOP_BAR / R.scale), b.x + b.w + 4 + (many ? inset.right : 0), b.y + b.h + Math.round((many && R.h > R.w ? KEYS : FOOT) / R.scale)];
   }
   const DOORWAY = 28, SLIDE = 4;              // 门洞那头多看多少，好把门洞露全（逻辑像素）；过门洞的时候，几格里头滑到隔壁
   /**
    * 几间屋横着排的时候，横着对着哪儿：人在哪间就看哪间。那间连着两头摇杆、按钮占的，画面装得下就摆正中，装不下按人在里头走到了几成来挪；过门洞那几步，滑到隔壁去。
    * t 是人站在第几格（带小数），返回画面正中对着的 x。只看人站在哪儿，进屋、醒来、换了一局就直接在那儿了。
    */
-  function across(t) {
+  function across(rooms, t) {
     const view = ({ x, w }) => { const lo = x * TILE - Math.max(DOORWAY, inset.left), hi = (x + w) * TILE + Math.max(DOORWAY, inset.right), k = G.clamp((t - x) / w, 0, 1); return hi - lo > R.w ? lo + R.w / 2 + (hi - lo - R.w) * k : (lo + hi) / 2; };
-    return G.Home.map.rooms.slice().sort((a, b) => a.x - b.x).reduce((at, q, i) => { const k = i ? G.clamp((t - q.x + 0.5) / SLIDE + 0.5, 0, 1) : 1; return at + (view(q) - at) * k * k * (3 - 2 * k); }, 0);
+    return rooms.slice().sort((a, b) => a.x - b.x).reduce((at, q, i) => { const k = i ? G.clamp((t - q.x + 0.5) / SLIDE + 0.5, 0, 1) : 1; return at + (view(q) - at) * k * k * (3 - 2 * k); }, 0);
   }
-  /**
-   * 这一帧镜头在哪：人站在没被顶栏和按钮挡住的那块的正中；ahead 是往前多看多少，海上朝着船头。
-   * 屋里不一样：比画面小就整间摆在正中，装不下就按人走到了几成来挪，走到墙边正好看到墙头；几间横着排的见 across。布置的时候看 R.pad。
-   */
+  /** 顶栏和按钮当中那块的正中，在画面里第几行。 */
+  const middle = () => inset.top + Math.round((R.h - inset.top - inset.bottom) / 2);
+  /** 屋里（map 是哪一面），人站在 (x, y)，镜头对着哪儿：比画面小就整间摆在正中，装不下就按人走到了几成来挪，走到墙边正好看到墙头；几间横着排的见 across。 */
+  function indoors(map, x, y) {
+    const [x0, y0, x1, y1] = edges(map), { w, h, rooms, frame } = map;
+    return { x: rooms.length > 1 && !(frame.v % 2) ? across(rooms, x / TILE) : x0 + R.w / 2 + (x1 - x0 - R.w) * (x / TILE - 1) / (w - 2), y: y0 + middle() + (y1 - y0 - R.h) * (y / TILE - 2) / (h - 3) };
+  }
+  const keep = (v, lo, hi) => (hi < lo ? Math.round((lo + hi) / 2) : G.clamp(v, lo, hi));
+  /** 对着 (x, y) 的时候，画面左上角在哪儿：不出 [x0, y0, x1, y1]。 */
+  const corner = (x, y, [x0, y0, x1, y1]) => ({ x: keep(Math.round(x) - (R.w >> 1), x0, x1 - R.w), y: keep(Math.round(y) - middle(), y0, y1 - R.h) });
+  /** 屋子转到 map 这一面停稳了，镜头在哪儿：{ unit 放多大（见 R.unit）, x, y 画面左上角, at 绕着哪儿转：她自己，或者正拖着看的那处 }。 */
+  R.rest = (map) => {
+    const { frame } = G.Home.map, to = (x, y) => { const q = frame.unpt(x / TILE, y / TILE), t = map.frame.pt(q.x, q.y); return [t.x * TILE, t.y * TILE]; }, p = R.pad;
+    if (p) {
+      const on = p.on && p.span(map), unit = on || p.k <= 1 ? sized(map, on, p.k).unit : R.unit, q = aimed(map, on, ...to(p.x, p.y), unit / glass.dpr);
+      return { unit, x: q.left, y: q.top, at: [q.x, q.y] };
+    }
+    const [x, y] = to(G.player.x, G.player.y), e = indoors(map, x, y), off = G.Spin.tilt(pan.x, pan.y, frame.v - map.frame.v), c = corner(e.x + off.x, e.y + off.y, edges(map));
+    return { unit: R.unit, x: c.x, y: c.y, at: [x + off.x, y + off.y] };
+  };
+  /** 这一帧镜头在哪：人站在没被顶栏和按钮挡住的那块的正中；ahead 是往前多看多少，海上朝着船头。屋里见 indoors，布置的时候看 R.pad。 */
   R.follow = (dt, ahead) => {
     if (R.pad && G.Home.inside) return aim();
-    const me = G.player, more = ahead || glide, [x0, y0, x1, y1] = edges(), mid = inset.top + Math.round((R.h - inset.top - inset.bottom) / 2);
+    const me = G.player, more = ahead || glide, map = G.Home.inside && G.Home.map, ends = edges(map), mid = middle();
     tilt += (G.Lodge.facing() * TILT - tilt) * (1 - Math.exp(-dt * 4));
-    eye = { x: me.x + more.x, y: me.y - lift(me) + more.y - Math.round(tilt) };
-    if (G.Home.inside) {
-      const { w, h, rooms, frame } = G.Home.map;
-      eye = { x: rooms.length > 1 && !(frame.v % 2) ? across(me.x / TILE) : x0 + R.w / 2 + (x1 - x0 - R.w) * (me.x / TILE - 1) / (w - 2), y: y0 + mid + (y1 - y0 - R.h) * (me.y / TILE - 2) / (h - 3) };
-    }
+    eye = map ? indoors(map, me.x, me.y) : { x: me.x + more.x, y: me.y - lift(me) + more.y - Math.round(tilt) };
     const at = !G.Home.inside && !G.Town.at && R.gazes.reduce((q, fn) => q || fn(), null);
     if (at) spot = at;
     lean = G.clamp(lean + (at ? dt : -dt) * 2.5, 0, 1);
     if (lean) { const k = lean * lean * (3 - 2 * lean); eye.x += (spot.x - eye.x) * k; eye.y += (spot.y - eye.y) * k; }
-    const keep = (v, lo, hi) => (hi < lo ? Math.round((lo + hi) / 2) : G.clamp(v, lo, hi));
-    const atX = (x) => keep(Math.round(x) - (R.w >> 1), x0, x1 - R.w), atY = (y) => keep(Math.round(y) - mid, y0, y1 - R.h);
     if (glide.x || glide.y) { const k = Math.exp(-dt * 10); glide.x = Math.abs(glide.x) < 0.5 ? 0 : glide.x * k; glide.y = Math.abs(glide.y) < 0.5 ? 0 : glide.y * k; }
     if (homing || (!held && me.moving)) {
       const k = Math.exp(-dt * 9);
       pan.x *= k; pan.y *= k;
       if (Math.hypot(pan.x, pan.y) < 0.6) { pan.x = pan.y = 0; homing = false; }
     }
-    cam.x = atX(eye.x + pan.x); cam.y = atY(eye.y + pan.y);
+    Object.assign(cam, corner(eye.x + pan.x, eye.y + pan.y, ends));
     if (held) { pan.x = cam.x + (R.w >> 1) - eye.x; pan.y = cam.y + mid - eye.y; }      // 拖到头了就停在头上，往回拖马上有反应
-    off = Math.hypot(cam.x - atX(eye.x), cam.y - atY(eye.y));
+    const home = corner(eye.x, eye.y, ends);
+    off = Math.hypot(cam.x - home.x, cam.y - home.y);
   };
   /** 画面正中、从上往下 k 成的地方（世界里）：到了一个地方，冒大字用。 */
   R.middle = (k) => { R.follow(0); return { x: cam.x + R.w / 2, y: cam.y + inset.top + (R.h - inset.top - inset.bottom) * k }; };
@@ -405,6 +428,7 @@
     const on = G.Town.hear;
     on('floor', () => { const p = G.player; pan.x = pan.y = 0; glide.x = eye.x - p.x; glide.y = eye.y + Math.round(tilt) - (p.y - lift(p)); });
     for (const evt of ['home:enter', 'home:leave', 'home:wake']) on(evt, settle);
+    on('home:spin', ({ n }) => Object.assign(pan, G.Spin.tilt(pan.x, pan.y, -n)));      // 拖着看的那一处跟着屋子转
     on('town:back', () => { field = null; R.reset(true); });
     on('town:arrive', ({ id }) => {
       R.reset(true);
