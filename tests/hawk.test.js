@@ -311,7 +311,7 @@ test('存档里没有人，只有数；正营业时读回来，没拿到的接�
   const { sold, coins } = s.hawk, snap = G.Sim.snapshot(), text = JSON.stringify(snap.hawk);
   assert.ok(sold > 3 && text.length < 160, text);
   assert.equal(G.sum(snap.dishes), G.sum(s.dishes), '台上的一份没少');
-  const back = G.deserialize(JSON.stringify(snap));
+  const back = G.deserialize(G.serialize(snap));
   G.Sim.init(back);
   G.Actor.place(G.player, 23, 18);
   assert.deepEqual([back.hawk.sold, back.hawk.coins, back.hawk.left], [sold, coins, 30 - sold]);
@@ -329,7 +329,7 @@ test('过了钟点、过了夜才读回来：接不上了，还没拿到的按�
   run(8);
   for (const move of [(q) => { q.clock = 15; }, (q) => { q.day++; q.daily = G.newDaily(q.day); q.clock = 11.5; }]) {
     const snap = G.Sim.snapshot(); move(snap);
-    const { left } = snap.hawk, purse = snap.coins, back = G.deserialize(JSON.stringify(snap));
+    const { left } = snap.hawk, purse = snap.coins, back = G.deserialize(G.serialize(snap));
     G.Sim.init(back);
     assert.equal(back.hawk.left, 0);
     assert.equal(back.coins, purse + Math.round((8000 * left) / 30));
@@ -339,12 +339,12 @@ test('过了钟点、过了夜才读回来：接不上了，还没拿到的按�
 });
 
 test('新开的一局、老存档，这一栏一样；坏的收拾干净；空白档还是空白档', () => {
-  const n = G.newState(), old = JSON.parse(JSON.stringify(n));
+  const n = G.newState(), old = JSON.parse(G.serialize(n));
   delete old.hawk;
   assert.deepEqual(G.deserialize(JSON.stringify(old)).hawk, n.hawk);
   assert.equal(G.isBlank(G.deserialize(JSON.stringify(old))), true);
   for (const bad of [null, 7, [], { last: 'x', n: -3, left: 1e9, size: 2.5, fee: null }, { last: 3, n: 1, size: 30, left: 31, sold: -1, coins: 'a', t: 1e9 }]) {
-    const s = G.deserialize(JSON.stringify(Object.assign({}, n, { hawk: bad })));
+    const s = G.deserialize(G.serialize(Object.assign({}, n, { hawk: bad })));
     assert.deepEqual(Object.keys(s.hawk).sort(), Object.keys(n.hawk).sort());
     for (const v of Object.values(s.hawk)) assert.ok(Number.isInteger(v * 10) && v >= 0 || Number.isFinite(v) && v >= 0, JSON.stringify(s.hawk));
     assert.ok(s.hawk.left <= s.hawk.size && s.hawk.size <= 30 && s.hawk.t <= G.SEC_PER_HOUR, JSON.stringify(s.hawk));

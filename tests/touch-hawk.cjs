@@ -103,7 +103,7 @@ module.exports = ({ assert, forward, settle, says, onScreen, layout }) => {
     await p.waitForTimeout(500);
     await p.tap('[role=alertdialog] [data-a=yes]');
     await forward(p, () => G.state.hawk.came >= 10, 20);
-    await p.evaluate(() => { const s = G.deserialize(JSON.stringify(G.Sim.snapshot ? G.Sim.snapshot() : G.state)); G.Main.begin(s); G.Restaurant.arrivalRate = () => 0; });
+    await p.evaluate(() => { const s = G.deserialize(G.serialize(G.Sim.snapshot())); G.Main.begin(s); G.Restaurant.arrivalRate = () => 0; });
     await p.evaluate(() => { for (let i = 0; i < 9 && G.Scenes.on(); i++) G.Scenes.skip(); if (G.Panels.isOpen()) G.Panels.close(); });
     await forward(p, () => G.state.open && G.Hawk.on() && G.Hawk.folk.length > 3, 20);
     assert.equal(await p.evaluate(() => G.state.hawk.fee), 3200, '钱不再收');
