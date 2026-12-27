@@ -53,7 +53,7 @@
       let c = A.pine();
       if (env.look === 'snow') c = c.snow || (c.snow = G.Objects.kit.snowed(c, 2));
       const [x, y] = pineAt(), p = G.player;
-      veil = G.clamp(veil + (p.x > x - 6 && p.x < x + 68 && p.y > y + 8 && p.y < y + 62 ? -0.08 : 0.08), 0.45, 1);
+      veil = G.clamp(veil + (p.x > x - 6 && p.x < x + 68 && p.y > y + 8 && p.y < y + 72 ? -0.08 : 0.08), 0.45, 1);
       add(PINE[1] * TILE - 1, c, x, y, veil);
       if (dark) R.lit.push({ x: x + 28, y: y + 26, r: 44 });
     }
