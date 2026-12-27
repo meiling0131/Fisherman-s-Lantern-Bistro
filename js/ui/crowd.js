@@ -53,7 +53,7 @@
     else if (!no) main = btn('rest', restLabel(plan), 'go');
     else if (plan.to < s.clock && !G.Town.at) main = btn('home', '回屋睡觉', 'go');
     else { main = btn('rest', restLabel(plan), 'go', true); note = no + '。'; }
-    return `${note ? `<div class="note">${note}</div>` : ''}<div class="btns">${menu}${main}</div>`;
+    return `${note ? `<div class="note">${note}</div>` : ''}<div class="btns">${menu}${main}${G.HawkUI && !G.Tale.night ? G.HawkUI.btn(s) : ''}</div>`;
   }
   function stock(s) {
     const n = G.Orders.room(s);
@@ -71,6 +71,7 @@
     },
     on: (a) => {
       if (a === 'menu') return G.Panels.open('menu');
+      if (a === 'hawk') return G.HawkUI.ask();
       G.Panels.close();
       if (a === 'toggle') G.Sim.toggleOpen();
       else if (a === 'rest') G.Sim.rest();

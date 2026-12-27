@@ -215,7 +215,7 @@
   const WALK = [1, 0, 2, 0];
   const frame = (moving, t) => (moving ? WALK[Math.floor(t * 10) % 4] : 0);
   /** 站在地上的人。大人走角色那一套（影子、走路、前后遮挡都现成），孩子当成一样东西摆进去。 */
-  const folks = () => { const f = G.Days.folk; return f && !G.Town.at ? [f].concat(f.mates || []) : []; };
+  const folks = () => { const f = G.Days.folk; return f && !G.Town.at ? [f].concat(f.mates || []).filter((q) => q.key !== 'tiedan' || !G.Hawk.on()) : []; };      // 铁蛋敲锣去了，这边就少他一个
   const actors = (queue) => {
     const f = G.Days.folk;
     for (const q of folks()) if (!q.small) queue(q.a, plain(q), f.fade < 1 ? { alpha: f.fade } : null);

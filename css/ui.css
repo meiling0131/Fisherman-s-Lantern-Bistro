@@ -746,6 +746,7 @@ button.al-cell:active .al-pic { translate: 0 2px; }
 .ev.trip { background: #6a5a3e; }
 .ev.slide { background: #8f5f2a; }
 .ev.farm { background: #5a7a2e; }
+.ev.hawk { background: #a2561c; }
 
 /* ---------- 灯笼按钮 ---------- */
 .lamp {
@@ -797,6 +798,11 @@ button.al-cell:active .al-pic { translate: 0 2px; }
 .wok.at-play .wok-tip { font: normal 18px/1.35 var(--font-display); display: grid; place-items: center; }
 .wok-foot { display: flex; gap: 10px; align-items: center; justify-content: center; min-height: 62px; margin-top: 6px; }
 .wok-foot .act { flex: 1; min-height: 58px; font-size: 19px; }
+.act.hawk { background: #a2561c; box-shadow: 0 3px 0 #6a3410, inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.act.hawk span { display: inline-flex; align-items: center; gap: 5px; vertical-align: top; }
+.act.hawk img.ico { width: 20px; height: 20px; }
+.act.hawk.off { background: #cfc2a4; color: #6f6350; box-shadow: 0 3px 0 #9d9076; border-color: #8f8168; }
+.act.hawk.off img.ico { opacity: 0.6; }
 .act small { display: block; margin-top: 1px; font: 12px/1.2 var(--font-body); opacity: 0.88; white-space: normal; text-wrap: balance; }
 .pips { display: flex; gap: 10px; }
 .pips i { display: grid; place-items: center; width: 40px; height: 40px; border: 3px dashed #c9b083; border-radius: 50%; font: normal 21px/1 var(--font-display); color: #fff8e8; }

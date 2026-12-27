@@ -124,6 +124,7 @@
     zhou: G.Zhou.blank(),              // 阿舟的衣裳、学里的东西，见 places/zhou.js
     album: G.Album.blank(),            // 相册，见 places/album.js
     together: G.Together.blank(),      // 和他一起出过哪几趟门、过过哪几个节，见 story/together.js
+    hawk: G.Hawk.blank(),              // 叫铁蛋敲锣：上一回哪天、来了几位、卖了多少，见 shop/hawk.js
     stats: {
       abroad: 0,                       // 吃得惯的外地客人有几位
       served: 0, lost: 0, cookedTotal: 0, cooked: {}, caught: {}, harvests: 0, totalEarned: 0, bestDay: 0,
@@ -278,7 +279,7 @@
     G.Decor.clean(data);
     G.Bath.clean(data);
     G.Crew.clean(data);
-    for (const m of [G.Prize, G.Zhou, G.Album, G.Together, G.Events]) m.clean(data);
+    for (const m of [G.Prize, G.Zhou, G.Album, G.Together, G.Events, G.Hawk]) m.clean(data);
     return data;
   };
   /** 2.0 以前一次只盖一处，记在 construction 里：搬成 sites 里的一条，工期照旧。坏的就不要了。 */

@@ -84,9 +84,9 @@
       const lead = today ? '今天这些菜卖双倍价，客人也多来两成半。' : `从现在起${fishOf(theme)}多一倍，先攒着。开宴那天，这些菜卖双倍价，客人多来两成半。不想让人提前点走，就在灶台的「菜单」里先撤下。`;
       return `<div class="duo"><div>${poster(s, theme)}<div class="ask">${G.UI.phrases(lead)}</div>${themeDishes(s, theme)}</div>
         <div><div class="note">卖得越多，挂的匾越好，这类菜以后一直卖得贵：</div>${goalsHtml(s)}<div class="note">点顶上的日期，随时能看日程。</div></div></div>
-        <div class="btns"><button class="act wide go" data-a="ok">${today ? '开张' : '知道了'}</button></div>`;
+        <div class="btns">${today && G.HawkUI ? G.HawkUI.btn(s) : ''}<button class="act wide go" data-a="ok">${today ? (s.open ? '接着招呼' : '开张') : '知道了'}</button></div>`;
     },
-    on: () => { P.close(); G.UI.refresh(); },
+    on: (a) => { if (a === 'hawk') return G.HawkUI.ask(); P.close(); G.UI.refresh(); },
   });
 
   /** 日程里的一行：几点、什么事、过去了没有。 */
@@ -178,6 +178,7 @@
       tiles += tile('口碑', G.UI.starsHtml(sum.stars, 's'));
       const crates = G.state.daily.boat.list;
       if (crates.length) tiles += tile('货船', `${crates.filter((o) => o.done).length}/${crates.length} 箱`);
+      if (sum.hawk) tiles += tile('铁蛋敲锣', `${sum.hawk.came} 位<small>卖出 ${sum.hawk.sold} 份，进账 ${sum.hawk.coins}</small>`);
       if (sum.mart) tiles += tile('其中大集', `${ico('coin', 's')}+${sum.mart}`, 'plus');
       if (sum.inn) tiles += tile('客栈', `${ico('coin', 's')}+${sum.inn}`, 'plus');
       if (G.state.daily.farm.paid) tiles += tile('来摘菜的', `${ico('coin', 's')}+${G.state.daily.farm.paid}`, 'plus');

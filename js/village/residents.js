@@ -411,7 +411,7 @@
   /**
    * 厨师看一眼：有空灶眼时，先照单做最急的；没有单了再补货，主题菜在前，然后哪样最缺先补哪样，一样缺就先补贵的。
    * 邻镇的菜不拿来补货：那儿的鱼要自己跑一趟去叉，客人点了才动。
-   * 海上的灯要的晚饭，排在客人的单后头、补货前头，见 places/crewnight.js。shut：打了烊，不用补货。
+   * 听见锣围在门口的，排在客人的单后头，见 shop/hawk.js；再是海上的灯要的晚饭，见 places/crewnight.js；都没有了才补货。shut：打了烊，不用补货。
    * 返回下锅的菜，没得做返回 null。
    */
   R.chefCook = (s, shut) => {
@@ -422,6 +422,8 @@
     const plan = G.Orders.plan(s), { inv } = plan, keep = G.Boat.reserve(s), feast = G.Feast.reserve(s);
     for (const sp of Object.keys(feast)) keep[sp] = (keep[sp] || 0) + feast[sp];
     const spare = (id) => Math.max(0, Math.floor(Math.min(...Object.entries(G.RECIPES[id].needs).map(([it, n]) => ((inv[it] || 0) - (keep[it] || 0)) / n))));      // 还够做几回
+    const cry = G.Hawk.dish(s, plan, spare);
+    if (cry && G.Cooking.enqueue(s, cry, 1)) return cry;
     const away = G.Crew.dish(s, plan, spare);
     if (away && G.Cooking.enqueue(s, away, 1)) { G.Crew.booked(s, away); return away; }
     if (shut) return null;
@@ -438,7 +440,7 @@
     n.actor.dir = 'up';
     G.Cooking.update(s, dt * (COOK_SKILL * rank(n.res) + R.pace(s, n.res) - 1));        // 有好师傅守着，灶上熟得快
     const shut = !s.open && !G.Hours.due(s) && !G.Orders.next(s, (q) => G.Craft.taught(s, q));      // 开门前一个钟头先备几份；打了烊，只把客人点了的（他会做的）做完
-    if (shut && !G.Crew.cooks(s)) return;                                                            // 还有海上的灯等着吃饭
+    if (shut && !s.hawk.left && !G.Crew.cooks(s)) return;                                            // 门口还围着人、还有海上的灯等着吃饭
     n.think -= dt;
     if (n.think > 0) return;
     n.think = CHEF_THINK;
