@@ -504,7 +504,7 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .ap-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 2px 1px 6px; }
 .ap-sec h4 { margin: 8px 0 5px; font: normal 16px/1.2 var(--font-display); color: var(--wood-dark); }
 .ap.tabs .ap-sec:not(.on), .ap.tabs .ap-sec h4, .ap-sec.info h4 { display: none; }
-/* 姿势摆两行（窄的地方三行），横着翻：边上露着半个，压着个「›」；翻过去了左边也有。一行四个以内的（few 八样、some 十二样）一屏摆完 */
+/* 姿势摆两行（矮的、竖着的三行；竖着又多一栏过节的还是两行），横着翻：边上露着半个，压着个「›」；翻过去了左边也有。一行四个以内的（few 八样、some 十二样）一屏摆完 */
 .ap-strip { position: relative; }
 .ap-poses { position: relative; display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: calc((100% - 62px) / 3); gap: 6px; overflow: auto hidden; touch-action: pan-x pan-y; overscroll-behavior-x: contain; scrollbar-width: none; }
 .ap-poses::-webkit-scrollbar { display: none; }
@@ -513,9 +513,10 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .ap-roll.prev { left: 0; right: auto; padding: 0; justify-items: start; background: linear-gradient(-90deg, rgba(247, 233, 196, 0), var(--paper) 70%); }
 .ap-roll[hidden] { display: none; }
 .ap-roll i { width: 28px; height: 28px; border-radius: 50%; background: var(--lantern); color: #fff3d6; font: normal 24px/25px var(--font-display); }
-.ap.short .ap-poses, .ap.tall:not(.tabs) .ap-poses { grid-template-rows: repeat(3, auto); } .ap.short .some, .ap.tall:not(.tabs) .some { grid-auto-columns: minmax(0, 1fr); }
+.ap.short .ap-poses, .ap.tall:not(.tabs) :first-child > .ap-strip .ap-poses { grid-template-rows: repeat(3, auto); } .ap.short .some { grid-auto-columns: minmax(0, 1fr); }
 .ap.short .ap-poses button { padding: 2px 0; } .ap.short .ap-poses canvas { max-width: 44px; } .ap.short .ap-line { margin-bottom: 3px; }
-.ap.tall.tabs .ap-sec.line.on, .ap.tall.tabs .ap-sec.theme.on { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .ap.tall.tabs .ap-line { margin: 0; padding: 4px 8px; font-size: 15px; }
+.ap.tall.tabs .line.on, .ap.tall.tabs .theme.on, .ap:not(.tall):not(.tabs) .theme ~ .line { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .ap:not(.tall) .theme ~ .line h4 { grid-column: 1 / -1; margin-bottom: 0; }
+.ap.tall.tabs .ap-line, .ap:not(.tall):not(.tabs) .theme ~ .line .ap-line { margin: 0; padding: 4px 6px; font-size: 15px; }
 .ap-frames { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .ap-poses button, .ap-frames button { display: grid; justify-items: center; align-content: start; min-height: 48px; padding: 3px 0 4px; border: 2px solid var(--paper-2); border-radius: 7px; background: #fff3d6; overflow: hidden; }
 .ap-poses canvas { width: 100%; max-width: 88px; aspect-ratio: 88 / 66; border-radius: 4px; image-rendering: pixelated; }
@@ -562,7 +563,7 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
   .ap.tall .ap-poses button { grid-template-columns: auto 1fr; align-items: center; padding: 2px 3px; } .ap.tall.tabs .ap-poses canvas { width: 52px; }
   .ap.tall .ap-frames canvas { width: 54px; } .ap.tall .ap-line { margin-bottom: 3px; } .ap.tall .ap-man { width: 126px; }
 }
-@media (max-height: 760px) { .ap:not(.tabs) h4 { margin: 4px 0 2px; } .ap:not(.tabs) .ap-line { margin-bottom: 3px; } .ap:not(.tabs) .ap-poses canvas { max-width: 68px; } }
+@media (max-height: 760px), (orientation: portrait) { .ap:not(.tabs) h4 { margin: 3px 0 2px; } .ap:not(.tabs) .ap-line { margin-bottom: 3px; } .ap:not(.tabs) .ap-poses canvas { max-width: 68px; } }
 @media (min-width: 700px) and (min-height: 700px) {
   .ap-cap { font-size: 23px; }
   .ap-seal { width: 36px; height: 36px; font-size: 21px; }

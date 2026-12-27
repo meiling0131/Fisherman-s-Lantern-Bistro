@@ -23,6 +23,8 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
   const text = (p, sel) => p.textContent(sel), on = () => G.AlbumPage.on(), off = () => !G.AlbumPage.on() && !document.querySelector('.ap');
   const pic = (p, id) => p.evaluate((id) => G.state.album.pics[id], id);
   const paged = (p) => p.waitForFunction(on, null, { timeout: 15000 });
+  /** 挑姿势、挑相框、挑题字的那一块：一屏摆全，没有压在「画下来」底下的。 */
+  const flat = async (p) => assert.deepEqual(await p.evaluate(() => { const b = document.querySelector('.ap-body'); return b.scrollHeight > b.clientHeight + 1 ? [innerWidth, innerHeight, b.scrollHeight, b.clientHeight] : []; }), [], '不用往下翻');
   /** 满屏那一页：按钮够手指按，不出屏幕，字不出格；画占满它那一块，题的字没掉到画外头。 */
   async function roomy(p, sel = '.ap') {
     await p.waitForTimeout(300);
@@ -317,16 +319,17 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     assert.deepEqual(await chosen(p, 'pose'), ['hug'], '上回挑的，下回还在');
     assert.ok((await free()).includes('hug'), '挑中的那个，一打开就看得见');
     await p.tap('.ap-x'); await p.waitForFunction(off);
-    // 转个方向：十样的这一格，竖着要翻，横着一屏摆完。该翻的翻得动，用不着的按钮收起来
+    // 转个方向：十样的这一格，手机横着一屏摆完，别处要翻。该翻的翻得动，用不着的按钮收起来；哪个方向都不用往下翻
     await p.evaluate(() => { G.Album.why = () => ''; G.UI.photo('fest_moon', { theme: 'cake' }); });
     await paged(p);
     const { width, height } = p.viewportSize();
-    for (const [w, h, more] of [[390, 844, true], [844, 390, false], [390, 844, true], [820, 1180, false], [1180, 710, true], [width, height]]) {
+    for (const [w, h, more] of [[390, 844, true], [844, 390, false], [390, 844, true], [820, 1180, true], [768, 954, true], [1180, 710, true], [width, height]]) {
       await p.setViewportSize({ width: w, height: h });
       await p.waitForTimeout(250);
       if (more == null) continue;
       assert.deepEqual(await row(), { x: 0, back: false, more }, `${w}×${h}`);
       if (!more) assert.equal((await free()).length, 10, `${w}×${h} 十样都露着`);
+      await flat(p);
     }
     await p.tap('.ap-x'); await p.waitForFunction(off);
   }
@@ -380,6 +383,7 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     await drawn(p, 'spin');
     assert.deepEqual(await chosen(p, 'pose'), ['spin']);
     await roomy(p);
+    await flat(p);
     await shoot(p);
     const q = await pic(p, 'fest_dragon');
     assert.deepEqual([q.theme, q.pose], ['thread', 'spin']);
