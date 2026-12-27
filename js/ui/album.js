@@ -153,7 +153,7 @@
 
   // ---------- 大按钮 ----------
   const daily = (s, key) => told[key] !== s.day && !G.Hours.due(s), once = (key, fn) => () => { told[key] = G.state.day; fn(); };
-  U.asks.soon.push((s) => { const id = near; return id && daily(s, id) ? { act: 'album-here', label: `在这儿画一张 · ${G.ALBUM[id].name}`, go: () => U.photo(id) } : null; });
+  U.asks.soon.push((s) => { const id = near; return id && daily(s, id) ? { act: 'album-here', label: `在这儿画一张 · ${G.ALBUM[id].name}`, go: once(id, () => U.photo(id)) } : null; });
   // 过节一年才一回，排头一个。他回来以后，过节的事另有安排（ui/together.js）
   U.asks.later.unshift((s) => {
     const fest = 'fest_' + (G.Fest.today(s) || '');

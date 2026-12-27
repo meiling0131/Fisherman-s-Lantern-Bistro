@@ -18,7 +18,7 @@ function tools({ assert, settle, onScreen }) {
       s.daily = G.newDaily(32); Object.assign(s.daily.fired, { am: 1, pm: 1, cat: 1, fair: 1, lunchShut: 1, dinnerShut: 1 }); s.daily.fest.id = ''; s.daily.together.asked = 1;
       Object.assign(s.crew, { job: o.job || 'fish', found: o.found || 0, trips: o.trips || 0 });
       Object.assign(s.inv, { bream: 60, hairtail: 45, sardine: 90 }, o.full ? { sardine: G.fishCap(s) } : {});
-      G.Restaurant.arrivalRate = () => 0; G.CUSTOMER.residentMeal = 0; G.Fest.today = () => ''; G.Bazaar.market = () => false; G.Boat.ready = () => false; s.flags.boat = true; G.Tale.visitor = G.Side.visitor = () => null;
+      G.Restaurant.arrivalRate = () => 0; G.CUSTOMER.residentMeal = 0; G.Fest.today = () => ''; G.Bazaar.market = () => false; G.Boat.ready = () => false; s.flags.boat = true; G.Tale.visitor = G.Side.visitor = () => null; G.Album.near = () => '';
       G.Map.refresh(G.map, s); G.Residents.sync(s);
       s.residents.slice(0, hands).forEach((r) => G.Residents.assign(s, r.id, 'sailor'));
       G.Actor.place(G.player, 36, 31); G.UI.refresh();

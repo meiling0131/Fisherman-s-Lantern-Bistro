@@ -183,6 +183,14 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     await p.evaluate((fn) => fn(), press);
     assert.equal(await text(p, '.ap-head b'), '栈桥上');
     await p.tap('.ap-x'); await p.waitForFunction(off);
+    // 点开了又不画：人还站在那儿，今天大按钮不再提，后头的事轮得上；地上的记号留着，想画随时画
+    await village(p, 33, { where: 'pier' });
+    await says(p, '在这儿画一张');
+    await paged(p);
+    await p.tap('.ap-x'); await p.waitForFunction(off);
+    await p.waitForTimeout(700);
+    await asks(false);
+    assert.equal(await p.evaluate(() => G.map.objects.some((o) => o.act === 'album' && o.slot === 'pier') && G.Album.near(G.state)), 'pier');
     await village(p, 32, { home: 0, pics: ['door'] });
     const go = async (group, id) => {
       await p.evaluate(() => G.UI.album());

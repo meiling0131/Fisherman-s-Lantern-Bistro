@@ -109,7 +109,7 @@ module.exports = (kit) => {
 
   /** 快开门了：单子上劝过了午市去，说好了，下午大按钮领着就走；没挑就关了，今天不再问；上学的日子不来问，写着他在学里。 */
   async function plan({ p }) {
-    await day(p, 31, { clock: 10.3, met: 9 });
+    await day(p, 31, { clock: 10, met: 9 });
     await says(p, '去哪儿走走');
     await p.waitForSelector('.tg-sheet');
     await p.tap('.tg-sheet .tr-stop[data-id=capital]');
