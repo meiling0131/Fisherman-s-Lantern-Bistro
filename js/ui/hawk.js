@@ -20,7 +20,7 @@
     const why = H.why(s);
     return `<button class="act hawk${why ? ' off' : ''}" data-a="hawk"><span>${U.ico('gong')}叫铁蛋敲锣</span><small>${U.esc(why || `来 ${H.crowd(s)} 位，买了带走 · ${H.fee(s)} 金币`)}</small></button>`;
   };
-  /** 敲以前问一句：来多少人、菜够不够、多少钱、下一回哪天。 */
+  /** 敲以前问一句：来多少人、菜够不够、今天敲划不划算、多少钱、下一回哪天。 */
   UI.ask = () => {
     const s = G.state, why = H.why(s), n = H.crowd(s), { have, make } = H.stock(s), dish = G.Feast.phase(s) === 'day' ? '主题菜' : '菜';
     if (why) return U.toast(why, 'warn');
@@ -30,6 +30,7 @@
         s.hawk.n ? '' : '对门的铁蛋，嗓门是全村最大的。哭出来的。',
         `敲一个钟头，吆喝来 ${n} 位，买了带走，不占桌。`,
         have >= n ? `${dish}够：台上有 ${have} 份。` : have + make >= n ? `台上${dish} ${have} 份，料还能做 ${make} 份。` : `${dish}只凑得出 ${have + make} 份。先备足了，再敲不迟。`,
+        G.Feast.phase(s) === 'day' ? '' : `今天多半赚不回锣钱。第 ${G.Feast.nextDay(s.day)} 天办鱼宴，那天敲才划算。`,
         `要 ${H.fee(s)} 金币，下一回得等到第 ${s.day + H.EVERY} 天。`,
       ].filter(Boolean).join('\n'),
       onYes: () => { const no = H.why(G.state); if (H.strike(G.state)) P.close(); else U.toast(no, 'warn'); U.refresh(); },

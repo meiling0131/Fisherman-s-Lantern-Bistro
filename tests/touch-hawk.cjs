@@ -51,7 +51,7 @@ module.exports = ({ assert, forward, settle, says, onScreen, layout }) => {
     assert.match(await p.textContent('.act.hawk'), /叫铁蛋敲锣.*来 18 位.*3200 金币/);
     assert.deepEqual(await fits(p, '.door-sheet .btns .act'), []);
     await p.tap('.act.hawk');
-    assert.match(await p.textContent('[role=alertdialog]'), /吆喝来 18 位.*不占桌.*菜够：台上有 \d+ 份.*3200 金币，下一回得等到第 30 天/s);
+    assert.match(await p.textContent('[role=alertdialog]'), /吆喝来 18 位.*不占桌.*菜够：台上有 \d+ 份.*今天多半赚不回锣钱。第 17 天办鱼宴，那天敲才划算.*3200 金币，下一回得等到第 30 天/s);
     await p.waitForTimeout(500);
     assert.deepEqual(await fits(p, '[role=alertdialog] .act'), []);
     await p.tap('[role=alertdialog] [data-a=no]');
@@ -125,6 +125,7 @@ module.exports = ({ assert, forward, settle, says, onScreen, layout }) => {
     assert.equal(lack, 24);
     await says(p, `金匾还差 ${lack} 份 · 叫铁蛋敲锣`);
     assert.match(await p.textContent('[role=alertdialog]'), /主题菜够：台上有 \d+ 份/);
+    assert.doesNotMatch(await p.textContent('[role=alertdialog]'), /赚不回/, '正是该敲的时候');
     await p.waitForTimeout(500);
     await p.tap('[role=alertdialog] [data-a=yes]');
     await forward(p, () => !G.Hawk.on(), 90);
