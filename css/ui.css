@@ -1834,6 +1834,7 @@ button.chip.lots { position: absolute; right: calc(8px + var(--safe-r)); top: 10
 .deco-card li.got b { background: var(--leaf); color: #fff8e8; }
 .deco-card li.next { color: var(--ink); }
 .deco-card li.next b { background: #ffe9a0; }
+.deco-card .kept { padding: 6px 0 4px; border-top: 2px dotted var(--paper-2); color: #3f6e34; }
 .deco-card .grow { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding-top: 9px; border-top: 2px solid var(--paper-2); }
 .deco-card .grow span { flex: 1; min-width: 0; }
 .deco-card .grow b { display: block; font: normal 17px/1.2 var(--font-display); }

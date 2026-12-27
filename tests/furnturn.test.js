@@ -7,7 +7,7 @@ const { G, fresh, record } = require('./helpers');
 const D = G.Decor, H = G.Home, F = G.FURNITURE, X = G.FIXTURES;
 const def = (id) => F[id] || X[id];
 /** 开一局：小屋 cot 级，小馆 lv 级，钱管够。 */
-function start(cot = 5, lv = 6, day = 9) {
+function start(cot = 3, lv = 6, day = 9) {
   const s = fresh(1);
   Object.assign(s, { day, daily: G.newDaily(day), clock: 10, coins: 99999 });
   Object.assign(s.buildings, { restaurant: lv, cottage: cot });
@@ -77,7 +77,7 @@ test('原来的摆设也转：记在 fix 的第三个数里，没转过的还是
 });
 
 test('转过来的，看着在哪儿就在哪儿：挡住的格子、点得着的地方、够得着的站位、灯，一处不差', () => {
-  const s = start(5, 5);
+  const s = start(3, 5);
   let n = 0;
   for (const id of TURNS()) for (const r of [0, 1, 2, 3].filter((k) => k < D.turns(id))) {
     s.home.put = []; s.home.fix = {}; s.home.own = {};

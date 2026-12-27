@@ -182,7 +182,7 @@ test('读档接着做：做了几个、第几步都还在，手上的数不变',
   assert.ok(until(() => ev(s).st === 'on', 4));
   visit(); go(0.1);
   assert.equal(ev(s).n, 1);
-  const back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const back = G.deserialize(G.serialize(G.Sim.snapshot()));
   G.Sim.init(back); G.Home.reset();
   assert.equal(back.daily.event.n, 1);
   assert.equal(back.daily.event.st, 'on');
@@ -588,7 +588,7 @@ test('carry：读档的时候端着的菜回到台上；那道菜还没学会，
   s.dishes[DISH] = 3;
   const at = G.map.restaurant.pickup[0]; G.Actor.place(G.player, at.x, at.y + 1); G.Sim.act();
   assert.equal(s.dishes[DISH], 0);
-  const back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const back = G.deserialize(G.serialize(G.Sim.snapshot()));
   G.Sim.init(back);
   assert.equal(back.dishes[DISH], 3);
   const locked = G.DISH_ORDER.find((id) => !G.Cooking.unlocked(back, id));
@@ -852,7 +852,7 @@ test('steps：一步一步来，每步前头的话人过来说；读档停在第
   assert.equal(ev(s).n, 0);
   assert.ok(until(() => said.includes('还有雪呢'), 8));
   assert.ok(live().every((q) => q.art === 'snow'));
-  const back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const back = G.deserialize(G.serialize(G.Sim.snapshot()));
   G.Sim.init(back); G.Home.reset();
   assert.equal(back.daily.event.step, 1);
   const t = pilot(() => back.daily.event.step === 2, () => closest(live()), 60);
@@ -908,7 +908,7 @@ test('一起来的人跟着他走；找到的孩子就是接下来开口的那�
   assert.ok(gap(D.folk.mates[0].a, D.folk.a) < 60, '一起来的也跟上了');
   const b = live()[0]; put(b.x, b.y); go(0.1);
   assert.deepEqual(tail(), ['豆包', '阿锦']);
-  G.Sim.init(G.deserialize(JSON.stringify(G.Sim.snapshot()))); G.Home.reset();
+  G.Sim.init(G.deserialize(G.serialize(G.Sim.snapshot()))); G.Home.reset();
   assert.deepEqual(tail(), ['豆包', '阿锦']);
   const own = began(kid({ goal: 2, who: ['sanniang', 'ajin'] })), c = live().sort((x, y) => x.i - y.i)[1];
   put(c.x, c.y); go(0.1);
@@ -932,7 +932,7 @@ test('捎话：要找的人就坐在桌边等着；要找的是来叫她的那�
 test('bring：料当场给到手里，读档不会再给一遍；没写的，买得到的料缺了就捎一锅的来，鱼得自己抓', () => {
   const { s } = stepped({ kind: 'cook', goal: 1, bring: { rice: 2, nosuch: 3 } }, sweep1());
   assert.equal(s.inv.rice, 2);
-  G.Sim.init(G.deserialize(JSON.stringify(G.Sim.snapshot())));
+  G.Sim.init(G.deserialize(G.serialize(G.Sim.snapshot())));
   assert.equal(G.state.inv.rice, 2);
   const log = [], b = world([make({ until: 23, task: { kind: 'cook', hint: 'rice', goal: 2 } })]);
   G.bus.on('day:bring', (e) => log.push(e));
@@ -1182,7 +1182,7 @@ test('不挑也行：什么都不会发生', () => {
 
 test('老存档：读进来接着今天那件走；离收尾太近就算了，也不算没赶上', () => {
   const list = [2, 9].map((day) => make({ id: 'd' + day, day }));
-  const old = (clock) => { const s = world([], { day: 9, clock, with: (q) => { q.gate.free = 1; } }); const raw = JSON.parse(JSON.stringify(G.Sim.snapshot())); delete raw.daily.event; delete raw.days; L.EVENTS = list; const b = G.deserialize(JSON.stringify(raw)); G.Sim.init(b); G.Home.reset(); G.Actor.place(G.player, 33, 13); return b; };
+  const old = (clock) => { const s = world([], { day: 9, clock, with: (q) => { q.gate.free = 1; } }); const raw = JSON.parse(G.serialize(G.Sim.snapshot())); delete raw.daily.event; delete raw.days; L.EVENTS = list; const b = G.deserialize(JSON.stringify(raw)); G.Sim.init(b); G.Home.reset(); G.Actor.place(G.player, 33, 13); return b; };
   let s = old(7);
   assert.equal(D.today(s).id, 'd9');
   assert.ok(until(() => ev(s).st === 'on', 6));

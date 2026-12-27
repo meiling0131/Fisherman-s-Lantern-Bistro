@@ -25,7 +25,7 @@ const close = (a, b, say) => assert.ok(Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.
 const rest = () => { let t = 0; while (H.sway && t < 3) { H.ease(DT); t += DT; } return t; };
 
 test('转到一半：两头跟静着的那两面一格不差；一间屋里头谁离谁多远，转到哪儿都不变', () => {
-  for (const cot of [1, 5, 6, 7]) for (const v of VIEWS) {
+  for (const cot of [1, 3, 4, 5]) for (const v of VIEWS) {
     start(cot, v);
     const a = H.side(v).frame, b = H.side(v + 1).frame, hub = { x: 6.5, y: 7.25 }, at = (t) => Sp.between(a, b, t, hub), o = a.pt(hub.x, hub.y), q = b.pt(hub.x, hub.y);
     const room = G.Decor.plan(G.state).rooms.at(-1), pts = [[2.5, 3], [5, 9.5], [room.x + 0.5, 2], [room.x + room.w, 7.75]].map(([x, y]) => ({ x, y }));
@@ -44,13 +44,13 @@ test('转到一半：两头跟静着的那两面一格不差；一间屋里头�
 });
 
 test('往右手边转，画面是往左转的：右边的到后头去，跟前的到右边去', () => {
-  start(5);
+  start(3);
   const f = Sp.between(H.side(0).frame, H.side(1).frame, 0.5, { x: 10, y: 8 }), right = f(14, 8), near = f(10, 12);
   assert.ok(right.x > 0 && right.y < 0, '右边的没往后头去'); assert.ok(near.x > 0 && near.y > 0, '跟前的没往右边去');
 });
 
 test('看一眼别的面是什么样：人、东西、存档都不动，跟真转过去的一样', () => {
-  for (const cot of [1, 7]) {
+  for (const cot of [1, 5]) {
     const s = start(cot), map = H.map, was = [G.serialize(s), G.player.x, G.player.y], sides = VIEWS.map((v) => H.side(v)), brief = (m) => JSON.stringify([m.w, m.h, m.rooms, m.gates, m.doors, m.lights, m.objects.filter((o) => !o.live).map((o) => [o.kind, o.i, o.x, o.y, o.w, o.h, o.r, o.base])]);
     assert.equal(sides[0], map, '眼下这一面就是正看着的那张');
     assert.deepEqual([G.serialize(s), G.player.x, G.player.y], was); assert.equal(H.map, map);
@@ -61,14 +61,14 @@ test('看一眼别的面是什么样：人、东西、存档都不动，跟真�
 });
 
 test('屋里变了，看一眼的那几张也跟着变', () => {
-  const s = start(5), old = H.side(1);
+  const s = start(3), old = H.side(1);
   assert.equal(H.side(1), old, '没变就还是那张，不重搭');
   D.give(s, 'stool'); assert.ok(D.put(s, 'stool', 12, 8)); H.refresh();
   assert.ok(H.side(1).objects.some((o) => o.id === 'stool')); H.leave();
 });
 
 test('手指滑着转：不到一半还算这一面，松手转回去；过了一半就算下一面，人还在原处', () => {
-  const s = start(5), from = spot(G.player), said = record('home:spin');
+  const s = start(3), from = spot(G.player), said = record('home:spin');
   H.slide(0.3);
   assert.deepEqual([s.home.view, +H.sway.toFixed(6), said.length], [0, 0.3, 0]);
   H.ease(DT); assert.equal(+H.sway.toFixed(6), 0.3, '按着的时候自己不动');
@@ -90,7 +90,7 @@ test('一口气能滑过好几面', () => {
 });
 
 test('轻轻一甩就转过去；甩得慢、甩回头的，停在近的那面', () => {
-  const s = start(5);
+  const s = start(3);
   H.slide(0.2); H.settle(3); assert.equal(s.home.view, 1); assert.equal(+H.sway.toFixed(6), -0.8); rest();
   H.slide(0.2); H.settle(0.5); assert.equal(s.home.view, 1); rest();
   H.slide(0.28); H.settle(1.2); assert.equal(s.home.view, 2, '一秒一面多，就算甩了'); rest(); H.spin(-1); rest();
@@ -100,7 +100,7 @@ test('轻轻一甩就转过去；甩得慢、甩回头的，停在近的那面',
 });
 
 test('按圆钮：马上算转过去了，画面跟着从原来那面转过来', () => {
-  const s = start(5);
+  const s = start(3);
   H.spin(1); assert.deepEqual([s.home.view, H.sway], [1, -1]);
   let was = H.sway; for (let i = 0; i < 6; i++) { H.ease(DT); assert.ok(H.sway > was && H.sway <= 0); was = H.sway; }
   H.spin(1); assert.equal(s.home.view, 2); assert.ok(H.sway < -1 && H.sway > -2, '接着转，不跳回去');
@@ -112,7 +112,7 @@ test('按圆钮：马上算转过去了，画面跟着从原来那面转过来',
 
 test('转到一半推摇杆：往屏幕哪边推，人就往屏幕哪边走', () => {
   for (const k of [0, 0.25, -0.4, 0.5]) {
-    start(5); H.slide(k);
+    start(3); H.slide(k);
     const p = G.player, hub = spot(p), n = Math.floor(H.map.frame.v + H.sway), show = Sp.between(H.side(n).frame, H.side(n + 1).frame, H.map.frame.v + H.sway - n, hub);
     p.steer = { x: 0, y: -1 }; for (let i = 0; i < 6; i++) H.update(DT);
     const q = spot(p), went = show(q.x, q.y);
@@ -122,7 +122,7 @@ test('转到一半推摇杆：往屏幕哪边推，人就往屏幕哪边走', ()
 });
 
 test('出门、换一局、睡着：没转完的不留着', () => {
-  start(5); H.slide(0.3); H.leave(); assert.equal(H.sway, 0);
+  start(3); H.slide(0.3); H.leave(); assert.equal(H.sway, 0);
   H.enter(); assert.equal(H.sway, 0); H.slide(0.3); G.Sim.init(fresh(4)); assert.equal(H.sway, 0);
   H.slide(0.3); assert.equal(H.sway, 0, '不在屋里，滑了不算');
 });

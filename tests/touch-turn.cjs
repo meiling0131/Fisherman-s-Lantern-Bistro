@@ -8,7 +8,7 @@ module.exports = ({ assert, settle, WIDE }) => {
     G.Home.leave();
     s.day = 6; s.daily = G.newDaily(6); s.coins = 9000; s.draws = 99; s.flags.wished = true; s.flags.hopes = 1; s.flags.decor = true; s.tale.read = 1; s.wear.seen = 1; s.zhou.seen = 2;
     G.Year.clear(s);
-    Object.assign(s.buildings, { restaurant: 4, cottage: 5 });
+    Object.assign(s.buildings, { restaurant: 4, cottage: 3 });
     G.Sim.init(s);
     s.lots = 0; G.Booking.offer = () => []; G.Tale.mail = () => null;
     G.Home.enter();
@@ -200,7 +200,7 @@ module.exports = ({ assert, settle, WIDE }) => {
     for (const gone of ['plot', 'whirl']) {
       await p.evaluate((what) => {
         const s = G.state, home = what === 'plot' ? G.Room : G.HomeView;
-        G.Home.leave(); s.buildings.cottage = 7; s.flags.in_wing = s.flags.in_yard = true; s.home.view = 0;
+        G.Home.leave(); s.buildings.cottage = 5; s.flags.in_wing = s.flags.in_yard = true; s.home.view = 0;
         window.kept = home[what]; delete home[what];
         G.Home.enter();
       }, gone);

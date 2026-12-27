@@ -1,6 +1,6 @@
 // 小屋里面：早上在床上醒来，晚上回来睡觉。不依赖 DOM。
 // 屋里是一张小地图（9×9 到 52×16 格，跟着小屋的级数），和外面的地图同一种结构，寻路和角色照用；人在屋里时，钟不走，外面停着。
-// 五级以前就一间；六级往东接一间厢房，七级再往东圈一片小院，隔着墙，走月洞门。
+// 三级以前就一间；四级往东接一间厢房，五级再往东圈一片小院，隔着墙，走月洞门。
 // 整间屋能转着看：H.map 永远是眼下看着的这一面，走路、点东西、摆灯、前后遮挡都照着它；存档里记的永远是朝北那一面，两头怎么换见 places/spin.js。
 (function (G) {
   'use strict';
@@ -22,8 +22,8 @@
   /** 一间一间从西往东：x 从第几格起、w 几格宽（不连墙），lv 小屋几级才有；out 是露天的，后头没有墙挂东西。正屋多宽跟着级数走。 */
   const ROOMS = [
     { id: 'main', name: '正屋', x: 1, w: 22, lv: 1 },
-    { id: 'wing', name: '东厢房', x: 24, w: 12, lv: 6, ask: '看看新接的厢房', text: '东厢房空着一整间，后墙也空着，随你摆' },
-    { id: 'yard', name: '小院', x: 37, w: 14, lv: 7, out: true, ask: '去小院看看', text: '一抬头就是天。地方宽着呢，怎么摆都行' },
+    { id: 'wing', name: '东厢房', x: 24, w: 12, lv: 4, ask: '看看新接的厢房', text: '东厢房空着一整间，后墙也空着，随你摆' },
+    { id: 'yard', name: '小院', x: 37, w: 14, lv: 5, out: true, ask: '去小院看看', text: '一抬头就是天。地方宽着呢，怎么摆都行' },
   ];
   H.rooms = (s) => ROOMS.filter((q) => q.lv <= s.buildings.cottage).map((q, i, all) => (all.length > 1 ? q : Object.assign({}, q, { w: H.size(s)[0] - 2 })));
   /** 出得去的门，朝北看都开在最底下那排：头一扇是正门，有院子就多一扇院门。眼下在哪儿，看 H.map.doors。 */
@@ -52,9 +52,9 @@
     lamps: { name: '心愿灯', on: 'beam', act: 'hopes', x: 1, y: 0, w: 7, text: '做成一桩心愿，亮一盏', keep: '灯得一直亮着，他认得' },
     palace: { name: '宫灯', on: 'floor', x: 1, y: 7, tall: 18, lv: 6, text: '小馆到顶那天，立起来的' },
     wardrobe: { name: '衣橱', on: 'floor', turn: 4, x: 2, y: 7, tall: 22, when: (s) => !G.Wear.why(s), text: '换衣裳，都在这儿' },
-    seaview: { name: '落地窗', on: 'wall', x: 20, y: 0, w: 3, h: 2, tall: 90, cot: 5, text: '海就在外头', keep: '窗是墙上开的，只能换个地方开', out: PANE },
-    persimmon: { name: '柿子树', on: 'floor', x: 40, y: 4, tall: 62, cot: 7, text: '屋后那棵，圈进院子里了', keep: '长了这么多年，舍不得刨', yard: '树得种在院子里' },
-    well: { name: '水井', on: 'floor', x: 47, y: 3, w: 2, h: 2, tall: 24, cot: 7, text: '井水凉，西瓜放下去一夜', keep: '井填了，上哪儿打水去？', yard: '井得打在院子里' },
+    seaview: { name: '落地窗', on: 'wall', x: 20, y: 0, w: 3, h: 2, tall: 90, cot: 3, text: '海就在外头', keep: '窗是墙上开的，只能换个地方开', out: PANE },
+    persimmon: { name: '柿子树', on: 'floor', x: 40, y: 4, tall: 62, cot: 5, text: '屋后那棵，圈进院子里了', keep: '长了这么多年，舍不得刨', yard: '树得种在院子里' },
+    well: { name: '水井', on: 'floor', x: 47, y: 3, w: 2, h: 2, tall: 24, cot: 5, text: '井水凉，西瓜放下去一夜', keep: '井填了，上哪儿打水去？', yard: '井得打在院子里' },
   });
   for (const [kind, t] of Object.entries(THINGS)) THINGS[kind] = Object.assign({ kind, act: kind, w: 1, h: 1, tall: 0 }, t);
   /** 这会儿该有哪些原来的摆设，各在哪儿。moved 是挪过的，off 是收起来的。 */

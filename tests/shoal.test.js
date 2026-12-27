@@ -299,7 +299,7 @@ test('头天晚上就定死：存档重开、日结界面上存的，都是那�
   G.Sim.sleep();
   const p = JSON.parse(JSON.stringify(E.omen(s)));
   assert.equal(p.day, 10);
-  const snap = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const snap = G.deserialize(G.serialize(G.Sim.snapshot()));
   assert.equal(snap.day, 10);
   assert.deepEqual(E.today(snap), p);
   G.Sim.nextDay();

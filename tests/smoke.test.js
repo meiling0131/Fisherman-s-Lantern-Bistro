@@ -36,7 +36,7 @@ test('换一个随机种子也一样玩得下去', () => {
 
 test('玩到一半存档再读档，接着玩不出错', () => {
   const { bot } = playthrough(3, 3);
-  const snap = JSON.stringify(G.Sim.snapshot());
+  const snap = G.serialize(G.Sim.snapshot());
   G.bus.clear();
   const s2 = G.deserialize(snap);
   G.Sim.init(s2);

@@ -457,7 +457,7 @@ test('他来之前上不了床：改去渡口等', () => {
 
 test('走到一半刷新：当晚从船来重新开始', () => {
   const s = seated();
-  const back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const back = G.deserialize(G.serialize(G.Sim.snapshot()));
   G.Sim.init(back);
   assert.equal(T().night, null);
   assert.ok(run(1, () => T().night));
@@ -477,7 +477,7 @@ test('回来以后，每天傍晚他到店门口点灯，渔火添三成，一�
   assert.equal(s.glow, 30);
   run(20);
   assert.equal(log.length, 1);
-  const back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const back = G.deserialize(G.serialize(G.Sim.snapshot()));
   G.Sim.init(back);
   run(5);
   assert.ok(T().zhou, '读档回来他还在');

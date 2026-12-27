@@ -139,7 +139,7 @@
   /** 这一件还买不得：返回一句话；买得了返回空串。 */
   D.hold = (s, id) => D.wait(s) || ((F[id].cot || 0) > s.buildings.cottage ? '小院盖好了，再来挑这些' : F[id].most && owned(s, id) >= F[id].most ? `${F[id].name}砌了${'零一二三四五六'[F[id].most]}道，够多了` : '');
   /** 家具册有哪几页：院子那页，接了厢房才翻得到。 */
-  D.tabs = (s) => G.FURN_TABS.filter(([id]) => id !== 'yard' || s.buildings.cottage >= 6);
+  D.tabs = (s) => G.FURN_TABS.filter(([id]) => id !== 'yard' || s.buildings.cottage >= 4);
 
   // ---------- 手里几件 ----------
 
@@ -458,7 +458,7 @@
   function changed(s, before) {
     for (const q of D.sets(s)) if (q.full && !before.includes(q.id)) G.bus.emit('decor:set', { id: q.id, name: q.name, cosy: q.cosy });
     const t = D.tier(s);
-    if (t > s.home.top) { s.home.top = t; G.bus.emit('decor:tier', { tier: t, need: D.TIERS[t - 1].need, text: D.TIERS[t - 1].text }); }
+    if (t > s.home.tier) { s.home.tier = t; G.bus.emit('decor:tier', { tier: t, need: D.TIERS[t - 1].need, text: D.TIERS[t - 1].text }); }
   }
   const full = (s) => D.sets(s).filter((q) => q.full).map((q) => q.id);
 
@@ -560,21 +560,23 @@
     for (const k of m.put) own[k.id] = Math.max(own[k.id] || 0, D.placed(s, k.id));
     if (!(F[m.wall] && F[m.wall].on === 'paper' && own[m.wall])) m.wall = '';
     if (!(F[m.floor] && F[m.floor].on === 'board' && own[m.floor])) m.floor = '';
-    m.top = G.clamp(Math.floor(+m.top) || 0, 0, D.TIERS.length);
+    m.top = G.clamp(Math.floor(+m.top) || 0, 0, WAS.length);
+    m.tier = Math.max(G.clamp(Math.floor(+m.tier) || 0, 0, D.TIERS.length), D.tier(s));      // 从前摆到的，不重新报一遍
   };
 
   // ---------- 温馨度 ----------
 
-  /** 每一档的好处。 */
+  /** 每一档的好处，一档两样。 */
   D.TIERS = [
-    { need: 10, text: '睡得足，管到下午两点' },
-    { need: 25, text: '每三天早上有人来串门，留点东西' },
-    { need: 45, text: '睡得足，走路快三成' },
-    { need: 70, text: '每五天早上多一支签' },
-    { need: 100, text: '客人的小费多半成' },
-    { need: 150, text: '来串门的更勤，隔一天就有一位' },
-    { need: 280, text: '睡得足，管到天黑' },
+    { need: 25, text: '睡得足管到下午两点；三天有一位来串门' },
+    { need: 70, text: '睡得足走路快三成；五天多一支签' },
+    { need: 150, text: '客人小费多半成；隔天就有人来串门' },
+    { need: 280, text: '睡得足管到天黑；点过渔火还留三成' },
+    { need: 420, text: '客人小费多一成；来串门的带双份' },
+    { need: 600, text: '三天就有一支签；客人更肯等' },
   ];
+  // 从前分七档，各要几点；home.top 记着更新以前到过第几档。里头有三样后来要的点数高了：到手的不收回，照从前的点数算
+  const WAS = [10, 25, 45, 70, 100, 150, 280], OLD = { 1: '睡得足管到下午两点', 3: '睡得足走路快三成', 5: '客人小费多半成' };
   /** 各套凑了几件：[{ id, name, ids, cosy, n, full }]。 */
   D.sets = (s) => {
     const tabs = D.tabs(s).map(([id]) => id);      // 家具册里还翻不到的那几套，先不列
@@ -594,26 +596,31 @@
     for (const q of G.FURN_SETS) if (q.ids.every((id) => n[id])) sum += q.cosy;
     return sum;
   };
-  /** 到了第几档（0–7）。 */
+  /** 到了第几档（0–6）。 */
   D.tier = (s) => { const c = D.cosy(s); return D.TIERS.filter((t) => c >= t.need).length; };
   /** 下一档：{ need, left 还差多少, text }；到头了返回 null。 */
   D.next = (s) => { const c = D.cosy(s), t = D.TIERS.find((q) => c < q.need); return t ? { need: t.need, left: t.need - c, text: t.text } : null; };
-  const at = (s, n) => D.tier(s) >= n;
+  const at = (s, n) => D.tier(s) >= n, old = (s, k) => s.home.top >= k && D.cosy(s) >= WAS[k - 1];
+  /** 从前拿到手、照如今的档还不该有的那几样，一样一句。 */
+  D.kept = (s) => Object.keys(OLD).filter((k) => old(s, k) && !at(s, (+k + 1) / 2)).map((k) => OLD[k]);
 
   /** 睡得足：走路快几成、管到几点。 */
   D.rest = (s) => {
     const base = G.Home.REST, n = D.tier(s), more = s.daily.bath.warm ? G.Bath.MORE : 0;      // 昨晚泡透了：不更快，多管两个钟头
-    return { boost: n >= 3 ? 1.3 : base.boost, until: (n < 1 ? base.until : n >= 7 ? 18 : 14) + more };
+    return { boost: n >= 2 || old(s, 3) ? 1.3 : base.boost, until: (n >= 4 ? 18 : n || old(s, 1) ? 14 : base.until) + more };
   };
   const TILL = { 12: '中午', 14: '下午两点', 16: '下午四点', 18: '天黑', 20: '夜里八点' };
   /** 睡得足的那句话，给早上的飘字和睡觉面板用。 */
   D.restText = (s) => { const r = D.rest(s); return `${TILL[r.until]}前走路快${r.boost > 1.25 ? '三' : '两'}成`; };
-  D.TIP = 0.05;                        // 满 100：小费多半成，至少多 1 金币
-  D.tip = (s, tip) => (tip > 0 && at(s, 5) ? tip + Math.max(1, Math.round(tip * D.TIP)) : tip);
+  D.TIP = 0.05;                        // 小费多半成，再往上是一成，至少多 1 金币
+  D.tip = (s, tip) => { const k = at(s, 5) ? 2 : at(s, 3) || old(s, 5) ? 1 : 0; return tip > 0 && k ? tip + Math.max(1, Math.round(tip * D.TIP * k)) : tip; };
+  /** 点过渔火，灯笼里还留多少。 */
+  D.ember = (s) => (at(s, 4) ? 30 : 0);
+  /** 客人的耐心多几倍。 */
+  D.patience = (s) => (at(s, 6) ? 1.1 : 1);
 
   // ---------- 早上：来串门的、多一支签 ----------
 
-  const LOT = 5;                       // 每五天
   // need：来过店里几回才算熟。gift：带什么、几份。鱼篓装不下的时候，换成 other，说 swap。
   const FOLK = [
     { id: 'father', name: () => G.Story.FATHER, seed: 131, gift: ['shrimp', 4], bye: '后河刚捞的虾，还在蹦', other: ['veg', 4], swap: '你那鱼篓满得，虾都挤不进去。给把青菜' },
@@ -642,18 +649,19 @@
     const one = k[0] === 'r' ? s.residents.find((r) => 'r' + r.id === k) : null, f = FOLK.find((q) => q.id === k);
     const bed = G.Home.layout(s)[0], home = G.Home.rooms(s).find((q) => bed.x >= q.x && bed.x < q.x + q.w), seen = s.home.put.filter((q) => REMARK[q.id] && home && q.x >= home.x && q.x < home.x + home.w).map((q) => q.id), pick = Math.floor(G.hash2(s.day, 91) * 997);
     const near = seen.length ? seen[pick % seen.length] : '';
-    if (one) return { id: k, name: one.name, seed: one.look, job: one.job || '', gift: ['wood', 8], near, lines: [near ? REMARK[near] : PLAIN[pick % PLAIN.length], '劈柴多出来的，放门口了'] };
+    const two = at(s, 5) ? 2 : 1, some = ([it, n]) => [it, n * two];      // 带双份
+    if (one) return { id: k, name: one.name, seed: one.look, job: one.job || '', gift: some(['wood', 8]), near, lines: [near ? REMARK[near] : PLAIN[pick % PLAIN.length], '劈柴多出来的，放门口了'] };
     if (!f) return null;
-    const gave = s.daily.decor.gave, swap = f.other && (gave ? gave === f.other[0] : G.fishCount(s) + f.gift[1] > G.fishCap(s));
-    return { id: k, name: f.name(), seed: f.seed, gift: swap ? f.other : f.gift, near, lines: [near ? REMARK[near] : PLAIN[pick % PLAIN.length], swap ? f.swap : f.bye] };
+    const gave = s.daily.decor.gave, swap = f.other && (gave ? gave === f.other[0] : G.fishCount(s) + f.gift[1] * two > G.fishCap(s));
+    return { id: k, name: f.name(), seed: f.seed, gift: some(swap ? f.other : f.gift), near, lines: [near ? REMARK[near] : PLAIN[pick % PLAIN.length], swap ? f.swap : f.bye] };
   };
   /** 翻到第二天早上：只改数据，记下今早谁来。东西等醒来那一刻再给。 */
   D.morning = (s) => {
-    if (!at(s, 2) || s.day % (at(s, 6) ? 2 : 3) !== 1 || s.daily.decor.call) return;
+    if (!at(s, 1) || s.day % (at(s, 3) ? 2 : 3) !== 1 || s.daily.decor.call) return;
     const pool = FOLK.filter((q) => (s.regulars[q.name()] || 0) >= (q.need || 0)).map((q) => q.id).concat(s.residents.slice(0, 4).map((r) => 'r' + r.id));
     s.daily.decor.call = pool[Math.floor(G.hash2(s.day, 37) * pool.length) % pool.length];
   };
-  /** 醒来那一刻：串门的把东西放下，够 70 的早上多一支签。一天只给一回，读档再醒也不重来。 */
+  /** 醒来那一刻：串门的把东西放下，隔几天早上多一支签。一天只给一回，读档再醒也不重来。 */
   D.wake = (s) => {
     const d = s.daily.decor, c = D.caller(s);
     if (c && !d.gave) {
@@ -662,7 +670,7 @@
       if (it === 'wood') s.wood += n; else s.inv[it] = (s.inv[it] || 0) + n;
       G.bus.emit('decor:call', { id: c.id, name: c.name, item: it, n, text: c.lines[0] });
     }
-    if (at(s, 4) && s.day % LOT === 0 && !d.lot) { d.lot = true; G.Cards.add(s, 1, '屋里住得舒坦'); }
+    if (at(s, 2) && s.day % (at(s, 6) ? 3 : 5) === 0 && !d.lot) { d.lot = true; G.Cards.add(s, 1, '屋里住得舒坦'); }
   };
 
   // ---------- 碰一下 ----------

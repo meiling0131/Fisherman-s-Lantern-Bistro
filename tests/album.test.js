@@ -254,7 +254,7 @@ test('相框：素边谁都有；彩头铺的四样、集出来的三样，有�
 
 test('相框挂墙上：记着挂的是哪一格；没挑过的，自己挂上最近照的、别处没挂着的', () => {
   const s = year(9);
-  s.buildings.cottage = 5; s.home.own.photoframe = 2;
+  s.buildings.cottage = 3; s.home.own.photoframe = 2;
   const a = { id: 'photoframe', x: 9, y: 0 }, b = { id: 'photoframe', x: 12, y: 0 };
   s.home.put.push(a, b);
   assert.equal(A.hung(s, a), '');

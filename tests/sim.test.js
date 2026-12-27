@@ -495,7 +495,7 @@ test('snapshot 是可以存档的纯数据：打烊状态，预留的菜算回�
   assert.equal(s.dishes.grilled_fish, 0, '不改动正在玩的状态');
   assert.equal(s.open, true);
   assert.ok(c);
-  const back = G.deserialize(JSON.stringify(snap));
+  const back = G.deserialize(G.serialize(snap));
   assert.equal(back.day, 1);
   assert.equal(back.dishes.grilled_fish, 1);
 });

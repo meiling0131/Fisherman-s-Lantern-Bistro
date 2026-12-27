@@ -232,11 +232,11 @@
   }
   /** 温馨度：现在多少、下一档差多少、每一档的好处；旁边是凑成套的。 */
   function card(s) {
-    const n = D.cosy(s), next = D.next(s), tier = D.tier(s), low = tier ? D.TIERS[tier - 1].need : 0;
+    const n = D.cosy(s), next = D.next(s), tier = D.tier(s), low = tier ? D.TIERS[tier - 1].need : 0, kept = D.kept(s);
     const part = next ? Math.round(100 * (n - low) / (next.need - low)) : 100, left = next ? `再 ${next.left} 点到下一档` : '到顶了，样样好处都有';
     el.sum.innerHTML = `${ico('heart')}<span>温馨度 <b>${n}</b><small>${next ? left : '好处都齐了'}</small></span><i class="more"></i>`;
     el.cosy.innerHTML = `<div class="big">${ico('heart', 'l')}<span>温馨度</span><b>${n}</b></div><div class="bar"><i style="width:${part}%"></i></div><p>${left}</p>
-      <ul>${D.TIERS.map((t, i) => `<li class="${i < tier ? 'got' : i === tier ? 'next' : ''}"><b>${t.need}</b><span>${G.UI.phrases(t.text)}</span></li>`).join('')}</ul>${grow(s)}`;
+      <ul>${D.TIERS.map((t, i) => `<li class="${i < tier ? 'got' : i === tier ? 'next' : ''}"><b>${t.need}</b><span>${G.UI.phrases(t.text)}</span></li>`).join('')}</ul>${kept.length ? `<p class="kept">${G.UI.phrases(`从前拿到的也留着：${kept.join('，')}`)}</p>` : ''}${grow(s)}`;
     el.sets.innerHTML = `<h4>凑成一套，再多几点</h4>${D.sets(s).map((q) => `<div class="set${q.full ? ' got' : ''}"><span>${q.name}<em>${q.full ? '齐了' : `${q.n}/${q.ids.length}`} +${q.cosy}</em></span>
       <div>${q.ids.map((id) => `<button data-a="find" data-id="${id}" class="${D.has(s, id) ? 'has' : ''}" aria-label="${F[id].name}">${ico('fu_' + id)}</button>`).join('')}</div></div>`).join('')}<p>一样的摆两件，第二件算一半</p>`;
   }

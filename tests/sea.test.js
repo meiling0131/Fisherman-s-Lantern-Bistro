@@ -195,7 +195,7 @@ test('在海上存了档：读回来人在村里，船上的菜都在', () => {
   const s = begin({ lv: 2 });
   s.dishes = { carp_soup: 6 }; s.fine = { carp_soup: 3 };
   Z().go(s, { carp_soup: 6 });
-  const back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const back = G.deserialize(G.serialize(G.Sim.snapshot()));
   assert.equal(back.dishes.carp_soup, 6); assert.equal(back.fine.carp_soup, 3);
   assert.equal(s.dishes.carp_soup || 0, 0, '眼前这一局不受影响');
   G.Sim.init(back);
@@ -656,7 +656,7 @@ test('大商船要十二份：小船分两趟送，收过的记着', () => {
   assert.equal(log.length, 1); assert.equal(log[0].p.done, false);
   assert.equal(G.Side.past(s, 'light3'), false); assert.deepEqual(s.sea.got.qian, [8]);
   Z().back('');
-  const back = G.deserialize(JSON.stringify(G.Sim.snapshot())); assert.deepEqual(back.sea.got.qian, [8], '存了档也记着');
+  const back = G.deserialize(G.serialize(G.Sim.snapshot())); assert.deepEqual(back.sea.got.qian, [8], '存了档也记着');
   assert.deepEqual(Z().fill(s), { grilled_fish: 6 }, '还差四份，另外两份装给郑家老两口（不辣的）');
   Z().go(s, { grilled_fish: 6 }); calm(); moor('qian'); run(0.1);
   G.Sim.act();
@@ -916,7 +916,7 @@ test('从漂来的那盏灯，到六盏灯靠岸：一段一段走得通，中�
 
 test('从前的存档没有出海这几样：读进来补齐，当天就看得见漂来的灯', () => {
   const s = begin({ lv: 0, clock: 9 }); s.side.free = 1;
-  const old = JSON.parse(JSON.stringify(G.Sim.snapshot()));
+  const old = JSON.parse(G.serialize(G.Sim.snapshot()));
   delete old.sea; delete old.buildings.dock; delete old.daily.sea; delete old.daily.sold; delete old.daily.log.sea;
   for (const q of arc().steps) delete old.side.seen[q.id]; delete old.side.open.sea;
   const back = G.deserialize(JSON.stringify(old)); G.Sim.init(back); if (G.Home.inside) G.Home.leave(); run(0.2);

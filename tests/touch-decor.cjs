@@ -127,7 +127,7 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
   decorate.indoors = true;
 
   async function rearrange({ p, touch, fingers }) {
-    await calm(p, { cottage: 5, restaurant: 6 });
+    await calm(p, { cottage: 3, restaurant: 6 });
     const fix = () => p.evaluate(() => G.state.home.fix), look = () => p.evaluate(() => Object.assign({ cx: G.Render.cam.x, cy: G.Render.cam.y }, G.Render.pad));
     /** 墙上第 x 格的正中在屏幕上哪里；up 是上排。 */
     const wall = (x, up) => onScreen(p, (x + 0.5) * 16, up ? -35 : -3);
@@ -203,7 +203,7 @@ module.exports = ({ assert, forward, says, onScreen, settle }) => {
 
   /** 屋子比画面大：走到墙边看得到墙头，两根手指拖着能看别处，动作键上写着回到身边。 */
   async function roomy({ p, fingers }) {
-    await calm(p, { cottage: 5 });
+    await calm(p, { cottage: 3 });
     const frame = () => p.evaluate(() => { const c = G.Render.cam, v = G.Render, b = G.Room.box(G.Home.map); return { up: (b.y - c.y) * v.scale, right: (b.x + b.w - c.x) * v.scale - innerWidth, x: c.x }; });
     await p.evaluate(() => { G.Actor.place(G.player, 9, 2); });
     await p.waitForTimeout(300);

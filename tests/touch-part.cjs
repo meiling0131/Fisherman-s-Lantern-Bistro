@@ -6,7 +6,7 @@ module.exports = ({ assert, says, onScreen, settle }) => {
     G.Home.leave();
     s.day = 6; s.daily = G.newDaily(6); s.coins = 9000; s.draws = 99; s.flags.wished = true; s.flags.hopes = 1; s.flags.decor = true; s.tale.read = 1; s.wear.seen = 1; s.zhou.seen = 2;
     G.Year.clear(s);
-    Object.assign(s.buildings, { restaurant: 3, cottage: 3 });
+    Object.assign(s.buildings, { restaurant: 3, cottage: 2 });
     G.Sim.init(s);
     s.lots = 0; G.Booking.offer = () => []; G.Tale.mail = () => null;
     G.Home.enter();

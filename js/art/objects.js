@@ -401,12 +401,10 @@
   O.wall = (stage, side, tx) => memo(`wall:${stage}:${side}:${side === 'back' ? tx % 3 : 0}`, () => out(wall(stage, side, tx)));
 
   // ---------- 房屋 ----------
-  // 老板娘的小屋：一级一级加宽、添窗、起二层，最后开一扇看海的大窗。占的地方不变，门一直在正中。
+  // 老板娘的小屋：一级一级加宽、添窗，三级起二层，开一扇看海的大窗。占的地方不变，门一直在正中。
   const COTTAGE = [null,
     { W: 42, wallH: 17, roofH: 22, chimney: 31, wins: [[5, 5, 7, 6], [30, 5, 7, 6]] },
-    { W: 48, wallH: 18, roofH: 23, chimney: 37, wins: [[6, 5, 8, 6], [34, 5, 8, 6]] },
     { W: 54, wallH: 20, roofH: 24, chimney: 42, wins: [[4, 6, 6, 7], [13, 6, 6, 7], [35, 6, 6, 7], [44, 6, 6, 7]] },
-    { W: 56, wallH: 31, roofH: 23, floors: 2, chimney: 44, wins: [[5, 5, 7, 7], [24, 5, 8, 7], [44, 5, 7, 7], [6, 20, 8, 6], [42, 20, 8, 6]] },
     { W: 62, wallH: 33, roofH: 24, floors: 2, chimney: 9, wins: [[5, 5, 7, 7], [17, 5, 7, 7], [6, 21, 8, 7], [48, 21, 8, 7]] },
   ];
   /** busy：正在扩建，外头搭着竹架子。 */
@@ -417,12 +415,11 @@
       extra: (b, ox, wy) => {
         b.r(ox + at - 1, wy + foot, 10, 1, '#d8604a');
         if (lv > 1) for (const [x, y, w, h] of q.wins) if (y > q.wallH - 15) b.r(ox + x - 1, wy + y + h + 1, w + 2, 2, '#8a5630').p(ox + x, wy + y + h, '#e2634a').p(ox + x + 3, wy + y + h, '#ffd24a').p(ox + x + w - 2, wy + y + h, '#f29aa6').p(ox + x + 1, wy + y + h, '#5fae4a').p(ox + x + 4, wy + y + h, '#5fae4a');      // 窗台上一排花
-        if (lv > 2) {                                                           // 门头一片小檐，两边挂灯笼
+        if (lv > 1) {                                                           // 门头一片小檐，两边挂灯笼
           b.r(ox + at - 4, wy + foot - 16, 16, 2, '#e8873a').r(ox + at - 4, wy + foot - 16, 16, 1, '#f8b070').r(ox + at - 5, wy + foot - 14, 18, 1, '#a8562a');
           for (const x of [at - 5, at + 11]) b.r(ox + x, wy + foot - 13, 2, 1, '#f2c84a').r(ox + x, wy + foot - 12, 2, 4, '#e2483a').p(ox + x, wy + foot - 11, '#ff9a7a').p(ox + x, wy + foot - 8, '#f2c84a');
         }
-        if (lv === 4) b.r(ox + 21, wy + 13, 14, 1, WOODL).r(ox + 21, wy + 14, 14, 1, WOODD);
-        if (lv === 5) {                                                         // 看海的落地窗，带一道栏杆
+        if (lv > 2) {                                                           // 看海的落地窗，带一道栏杆
           b.r(ox + 29, wy + 3, 28, 12, WOODD).r(ox + 30, wy + 4, 26, 10, '#7cc7ee').r(ox + 30, wy + 9, 26, 5, '#3f9cc4').r(ox + 30, wy + 9, 26, 1, '#cfeff6').r(ox + 38, wy + 4, 1, 10, WOODD).r(ox + 47, wy + 4, 1, 10, WOODD);
           b.r(ox + 33, wy + 6, 3, 1, '#ffffff').r(ox + 42, wy + 11, 3, 1, '#8fe0df').r(ox + 51, wy + 12, 3, 1, '#8fe0df').r(ox + 28, wy + 13, 30, 1, WOODL).r(ox + 28, wy + 14, 30, 1, WOODD);
         }
@@ -437,8 +434,8 @@
     const all = Px.brush(w + 2, c.height + 1);
     return all.put(c, 2, 1).put(out(b), 0, 0).c;
   }
-  /** 小屋在 lv 级的样子。六级起接出来的厢房、院子画在晚到的 art/furnyard.js（O.annex），没下到先画五级的。 */
-  const abode = (lv, busy, look) => (lv > 5 && O.annex ? O.annex(cottage(5, busy), lv, look) : cottage(Math.min(5, lv), busy));
+  /** 小屋在 lv 级的样子。四级起接出来的厢房、院子画在晚到的 art/furnyard.js（O.annex），没下到先画三级的。 */
+  const abode = (lv, busy, look) => (lv > 3 && O.annex ? O.annex(cottage(3, busy), lv, look) : cottage(Math.min(3, lv), busy));
   // 六间民居各有各的屋顶。村东头的两间连墙也不一样：一间石头墙，爬着藤、檐下挂着辣椒玉米；一间木板楼，凉台上晒着花被子
   const vine = (b, x, y, w, h) => { for (let i = 0; i < w * h * 0.75; i++) { const u = G.hash2(i, w), v = G.hash2(h, i); if (u * 1.1 < 1 - v * 0.55) b.r(x + Math.floor(u * w), y + h - 1 - Math.floor(v * h), 2, 1, ['#4c8c3a', '#6cb24a', '#3c7432'][i % 3]); } };
   const HOMES = {
@@ -531,32 +528,41 @@
         },
       });
     }
-    const big = lv > 3, up = big ? 9 : 0;                                    // 四级起加高一层，五级换青瓦、描金，六级开气窗、檐下晒鱼，七级粉墙黛瓦、挂灯笼、门口码着冰
+    // 四级起加高一层，换青瓦、描金；五级粉墙黛瓦，开气窗、檐下晒鱼、挂灯笼、门口码着冰；六级是冰窖：冰蓝的瓦，檐下结着冰凌，两边冰码得老高
+    const big = lv > 3, top = lv > 4, ice = lv > 5, up = big ? 9 : 0;
     return house({
-      W: 46, wallH: 20 + up, roofH: 22, wall: lv > 6 ? '#efe6d4' : '#cfc6ba', wallStyle: 'stone', roof: lv > 6 ? '#4a5a78' : lv > 5 ? '#2f7f8f' : lv > 4 ? '#3f8f86' : big ? '#3f6fa8' : '#4f8fb8', roofStyle: 'tile', floors: big ? 2 : 1, timber: big,
+      W: 46, wallH: 20 + up, roofH: 22, wall: ice ? '#d3e4ee' : top ? '#efe6d4' : '#cfc6ba', wallStyle: 'stone', roof: ice ? '#6fb3d8' : top ? '#4a5a78' : big ? '#3f8f86' : '#4f8fb8', roofStyle: 'tile', floors: big ? 2 : 1, timber: big,
       extra: (b, ox, wy) => {
-        if (lv > 5) {
+        if (top) {
+          const tile = ice ? '#b9e2f4' : '#6d7f9f';
           for (const x of [5, 33]) {                                          // 屋顶上两扇气窗
-            b.r(ox + x, wy - 11, 8, 8, WOODD).r(ox + x + 1, wy - 10, 6, 6, lv > 6 ? '#ffe9a8' : '#bfe6f6').r(ox + x + 1, wy - 8, 6, 1, WOODD).r(ox + x + 1, wy - 6, 6, 1, WOODD);
-            b.r(ox + x - 1, wy - 12, 10, 2, lv > 6 ? '#6d7f9f' : '#57a9b5').r(ox + x + 1, wy - 14, 6, 2, lv > 6 ? '#6d7f9f' : '#57a9b5').r(ox + x + 3, wy - 15, 2, 1, lv > 6 ? '#f2c84a' : '#8fd0d8');
+            b.r(ox + x, wy - 11, 8, 8, WOODD).r(ox + x + 1, wy - 10, 6, 6, '#ffe9a8').r(ox + x + 1, wy - 8, 6, 1, WOODD).r(ox + x + 1, wy - 6, 6, 1, WOODD);
+            b.r(ox + x - 1, wy - 12, 10, 2, tile).r(ox + x + 1, wy - 14, 6, 2, tile).r(ox + x + 3, wy - 15, 2, 1, '#f2c84a');
           }
-          b.r(ox + 2, wy + 13, 42, 1, WOODD);                                  // 檐下一溜晒着的鱼
-          for (let i = 0; i < 7; i++) { const x = ox + 4 + i * 6; if (x > ox + 11 && x < ox + 33) continue; b.r(x, wy + 14, 2, 5, '#d9b98a').r(x, wy + 15, 1, 3, '#f0d9ae').r(x, wy + 19, 2, 1, '#a8794a'); }
-        }
-        if (lv > 6) {
           b.r(ox - 1, wy - 23, 4, 3, '#f2c84a').r(ox + 43, wy - 23, 4, 3, '#f2c84a');      // 屋脊两头描金
+          if (!ice) {
+            b.r(ox + 2, wy + 13, 42, 1, WOODD);                                // 檐下一溜晒着的鱼
+            for (let i = 0; i < 7; i++) { const x = ox + 4 + i * 6; if (x > ox + 11 && x < ox + 33) continue; b.r(x, wy + 14, 2, 5, '#d9b98a').r(x, wy + 15, 1, 3, '#f0d9ae').r(x, wy + 19, 2, 1, '#a8794a'); }
+          }
           for (const x of [10, 33]) b.r(ox + x, wy + 13, 3, 1, '#f2c84a').r(ox + x - 1, wy + 14, 5, 5, '#d8402f').r(ox + x, wy + 15, 1, 3, '#ff8a6a').r(ox + x, wy + 19, 3, 1, '#f2c84a');
         }
         if (big) {
-          b.r(ox + 13, wy + 2, 20, 8, WOODD).r(ox + 14, wy + 3, 18, 6, lv > 4 ? '#f2c84a' : WOODL).put(S.fish('crucian', 0, 0), ox + 16, wy + 1);      // 鱼行的匾
+          b.r(ox + 13, wy + 2, 20, 8, WOODD).r(ox + 14, wy + 3, 18, 6, '#f2c84a').put(S.fish('crucian', 0, 0), ox + 16, wy + 1);      // 鱼行的匾
           for (const x of [4, 37]) b.r(ox + x, wy + 3, 5, 5, '#3f6f8f').r(ox + x + 1, wy + 4, 3, 3, '#bfe6f6');
-          if (lv > 4) b.r(ox, wy - 1, 46, 1, '#f2c84a');
+          b.r(ox, wy - 1, 46, 1, '#f2c84a');
         }
+        if (ice) for (let i = 0; i < 23; i++) { const n = [5, 2, 3, 6, 2, 4, 1, 3][i % 8]; b.r(ox + i * 2, wy, 2, Math.min(n, 2), '#ffffff').r(ox + i * 2, wy + 2, 1, Math.max(0, n - 2), '#e2f6ff'); }      // 檐下的冰凌
         wy += up;
         b.r(ox + 15, wy + 5, 16, 15, '#3f6f8f').r(ox + 16, wy + 6, 14, 14, '#bfe6f6').r(ox + 22, wy + 6, 2, 14, '#3f6f8f');
         b.p(ox + 19, wy + 11, '#fff').p(ox + 18, wy + 12, '#fff').p(ox + 20, wy + 12, '#fff').p(ox + 19, wy + 13, '#fff').p(ox + 26, wy + 12, '#fff').p(ox + 27, wy + 11, '#fff').p(ox + 27, wy + 13, '#fff');
-        if (lv < 6) b.r(ox + 4, wy + 6, 6, 5, '#3f6f8f').r(ox + 5, wy + 7, 4, 3, '#bfe6f6').r(ox + 36, wy + 6, 6, 5, '#3f6f8f').r(ox + 37, wy + 7, 4, 3, '#bfe6f6');
-        if (lv > 6) {                                                          // 门口码着冰，压着两条鱼
+        if (!top) b.r(ox + 4, wy + 6, 6, 5, '#3f6f8f').r(ox + 5, wy + 7, 4, 3, '#bfe6f6').r(ox + 36, wy + 6, 6, 5, '#3f6f8f').r(ox + 37, wy + 7, 4, 3, '#bfe6f6');
+        if (ice) {                                                             // 一块一块的大冰，当中冻着鱼；门底下漫出冷气
+          const cube = (x, y, w, h) => b.r(x, y, w, h, '#8fd0ec').r(x, y, w, 1, '#ffffff').r(x, y, 1, h, '#e2f6ff').r(x + w - 1, y, 1, h, '#5fa8cc').r(x + 2, y + 2, 2, 1, '#ffffff');
+          cube(ox, wy + 13, 7, 7); cube(ox + 7, wy + 13, 7, 7); cube(ox + 2, wy + 7, 8, 6);
+          cube(ox + 32, wy + 13, 7, 7); cube(ox + 39, wy + 13, 7, 7); cube(ox + 36, wy + 7, 8, 6);
+          b.put(S.fish('crucian', 0, 0), ox, wy + 5).put(S.fish('crucian', 0, 0), ox + 34, wy + 5);
+          for (const [x, y, w] of [[14, 19, 18], [16, 18, 5], [25, 18, 4], [19, 17, 2]]) b.r(ox + x, wy + y, w, 1, '#ffffff');
+        } else if (top) {                                                      // 门口码着冰，压着两条鱼
           b.r(ox + 1, wy + 13, 11, 7, '#6b4426').r(ox + 2, wy + 12, 9, 4, '#e8f8ff').r(ox + 3, wy + 11, 4, 2, '#ffffff').r(ox + 2, wy + 16, 9, 3, '#b98952').put(S.fish('crucian', 0, 0), ox + 2, wy + 9);
           b.r(ox + 35, wy + 13, 10, 7, '#6b4426').r(ox + 36, wy + 12, 8, 4, '#e8f8ff').r(ox + 39, wy + 11, 4, 2, '#ffffff').r(ox + 36, wy + 16, 8, 3, '#b98952');
         }
@@ -602,9 +608,9 @@
     logs(b, lv > 1 ? 27 : 31, H, lv > 1 ? 3 : 2);
     return out(b);
   }
-  /** 四级往上的画在 art/farmyard.js（晚到），没到先画三级的。 */
+  /** 三级往上的画在 art/farmyard.js（晚到），没到先画二级的。 */
   function garden(lv, ripe) {
-    if (lv > 3) return O.lush ? O.lush(lv, ripe) : garden(3, ripe);
+    if (lv > 2) return O.lush ? O.lush(lv, ripe) : garden(2, ripe);
     const b = Px.brush(80, 46);
     const rail = '#e0b67c';
     b.r(3, 5, 74, 38, '#8a5a3c');
@@ -741,7 +747,7 @@
       case 'lantern': c = memo('lanternPost:' + st.lantern, () => lanternPost(st.lantern)); break;
       case 'wall': case 'fence': c = O.wall(o.stage, o.side, o.x); break;
       case 'stairs': c = G.House.stairs(o.stage); break;
-      case 'cottage': { const lv = st.buildings.cottage || 1, busy = G.Building.sites(st).some((q) => q.id === 'cottage'); c = memo(`cottage:${lv}:${busy ? 1 : 0}:${lv > 5 && O.annex ? look : '-'}`, () => abode(lv, busy, look)); break; }
+      case 'cottage': { const lv = st.buildings.cottage || 1, busy = G.Building.sites(st).some((q) => q.id === 'cottage'); c = memo(`cottage:${lv}:${busy ? 1 : 0}:${lv > 3 && O.annex ? look : '-'}`, () => abode(lv, busy, look)); break; }
       case 'stall': c = memo('stall', stall); break;
       case 'fair': c = G.FestArt.stall(o.id, o.ready); break;
       case 'slide': c = G.East.slide(); break;
@@ -789,9 +795,9 @@
     if (id === 'restaurant') c = O.sign(true);
     else if (id === 'stove') c = O.stove(Math.min(5, n), 1, 0);
     else if (id === 'workshop') c = workshop(Math.min(4, n));
-    else if (G.STORE_IDS.includes(id)) c = store(id, Math.min(7, n));
+    else if (G.STORE_IDS.includes(id)) c = store(id, Math.min(6, n));
     else if (id === 'yard') c = yard(Math.min(3, n));
-    else if (id === 'garden') c = garden(Math.min(6, n), true);
+    else if (id === 'garden') c = garden(Math.min(5, n), true);
     else if (id === 'pier') c = pierPost(Math.min(3, n));
     else if (id === 'traps') c = O.trap(Math.min(3, n), 0);
     else if (id === 'wheel') c = G.Machines.wheel(Math.min(5, n), 0, 2);
@@ -803,7 +809,7 @@
     else if (id === 'inn') c = G.House.sign(Math.min(5, n));
     else if (id === 'bazaar') c = G.BazaarArt.arch(Math.min(5, n), 0);
     else if (id === 'dock') c = G.SeaArt.boat({ lv: Math.min(5, n), ang: 0.4, step: -1, food: 1 }).c;
-    else if (id === 'cottage') { c = abode(n, false, ''); if (n > 5 && !O.annex) return c.toDataURL(); }
+    else if (id === 'cottage') { c = abode(n, false, ''); if (n > 3 && !O.annex) return c.toDataURL(); }
     else if (id === 'trawler') c = G.CrewArt.show(Math.min(4, n));
     else if (id === 'bath') c = G.BathArt.gate(Math.min(5, n), '');
     else c = homeFor(id, Math.min(4, n));
@@ -830,14 +836,14 @@
     list.push(['渡口', dockSign()], ['跳板', planks()], ['告示', O.board('')], ['鱼宴告示', O.board('shrimp')], ['鱼宴告示', O.board('squid')]);
     list.push(['招牌开', O.sign(true)], ['招牌关', O.sign(false)], ['路灯', lanternPost()]);
     for (const s of ['B', 'C']) for (const side of ['back', 'front', 'left']) list.push([`${s}${side}`, O.wall(s, side, 1)]);
-    for (const lv of [1, 2, 3, 4, 5, 6, 7]) list.push(['小屋' + lv, abode(lv, false, '')]);
-    list.push(['小屋扩建', cottage(3, true)], ['货郎', stall()]);
+    for (const lv of [1, 2, 3, 4, 5]) list.push(['小屋' + lv, abode(lv, false, '')]);
+    list.push(['小屋扩建', cottage(2, true)], ['货郎', stall()]);
     for (const [id, lv] of [[1, 1], [2, 2], [3, 3], [4, 4], [5, 2], [5, 4], [6, 3], [6, 4]]) list.push([`民居${id}·${lv}`, homeFor('house' + id, lv)]);
     for (const lv of [1, 2, 3, 4]) list.push(['渔具台' + lv, workshop(lv)]);
-    for (const lv of [1, 2, 3, 4, 5, 6, 7]) list.push(['仓库' + lv, store(G.STORE_IDS[lv % 3], lv)]);
+    for (const lv of [1, 2, 3, 4, 5, 6]) list.push(['仓库' + lv, store(G.STORE_IDS[lv % 3], lv)]);
     for (const lv of [1, 2, 3]) list.push(['工棚' + lv, yard(lv)]);
-    list.push(['菜园1熟', garden(1, true)], ['菜园3', garden(3, false)]);
-    for (const lv of [4, 5, 6]) list.push(['菜园' + lv + '熟', garden(lv, true)], ['菜园' + lv, garden(lv, false)]);
+    list.push(['菜园1熟', garden(1, true)], ['菜园2', garden(2, false)]);
+    for (const lv of [3, 4, 5]) list.push(['菜园' + lv + '熟', garden(lv, true)], ['菜园' + lv, garden(lv, false)]);
     for (const lv of [0, 1, 2, 3]) list.push(['码头牌' + lv, pierPost(lv), 'sand']);
     list.push(['空地', lot(46, 46)], ['脚手架', scaffold(46, 44)]);
     return list;

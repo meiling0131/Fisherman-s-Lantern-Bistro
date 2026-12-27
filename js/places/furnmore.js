@@ -4,7 +4,7 @@
 
   const D = G.Decor;
   const floor = (tab, id, name, w, h, tall, price, cosy, text, more) => D.add(tab, 'floor', id, name, w, h, tall, price, cosy, text, Object.assign({ turn: 4 }, more));
-  const yard = (...a) => { const more = Object.assign({ cot: 7 }, a.pop()); floor('yard', ...a, more); };      // 盖了小院才买得到
+  const yard = (...a) => { const more = Object.assign({ cot: 5 }, a.pop()); floor('yard', ...a, more); };      // 盖了小院才买得到
   const season = (s, lines) => lines[G.Year.look(s)] || lines.summer;
 
   // ---------- 厢房里的 ----------

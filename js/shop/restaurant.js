@@ -104,8 +104,8 @@
     return '';
   };
 
-  /** 客人的耐心：迎客茶、趴在店里的猫、大堂里的摆设都让人更愿意等，进来躲雨的也不着急；抽到「慢慢来」再多四成。 */
-  const patienceOf = (s, base) => base * (G.has(s, 'tea') ? 1.3 : 1) * G.Cats.patience(s) * G.Bazaar.patience(s) * G.Crowd.patience(s) * (G.Cards.has(s, 'calm') ? 1.4 : 1);
+  /** 客人的耐心：迎客茶、趴在店里的猫、大堂里的摆设、老板自己屋里的舒坦劲儿都让人更愿意等，进来躲雨的也不着急；抽到「慢慢来」再多四成。 */
+  const patienceOf = (s, base) => base * (G.has(s, 'tea') ? 1.3 : 1) * G.Cats.patience(s) * G.Bazaar.patience(s) * G.Decor.patience(s) * G.Crowd.patience(s) * (G.Cards.has(s, 'calm') ? 1.4 : 1);
   function setPatience(c, s, base) { c.patience = c.patienceMax = patienceOf(s, base); }
   const waitOf = (c) => (c.mood === 'rush' ? RUSH_WAIT : c.kind === 'resident' ? G.CUSTOMER.patienceResident : G.CUSTOMER.patienceTraveler);
 
@@ -130,7 +130,7 @@
     if (c.guest && c.guest.likes(recipe)) tip += 5;
     if (G.has(s, 'night') && s.clock >= 18) tip *= 2;
     tip = Math.round(tip * G.Year.tip(s) * G.Fest.tip(s) * G.Bazaar.tip(s) * G.Crowd.tip(s) * G.Wear.tip(s) * G.Zhou.tip(s) * G.Cards.tip(s));      // 摆设、看戏、穿得应景、签多的是几成，收钱只收整的
-    tip = G.Decor.tip(s, tip);                                                    // 小屋温馨度满了，多半成
+    tip = G.Decor.tip(s, tip);                                                    // 小屋够温馨，多半成、一成
     tip = G.Together.tip(s, tip);                                                 // 今天跟阿舟出过门、过过节，晚市再多半成
     const extra = c.town ? G.Flavor.extra(s, c.town, c.order, p.price) : 0;
     return { price: Math.round(p.price * k) * (G.Glow.active() ? 2 : 1), tip: tip + extra, extra };

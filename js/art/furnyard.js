@@ -1,4 +1,4 @@
-// 小院的画：天和远处、花墙、篱笆、院门、青砖路，井和柿子树。小屋转到哪一面，后头、两边、跟前就画哪一面。盖到七级才用得上，开局以后才下载；没下到以前院子是一片草色。
+// 小院的画：天和远处、花墙、篱笆、院门、青砖路，井和柿子树。小屋转到哪一面，后头、两边、跟前就画哪一面。盖了小院才用得上，开局以后才下载；没下到以前院子是一片草色。
 // 坐标是院子地面的逻辑像素，(0, 0) 是眼下这一面地面的左上角，也就是后头那道墙的墙脚。朝北那一面宽 W、深 D，院门在 DOOR；别的面都从它换算。
 (function (G) {
   'use strict';
@@ -303,8 +303,8 @@
   });
 
   // ---------- 从村里看 ----------
-  const FRONT = 6;                                       // 比五级的小屋往前多出来几像素
-  /** 六级、七级的小屋：东边往前接出一间厢房，一扇圆窗；七级西边再圈一道篱笆，里头一棵柿子树。占的格子不变。base 是五级的样子。 */
+  const FRONT = 6;                                       // 比三级的小屋往前多出来几像素
+  /** 四级、五级的小屋：东边往前接出一间厢房，一扇圆窗；五级西边再圈一道篱笆，里头一棵柿子树。占的格子不变。base 是三级的样子。 */
   G.Objects.annex = (base, lv, look) => {
     const { house, snowed } = G.Objects.kit, b = Px.brush(Math.max(70, base.width), base.height + FRONT), y1 = b.h, white = look === 'snow';
     b.put(base, (b.w - base.width) >> 1, 0);
@@ -313,7 +313,7 @@
       k.r(x + 4, y + 13, 12, 2, '#8a5630'); for (let i = 0; i < 6; i++) k.p(x + 4 + i * 2, y + 12, ['#5fae4a', '#f29aa6', '#5fae4a', '#ffd24a'][i % 4]);
     } });
     b.put(wing, b.w - wing.width, y1 - wing.height);
-    if (lv > 6) {
+    if (lv > 4) {
       const t = G.FarmArt.fruit('persimmon', look, look === 'autumn'), x1 = 25;
       b.put(t, 0, y1 - t.height - 3);
       for (let x = 1; x < x1; x += 3) b.r(x, y1 - 11, 2, 10, BAM[1]).r(x, y1 - 11, 1, 10, BAM[0]).p(x, y1 - 12, white ? '#ffffff' : BAM[0]);

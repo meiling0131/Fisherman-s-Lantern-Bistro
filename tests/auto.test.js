@@ -343,11 +343,11 @@ test('加急的价钱跟着剩下的工时和造价走', () => {
   assert.ok(G.Building.rushCost(s, 'wheel') > small * 5);
 });
 
-test('仓库能盖到 7 级，生鲜上限 760', () => {
-  const s = works({ storage: 7 });
-  assert.equal(G.fishCap(s), 760);
+test('仓库能盖到 6 级，生鲜上限 1200', () => {
+  const s = works({ storage: 6 });
+  assert.equal(G.fishCap(s), 1200);
   s.buildings.storage = 4;
-  assert.equal(G.fishCap(s), 250);
+  assert.equal(G.fishCap(s), 400);
 });
 
 // ---------- 点得到，指得到 ----------

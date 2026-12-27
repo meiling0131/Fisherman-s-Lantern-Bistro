@@ -368,7 +368,7 @@ test('谁干了多少，每天记一本账；第二天重新记', () => noTravel
 test('渔夫身上背着的，存档读回来还在', () => {
   const s = start({ house1: 1, storage: 3 });
   s.residents[0].load = { crucian: 2 };
-  const back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const back = G.deserialize(G.serialize(G.Sim.snapshot()));
   assert.deepEqual(back.residents[0].load, { crucian: 2 });
 });
 

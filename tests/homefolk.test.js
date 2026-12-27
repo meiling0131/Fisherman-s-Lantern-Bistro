@@ -7,9 +7,9 @@ require('../js/ui/furnlife.js');                  // 晚到的，不碰 DOM，�
 
 const DT = 0.05, H = G.Home, D = G.Decor, F = G.HomeFolk;
 
-/** 第 26 天，小屋七级，天晴。cats 是几只猫（头一只是大猫），home 是他回来了没有。 */
+/** 第 26 天，小屋五级，天晴。cats 是几只猫（头一只是大猫），home 是他回来了没有。 */
 function start(o) {
-  const q = Object.assign({ day: 26, clock: 6, lv: 6, cot: 7, cats: 0, home: 0, weather: '晴天' }, o), s = fresh(3);
+  const q = Object.assign({ day: 26, clock: 6, lv: 6, cot: 5, cats: 0, home: 0, weather: '晴天' }, o), s = fresh(3);
   s.day = q.day; s.daily = G.newDaily(q.day); s.clock = q.clock; s.daily.weather = q.weather;
   s.buildings.restaurant = q.lv; s.buildings.cottage = q.cot;
   s.tale.from = 1; s.tale.read = 9; s.tale.home = q.home; s.gate.free = 1;
@@ -40,7 +40,7 @@ test('院子里白天有一只猫：天晴、五点以前、有院子才来；�
   assert.equal(at({ weather: '小雨' }), null, '下雨不出去');
   assert.equal(at({ clock: 17.5 }), null, '天要黑了，不待在院子里');
   assert.ok(at({ clock: 13 }));
-  assert.equal(at({ cot: 6 }), null, '还没有院子');
+  assert.equal(at({ cot: 4 }), null, '还没有院子');
   assert.equal(at({ cats: 0 }), null);
 });
 
@@ -48,7 +48,7 @@ test('只有一只猫：隔天到院子里来，来的早上篮子空着；不�
   const s = start({ cats: 1 }), out = [];
   for (let day = 25; day < 31; day++) { s.day = day; out.push(!!G.Cats.yard(s)); assert.equal(!!G.Cats.guest(s), !G.Cats.yard(s), `第 ${day} 天，不会两处都有`); }
   assert.equal(out.filter(Boolean).length, 3);
-  const old = start({ cats: 1, cot: 5 });
+  const old = start({ cats: 1, cot: 3 });
   for (let day = 25; day < 31; day++) { old.day = day; assert.ok(G.Cats.guest(old), '没有院子，天天早上在篮子里'); }
 });
 
@@ -168,7 +168,7 @@ test('院子里没有凳子就站到树下；下雨不出去；没有院子的�
   call(s); H.wake();
   assert.ok(run(60, () => outdoors(H.guest.actor) && !H.guest.actor.moving));
   assert.ok(!H.guest.on && free(H.guest.actor));
-  for (const o of [{ weather: '小雨' }, { cot: 6 }, { cot: 5 }]) {
+  for (const o of [{ weather: '小雨' }, { cot: 4 }, { cot: 3 }]) {
     s = start(o);
     call(s); H.wake();
     const at = tile(H.guest.actor);
@@ -220,7 +220,7 @@ test('他白天在学里：九点以后回屋，院子里没有他；下雨在�
   start({ home: 24, weather: '小雨' }); H.wake();
   const q = H.map.rooms.find((r) => r.id === 'wing'), t = tile(him().actor);
   assert.ok(t.x >= q.x && t.x < q.x + q.w, JSON.stringify(t));
-  start({ home: 24, cot: 6 }); H.wake();
+  start({ home: 24, cot: 4 }); H.wake();
   assert.equal(him(), undefined, '没院子就跟从前一样');
   const today = G.Days.today;
   try {
