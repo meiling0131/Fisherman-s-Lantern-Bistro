@@ -84,15 +84,20 @@
   const TL = 1, TR = 2, BL = 4, BR = 8;
   const CORNERS = [[-FOOT_W, -FOOT_H, TL], [FOOT_W, -FOOT_H, TR], [-FOOT_W, FOOT_H, BL], [FOOT_W, FOOT_H, BR]];
   const tile = (v) => Math.floor(v / TILE);
-  /** 脚底挪到 (x, y)，哪几个角会压上障碍。本来就压着的格子不算，不然房子盖在脚下就再也走不动了。 */
-  function bumps(a, map, x, y) {
-    const x0 = tile(a.x - FOOT_W), x1 = tile(a.x + FOOT_W), y0 = tile(a.y - FOOT_H), y1 = tile(a.y + FOOT_H);
-    let hit = 0;
-    for (const [cx, cy, bit] of CORNERS) {
-      const tx = tile(x + cx), ty = tile(y + cy);
-      if (!G.Map.walkable(map, tx, ty) && !(tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1)) hit |= bit;
+  /** 脚底在 (x, y) 的时候，有多大一块压在障碍上（像素见方）。 */
+  function press(map, x, y) {
+    const x0 = x - FOOT_W, x1 = x + FOOT_W, y0 = y - FOOT_H, y1 = y + FOOT_H;
+    let sum = 0;
+    for (let ty = tile(y0); ty <= tile(y1); ty++) for (let tx = tile(x0); tx <= tile(x1); tx++) {
+      if (!G.Map.walkable(map, tx, ty)) sum += (Math.min(x1, (tx + 1) * TILE) - Math.max(x0, tx * TILE)) * (Math.min(y1, (ty + 1) * TILE) - Math.max(y0, ty * TILE));
     }
-    return hit;
+    return sum;
+  }
+  /** 脚底挪到 (x, y)，哪几个角会压上障碍。房子盖在脚下、屋子转了一面，本来就压着一点的：不比原来压得多就由她走，走得出来，钻不过去。 */
+  function bumps(a, map, x, y) {
+    let hit = 0;
+    for (const [cx, cy, bit] of CORNERS) if (!G.Map.walkable(map, tile(x + cx), tile(y + cy))) hit |= bit;
+    return hit && press(map, x, y) > press(map, a.x, a.y) + 1e-6 ? hit : 0;
   }
   /** 往一个方向挪 n 像素。只蹭到一个角、手又没往那边推，就往空的那边让一让，拐进口子里。 */
   function shift(a, map, n, sideways, other) {

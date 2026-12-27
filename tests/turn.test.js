@@ -121,6 +121,25 @@ test('转到一半推摇杆：往屏幕哪边推，人就往屏幕哪边走', ()
   }
 });
 
+test('贴着隔墙、外墙转一面又一面，再怎么往墙那边推也钻不过去', () => {
+  const s = start(3), p = G.player;                             // 横着的一道，占第 8 行、第 10 到 14 格
+  D.give(s, 'part5', 1); assert.ok(D.put(s, 'part5', 10, 8, 0)); H.refresh();
+  const [W, HH] = H.size(s);
+  /** 往朝北那张图上的 (dx, dy) 推半秒多，不管眼下看着哪面。 */
+  const push = (dx, dy) => { const f = H.map.frame, o = f.pt(5, 5), q = f.pt(5 + dx, 5 + dy); for (let i = 0; i < 40; i++) G.Actor.steer(p, H.map, q.x - o.x, q.y - o.y, DT); };
+  const WALLS = [['隔墙南边', 12, 10, 0, -1, (q) => q.y > 9], ['隔墙北边', 12, 6, 0, 1, (q) => q.y < 8], ['隔墙西头', 8, 8, 1, 0, (q) => q.x < 10], ['北墙', 9, 3, 0, -1, (q) => q.y > 2], ['南墙', 9, HH - 3, 0, 1, (q) => q.y < HH - 1], ['东墙', W - 3, 5, 1, 0, (q) => q.x < W - 1], ['西墙', 2, 10, -1, 0, (q) => q.x > 1]];
+  for (const d of [1, -1]) for (const [name, x, y, dx, dy, ok] of WALLS) {
+    H.face(0); H.sway = 0; G.Actor.place(p, x, y);
+    for (let k = 0; k < 9; k++) {
+      push(dx, dy);
+      const q = spot(p);
+      assert.ok(ok(q), `${name}，往${d > 0 ? '右' : '左'}转了 ${k} 面：到了 ${q.x.toFixed(2)},${q.y.toFixed(2)}`);
+      H.spin(d); rest();
+    }
+    push(-dx, -dy); assert.ok(Math.hypot(spot(p).x - x, spot(p).y - y) < 3, `${name}：还走得开`);
+  }
+});
+
 test('出门、换一局、睡着：没转完的不留着', () => {
   start(3); H.slide(0.3); H.leave(); assert.equal(H.sway, 0);
   H.enter(); assert.equal(H.sway, 0); H.slide(0.3); G.Sim.init(fresh(4)); assert.equal(H.sway, 0);

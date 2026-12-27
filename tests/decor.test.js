@@ -475,6 +475,23 @@ test('墙跟前摆满了，墙上的照样挂得上、碰得到', () => {
   assert.match(log[0].p.text, /窗外/);
 });
 
+test('屋子接大一截，靠着东墙、南墙的暖炉就近靠到新的墙边；没挪过的、还靠着墙的不动', () => {
+  for (const at of [[14, 6], [6, 10]]) {
+    const s = start({ cot: 2, lv: 6, day: 9 });
+    assert.equal(D().move(s, 'heater', ...at), true);
+    H().enter(); assert.deepEqual(s.home.fix.heater, at); H().leave();
+    s.buildings.cottage = 3; H().enter();
+    const to = s.home.fix.heater;
+    assert.ok(to, `${at}：回老地方去了`); assert.equal(D().why(s, 'heater', ...to), '', `${at} → ${to}`);
+    assert.ok(Math.hypot(to[0] - at[0], to[1] - at[1]) <= 4, `${at} → ${to}，跑远了`);
+    assert.deepEqual(G.deserialize(G.serialize(s)).home.fix.heater, to);
+    H().leave();
+  }
+  const s = start({ cot: 2, lv: 6, day: 9 });
+  assert.equal(D().move(s, 'heater', 1, 6), true);
+  s.buildings.cottage = 3; H().enter(); assert.deepEqual(s.home.fix.heater, [1, 6]);
+});
+
 test('暖炉的烟管要从墙上出去，得靠着墙；心愿灯顺着房梁挪', () => {
   const s = start({ cot: 2, lv: 6, day: 9 });
   assert.equal(D().why(s, 'heater', 9, 2), '');

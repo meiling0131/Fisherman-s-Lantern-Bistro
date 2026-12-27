@@ -79,6 +79,24 @@ test('正盖着的一起换：还差一级的接着盖，换完就是眼下这�
   });
 });
 
+test('菜园正从老 3 级往 4 级扩：当场算扩好，盖好该有的那一茬照样送', () => {
+  const s = read({ garden: 3 }, { sites: [site('garden', 4)], garden: { ripe: false } });
+  assert.deepEqual([s.buildings.garden, s.sites, s.garden.ripe], [3, [], true]);
+  assert.equal(read({ garden: 4 }, { sites: [site('garden', 5)], garden: { ripe: false } }).garden.ripe, false, '还在扩的，扩好了再送');
+  assert.equal(read({ garden: 3, storage: 4 }, { sites: [site('storage', 5)], garden: { ripe: false } }).garden.ripe, false, '不关仓库的事');
+});
+
+test('小屋换了号当场变大：靠着东墙、南墙的暖炉就近找面墙靠着，不回老地方，也不收回手里', () => {
+  for (const [cot, w, h] of [[2, 13, 10], [4, 20, 14]]) for (const [at, side] of [[[w - 2, 3], 0], [[5, h - 2], 1]]) {
+    const more = { home: Object.assign(G.newState().home, { fix: { heater: at }, own: { f_moon: 1, stool: 1 }, put: [{ id: 'stool', x: 5, y: 5 }] }) }, s = read({ cottage: cot, restaurant: 6 }, more), v = s.home.fix.heater;
+    assert.ok(v, `老 ${cot} 级、靠着${side ? '南' : '东'}墙：暖炉回老地方去了`);
+    assert.equal(G.Decor.why(s, 'heater', ...v), '', '还靠着墙');
+    assert.ok(Math.hypot(v[0] - at[0], v[1] - at[1]) <= 2, `老 ${cot} 级：从 ${at} 跑到 ${v}，太远了`);
+    assert.equal(s.home.put.length, 1);
+    assert.deepEqual(G.deserialize(G.serialize(s)).home.fix.heater, v, '再读一遍不再挪');
+  }
+});
+
 test('仓库第六级：写成老的顶级，另记一笔；老页面替她盖完了、把工地弄丢了，回来都算第六级', () => {
   for (const id of G.STORE_IDS) {
     const s = fresh();

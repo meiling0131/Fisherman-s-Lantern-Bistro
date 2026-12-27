@@ -3,17 +3,17 @@
 // 左手推着摇杆右手照样转；面板弹出来、手指被打断，屋子自己转正。布置的时候空地上也能滑。转到哪儿算哪面、停在哪面，算的那部分在 tests/turn.test.js。
 module.exports = ({ assert, settle, WIDE }) => {
   const FACE = Math.min(320, Math.max(170, WIDE * 0.3)), START = 16;      // 滑多远转过去一面；挪开多少才算在滑
-  const calm = (p) => p.evaluate(() => {
+  const calm = (p, cot = 3) => p.evaluate((cot) => {
     const s = G.state;
     G.Home.leave();
     s.day = 6; s.daily = G.newDaily(6); s.coins = 9000; s.draws = 99; s.flags.wished = true; s.flags.hopes = 1; s.flags.decor = true; s.tale.read = 1; s.wear.seen = 1; s.zhou.seen = 2;
     G.Year.clear(s);
-    Object.assign(s.buildings, { restaurant: 4, cottage: 3 });
+    Object.assign(s.buildings, { restaurant: 4, cottage: cot }); s.flags.in_wing = s.flags.in_yard = true;
     G.Sim.init(s);
     s.lots = 0; G.Booking.offer = () => []; G.Tale.mail = () => null;
     G.Home.enter();
     G.Actor.place(G.player, 12, 9);
-  });
+  }, cot);
   const now = (p) => p.evaluate(() => { const f = G.Home.map.frame, me = f.unpt(G.player.x / 16, G.player.y / 16), n = (k) => +k.toFixed(2); return { v: G.state.home.view, sway: G.Home.sway, me: [n(me.x), n(me.y)], cam: { x: G.Render.cam.x, y: G.Render.cam.y }, away: G.Render.away() }; });
   const upright = (p) => p.waitForFunction(() => !G.Home.sway, null, { timeout: 3000 });
   /** 画面上横着走到 k 成的地方，找一处没压着按钮的。 */
@@ -73,7 +73,7 @@ module.exports = ({ assert, settle, WIDE }) => {
     // 轻轻一甩，没滑到一半也转过去
     a = await clear(p, 0.6);
     await touch('touchStart', a.x, a.y);
-    await glide(p, touch, a, { x: a.x + START + FACE * 0.3, y: a.y }, 5, 12);
+    for (const k of [0.33, 0.67, 1]) await touch('touchMove', a.x + (START + FACE * 0.42) * k, a.y);      // 一步接一步，中间不歇：慢了就不算甩
     await touch('touchEnd');
     await upright(p);
     assert.equal((await now(p)).v, 1, '甩一下该转过去');
@@ -139,63 +139,102 @@ module.exports = ({ assert, settle, WIDE }) => {
     await p.evaluate(() => { G.Home.leave(); G.Home.enter(); });
     await p.waitForTimeout(700);
     assert.doesNotMatch(await p.textContent('.toasts'), /横着/);
+    // 摇杆关了的，一根手指按着是走路：头一回只说圆钮，不说能滑
+    await p.evaluate(() => { G.state.settings.stick = 'off'; G.state.flags.slid = false; G.UI.refresh(); });
+    await p.waitForFunction(() => /转着看/.test(document.querySelector('.toasts').textContent));
+    assert.match(await p.textContent('.toasts'), /圆钮/); assert.doesNotMatch(await p.textContent('.toasts'), /横着/);
   }
   walking.indoors = true;
 
-  async function arranging({ p, touch, fingers }) {
-    await calm(p);
+  /** 小屋 cot 级，打开布置。 */
+  async function decorate(p, cot) {
+    await calm(p, cot);
     await p.evaluate(() => { G.state.flags.slid = true; });
     await p.waitForFunction(() => !document.querySelector('.deco-in').hidden && G.HomeView.whirl);
     await p.tap('.deco-in');
     await p.waitForSelector('.deco');
     await settle(p);
+  }
+  /** 布置的时候，屋里一块空地在屏幕上哪里：离画面正中近的，册子没盖着。 */
+  const bare = (p) => p.evaluate(() => {
+    const r = G.Render, el = document.getElementById('world').getBoundingClientRect(), m = G.Home.map, book = document.querySelector('.deco-book').getBoundingClientRect(), out = [];
+    for (let y = 4; y < m.h - 2; y++) for (let x = 2; x < m.w - 2; x++) {
+      const at = { x: el.left + ((x + 0.5) * 16 - r.cam.x) * r.scale, y: el.top + ((y + 0.5) * 16 - r.cam.y) * r.scale }, e = document.elementFromPoint(at.x, at.y);
+      if (at.x < 90 || at.x > innerWidth - 90 || !e || e.closest('.deco-ui') || (at.x > book.left && at.y > book.top) || G.Home.pick((x + 0.5) * 16, (y + 0.5) * 16, 10) || m.objects.some((o) => o.on === 'rug' && x + 1 > o.x && x < o.x + o.w && y + 1 > o.y && y < o.y + o.h)) continue;      // 毯子上不算空地，按住是挪它
+      out.push([Math.hypot(at.x - innerWidth / 2, at.y - innerHeight / 2), at]);
+    }
+    return out.sort((a, b) => a[0] - b[0])[0][1];
+  });
+
+  async function arranging({ p, touch, fingers }) {
+    await decorate(p);
     const stuff = () => p.evaluate(() => JSON.stringify([G.state.home.put, G.state.home.fix])), before = await stuff(), wall = () => p.textContent('.deco-view b');
-    /** 屋里一块空地在屏幕上哪里：离画面正中近的，册子没盖着。 */
-    const bare = () => p.evaluate(() => {
-      const r = G.Render, el = document.getElementById('world').getBoundingClientRect(), m = G.Home.map, book = document.querySelector('.deco-book').getBoundingClientRect(), out = [];
-      for (let y = 4; y < m.h - 2; y++) for (let x = 2; x < m.w - 2; x++) {
-        const at = { x: el.left + ((x + 0.5) * 16 - r.cam.x) * r.scale, y: el.top + ((y + 0.5) * 16 - r.cam.y) * r.scale }, e = document.elementFromPoint(at.x, at.y);
-        if (at.x < 90 || at.x > innerWidth - 90 || !e || e.closest('.deco-ui') || (at.x > book.left && at.y > book.top) || G.Home.pick((x + 0.5) * 16, (y + 0.5) * 16, 10)) continue;
-        out.push([Math.hypot(at.x - innerWidth / 2, at.y - innerHeight / 2), at]);
-      }
-      return out.sort((a, b) => a[0] - b[0])[0][1];
-    });
     // 空地上横着滑：转过去，什么都没挪；墙的名字也跟着换
-    let a = await bare();
-    assert.match(await wall(), /北墙/);
+    let a = await bare(p);
+    assert.match(await wall(), /北墙/); assert.match(await p.textContent('.deco-bar'), /横着滑/, '条子上写着能滑');
     await swipe(p, touch, a, 0.35); assert.equal((await now(p)).v, 0);
-    a = await bare();
+    a = await bare(p);
     await swipe(p, touch, { x: Math.min(a.x, WIDE - FACE * 0.7 - 30), y: a.y }, 0.7);
     assert.equal((await now(p)).v, 1); assert.match(await wall(), /东墙/); assert.equal(await stuff(), before);
     // 竖着滑不转；捏近了再横着拖，是挪着看
-    a = await bare();
+    a = await bare(p);
     await touch('touchStart', a.x, a.y); await glide(p, touch, a, { x: a.x + 8, y: a.y + 60 }); await touch('touchEnd');
     assert.deepEqual([(await now(p)).v, (await now(p)).sway], [1, 0]);
     await p.waitForTimeout(400);
-    a = await bare();
+    a = await bare(p);
     const two = (d) => [[0, a.x - d, a.y], [1, a.x + d, a.y]];
     await fingers('touchStart', two(24).slice(0, 1)); await fingers('touchStart', two(24));
     for (let d = 32; d <= 72; d += 8) { await fingers('touchMove', two(d)); await p.waitForTimeout(16); }
     await fingers('touchEnd', []);
     await p.waitForTimeout(400);
     assert.ok(await p.evaluate(() => G.Render.pad.k > 1.5), '该凑近了');
+    assert.match(await p.textContent('.deco-bar'), /拖着看别处/);
     const cam = (await now(p)).cam;
-    a = await bare();
+    a = await bare(p);
     await touch('touchStart', a.x, a.y); await glide(p, touch, a, { x: a.x - 70, y: a.y }); await p.waitForTimeout(160);
     const q = await now(p);
     assert.deepEqual([q.v, q.sway], [1, 0], '凑近了是拖着看，不转');
     assert.ok(Math.abs(q.cam.x - cam.x) > 8, '凑近了，拖着能看别处');
     await touch('touchEnd');
     assert.equal(await stuff(), before);
-    // 滑到一半关掉布置：转正，不留着
-    await p.tap('.deco-done');
-    await upright(p);
-    assert.equal((await now(p)).v, 1);
+    // 退回去看整间，滑到一半关掉布置（平板接着键盘，按 Esc）：转正，不留着
+    await p.evaluate(() => G.Render.near(1, innerWidth / 2, innerHeight / 2)); await p.waitForTimeout(100);
+    a = await bare(p);
+    await touch('touchStart', a.x, a.y); await glide(p, touch, a, { x: a.x - START - FACE * 0.4, y: a.y });
+    assert.ok((await now(p)).sway < -0.3, '正斜着');
+    await p.keyboard.press('Escape');
+    await p.waitForFunction(() => !document.querySelector('.deco'));
+    await upright(p); await touch('touchEnd');
+    assert.deepEqual([(await now(p)).v, (await now(p)).sway], [1, 0]);
   }
   arranging.indoors = true;
 
+  /** 房子大了，隔成几间：布置的时候自己凑近了一间，空地上横着滑照样转，转过去还看着那一间；自己挪开了看，才是拖着看别处。 */
+  async function wings({ p, touch }) {
+    await decorate(p, 5);
+    const pad = () => p.evaluate(() => ({ k: G.Render.pad.k, on: G.Render.pad.on && G.Render.pad.on.id })), hint = () => p.textContent('.deco-bar');
+    const first = await pad();
+    assert.ok(first.k > 1 && first.on, `该凑近了一间：${JSON.stringify(first)}`); assert.match(await hint(), /横着滑/);
+    for (const v of [1, 2, 3, 0]) {
+      let a = await bare(p); a = { x: Math.min(a.x, WIDE - FACE * 0.7 - 30), y: a.y };
+      const mid = await swipe(p, touch, a, 0.7);
+      assert.deepEqual([mid.v, (await now(p)).v, (await pad()).on], [v, v, first.on], '横着滑，转过去一面，看的还是这一间');
+    }
+    // 竖着拖开了：接着横着拖，也是看别处；点一下那间的名字，又能滑着转
+    let a = await bare(p);
+    await touch('touchStart', a.x, a.y); await glide(p, touch, a, { x: a.x + 6, y: a.y + 70 }); await touch('touchEnd');
+    assert.equal((await pad()).on, null); await p.waitForTimeout(400); assert.match(await hint(), /拖着看别处/);
+    a = await bare(p); await swipe(p, touch, a, 0.4); assert.equal((await now(p)).v, 0);
+    await p.waitForTimeout(400);                                 // 刚拖完那一下，紧跟着的点不算
+    await p.tap(`.deco-rooms [data-id="${first.on}"]`); await p.waitForTimeout(400); assert.match(await hint(), /横着滑/);
+    a = await bare(p); await swipe(p, touch, { x: Math.max(a.x, FACE * 0.7 + 30), y: a.y }, -0.7);
+    assert.equal((await now(p)).v, 3);
+    await p.tap('.deco-done');
+  }
+  wings.indoors = true;
+
   /** 转到一半的画、院子的画晚一步才到（网慢，或者没下载下来）：照样转得过去，只是没有当中那一段。 */
-  async function bare({ p }) {
+  async function plain({ p }) {
     await calm(p);
     for (const gone of ['plot', 'whirl']) {
       await p.evaluate((what) => {
@@ -212,7 +251,7 @@ module.exports = ({ assert, settle, WIDE }) => {
       await p.evaluate((what) => { (what === 'plot' ? G.Room : G.HomeView)[what] = window.kept; }, gone);
     }
   }
-  bare.indoors = true;
+  plain.indoors = true;
 
-  return { '手指滑着转屋子': walking, '布置的时候滑着转': arranging, '转的画没下到，滑着转也不坏': bare };
+  return { '手指滑着转屋子': walking, '布置的时候滑着转': arranging, '几间屋的房子，布置的时候也滑着转': wings, '转的画没下到，滑着转也不坏': plain };
 };

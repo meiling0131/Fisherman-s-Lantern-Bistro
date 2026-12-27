@@ -36,6 +36,8 @@
       if (over[id] !== 1 || b[id] !== TOP - 1) continue;
       if (c) c.toLevel = TOP; else b[id] = TOP;
     }
-    data.sites = data.sites.filter((c) => !MOVED[c.id] || c.toLevel > b[c.id]);
+    const done = data.sites.filter((c) => MOVED[c.id] && c.toLevel <= b[c.id]);
+    data.sites = data.sites.filter((c) => !done.includes(c));
+    if (done.some((c) => c.id === 'garden')) data.garden.ripe = true;      // 扩好就有一茬菜，见 village/building.js
   };
 })(globalThis.G = globalThis.G || {});

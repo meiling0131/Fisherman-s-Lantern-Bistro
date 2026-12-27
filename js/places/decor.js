@@ -260,9 +260,14 @@
   const hanging = (p, i, r) => p.things.concat(p.items).filter((o) => o.on === 'wall' && o.r === r && walled(p, o) === p.rooms[i] && reach(o.id || o.kind, o.y)[1] > LINTEL);
   /** 挂着的在哪一间：北墙、南墙看它在第几列，东墙、西墙看记着的 room；挂在隔墙上的不算哪一间的。 */
   const walled = (p, o) => (inner(o.room) ? null : (o.r || 0) % 2 ? p.rooms.find((q) => q.id === (o.room || 'main')) : room(p, Math.floor(o.x)));
+  /** 落地的 o 挨没挨着哪间屋的墙。h 是整张图几格高。 */
+  function leans(rooms, h, o) { const q = room({ rooms }, Math.floor(o.x)); return !!q && !q.out && (o.y === 2 || o.y + o.h === h - 1 || o.x === q.x || o.x + o.w === q.x + q.w); }
+  /** 要靠着墙放的（暖炉），屋子一接大就不挨墙了：离 at 最近的墙边，靠过去；没有空地方就回老地方。 */
+  function hug(s, k, at) { delete s.home.fix[k]; const to = D.spot(s, k, { x: at[0] + 0.5, y: at[1] + 0.5 }); if (to) lay(s, k, to.x, to.y, 0); }
   /** 屋子接大了，头一回进来：把月洞门开在哪儿定下来，往后不变。一处都过不去的先不定，等挪开了再说。墙上新开了门，碍着的、看不见外头了的，取下来收回手里。 */
   D.pierce = (s) => {
     const m = s.home, had = m.gate.length, n = m.put.length;
+    for (const [k, v] of Object.entries(m.fix)) if (v && G.FIXTURES[k].back && !leans(G.Home.rooms(s), G.Home.size(s)[1], { x: v[0], y: v[1], w: 1, h: 1 })) hug(s, k, v);
     if (had >= G.Home.rooms(s).length - 1) return;
     for (const g of plan(s).gates.slice(had)) { if (!g.n) break; m.gate.push(g.y); }
     if (m.gate.length === had) return;
@@ -389,7 +394,7 @@
     if (up) return hangs(p, id, o, q);
     if (y < 2) return '这件要摆在地上';
     if (f.on === 'rug') return !f.kind && p.items.some((t) => t.on === 'rug' && meet(t, o)) ? '这儿铺着毯子了' : '';      // 原来那块圆毯垫在别的底下也行
-    if (f.back && (q.out || !(y === 2 || y + h === p.h - 1 || x === q.x || x + w === q.x + q.w))) return f.back;
+    if (f.back && !leans(p.rooms, p.h, o)) return f.back;
     if (!clear(p, o)) return '这儿有东西了';
     if (p.rooms.some((k) => (k === p.rooms[0] || k.out) && meet(o, { x: k.out ? POSTERN : DOOR, y: p.h - 2, w: 1, h: 1 }))) return '门口得留着';
     if (f.kind && !p.open.includes(q)) return `还走不到${q.name}`;
@@ -529,9 +534,9 @@
 
   /** 读档时理一遍：不认识的、摆在墙里的、叠在一起的、堵了路的，收回手里；原来的摆设回老地方。 */
   D.clean = (s) => {
-    const m = s.home, own = {}, fix = {}, why = (id, x, y, skip, r, room) => judge(plan(s, skip, true), id, x, y, r, room);
+    const m = s.home, own = {}, fix = {}, off = {}, why = (id, x, y, skip, r, room) => judge(plan(s, skip, true), id, x, y, r, room);
     m.view = [1, 2, 3].includes(m.view) ? m.view : 0;
-    for (const [k, v] of Object.entries(m.fix)) if (G.FIXTURES[k] && (v === 0 ? !G.FIXTURES[k].keep : Array.isArray(v) && v.length > 1 && v.length < 5)) fix[k] = v && facing(k, v[2]) ? v : v && v.slice(0, 2);
+    for (const [k, v] of Object.entries(m.fix)) if (G.FIXTURES[k] && (v === 0 ? !G.FIXTURES[k].keep : Array.isArray(v) && v.length > 1 && v.length < 5)) fix[k] = v && inner(v[3]) ? [v[0], v[1], facing(k, v[2]), v[3]] : v && !facing(k, v[2]) ? v.slice(0, 2) : v;
     for (const [id, n] of Object.entries(m.own && typeof m.own === 'object' ? m.own : {})) if (Math.floor(+n) > 0) own[id] = Math.floor(+n);
     const list = (Array.isArray(m.put) ? m.put : []).filter((q) => q && typeof q === 'object' && F[q.id]), isPart = (q) => !!F[q.id].part;
     m.own = own; m.put = []; m.fix = fix;
@@ -540,12 +545,12 @@
     for (const q of list.filter(isPart)) {                          // 隔墙先砌好，挂在上头的才有地方挂
       const r = facing(q.id, q.r);
       if (why(q.id, q.x, q.y, null, r)) continue;
-      let no = Number.isInteger(q.no) && q.no > 0 ? q.no : 1;
+      let no = Number.isInteger(q.no) && q.no > 0 && q.no < 1e6 ? q.no : 1;
       while (nos.has(no)) no++;
       nos.add(no);
       keep(q, Object.assign({ id: q.id, no, x: q.x, y: q.y }, r ? { r } : null));
     }
-    for (const k of Object.keys(fix).reverse()) if (fix[k] && why(k, fix[k][0], fix[k][1], k, fix[k][2] || 0, fix[k][3])) delete fix[k];      // 都照记下的摆好了，再一样样看
+    for (const k of Object.keys(fix).reverse()) if (fix[k] && why(k, fix[k][0], fix[k][1], k, fix[k][2] || 0, fix[k][3])) { if (G.FIXTURES[k].back) off[k] = fix[k]; delete fix[k]; }      // 都照记下的摆好了，再一样样看
     for (const q of list) {
       const r = facing(q.id, q.r);
       if (isPart(q) || why(q.id, q.x, q.y, null, r, q.room)) continue;
@@ -557,6 +562,7 @@
       keep(q, k);
     }
     m.put.sort((a, b) => nth.get(a) - nth.get(b));                 // 先后还照原来的
+    for (const [k, at] of Object.entries(off)) hug(s, k, at);
     for (const k of m.put) own[k.id] = Math.max(own[k.id] || 0, D.placed(s, k.id));
     if (!(F[m.wall] && F[m.wall].on === 'paper' && own[m.wall])) m.wall = '';
     if (!(F[m.floor] && F[m.floor].on === 'board' && own[m.floor])) m.floor = '';

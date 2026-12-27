@@ -75,6 +75,7 @@
   function close(lost) {
     if (!root) return;
     if (!lost) letGo();
+    still();
     G.Render.trying = null;
     root.remove();
     root = held = trial = finger = pinch = pick = null;
@@ -107,9 +108,12 @@
     const up = pinned(held.id), at = held.i == null && !(up && q.out) && D.spot(G.state, held.id, middleOf(q, up), null, up ? G.Home.map.frame.v : held.r);
     if (at) { Object.assign(held, { room: undefined }, at, up ? { r: G.Home.map.frame.v } : null); check(); bar(); }
   }
+  /** 自己凑近了、挪开了看：按着空地是拖着看别处。整个地方都看得见、正对着哪一间的不算，横着滑是转屋子。 */
+  const roams = () => { const v = G.Render.pad; return !!v && !v.on && v.k > 1; };
   /** 正看着哪一间，那一间的按钮亮着；整个地方都看得见是空串。 */
   function where() {
     const v = G.Render.pad, id = v.on ? v.on.id : v.k <= 1 ? '' : nearest(v.x, v.y).id;
+    if (!held && el.bar.dataset.roam !== String(roams())) bar();
     if (el.rooms.dataset.on === id) return;
     el.rooms.dataset.on = id;
     for (const b of el.rooms.querySelectorAll('[data-a=room]')) b.classList.toggle('selected', b.dataset.id === id);
@@ -267,7 +271,8 @@
     }
     el.bar.className = 'deco-bar deco-ui' + (id ? '' : ' hint') + (bad ? ' bad' : '');
     el.bar.innerHTML = id ? `${ico('fu_' + id, 'l')}<span class="say"><b>${f.name}</b><small>${G.UI.phrases(note)}</small></span>${acts}`
-      : `<span>${G.UI.phrases(shut(s) || (s.home.put.length ? '屋里的都能按住拖着挪，点一下能转、能收' : '点一件家具，再点屋里放下；原来有的也能拖着挪') + ((G.Render.pad || {}).k > 1 ? '；按着空地拖着看别处' : s.buildings.cottage > 1 ? '；两指捏开凑近看' : ''))}</span>`;
+      : `<span>${G.UI.phrases(shut(s) || (s.home.put.length ? '屋里的都能按住拖着挪，点一下能转、能收' : '点一件家具，再点屋里放下；原来有的也能拖着挪') + (roams() ? '；按着空地拖着看别处' : '；空地上横着滑，屋子跟着转'))}</span>`;
+    el.bar.dataset.roam = roams();
   }
   /** 有一间进不去：说一句是叫什么挡着，都进得去是空串。 */
   function shut(s) {
@@ -583,11 +588,11 @@
       if (Math.hypot(dx, dy) < SLOP) return;
       f.moved = true;
       if (f.obj && !held) lift(f.obj);
-      else if (!held && G.Render.pad.k <= 1 && Math.abs(dx) > Math.abs(dy)) f.wheel = G.Input.wheel(e.clientX);
+      else if (!held && !roams() && Math.abs(dx) > Math.abs(dy)) f.wheel = G.Input.wheel(e.clientX);
       else if (!held) G.Render.look(dx - mx, dy - my);
     }
     if (f.wheel) { f.wheel.to(e.clientX); return; }              // 按着空地横着滑：屋子跟着转
-    if (!held) { G.Render.look(mx, my); return; }                // 竖着滑、凑近了的：拖着看
+    if (!held) { G.Render.look(mx, my); return; }                // 竖着滑、自己挪开了看的：拖着看
     const book = el.book.getBoundingClientRect(), drop = (held.i != null || f.fresh) && e.clientX >= book.left && e.clientY >= book.top;
     track();
     if (drop !== !!held.drop) { held.drop = drop; root.classList.toggle('drop', drop && held.i != null && !def(held.id).keep); bar(); }
@@ -814,7 +819,7 @@
     around.classList.toggle('off', busy);
     if (enter.hidden) return;
     facing();
-    if (!s.flags.slid) { s.flags.slid = true; G.UI.toast('整间屋能转着看：手指在屋里横着滑，按「布置」上头那两个圆钮也行', 'good', true); }
+    if (!s.flags.slid) { s.flags.slid = true; G.UI.toast(`整间屋能转着看：${G.Input.slides() ? '手指在屋里横着滑，按「布置」上头那两个圆钮也行' : '按「布置」上头那两个圆钮'}`, 'good', true); }
     const n = mine(s), dot = enter.querySelector('em');
     dot.hidden = !n;
     dot.textContent = n;

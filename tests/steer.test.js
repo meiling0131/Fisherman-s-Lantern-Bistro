@@ -88,6 +88,35 @@ test('脚底本来就压着新盖的房子：走得出来', () => {
   assert.ok(a.x > 3 * T);
 });
 
+test('脚边蹭着一点墙：往外走得开，贴着滑得动，往里钻不过去', () => {
+  for (const deep of [0.5, 1, 3, 4.9]) for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    const { map, a } = on(Array.from({ length: 7 }, () => '.......'), 3, 3), ax = dx ? 'x' : 'y', half = dx ? 5 : 4, sign = dx || dy;
+    for (let i = 0; i < 7; i++) map.blocked[dx ? i * map.w + 3 + dx : (3 + dy) * map.w + i] = 1;
+    a[ax] = mid(3) + sign * (8 - half + deep);
+    const from = a[ax], say = `往 ${dx},${dy} 压着 ${deep}`;
+    push(a, map, dx, dy, 1);
+    assert.ok(sign * (a[ax] - from) < 0.01, `${say}：又往里走了 ${sign * (a[ax] - from)}`);
+    push(a, map, dx || 0.9, dy || 0.9, 0.5);
+    assert.ok(sign * (a[ax] - from) < 0.01, `${say}：斜着推，又往里走了`);
+    const side = dx ? 'y' : 'x';
+    a[side] = mid(3); push(a, map, dx ? 0 : 1, dx ? 1 : 0, 0.3);
+    assert.ok(a[side] > mid(3) + 15, `${say}：贴着走，只走了 ${a[side] - mid(3)}`);
+    push(a, map, -dx, -dy, 0.4);
+    assert.ok(sign * (from - a[ax]) > 20, `${say}：走不出来`);
+  }
+});
+
+test('一大片房子盖在脚下：往哪边都走得出来', () => {
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    const { map, a } = on(Array.from({ length: 9 }, () => '.........'), 4, 4);
+    for (let y = 3; y < 6; y++) for (let x = 3; x < 6; x++) map.blocked[y * map.w + x] = 1;
+    a.x += 7; a.y -= 7;                                         // 踩在格子缝上
+    push(a, map, dx, dy, 0.7);
+    const t = G.Actor.tileOf(a);
+    assert.ok(G.Map.walkable(map, t.x, t.y), `往 ${dx},${dy} 走不出来`);
+  }
+});
+
 test('水里走得慢，深水和地图外头去不了', () => {
   const { map, a } = on(['..~~~~WW', '..~~~~WW', '..~~~~WW'], 2, 1);
   push(a, map, 1, 0, 0.5);

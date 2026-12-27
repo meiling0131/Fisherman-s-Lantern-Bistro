@@ -133,6 +133,20 @@ test('原来的年历、匾也能挪到隔墙上；读档还在那儿；收了�
   assert.ok(D().plan(s).spare.includes('calendar'));
 });
 
+test('原来的摆设挂在隔墙正面、背面，读一遍都还在那儿；老地方后来挂上的也不动', () => {
+  for (const r of [0, 1]) for (const k of ['calendar', 'trophy', 'medals']) {
+    const s = start(), at = D().plan(s).things.find((t) => t.kind === k);
+    set(s, 'part5', 10, 8);
+    assert.ok(D().move(s, k, 1, 1, r, 'd1'), `${k} 挂得到第 ${r} 面`);
+    assert.ok(set(s, 'chili', at.x, at.y) > 0, `${k} 老地方挂别的`);
+    const back = G.deserialize(G.serialize(G.deserialize(G.serialize(s))));
+    same([back.home.fix, back.home.put], [s.home.fix, s.home.put]);
+  }
+  const s = start(); set(s, 'part5', 10, 8);
+  for (const at of [[1, 1, 'x', 'd1'], [1, 1, null, 'd1']]) { const q = JSON.parse(G.serialize(s)); q.home.fix.calendar = at; assert.deepEqual(G.deserialize(JSON.stringify(q)).home.fix.calendar, [1, 1, 0, 'd1'], '写坏的面当正面'); }
+  for (const at of [[1, 1, 0, 'd7'], [1, 1, 2, 'd1']]) { const q = JSON.parse(G.serialize(s)); q.home.fix.calendar = at; assert.equal(G.deserialize(JSON.stringify(q)).home.fix.calendar, undefined, '没有那道墙、没有那一面，回老地方'); }
+});
+
 test('读进来、存出去不变；没有那道墙的、写坏了的收回手里；两道撞了号的分开', () => {
   const s = start();
   set(s, 'part5', 10, 8); set(s, 'part3', 6, 12, 1);
@@ -149,6 +163,8 @@ test('读进来、存出去不变；没有那道墙的、写坏了的收回手�
   twin.home.put[1].no = 1;
   const t = G.deserialize(JSON.stringify(twin)), nos = t.home.put.filter((q) => q.no).map((q) => q.no);
   assert.equal(new Set(nos).size, 2);
+  for (const q of twin.home.put) if (q.no) q.no = 1e300;      // 大得加一也还是它自己
+  assert.equal(new Set(G.deserialize(JSON.stringify(twin)).home.put.filter((q) => q.no).map((q) => q.no)).size, 2);
   for (const no of [undefined, 0, -1, 1.5, 'x', null]) { const w = JSON.parse(G.serialize(s)); w.home.put[0].no = no; const u = G.deserialize(JSON.stringify(w)); assert.ok(u.home.put.filter((q) => q.id === 'part5').every((q) => Number.isInteger(q.no) && q.no > 0)); }
 });
 

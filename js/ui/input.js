@@ -46,7 +46,7 @@
     return { x: box.left + stickEl.offsetLeft + r, y: box.top + stickEl.offsetTop + r, r };
   }
   const has = (role) => [...fingers.values()].find((f) => f.role === role);
-  const stickOn = () => side() !== 'off' && !!stickEl && stickEl.offsetWidth > 0;
+  const stickOn = (I.slides = () => side() !== 'off' && !!stickEl && stickEl.offsetWidth > 0);      // 用着摇杆的，另一只手才腾得出来：拖着看别处、在屋里横着滑
   function inZone(x) {
     if (!stickOn() || has('stick')) return false;
     const box = el.getBoundingClientRect(), k = (x - box.left) / box.width;
