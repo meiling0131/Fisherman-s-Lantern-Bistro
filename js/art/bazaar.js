@@ -328,8 +328,8 @@
   };
   /** 一件小摆设；f 是旗子飘到哪一帧。 */
   Z.prop = (k, f) => memo(`prop:${k}:${f || 0}`, () => PROPS[k](f || 0));
-  /** 摆在哪：[名字, 格 x, 格 y（底边）, 大集几级摆出来]。 */
-  Z.PROPS = [['flags', 55.1, 25.8, 1], ['flags', 58.9, 25.8, 1], ['barrels', 50.3, 26.9, 1], ['sacks', 54.4, 26.9, 1], ['crates', 59.4, 27, 1], ['pots', 63.5, 26.9, 2], ['crates', 54.6, 31.9, 2], ['pots', 50.4, 31.9, 1], ['barrels', 63.4, 31.9, 3],
+  /** 摆在哪：[名字, 格 x, 格 y（底边）, 大集几级摆出来, 摊位名气几级让出来（那儿种了松树）]。 */
+  Z.PROPS = [['flags', 55.1, 25.8, 1], ['flags', 58.9, 25.8, 1], ['barrels', 50.3, 26.9, 1], ['sacks', 54.4, 26.9, 1], ['crates', 59.4, 27, 1], ['pots', 63.5, 26.9, 2], ['crates', 54.6, 31.9, 2, 8], ['pots', 50.4, 31.9, 1], ['barrels', 63.4, 31.9, 3],
     ['shade', 61, 36.6, 2], ['shade', 65, 36.9, 3], ['skiff', 68.6, 37, 1], ['shells', 59, 36.8, 0], ['shells', 48.6, 37.6, 0], ['shells', 66, 35, 0], ['flags', 67.4, 26.9, 3], ['sacks', 67.9, 27, 4]];
 
   // ---------- 大堂里的摆设 ----------
@@ -385,7 +385,7 @@
     const t = env.time, st = env.state;
     if (o.kind === 'post') return Z.post();
     switch (o.id) {
-      case 'mine': { const on = st.bazaar.tray.filter((id) => G.Bazaar.stock(st, id) > 0); return memo('mine:' + on.join(), () => mine(on, 0)); }
+      case 'mine': { const on = st.bazaar.tray.filter((id) => G.Bazaar.stock(st, id) > 0), lv = G.Bazaar.fame(st); if (lv > 4 && G.StallArt) return G.StallArt.stall(on, lv); return memo('mine:' + on.join(), () => mine(on, 0)); }
       case 'toss': return toss(SLOW(t, 0));
       case 'scoop': return scoop(SLOW(t, 1));
       case 'crab': return crab(SLOW(t, 0));

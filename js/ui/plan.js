@@ -84,9 +84,9 @@
       const lead = today ? '今天这些菜卖双倍价，客人也多来两成半。' : `从现在起${fishOf(theme)}多一倍，先攒着。开宴那天，这些菜卖双倍价，客人多来两成半。不想让人提前点走，就在灶台的「菜单」里先撤下。`;
       return `<div class="duo"><div>${poster(s, theme)}<div class="ask">${G.UI.phrases(lead)}</div>${themeDishes(s, theme)}</div>
         <div><div class="note">卖得越多，挂的匾越好，这类菜以后一直卖得贵：</div>${goalsHtml(s)}<div class="note">点顶上的日期，随时能看日程。</div></div></div>
-        <div class="btns"><button class="act wide go" data-a="ok">${today ? '开张' : '知道了'}</button></div>`;
+        <div class="btns">${today && G.HawkUI ? G.HawkUI.btn(s) : ''}<button class="act wide go" data-a="ok">${today ? (s.open ? '接着招呼' : '开张') : '知道了'}</button></div>`;
     },
-    on: () => { P.close(); G.UI.refresh(); },
+    on: (a) => { if (a === 'hawk') return G.HawkUI.ask(); P.close(); G.UI.refresh(); },
   });
 
   /** 日程里的一行：几点、什么事、过去了没有。 */
@@ -108,6 +108,8 @@
       + (Z.market(s) ? row('全天', 'market', `赶集，多来 ${Z.RULES.extra} 位买主${Z.level(s) > 1 ? '，游艺的彩头加倍' : ''}`, ' on') : '');
     const timed = [];
     if (play) timed.push({ from, html: row(`${hm(from)}<small>到 ${hm(to)}</small>`, 'mask', `戏台唱《${G.PLAYS[play].name}》${seen ? '。看过了' : '，看完当晚小费多三成'}`, seen || s.clock >= to ? ' past' : s.clock >= from ? ' on' : '') });
+    const big = G.StallUI && G.StallUI.row(s);
+    if (big) timed.push({ from: big[0], html: row(`${hm(big[0])}<small>到 ${hm(big[1])}</small>`, big[2], big[3], s.clock >= big[0] ? ' on' : '') });
     if (id && f.show.length) timed.push({ from: 20, html: row('20:00', 'rocket', '海边放烟花，看过的客人小费多五成', f.shot ? ' past' : '') });
     if (s.bath.day) G.Bath.HOURS.forEach(([a, b], k) => { const q = s.daily.bath.got[k]; timed.push({ from: a, html: row(`${hm(a)}<small>到 ${hm(b)}</small>`, 'bh_steam', `${s.bath.name}开汤${q.n ? `，来了 ${q.n} 位` : ''}`, s.clock >= b ? ' past' : s.clock >= a ? ' on' : '') }); });
     return [all, timed];
@@ -135,8 +137,10 @@
     const work = crew.map((r) => G.Residents.work(s, r)), all = (of) => work.reduce((n, w) => n + of(w), 0), out = [];
     const fish = all((w) => Object.keys(w.got).reduce((n, it) => n + (G.ITEMS[it] && G.ITEMS[it].kind === 'fish' ? w.got[it] : 0), 0));
     if (fish) out.push(`抓鱼 ${fish}`);
-    for (const [it, name] of [['wood', '木头'], ['stone', '石头'], ['veg', '青菜']]) { const n = all((w) => w.got[it] || 0); if (n) out.push(`${name} ${n}`); }
-    for (const [of, name, unit] of [[(w) => G.sum(w.cook), '做菜', ''], [(w) => w.serve, '上菜', ''], [(w) => w.room, '客房', ' 趟'], [(w) => w.bath, '照看泡汤的', ' 位'], [(w) => w.hit, '工地敲了', ' 下']]) { const n = all(of); if (n) out.push(`${name} ${n}${unit}`); }
+    for (const [it, name] of [['wood', '木头'], ['stone', '石头']]) { const n = all((w) => w.got[it] || 0); if (n) out.push(`${name} ${n}`); }
+    const crop = all((w) => G.Farm.ORDER.reduce((n, id) => n + (w.got[G.Farm.CROPS[id].item] || 0), 0));
+    if (crop) out.push(`收菜 ${crop}`);
+    for (const [of, name, unit] of [[(w) => G.sum(w.cook), '做菜', ''], [(w) => w.serve, '上菜', ''], [(w) => w.room, '客房', ' 趟'], [(w) => w.bath, '照看泡汤的', ' 位'], [(w) => w.hit, '工地敲了', ' 下'], [(w) => w.shoo, '赶麻雀', ' 只']]) { const n = all(of); if (n) out.push(`${name} ${n}${unit}`); }
     if (crew.some((r) => s.daily.crew.who.includes(r.id))) out.push('出海一趟');
     const fed = G.Crew.dined(s);
     if (fed && crew.some((r) => s.daily.crew.dine.who.includes(r.id))) out.push(`送晚饭 ${fed.n} 盏`);
@@ -178,6 +182,7 @@
       tiles += tile('口碑', G.UI.starsHtml(sum.stars, 's'));
       const crates = G.state.daily.boat.list;
       if (crates.length) tiles += tile('货船', `${crates.filter((o) => o.done).length}/${crates.length} 箱`);
+      if (sum.hawk) tiles += tile('铁蛋敲锣', `${sum.hawk.came} 位<small>卖出 ${sum.hawk.sold} 份，进账 ${sum.hawk.coins}</small>`);
       if (sum.mart) tiles += tile('其中大集', `${ico('coin', 's')}+${sum.mart}`, 'plus');
       if (sum.inn) tiles += tile('客栈', `${ico('coin', 's')}+${sum.inn}`, 'plus');
       if (G.state.daily.farm.paid) tiles += tile('来摘菜的', `${ico('coin', 's')}+${G.state.daily.farm.paid}`, 'plus');

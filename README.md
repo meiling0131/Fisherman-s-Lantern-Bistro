@@ -189,6 +189,7 @@
 
 - 村口往南的沙滩空了十年。支线里老周说起从前的集，就能在那儿重新开张，分 5 级，一级开一批摊子。逢三赶集，那天摊子多、买主多、彩头加倍。
 - 收货摊收多出来的鱼和木石，鲜货摊每天有便宜货，自家摊位能摆东西跟买主讲价：他开价，你说「再添点」，看脸色收手。
+- 摊位卖得越多名气越大，一共八级：五级能摆五样，六级换上金字招牌，七级隔三天来一位大主顾，头天差人来说要什么，一要十几份，八级摊边多一棵挂灯的老松，赶集才来的买主平日也来。
 - 套圈、捞金鱼、赛螃蟹，玩的时候钟停着。赢来的彩头拿到彩头铺换：招财猫、走马灯、弹琵琶的姑娘，各有各的好处；另外一季上一批新货，六样小的、一件大奖，过季收起来，明年再摆。拿不定主意就换一只彩头袋，接下来三袋装的什么，看得见。
 - 布庄裁新衣裳，赶集和过节的晚上戏台唱戏，升满级有观海轮。
 
@@ -250,7 +251,7 @@ npm install --no-save --no-package-lock playwright-core
 node tests/touch.cjs
 ```
 
-测试会同时开几个独立页面模拟触摸：各种按法、摇杆和拖视角、从屋里醒来到首单、第二天早上抽签和接订桌、签筒、冬至的羊肉汤、收了市去砍树、进度搬家和留底、拉大鱼、赶馋猫、断货补货、点渔火、造机器、上二楼、过节、逛大集、去邻镇、改良菜、种地、家具转向、整间屋转着看、换彩头、给阿舟换衣裳、照相、一起出门、船工送晚饭、泡温泉、派船出海、支线故事、老存档换新版、从开场到中秋团圆、连不上字体时开局、有文件没下载下来时自己补上，并在七种屏幕尺寸下检查界面有没有互相压住。只跑某一段：`node tests/touch.cjs 馋猫`。换成 iPad 大小：`TOUCH_SIZE=1180x710 node tests/touch.cjs`。嫌慢就分成几份同时跑：`TOUCH_PART=1/3 node tests/touch.cjs`，另开两个窗口跑 2/3 和 3/3。
+测试会同时开几个独立页面模拟触摸：各种按法、摇杆和拖视角、从屋里醒来到首单、第二天早上抽签和接订桌、签筒、冬至的羊肉汤、收了市去砍树、进度搬家和留底、拉大鱼、赶馋猫、断货补货、点渔火、造机器、上二楼、过节、逛大集、大主顾交货、叫铁蛋敲锣、去邻镇、改良菜、种地、家具转向、整间屋转着看、换彩头、给阿舟换衣裳、照相、一起出门、船工送晚饭、泡温泉、派船出海、支线故事、老存档换新版、从开场到中秋团圆、连不上字体时开局、有文件没下载下来时自己补上，并在七种屏幕尺寸下检查界面有没有互相压住。只跑某一段：`node tests/touch.cjs 馋猫`。换成 iPad 大小：`TOUCH_SIZE=1180x710 node tests/touch.cjs`。嫌慢就分成几份同时跑：`TOUCH_PART=1/3 node tests/touch.cjs`，另开两个窗口跑 2/3 和 3/3。
 
 ## 目录
 
@@ -259,9 +260,9 @@ node tests/touch.cjs
 | `index.html`、`css/` | 页面骨架和界面样式。脚本一个个按先后载入，不用打包 |
 | `js/core.js`、`js/main.js` | 头一个和最后一个：公用的小工具；开张、每一帧叫谁 |
 | `js/base/` | 地基：数值 `data.js`、能吃的 `food.js`（食材、鱼、菜谱、价钱）、存档 `state.js`、节气和四季 `year.js`、村子的地图 `map.js`、寻路 `pathfind.js`、走动 `actor.js`、一天怎么过 `sim.js`、云存档 `cloudsync.js`、存档搬家和留底 `carry.js` |
-| `js/shop/` | 开店：点单 `orders.js`、灶台 `cooking.js`、掌勺 `wok.js`、手艺 `craft.js`、小馆 `restaurant.js`、钟点 `hours.js`、客流 `crowd.js`、订桌、鱼宴、老汤锅、渔火、试菜、改良菜、节气菜 |
+| `js/shop/` | 开店：点单 `orders.js`、灶台 `cooking.js`、掌勺 `wok.js`、手艺 `craft.js`、小馆 `restaurant.js`、钟点 `hours.js`、客流 `crowd.js`、订桌、敲锣 `hawk.js`、`hawkfolk.js`、鱼宴、老汤锅、渔火、试菜、改良菜、节气菜 |
 | `js/village/` | 村里的事：盖房、帮手、机器和运输线、种地（`farm.js`，种什么 `farmcrops.js`，成色 `farmgrade.js`，添置 `farmyard.js`，来摘菜的 `farmpick.js`，来换东西的 `swap.js`，菜王赛 `farmfair.js`，麻雀 `birds.js`）、雇人开的渔船 `crew.js`、鱼笼、抓鱼、大鱼、稀罕的鱼汛 `shoal.js`、货船、时令料、任务、锦囊、抽签、节日 |
-| `js/places/` | 去处：小屋和家具（`home.js`、`decor.js`，四面怎么转 `spin.js`，后添的家具 `furnmore.js`，院子里的人和猫 `furnfolk.js`）、衣橱、阿舟的衣裳和学堂 `zhou.js`、相册 `album.js`、彩头铺 `prize.js`、船工送晚饭 `crewnight.js`、二楼客栈、猫、海湾大集和游艺、外海、温泉馆（`bath.js` 是头一批，`bathwater.js`、`bathguest.js`、`bathnight.js` 盖起来才用得上，晚一步下载）；外镇的规矩在 `town.js`，地图怎么铺在 `townmap.js`，外头能玩的（滑坡、挖、采、换、骑、看景）在 `outing.js`，镇上的人和东西一处一份或几份，文件名以代号开头（`sand` 月牙镇、`snow` 云顶镇、`maple` 枫桥、`grove` 竹溪、`capital` 京城） |
+| `js/places/` | 去处：小屋和家具（`home.js`、`decor.js`，四面怎么转 `spin.js`，后添的家具 `furnmore.js`，院子里的人和猫 `furnfolk.js`）、衣橱、阿舟的衣裳和学堂 `zhou.js`、相册 `album.js`、彩头铺 `prize.js`、船工送晚饭 `crewnight.js`、二楼客栈、猫、海湾大集（大主顾 `patron.js`）和游艺、外海、温泉馆（`bath.js` 是头一批，`bathwater.js`、`bathguest.js`、`bathnight.js` 盖起来才用得上，晚一步下载）；外镇的规矩在 `town.js`，地图怎么铺在 `townmap.js`，外头能玩的（滑坡、挖、采、换、骑、看景）在 `outing.js`，镇上的人和东西一处一份或几份，文件名以代号开头（`sand` 月牙镇、`snow` 云顶镇、`maple` 枫桥、`grove` 竹溪、`capital` 京城） |
 | `js/story/` | 故事。`story.js`、`lore.js`、`sealore.js`、`farmlore.js`、`farmknots.js`、`bathlore.js`、`crewlore.js`、`daylore.js` 和外镇的几份 `…lore.js` 只是话；`tale.js`、`side.js`、`days.js`、`dayplay.js`、`together.js`（和阿舟一起出门、过节）是怎么往下讲 |
 | `js/view/` | 画到画布上。`render.js` 是底子：镜头、地面、谁挡着谁；`folk.js` 是人和气泡，`light.js` 是天色，`water.js` 是水里，`fx.js` 是飘的字和溅的水；剩下的一处一份：小馆 `lodge.js`、小屋、外海、外镇 `trip.js`、外头的玩法 `outing.js`、工地 `works.js`、换季 `dress.js` |
 | `js/ui/` | `kit.js` 是大家公用的零件，`hud.js` 管顶栏，`service.js` 是底下的大按钮，`toast.js` 是提示条，`title.js` 是标题页；`panels.js` 是面板的底子，一块块面板各在一份（灶台 `stove.js`、背包 `bag.js`、日程 `plan.js`、信和心愿 `tale.js`、村里办事 `village.js`、设置 `settings.js`、搬存档 `carry.js`……）；再就是小窗、摇杆、声音、存档 `save.js` |

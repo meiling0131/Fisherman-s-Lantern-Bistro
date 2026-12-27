@@ -616,6 +616,15 @@
   F.sparrow = (f, left) => memo(`sparrow:${f}:${left ? 1 : 0}`, () => (left ? Px.flipX(F.sparrow(f, false))
     : out(Px.map(SPARROW[f], { B: '#a05c34', b: '#c08a56', d: '#6a4530', W: '#fff6e6', K: '#4a3034', L: '#ead9b8', E: LINE, k: '#5a4a48', o: '#d08a58' }))));
 
+  /** 农人赶麻雀的竹竿，梢上两根红布条飘着。f：0 举着，1 抡下来；朝右画，left 翻过来。手在左下角。 */
+  F.whisk = (f, left) => memo(`whisk:${f}:${left ? 1 : 0}`, () => {
+    if (left) return Px.flipX(F.whisk(f, false));
+    const b = Px.brush(26, 30), R = '#e2483a', N = '#f0dc94', K = '#b8964e', flow = (at) => at.forEach(([x, y], i) => b.r(x, y, 3, 2, i % 2 ? '#b8322a' : R).r(x, y, 2, 1, i % 2 ? R : '#ff8a6a'));
+    if (f) { b.line(1, 27, 19, 13, K).line(1, 26, 19, 12, N).p(7, 22, K).p(13, 17, K); flow([[18, 11], [15, 9], [12, 10], [9, 8], [6, 9], [19, 8], [17, 5], [14, 4], [11, 5]]); }
+    else { b.line(1, 28, 9, 4, K).line(2, 28, 10, 4, N).p(5, 20, K).p(8, 11, K); flow([[10, 3], [12, 1], [15, 2], [18, 4], [21, 3], [11, 6], [14, 7], [16, 9]]); }
+    return out(b);
+  });
+
   // ---------- 种子包 ----------
   // 每样七乘七的一个小样，字母跟作物的字符画一个意思
   const MINI = {

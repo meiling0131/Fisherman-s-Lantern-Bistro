@@ -101,6 +101,7 @@
     G.Auto.init();
     G.Farm.init();
     G.Restaurant.init(G.map, state);
+    G.Hawk.init(state);
     G.Residents.sync(state);
     G.Residents.init(G.map, state);
     G.Events.init(G.map, state);
@@ -1086,8 +1087,9 @@
     G.Fest.tick(dt, s);
     G.Residents.update(dt, S.ctx);
     G.Restaurant.update(dt, S.ctx);
+    G.Hawk.update(dt, s, me);
     G.Inn.update(dt, s);
-    G.Bazaar.update(dt, s);
+    G.Bazaar.update(dt, s, me);
     G.Bath.update(dt, s, me);
     G.Hours.update(dt, s);
     G.Cooking.update(s, dt);
@@ -1126,6 +1128,7 @@
     if (G.Hours.trial(s)) return '三位街坊等着试菜呢';
     if (s.open) return '正开着门呢';
     if (G.customers.some((c) => c.state !== 'leave')) return '店里还有客人，送走了再歇';
+    if (s.hawk.left) return '门口还围着人，散了再歇';
     if (plan.kind === 'wait') return G.Home.inside ? '他今晚就到，屋里坐不住' : '';
     if (m) return `${m.name}还没完，开着门等客人吧`;
     if (plan.to < s.clock - 1) return '今天两市都忙完了，回屋睡觉吧';
@@ -1233,6 +1236,7 @@
     G.Home.asleep = G.Home.inside;
     s.flags.rested = (G.Home.inside && s.clock <= G.Home.REST_BY) || G.Bath.soaked(s);
     G.Fight.reset();
+    G.Hawk.clear(s);
     G.Restaurant.clear(s);
     G.Auto.settle(s);
     G.Crew.settle(s);
@@ -1257,7 +1261,7 @@
       day: s.day, hour: s.clock,
       earned: s.stats.earnedToday, tips: s.stats.tipsToday,
       served: s.stats.servedToday, lost: s.stats.lostToday, caught: s.stats.caughtToday,
-      wages: pay.paid, quit: pay.quit, fix, inn: s.daily.inn, mart: s.daily.bazaar.coins, sea: s.daily.sea.coins, bath: G.Bath.today(s), crew: s.daily.crew.coins, dine: G.Crew.dined(s),
+      wages: pay.paid, quit: pay.quit, fix, inn: s.daily.inn, mart: s.daily.bazaar.coins, sea: s.daily.sea.coins, bath: G.Bath.today(s), crew: s.daily.crew.coins, dine: G.Crew.dined(s), hawk: G.Hawk.today(s),
       coins: s.coins, rep: s.rep, stars: G.stars(s),
     };
     // 睡着的时候工地照常干活：今天剩下的钟点，加上夜里的 6 小时
@@ -1283,6 +1287,7 @@
     G.Farm.init();
     G.Fishing.init(G.map, s);
     G.Restaurant.init(G.map, s);
+    G.Hawk.init(s);
     G.Residents.init(G.map, s);
     G.Events.init(G.map, s);
     G.Inn.init(G.map, s);

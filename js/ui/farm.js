@@ -175,7 +175,7 @@
   U.asks.here.push((s) => {
     if (F.beast && F.beast.st !== 'flee') return say('prowl', '地里有动静 · 去看看', F.chase);
     if (G.Birds.chasing()) return say('birds', '正赶着麻雀 · 歇手', G.Birds.stop);
-    if (G.Birds.list.some((b) => b.st !== 'off')) return say('birds', '麻雀在啄菜 · 去赶', G.Birds.chase);
+    if (G.Birds.list.some((b) => b.st !== 'off') && !G.Birds.minded(s)) return say('birds', '麻雀在啄菜 · 去赶', G.Birds.chase);
     if (F.running()) return say('farm', here ? '正干着 · 歇手' : '往地里去 · 不去了', F.stop);
     const deal = here && barter(s);
     if (deal) return deal;
@@ -213,7 +213,8 @@
     const goods = (id, n) => ` ${n} 份${P.itemName(id)}`;
     on('swap:come', (e) => U.toast(`${e.name}到田头来了，想用${goods(e.give, e.m)}换${goods(e.want, e.n)}`, 'good'));
     on('swap:ask', (e) => U.toast(`${e.name}要${goods(e.want, e.n)}，还差 ${e.lack} 份`));
-    on('birds:come', () => U.toast('一群麻雀落到地里了', 'warn'));
+    on('birds:come', () => { const n = G.Birds.hand(G.state); U.toast(`一群麻雀落到地里了${n ? `，${n.res.name}去赶` : ''}`, n ? '' : 'warn'); });
+    on('birds:shoo', (e) => U.toast(`${e.resident.name}赶走 ${e.n} 只麻雀，捡回 ${e.got} 份米`, 'good'));
     on('farm:prowl', () => U.toast('地里有动静，去看看', 'warn'));
     on('farm:relic', (e) => P.open('relic', e));
     for (const evt of ['farm:seed', 'farm:bed']) on(evt, () => M.sync());

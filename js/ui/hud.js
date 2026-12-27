@@ -25,7 +25,7 @@
       <div class="tickets" aria-label="客人点的菜" hidden></div>
       <div class="mission"><button class="quest none">${ico('scroll')}<span class="q-text"></span><span class="q-prog"></span></button>
         <button class="route" hidden></button></div>
-      <div class="evs">${['slide', 'day', 'sea', 'trip', 'glow', 'run', 'book', 'bath', 'feast', 'farm', 'sweet'].map((k) => `<button class="ev ${k}" data-ev="${k}" hidden><img class="ico" alt="" draggable="false"><span></span><b></b><i></i></button>`).join('')}</div>
+      <div class="evs">${['slide', 'day', 'sea', 'trip', 'glow', 'run', 'book', 'bath', 'hawk', 'patron', 'feast', 'farm', 'sweet'].map((k) => `<button class="ev ${k}" data-ev="${k}" hidden><img class="ico" alt="" draggable="false"><span></span><b></b><i></i></button>`).join('')}</div>
       <button class="lamp" aria-label="点亮渔火" hidden><span class="combo" hidden><b></b><i></i></span>
         <span class="lamp-art"><img src="${url('lampOff')}" alt="" draggable="false"><img class="lit" src="${url('lampOn')}" alt="" draggable="false"></span><em></em></button>
       <button class="service" hidden></button>
@@ -365,7 +365,7 @@
   }
 
   // 各块界面：init(hud, layer) 挂上去，update(dt) 每帧。先挂的先听见消息，提示条得排头一个。小玩法的三扇窗晚到，到了才有
-  const MODS = ['Toasts', 'Panels', 'Scenes', 'Arcade', 'Fair', 'TownUI', 'OutingUI', 'FlavorUI', 'BazaarUI', 'PlayUI', 'SideUI', 'Talk', 'DayUI', 'DayPlayUI', 'FarmUI', 'CrowdUI', 'TermUI', 'HomeUI', 'WearUI', 'CatUI', 'SeaUI', 'RunUI'];
+  const MODS = ['Toasts', 'Panels', 'Scenes', 'Arcade', 'Fair', 'TownUI', 'OutingUI', 'FlavorUI', 'BazaarUI', 'PlayUI', 'SideUI', 'Talk', 'DayUI', 'DayPlayUI', 'FarmUI', 'CrowdUI', 'TermUI', 'HomeUI', 'WearUI', 'CatUI', 'SeaUI', 'RunUI', 'HawkUI'];
   let keyAcc = 0, acc = 0;
   U.update = (dt) => {
     for (const m of MODS) if (G[m] && G[m].update) G[m].update(dt);

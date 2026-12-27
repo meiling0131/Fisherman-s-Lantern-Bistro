@@ -360,6 +360,35 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     assert.equal(await p.evaluate(() => G.state.farm.bed.filter((b) => b && b.id).length), 48, '菜一棵不少');
   }
 
+  /** 请了农人：麻雀落下来，他举着竹竿跑过去，一嗓子全轰飞；大按钮从头到尾不喊她去赶；报一声赶了几只，居民那一页也写着。 */
+  async function shooed({ p }) {
+    await field(p, { beds: 3, clear: 1, clock: 8.4 });
+    const who = await p.evaluate(() => {
+      const s = G.state, float = G.Render.float, toast = G.UI.toast;
+      s.daily.farm.swap = 9; s.buildings.house1 = 2;
+      G.Residents.sync(s);
+      s.residents[0].job = 'farmer';
+      G.Sim.update(1 / 30);
+      for (let i = 0; i < G.Farm.N; i++) if (G.Farm.bed(i) < 3) s.farm.bed[i] = { id: 'radish', age: 6, wet: 20, dry: 0, n: 0 };
+      G.Actor.place(G.player, 34, 13);
+      window.words = []; window.said = []; window.asked = [];
+      G.Render.float = (x, y, text, o) => { window.words.push(text); float(x, y, text, o); };
+      G.UI.toast = (text, kind) => { window.said.push(text); toast(text, kind); };
+      setInterval(() => { if (G.Birds.by) window.ran = 1; if (G.Birds.list.some((b) => b.st !== 'off')) window.asked.push(document.querySelector('.service').textContent); }, 50);
+      return s.residents[0].name;
+    });
+    await forward(p, () => G.Birds.list.some((b) => b.st === 'sit'), 20);
+    const n = await p.evaluate(() => { const q = G.npcs.find((k) => k.res.job === 'farmer'); G.Actor.place(q.actor, 41, 10); q.dest = null; return G.Birds.list.length; });      // 离远一点，看他跑过去
+    await p.waitForFunction(() => window.words.includes('去！去！'));
+    await p.waitForFunction(() => !G.Birds.list.length);
+    const { ran, said, asked } = await p.evaluate(() => ({ ran: window.ran, said: window.said, asked: window.asked }));
+    assert.ok(ran, '看得见他跑过去');
+    assert.deepEqual(said.filter((t) => /麻雀/.test(t)), [`一群麻雀落到地里了，${who}去赶`, `${who}赶走 ${n} 只麻雀，捡回 ${Math.floor(n / 2)} 份米`]);
+    assert.deepEqual(asked.filter((t) => /去赶/.test(t)), [], '有农人管，大按钮不喊她');
+    await p.tap('.btn.people');
+    await p.waitForFunction((k) => [...document.querySelectorAll('.did')].some((q) => q.textContent.includes(`赶了 ${k} 只麻雀`)), n);
+  }
+
   /** 午后来了几位自己摘菜的：横幅说一声，点了走过去；拔不动的，大按钮领着去帮一把，他多给一倍；点别的客人，他应一声；都走了说一共留下多少。 */
   async function pickers({ p }) {
     await field(p, { beds: 6, clear: 1, day: 22, clock: 14 });
@@ -599,5 +628,5 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, onScreen, says, layout 
     assert.deepEqual([f.found, await p.evaluate(() => G.state.farm.land.every((n) => !n))], [8, true], '八样都挖着，地都清出来了');
   }
   told.field = knots.field = eight.field = true;
-  return { '老存档开到八垄': eight, '老周的八个结': knots, '地东头的菜王赛': fair, '她的地：老周说的': told, '地里来摘菜的客人': pickers, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade, '田头换东西': barter, '地里来麻雀': birds, '缺料去地里收': fetch };
+  return { '老存档开到八垄': eight, '老周的八个结': knots, '地东头的菜王赛': fair, '她的地：老周说的': told, '地里来摘菜的客人': pickers, '地里的种子栏': seeds, '地里手指划着走': sweep, '地里一趟干完': errand, '地里敲石头拔大个头': strike, '农事本': book, '地里夜里有动静': night, '船上买种子': trade, '田头换东西': barter, '地里来麻雀': birds, '麻雀来了农人赶': shooed, '缺料去地里收': fetch };
 };

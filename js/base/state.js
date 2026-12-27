@@ -115,7 +115,7 @@
     flavor: each(() => ({})),          // 改良过的菜：镇 -> 菜 -> { star, add, cut }，见 shop/flavor.js
     branch: each(() => 0),             // 分店哪天开的，0 没开
     full: each(() => 60),              // 分店头几颗星算整价，见 shop/flavor.js
-    bazaar: { sold: 0, tokens: 0, tray: [], decor: {}, fish: {}, clothes: {}, wear: '', best: {}, shows: {} },      // 大集：自家摊位一共卖了多少、彩头、摊上摆什么、换来的摆设、养的金鱼、衣裳、游艺最好成绩、看过的戏，见 places/bazaar.js
+    bazaar: { sold: 0, told: 0, big: null, tokens: 0, tray: [], decor: {}, fish: {}, clothes: {}, wear: '', best: {}, shows: {} },      // 大集：自家摊位一共卖了多少、彩头、摊上摆什么、换来的摆设、养的金鱼、衣裳、游艺最好成绩、看过的戏，见 places/bazaar.js
     sea: { got: {}, fed: {}, route: {}, notes: {}, trips: 0, best: { coins: 0, fish: 0 } },      // 出海：灯 -> 这一单每样收了几份、灯 -> 送到过几回、开了哪几条航线、漂流瓶里的条子 -> 哪天捞到、出过几趟、最好的一趟，见 places/sea.js
     bath: { name: '', day: 0, fame: 0, guests: 0, three: 0, eggs: 0, seen: {}, quiet: 0, left: '', crew: {}, dip: 0, met: {}, slip: [] },      // 温泉馆：门头上的名字、名声……每一项是什么见 places/bath.js 开头
     crew: { job: 'fish', sea: 'near', want: {}, off: {}, keep: 20, name: '', trips: 0, n: {}, found: 0, seen: {}, tale: {}, log: [], ask: null, dine: true },      // 雇人开的渔船，每一项是什么见 village/crew.js 开头
@@ -124,6 +124,7 @@
     zhou: G.Zhou.blank(),              // 阿舟的衣裳、学里的东西，见 places/zhou.js
     album: G.Album.blank(),            // 相册，见 places/album.js
     together: G.Together.blank(),      // 和他一起出过哪几趟门、过过哪几个节，见 story/together.js
+    hawk: G.Hawk.blank(),              // 叫铁蛋敲锣：上一回哪天、来了几位、卖了多少，见 shop/hawk.js
     stats: {
       abroad: 0,                       // 吃得惯的外地客人有几位
       served: 0, lost: 0, cookedTotal: 0, cooked: {}, caught: {}, harvests: 0, totalEarned: 0, bestDay: 0,
@@ -282,7 +283,7 @@
     G.Decor.clean(data);
     G.Bath.clean(data);
     G.Crew.clean(data);
-    for (const m of [G.Prize, G.Zhou, G.Album, G.Together, G.Events]) m.clean(data);
+    for (const m of [G.Prize, G.Zhou, G.Album, G.Together, G.Events, G.Hawk, G.Bazaar]) m.clean(data);
     return data;
   };
   /** 2.0 以前一次只盖一处，记在 construction 里：搬成 sites 里的一条，工期照旧。坏的就不要了。 */
