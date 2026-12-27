@@ -53,7 +53,7 @@
     root.addEventListener('pointerdown', down);
     root.addEventListener('pointermove', move);
     root.addEventListener('pointerup', up);
-    root.addEventListener('pointercancel', (e) => { pinch = null; if (finger && e.pointerId === finger.id) { finger = null; if (held && held.i != null) letGo(); } });
+    root.addEventListener('pointercancel', (e) => { pinch = null; if (finger && e.pointerId === finger.id) { still(); if (held && held.i != null) letGo(); } });
     root.addEventListener('click', click);
     root.addEventListener('wheel', (e) => { if (e.target.closest('.deco-ui')) return; e.preventDefault(); G.Render.near(G.Render.pad.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), e.clientX, e.clientY); }, { passive: false });
     el.list.addEventListener('touchmove', (e) => { const t = e.touches[0]; if (finger && (!finger.cell || pulls(finger, t.clientX, t.clientY)) && e.cancelable) e.preventDefault(); }, { passive: false });      // 往屋里拖的时候，册子别跟着滑
@@ -99,13 +99,13 @@
   }
   /** 看一间，id 是空串就看整个地方。拿着东西的，跟着过去。stay：手里的先别动。 */
   function look(id, stay) {
-    const { rooms, rows } = G.Home.map, one = rooms.length < 2, q = one ? rooms[0] : rooms.find((r) => r.id === id), top = q && q.out ? 62 : G.Home.TOP(rows) + 35;      // 院子上头是花墙和天，露一截就够
-    G.Render.show(q && { id, one, x: q.x * TILE - 8, y: q.y * TILE - top, w: q.w * TILE + 16, h: q.h * TILE + top + 14 });
+    const { rooms, rows } = G.Home.map, one = rooms.length < 2, room = (m) => (one ? m.rooms[0] : m.rooms.find((r) => r.id === id)), q = room(G.Home.map), top = q && q.out ? 62 : G.Home.TOP(rows) + 35;      // 院子上头是花墙和天，露一截就够
+    G.Render.show(q && ((m) => { const t = room(m); return { id, one, x: t.x * TILE - 8, y: t.y * TILE - top, w: t.w * TILE + 16, h: t.h * TILE + top + 14 }; }));
     if (!held) bar();
     if (!held || !q || stay) return;
     if (finger && finger.moved) { track(); return; }                                       // 一只手拖着，另一只手点的：还在手指底下
-    const up = pinned(held.id), at = held.i == null && !(up && q.out) && D.spot(G.state, held.id, middleOf(q, up), null, held.r);
-    if (at) { Object.assign(held, { room: undefined }, at); check(); bar(); }
+    const up = pinned(held.id), at = held.i == null && !(up && q.out) && D.spot(G.state, held.id, middleOf(q, up), null, up ? G.Home.map.frame.v : held.r);
+    if (at) { Object.assign(held, { room: undefined }, at, up ? { r: G.Home.map.frame.v } : null); check(); bar(); }
   }
   /** 正看着哪一间，那一间的按钮亮着；整个地方都看得见是空串。 */
   function where() {
@@ -141,7 +141,7 @@
     if (pick != null && !find(pick)) pick = null;
     if (held) {
       held.obj = held.i == null ? null : find(held.i) || null;
-      if (held.obj) held.obj.held = true;
+      if (held.obj) { held.obj.held = true; for (const q of along()) q.held = true; }
       if (pinned(held.id)) hangOn(G.Home.map.rooms.find((q) => q.id === (near || id)));
       if (finger && finger.moved) track();
       check(); survey();
@@ -232,11 +232,11 @@
   }
   /** 温馨度：现在多少、下一档差多少、每一档的好处；旁边是凑成套的。 */
   function card(s) {
-    const n = D.cosy(s), next = D.next(s), tier = D.tier(s), low = tier ? D.TIERS[tier - 1].need : 0;
+    const n = D.cosy(s), next = D.next(s), tier = D.tier(s), low = tier ? D.TIERS[tier - 1].need : 0, kept = D.kept(s);
     const part = next ? Math.round(100 * (n - low) / (next.need - low)) : 100, left = next ? `再 ${next.left} 点到下一档` : '到顶了，样样好处都有';
     el.sum.innerHTML = `${ico('heart')}<span>温馨度 <b>${n}</b><small>${next ? left : '好处都齐了'}</small></span><i class="more"></i>`;
     el.cosy.innerHTML = `<div class="big">${ico('heart', 'l')}<span>温馨度</span><b>${n}</b></div><div class="bar"><i style="width:${part}%"></i></div><p>${left}</p>
-      <ul>${D.TIERS.map((t, i) => `<li class="${i < tier ? 'got' : i === tier ? 'next' : ''}"><b>${t.need}</b><span>${G.UI.phrases(t.text)}</span></li>`).join('')}</ul>${grow(s)}`;
+      <ul>${D.TIERS.map((t, i) => `<li class="${i < tier ? 'got' : i === tier ? 'next' : ''}"><b>${t.need}</b><span>${G.UI.phrases(t.text)}</span></li>`).join('')}</ul>${kept.length ? `<p class="kept">${G.UI.phrases(`从前拿到的也留着：${kept.join('，')}`)}</p>` : ''}${grow(s)}`;
     el.sets.innerHTML = `<h4>凑成一套，再多几点</h4>${D.sets(s).map((q) => `<div class="set${q.full ? ' got' : ''}"><span>${q.name}<em>${q.full ? '齐了' : `${q.n}/${q.ids.length}`} +${q.cosy}</em></span>
       <div>${q.ids.map((id) => `<button data-a="find" data-id="${id}" class="${D.has(s, id) ? 'has' : ''}" aria-label="${F[id].name}">${ico('fu_' + id)}</button>`).join('')}</div></div>`).join('')}<p>一样的摆两件，第二件算一半</p>`;
   }
@@ -286,16 +286,21 @@
   const BAND = 53, ROWS = 8;           // 墙上挂东西的那一截：从墙根往上这么高起，八条，一条四分之一格
   /** 手里这件，哪些地方盖得到。 */
   function survey() {
-    const s = G.state, m = G.Home.map, { frame } = m, W = m.w * 2, [w, h] = D.dims(held.id, held.r), up = pinned(held.id), spots = D.spots(s, held.id, held.i, held.r);
+    const s = G.state, m = G.Home.map, { frame } = m, W = m.w * 2, [w, h] = D.dims(held.id, held.r), up = pinned(held.id), spots = D.spots(s, held.id, held.i, up ? frame.v : held.r);
+    G.HomeView.thin = !up && !def(held.id).part;
     const fill = (a, x0, y0, x1, y1) => { for (let y = Math.max(0, y0); y < y1; y++) for (let x = x0; x < x1; x++) a[y * W + x] = 1; };
     free = up ? {} : new Uint8Array(W * m.h * 2);
     if (up) for (const q of m.rooms) if (!q.out) free[q.y] = new Uint8Array(W * ROWS);
     for (const q of spots) {
       if (!up) { const c = frame.rect({ x: q.x, y: q.y, w, h }); fill(free, c.x * 2, c.y * 2, (c.x + c.w) * 2, (c.y + c.h) * 2); continue; }
-      const o = G.Home.hang(Object.assign({ on: def(held.id).on, tall: def(held.id).tall }, frame.hang({ x: q.x, y: q.y, w, h, r: held.r, room: q.room })), m.rows), y0 = (o.base - 2) * TILE - BAND;
+      const o = G.Home.hang(Object.assign({ on: def(held.id).on, tall: def(held.id).tall }, frame.hang({ x: q.x, y: q.y, w, h, r: frame.v, room: q.room })), m.rows), y0 = (o.base - 2) * TILE - BAND;
       fill(free[o.base], o.x * 2, Math.floor((o.box[0] - y0 + 3) / 8), (o.x + o.w) * 2, Math.min(ROWS, Math.ceil((o.box[1] - y0 - 3) / 8)));
     }
+    if (up) for (const p of facingYou()) free[p.key] = new Uint8Array(p.w * 2);      // 隔墙上，从眼前的左头数，半格一块
+    if (up) for (const q of D.slots(s, held.id, held.i, frame.v)) { const p = facingYou().find((t) => t.key === q.room), at = frame.mount(Object.assign({ w, h }, q), p.at); free[p.key].fill(1, (at.x - p.x) * 2, (at.x - p.x + w) * 2); }
   }
+  /** 册子翻到隔墙那儿。 */
+  function build() { const id = Object.keys(F).find((k) => F[k].part && (D.left(G.state, k) || !D.hold(G.state, k))); if (id) { letGo(); tab = 'wall'; paint(); seek(id); } }
   /** 从册子里拿一件，先找个空地方比着。 */
   function grab(id) {
     const s = G.state, f = def(id), v = G.Render.pad;
@@ -309,27 +314,36 @@
     const ways = up ? [0, 1, 2, 3].map((k) => (view + k) % 4) : Array.from({ length: Math.min(4, D.turns(id)) }, (_, k) => G.Spin.unr(id, k, view));
     let r = 0, at = null;
     for (r of ways) if ((at = D.spot(s, id, near(r), null, r))) break;
-    if (!at) { G.UI.toast(up ? `四面墙都挂满了。把墙上的挪一挪、收几样${s.buildings.cottage < G.BUILDINGS.cottage.max ? '，或者扩建小屋' : ''}` : `${f.name}放不下了，先收起来几件`, 'warn'); return false; }
+    if (!at && up) {                                             // 四面墙都满了：找隔墙，先挑眼前看得见的
+      at = D.slots(s, id, null, view)[0] || D.slots(s, id)[0];
+      if (at) r = at.r;
+    }
+    if (!at) { G.UI.toast(up ? '四面墙都挂满了。砌一道隔墙吧，两面都能挂' : `${f.name}放不下了，先收起来几件`, 'warn'); if (up) build(); return false; }
     tryOn(null);
     pick = null;
-    if (up && r !== view) { G.Home.face(r); G.UI.toast(`${WALLS[view]}挂满了，转到了${WALLS[r]}`, 'good'); }
+    const on = up && at.room && at.room[0] === 'd' ? D.faces(s, at) : r;
+    if (up && on !== view) { G.Home.face(on); if (on === r) G.UI.toast(`${WALLS[view]}挂满了，转到了${WALLS[r]}`, 'good'); }
     held = Object.assign({ id, i: null, why: '', obj: null }, at, { r });
     survey(); bar(); mark(); reveal();
     return true;
   }
+  /** 挂在手里这道隔墙上的：屋里的那几样。 */
+  const along = () => { const q = held && held.i != null && G.state.home.put[held.i], key = q && q.no && 'd' + q.no; return key ? G.Home.map.objects.filter((o) => o.at && o.at.room === key) : []; };
   /** 把摆着的拿起来。 */
   function lift(o) {
     tryOn(null);
     held = Object.assign({ id: o.id || o.kind, i: o.kind === 'furn' ? o.i : o.kind, why: '', obj: o }, o.at);
     o.held = true;
+    for (const q of along()) q.held = true;
     pick = null;
     survey(); bar(); mark();
     sound('grab');
   }
   /** 手里的不要了：新拿的放回册子，挪着的回原处。 */
   function letGo() {
-    if (held && held.obj) held.obj.held = false;
+    if (held && held.obj) { held.obj.held = false; for (const q of along()) q.held = false; }
     held = free = null;
+    G.HomeView.thin = false;
   }
   const say = (text) => G.UI.toast(text, 'warn');
   /** 转个向：拿在手里的绕着自己转，摆着的转完放不下就近挪。真没地方，说一句。 */
@@ -375,7 +389,7 @@
     letGo(); choose(i);
   }
   function choose(i) {
-    const id = idOf(i), on = id && pinned(id) ? D.turned(G.state, i) : G.Home.map.frame.v;
+    const id = idOf(i), on = id && pinned(id) ? D.sees(G.state, i) : G.Home.map.frame.v;
     if (on !== G.Home.map.frame.v) G.Home.face(on);              // 挂在别的墙上的，转过去指给看
     pick = i; tryOn(null); bar(); mark();
     if (i != null) sound('tap');
@@ -440,9 +454,27 @@
   const world = (e, raise) => G.Render.toWorld(e.clientX, e.clientY - (raise || 0));
   /** 一样东西的正中在哪一行（世界里的像素）。 */
   const middle = (o) => (o.box ? (o.box[0] + o.box[1]) / 2 : (o.y + o.h / 2) * TILE);
-  /** 手里这件的正中挪到 (x, y)（世界里的像素），对准格子：地上半格一挪，墙上横着半格、高低四分之一格。手指在哪一间，就贴着哪一间的墙。 */
+  /** 眼下正对着人的一道道隔墙：{ key 叫什么（见 Decor.slab）, at 存档里占的地方, x, y, w 眼下在哪儿（格） }。 */
+  const facingYou = () => G.state.home.put.filter((q) => q.no).map((q) => { const key = 'd' + q.no, at = D.slab(G.state, key); return Object.assign({ key, at }, G.Home.map.frame.rect(at)); }).filter((q) => q.w > 1);
+  /** (x, y) 指着哪道隔墙：离它比离后墙近才算；没有是 undefined。 */
+  function partAt(x, y) {
+    const off = (x0, x1, y0, y1) => Math.hypot(Math.max(x0 - x, x - x1, 0), Math.max(y0 - y, y - y1, 0)), back = nearest(x, y, true), top = back.y * TILE;
+    let best, far = off(back.x * TILE, (back.x + back.w) * TILE, top - 110, top);
+    for (const q of facingYou()) { const foot = (q.y + 1) * TILE, d = off(q.x * TILE, (q.x + q.w) * TILE, foot - G.Home.PART, foot); if (d < far || (d === far && best && q.y > best.y)) { far = d; best = q; } }
+    return best;
+  }
+  /** 手里这件的正中挪到 (x, y)（世界里的像素），对准格子：地上半格一挪（隔墙一格），墙上横着半格、高低四分之一格。手指在哪一间，就贴着哪一间的墙；指着隔墙，就挂在隔墙上。 */
   function aim(x, y) {
-    const f = def(held.id), m = G.Home.map, { frame } = m, up = pinned(held.id), q = nearest(x, y, up), half = (v) => Math.round(v * 2) / 2;
+    const f = def(held.id), m = G.Home.map, { frame } = m, up = pinned(held.id), step = f.part ? 1 : 2, half = (v) => Math.round(v * step) / step;
+    const p = up && f.on === 'wall' && f.h === 1 && !f.out && partAt(x, y);
+    if (p) {
+      const to = frame.unmount({ x: G.clamp(half(x / TILE - f.w / 2), p.x, Math.max(p.x, p.x + p.w - f.w)), w: f.w }, p.at);
+      if (to.x === held.x && to.r === held.r && held.room === p.key) return;
+      Object.assign(held, to, { room: p.key });
+      check(); bar();
+      return;
+    }
+    const q = nearest(x, y, up);
     const [w, h] = up ? [f.w, f.h] : D.dims(held.id, G.Spin.r(held.id, held.r, frame.v)), tx = G.clamp(half(x / TILE - w / 2), q.x, q.x + q.w - w);
     const high = () => G.clamp(1 - Math.round((q.y * TILE - 37 - y) / G.Home.ROW * 4) / 4, 2 - m.rows, 1);      // 挂多高
     const to = up ? frame.unhang({ x: tx, y: f.on === 'beam' || f.h > 1 ? 0 : high(), w, h, base: q.y }) : frame.unrect({ x: tx, y: G.clamp(half(y / TILE - h / 2), q.y, q.y + q.h - h), w, h });
@@ -477,7 +509,7 @@
       const q = G.Room.sprite(o, env), px = Math.floor(x - q.x), py = Math.floor(y - q.y);
       if (px < -2 || py < -2 || px > q.c.width + 2 || py > q.c.height + 2) continue;
       const solid = q.c.getContext('2d').getImageData(px - 1, py - 1, 3, 3).data.some((v, i) => i % 4 === 3 && v > 40);
-      const rank = (o.on === 'rug' ? 1 : (o.y + o.h) * TILE) + (solid ? 10000 : 0) - (o.on === 'rug' ? 9999 : 0);
+      const rank = (o.on === 'rug' ? 1 : G.Map.foot(o) * TILE) + (solid ? 10000 : 0) - (o.on === 'rug' ? 9999 : 0);
       if (rank >= top) { top = rank; best = o; }
     }
     return best;
@@ -509,7 +541,7 @@
     if (finger) {                                                // 又来一根手指：手里没拖着东西就是捏合
       if (pinch || c || finger.cell || (finger.moved && held)) return;
       pinch = { at: { [finger.id]: { x: finger.nx, y: finger.ny }, [e.pointerId]: { x: e.clientX, y: e.clientY } }, d: Math.max(30, Math.hypot(e.clientX - finger.nx, e.clientY - finger.ny)), k: G.Render.pad.k };
-      finger = null;
+      still();
       return;
     }
     if (pinch) return;
@@ -521,6 +553,8 @@
     if (held) aim(w.x, w.y);
     else { f.obj = hit(w.x, w.y); if (f.obj) { f.ox = w.x - (f.obj.x + f.obj.w / 2) * TILE; f.oy = w.y - middle(f.obj); } }
   }
+  /** 手指不管了；正滑着转屋子的，停在近的那一面。 */
+  function still() { if (finger && finger.wheel) finger.wheel.end(true); finger = null; }
   /** 两根手指捏开、捏拢：凑近、退远；一起挪就是拖着看。 */
   function spread(e) {
     const q = pinch.at[e.pointerId];
@@ -548,9 +582,12 @@
     if (!f.moved) {
       if (Math.hypot(dx, dy) < SLOP) return;
       f.moved = true;
-      if (f.obj && !held) lift(f.obj); else if (!held) G.Render.look(dx - mx, dy - my);
+      if (f.obj && !held) lift(f.obj);
+      else if (!held && G.Render.pad.k <= 1 && Math.abs(dx) > Math.abs(dy)) f.wheel = G.Input.wheel(e.clientX);
+      else if (!held) G.Render.look(dx - mx, dy - my);
     }
-    if (!held) { G.Render.look(mx, my); return; }                // 按着空地：拖着看
+    if (f.wheel) { f.wheel.to(e.clientX); return; }              // 按着空地横着滑：屋子跟着转
+    if (!held) { G.Render.look(mx, my); return; }                // 竖着滑、凑近了的：拖着看
     const book = el.book.getBoundingClientRect(), drop = (held.i != null || f.fresh) && e.clientX >= book.left && e.clientY >= book.top;
     track();
     if (drop !== !!held.drop) { held.drop = drop; root.classList.toggle('drop', drop && held.i != null && !def(held.id).keep); bar(); }
@@ -574,6 +611,7 @@
     finger = null;
     root.classList.remove('drop');
     if (f.moved) dragged = performance.now();
+    if (f.wheel) { f.wheel.end(); return; }
     if (f.cell) return;                                          // 点了一下册子，归 click 管
     if (held) {
       if (!held.drop) put(); else if (held.i != null) take(held.i); else { letGo(); bar(); mark(); }      // 拖回册子上松手：收起来
@@ -590,7 +628,7 @@
 
   /** 地上淡淡的格子，挂东西的时候墙上也有；手里拿着东西时，摆不下的地方标红，东西跟着手指走。 */
   function draw(g, cam, time, above) {
-    if (!root) return;
+    if (!root || (G.Home.sway && !held)) return;                // 正转着：只画手里拿的
     const m = G.Home.map, X = (x) => x * TILE - cam.x, Y = (y) => y * TILE - cam.y;
     if (!above) {
       const up = !!held && pinned(held.id);
@@ -614,6 +652,13 @@
       }
       return;
     }
+    if (held && pinned(held.id)) for (const p of facingYou()) {      // 隔墙上：挂得下的描一圈，挂不下的标红
+      const a = free && free[p.key], y0 = Y(p.y + 1) - G.Home.PART + 9;
+      if (!a) continue;
+      g.fillStyle = 'rgba(206,58,40,0.34)';
+      a.forEach((v, k) => { if (!v) g.fillRect(X(p.x) + k * 8, y0, 8, G.Home.PART - 18); });
+      corners(g, X(p.x), y0 - 2, p.w * TILE, G.Home.PART - 14, '#fff3d6');
+    }
     if (held) {
       const o = ghost();
       if (!o) return;
@@ -622,6 +667,10 @@
       g.fillRect(X(o.x), ty, o.w * TILE, th);
       g.globalAlpha = held.why ? 0.6 : 0.92;
       g.drawImage(q.c, q.x - cam.x, q.y - cam.y - (wall || o.on === 'rug' ? 0 : 1 + G.HomeView.hop(held.hop)));
+      for (const k of along()) {                                    // 隔墙挪到哪儿，挂着的跟到哪儿
+        const t = D.dims(held.id, held.r), it = G.Home.onto(Object.assign({}, k, k.at, { w: def(k.id || k.kind).w, h: 1 }), { x: held.x, y: held.y, w: t[0], h: t[1], r: held.r || 0 });
+        if (it) { const p = G.Room.sprite(it, { state: G.state, time, who: '' }); g.drawImage(p.c, p.x - cam.x, p.y - cam.y); }
+      }
       g.globalAlpha = 1;
       corners(g, X(o.x) - 1, ty - 1, o.w * TILE + 2, th + 2, held.why ? '#ffb0a0' : '#eaffd0');
     } else if (pick != null) {
@@ -654,9 +703,9 @@
   }
   function hush() { if (words) { words.node.remove(); words = null; } }
   function place() {
-    const g = words.who, cam = G.Render.cam, { scale } = G.Render, box = words.node.parentElement.getBoundingClientRect(), half = words.node.offsetWidth / 2 + 8;
-    const x = ((g.on ? (g.on.x + g.on.w / 2) * TILE : g.actor.x) - cam.x) * scale, y = ((g.on ? (g.on.y + g.on.h) * TILE - 6 : g.actor.y) - 24 - cam.y) * scale;
-    words.node.style.transform = `translate(${Math.round(G.clamp(x, half, box.width - half))}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+    const { on, actor } = words.who, { scale } = G.Render, box = words.node.parentElement.getBoundingClientRect(), half = words.node.offsetWidth / 2 + 8;
+    const { x, y } = G.HomeView.spot(on ? (on.x + on.w / 2) * TILE : actor.x, on ? (on.y + on.h) * TILE - 6 : actor.y);
+    words.node.style.transform = `translate(${Math.round(G.clamp(x * scale, half, box.width - half))}px, ${Math.round((y - 24) * scale)}px) translate(-50%, -100%)`;
   }
 
   // ---------- 碰一下冒点什么 ----------
@@ -738,7 +787,7 @@
     on('home:leave', hush);
     on('home:turning', leaving);
     on('home:spin', swung);
-    on('decor:down', (e) => G.UI.toast(`墙上开了月洞门，挂着的 ${e.n} 件收回手里了`, 'good'));
+    on('decor:down', (e) => G.UI.toast(`${e.why === 'part' ? '隔墙收起来了' : '墙上开了月洞门'}，挂着的 ${e.n} 件收回手里了`, 'good'));
   };
 
   let tick = 0;
@@ -765,7 +814,7 @@
     around.classList.toggle('off', busy);
     if (enter.hidden) return;
     facing();
-    if (!s.flags.around) { s.flags.around = true; G.UI.toast('整间屋能转着看：按「布置」上头那两个圆钮', 'good', true); }
+    if (!s.flags.slid) { s.flags.slid = true; G.UI.toast('整间屋能转着看：手指在屋里横着滑，按「布置」上头那两个圆钮也行', 'good', true); }
     const n = mine(s), dot = enter.querySelector('em');
     dot.hidden = !n;
     dot.textContent = n;

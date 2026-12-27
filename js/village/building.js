@@ -232,7 +232,7 @@
 
   // ---------- 菜园 ----------
 
-  /** 收菜，返回收到几份蔬菜。四级起地边上还种着葱和姜，一并收。 */
+  /** 收菜，返回收到几份蔬菜。三级起地边上还种着葱和姜，一并收。 */
   B.harvestGarden = (s) => {
     const lv = s.buildings.garden;
     if (!lv || !s.garden.ripe) return 0;

@@ -13,7 +13,7 @@ const YARD = ['pails', 'clothesline', 'pinwheel', 'stone_table', 'henhouse', 'st
 const ALL = WING.concat(YARD);
 
 function start(o) {
-  const q = Object.assign({ day: 25, clock: 10, cot: 7, coins: 99999 }, o);
+  const q = Object.assign({ day: 25, clock: 10, cot: 5, coins: 99999 }, o);
   const s = fresh(1);
   s.day = q.day;
   s.daily = G.newDaily(q.day);
@@ -53,17 +53,17 @@ test('新家具十六件：厢房八件、院子八件，几百到一万五，�
   assert.equal(new Set(Object.values(F).map((f) => f.name)).size, Object.keys(F).length, '名字重了');
 });
 
-test('院子那一页：六级起册子里看得见，盖了小院才买得到；买回来摆哪儿都行', () => {
+test('院子那一页：四级起册子里看得见，盖了小院才买得到；买回来摆哪儿都行', () => {
   const tabs = (s) => D().tabs(s).map(([id]) => id);
-  assert.equal(tabs(start({ cot: 5 })).includes('yard'), false);
-  const s = start({ cot: 6 });
+  assert.equal(tabs(start({ cot: 3 })).includes('yard'), false);
+  const s = start({ cot: 4 });
   assert.ok(tabs(s).includes('yard'));
   assert.deepEqual(D().shelf(s, 'yard').map((q) => [q.id, q.wait]), YARD.map((id) => [id, true]), '便宜的在前，都还等着');
   assert.match(D().hold(s, 'hammock'), /小院/);
   assert.equal(D().buy(s, 'hammock'), false);
   assert.equal(D().hold(s, 'desk'), '');
   assert.ok(D().buy(s, 'desk'));
-  s.buildings.cottage = 7;
+  s.buildings.cottage = 5;
   assert.equal(D().hold(s, 'hammock'), '');
   assert.ok(D().buy(s, 'hammock'));
   assert.ok(D().spots(s, 'hammock').some((q) => q.x < 20), '搬进屋里也行');
@@ -168,7 +168,7 @@ test('成套那一栏里的每一件，家具册里都翻得到：厢房没接�
   for (let cot = 1; cot <= G.BUILDINGS.cottage.max; cot++) {
     const s = start({ cot }), tabs = D().tabs(s).map(([id]) => id);
     for (const q of D().sets(s)) for (const id of q.ids) assert.ok(tabs.includes(F[id].tab), `${cot} 级：${q.name} ${F[id].name}`);
-    assert.equal(D().sets(s).some((q) => q.id === 'yard'), cot >= 6, `${cot} 级`);
+    assert.equal(D().sets(s).some((q) => q.id === 'yard'), cot >= 4, `${cot} 级`);
   }
 });
 
@@ -185,20 +185,19 @@ function furnish(s, n) {
   return cost;
 }
 
-test('温馨度往上添两档：150 隔一天就有人来，280 睡得足管到天黑', () => {
-  assert.deepEqual(D().TIERS.slice(5).map((t) => t.need), [150, 280]);
+test('150 点起隔一天就有人来，280 点起睡得足管到天黑', () => {
   const s = start({ day: 24 });
   furnish(s, 100);
-  assert.equal(D().tier(s), 5);
+  assert.equal(D().tier(s), 2);
   const calls = () => { const out = []; for (let d = 30; d < 42; d++) { const t = G.deserialize(G.serialize(s)); t.day = d; t.daily = G.newDaily(d); D().morning(t); if (t.daily.decor.call) out.push(d); } return out; };
-  assert.deepEqual(calls(), [31, 34, 37, 40], '从前每三天');
+  assert.deepEqual(calls(), [31, 34, 37, 40], '起先每三天');
   furnish(s, 150);
-  assert.equal(D().tier(s), 6);
+  assert.equal(D().tier(s), 3);
   assert.deepEqual(calls(), [31, 33, 35, 37, 39, 41], '隔一天');
   assert.deepEqual([D().rest(s).until, D().restText(s)], [14, '下午两点前走路快三成']);
   const log = record('decor:tier');
   furnish(s, 280);
-  assert.deepEqual([D().tier(s), D().next(s), D().rest(s).until, D().restText(s)], [7, null, 18, '天黑前走路快三成']);
+  assert.deepEqual([D().tier(s), D().next(s).need, D().rest(s).until, D().restText(s)], [4, 420, 18, '天黑前走路快三成']);
   assert.deepEqual(log.map((e) => e.p.need), [280]);
   s.daily.rested = true;
   s.clock = 17.5; run(0.1);
@@ -207,8 +206,10 @@ test('温馨度往上添两档：150 隔一天就有人来，280 睡得足管到
   assert.equal(+G.player.boost.toFixed(2), 1);
 });
 
-test('光靠买就能到顶，不用等别人送；不过得慢慢攒', () => {
+test('光靠买就到得了第四档，不用等别人送；不过得慢慢攒。五级的屋子，顶上那档也摆得下', () => {
   const s = start(), first = furnish(s, 150), cost = first + furnish(s, 280);
-  assert.equal(D().tier(s), 7);
+  assert.equal(D().tier(s), 4);
   assert.ok(first > 15000 && cost > 60000, `到 150 花 ${first}，到 280 花 ${cost}`);
+  for (const id of Object.keys(F).filter((k) => F[k].w && !F[k].part).sort((a, b) => F[b].cosy - F[a].cosy)) { if (D().cosy(s) >= 600) break; if (D().has(s, id)) continue; const at = D().spot(s, id); if (at) { D().give(s, id); D().put(s, id, at.x, at.y, at.r, at.room); } }
+  assert.equal(D().tier(s), 6, `摆了 ${s.home.put.length} 件，${D().cosy(s)} 点`);
 });

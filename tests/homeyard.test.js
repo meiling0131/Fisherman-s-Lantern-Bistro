@@ -1,5 +1,5 @@
 'use strict';
-// 小屋六级接东厢房、七级圈小院：一间一间怎么隔、月洞门开在哪儿、老布置升上去动不动、院子里能摆什么。
+// 小屋四级接东厢房、五级圈小院：一间一间怎么隔、月洞门开在哪儿、老布置升上去动不动、院子里能摆什么。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { G, fresh, record } = require('./helpers');
@@ -7,7 +7,7 @@ const { G, fresh, record } = require('./helpers');
 const DT = 0.05, H = G.Home, D = G.Decor;
 
 function start(o) {
-  const q = Object.assign({ day: 25, clock: 10, lv: 6, cot: 7, coins: 999999 }, o), s = fresh(1);
+  const q = Object.assign({ day: 25, clock: 10, lv: 6, cot: 5, coins: 999999 }, o), s = fresh(1);
   s.day = q.day; s.daily = G.newDaily(q.day); s.clock = q.clock; s.coins = q.coins;
   s.buildings.restaurant = q.lv; s.buildings.cottage = q.cot;
   s.tale.from = 1; s.tale.read = 9; s.gate.free = 1;
@@ -20,9 +20,9 @@ const set = (s, id, x, y, r) => { D.give(s, id); return D.put(s, id, x, y, r); }
 const thing = (kind) => H.map.objects.find((o) => o.kind === kind);
 const goes = (x, y) => !!G.Path.find(H.map, 4, H.map.h - 2, x, y);
 const where = (s) => JSON.stringify([s.home.put, s.home.fix, D.plan(s).things.filter((t) => !t.yard).map((t) => [t.kind, t.x, t.y, t.r || 0]), D.plan(s).spare]);
-/** 五级的屋子，乱七八糟摆满：原来的摆设也挪过。seed 换一个就是另一屋，tries 是试着塞几回。 */
+/** 三级的屋子，乱七八糟摆满：原来的摆设也挪过。seed 换一个就是另一屋，tries 是试着塞几回。 */
 function crammed(seed, tries = 500) {
-  const s = start({ cot: 5 }), ids = Object.keys(G.FURNITURE).filter((id) => ['floor', 'rug', 'wall'].includes(G.FURNITURE[id].on));
+  const s = start({ cot: 3 }), ids = Object.keys(G.FURNITURE).filter((id) => ['floor', 'rug', 'wall'].includes(G.FURNITURE[id].on));
   G.setSeed(seed);
   for (let i = 0; i < 40; i++) { const id = G.pick(Object.keys(G.FIXTURES)), r = G.randInt(0, 3); D.move(s, id, G.randInt(1, 21), G.randInt(0, 13), r === 1 && G.FIXTURES[id].out ? 0 : r); }      // 窗开在东墙上的，接上厢房要另找地方，见 homespin
   for (let i = 0; i < tries; i++) { const id = G.pick(ids), r = G.randInt(0, 3); D.give(s, id); if (!D.put(s, id, G.randInt(1, 21), G.randInt(0, 14), r === 1 && G.FURNITURE[id].on === 'wall' ? 0 : r)) s.home.own[id]--; }      // 挂东墙上的要给月洞门让地方，那是 homespin.test.js 管的
@@ -31,24 +31,24 @@ function crammed(seed, tries = 500) {
 
 // ---------- 造价、日子 ----------
 
-test('六级、七级：十五万、二十八万，都要小馆 6 级；木头石头跟同价的楼差不多', () => {
-  const def = G.BUILDINGS.cottage, [six, seven] = def.levels.slice(6);
-  assert.equal(def.max, 7);
-  assert.deepEqual([six.coins, seven.coins, def.req[6], def.req[7]], [150000, 280000, 6, 6]);
+test('四级、五级：十五万、二十八万，都要小馆 6 级；木头石头跟同价的楼差不多', () => {
+  const def = G.BUILDINGS.cottage, [wing, yard] = def.levels.slice(4);
+  assert.equal(def.max, 5);
+  assert.deepEqual([wing.coins, yard.coins, def.req[4], def.req[5]], [150000, 280000, 6, 6]);
   const inn = G.BUILDINGS.inn.levels;
-  assert.ok(six.wood >= inn[4].wood * 0.8 && six.wood <= inn[4].wood && six.stone >= inn[4].stone * 0.8 && six.stone <= inn[4].stone);
-  assert.ok(seven.wood > six.wood && seven.wood <= inn[5].wood && seven.stone > six.stone && seven.stone <= inn[5].stone);
-  for (const lv of [6, 7]) { assert.ok(G.buildingEffect('cottage', lv).length > 8 && G.doneText('cottage', lv).length > 4); assert.ok(def.size[lv][0] > def.size[lv - 1][0] && def.size[lv][1] === 16); }
+  assert.ok(wing.wood >= inn[4].wood * 0.8 && wing.wood <= inn[4].wood && wing.stone >= inn[4].stone * 0.8 && wing.stone <= inn[4].stone);
+  assert.ok(yard.wood > wing.wood && yard.wood <= inn[5].wood && yard.stone > wing.stone && yard.stone <= inn[5].stone);
+  for (const lv of [4, 5]) { assert.ok(G.buildingEffect('cottage', lv).length > 8 && G.doneText('cottage', lv).length > 4); assert.ok(def.size[lv][0] > def.size[lv - 1][0] && def.size[lv][1] === 16); }
 });
 
 test('头些天盖不了：厢房第 15 天、小院第 22 天放开，说得出那天有什么事；早先的存档不拦', () => {
-  const s = start({ day: 14, cot: 5 }), why = () => G.Building.canUpgrade(s, 'cottage').reasons;
+  const s = start({ day: 14, cot: 3 }), why = () => G.Building.canUpgrade(s, 'cottage').reasons;
   s.gate.free = 0; s.wood = s.stone = 9999;
   assert.equal(why()[0].code, 'gate');
   assert.match(why()[0].text, /明天称过了斤两/);
   s.day = 15;
   assert.equal(G.Building.canUpgrade(s, 'cottage').ok, true);
-  s.buildings.cottage = 6;
+  s.buildings.cottage = 4;
   assert.match(why()[0].text, /再过 7 天，开了渔/);
   s.day = 22;
   assert.equal(G.Building.canUpgrade(s, 'cottage').ok, true);
@@ -60,12 +60,12 @@ test('头些天盖不了：厢房第 15 天、小院第 22 天放开，说得出
 
 // ---------- 老布置 ----------
 
-test('五级时摆好的一屋子，升上去一件不挪；存一回再读，还是一件不挪', () => {
+test('三级时摆好的一屋子，升上去一件不挪；存一回再读，还是一件不挪', () => {
   for (let seed = 1; seed <= 12; seed++) {
     let s = crammed(seed);
     assert.ok(s.home.put.length > 25, `第 ${seed} 屋摆得不够满`);
     const was = where(s);
-    for (const cot of [6, 7]) {
+    for (const cot of [4, 5]) {
       s.buildings.cottage = cot;
       assert.equal(where(s), was, `第 ${seed} 屋升到 ${cot} 级就变了`);
       H.enter(); H.leave();
@@ -80,7 +80,7 @@ test('月洞门开在老家具没挡着的地方，走得过去；定下来就�
   let shut = 0;
   for (let seed = 1; seed <= 12; seed++) {
     const s = crammed(seed, 90);
-    s.buildings.cottage = 7;
+    s.buildings.cottage = 5;
     H.enter();
     const at = H.map.gates.map((g) => g.y);
     if (!goes(24, at[0]) && !goes(24, at[0] + 1)) { shut++; continue; }
@@ -97,10 +97,10 @@ test('月洞门开在老家具没挡着的地方，走得过去；定下来就�
 });
 
 test('靠东墙摆了一溜，一处都过不去：别的照样能摆，挪开一件门就通了', () => {
-  let s = start({ cot: 5 });
+  let s = start({ cot: 3 });
   for (let y = 2; y < 15; y++) assert.ok(set(s, 'vat', 22, y), `${y}`);
   const was = where(s);
-  s.buildings.cottage = 6;
+  s.buildings.cottage = 4;
   s = G.deserialize(G.serialize(s));
   G.Sim.init(s);
   assert.equal(where(s), was);
@@ -147,12 +147,12 @@ test('院子里没有墙挂；床、暖炉不许搬出去；井和柿子树只�
     assert.equal(D.take(s, id), false, `${id} 收不起来`);
     assert.ok(G.FIXTURES[id].name && G.FIXTURES[id].text.length <= 24);
   }
-  assert.deepEqual(D.plan(Object.assign(s, { buildings: Object.assign({}, s.buildings, { cottage: 6 }) })).things.filter((t) => t.kind === 'well'), [], '没有院子就没有井');
+  assert.deepEqual(D.plan(Object.assign(s, { buildings: Object.assign({}, s.buildings, { cottage: 4 }) })).things.filter((t) => t.kind === 'well'), [], '没有院子就没有井');
 });
 
 test('怎么乱摆，三间屋、两扇门、井和树、床和桌都走得到', () => {
   const ids = Object.keys(G.FURNITURE).filter((id) => G.FURNITURE[id].on === 'floor');
-  for (const cot of [6, 7]) for (let seed = 1; seed <= 3; seed++) {
+  for (const cot of [4, 5]) for (let seed = 1; seed <= 3; seed++) {
     const s = start({ cot }), [w] = H.size(s);
     G.setSeed(seed);
     H.enter();
@@ -206,10 +206,10 @@ test('床挪到厢房去睡：走到那儿躺下，第二天从那儿醒', () =>
 });
 
 test('屋子大了走得快一点，一间屋的时候照旧', () => {
-  const time = (cot) => { start({ cot }); H.enter(); const at = G.Actor.tileOf(G.player); G.Actor.goTo(G.player, H.map, at.x + (cot > 3 ? 8 : 3), at.y - 2); return G.player.boost; };
+  const time = (cot) => { start({ cot }); H.enter(); const at = G.Actor.tileOf(G.player); G.Actor.goTo(G.player, H.map, at.x + (cot > 2 ? 8 : 3), at.y - 2); return G.player.boost; };
+  assert.equal(time(2), 1);
   assert.equal(time(3), 1);
-  assert.equal(time(5), 1);
-  assert.ok(time(6) >= 1.25 && time(7) >= 1.25 && time(7) <= 1.5);
+  assert.ok(time(4) >= 1.25 && time(5) >= 1.25 && time(5) <= 1.5);
   H.leave();
   run(0.1);
   assert.ok(G.player.boost < 1.25, '出了门还是平常的快慢');
@@ -257,7 +257,7 @@ test('存档里门洞记坏了：重新挑一处，不报错', () => {
 });
 
 test('刚接好的那间先去看：桌上天天有的条子、签筒里的签、没翻过的家具册，都等看过了再说；信还在它前头', () => {
-  const s = start({ cot: 7, clock: 9 }), { offer } = G.Booking, { mail } = G.Tale;
+  const s = start({ cot: 5, clock: 9 }), { offer } = G.Booking, { mail } = G.Tale;
   delete s.flags.in_wing; delete s.flags.in_yard; delete s.flags.decor;
   s.flags.hopes = true; s.lots = 3; s.daily.cards = [];
   try {
@@ -275,7 +275,7 @@ test('刚接好的那间先去看：桌上天天有的条子、签筒里的签�
 });
 
 test('刚接好的那间：大按钮领着去看一眼，头一回踏进去说一句，往后不再提', () => {
-  const s = start({ cot: 6 }), seen = record('home:room');
+  const s = start({ cot: 4 }), seen = record('home:room');
   Object.assign(s.flags, { hopes: true, decor: true }); s.wear.seen = 1; s.lots = 0; s.tale.read = 99;
   H.enter();
   const g = H.guide();
@@ -286,7 +286,7 @@ test('刚接好的那间：大按钮领着去看一眼，头一回踏进去说�
   assert.equal(seen[0].p.id, 'wing');
   assert.ok(seen[0].p.text.length <= 34);
   assert.equal(H.guide().label, '出门');
-  s.buildings.cottage = 7; H.refresh();
+  s.buildings.cottage = 5; H.refresh();
   assert.match(H.guide().label, /小院/);
   H.visit(H.guide().obj);
   assert.ok(run(20, () => seen.length === 2));
@@ -294,7 +294,7 @@ test('刚接好的那间：大按钮领着去看一眼，头一回踏进去说�
   assert.equal(seen.length, 2, '只说头一回');
   assert.equal(H.guide().label, '出门');
   // 门洞叫东西挡着，去不了的时候不领人去撞墙
-  const k = start({ cot: 6 });
+  const k = start({ cot: 4 });
   Object.assign(k.flags, { hopes: true, decor: true }); k.wear.seen = 1; k.lots = 0; k.tale.read = 99;
   for (let y = 2; y < 15; y++) set(k, 'ricejar', 22, y);
   H.enter();

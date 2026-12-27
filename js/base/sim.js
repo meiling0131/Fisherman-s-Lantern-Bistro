@@ -1192,7 +1192,9 @@
     const night = G.DAY_END - s.clock + NIGHT_HOURS;
     G.Inn.overnight(s);
     s.day++;
+    const { fresh } = s.daily;
     s.daily = G.newDaily(s.day);
+    if (G.cellar(s)) for (const id of Object.keys(fresh)) s.daily.fresh[id] = Math.min(fresh[id], s.inv[id] || 0);
     G.Year.clear(s);
     s.daily.rested = !!s.flags.rested;
     s.flags.rested = false;
@@ -1297,9 +1299,9 @@
     if (gift) G.bus.emit('cat:gift', gift);
   };
 
-  /** 可以存档的纯数据：读回来是打烊状态，客人没吃上的菜算回出餐台，人在外头背着的算进鱼篓；日结界面上存的档直接是第二天早上。 */
+  /** 眼下这局另起的一份，写成字（G.serialize）就能存：读回来是打烊状态，客人没吃上的菜算回出餐台，人在外头背着的算进鱼篓；日结界面上存的档直接是第二天早上。 */
   S.snapshot = () => {
-    const snap = JSON.parse(G.serialize(G.state));
+    const snap = JSON.parse(JSON.stringify(G.state));
     const reserved = G.Restaurant.reservedCounts();
     for (const id of Object.keys(reserved)) snap.dishes[id] = (snap.dishes[id] || 0) + reserved[id];
     for (const c of G.customers) {

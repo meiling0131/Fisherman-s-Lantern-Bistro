@@ -74,7 +74,7 @@
     terms: {},            // 二十四节气食单：菜 -> 第几天头一回做出来，见 shop/terms.js
     taught: {},           // 教会了厨师的菜，见 shop/craft.js
     gate: { free: 0 },    // 自动的东西按日子放开；free 是早先的存档，一律不拦，见 village/gates.js
-    home: { own: {}, put: [], fix: {}, gate: [], wall: '', floor: '', top: 0, way: 4, view: 0 },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y, r }、原来的摆设挪到哪儿、月洞门开在第几行、墙纸、地板、温馨度到过第几档，way 家具认几个朝向，见 places/decor.js；view 眼下看着哪一面，见 places/spin.js
+    home: { own: {}, put: [], fix: {}, gate: [], wall: '', floor: '', top: 0, tier: 0, way: 4, view: 0 },      // 小屋的家具：手里几件、摆在哪儿 { id, x, y, r }、原来的摆设挪到哪儿、月洞门开在第几行、墙纸、地板、温馨度到过第几档（top 是从前分七档时候的，tier 是现在的），way 家具认几个朝向，见 places/decor.js；view 眼下看着哪一面，见 places/spin.js
     wear: { own: {}, hat: '', seen: 0 },      // 头饰：有哪几样、戴着哪一样（衣裳在 bazaar 里）；seen 开过衣橱没有，见 places/wear.js
     days: { seen: {}, pick: {}, bag: [] },      // 新鲜事：哪件 -> 1 做成了 | 2 没赶上，选过的话，委托的洗牌袋，见 story/days.js
     lastCard: '',         // 旧版的，不用了；留着，没玩过的老存档才认得出来
@@ -151,6 +151,8 @@
   G.card = (s) => (G.Cards.live(s)[0] || { id: '' }).id;
   /** 一共放得下多少生鲜：几座仓库加在一起。 */
   G.fishCap = (s) => G.STORE_IDS.reduce((n, id) => n + G.BUILDINGS[id].cap[s.buildings[id]], 0) + (G.has(s, 'basket') ? 10 : 0);
+  /** 有没有冰窖：鱼放过夜，第二天还算鲜的。 */
+  G.cellar = (s) => G.STORE_IDS.some((id) => s.buildings[id] >= G.BUILDINGS[id].ice);
   G.tableCount = (s) => G.BUILDINGS.restaurant.tables[s.buildings.restaurant];
   G.priceBonus = (s) => G.BUILDINGS.restaurant.bonus[s.buildings.restaurant] + (G.has(s, 'menu') ? 0.08 : 0);
   /** 菜谱上的价钱；时令菜、节日菜、节气菜、稀罕的鱼做的菜、地里来的新菜跟着灶台长。 */
@@ -244,7 +246,8 @@
     return target;
   }
 
-  G.serialize = (s) => JSON.stringify(G.Bazaar.pack(s));
+  /** 写成存档文件里的那段字。要写成字的只走这一条路：文件里楼的级数是老号，见 levels.js；身上的新衣裳给旧页面留了底，见 places/bazaar.js 的 Z.pack。 */
+  G.serialize = (s) => JSON.stringify(G.Levels.pack(G.Bazaar.pack(s)));
 
   /** 解析存档；坏数据返回 null。旧版本或缺字段的存档补齐后可继续用。 */
   G.deserialize = (json) => {
@@ -263,6 +266,7 @@
     if (before && data.buildings.restaurant > 1) data.side.free = 1;
     if (early) { data.gate.free = 1; data.lots = 2; }
     if (small && data.buildings.cottage > 4) data.home.fix.seaview = [14, 0];      // 那时候落地窗开在这儿，家具都照着它摆的
+    G.Levels.unpack(data);                                     // 往下楼的级数都是新号
     if (self) for (const id of Object.keys(data.stats.cooked)) if (data.stats.cooked[id] > 0) data.taught[id] = 1;
     data.v = G.SAVE_VERSION;
     // 旧版的首单礼物（鱼篓扩容、菜价加成）就是现在的两张锦囊

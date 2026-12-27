@@ -249,7 +249,7 @@ test('拿旧页面打开又存了一回，再回到新的：衣裳一身不少�
 test('一身新的都没有，存出去的跟从前一个样：旧页面认得', () => {
   const s = begin(20, 3);
   s.bazaar.clothes.indigo = 1; s.bazaar.wear = 'indigo';
-  assert.equal(G.serialize(s), JSON.stringify(s));
+  assert.equal(Z.pack(s), s);
 });
 
 // ---------- 穿上 ----------

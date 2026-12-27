@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const G = globalThis.G, { fresh } = require('./helpers.js');
 
-const VIEWS = [0, 1, 2, 3], LEVELS = [1, 2, 3, 4, 5, 6, 7];
+const VIEWS = [0, 1, 2, 3], LEVELS = [1, 2, 3, 4, 5];
 /** 小屋 lv 级、空空的一间，朝着 v 看。 */
 function look(lv, v) {
   const s = fresh(3);
@@ -56,7 +56,7 @@ test('每一格都换到屋里的一格，不撞车；一间屋里挨着的，�
 });
 
 test('朝东看：东墙在后头，左手是北；朝南、朝西一样一样换', () => {
-  const at = (v, x, y) => { const t = look(5, v).f.rect({ x, y, w: 1, h: 1 }); return [t.x, t.y]; };      // 五级：地上第 1–22 列、第 2–14 行
+  const at = (v, x, y) => { const t = look(3, v).f.rect({ x, y, w: 1, h: 1 }); return [t.x, t.y]; };      // 三级：地上第 1–22 列、第 2–14 行
   assert.deepEqual(at(0, 1, 2), [1, 2]);                   // 西北角：朝北看在左后头
   assert.deepEqual(at(1, 22, 2), [1, 2]);                  // 朝东看，左后头是东北角
   assert.deepEqual(at(1, 22, 14), [13, 2]);                // 右后头是东南角
@@ -66,7 +66,7 @@ test('朝东看：东墙在后头，左手是北；朝南、朝西一样一样�
 });
 
 test('几间屋：朝南朝北横着排，朝东朝西竖着排，当中让出一堵墙的高；门洞两头接得上', () => {
-  for (const lv of [6, 7]) for (const v of VIEWS) {
+  for (const lv of [4, 5]) for (const v of VIEWS) {
     const { p, f } = look(lv, v), side = v % 2 === 1;
     assert.equal(f.gates.length, p.gates.length);
     f.gates.forEach((g, i) => {
@@ -90,9 +90,9 @@ test('几间屋：朝南朝北横着排，朝东朝西竖着排，当中让出�
 });
 
 test('正门、院门：朝北在底下，朝东在右手，朝南在后墙上，朝西在左手；门里头那格紧挨着', () => {
-  for (const lv of [1, 5, 7]) for (const v of VIEWS) {
+  for (const lv of [1, 3, 5]) for (const v of VIEWS) {
     const { f } = look(lv, v), side = ['down', 'right', 'up', 'left'][v];
-    assert.equal(f.doors.length, lv === 7 ? 2 : 1);
+    assert.equal(f.doors.length, lv === 5 ? 2 : 1);
     for (const d of f.doors) {
       assert.equal(d.side, side);
       const [dx, dy] = { down: [0, 1], right: [1, 0], up: [0, -1], left: [-1, 0] }[side];
@@ -117,7 +117,7 @@ test('朝向跟着换：朝着东墙的，朝东看就是背影；转四下回�
 });
 
 test('挂墙上的：只有看着那面墙才在后头；换过去再换回来，还在原来那面、那一段', () => {
-  for (const lv of [1, 5, 7]) for (const v of VIEWS) {
+  for (const lv of [1, 3, 5]) for (const v of VIEWS) {
     const { p, f } = look(lv, v), side = v % 2 === 1;
     for (const q of p.rooms.filter((r) => !r.out)) {
       const o = { x: side ? 3.5 : q.x + 1.5, y: 0.25, w: 2, h: 1, r: v, room: side && q.id !== 'main' ? q.id : undefined };

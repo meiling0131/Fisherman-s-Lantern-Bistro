@@ -30,7 +30,7 @@ module.exports = ({ assert, forward, says, onScreen, settle, layout }) => {
   };
 
   async function spin({ p, touch, fingers }) {
-    await calm(p, 5, ['bookcase', 'loom', 'stool']);
+    await calm(p, 3, ['bookcase', 'loom', 'stool']);
     await furnish(p);
     // 头一次放下以前就能转：圆钮按一下转一面，转一圈回到正面
     await p.tap('.deco-tabs [data-id=mine]');
@@ -94,7 +94,7 @@ module.exports = ({ assert, forward, says, onScreen, settle, layout }) => {
 
   /** 整间屋转着看：走动的时候、布置的时候，手里空着、拖着东西；四面墙都能挂。 */
   async function views({ p, touch, fingers }) {
-    await calm(p, 5, ['scroll', 'bench', 'nianhua']);
+    await calm(p, 3, ['scroll', 'bench', 'nianhua']);
     await p.waitForFunction(() => !document.querySelector('.view-turn').hidden);
     const now = () => p.evaluate(() => { const o = G.Home.map.objects.find((q) => q.kind === 'bed'), m = G.Home.map, me = m.frame.unpt(G.player.x / 16, G.player.y / 16); return { v: G.state.home.view, name: document.querySelector(G.HomeUI.on() ? '.deco-view b' : '.view-turn b').textContent, bed: [o.at.x, o.at.y], size: [m.w, m.h], me: [Math.floor(me.x), Math.floor(me.y)] }; });
     const press = async (d) => { await p.tap(`${await p.evaluate(() => G.HomeUI.on()) ? '.deco-view' : '.view-turn'} [data-d="${d}"]`); await p.waitForTimeout(380); };
@@ -171,10 +171,10 @@ module.exports = ({ assert, forward, says, onScreen, settle, layout }) => {
   }
   views.indoors = true;
 
-  /** 布置的时候屋子放得够大：平板横着拿（照真机的两倍屏算），五级的整间屋一倍半，看得全；转屋的那对钮在两个角上，不挡墙中间。 */
+  /** 布置的时候屋子放得够大：平板横着拿（照真机的两倍屏算），三级的整间屋一倍半，看得全；转屋的那对钮在两个角上，不挡墙中间。 */
   async function roomy({ p }) {
     await p.evaluate(() => { Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true }); G.Render.resize(); });
-    await calm(p, 5, []);
+    await calm(p, 3, []);
     await furnish(p);
     const see = () => p.evaluate(() => {
       const b = G.Room.box(G.Home.map), v = G.Render, w = document.getElementById('world').getBoundingClientRect(), y = w.top + (b.y - v.cam.y) * v.scale, book = document.querySelector('.deco-book').getBoundingClientRect(), x = w.left + (b.x - v.cam.x) * v.scale;
@@ -183,14 +183,14 @@ module.exports = ({ assert, forward, says, onScreen, settle, layout }) => {
     });
     const q = await see();
     if (!q.wide) return;
-    assert.ok(q.scale >= 1.5, `五级的屋子只放了 ${q.scale} 倍`);
+    assert.ok(q.scale >= 1.5, `三级的屋子只放了 ${q.scale} 倍`);
     assert.ok(q.top >= -10 && q.bottom >= 30, `屋子出了格：上头 ${q.top}，离册子 ${q.bottom}`);
     assert.ok(q.apart > 400, `那对钮挨着，占了一行：隔 ${q.apart}`);
     assert.ok(q.name[0] > 20 && Math.abs(q.name[1]) < 2, `墙名写在屋子正上头：${q.name}`);
   }
 
   async function wings({ p, touch, fingers }) {
-    await calm(p, 7, ['screen', 'stool', 'scroll']);
+    await calm(p, 5, ['screen', 'stool', 'scroll']);
     await p.evaluate(() => G.Actor.place(G.player, 30, 8));
     await furnish(p);
     const view = () => p.evaluate(() => {
@@ -253,7 +253,7 @@ module.exports = ({ assert, forward, says, onScreen, settle, layout }) => {
   wings.indoors = true;
 
   async function yard({ p, touch }) {
-    await calm(p, 7);
+    await calm(p, 5);
     await p.evaluate(() => { delete G.state.flags.in_wing; delete G.state.flags.in_yard; G.Year.look = () => 'autumn'; G.Actor.place(G.player, 20, 8); G.player.dir = 'right'; });
     // 大按钮领着去厢房、去小院；进去说一句
     await says(p, '看看新接的厢房');
@@ -287,7 +287,7 @@ module.exports = ({ assert, forward, says, onScreen, settle, layout }) => {
   yard.indoors = true;
 
   async function lens({ p }) {
-    await calm(p, 7);
+    await calm(p, 5);
     await p.evaluate(() => { G.HomeFolk.clear(); G.HomeFolk.update = () => {}; });
     /** 站到这一格（带不带上哪一间），过两帧量一量：人离右边、下边那几个按钮多近（负的是压着了）、画面里有几成是她那间。 */
     const look = (x, y, i) => p.evaluate(async ([x, y, i]) => {
@@ -337,7 +337,7 @@ module.exports = ({ assert, forward, says, onScreen, settle, layout }) => {
     });
     assert.deepEqual(woke.first, woke.later);
     // 还是一间的小屋：照从前那样，整间按走到了几成来挪
-    await calm(p, 5);
+    await calm(p, 3);
     for (const [x, y] of [[1, 4], [11, 8], [22, 14]]) {
       const { cam } = await look(x, y, 0), was = await p.evaluate(() => {
         const R = G.Render, b = G.Room.box(G.Home.map), [x0, x1] = [b.x - 4, b.x + b.w + 4], at = x0 + R.w / 2 + (x1 - x0 - R.w) * (G.player.x / 16 - 1) / (G.Home.map.w - 2);
@@ -351,13 +351,13 @@ module.exports = ({ assert, forward, says, onScreen, settle, layout }) => {
 
   async function things({ p }) {
     const tabs = () => p.$$eval('.deco-tabs button', (list) => list.map((e) => e.dataset.id));
-    await calm(p, 6);
+    await calm(p, 4);
     await furnish(p);
     assert.ok((await tabs()).includes('yard'), '接了厢房，先看得见院子那页');
     await p.tap('.deco-tabs [data-id=yard]');
     assert.match(await p.textContent('.deco-list'), /小院/, '没院子的时候说一声等什么');
     await p.tap('.deco-done');
-    await calm(p, 7);
+    await calm(p, 5);
     await p.evaluate(() => { const s = G.state; s.inv.egg = 0; s.clock = 9; G.Year.look = () => 'summer'; G.Actor.place(G.player, 43, 9); });
     await furnish(p);
     await p.tap('.deco-tabs [data-id=yard]');
@@ -401,7 +401,7 @@ module.exports = ({ assert, forward, says, onScreen, settle, layout }) => {
   things.indoors = true;
 
   async function folk({ p }) {
-    await calm(p, 7);
+    await calm(p, 5);
     await p.evaluate(() => {
       const s = G.state;
       G.Home.leave();

@@ -42,7 +42,7 @@
   /** 点亮渔火。没攒满、或者正亮着，返回 false。 */
   L.light = (s) => {
     if (s.glow < 100 || L.active()) return false;
-    s.glow = 0;
+    s.glow = G.Decor.ember(s);
     s.daily.lamps++;
     L.left = L.dur = L.DUR + (G.has(s, 'longlamp') ? 8 : 0);
     L.result = { served: 0, earned: 0 };

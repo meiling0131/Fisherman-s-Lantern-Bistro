@@ -1,4 +1,4 @@
-// 输入：左手摇杆，右手点、拖着看别处、双指缩放，一个动作键，外加鼠标和键盘。
+// 输入：左手摇杆，右手点、拖着看别处、双指缩放，一个动作键，外加鼠标和键盘。在小屋里横着滑，整间屋跟着手指转（I.wheel，布置的时候 ui/home.js 也用它）。
 // 轻点一下 = G.Sim.tap；推摇杆 = G.Sim.steer；动作键 = G.Sim.act；关掉摇杆以后，按住地面朝手指走（G.Sim.hold）；在自家地里，手指划到哪人跟到哪。
 (function (G) {
   'use strict';
@@ -12,13 +12,15 @@
   const PINCH_GAP = 260;    // 两根手指前后脚落下来（毫秒），是捏合
   const ZONE = 0.45;        // 摇杆那半边占屏幕多宽
   const DEAD = 0.18, FULL = 0.6, SLOW = 0.45;    // 圈里多少不动、推到几成就是全速、最慢走几成
+  const FACE = [0.3, 170, 320];      // 在屋里横着滑过屏幕宽的几成，屋子转过去一面；最少、最多几个像素
+  const FRESH = 90;         // 松手前这么多毫秒里挪得多快，算甩出去的劲头
   const HOLD_EVERY = 0.12;  // 按住地面走路时多久更新一次目标（秒）
   const REPEAT = 0.35;      // 动作键按住不放，多久来一下（秒）
   const AGAIN = ['fish', 'tree', 'rock'];
 
   let el = null, stickEl = null, knobEl = null;
   const fingers = new Map();      // 按在画面上的手指：id -> { role, x0, y0, x, y, t0, … }
-  // role：tap 还没动 | stick 摇杆 | look 拖着看别处 | pinch 捏合 | walk 按住走路 | none 不管了
+  // role：tap 还没动 | press 右键按着还没动 | stick 摇杆 | look 拖着看别处 | turn 滑着转屋子 | pinch 捏合 | walk 按住走路 | none 不管了
   let pinch = null;               // { a, b, d, zoom }
   let key = null;                 // 动作键按着：{ t 离下一下还有多久 }
   let holdT = 0;
@@ -74,6 +76,30 @@
     knobEl.style.transform = `translate(${f.x - f.cx}px, ${f.y - f.cy}px)`;
   }
 
+  // ---------- 横着滑：转屋子 ----------
+
+  /** 手指从 x 那儿起横着滑，屋子跟着转，往右滑跟前的往右走。to(x) 滑到哪儿了；end 松手，quiet 是叫别的事打断了，不带劲头。 */
+  I.wheel = (x) => {
+    const face = G.clamp(el.getBoundingClientRect().width * FACE[0], FACE[1], FACE[2]), trail = [[performance.now(), x]];
+    return {
+      to(nx) {
+        const t = performance.now();
+        G.Home.slide((nx - trail[trail.length - 1][1]) / face);
+        trail.push([t, nx]);
+        while (t - trail[0][0] > FRESH) trail.shift();
+      },
+      end(quiet) {
+        const t = performance.now(), [t0, x0] = trail.find((q) => t - q[0] <= FRESH) || [t, 0];
+        G.Home.settle(quiet || t - t0 < 1 ? 0 : (trail[trail.length - 1][1] - x0) / face / (t - t0) * 1000);
+      },
+    };
+  };
+  /** 手指在画面上挪开了：屋里横着的是转屋子，别的是拖着看别处。 */
+  function drag(f) {
+    f.role = G.Home.inside && Math.abs(f.x - f.x0) > Math.abs(f.y - f.y0) ? 'turn' : 'look';
+    if (f.role === 'turn') f.wheel = I.wheel(f.x); else G.Render.look(f.x - f.x0, f.y - f.y0);
+  }
+
   // ---------- 手指 ----------
 
   /** 手指底下是什么。 */
@@ -98,10 +124,11 @@
     const x = e.clientX, y = e.clientY, now = performance.now();
     const f = { id: e.pointerId, mouse, role: 'tap', x0: x, y0: y, x, y, t0: now, zone: false };
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* 有的浏览器不支持，不要紧 */ }
-    if (mouse && e.button === 2) f.role = 'look';
+    if (mouse && e.button === 2) f.role = 'press';
     else {
-      const other = !mouse && [...fingers.values()].find((q) => !q.mouse && ((q.role === 'tap' && !q.onBase && now - q.t0 < PINCH_GAP) || (q.role === 'look' && !inZone(x))));
+      const other = !mouse && [...fingers.values()].find((q) => !q.mouse && ((q.role === 'tap' && !q.onBase && now - q.t0 < PINCH_GAP) || ((q.role === 'look' || q.role === 'turn') && !inZone(x))));
       if (other) {
+        if (other.role === 'turn') other.wheel.end(true);
         fingers.set(f.id, f);
         f.role = other.role = 'pinch';
         pinch = { a: other, b: f, d: Math.max(30, Math.hypot(x - other.x, y - other.y)), zoom: G.Render.zoom() };
@@ -123,16 +150,15 @@
     const dx = e.clientX - f.x, dy = e.clientY - f.y;
     f.x = e.clientX; f.y = e.clientY;
     if (f.role === 'look') G.Render.look(dx, dy);
+    else if (f.role === 'turn') f.wheel.to(f.x);
+    else if (f.role === 'press') { if (far(f) > (G.Home.inside ? STICK_MOVE : 0)) drag(f); }
     else if (f.role === 'pinch' && pinch) {
       const { a, b } = pinch;
       G.Render.zoom(pinch.zoom * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d);
       G.Render.look(dx / 2, dy / 2);
     } else if (f.role === 'tap') {
       if (f.zone && far(f) > STICK_MOVE) { const b = base(); if (f.onBase) grab(f, b.x, b.y); else grab(f, f.x0, f.y0); }
-      else if (far(f) > HOLD_MOVE) {
-        f.role = f.mouse || f.sweep || !stickOn() ? 'walk' : 'look';
-        if (f.role === 'look') G.Render.look(f.x - f.x0, f.y - f.y0);
-      }
+      else if (far(f) > HOLD_MOVE) { if (f.mouse || f.sweep || !stickOn()) f.role = 'walk'; else drag(f); }
     }
   }
 
@@ -153,6 +179,7 @@
     if (f.role === 'stick' && !quiet && !nudge(f)) { const v = push(f); G.Sim.coast(v.x, v.y); }
     if (f.role === 'pinch' && pinch) { for (const q of [pinch.a, pinch.b]) q.role = 'none'; pinch = null; G.Render.letGo(); }
     if (f.role === 'look') G.Render.letGo();
+    if (f.role === 'turn') f.wheel.end(quiet);
   }
   function up(e) {
     const f = fingers.get(e.pointerId);

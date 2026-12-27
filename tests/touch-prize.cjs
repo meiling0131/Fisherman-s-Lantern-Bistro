@@ -9,7 +9,7 @@ module.exports = ({ assert, open, forward, settle, says }) => {
     await p.evaluate(([day, tokens, o]) => {
       const s = G.state;
       Object.assign(s, { coins: 9000, wood: 400, stone: 400, day, clock: o.clock || 15, open: false, draws: 99, lots: 0 }); s.quest.index = 99; s.flags.told = 999; s.flags.wished = true; s.flags.hopes = 9; s.tale.from = 1; s.tale.home = o.home || 0;
-      Object.assign(s.buildings, { restaurant: 6, stove: 5, storage: 4, bazaar: 5, cottage: 4 });
+      Object.assign(s.buildings, { restaurant: 6, stove: 5, storage: 4, bazaar: 5, cottage: 3 });
       s.gate.free = s.side.free = s.wear.seen = 1; s.zhou.seen = 2;
       for (const { id } of G.Side.ARCS.flatMap((a) => a.steps)) s.side.seen[id] = 20;
       for (const e of G.ERRANDS) s.quest.side[e.id] = 2;

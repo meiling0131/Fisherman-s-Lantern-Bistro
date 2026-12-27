@@ -69,9 +69,9 @@ test('手上那一堆记一个平均成色：好的掺了平常的就往下落�
   F.work(s, 0);
   assert.equal(s.inv.veg, 3);
   assert.equal(s.farm.fine.veg, 2);
-  s.buildings.garden = 3; s.garden.ripe = true;
+  s.buildings.garden = 2; s.garden.ripe = true;
   G.Building.harvestGarden(s);
-  assert.ok(Math.abs(s.farm.fine.veg - (3 * 2) / 17) < 0.02);
+  assert.ok(Math.abs(s.farm.fine.veg - (3 * 2) / 11) < 0.02);
   s.farm.fine.rice = 0; s.farm.fine.radish = 2; s.inv.radish = 4;
   G.bus.emit('shop:buy', { item: 'radish', n: 4, cost: 1 });      // 买的时候背包里已经加上了
   assert.equal(s.farm.fine.radish, 0);

@@ -106,7 +106,7 @@
       const body = {
         v: deps.version, device,
         savedAt: snap.savedAt || 0, day: snap.day, coins: snap.coins, level: snap.buildings.restaurant,
-        blob: JSON.stringify(snap),
+        blob: G.serialize(snap),
       };
       mine.add(body.savedAt);
       let p;

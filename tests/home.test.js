@@ -144,7 +144,7 @@ test('屋里存的档，读回来一样', () => {
   const s = start({ day: 3 });
   s.coins = 77;
   wake();
-  const back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const back = G.deserialize(G.serialize(G.Sim.snapshot()));
   assert.deepEqual([back.day, back.clock, back.coins], [3, 6, 77]);
 });
 
@@ -332,6 +332,6 @@ test('日结界面上存的档，也记得睡得足', () => {
   start({ clock: 21 });
   H().enter();
   G.Sim.sleep();
-  const back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const back = G.deserialize(G.serialize(G.Sim.snapshot()));
   assert.deepEqual([back.day, back.daily.rested], [2, true]);
 });

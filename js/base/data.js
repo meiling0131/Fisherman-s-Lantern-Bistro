@@ -56,14 +56,15 @@
       levels: [null, cost(500, 25, 10, 2), cost(3200, 45, 30, 3), cost(10000, 80, 60, 4), cost(42000, 200, 140, 6)],
     },
     garden: {
-      name: '菜园', max: 6, start: 0, req: [0, 1, 2, 3, 3, 4, 5],
-      levels: [null, cost(300, 15, 5, 1), cost(1600, 30, 20, 2), cost(5000, 60, 45, 3), cost(14000, 90, 70, 4), cost(36000, 150, 120, 5), cost(80000, 230, 200, 6)],
-      yield: [0, 4, 8, 14, 24, 38, 56], scallion: [0, 0, 0, 0, 3, 5, 8], ginger: [0, 0, 0, 0, 2, 3, 5],
+      name: '菜园', max: 5, start: 0, req: [0, 1, 2, 3, 4, 5],
+      levels: [null, cost(300, 15, 5, 1), cost(1600, 30, 20, 2), cost(16000, 90, 70, 4), cost(36000, 150, 120, 5), cost(80000, 230, 200, 6)],
+      yield: [0, 4, 8, 24, 38, 56], scallion: [0, 0, 0, 3, 5, 8], ginger: [0, 0, 0, 2, 3, 5],
     },
+    // ice 是几级起带冰窖：鱼放过夜还是鲜的，见 G.cellar
     storage: {
-      name: '仓库', max: 7, start: 0,
-      levels: [null, cost(400, 20, 10, 1), cost(2400, 40, 35, 2), cost(8000, 70, 80, 3), cost(24000, 160, 80, 4), cost(60000, 260, 160, 6), cost(96000, 360, 220, 7), cost(160000, 480, 300, 8)],
-      cap: [30, 50, 90, 160, 250, 400, 560, 760],
+      name: '仓库', max: 6, start: 0, ice: 6,
+      levels: [null, cost(400, 20, 10, 1), cost(2400, 40, 35, 2), cost(8000, 70, 80, 3), cost(52000, 240, 140, 6), cost(230000, 420, 260, 8), cost(420000, 560, 360, 10)],
+      cap: [30, 50, 90, 160, 400, 760, 1200],
     },
     // 工棚：有了它才请得到工匠，一位工匠能多盖一处。crew 能请几位，hurry 工期打几折
     yard: {
@@ -159,16 +160,16 @@
     },
     // ---- 自己住的小屋，见 places/home.js、places/decor.js。size 是屋里几格宽、几格高（连墙算），rows 是后墙能挂几排；第几天能动工见 village/gates.js ----
     cottage: {
-      name: '小屋', max: 7, start: 1, req: [0, 1, 1, 3, 4, 5, 6, 6],
-      levels: [null, null, cost(600, 30, 10, 2), cost(5000, 90, 50, 3), cost(22000, 160, 120, 5), cost(70000, 260, 220, 7), cost(150000, 280, 260, 8), cost(280000, 400, 380, 10)],
-      size: [null, [9, 9], [13, 10], [16, 12], [20, 14], [24, 16], [37, 16], [52, 16]], rows: [0, 1, 2, 2, 2, 2, 2, 2],      // 六级往东接一间厢房，七级再往东圈一片院子，一间一间见 H.rooms
-      gives: ['', '一张床，一张桌，转得开身', '宽出四格，后墙抬高，上下能挂两排', '再宽三格、深两格，大件摆得开', '再宽四格、深两格，后墙能挂三十来样', '正屋最大，抵得上六间旧屋，多一扇看海的落地窗', '往东再接一间厢房，穿过月洞门就是，后墙也能挂', '厢房外头圈一片小院，有井，有柿子树，抬头就是天'],
-      done: ['', '', '小屋扩好了', '小屋又扩了一回', '小屋又扩了一回', '小屋又扩了一回', '小屋又扩了一回', '小屋全盖好了'],
+      name: '小屋', max: 5, start: 1, req: [0, 1, 2, 4, 6, 6],
+      levels: [null, null, cost(2400, 70, 35, 3), cost(48000, 240, 190, 6), cost(150000, 280, 260, 8), cost(280000, 400, 380, 10)],
+      size: [null, [9, 9], [16, 12], [24, 16], [37, 16], [52, 16]], rows: [0, 1, 2, 2, 2, 2],      // 四级往东接一间厢房，五级再往东圈一片院子，一间一间见 H.rooms
+      gives: ['', '一张床，一张桌，转得开身', '宽出七格、深三格，后墙抬高，上下能挂两排', '正屋最大，抵得上六间旧屋，多一扇看海的落地窗', '往东再接一间厢房，穿过月洞门就是，后墙也能挂', '厢房外头圈一片小院，有井，有柿子树，抬头就是天'],
+      done: ['', '', '小屋扩好了', '小屋又扩了一回', '小屋接上厢房了', '小屋全盖好了'],
     },
   };
   // 仓库能盖三座：造价一样，名字、先要有什么、多放多少不一样，装的加在一起
   G.STORE_IDS = ['storage', 'storage2', 'storage3'];
-  const store = (name, reqRestaurant, needs) => Object.assign({}, G.BUILDINGS.storage, { name, reqRestaurant, needs, cap: [0, 30, 60, 120, 200, 320, 440, 600] });
+  const store = (name, reqRestaurant, needs) => Object.assign({}, G.BUILDINGS.storage, { name, reqRestaurant, needs, cap: [0, 30, 60, 120, 320, 600, 900] });
   G.BUILDINGS.storage2 = store('二号仓库', 3, { storage: 2 });
   G.BUILDINGS.storage3 = store('三号仓库', 4, { storage2: 2 });
   G.HOUSE_IDS = ['house1', 'house2', 'house3', 'house4', 'house5', 'house6'];
@@ -202,8 +203,7 @@
     if (id === 'workshop') { const t = G.TOOLS[lv]; return `${t.name}，射程 ${t.range} 格`; }
     if (def === G.BUILDINGS.house) return `${lv} 位居民`;
     if (id === 'garden') return `每天 ${def.yield[lv]} 份蔬菜` + (def.scallion[lv] ? `，带 ${def.scallion[lv]} 把葱、${def.ginger[lv]} 块姜` : '');
-    if (id === 'storage') return `生鲜上限 ${def.cap[lv]}`;
-    if (G.STORE_IDS.includes(id)) return `生鲜上限再加 ${def.cap[lv]}`;
+    if (G.STORE_IDS.includes(id)) return `生鲜上限${id === 'storage' ? '' : '再加'} ${def.cap[lv]}${lv < def.ice ? '' : '，带冰窖：鱼放过夜还是鲜的'}`;
     if (id === 'pier') return lv === 1 ? '可叉深海鱼' : lv === 2 ? '可叉远海鱼' : '灯塔，旅客更多';
     if (id === 'traps') return `一共 ${lv + 1} 只，收一只就全收`;
     if (id === 'line') return `${def.parts[lv]}：${def.gives[lv]}`;

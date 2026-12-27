@@ -240,7 +240,7 @@ test('开着门存的档：读进来是关着的，到了饭点自己再开；�
   const s = start(12);
   home();
   play(0.2);
-  let back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  let back = G.deserialize(G.serialize(G.Sim.snapshot()));
   assert.equal(back.open, false);
   G.Sim.init(back);
   home();
@@ -249,7 +249,7 @@ test('开着门存的档：读进来是关着的，到了饭点自己再开；�
   assert.equal(back.open, true);
   assert.equal(log.length, 0, '这一市开门的话已经说过了');
   G.Sim.toggleOpen();
-  back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  back = G.deserialize(G.serialize(G.Sim.snapshot()));
   G.Sim.init(back);
   home();
   play(0.2);

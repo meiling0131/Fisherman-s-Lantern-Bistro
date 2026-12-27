@@ -493,7 +493,7 @@ test('老存档读进来不缺东西；喂到一半、指到一半回了村，�
   near(D.left(s)[0]);
   until(() => deer().mode === 'point', 20);
   G.addItem(s, 'matsutake', 2);
-  const saved = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const saved = G.deserialize(G.serialize(G.Sim.snapshot()));
   assert.equal(saved.inv.matsutake, 2, '背着的也存下来');
   assert.equal(D.fed(saved), 5);
   G.Town.back('night');

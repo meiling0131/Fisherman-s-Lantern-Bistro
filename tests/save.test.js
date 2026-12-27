@@ -10,8 +10,13 @@ const KEY = 'yuhuo-xiaoguan.save.v1', LAST = 'yuhuo-xiaoguan.last';
 const code = ['base/carry.js', 'base/cloudsync.js', 'ui/save.js'].map((f) => new Function('globalThis', 'window', 'navigator', fs.readFileSync(join(__dirname, '../js', f), 'utf8')));
 const rules = {};
 code[0]({ G: rules }, {}, {});
-const raw = (day, clock, did, more) => JSON.stringify(Object.assign({ v: 1, savedAt: day, day, clock, coins: 0, buildings: { restaurant: 5 }, did }, more));
+/** 存着的一份。lv 替楼的级数站岗：文件里写老号（30），手里是新号（3），哪条路漏了换，底下几处当场就红。 */
+const raw = (day, clock, did, more) => JSON.stringify(Object.assign({ v: 1, savedAt: day, day, clock, coins: 0, buildings: { restaurant: 5 }, lv: 30, did }, more));
+const filed = (text) => { let s = null; try { s = JSON.parse(text); } catch (e) { /* 不是存档 */ } if (s && s.did) assert.equal(s.lv, 30, '文件里要写老号'); return s; };
 const dids = (text) => { try { return JSON.parse(text).did; } catch (e) { return []; } };
+
+/** 读一份出来，换成手里的样子；坏的读不出来。 */
+const read = (text) => { const s = filed(text); return s && Array.isArray(s.did) ? Object.assign(s, { lv: 3 }) : null; };
 
 /** 一个浏览器存着的东西。full：满了，留底写不进去，别的照常；room：一共放得下多少字；left：再写几回这一页就让系统收走了；deaf：往后第几下读会断一下。 */
 function browser(text) {
@@ -20,7 +25,7 @@ function browser(text) {
     full: false, room: Infinity, left: Infinity, deaf: 0, pages: [],
     size: () => [...m.values()].join('').length,
     getItem: (k) => { if (box.deaf && !--box.deaf) throw new Error('没读着'); return m.has(k) ? m.get(k) : null; },
-    setItem: (k, v) => { if (--box.left < 0) return; if ((box.full && /kept$/.test(k)) || box.size() - (m.get(k) || '').length + v.length > box.room) throw new Error('满了'); m.set(k, String(v)); },
+    setItem: (k, v) => { if (--box.left < 0) return; if ((box.full && /kept$/.test(k)) || box.size() - (m.get(k) || '').length + v.length > box.room) throw new Error('满了'); filed(v); m.set(k, String(v)); },
     removeItem: (k) => m.delete(k),
     has: (word) => [...m.values()].some((v) => v.includes(word)),
   };
@@ -35,13 +40,13 @@ function open(box, { hot, mark, claude } = {}) {
   const p = { G, ask: null, said: [], foot: '', told: 0 }, hear = (t) => { if (/更新以前/.test(t)) p.told++; };
   Object.assign(G, {
     bus: { on: (e, fn) => { hears[e] = fn; } },
-    newState: () => JSON.parse(raw(1, 6, [], { savedAt: 0 })),
+    newState: () => JSON.parse(raw(1, 6, [], { savedAt: 0, lv: 3 })),
     isBlank: (s) => s.day === 1 && !s.did.length,
-    serialize: (s) => JSON.stringify(s),
+    serialize: (s) => { assert.equal(s.lv, 3, '手里的是新号'); return JSON.stringify(Object.assign({}, s, { lv: 30 })); },
     fmtTime: (h) => h + ' 点',
-    deserialize: (t) => { try { const s = JSON.parse(t); return Array.isArray(s.did) ? s : null; } catch (e) { return null; } },
-    Sim: { paused: false, snapshot: () => Object.assign(JSON.parse(JSON.stringify(G.state)), { savedAt: ++open.now }) },
-    Main: { begin: (s) => { p.ask = p.panel = null; if (!s.bad) G.state = s; return !s.bad; } },
+    deserialize: read,
+    Sim: { paused: false, snapshot: () => Object.assign(structuredClone(G.state), { savedAt: ++open.now }) },
+    Main: { begin: (s) => { assert.equal(s.lv, 3, '接到手里的是新号'); p.ask = p.panel = null; if (!s.bad) G.state = s; return !s.bad; } },
     Panels: { confirm: (o) => { p.ask = o; }, shut() {}, isOpen: () => !!(p.ask || p.panel), current: () => '', open: (id) => { p.panel = id; }, redraw() {} },
     UI: {
       toast: (t) => { p.said.push(t); hear(t); }, titleShown: () => title, showTitle: (has, said) => { title = true; p.foot = said || ''; hear(p.foot); },
@@ -68,7 +73,7 @@ function open(box, { hot, mark, claude } = {}) {
     yes: () => answer('onYes'), no: () => answer('onNo'),
     pick: (word) => answer(p.ask.yes.includes(word) ? 'onYes' : 'onNo'),
     /** 网页更新了：照着手里的，换一页接着玩。 */
-    renew: () => open(box, { hot: G.Sim.snapshot(), mark: S.mark() }),
+    renew: () => { const { state, mark: own } = S.hand(); return open(box, { hot: state && G.deserialize(JSON.stringify(state)), mark: own }); },
     restart: () => { if (S.wipe()) { G.Main.begin(G.newState()); if (title) G.UI.enter(); else S.now('reset'); } },
   });
 }
@@ -331,8 +336,8 @@ test('停在标题页的时候存着的被盖了：重新开始、搬一份进�
     const c = open(box);
     if (at !== '标题页') c.start();
     a.play(9, 10); a.hide();
-    if (how === '重新开始') c.restart(); else if (how === '搬一份进来') c.S.swap(JSON.parse(raw(12, 9, [7])), 'carry', '');
-    else { const k = c.S.kept().find((q) => q.why === 'build'); c.S.swap(JSON.parse(k.raw), 'back', '', k); }
+    if (how === '重新开始') c.restart(); else if (how === '搬一份进来') c.S.swap(read(raw(12, 9, [7])), 'carry', '');
+    else { const k = c.S.kept().find((q) => q.why === 'build'); c.S.swap(read(k.raw), 'back', '', k); }
     for (const did of [2, 9]) assert.ok(c.S.kept().some((k) => dids(k.raw).includes(did)), [how, at, did].join(' '));
     assert.deepEqual(main(box), how === '重新开始' ? [1, 6] : how === '搬一份进来' ? [12, 9] : [36, 11]);
   }
@@ -359,10 +364,10 @@ test('留底里换得下手里的，可是放不下旧标签页那份：也先�
   for (const how of ['重新开始', '搬一份进来']) {
     const box = browser(raw(36, 11, [1])), a = old(box), b = open(box);
     a.start(); b.start();
-    for (const day of [10, 11, 12, 13]) b.S.swap(JSON.parse(raw(day, 9, [day])), 'carry', '');
+    for (const day of [10, 11, 12, 13]) b.S.swap(read(raw(day, 9, [day])), 'carry', '');
     a.play(3, 0); a.hide();
     box.room = box.size() + 20;
-    if (how === '重新开始') b.restart(); else b.S.swap(JSON.parse(raw(14, 9, [14])), 'carry', '');
+    if (how === '重新开始') b.restart(); else b.S.swap(read(raw(14, 9, [14])), 'carry', '');
     assert.match(b.ask.text, /留不下底/, how);
     assert.deepEqual([b.G.state.day, dids(box.getItem(KEY))], [13, [1, 3]], how);
   }
@@ -401,7 +406,7 @@ test('停在标题页并排放着：那边过了一天，这边写的日子跟�
 test('别的页面只点了一下「继续游戏」，什么都没干：这边换上别的时候，不为它多占一个留底的位置', () => {
   const box = browser(raw(36, 11, [1])), a = open(box), b = open(box);
   b.start();
-  a.S.swap(JSON.parse(raw(12, 9, [7])), 'carry', '');
+  a.S.swap(read(raw(12, 9, [7])), 'carry', '');
   assert.deepEqual(a.days(), [['swap', 36], ['build', 36]]);
 });
 
@@ -441,7 +446,7 @@ test('换上来的一份开不了局：接着玩原来那份，存着的、留�
   const box = browser(raw(36, 11, [1])), a = open(box);
   a.start(); a.play(2);
   const kept = a.days();
-  assert.equal(a.S.swap(JSON.parse(raw(50, 9, [8], { bad: true })), 'carry', '接上了'), false);
+  assert.equal(a.S.swap(read(raw(50, 9, [8], { bad: true })), 'carry', '接上了'), false);
   assert.deepEqual([a.G.state.day, a.G.state.did, a.title()], [36, [1, 2], false]);
   assert.deepEqual(a.days(), kept, '没换成，不多占一个位置');
   a.hide();
@@ -541,17 +546,17 @@ test('设备满得一个字都写不进：存着的照样读得出来，不当�
 });
 
 test('网页更新以后接着玩：别的页面玩得更久，不拿手里的盖；没有别的页面，照常接着存', () => {
-  const box = browser(raw(41, 20, [1, 2])), a = open(box, { hot: JSON.parse(raw(36, 11, [1])) });
+  const box = browser(raw(41, 20, [1, 2])), a = open(box, { hot: read(raw(36, 11, [1])) });
   a.S.now('auto'); a.frame();
   assert.deepEqual([main(box), a.G.state.day, a.title()], [[41, 20], 41, true]);
   // 别的页面重新开始了：那份再短，也不拿手里的盖掉
-  const anew = browser(raw(3, 20, ['新的一局'])), c = open(anew, { hot: JSON.parse(raw(36, 11, [1])) });
+  const anew = browser(raw(3, 20, ['新的一局'])), c = open(anew, { hot: read(raw(36, 11, [1])) });
   c.S.now('auto'); c.frame();
   assert.deepEqual([main(anew), c.G.state.day, c.title()], [[3, 20], 3, true]);
   assert.ok(c.days().some(([, day]) => day === 36));
   // 交接的时候又走了几帧，存着的比手里的晚一眨眼，还是自己那份
   for (const clock of [11, 11.25]) {
-    const own = browser(raw(36, clock, [1])), b = open(own, { hot: JSON.parse(raw(36, 11.2, [1, 3])) });
+    const own = browser(raw(36, clock, [1])), b = open(own, { hot: read(raw(36, 11.2, [1, 3])) });
     assert.equal(b.S.status.savedAt, 36);
     assert.equal(b.S.now('auto'), true);
     assert.deepEqual([main(own), b.title(), b.days()], [[36, 11.2], false, [['build', 36]]]);
@@ -661,8 +666,8 @@ test('乱按四千回：新页面随便开几个、并排放着，再加一个�
     answer: (w) => { const p = w.cur, was = p && p.G && p.G.state; if (p && p.ask) { if (rnd(2)) p.yes(); else p.no(); if (p.G.state !== was) owns(w, p); } },
     renew: (w) => { const p = w.cur; if (p && p.S && busy(p)) { const q = p.renew(), swap = (x) => (x === p ? q : x); w.pages = w.pages.map(swap); w.seen = w.seen.map(swap); w.cur = q; w.own = swap(w.own); } },
     restart: (w) => { const p = w.cur; if (p && p.S && !p.ask && !p.G.isBlank(p.G.state)) { p.restart(); owns(w, p); } },
-    carry: (w) => { const p = w.cur; if (p && p.S && !p.ask) { p.S.swap(JSON.parse(raw(20, 9, [++id])), 'carry', ''); owns(w, p); } },
-    back: (w) => { const p = w.cur, k = p && p.S && !p.ask && p.S.kept()[rnd(4)]; if (k) { p.S.swap(JSON.parse(k.raw), 'back', '', k); owns(w, p); } },
+    carry: (w) => { const p = w.cur; if (p && p.S && !p.ask) { p.S.swap(read(raw(20, 9, [++id])), 'carry', ''); owns(w, p); } },
+    back: (w) => { const p = w.cur, k = p && p.S && !p.ask && p.S.kept()[rnd(4)]; if (k) { p.S.swap(read(k.raw), 'back', '', k); owns(w, p); } },
   };
   names.push(...Object.keys(ops), 'play', 'start', 'go');
   /** 每件事现在在哪儿：main 存着的，hand 哪一页手里的，shelf 留底里的（在哪一组），full 哪几组满了。 */

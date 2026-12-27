@@ -538,7 +538,7 @@ test('走开、回来、半夜被送回、存档读回：手上的鲜叶、炒�
   assert.equal(JSON.stringify(me(s).bag), was);
   s.clock = 23.9; run(20);
   assert.equal(G.Town.at, '', '半夜有车送她回去');
-  const q = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const q = G.deserialize(G.serialize(G.Sim.snapshot()));
   assert.equal(JSON.stringify(q.towns.grove.bag), was);
   const old = JSON.parse(G.serialize(s));
   delete old.towns.grove;

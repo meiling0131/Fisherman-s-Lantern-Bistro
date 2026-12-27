@@ -36,7 +36,7 @@ function snap(day, more) {
 /** 这份状态存到云端是什么样。 */
 const docOf = (s, device) => ({
   v: G.SAVE_VERSION, device, savedAt: s.savedAt, day: s.day, coins: s.coins,
-  level: s.buildings.restaurant, blob: JSON.stringify(s),
+  level: s.buildings.restaurant, blob: G.serialize(s),
 });
 
 function make(opts) {
@@ -431,6 +431,22 @@ test('云端那份就是本机这份（上次写的，之后没有新进度）�
   assert.equal(ref.writes.length, 0);
   sync.save(snap(3, { coins: 500 }), 'auto'); sync.tick();
   assert.equal(ref.writes.length, 1, '有了新进度再写');
+});
+
+test('楼的级数：写到云端的是老号，还没更新的那台看得懂；读回来还是手里这几级，不当成两份', () => {
+  const s = snap(9);
+  Object.assign(s.buildings, { storage: 4, garden: 3, cottage: 5 });
+  const { ref, sync } = make({ snapshot: () => s });
+  ref.emit(null);
+  sync.save(s, 'day:end');
+  assert.equal(ref.writes.length, 1);
+  const { blob } = ref.writes[0], levels = (b) => [b.storage, b.garden, b.cottage];
+  assert.deepEqual(levels(JSON.parse(blob).buildings), [5, 4, 7]);
+  assert.deepEqual(levels(G.deserialize(blob).buildings), [4, 3, 5]);
+  const again = make({ snapshot: () => G.deserialize(blob), local: () => ({ day: 9, coins: s.coins, level: s.buildings.restaurant, savedAt: s.savedAt }), seen: s.savedAt });
+  again.ref.emit(docOf(G.deserialize(blob), 'dev-A'));
+  again.sync.save(G.deserialize(blob), 'auto');
+  assert.deepEqual([again.env.asks.length, again.ref.writes.length], [0, 0]);
 });
 
 test('见过的云端那份读不出来也不要紧：有存档照常写', () => {

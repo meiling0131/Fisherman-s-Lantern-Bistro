@@ -350,7 +350,7 @@ test('半路存档重开：取菜的时候、上了船、在外头，菜一份�
     const s = dusk(), was = afloat(s);
     run(120, () => at(s));
     assert.ok(at(s), String(at));
-    const t = G.deserialize(JSON.stringify(G.Sim.snapshot())), seed = Object.keys(dine(t).fed).length;
+    const t = G.deserialize(G.serialize(G.Sim.snapshot())), seed = Object.keys(dine(t).fed).length;
     G.Sim.init(t); G.Home.leave();
     assert.equal(afloat(t), was - need(Object.keys(dine(t).fed)));
     assert.equal(C.aboard(), dine(t).on === 2 ? 2 : 0);

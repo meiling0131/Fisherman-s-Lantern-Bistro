@@ -696,7 +696,7 @@
     let c = A.draw(o.id, frame(o, env.time), o.r, env.state);
     if (o.on === 'floor' && env.snowy && o.out) c = c.snow || (c.snow = G.Objects.kit.snowed(c, 2));      // 院子里的落着雪
     const x = o.x * TILE + Math.round((o.w * TILE - c.width) / 2), bottom = (o.y + o.h) * TILE;
-    if (o.box) return { c, x, y: Math.round((o.box[0] + o.box[1] - c.height) / 2), sort: -49 };
+    if (o.box) return { c, x: G.Room.across(o, c.width), y: Math.round((o.box[0] + o.box[1] - c.height) / 2), sort: o.low ? o.base * TILE - 0.6 : -49 };      // 挂在隔墙上的，就在那道墙跟前
     if (o.on === 'rug') return { c, x, y: o.y * TILE + Math.round((o.h * TILE - c.height) / 2), sort: -44 };
     return { c, x, y: bottom - c.height + 1, sort: bottom - 1 };
   };

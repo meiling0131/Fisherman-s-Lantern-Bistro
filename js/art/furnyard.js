@@ -1,4 +1,4 @@
-// 小院的画：天和远处、花墙、篱笆、院门、青砖路，井和柿子树。小屋转到哪一面，后头、两边、跟前就画哪一面。盖到七级才用得上，开局以后才下载；没下到以前院子是一片草色。
+// 小院的画：天和远处、花墙、篱笆、院门、青砖路，井和柿子树。小屋转到哪一面，后头、两边、跟前就画哪一面。盖了小院才用得上，开局以后才下载；没下到以前院子是一片草色。
 // 坐标是院子地面的逻辑像素，(0, 0) 是眼下这一面地面的左上角，也就是后头那道墙的墙脚。朝北那一面宽 W、深 D，院门在 DOOR；别的面都从它换算。
 (function (G) {
   'use strict';
@@ -37,6 +37,8 @@
   const pen = (b, K) => { const q = (x, y, w, h, col) => { b.r(x + K.l, y + K.t, w, h, col); return q; }; return q; };
 
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], RIM = 36;
+  /** 转到一半的时候，院墙外头四边只留这么一圈；挨着屋子的那边不留。 */
+  const RING = FACES.map(({ v, w, h, left, right, front }) => { const [l, r, b] = [left, right, front].map((side) => (side === 'house' ? 8 : RIM)); return { v, w, h, l, r, b, t: RIM, W: l + w + r, H: RIM + h + b }; });
   /** 院子外头那一圈，往外一点点化进黑里，别像一张贴上去的画。 */
   const melt = (b, K) => {
     const d = b.g.getImageData(0, 0, b.w, b.h), a = d.data, west = K.l > 8, east = K.r > 8;
@@ -100,8 +102,9 @@
   // ---------- 地面、远处、四边 ----------
   /** 哪儿铺着青砖（朝北那面的坐标）：月洞门进来一条，当中一片坪，再一条通院门，出了院门接着往外铺。gy 是月洞门上沿。 */
   const paved = (x, y, gy) => (y >= D ? Math.abs(x - DOOR) < 17 : (y >= gy && y < gy + 32 && x < DOOR + 16) || (x >= DOOR - 16 && x < DOOR + 16 && y >= Math.min(gy, 64)) || (x >= 48 && x < 160 && y >= 64 && y < 160 && !((x < 56 || x >= 152) && (y < 72 || y >= 152))));
-  const land = (look, gy, v) => memo(`land:${look}:${gy}:${v}`, () => {
-    const K = FACES[v], { w, h, l, t } = K, b = Px.brush(K.W, K.H), r = pen(b, K), q = LOOK[look], white = look === 'snow', X0 = -l, X1 = w + K.r, FULL = X1 - X0;
+  /** 连墙带地画好的一张；bare 只要地：草、青砖，院墙外头只留一圈，转到一半的时候用。 */
+  const land = (look, gy, v, bare) => memo(`land:${look}:${gy}:${v}:${bare ? 1 : 0}`, () => {
+    const K = bare ? RING[v] : FACES[v], { w, h, l, t } = K, b = Px.brush(K.W, K.H), r = pen(b, K), q = LOOK[look], white = look === 'snow', X0 = -l, X1 = w + K.r, FULL = X1 - X0;
     const brick = (x, y) => paved(...un(v, x, y), gy), [gx, gz] = pt(v, DOOR, D);                        // gx gz：院门正中
     const veil = (x, y, w1, h1, a) => { b.g.fillStyle = `rgba(40,34,60,${a})`; b.g.fillRect(x + l, y + t, w1, h1); };
 
@@ -128,6 +131,7 @@
     for (let i = 0; i < 84; i++) { const [x, y] = pt(v, 6 + hash2(i, 61) * (W - 12), 8 + hash2(61, i) * (D - 14)); if (!brick(x, y) && !brick(x + 4, y + 3) && x < w - 5 && y > 5) tuft(Math.round(x), Math.round(y), i); }
     for (let i = 0; i < 90; i++) { const x = Math.round(X0 + hash2(i, 63) * FULL), y = Math.round(6 + hash2(63, i) * (h + K.b - 10)); if ((x < -22 || x > w + 20 || y > h + 20) && !brick(x, y) && !brick(x + 4, y + 3)) tuft(x, y, i); }
     if (look === 'autumn') for (let i = 0; i < 46; i++) { const k = hash2(i, 77) * 6.28, d = 8 + hash2(i, 78) * 40, [x, y] = pt(v, 56 + Math.cos(k) * d, 50 + Math.sin(k) * d * 0.55); if (y > 4) r(Math.round(x), Math.round(y), 2, 1, ['#e2602f', '#d2452c', '#f0a03a'][i % 3]); }
+    if (bare) return melt(b, K);
 
     // ---- 望出去的 ----
     const [dk, lt] = q.crown, faint = (c, k) => mix(c, '#dcecf0', k);
@@ -299,8 +303,8 @@
   });
 
   // ---------- 从村里看 ----------
-  const FRONT = 6;                                       // 比五级的小屋往前多出来几像素
-  /** 六级、七级的小屋：东边往前接出一间厢房，一扇圆窗；七级西边再圈一道篱笆，里头一棵柿子树。占的格子不变。base 是五级的样子。 */
+  const FRONT = 6;                                       // 比三级的小屋往前多出来几像素
+  /** 四级、五级的小屋：东边往前接出一间厢房，一扇圆窗；五级西边再圈一道篱笆，里头一棵柿子树。占的格子不变。base 是三级的样子。 */
   G.Objects.annex = (base, lv, look) => {
     const { house, snowed } = G.Objects.kit, b = Px.brush(Math.max(70, base.width), base.height + FRONT), y1 = b.h, white = look === 'snow';
     b.put(base, (b.w - base.width) >> 1, 0);
@@ -309,7 +313,7 @@
       k.r(x + 4, y + 13, 12, 2, '#8a5630'); for (let i = 0; i < 6; i++) k.p(x + 4 + i * 2, y + 12, ['#5fae4a', '#f29aa6', '#5fae4a', '#ffd24a'][i % 4]);
     } });
     b.put(wing, b.w - wing.width, y1 - wing.height);
-    if (lv > 6) {
+    if (lv > 4) {
       const t = G.FarmArt.fruit('persimmon', look, look === 'autumn'), x1 = 25;
       b.put(t, 0, y1 - t.height - 3);
       for (let x = 1; x < x1; x += 3) b.r(x, y1 - 11, 2, 10, BAM[1]).r(x, y1 - 11, 1, 10, BAM[0]).p(x, y1 - 12, white ? '#ffffff' : BAM[0]);
@@ -321,19 +325,32 @@
   };
 
   // ---------- 一帧 ----------
-  /** 眼下这一面：四边各是什么；院子那张画的左上角在世界里的哪儿。q 见 G.Home.map.rooms。 */
-  const facing = (q) => { const K = FACES[G.Home.map.frame.v]; return Object.assign({ x0: q.x * TILE - K.l, y0: q.y * TILE - K.t }, K); };
+  /** 第 v 面，不说就是眼下这一面：四边各是什么；院子那张画的左上角在世界里的哪儿。q 见 G.Home.map.rooms。 */
+  const facing = (q, v = G.Home.map.frame.v) => { const K = FACES[v]; return Object.assign({ x0: q.x * TILE - K.l, y0: q.y * TILE - K.t }, K); };
+  const plot = (v, s) => {
+    const look = G.Year.look(s) || '', fest = G.Year.fest(s), { frame, gates } = G.Home.map, K = FACES[v], gy = frame.unrect(gates[1]).y * TILE - 32;
+    return { K, sky: sky(Rm.sky(s), look, Math.floor(G.Render.time * 0.6) % 4, !!fest && fest.clear, v), all: land(look, gy, v), ground: () => land(look, gy, v, true), from: K.t - [47, 66, 66, 112][v] };      // from 往上只有天
+  };
+  /**
+   * 第 v 面的院子拆开来，转到一半的时候用：{ K 四边各是什么, sky 天, all 远处、墙、地、篱笆画在一起的, from all 里从哪一行起不光是天,
+   * N 院墙外头四边各留多宽, ground 地, back 后头那道墙 { c 连着天的一张, l, r 两头比院子多出来多少, up 多高, wall 是屋子的外墙，没有天 } }。
+   */
+  Rm.plot = (v, s) => {
+    const q = plot(v, s), { K, all, from } = q, N = RING[v], wall = K.back === 'house', l = wall ? 15 : N.l, r = wall ? 15 : N.r, up = wall ? K.t - from : K.t, b = Px.brush(l + K.w + r, up + 2);
+    if (!wall) b.g.drawImage(q.sky, l - K.l, 0);
+    b.g.drawImage(all, 0, from, K.W, K.t - from + 2, l - K.l, up - K.t + from, K.W, K.t - from + 2);
+    return Object.assign(q, { N, ground: q.ground(), back: { c: wall ? b.c : melt(b, Object.assign({}, N, { H: 999 })), l, r, up, wall } });
+  };
   /** 院子的底子：天、远处、墙、地、篱笆。q 见 G.Home.map.rooms。 */
   Rm.yard = (q, s) => {
-    const { wg, cam, time, w, h } = G.Render, look = G.Year.look(s) || '', fest = G.Year.fest(s), K = facing(q), { frame, gates } = G.Home.map, x = K.x0 - cam.x, y = K.y0 - cam.y;
-    const c = land(look, frame.unrect(gates[1]).y * TILE - 32, K.v), from = K.t - [47, 66, 66, 112][K.v];      // 地最费工夫：一进屋、一转过来就画好，走到院门口不顿。from 往上只有天
+    const { wg, cam, w, h } = G.Render, { x0, y0, v } = facing(q), { K, sky, all, from } = plot(v, s), x = x0 - cam.x, y = y0 - cam.y;      // 地最费工夫：一进屋、一转过来就画好，走到院门口不顿
     if (x > w || y > h || x + K.W < 0 || y + K.H < 0) return;
-    wg.drawImage(sky(Rm.sky(s), look, Math.floor(time * 0.6) % 4, !!fest && fest.clear, K.v), x, y);
-    wg.drawImage(c, 0, from, K.W, K.H - from, x, y + from, K.W, K.H - from);
+    wg.drawImage(sky, x, y);
+    wg.drawImage(all, 0, from, K.W, K.H - from, x, y + from, K.W, K.H - from);
   };
-  /** 院门的两根柱子，人从当中过。 */
-  Rm.posts = (q, s) => {
-    const K = facing(q), c = post(G.Year.look(s) === 'snow', s.clock >= 18), [gx, gy] = pt(K.v, DOOR, D), fx = gx ? K.w + 6 : -5;
+  /** 院门的两根柱子，人从当中过。v 是第几面。 */
+  Rm.posts = (q, s, v) => {
+    const K = facing(q, v), c = post(G.Year.look(s) === 'snow', s.clock >= 18), [gx, gy] = pt(K.v, DOOR, D), fx = gx ? K.w + 6 : -5;
     return (K.v % 2 ? [[fx, gy - 14], [fx, gy + 20]] : [[gx - 15, gy ? K.h + 16 : 3], [gx + 18, gy ? K.h + 16 : 3]]).map(([x, foot]) => ({ sort: q.y * TILE + foot - 1, c, x: q.x * TILE + x - 7, y: q.y * TILE + foot - c.height }));
   };
 
@@ -364,11 +381,11 @@
   Rm.air = (q, s) => {
     const { wg, cam } = G.Render, K = facing(q), x = K.x0 - cam.x, y = K.y0 - cam.y + (K.back === 'house' ? K.t - 104 : 0), h = K.back === 'house' ? K.H - K.t + 104 : K.front === 'house' ? K.t + K.h : K.H;
     if (x > G.Render.w || y > G.Render.h || y + h < 0 || x + K.W < 0) return;
-    const at = G.Year.sky(s);
     wg.save();
     wg.beginPath(); wg.rect(x + (K.left === 'house' ? 4 : 0), y, K.W - (K.left === 'house' || K.right === 'house' ? 4 : 0), h); wg.clip();
-    L.drift(G.Year.look(s), at, s.clock);
-    if (at === '小雨') L.rain();
+    Rm.weather(s);
     wg.restore();
   };
+  /** 天上落下来的，盖着整个画面。 */
+  Rm.weather = (s) => { const at = G.Year.sky(s); L.drift(G.Year.look(s), at, s.clock); if (at === '小雨') L.rain(); };
 })(globalThis.G = globalThis.G || {});

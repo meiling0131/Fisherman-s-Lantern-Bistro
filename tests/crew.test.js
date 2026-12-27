@@ -277,7 +277,7 @@ test('渔船进出海湾的时候，她的船停在哪儿都行：让开一点�
 test('半路存档再读：船还在外头，人不在村里，下午照样回来', () => {
   const s = bay(2, 2);
   until(10);
-  const t = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const t = G.deserialize(G.serialize(G.Sim.snapshot()));
   G.bus.clear();
   G.Sim.init(t); G.Home.leave();
   run(0.2);

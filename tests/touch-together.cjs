@@ -139,7 +139,7 @@ module.exports = (kit) => {
   async function halfway({ p, touch }) {
     await day(p, 31, { clock: 7, met: 9 });
     const go = async () => { await p.evaluate(() => { G.Together.lead = 'maple'; G.Town.go('maple'); }); await arrive(p, 'maple'); };
-    const save = () => p.evaluate(() => JSON.stringify(G.Sim.snapshot()));
+    const save = () => p.evaluate(() => G.serialize(G.Sim.snapshot()));
     const reopen = async (snap) => {
       await p.evaluate((raw) => { G.Talk.stop(); G.Main.begin(G.deserialize(raw)); if (G.Home.inside) G.Home.leave(); }, snap);
       await p.waitForFunction(() => !G.Talk.on() && !G.Sim.paused && !G.Town.at);

@@ -593,7 +593,7 @@ test('老存档补得上，坏的收拾干净；存一回读一回一样不少',
   assert.deepEqual(s.daily.bath.got.map((q) => q.n), [0, 0]);
   const t = open(5, {}, 15);
   t.bath.fame = 33; B().close(t, 0);
-  const again = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const again = G.deserialize(G.serialize(G.Sim.snapshot()));
   assert.deepEqual([again.bath, again.daily.bath], [JSON.parse(JSON.stringify(t.bath)), JSON.parse(JSON.stringify(t.daily.bath))]);
 });
 

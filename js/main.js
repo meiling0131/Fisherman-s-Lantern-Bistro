@@ -75,10 +75,10 @@
     requestAnimationFrame(frame);
   }
 
-  // 重新发布后保留进度：把当前状态交给平台，下次启动时再拿回来。停在标题页的不用，存着的就是最新的
+  // 重新发布后保留进度：把当前状态交给平台，下次启动时再拿回来
   const hot = window.claude && window.claude.hot;
   try {
-    if (hot && hot.snapshot) hot.snapshot(() => (G.UI.titleShown() ? {} : { state: G.Sim.snapshot(), mark: G.Save.mark() }));
+    if (hot && hot.snapshot) hot.snapshot(G.Save.hand);
   } catch (e) { /* 没有这个能力也不要紧 */ }
   const boot = () => {
     try {

@@ -364,7 +364,7 @@ test('在镇上存的档带着背上的东西，人还在镇上的这一局不�
   assert.deepEqual([snap.inv.loach, snap.inv.chili], [4, 42]);
   assert.deepEqual(G.Town.pack, { loach: 4, chili: 2 }, '存一次档，背上的不会少，也不会变两份');
   assert.equal(s.inv.loach || 0, 0);
-  G.Sim.init(G.deserialize(JSON.stringify(snap)));
+  G.Sim.init(G.deserialize(G.serialize(snap)));
   assert.equal(G.Town.at, '');
   assert.deepEqual(G.Town.pack, {});
   assert.equal(G.state.inv.loach, 4);

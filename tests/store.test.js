@@ -32,6 +32,27 @@ function grab(s) {
   return r;
 }
 
+// ---------- 冰窖 ----------
+
+test('冰窖：有一座仓库到了六级，昨天剩下的鱼今天还算鲜的；没有冰窖的隔夜就不算', () => {
+  for (const [more, cold] of [[{ storage: 5, storage2: 5, storage3: 5 }, false], [{ storage: 6 }, true], [{ storage: 1, storage3: 6 }, true]]) {
+    const s = begin(Object.assign({ bazaar: 0, garden: 0 }, more)), say = JSON.stringify(more);
+    assert.equal(G.cellar(s), cold, say);
+    s.inv = { squid: 7 };                                  // 前几天的老底子，本来就不算鲜的
+    G.addItem(s, 'crucian', 9); G.addItem(s, 'carp', 4);
+    G.takeItems(s, { crucian: 1 }, 2);
+    s.inv.carp = 3;                                        // 别处拿走了一条，鲜的不能比剩下的还多
+    G.Sim.sleep();
+    const kept = (q) => ['crucian', 'carp', 'squid'].map((id) => q.daily.fresh[id] || 0), want = cold ? [7, 3, 0] : [0, 0, 0];
+    assert.deepEqual(kept(G.deserialize(G.serialize(G.Sim.snapshot()))), want, `${say}：日结时存的档`);
+    G.Sim.nextDay();
+    assert.deepEqual(kept(s), want, say);
+    s.dishes = {}; s.daily.premium = {};
+    G.Cooking.wok(s, 'grilled_fish', 2, 1);
+    assert.equal(s.daily.premium.grilled_fish || 0, cold ? 2 : 0, `${say}：做出来的菜算不算鲜鱼做的`);
+  }
+});
+
 // ---------- 渔夫也只装到八成五 ----------
 
 test('渔夫把鱼篓装到八成五就歇着，留一成半给手抓的', () => {
@@ -48,7 +69,7 @@ test('渔夫把鱼篓装到八成五就歇着，留一成半给手抓的', () =>
 });
 
 test('一种鱼备到六十条就够了：仓库再大也不多捞，空出来的地方留给人', () => {
-  const s = begin({ house1: 3, storage: 7, storage2: 7, storage3: 7, wheel: 5, net: 5, pier: 3, line: 5, workshop: 4, restaurant: 6 }), A = G.Auto;
+  const s = begin({ house1: 3, storage: 5, storage2: 5, storage3: 5, wheel: 5, net: 5, pier: 3, line: 5, workshop: 4, restaurant: 6 }), A = G.Auto;
   s.inv = {}; s.coins = 1e5;                               // 工钱发得起
   assert.deepEqual(['crucian', 'squid', 'tuna', 'trout'].map((sp) => A.target(s, sp)), [60, 60, 18, 18]);
   s.day = 5; s.feast = { day: 5, theme: 'carp' };

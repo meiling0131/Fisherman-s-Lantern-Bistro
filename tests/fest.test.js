@@ -240,7 +240,7 @@ test('存档：没玩过节的新档照样是空白档；玩了一半睡觉也�
   assert.ok(G.isBlank(G.newState()));
   const s = begin(24);
   F().finish(s, good('moon'));
-  const back = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const back = G.deserialize(G.serialize(G.Sim.snapshot()));
   assert.equal(back.fests.moon, 1);
   assert.equal(back.known.mooncake, 1);
   assert.ok(F().played(back));

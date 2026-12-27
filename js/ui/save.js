@@ -70,8 +70,9 @@
   // 旧标签页，就是更新以前打开、还开着的（2.4 和以前的）：走开时拿手里的就写，不看别人存过没有，老进度会盖上来，见 settle。
   /** 新版存的，结尾都多一个换行、一串空白，旧版读得懂、写不出来：拿它认是谁写的。那串空白一页一个样，网页更新以后接着玩的，还用原来那个。 */
   let mark = '\n' + Array.from({ length: 24 }, () => (Math.random() < 0.5 ? ' ' : '\t')).join('');
-  Sv.mark = () => mark;
-  const sign = (snap) => JSON.stringify(snap) + mark, ours = (raw) => raw.includes('\n');
+  /** 网页要更新了：手里这份交给新的那一页，连同记号。停在标题页的不用，存着的就是最新的。 */
+  Sv.hand = () => (G.UI.titleShown() ? {} : { state: JSON.parse(G.serialize(G.Sim.snapshot())), mark });
+  const sign = (snap) => G.serialize(snap) + mark, ours = (raw) => raw.includes('\n');
   /** 存着的这份，是不是别的页面存的。 */
   const foreign = (raw) => !!raw && raw !== known && !raw.endsWith(mark);
   /** 留底里已经有这一份了。 */

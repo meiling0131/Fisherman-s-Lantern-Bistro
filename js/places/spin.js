@@ -20,6 +20,19 @@
   Sp.r = (id, r, v) => { const n = G.Decor.turns(id); return n === 1 ? 0 : n === 2 ? (r + v) % 2 : r === 4 ? (v ? turn(0, v) : 4) : turn(r, v); };
   Sp.unr = (id, r, v) => { const n = G.Decor.turns(id); return n === 1 ? 0 : n === 2 ? (r + v) % 2 : r === 4 ? (v ? turn(0, -v) : 4) : turn(r, -v); };
 
+  // ---------- 转到一半 ----------
+
+  /** 一段路 (x, y) 转 k 面（带小数）：正的顺着钟走。 */
+  Sp.tilt = (x, y, k) => { const c = Math.cos(k * Math.PI / 2), s = Math.sin(k * Math.PI / 2); return { x: x * c - y * s, y: x * s + y * c }; };
+  /**
+   * 从 a 那一面往右手边转到 b 那一面，走了 t 成（0–1）：地上的一点画在离 hub 多远的地方（格）。hub 是绕着转的那一点，两样都是朝北的坐标。
+   * 一间屋整块地转，里头谁离谁多远都不变；隔着的墙从一格慢慢拉开成 GAP 行，或者收回来。
+   */
+  Sp.between = (a, b, t, hub) => {
+    const o = a.pt(hub.x, hub.y), q = b.pt(hub.x, hub.y);
+    return (X, Y) => { const u = a.pt(X, Y), v = b.pt(X, Y), w = Sp.tilt(v.x - q.x, v.y - q.y, 1); return Sp.tilt((u.x - o.x) * (1 - t) + w.x * t, (u.y - o.y) * (1 - t) + w.y * t, -t); };
+  };
+
   // ---------- 坐标 ----------
 
   /**
@@ -57,6 +70,16 @@
       if ((o.r || 0) !== v) return null;
       const x = v === 1 ? o.x - 1 : v === 2 ? W - o.x - o.w : v === 3 ? H - o.x - o.w : o.x;
       return { x, y: o.y, w: o.w, h: o.h, base: side ? (f.rooms.find((q) => q.id === o.room) || f.rooms[0]).y : 2 };
+    };
+    /** 挂在隔墙上的 { x, y, w, h, r 0 正面 1 背面 }，b 是那道墙占的地方（见 Decor.slab）：换成眼下看见的，写法同 hang，low 是挂得矮；没朝着人的那面是 null。 */
+    f.mount = (o, b) => {
+      const q = f.rect(b), back = o.r === 1;
+      return ((back ? 2 : 0) + b.r) % 4 === v ? { x: back ? q.x + q.w - o.x - o.w : q.x + o.x, y: o.y, w: o.w, h: o.h, base: q.y + 1, low: true } : null;
+    };
+    /** 反过来：眼下从第 x 格起、挂在 b 上的，是哪一面、从左头数第几格；这道墙正侧着就是 null。 */
+    f.unmount = (o, b) => {
+      const q = f.rect(b), r = (((v - b.r) % 4) + 4) % 4 / 2;
+      return r % 1 ? null : { x: r ? q.x + q.w - o.x - o.w : o.x - q.x, y: 1, r };
     };
     f.unhang = (o) => {
       const x = v === 1 ? o.x + 1 : v === 2 ? W - o.x - o.w : v === 3 ? H - o.x - o.w : o.x, q = side && f.rooms.find((t) => t.y === o.base), out = { x, y: o.y, r: v };

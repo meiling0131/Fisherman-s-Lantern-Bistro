@@ -288,7 +288,7 @@ test('存了再读：住着的人还住着，要的东西还记得；路上的�
   lodge(s, 0, { ask: 'dish' });
   s.inn.rooms[1].st = 'dirty';
   s.clock = 18;
-  const t = G.deserialize(JSON.stringify(G.Sim.snapshot()));
+  const t = G.deserialize(G.serialize(G.Sim.snapshot()));
   G.Sim.init(t);
   assert.deepEqual(t.inn.rooms.map((r) => r.st), ['in', 'dirty', 'free']);
   assert.equal(t.inn.rooms[0].ask, 'dish');
