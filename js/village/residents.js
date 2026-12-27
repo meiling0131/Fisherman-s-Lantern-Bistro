@@ -421,15 +421,16 @@
     const know = (q) => G.Craft.taught(s, q), ticket = G.Orders.next(s, know);      // 没教过的留给老板娘
     if (ticket && G.Cooking.enqueue(s, ticket.id, 1)) return ticket.id;
     // 补货只用没被点走的料；货船要的、鱼宴要攒的，也不能动
-    const plan = G.Orders.plan(s), { inv } = plan, keep = G.Boat.reserve(s), feast = G.Feast.reserve(s);
-    for (const sp of Object.keys(feast)) keep[sp] = (keep[sp] || 0) + feast[sp];
+    const plan = G.Orders.plan(s), { inv } = plan, keep = {}, hold = (more) => { for (const it of Object.keys(more)) keep[it] = (keep[it] || 0) + more[it]; };
+    hold(G.Boat.reserve(s)); hold(G.Feast.reserve(s));
     const spare = (id) => Math.max(0, Math.floor(Math.min(...Object.entries(G.RECIPES[id].needs).map(([it, n]) => ((inv[it] || 0) - (keep[it] || 0)) / n))));      // 还够做几回
+    const big = G.Bazaar.asked(s, spare);
+    hold(G.Bazaar.reserve(s));                                                              // 大主顾那几份的料，只有做他那道才动
     const cry = G.Hawk.dish(s, plan, spare);
     if (cry && G.Cooking.enqueue(s, cry, 1)) return cry;
     const away = G.Crew.dish(s, plan, spare);
     if (away && G.Cooking.enqueue(s, away, 1)) { G.Crew.booked(s, away); return away; }
     if (shut) return null;
-    const big = G.Bazaar.asked(s, spare);
     if (big && G.Cooking.enqueue(s, big, 1)) return big;
     const have = (id) => (s.dishes[id] || 0) + G.Cooking.making(s, id);
     const target = R.stockTarget(s);

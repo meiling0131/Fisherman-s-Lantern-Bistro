@@ -278,6 +278,54 @@ test('订桌那几份不动', () => {
   assert.equal(s.dishes.steamed_bass, 3);
 });
 
+test('大主顾说定了的那几份不动：头天说定就留着，多出来的才卖；厨师也不把它当成外头的', () => {
+  quiet();
+  const id = 'steamed_bass', order = (day, got) => ({ day, who: 0, item: id, n: 12, price: 100, got, paid: 0, said: 1 });
+  for (const [day, got, stock, sold] of [[37, 0, 12, 0], [36, 0, 15, 3], [36, 5, 12, 5]]) {
+    const s = shop(6);
+    s.bazaar.big = order(day, got); s.dishes[id] = stock;
+    H.strike(s);
+    assert.equal(H.stock(s).have, sold, '问话里报的也是拿得走的');
+    run(60);
+    assert.deepEqual([s.hawk.sold, s.dishes[id]], [sold, stock - sold], `第 ${day} 天来取，给过 ${got} 份，台上 ${stock} 份`);
+  }
+  const s = shop(6);
+  s.bazaar.big = order(36, 0); s.dishes[id] = 12;
+  H.strike(s);
+  s.hawk.left = 10;
+  const next = () => H.dish(s, G.Orders.plan(s), () => 9);
+  assert.ok(next(), '台上那十二份是大主顾的，外头十位的还得做');
+  s.dishes[id] = 22;
+  assert.equal(next(), '');
+});
+
+test('大主顾那几份还没做出来的，料也给他留着：问话里不算进去，厨师替外头做的时候不碰，替他做的时候照用', () => {
+  quiet();
+  const id = 'steamed_bass', { needs } = G.RECIPES[id];
+  const s = shop(6);
+  s.residents = [{ id: 1, name: '阿木', look: 1, house: 'house1', job: 'chef' }]; s.nextResidentId = 2; s.buildings.house1 = 2;
+  G.Residents.sync(s); G.Residents.init(G.map, s);
+  s.bazaar.big = { day: 36, who: 0, item: id, n: 12, price: 100, got: 2, paid: 200, said: 1 };
+  s.dishes[id] = 4;                                             // 还差六份
+  s.inv = Object.fromEntries(Object.entries(needs).map(([it, k]) => [it, k * 6]));
+  assert.deepEqual(H.stock(s), { have: 0, make: 0 });
+  H.strike(s);
+  assert.equal(H.dish(s, G.Orders.plan(s), () => 9) === id, false, '他那份还没备够，做出来也轮不到外头');
+  for (let i = 1; i < 7; i++) {
+    assert.equal(G.Residents.chefCook(s), id, `替大主顾做第 ${i} 份`);
+    s.stove.queue = []; s.stove.slots.fill(null); s.dishes[id]++;
+  }
+  assert.equal(G.Residents.chefCook(s), null, '料一份不多，做够了就停');
+  // 别的菜也用得着他那份里的配菜：先尽他的
+  const it = Object.keys(needs).find((q) => !G.FISH[q]), other = G.Orders.menu(s).find((q) => q !== id && G.serves(q) === 1 && G.Craft.taught(s, q) && G.RECIPES[q].needs[it]);
+  s.dishes[id] = 4;
+  s.inv = Object.assign(Object.fromEntries(Object.keys(G.RECIPES[other].needs).map((q) => [q, 40])), Object.fromEntries(Object.entries(needs).map(([q, k]) => [q, k * 6])));
+  assert.equal(G.Residents.chefCook(s), id, `${other} 也要 ${it}，可那是大主顾的`);
+  s.stove.queue = []; s.stove.slots.fill(null); s.dishes[id] = 4;
+  s.inv = Object.fromEntries(Object.entries(needs).map(([q, k]) => [q, k * 8]));
+  assert.deepEqual(H.stock(s), { have: 0, make: 2 }, '多出来的两份才是外头的');
+});
+
 test('敲着锣就睡了、天黑了：人散，还没露面的按人头退钱，不多收', () => {
   quiet();
   const s = shop(6, {}, 2);
@@ -326,20 +374,38 @@ test('存档里没有人，只有数；正营业时读回来，没拿到的接�
   assert.equal(back.coins - purse, back.hawk.coins - coins, '只有卖菜的钱，没再收敲锣的钱');
 });
 
-test('过了钟点、过了夜才读回来：接不上了，还没拿到的按人头退钱', () => {
+test('过了钟点、过了夜才读回来：接不上了，还没露面的按人头退钱；来过没买着的不退', () => {
   quiet();
-  const s = shop(6, {}, 3);
+  const s = shop(6);
   H.strike(s);
   run(8);
+  const { came } = s.hawk, text = G.serialize(G.Sim.snapshot()), purse = s.coins + Math.round((8000 * (30 - came)) / 30);
+  const back = (move) => { const z = G.deserialize(text); move(z); G.Sim.init(z); return z; };
+  assert.ok(came > 5 && came < 30 && s.hawk.left === 30, `露面 ${came} 位，一份没卖`);
   for (const move of [(q) => { q.clock = 15; }, (q) => { q.day++; q.daily = G.newDaily(q.day); q.clock = 11.5; }]) {
-    const snap = G.Sim.snapshot(); move(snap);
-    const { left } = snap.hawk, purse = snap.coins, back = G.deserialize(G.serialize(snap));
-    G.Sim.init(back);
-    assert.equal(back.hawk.left, 0);
-    assert.equal(back.coins, purse + Math.round((8000 * left) / 30));
+    const z = back(move);
+    assert.deepEqual([z.hawk.left, z.coins, z.hawk.last], [0, purse, 36], '敲过了就是敲过了');
     run(1);
     assert.equal(H.folk.length, 0);
   }
+  // 半道上关了再开，来过的不会又成了没来过的
+  const z = back(() => {});
+  run(1);
+  assert.deepEqual([z.hawk.came, H.folk.length > 0], [came, true], '等着的那几位又跑来一趟，不重数');
+  H.clear(z);
+  assert.equal(z.coins, purse);
+});
+
+test('敲着锣收了市，三十位都来过、一份没卖着：再开页面，一个子儿不退，也不能马上再敲', () => {
+  quiet();
+  const s = shop(6);
+  H.strike(s);
+  run(60, () => { s.clock = Math.min(s.clock, 13.95); });
+  s.hawk.left = 30; s.clock = 14.02;                            // 收市那一刻还围着
+  assert.equal(s.hawk.came, 30);
+  const z = G.deserialize(G.serialize(s));
+  G.Sim.init(z);
+  assert.deepEqual([z.coins, z.hawk.left, z.hawk.last, z.hawk.n], [s.coins, 0, 36, 1]);
 });
 
 test('新开的一局、老存档，这一栏一样；坏的收拾干净；空白档还是空白档', () => {
@@ -347,11 +413,11 @@ test('新开的一局、老存档，这一栏一样；坏的收拾干净；空�
   delete old.hawk;
   assert.deepEqual(G.deserialize(JSON.stringify(old)).hawk, n.hawk);
   assert.equal(G.isBlank(G.deserialize(JSON.stringify(old))), true);
-  for (const bad of [null, 7, [], { last: 'x', n: -3, left: 1e9, size: 2.5, fee: null }, { last: 3, n: 1, size: 30, left: 31, sold: -1, coins: 'a', t: 1e9 }, { last: 999 }]) {
+  for (const bad of [null, 7, [], { last: 'x', n: -3, left: 1e9, size: 2.5, fee: null }, { last: 3, n: 1, size: 30, left: 31, sold: -1, coins: 'a', t: 1e9 }, { last: 999 }, { last: 1, n: 1, size: 30, left: 9, came: 1e6, fee: 8000 }]) {
     const s = G.deserialize(G.serialize(Object.assign({}, n, { hawk: bad })));
     assert.deepEqual(Object.keys(s.hawk).sort(), Object.keys(n.hawk).sort());
     for (const v of Object.values(s.hawk)) assert.ok(Number.isInteger(v * 10) && v >= 0 || Number.isFinite(v) && v >= 0, JSON.stringify(s.hawk));
-    assert.ok(s.hawk.left <= s.hawk.size && s.hawk.size <= 30 && s.hawk.t <= G.SEC_PER_HOUR, JSON.stringify(s.hawk));
+    assert.ok(s.hawk.left <= s.hawk.size && s.hawk.came <= s.hawk.size && s.hawk.size <= 30 && s.hawk.t <= G.SEC_PER_HOUR, JSON.stringify(s.hawk));
     assert.ok(s.hawk.last <= s.day, '上一回写在将来，就老也敲不了');
     assert.doesNotThrow(() => { G.Sim.init(s); run(1); });
   }

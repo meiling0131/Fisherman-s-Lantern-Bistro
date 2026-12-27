@@ -1,4 +1,4 @@
-// 大主顾：摊位名气 7 级起，赶完集隔一天来一位，一口气要一样菜十几份。头天傍晚差小厮跑来说一声；第二天他带着挑食盒的脚夫，在摊前等到天黑。
+// 大主顾：摊位名气 7 级起，赶完集隔一天来一位，一口气要一样菜十几份。头天傍晚差小厮跑来说一声（睡得早没赶上的，第二天一早再跑一趟）；第二天他带着挑食盒的脚夫，在摊前等到天黑。
 // 有几份给几份，照说好的价，不还价；备得齐多给一成，备不齐也不罚。晚到的：没下到以前谁也不来，见 places/bazaar.js 里垫的几个空的。不依赖 DOM。
 // state.bazaar.big = { day 哪天来, who 第几位, item 要哪道, n 几份, price 一份多少, got 拿到几份, paid 付过多少, said 小厮说过没有 }，没有是 null。
 (function (G) {
@@ -34,23 +34,23 @@
   /** 凑得出几份：台上的，加上料还做得出的；配菜算上货郎那儿的、地里熟着的。 */
   B.can = (s, id) => (s.dishes[id] || 0) + Math.min(...Object.entries(G.RECIPES[id].needs)
     .map(([it, k]) => Math.floor(((s.inv[it] || 0) + (G.FISH[it] ? 0 : G.Building.shopLeft(s, it) + G.Farm.crop(s, it))) / k)));
-  /** 他肯要的：厨师会做、明天还做得了的，厨师一道不会就挑她会的；大锅菜、应景的、外镇的、稀罕鱼做的、鱼宴这两天要用的不算。 */
-  function menu(s) {
-    const feast = s.feast.day > s.day && s.feast.day <= s.day + 2 ? G.Feast.dishes(s.feast.theme) : [];
+  /** 他肯要的：厨师会做、那天做得了的，厨师一道不会就挑她会的；大锅菜、应景的、外镇的、稀罕鱼做的、那两天鱼宴要用的不算。 */
+  function menu(s, day) {
+    const feast = s.feast.day === day || s.feast.day === day + 1 ? G.Feast.dishes(s.feast.theme) : [];
     const all = G.RECIPE_ORDER.filter((id) => { const r = G.RECIPES[id]; return G.Cooking.unlocked(s, id) && G.serves(id) === 1 && !r.season && !r.fest && !r.term && !r.town && !feast.includes(id); });
     const easy = all.filter((id) => G.Craft.taught(s, id));
     return easy.length ? easy : all;
   }
-  /** 写一张单子：挑得出十几份的里头最贵的几道，按日子挑一道；都不够，就要最凑得出的那道。 */
-  B.write = (s) => {
-    const dice = G.dice(s.day * 733 + 11), ids = menu(s), worth = (id) => G.basePrice(s, id), ok = ids.filter((id) => B.can(s, id) >= LOT[0]).sort((a, b) => worth(b) - worth(a)).slice(0, DEAR);
+  /** 写一张单子，第 day 天来取：挑得出十几份的里头最贵的几道，按日子挑一道；都不够，就要最凑得出的那道。 */
+  B.write = (s, day = s.day + 1) => {
+    const dice = G.dice((day - 1) * 733 + 11), ids = menu(s, day), worth = (id) => G.basePrice(s, id), ok = ids.filter((id) => B.can(s, id) >= LOT[0]).sort((a, b) => worth(b) - worth(a)).slice(0, DEAR);
     const item = ok.length ? ok[Math.floor(dice() * ok.length)] : ids.sort((a, b) => B.can(s, b) - B.can(s, a))[0];
     if (!item) return null;
     const n = G.clamp(LOT[0] + Math.floor(dice() * (LOT[1] - LOT[0] + 1)), LOT[0], Math.max(LOT[0], B.can(s, item)));
-    return { day: s.day + 1, who: Math.floor(s.day / Z.RULES.every) % B.WHO.length, item, n, price: Math.round(worth(item) * (1 + G.priceBonus(s) + G.Craft.markup(s, item))), got: 0, paid: 0, said: 0 };
+    return { day, who: Math.floor(day / Z.RULES.every) % B.WHO.length, item, n, price: Math.round(worth(item) * (1 + G.priceBonus(s) + G.Craft.markup(s, item))), got: 0, paid: 0, said: 0 };
   };
-  /** 今晚该不该差人来：明天是赶完集的第二天。 */
-  const due = (s) => Z.fame(s) >= B.LV && s.clock >= WORD && (s.day + 1) % Z.RULES.every === 2;
+  /** 这会儿该写哪天的单子：傍晚写明天的，早上他来以前补今天的；赶完集的第二天才有，不该写是 0。 */
+  const due = (s) => { const day = s.clock >= WORD ? s.day + 1 : s.clock < B.FROM ? s.day : 0; return Z.fame(s) >= B.LV && day % Z.RULES.every === 2 ? day : 0; };
 
   // ---------- 交货 ----------
 
@@ -65,11 +65,17 @@
     if (full) { off(1.6); G.bus.emit('patron:done', { order: o, coins }); }
     return { n, coins, extra, full, order: o };
   };
+  /** 说定了、还没给他的那几份：坐着的客人吃得，外头围来的人拿不走。 */
+  Z.owed = (s, id) => (s.bazaar.big && s.bazaar.big.item === id ? B.left(s) : 0);
+  /** 还得替他做几份；给这几份留着的料：{ 料: 几份 }。 */
+  const short = (s) => { const o = s.bazaar.big; return o ? Math.max(0, B.left(s) - (s.dishes[o.item] || 0) - G.Cooking.making(s, o.item)) : 0; };
+  Z.reserve = (s) => { const n = short(s); return n ? Object.fromEntries(Object.entries(G.RECIPES[s.bazaar.big.item].needs).map(([it, k]) => [it, k * n])) : {}; };
   /** 厨师接着替他备哪道，排在坐着的客人后头；不用做、灶眼要给店里留着，是空串。spare 见 village/residents.js 的 R.chefCook。 */
   Z.asked = (s, spare) => {
-    const o = s.bazaar.big, inside = G.customers.some((c) => c.state !== 'leave' && c.state !== 'eat');
-    if (!o || G.Cooking.pending(s) >= Math.max(1, G.stoveDef(s).slots - (inside ? 1 : 0))) return '';
-    return (s.dishes[o.item] || 0) + G.Cooking.making(s, o.item) < B.left(s) && G.Craft.taught(s, o.item) && spare(o.item) > 0 ? o.item : '';
+    const inside = G.customers.some((c) => c.state !== 'leave' && c.state !== 'eat');
+    if (!short(s) || G.Cooking.pending(s) >= Math.max(1, G.stoveDef(s).slots - (inside ? 1 : 0))) return '';
+    const { item } = s.bazaar.big;
+    return G.Craft.taught(s, item) && spare(item) > 0 ? item : '';
   };
 
   // ---------- 人 ----------
@@ -106,7 +112,7 @@
     const o = s.bazaar.big, p = G.player, out = me && !G.Home.inside && p.floor !== 2 && !G.Tale.night;
     if (!B.boy) {
       if (!o || o.said || !out) return;
-      if (o.day === s.day) { o.said = 1; G.bus.emit('patron:word', { order: o, late: true }); return; }      // 昨晚没碰上她：人已经在摊前了
+      if (B.here(s)) { o.said = 1; G.bus.emit('patron:word', { order: o, late: true }); return; }      // 一直没碰上她：人已经在摊前了
       const from = door(p);
       if (!from) return;
       B.boy = { a: G.Actor.create('customer', from.x, from.y), from, t: 0, think: 0, st: 'come' };
@@ -135,7 +141,8 @@
       s.bazaar.big = null;
       if (o.day === s.day) { bye = 1.5; G.bus.emit('patron:gone', { order: o }); }
     }
-    if (!s.bazaar.big && due(s)) s.bazaar.big = B.write(s);
+    const day = s.bazaar.big ? 0 : due(s);
+    if (day) s.bazaar.big = B.write(s, day);
     stand(dt, s);
     runner(dt, s, me);
   };

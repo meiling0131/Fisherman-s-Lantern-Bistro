@@ -234,8 +234,8 @@
   };
   const GAP = 6;                           // 欠着好几级没报的（从前卖过了头），隔几秒报一级
   let hush = 0;
-  // 大主顾（名气七级）见 places/patron.js，晚到的，没下到以前谁也不来。serve 每帧叫一回，asked 是厨师该替他备哪道
-  Object.assign(Z, { serve() {}, asked: () => '' });
+  // 大主顾（名气七级）见 places/patron.js，晚到的，没下到以前谁也不来。serve 每帧叫一回，asked 是厨师该替他备哪道，owed、reserve 是给他留着的菜和料
+  Object.assign(Z, { serve() {}, asked: () => '', owed: () => 0, reserve: () => ({}) });
   function tell(s) { hush = GAP; G.bus.emit('bazaar:fame', { level: ++s.bazaar.told }); }
   Z.clean = (s) => {
     const b = s.bazaar, f = Z.fame(s);

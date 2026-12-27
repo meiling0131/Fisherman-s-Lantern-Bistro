@@ -83,7 +83,7 @@ module.exports = ({ assert, forward, settle, says, onScreen, layout }) => {
     assert.deepEqual((await p.evaluate(layout)).bad, []);
   }
 
-  /** 头天傍晚小厮跑来说一声；第二天人在摊前，点他就领着过去；先给几份，再去做，齐了一起交；挑着食盒走。 */
+  /** 头天傍晚小厮跑来说一声；第二天人在摊前，点他就领着过去；先给几份，再去做，齐了一起交；挑着食盒走。头天睡得早，小厮第二天一早来。 */
   async function patron({ p, touch }) {
     await at(p, 37, 16.95, 350000);
     await p.evaluate(() => { G.Actor.place(G.player, 24, 25); });
@@ -135,6 +135,12 @@ module.exports = ({ assert, forward, settle, says, onScreen, layout }) => {
     await p.waitForFunction(() => document.querySelector('.ev.patron').hidden);
     assert.ok(await p.evaluate(() => G.Patron.men.every((m) => m.full)), '食盒装满了');
     await forward(p, () => !G.Patron.men.length, 40);
+
+    await p.evaluate(() => { const s = G.state; s.day = 41; s.daily = G.newDaily(41); s.daily.boat.gone = true; Object.assign(s.daily.fired, { cat: 1, am: 1, pm: 1, fair: 1 }); s.clock = 6.2; window.said.length = window.words.length = 0; G.Actor.place(G.player, 24, 25); G.UI.refresh(); });
+    await forward(p, () => window.said.some((t) => /差人来说/.test(t)), 40);
+    assert.match(await said(p), /差人来说：今天要 \d+ 份/);
+    assert.match(await words(p), /今天劳烦您啦/);
+    assert.equal(await p.evaluate(() => G.state.bazaar.big.day), 41);
   }
 
   return { '五格货台讲价': shelf, '大主顾交货': patron };

@@ -60,13 +60,13 @@
   };
   /** 大锅菜不值钱，先不要；锣歇了好一阵还没轮上，有碗汤也行。 */
   const pot = (id) => G.serves(id) > 1;
-  /** 台上拿得走的：{ 菜: 几份 }。坐着的点了的、订了桌的、替海上的灯备的都不算；已经轮到的那几位也先扣掉。 */
+  /** 台上拿得走的：{ 菜: 几份 }。坐着的点了的、订了桌的、大主顾说定的、替海上的灯备的都不算；已经轮到的那几位也先扣掉。 */
   function goods(s, me) {
     const { have } = G.Orders.plan(s), note = G.Booking.today(s), { made } = s.daily.crew.dine, out = {};
     const party = note && (note.state === '' || note.state === 'in') ? note.left + G.customers.filter((c) => c.party && !c.order && c.state !== 'leave').length : 0;
     for (const id of Object.keys(have)) {
       if (!keen(s, id) || (pot(id) && over < STAY * SOUP)) continue;
-      const n = have[id] - (made[id] || 0) - (party && note.dish === id ? party : 0) - H.folk.filter((c) => c !== me && c.want === id && (c.st === 'step' || c.st === 'take')).length;
+      const n = have[id] - (made[id] || 0) - G.Bazaar.owed(s, id) - (party && note.dish === id ? party : 0) - H.folk.filter((c) => c !== me && c.want === id && (c.st === 'step' || c.st === 'take')).length;
       if (n > 0) out[id] = n;
     }
     return out;
@@ -80,10 +80,10 @@
   };
   /** 肯要的、不是大锅菜的，贵的在前。 */
   const dear = (s) => G.Orders.menu(s).filter((id) => keen(s, id) && !pot(id)).sort((a, b) => G.menuPrice(s, b) - G.menuPrice(s, a));
-  /** 手上的料，肯要的那些菜还做得出几份；给订桌留的不算。 */
+  /** 手上的料，肯要的那些菜还做得出几份；给订桌、大主顾留的不算。 */
   function make(s) {
-    const inv = Object.assign({}, s.inv), keep = G.Booking.reserve(s);
-    for (const it of Object.keys(keep)) inv[it] = (inv[it] || 0) - keep[it];
+    const inv = Object.assign({}, s.inv);
+    for (const keep of [G.Booking.reserve(s), G.Bazaar.reserve(s)]) for (const it of Object.keys(keep)) inv[it] = (inv[it] || 0) - keep[it];
     let n = 0;
     for (const id of dear(s)) {
       const needs = Object.entries(G.RECIPES[id].needs), k = Math.max(0, Math.min(...needs.map(([it, q]) => Math.floor((inv[it] || 0) / q))));
@@ -102,7 +102,8 @@
     if (!s.hawk.left) return '';
     const inside = G.customers.some((c) => c.state !== 'leave' && c.state !== 'eat');
     if (G.Cooking.pending(s) >= Math.max(1, G.stoveDef(s).slots - (inside ? 1 : 0))) return '';
-    const ids = dear(s).filter((id) => !G.RECIPES[id].town && G.Craft.taught(s, id)), have = (id) => (plan.have[id] || 0) + (plan.coming[id] || 0);
+    const have = (id) => (plan.have[id] || 0) + (plan.coming[id] || 0) - G.Bazaar.owed(s, id);
+    const ids = dear(s).filter((id) => !G.RECIPES[id].town && G.Craft.taught(s, id) && have(id) >= 0);          // 大主顾那道还没备够的，做出来也轮不到外头
     if (ids.reduce((n, id) => n + have(id), 0) >= s.hawk.left) return '';
     return ids.filter((id) => spare(id) > 0).sort((a, b) => have(a) - have(b))[0] || '';                          // 一样多的先做贵的：本来就按价钱排着
   };
@@ -158,7 +159,7 @@
     a.boost = RUSH + dice() * 0.35;
     spot.who = c;
     H.folk.push(c);
-    s.hawk.came++;
+    s.hawk.came = Math.max(s.hawk.came, s.hawk.size - due.length);
     const free = goods(s);
     for (const q of H.folk) if (q !== c && q.want && (q.st === 'come' || q.st === 'wait') && free[q.want]) free[q.want]--;
     c.want = plenty(s, Object.fromEntries(Object.entries(free).filter((e) => e[1] > 0))) || dream(s);
@@ -287,11 +288,10 @@
   }
   /** 断了（睡下了、读回来接不上了）：人散，还没露面的按人头退钱；一位都没来成的，这一回不算。 */
   H.clear = (s) => {
-    const h = s.hawk, unseen = h.left - H.folk.filter((c) => c.st !== 'leave').length;
+    const h = s.hawk, back = h.left ? Math.round((h.fee * (h.size - h.came)) / h.size) : 0;
     H.folk = [];
     if (!h.left) return;
-    const back = Math.round((h.fee * unseen) / h.size);
-    h.came = h.size - unseen; h.fee -= back;
+    h.fee -= back;
     if (!h.came) { h.last = 0; h.n--; }
     G.addCoins(s, back, false);
     finish(s, back);
@@ -300,8 +300,7 @@
   H.init = (s) => {
     const h = s.hawk, m = G.Hours.now(s);
     H.folk = []; live = false; due = []; look = told = 0; H.hit = 9;
-    if (!h.left) return;
-    h.came = h.size - h.left;                                 // 等着的那几位没存下来，一会儿再来
+    if (!h.left) return;                                      // 还没拿到的那几位没存下来：接得上就再来一趟
     if (h.last === s.day && m && !s.daily.fired[m.key + 'Shut']) begin(s); else H.clear(s);
   };
 

@@ -90,9 +90,9 @@
 
   const say = (a, text, more) => R.float(a.x, Math.max(a.y - 34, 0), text, Object.assign({ color: '#fff3d6', dur: 2.6 }, more));
   G.bus.on('patron:word', (e) => {
-    const o = e.order, w = B.who(o);
-    if (!e.late) { say({ x: e.x, y: e.y }, `${w.why}，明天劳烦您啦！`, { color: '#ffe27a', dur: 2.8 }); G.Audio.play('hello'); }
-    U.toast(e.late ? `${w.name}在摊前等着：要 ${o.n} 份${dish(o)}` : `${w.name}差人来说：明天要 ${o.n} 份${dish(o)}`, 'good');
+    const o = e.order, w = B.who(o), day = o.day === G.state.day ? '今天' : '明天';
+    if (!e.late) { say({ x: e.x, y: e.y }, `${w.why}，${day}劳烦您啦！`, { color: '#ffe27a', dur: 2.8 }); G.Audio.play('hello'); }
+    U.toast(e.late ? `${w.name}在摊前等着：要 ${o.n} 份${dish(o)}` : `${w.name}差人来说：${day}要 ${o.n} 份${dish(o)}`, 'good');
   });
   G.bus.on('patron:done', (e) => { last = e.order; if (home() && B.men[0]) say(B.men[0].a, B.who(e.order).yes); });
   G.bus.on('patron:gone', (e) => {

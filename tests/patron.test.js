@@ -138,6 +138,36 @@ test('传话的小厮：从看不见的地方跑来，到跟前说一声，说�
   assert.equal(B.boy, null, '说完走了');
 });
 
+test('头天下午就睡了，或者头天没碰上小厮：第二天一早小厮再跑一趟，九点他照样来', () => {
+  for (const [bed, said] of [[14, false], [20, true]]) {
+    const s = shop(7, 37, bed), log = record('patron:word');
+    if (said) { G.Home.inside = true; run(2); assert.ok(s.bazaar.big && !s.bazaar.big.said); }
+    G.Sim.sleep(); G.Sim.nextDay();
+    G.Home.leave(); G.Actor.place(G.player, 23, 18);
+    run(30, () => log.length);
+    assert.equal(s.day, 38);
+    assert.ok(s.bazaar.big && s.bazaar.big.day === 38, `${bed} 点睡的，这一位就不来了`);
+    assert.deepEqual([log.length, !!log[0].p.late, s.clock < B.FROM], [1, false, true], '一早就知道，不等他站到摊前才说');
+    s.clock = 9.2;
+    run(30, () => B.men.length && !B.men[0].a.moving);
+    assert.ok(B.here(s) && B.men.length === 2);
+  }
+  const s = shop(7, 38, 6.2); run(1);
+  assert.equal(s.bazaar.big.day, 38);
+  s.bazaar.big = null; s.clock = 9.1; run(1);
+  assert.equal(s.bazaar.big, null, '过了九点就算了：是交完货走了的，还是当天才满的七级，都不再来一位');
+  for (const [lv, day] of [[6, 38], [7, 37], [7, 39]]) { const q = shop(lv, day, 6.2); run(1); assert.equal(q.bazaar.big, null, `${lv} 级、第 ${day} 天`); }
+});
+
+test('早上补写的，跟头天傍晚写的是同一张单子；今明两天鱼宴要用的不要', () => {
+  const eve = shop(7, 37), a = B.write(eve), morn = shop(7, 38, 6.2), b = B.write(morn, 38);
+  assert.deepEqual([b.day, b.who, b.item, b.n], [a.day, a.who, a.item, a.n]);
+  for (const day of [38, 39]) for (const theme of Object.keys(G.THEMES)) {
+    const s = shop(7, 38, 6.2, { feast: { day, theme } });
+    assert.ok(!G.Feast.dishes(theme).includes(B.write(s, 38).item), `第 ${day} 天办${theme}`);
+  }
+});
+
 test('她走来走去，小厮也找得着；找不着的，隔着老远也喊一声', () => {
   const s = shop(7, 37, 16.95), log = record('patron:word');
   let k = 0;
@@ -186,6 +216,8 @@ test('厨师替他备：坐着的先上，还差几份补几份，够了就停�
   assert.equal(R.chefCook(s), id);
   s.stove = { queue: [], slots: [] }; s.dishes[id] = 13;
   assert.notEqual(R.chefCook(s), id, '够了');
+  s.stove = { queue: [id], slots: [] }; s.dishes[id] = 12;
+  assert.notEqual(R.chefCook(s), id, '末一份已经在灶上');
   s.stove = { queue: [], slots: [] }; s.dishes[id] = 12; delete s.taught[id];
   assert.notEqual(R.chefCook(s), id, '不会做的不碰');
 });
