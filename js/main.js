@@ -57,11 +57,12 @@
     G.Input.init(document.getElementById('stage'), document.getElementById('hud'));
     G.Audio.init();
     G.Input.onFirstTouch = G.Audio.unlock;
+    G.Save.init();                                  // 排在界面前头：日结上要说今晚存好了没有，得先存
     G.UI.init({ hasSave: !!saved, resumed });
-    G.Save.init();
 
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && !G.UI.titleShown()) G.Save.now('hidden');       // 还在标题页，没什么好存的
+      if (!document.hidden) G.Save.glance();
+      else if (!G.UI.titleShown()) G.Save.now('hidden');       // 还在标题页，没什么好存的
     });
     last = performance.now();
     requestAnimationFrame(frame);

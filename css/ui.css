@@ -252,6 +252,23 @@ claude-share.share[hidden] { display: none; }
 .need.lack { color: var(--lantern); }
 .need.ok { color: #3f6e34; }
 
+/* 搬存档 */
+.carry-sheet .btns { margin-top: 8px; }
+.carry-sheet .btns .act { display: grid; place-items: center; }
+.carry-sheet [data-say]:empty { display: none; }
+.carry-sheet textarea { display: block; width: 100%; box-sizing: border-box; padding: 8px 10px; font: 16px/1.4 var(--font-body); color: var(--ink); background: #fffaf0; border: 2px solid var(--wood-dark); border-radius: 8px; resize: none; -webkit-user-select: text; user-select: text; }
+.carry-sheet textarea[hidden] { display: none; }
+.carry-sheet input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+button.row.keep { grid-template-columns: 1fr auto; }
+.row.keep > b { font: normal 16px/1 var(--font-display); color: var(--wood); }
+/* 日结底下：今晚存好了没有。和「新的一天」一起贴着底，不往下拉也看得见；屏幕矮就并成一排 */
+.sum-sheet .btns { flex-wrap: wrap; }
+.saved { flex: 1 0 100%; display: flex; align-items: center; gap: 12px; }
+.saved .note { flex: 1; margin: 0; }
+.saved b { margin-right: 6px; color: var(--ink); }
+.sum-sheet .saved .act { flex: none; }
+@media (orientation: landscape) and (max-height: 520px) { .saved { flex: 1 1 0; } .sum-sheet .saved + .act { flex: 0 1 34%; } }
+
 /* 建造、货郎 */
 .wallet {
   display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: -2px 0 6px; padding: 6px 10px;
@@ -404,7 +421,9 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 }
 .title-page .tag { margin: 0; white-space: nowrap; font-family: var(--font-display); font-size: min(19px, 5vw); color: #fff3d6; letter-spacing: 0.12em; text-shadow: 0 2px 0 rgba(13, 16, 48, 0.9); }
 .title-page .menu { display: flex; flex-direction: column; gap: 10px; width: min(100%, 260px); margin-top: 8px; }
+.title-page .menu .btns { margin: 0; }
 .title-page .foot { font-size: 13px; color: #cfd0ea; margin: 0; text-shadow: 0 1px 0 rgba(13, 16, 48, 0.9); }
+.title-page .foot.say { max-width: 26em; font-size: 15px; line-height: 1.5; color: #fff3d6; }
 @media (orientation: landscape) and (max-height: 520px) {
   .title-page { padding-top: calc(5vh + var(--safe-t)); gap: 7px; }
   .title-page h1 { font-size: min(18vh, 72px); }

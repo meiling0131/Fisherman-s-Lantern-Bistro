@@ -17,6 +17,7 @@
       ['楼上楼下', '小馆 3 级以后盖起屋顶：人在外头看见整栋楼，走进门就掀开屋顶，上了二楼就看二楼。在外头点一下楼，就走进店里。'],
       ['小屋', '每天在这儿醒来，夜里回来上床，结束这一天。23 点半以前躺下，明天中午前走路快两成。'],
       ['任务', '屏幕上那张条子就是眼下要做的，点一下看怎么做，点旁边的箭头带你去。支线讲到哪儿、在等什么，也写在任务里。小馆 3 级往后还多一串「见识」：不分先后，挑喜欢的先做。'],
+      ['搬存档', '进度存在这台设备的这个浏览器里。添加到桌面的那个另存一份，头一回打开是空的：在原来玩的地方点底下的「搬存档」，复制存档码，再到桌面版的标题页粘贴，就能接着玩。存成文件的，换了设备也找得回来。平时每半分钟自动存一次，关掉不要紧；每晚睡下另留一个存档点，最近三晚的都回得去。重新开始以前的、换下来的，也在那儿留着底。'],
     ]],
     stock: ['备料', [
       ['鱼笼', '小馆西边的河里有只笼子，放着自己进鱼，过一夜准满。隔一会儿去收一趟。第 2、4、8、12 天能各添一只，收一只就全收。'],
@@ -101,7 +102,7 @@
         </div>
         ${s.tale.from ? '<button class="act wide alt" data-a="opening">再看一遍开场</button>' : ''}
         <button class="act wide alt" data-a="versions">${G.VERSION} ${G.VERSIONS[0].name} · 看看更新了什么</button>
-        <div class="btns"><button class="act alt" data-a="reset">重新开始</button><button class="act go" data-a="save">马上存档</button></div>
+        <div class="btns"><button class="act alt" data-a="reset">重新开始</button><button class="act alt" data-a="carry">搬存档</button><button class="act go" data-a="save">马上存档</button></div>
         <claude-share class="share" hidden><button class="act alt wide" type="button">把游戏分享给朋友</button></claude-share>`;
     },
     on: (a, d) => {
@@ -126,6 +127,8 @@
         const ok = G.Save.now('manual');
         G.UI.toast(ok ? '存好了' : '这台设备现在存不了档', ok ? 'good' : 'warn');
         P.redraw();
+      } else if (a === 'carry') {
+        P.open('carry');
       } else if (a === 'reset') {
         G.UI.restart(() => G.Save.now('reset'));
       }

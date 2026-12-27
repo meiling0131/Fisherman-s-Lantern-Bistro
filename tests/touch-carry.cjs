@@ -1,0 +1,291 @@
+'use strict';
+// 进度别丢：存档码从浏览器搬到桌面版；重新开始、搬进来以前的那份留着底，换得回来；每晚睡下留一个存档点；读不出来的原样收着；同时开着两页，旧的那页不盖新的。
+// 由 tests/touch.cjs 带起来跑：node tests/touch.cjs 进度
+const { pathToFileURL } = require('node:url');
+const { resolve } = require('node:path');
+
+const PAGE = pathToFileURL(resolve(__dirname, '../index.html')).href, KEY = 'yuhuo-xiaoguan.save.v1';
+
+module.exports = ({ assert, WIDE, TALL }) => {
+  const PHONE = { viewport: { width: WIDE, height: TALL }, isMobile: true, hasTouch: true };
+  /** 一份玩到第 day 天的存档。 */
+  const save = (p, day) => p.evaluate((d) => {
+    const s = G.newState();
+    Object.assign(s, { day: d, clock: 15, coins: d * 1000, draws: 99, daily: G.newDaily(d) });
+    s.tale.from = 1; s.tale.read = 9; s.flags.told = 99; s.quest.index = 27; s.buildings.restaurant = 5;
+    for (const h of G.Story.HOPES) s.tale.hopes[h.id] = 1;      // 心愿都了了，不会一开局就多出赏钱来
+    return G.serialize(s);
+  }, day);
+  /** 另一台设备，或者桌面版（home）：存的东西和别处不通。剪贴板、分享都是假的，不动电脑上真的。 */
+  async function device(p, { home, raw }) {
+    const ctx = await p.context().browser().newContext(PHONE);
+    await ctx.route(/^https:/, (r) => r.abort());
+    await ctx.addInitScript((desk) => {
+      Object.defineProperty(navigator, 'standalone', { value: !!desk });
+      Object.defineProperty(navigator, 'clipboard', { value: {
+        writeText: (t) => { window.CLIP = t; return Promise.resolve(); },
+        readText: () => (window.CLIP == null ? Promise.reject(new Error('不让读')) : Promise.resolve(window.CLIP)),
+      } });
+      navigator.canShare = () => true;
+      navigator.share = async (d) => { window.SENT = [d.files[0].name, await d.files[0].text()]; };
+    }, home);
+    const q = await tab(ctx);
+    if (raw) {                                      // 旧版留下的：没记过是哪一版
+      await q.evaluate(([k, t]) => { localStorage.clear(); localStorage.setItem(k, t); }, [KEY, raw]);
+      await q.reload();
+      await q.waitForSelector('[data-a=start]');
+    }
+    return q;
+  }
+  async function tab(ctx) {
+    const q = await ctx.newPage();
+    q.errors = [];
+    q.on('pageerror', (e) => q.errors.push(e.message));
+    q.setDefaultTimeout(8000);
+    await q.goto(PAGE);
+    await q.waitForSelector('[data-a=start]');
+    return q;
+  }
+  const done = async (...pages) => { for (const q of pages) { assert.deepEqual(q.errors, []); await q.context().close(); } };
+  const stored = (q) => q.evaluate((k) => { const t = localStorage.getItem(k); return t && JSON.parse(t).day; }, KEY);
+  const turn = (q, away) => q.evaluate((v) => { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }, away);
+  const yes = (q) => q.tap('[role=alertdialog] [data-a=yes]');
+  const playing = (q, day) => q.waitForFunction((d) => !G.UI.titleShown() && G.state.day === d, day);
+  /** 标题页上的字和按钮都在屏幕里、互不压着，按钮够手指点。 */
+  const tidy = (q) => q.evaluate(() => {
+    const bad = [], all = [...document.querySelectorAll('.title-page h1, .title-page .tag, .title-page .foot, .title-page [data-a]')].map((e) => [e.textContent.trim().slice(0, 8), e.getBoundingClientRect(), e.dataset.a]);
+    all.forEach(([n, r, act], i) => {
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push(n + ' 出了屏幕');
+      if (act && r.height < 43.5) bad.push(n + ' 太矮');
+      for (const [m, o] of all.slice(i + 1)) if (Math.min(r.right, o.right) - Math.max(r.left, o.left) > 1 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 1) bad.push(`${n} 压住 ${m}`);
+    });
+    return bad;
+  });
+
+  /** 浏览器里玩到三十五天，添加到桌面：桌面版是空的，标题页上说清楚，存档码贴过去接着玩。 */
+  async function move({ p }) {
+    const web = await device(p, { raw: await save(p, 35) }), desk = await device(p, { home: true });
+    assert.match(await desk.textContent('.title-page'), /桌面版/, '桌面版是空的，得说为什么');
+    assert.doesNotMatch(await web.textContent('.title-page'), /桌面版/);
+    assert.deepEqual([await tidy(web), await tidy(desk)], [[], []]);
+
+    await web.tap('.title-page [data-a=carry]');
+    assert.match(await web.textContent('.sheet'), /第 35 天/);
+    await web.tap('.sheet [data-a=copy]');
+    await web.waitForSelector('.sheet .note:has-text("复制好了")');
+    const code = await web.evaluate(() => window.CLIP);
+    await web.tap('.sheet [data-a=file]');
+    await web.waitForFunction(() => window.SENT);
+    const [name, inside] = await web.evaluate(() => window.SENT);
+    assert.match(name, /第35天.*\.txt$/);
+    assert.equal(inside, code, '文件里就是那串存档码');
+    assert.equal(await stored(web), 35);
+
+    // 桌面版：少一截的不收，什么也不动；整串贴上，说清楚是哪一份，点了头才换
+    await desk.tap('.title-page [data-a=carry]');
+    assert.equal(await desk.locator('.sheet [data-a=copy]').count(), 0, '还没玩过，没什么好带走的');
+    await desk.evaluate((t) => { window.CLIP = t.slice(0, -300); }, code);
+    await desk.tap('.sheet [data-a=paste]');
+    await desk.waitForSelector('.sheet .note.warn:has-text("不全")');
+    assert.equal(await stored(desk), null);
+    await desk.evaluate((t) => { window.CLIP = t; }, code);
+    await desk.tap('.sheet [data-a=paste]');
+    await desk.waitForSelector('[role=alertdialog]:has-text("第 35 天")');
+    await desk.tap('[role=alertdialog] [data-a=no]');
+    assert.equal(await stored(desk), null, '说了算了，就不该换');
+    await desk.tap('.sheet [data-a=paste]');
+    await yes(desk);
+    await playing(desk, 35);
+    assert.deepEqual(await desk.evaluate(() => [G.state.coins, G.Sim.paused, G.Panels.isOpen()]), [35000, false, false]);
+    assert.equal(await stored(desk), 35);
+    await desk.reload();
+    await desk.waitForSelector('[data-a=start]:has-text("第 35 天")');
+    await done(web, desk);
+  }
+
+  /** 剪贴板不让读：给个框自己粘贴；存成的文件也认。搬进来以前的那份留着底。 */
+  async function other({ p }) {
+    const code = await p.evaluate((t) => G.Carry.pack(t), await save(p, 35)), q = await device(p, { raw: await save(p, 4) });
+    await q.tap('[data-a=start]');
+    await q.evaluate(() => { G.Panels.close(); G.Panels.open('settings'); });
+    await q.tap('.sheet [data-a=carry]');
+    assert.equal(await q.locator('.sheet textarea').isVisible(), false);
+    await q.tap('.sheet [data-a=paste]');
+    await q.waitForSelector('.sheet textarea', { state: 'visible' });
+    await q.fill('.sheet textarea', '你好');
+    await q.waitForSelector('.sheet .note.warn:has-text("没有存档码")');
+    await q.fill('.sheet textarea', code);
+    await q.waitForSelector('[role=alertdialog]:has-text("第 4 天")', { timeout: 3000 });
+    await q.tap('[role=alertdialog] [data-a=no]');
+    await q.setInputFiles('.sheet input[type=file]', { name: '存档.txt', mimeType: 'text/plain', buffer: Buffer.from(code) });
+    await yes(q);
+    await playing(q, 35);
+    assert.equal(await stored(q), 35);
+    await q.evaluate(() => { G.Panels.close(); G.Panels.open('carry'); });
+    assert.match(await q.textContent('.sheet .row:has-text("第 4 天")'), /换下来的/);
+    assert.equal(await q.evaluate(() => { const b = document.querySelector('.sheet .body'); return b.scrollWidth <= b.clientWidth; }), true, '横着出了界');
+    await done(q);
+  }
+
+  /** 误点了重新开始：三十五天的那份还在，点一下换回来；换新版以前的原样留着一份。 */
+  async function spare({ p }) {
+    const raw = await save(p, 35), q = await device(p, { raw }), kept = () => q.evaluate(() => G.Save.kept().map((k) => [k.why, k.raw]));
+    assert.deepEqual(await kept(), [['build', raw]], '换上新版以前，先把原来那份原样留一份');
+    await q.reload();
+    await q.waitForSelector('[data-a=start]');
+    assert.equal((await kept()).length, 1);
+    await q.tap('.title-page [data-a=new]');
+    await q.waitForSelector('[role=alertdialog]:has-text("留底")');
+    await yes(q);
+    await q.waitForFunction(() => !G.UI.titleShown() && G.state.day === 1);
+    await q.evaluate(() => { if (G.Scenes.on()) G.Scenes.stop(); G.state.day = 2; G.Save.now('manual'); G.Panels.open('carry'); });
+    assert.equal(await stored(q), 2);
+    await q.tap('.sheet .row:has-text("重新开始以前")');
+    await q.waitForSelector('[role=alertdialog]:has-text("第 35 天")');
+    await yes(q);
+    await playing(q, 35);
+    assert.equal(await stored(q), 35);
+    assert.deepEqual((await kept()).map((k) => k[0]).sort(), ['build', 'swap'], '换回来的那份不用再留，换下去的留着');
+    await done(q);
+  }
+
+  /** 每晚睡下留一个存档点：日结里说存好了没有，进度只在这一处就提醒带走一份；隔天后悔了，点一下回到那一晚，回去过一趟它也还在。 */
+  async function nightly({ p }) {
+    const q = await device(p, { raw: await save(p, 35) }), line = () => q.textContent('.sum-sheet .saved'), nights = () => q.evaluate(() => G.Save.kept().filter((k) => k.why === 'night').map((k) => JSON.parse(k.raw).day));
+    const sleep = async () => {
+      await q.evaluate(() => { G.Panels.close(); if (G.Scenes.on()) G.Scenes.stop(); for (const w of [G.Tale, G.Side, G.Days]) w.hold = () => false; G.Side.due = () => ''; G.Tale.due = () => false; G.Sim.sleep(); });
+      await q.waitForSelector('.sum-sheet .saved');
+    };
+    await q.tap('[data-a=start]');
+    await q.waitForFunction(() => !G.UI.titleShown());
+    await sleep();
+    assert.equal(await stored(q), 36, '睡下那一刻就存好了，读回来是第二天一早');
+    assert.deepEqual(await nights(), [36]);
+    assert.match(await line(), /存好了.*就没了/, '进度只在这个浏览器里，得提醒一声');
+    assert.equal(await q.evaluate(() => {
+      const body = document.querySelector('.sum-sheet .body'), long = body.querySelector('.duo').appendChild(G.UI.node('<div style="height:900px"></div>'));      // 帮手多、花样多的一天，日结要往下拉
+      const r = body.querySelector('.saved').getBoundingClientRect(), b = body.getBoundingClientRect(), seen = body.scrollTop === 0 && r.top >= b.top && r.bottom <= Math.min(b.bottom, innerHeight);
+      long.remove();
+      return seen;
+    }), true, '不用往下拉就看得见');
+    await q.tap('.sum-sheet [data-a=file]');
+    await q.waitForFunction(() => window.SENT);
+    assert.match(await q.evaluate(() => window.SENT[0]), /第36天/);
+    await q.waitForFunction(() => !/就没了/.test(document.querySelector('.sum-sheet .saved').textContent));      // 带走了就不催了，日结还开着
+    await q.tap('.sum-sheet [data-a=next]');
+    await q.evaluate(() => { G.state.coins = 7; G.Panels.close(); G.Panels.open('carry'); });
+    await q.tap('.sheet .row:has-text("睡下时存的")');
+    await q.waitForSelector('[role=alertdialog]:has-text("第 36 天")');
+    await yes(q);
+    await playing(q, 36);
+    assert.ok(await q.evaluate(() => G.state.coins) > 30000, '没回到睡下那一晚');
+    assert.deepEqual(await nights(), [36], '回去过一趟，存档点还在');
+    await sleep();
+    assert.deepEqual(await nights(), [37, 36]);
+    assert.match(await line(), /存好了/);
+    assert.doesNotMatch(await line(), /就没了/, '这几天带走过了，别天天催');
+    // 存不进去的那晚：如实说，不说存好了
+    await q.tap('.sum-sheet [data-a=next]');
+    await q.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('满了'); }; });
+    await sleep();
+    assert.match(await line(), /没存上/);
+    assert.equal(await q.locator('.sum-sheet [data-a=file]').count(), 1);
+    await done(q);
+  }
+
+  /** 存档读不出来：不当成没玩过，说一声；就算从头玩起，原来那份一个字不少地收着，能存成文件发出来。 */
+  async function broken({ p }) {
+    const raw = (await save(p, 35)).slice(0, -60), q = await device(p, { raw });
+    assert.match(await q.textContent('.title-page'), /没读出来/);
+    assert.deepEqual(await tidy(q), []);
+    await q.tap('[data-a=start]');
+    await q.evaluate(() => { if (G.Scenes.on()) G.Scenes.stop(); G.state.day = 2; G.Save.now('manual'); });
+    await q.reload();
+    await q.waitForSelector('[data-a=start]:has-text("第 2 天")');
+    assert.doesNotMatch(await q.textContent('.title-page'), /没读出来/);
+    await q.tap('.title-page [data-a=carry]');
+    await q.tap('.sheet .row:has-text("读不出来")');
+    await q.waitForFunction(() => window.SENT);
+    assert.equal(await q.evaluate(() => window.SENT[1]), raw);
+    await done(q);
+  }
+
+  /** 同一个浏览器开着两页：在新的那页玩了几天，回旧的那页看一眼再走，进度不能退回去；旧的那页回到标题页，接着新的玩。 */
+  async function twice({ p }) {
+    const old = await save(p, 36), a = await device(p, { raw: old }), b = await tab(a.context()), title = await tab(a.context());
+    await a.tap('[data-a=start]');
+    await a.waitForFunction(() => !G.UI.titleShown());
+    await turn(a, true);
+    await b.tap('[data-a=start]');
+    await b.waitForFunction(() => !G.UI.titleShown());
+    await b.evaluate(() => { G.state.day = 41; G.Save.now('manual'); });
+    assert.equal(await stored(b), 41);
+    assert.equal(await a.evaluate(() => {
+      G.Panels.close(); G.Panels.open('wok', { id: 'grilled_fish', to: () => {} });
+      document.querySelector('.sheet [data-a=go]').click(); G.Panels.close(); return G.Panels.current();
+    }), 'wok', '锅在火上，平常是关不掉的');
+    await turn(a, true);
+    assert.equal(await stored(a), 41, '旧的那页把新的盖掉了');
+    await turn(a, false);
+    await a.waitForSelector('[data-a=start]:has-text("第 41 天")');      // 回到标题页，写着新的日子
+    assert.equal(await a.evaluate(() => G.Panels.isOpen()), false, '从前那局的面板还盖在标题页上');
+    await a.tap('[data-a=start]');
+    await playing(a, 41);
+    await a.evaluate(() => { G.state.day = 42; G.Save.now('manual'); });
+    assert.equal(await stored(a), 42, '接上以后，照常存');
+    // 还开着一页旧版的（2.4 和以前的不看这些），拿三十六天的又盖了一回：这边玩得更久，接着玩、存回来，那份也不扔
+    for (const how of ['存一次', '回来看一眼再存']) {
+      await a.evaluate(([k, t]) => localStorage.setItem(k, JSON.stringify(Object.assign(JSON.parse(t), { savedAt: Date.now() + 9000 }))), [KEY, old]);
+      if (how !== '存一次') { await turn(a, false); await a.waitForTimeout(200); }
+      assert.deepEqual(await a.evaluate(() => [G.UI.titleShown(), G.Save.now('manual'), G.state.day]), [false, true, 42], how);
+      assert.equal(await stored(a), 42, how);
+    }
+    assert.deepEqual(await a.evaluate(() => G.Save.kept().filter((k) => k.why === 'tab').map((k) => JSON.parse(k.raw).day)), [36], '只留最近的一份，不把别的挤掉');
+    // 一直停在标题页的那页，上头写的还是老日子：点了继续也得是新的
+    await title.tap('[data-a=start]');
+    await playing(title, 42);
+    assert.equal(await stored(title), 42);
+    await done(a);
+  }
+
+  /** 在 Claude 里打开的：云端那份不用它，盖掉以前也留个底；那儿不让下载、不让分享、不让读剪贴板，就只摆能用的，不说假话。 */
+  async function boxed({ p }) {
+    const cloud = await save(p, 36), ctx = await p.context().browser().newContext(PHONE);
+    await ctx.route(/^https:/, (r) => r.abort());
+    await ctx.addInitScript((t) => {
+      const no = () => Promise.reject(new Error('不让'));
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: (x) => { window.CLIP = x; return Promise.resolve(); }, readText: no } });
+      navigator.share = no;
+      HTMLAnchorElement.prototype.click = () => { window.DOWN = true; };
+      const s = JSON.parse(t), doc = { v: 1, device: '别的设备', savedAt: 77, day: s.day, coins: s.coins, level: 5, blob: t };
+      const ref = { onSnapshot: (next) => { setTimeout(() => next({ exists: true, data: () => doc, metadata: {} }), 100); return () => {}; }, set: (d) => { window.CLOUD = d.day; return Promise.resolve(); } };
+      window.claude = { use: (n) => Promise.resolve(n === 'user' ? { id: () => Promise.resolve('u1') } : { doc: () => ref }) };
+    }, cloud);
+    const q = await tab(ctx);
+    await q.evaluate(([k, t]) => { localStorage.clear(); localStorage.setItem(k, t); }, [KEY, await save(p, 4)]);
+    await q.reload();
+    await q.waitForSelector('[role=alertdialog]:has-text("云端有另一份进度")');
+    await q.tap('[role=alertdialog] [data-a=no]');
+    await q.waitForFunction(() => window.CLOUD === 4);
+    assert.deepEqual(await q.evaluate(() => G.Save.kept().filter((k) => k.why === 'swap').map((k) => JSON.parse(k.raw).day)), [36], '云端那份盖掉以前没留底');
+    await q.tap('.title-page [data-a=carry]');
+    assert.equal(await q.locator('.sheet [data-a=file]').count(), 0, '存不成文件的地方，别摆这个钮');
+    assert.match(await q.textContent('.sheet'), /Claude 账号/);
+    await q.tap('.sheet [data-a=paste]');
+    await q.waitForSelector('.sheet textarea', { state: 'visible' });
+    // 日结：云端也有就不提醒；云端断了，提醒，点了是复制
+    const sleep = () => q.evaluate(() => { G.Panels.close(); if (G.Scenes.on()) G.Scenes.stop(); for (const w of [G.Tale, G.Side, G.Days]) w.hold = () => false; G.Side.due = () => ''; G.Tale.due = () => false; G.Sim.sleep(); });
+    await q.evaluate(() => G.Panels.close());
+    await q.tap('[data-a=start]');
+    await sleep();
+    await q.waitForSelector('.sum-sheet .saved:has-text("存好了")');
+    assert.equal(await q.locator('.sum-sheet [data-a=file]').count(), 0);
+    await q.evaluate(() => { G.Save.status.cloud = 'error'; G.Panels.redraw(); });
+    await q.tap('.sum-sheet [data-a=file]');
+    await q.waitForFunction(() => /^渔火小馆的存档/.test(window.CLIP));
+    assert.equal(await q.evaluate(() => !!window.DOWN), false);
+    await done(q);
+  }
+
+  return { '进度搬到桌面版': move, '进度粘贴和文件': other, '进度留底': spare, '进度存档点': nightly, '进度读不出来': broken, '进度在 Claude 里': boxed, '进度开了两页': twice };
+};

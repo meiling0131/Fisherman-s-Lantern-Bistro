@@ -199,6 +199,9 @@ test('每天的经营数据：第 1 天和风，之后雨天晴天轮着来', ()
 
 test('刚开的一局是空白档', () => {
   assert.equal(G.isBlank(fresh()), true);
+  const s = fresh();
+  G.Bazaar.wants(s);
+  assert.equal(G.isBlank(s), true, '大集今天想收什么，界面一问就定下了，不算玩过');
 });
 
 test('只是时间在走、四处走了走、关了声音，还算空白档', () => {

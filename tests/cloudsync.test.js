@@ -199,6 +199,7 @@ test('云端有别的设备存的进度：先问，回答之前不写', () => {
   assert.equal(env.asks.length, 1);
   assert.deepEqual(env.asks[0].info.cloud, { day: 5, coins: 900, level: 3, savedAt: 5000 });
   assert.equal(env.asks[0].info.local.day, 2);
+  assert.equal(env.asks[0].info.state.day, 5, '整份也交出来：玩家不用它，外头好先留个底再盖掉');
   assert.equal(env.asks[0].info.local.fresh, false);
   assert.equal(sync.phase(), 'ask');
   assert.equal(last(env.statuses), 'ask');

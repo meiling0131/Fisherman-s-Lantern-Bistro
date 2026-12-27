@@ -49,7 +49,7 @@
    *   snapshot() -> 本机当前状态（玩家选“留用本机”时要写上去）
    *   local()    -> 本机进度摘要 { day, coins, level, savedAt, fresh }
    *   seen       { get(), set(savedAt) }：本机见过（写过、读过或拒绝过）的云端版本，要能跨页面保存
-   *   ask(info, answer)  询问玩家；answer(true) 读取云端，answer(false) 留用本机
+   *   ask(info, answer)  询问玩家：info 里 cloud、local 是两边的摘要，state 是云端那份；answer(true) 读取云端，answer(false) 留用本机
    *   load(state)        把云端那份交给游戏
    *   status(s)          状态变化：pending / slow / ok / ask / error / readonly / full / newer / off
    *   synced(at)         可选：“上次同步”的时间变了（界面好跟着更新）
@@ -182,7 +182,7 @@
       setStatus('ask');
       const token = ++askToken;
       const cloud = Object.assign(C.summary(state), { savedAt: doc.savedAt || 0 });
-      deps.ask({ cloud, local: deps.local() }, (useCloud) => answer(token, !!useCloud));
+      deps.ask({ cloud, local: deps.local(), state }, (useCloud) => answer(token, !!useCloud));
     }
 
     function onSnap(snap) {

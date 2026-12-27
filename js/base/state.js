@@ -330,7 +330,7 @@
       quest: Object.assign({}, s.quest, { done: n.quest.done }),
       stove: idle ? n.stove : s.stove,
       inv: held(s.inv), dishes: held(s.dishes),
-      daily: Object.assign({}, s.daily, { fired: n.daily.fired }),      // 鱼汛、馋猫到点自己会来
+      daily: Object.assign({}, s.daily, { fired: n.daily.fired, bazaar: Object.assign({}, s.daily.bazaar, { want: n.daily.bazaar.want }) }),      // 鱼汛、馋猫到点自己会来；大集今天收什么，一问就定下
     });
     return same(c, n);
   };

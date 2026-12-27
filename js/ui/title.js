@@ -1,4 +1,4 @@
-// 标题页：打开游戏先看见它，点「继续游戏」进去。重新开始也在这儿问一声。
+// 标题页：打开游戏先看见它，点「继续游戏」进去。重新开始也在这儿问一声，从别处搬存档也从这儿进。
 (function (G) {
   'use strict';
 
@@ -6,10 +6,20 @@
   let page = null;
   const hud = (on) => document.getElementById('hud').classList.toggle('hidden', !on);
 
+  /** 从桌面图标打开的：它和浏览器里各存各的，头一回打开是空的。 */
+  const desk = U.desk = () => !G.Save.boxed() && (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches);
+  /** 最底下那句话：进度有什么不对，就先说这个。 */
+  function foot(hasSave) {
+    const st = G.Save.status;
+    const say = st.lost ? '上回的进度没读出来。原样收着，没有丢，在「搬存档」里。' : st.local === 'off' ? '这个浏览器存不住进度，关掉就没了。'
+      : !hasSave && desk() ? '桌面版另存一份进度。在浏览器里玩过的，点「搬存档」接过来。' : '';
+    return say ? `<p class="foot say">${U.phrases(say)}</p>` : `<p class="foot">${G.VERSION} ${G.VERSIONS[0].name}　进度会自动保存</p>`;
+  }
+
   /** 从第一天重新来：先问一声，点了头才清存档；done 是新的一局摆好以后做的。 */
   U.restart = (done) => G.Panels.confirm({
     title: '重新开始',
-    text: '现在的进度会被清掉，从第一天重新来。确定吗？',
+    text: '从第一天重新来。\n现在这份收进留底，想换回来，去「搬存档」里找。',
     yes: '重新开始', no: '算了',
     onYes: () => { G.Panels.close(); G.Save.wipe(); G.Main.begin(G.newState()); done(); },
   });
@@ -27,15 +37,21 @@
         <p class="tag">点一盏渔火，等一个人回来</p>
         <div class="menu">
           <button class="act wide go" data-a="start">${hasSave ? `继续游戏<small>第 ${s.day} 天${G.Year.term(s) ? ' · ' + G.Year.term(s) : ''}</small>` : '开始游戏'}</button>
-          ${hasSave ? '<button class="act wide alt" data-a="new">重新开始</button>' : ''}
+          <div class="btns">${hasSave ? '<button class="act alt" data-a="new">重新开始</button>' : ''}<button class="act alt" data-a="carry">搬存档</button></div>
         </div>
-        <p class="foot">${G.VERSION} ${G.VERSIONS[0].name}　进度会自动保存</p>
+        ${foot(hasSave)}
       </div>`);
     page.addEventListener('click', (e) => {
       const b = e.target.closest('[data-a]');
       if (!b) return;
       G.Audio.unlock();
-      if (b.dataset.a === 'start') hide(); else U.restart(hide);
+      if (b.dataset.a === 'carry') G.Panels.open('carry');
+      else if (b.dataset.a === 'new') U.restart(hide);
+      else {
+        const s = G.Save.newer();                       // 停在这儿的时候，别的页面又玩了几天
+        if (s) G.Main.begin(s);
+        hide();
+      }
     });
     document.getElementById('layer').appendChild(page);
     G.Scenes.backdrop(page.querySelector('canvas'));

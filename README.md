@@ -229,7 +229,7 @@ python3 -m http.server 8765
 
 有文件没下载下来的时候，页面会自己重试；补不回来，就写明是哪个文件、为什么，点「再试一次」或者等网络恢复都会接着下载。这段写在 `index.html` 开头。新加的脚本，开头和结尾要照着别的脚本写，前面断了一个时才拦得住它。
 
-进度自动存在浏览器本机。云端存档只有把游戏作为 Claude 的 artifact 发布时才有；在别处打开，游戏照常只用本机存档。
+进度自动存在浏览器本机：平时每半分钟一次，关掉页面时也存。每晚睡下另留一个存档点，最近三晚的都回得去；重新开始以前的、换下来的、换新版以前的也留着底，都在「搬存档」里。同一个网址，iPad 桌面上的图标和浏览器各存各的（苹果的规矩），头一回从桌面打开是空的：在原来玩的地方点「搬存档」，复制存档码或者存成文件，再到桌面版搬进去。云端存档只有把游戏作为 Claude 的 artifact 发布时才有；在别处打开，游戏照常只用本机存档。
 
 ## 测试
 
@@ -250,7 +250,7 @@ npm install --no-save --no-package-lock playwright-core
 node tests/touch.cjs
 ```
 
-测试会同时开几个独立页面模拟触摸：各种按法、摇杆和拖视角、从屋里醒来到首单、第二天早上抽签和接订桌、签筒、冬至的羊肉汤、收了市去砍树、拉大鱼、赶馋猫、断货补货、点渔火、造机器、上二楼、过节、逛大集、去邻镇、改良菜、种地、家具转向、整间屋转着看、换彩头、给阿舟换衣裳、照相、一起出门、船工送晚饭、泡温泉、派船出海、支线故事、老存档换新版、从开场到中秋团圆、连不上字体时开局、有文件没下载下来时自己补上，并在七种屏幕尺寸下检查界面有没有互相压住。只跑某一段：`node tests/touch.cjs 馋猫`。换成 iPad 大小：`TOUCH_SIZE=1180x710 node tests/touch.cjs`。嫌慢就分成几份同时跑：`TOUCH_PART=1/3 node tests/touch.cjs`，另开两个窗口跑 2/3 和 3/3。
+测试会同时开几个独立页面模拟触摸：各种按法、摇杆和拖视角、从屋里醒来到首单、第二天早上抽签和接订桌、签筒、冬至的羊肉汤、收了市去砍树、进度搬家和留底、拉大鱼、赶馋猫、断货补货、点渔火、造机器、上二楼、过节、逛大集、去邻镇、改良菜、种地、家具转向、整间屋转着看、换彩头、给阿舟换衣裳、照相、一起出门、船工送晚饭、泡温泉、派船出海、支线故事、老存档换新版、从开场到中秋团圆、连不上字体时开局、有文件没下载下来时自己补上，并在七种屏幕尺寸下检查界面有没有互相压住。只跑某一段：`node tests/touch.cjs 馋猫`。换成 iPad 大小：`TOUCH_SIZE=1180x710 node tests/touch.cjs`。嫌慢就分成几份同时跑：`TOUCH_PART=1/3 node tests/touch.cjs`，另开两个窗口跑 2/3 和 3/3。
 
 ## 目录
 
@@ -258,13 +258,13 @@ node tests/touch.cjs
 |---|---|
 | `index.html`、`css/` | 页面骨架和界面样式。脚本一个个按先后载入，不用打包 |
 | `js/core.js`、`js/main.js` | 头一个和最后一个：公用的小工具；开张、每一帧叫谁 |
-| `js/base/` | 地基：数值 `data.js`、能吃的 `food.js`（食材、鱼、菜谱、价钱）、存档 `state.js`、节气和四季 `year.js`、村子的地图 `map.js`、寻路 `pathfind.js`、走动 `actor.js`、一天怎么过 `sim.js`、云存档 `cloudsync.js` |
+| `js/base/` | 地基：数值 `data.js`、能吃的 `food.js`（食材、鱼、菜谱、价钱）、存档 `state.js`、节气和四季 `year.js`、村子的地图 `map.js`、寻路 `pathfind.js`、走动 `actor.js`、一天怎么过 `sim.js`、云存档 `cloudsync.js`、存档搬家和留底 `carry.js` |
 | `js/shop/` | 开店：点单 `orders.js`、灶台 `cooking.js`、掌勺 `wok.js`、手艺 `craft.js`、小馆 `restaurant.js`、钟点 `hours.js`、客流 `crowd.js`、订桌、鱼宴、老汤锅、渔火、试菜、改良菜、节气菜 |
 | `js/village/` | 村里的事：盖房、帮手、机器和运输线、种地（`farm.js`，种什么 `farmcrops.js`，成色 `farmgrade.js`，添置 `farmyard.js`，来摘菜的 `farmpick.js`，来换东西的 `swap.js`，菜王赛 `farmfair.js`，麻雀 `birds.js`）、雇人开的渔船 `crew.js`、鱼笼、抓鱼、大鱼、稀罕的鱼汛 `shoal.js`、货船、时令料、任务、锦囊、抽签、节日 |
 | `js/places/` | 去处：小屋和家具（`home.js`、`decor.js`，四面怎么转 `spin.js`，后添的家具 `furnmore.js`，院子里的人和猫 `furnfolk.js`）、衣橱、阿舟的衣裳和学堂 `zhou.js`、相册 `album.js`、彩头铺 `prize.js`、船工送晚饭 `crewnight.js`、二楼客栈、猫、海湾大集和游艺、外海、温泉馆（`bath.js` 是头一批，`bathwater.js`、`bathguest.js`、`bathnight.js` 盖起来才用得上，晚一步下载）；外镇的规矩在 `town.js`，地图怎么铺在 `townmap.js`，外头能玩的（滑坡、挖、采、换、骑、看景）在 `outing.js`，镇上的人和东西一处一份或几份，文件名以代号开头（`sand` 月牙镇、`snow` 云顶镇、`maple` 枫桥、`grove` 竹溪、`capital` 京城） |
 | `js/story/` | 故事。`story.js`、`lore.js`、`sealore.js`、`farmlore.js`、`farmknots.js`、`bathlore.js`、`crewlore.js`、`daylore.js` 和外镇的几份 `…lore.js` 只是话；`tale.js`、`side.js`、`days.js`、`dayplay.js`、`together.js`（和阿舟一起出门、过节）是怎么往下讲 |
 | `js/view/` | 画到画布上。`render.js` 是底子：镜头、地面、谁挡着谁；`folk.js` 是人和气泡，`light.js` 是天色，`water.js` 是水里，`fx.js` 是飘的字和溅的水；剩下的一处一份：小馆 `lodge.js`、小屋、外海、外镇 `trip.js`、外头的玩法 `outing.js`、工地 `works.js`、换季 `dress.js` |
-| `js/ui/` | `kit.js` 是大家公用的零件，`hud.js` 管顶栏，`service.js` 是底下的大按钮，`toast.js` 是提示条，`title.js` 是标题页；`panels.js` 是面板的底子，一块块面板各在一份（灶台 `stove.js`、背包 `bag.js`、日程 `plan.js`、信和心愿 `tale.js`、村里办事 `village.js`、设置 `settings.js`……）；再就是小窗、摇杆、声音、存档 |
+| `js/ui/` | `kit.js` 是大家公用的零件，`hud.js` 管顶栏，`service.js` 是底下的大按钮，`toast.js` 是提示条，`title.js` 是标题页；`panels.js` 是面板的底子，一块块面板各在一份（灶台 `stove.js`、背包 `bag.js`、日程 `plan.js`、信和心愿 `tale.js`、村里办事 `village.js`、设置 `settings.js`、搬存档 `carry.js`……）；再就是小窗、摇杆、声音、存档 `save.js` |
 | `js/art/` | 所有像素画，都是用代码画出来的，没有图片素材。外镇一处几份，公用的在 `town.js`，开了局才悄悄下载，不耽误打开游戏；自家村里盖起来才用得上的（温泉馆、渔船、小院、后开的几垄地）、故事里的大画、小玩法的窗口也一样，名单在 `tests/helpers.js` 的 `LATER`。画布一律用 `pixel.js` 里的 `Px.make` 建：小图放内存、留底稿，画面被浏览器清空了会自己画回来；每帧都重画的才放显卡（第三个参数写 `true`） |
 | `tests/` | 单元测试和通关机器人 |
 | `docs/superpowers/` | 设计文档和实现计划 |

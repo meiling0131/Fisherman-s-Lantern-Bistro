@@ -14,7 +14,7 @@
         <div class="ask center">${G.UI.phrases('中秋了，他今晚就到。先别睡，去渡口等他。')}</div>
         <div class="btns"><button class="act alt" data-a="no">再等等</button><button class="act go" data-a="yes">去渡口</button></div>`;
       return `<div class="stars-row">${ico('bed', 'xl')}</div>
-        <div>现在是${G.fmtTime(s.clock)}。${s.open ? '店还开着门呢，' : s.clock < 20 ? '天还早，' : ''}睡觉会直接结束今天。没卖完的菜和鱼都会留到明天。</div>
+        <div>现在是${G.fmtTime(s.clock)}。${s.open ? '店还开着门呢，' : s.clock < 20 ? '天还早，' : ''}睡觉会直接结束今天，也存一个存档点。没卖完的菜和鱼都会留到明天。</div>
         <div class="note">${s.clock <= G.Home.REST_BY ? `现在睡，能睡足：明天${G.Decor.restText(s)}。` : `${hm(G.Home.REST_BY)} 以前睡下，第二天${G.Decor.restText(s)}。`}</div>
         <div class="btns"><button class="act alt" data-a="no">再等等</button><button class="act go" data-a="yes">睡觉</button></div>`;
     },

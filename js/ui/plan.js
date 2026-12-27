@@ -194,9 +194,10 @@
       if (sum.built) right += `<div class="note">夜里，${esc(sum.built)}完工了。</div>`;
       return `<div class="duo"><div>${left}</div><div>${right}</div></div>
         <div class="note">${G.Tale.coming(G.state) ? '算日子，明早该有他的信了。' : ''}${G.Year.left(G.state) === 1 && !G.state.tale.home ? '他明晚就到。' : ''}${tomorrow(G.state)}${G.state.feast.day === G.state.day + 1 ? `明天开${G.THEMES[G.state.feast.theme].name}，手上的${fishOf(G.state.feast.theme)}留着用。` : G.state.lots ? `手里有 ${G.state.lots} 支签，随时能抽。` : ''}</div>
-        <div class="btns"><button class="act wide go" data-a="next">新的一天</button></div>`;
+        <div class="btns">${G.CarryUI.night()}<button class="act wide go" data-a="next">新的一天</button></div>`;
     },
     on: (a) => {
+      if (a === 'file') G.CarryUI.take();
       if (a !== 'next') return;
       G.Sim.nextDay();
       P.close();
