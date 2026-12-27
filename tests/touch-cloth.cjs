@@ -1,7 +1,7 @@
 'use strict';
 // 布庄上新：大按钮领着去，新到的排最前；两人并排穿着看中的那一对，买之前就看得见；裁了当场换上，走出去真是那一身；下一对哪天来写得明白。
 // 他还没回来的时候，镜子跟前只有她；他那身先裁好，托驿站捎去。由 tests/touch.cjs 带着跑：node tests/touch.cjs 布庄
-module.exports = ({ assert, forward, settle, says }) => {
+module.exports = ({ assert, forward, settle, onScreen, says }) => {
   /**
    * 大集 3 级，第 day 天，站在布庄跟前（o.at 是站哪儿）。o：home 他哪天回来的（0 是没回来），been 去过哪几个镇，coins，seen 哪几对看过了，rack 布庄哪天开张。
    * 没有客人，别的杂事都不来抢按钮。
@@ -90,7 +90,13 @@ module.exports = ({ assert, forward, settle, says }) => {
     await p.tap('[data-a=hers][data-id=jiangfeng]');
     assert.deepEqual([await purse(p), await on(p)], [81000, ['jiangfeng', '']]);
     assert.equal(await p.evaluate(() => G.state.wear.hat), '', '头上那样先摘下来');
+    // 镜子跟前说话：面板开着，底下的提示条看不见，话都在镜子里说
+    const hears = (t) => p.waitForFunction((t) => { const el = document.querySelector('.cl-say'); return el && !el.hidden && el.textContent.includes(t); }, t, { polling: 'raf', timeout: 12000 }), line = (k, id) => p.evaluate(([k, id]) => G.ZhouLore[k][id], [k, id]);
+    await hears('先收进衣橱了');
+    await hears(await line('SEE', 'jiangfeng'));
     await p.tap('[data-a=his][data-id=yuhuo]');
+    await hears(await line('WEAR', 'yuhuo'));
+    await hears(await line('PAIR', 'yuhuo'));
     assert.deepEqual([await purse(p), await on(p)], [72000, ['jiangfeng', 'yuhuo']]);
     assert.match(await text(p, '.wr-me'), /一对/);
     assert.match(await text(p, '.wr-me'), /穿着呢/);
@@ -106,10 +112,12 @@ module.exports = ({ assert, forward, settle, says }) => {
     assert.deepEqual(await on(p), ['jiangfeng', 'yuhuo']);
     await p.tap('.sheet .x');
 
-    // 看过就摘；再进去，有了的收在最底下
+    // 看过就摘；点一下柜台边上的木头人，也是进布庄；有了的收在最底下
     assert.deepEqual(await p.evaluate(() => [G.Bazaar.fresh(G.state), document.querySelector('.service').textContent.includes('布庄')]), [[], false]);
-    await p.evaluate(() => G.Bazaar.use(G.map.objects.find((q) => q.act === 'bazaar' && q.id === 'cloth')));
-    assert.equal(await p.evaluate(() => G.Panels.current()), 'cloth');
+    await settle(p);
+    const doll = await p.evaluate(() => { const o = G.Map.MARTS.cloth; return { x: (o.x + o.w) * G.TILE + 1, y: (o.y + o.h) * G.TILE - 8 }; }), at = await onScreen(p, doll.x, doll.y);
+    await p.touchscreen.tap(at.x, at.y);
+    await p.waitForFunction(() => G.Panels.current() === 'cloth', null, { timeout: 6000 });
     assert.deepEqual(await fresh(p), []);
     const again = await cards(p);
     assert.deepEqual(again.slice(-2).sort(), ['gungun', 'jiangfeng'], '有了的收在后头');
@@ -156,6 +164,7 @@ module.exports = ({ assert, forward, settle, says }) => {
     assert.deepEqual([await purse(p), await p.evaluate(() => G.Zhou.has(G.state, 'yuhuo'))], [31000, true]);
     await p.tap('[data-a=send][data-id=yuhuo]');
     assert.equal(await p.evaluate(() => G.state.zhou.sent.yuhuo), 11);
+    await p.waitForFunction(() => { const el = document.querySelector('.cl-say'); return el && !el.hidden && el.textContent.includes('明天一早'); }, null, { polling: 'raf', timeout: 6000 });
     assert.match(await text(p, '.wr-me'), /捎去了/);
     await p.tap('.sheet .x');
 

@@ -270,6 +270,7 @@ test('她穿了新的，他傍晚回来头一句就说这个；一天一句，�
   Z.wear(s, LAST);
   const six = heard(6);
   assert.equal(six[0], L.SEE[LAST]);
+  assert.equal(H.see(s), '', '今天说过了');
   assert.equal(six.filter((t) => t === L.SEE[LAST]).length, 1);
   Z.wear(s, 'yinxing');
   assert.equal(H.say(s), L.SEE.yinxing);

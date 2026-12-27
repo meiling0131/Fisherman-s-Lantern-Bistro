@@ -1,11 +1,11 @@
-// 布庄那块面板：左边（手机上在顶上）一面镜子，她和他并排穿着看中的那一对，慢慢转着身；右边一张卡是一对，新到的排最前，有了的收在后头。
+// 布庄那块面板：左边（手机上在顶上）一面镜子，她和他并排穿着看中的那一对，慢慢转着身，换上了还说两句；右边一张卡是一对，新到的排最前，有了的收在后头。
 // 上了新：早上说一声，大按钮领着去，摊子顶上挂个「新」，柜台两头的木头人换上那一对。他还没回来，镜子跟前、柜台边上都只有她的。
 // 规则在 places/bazaar.js、places/zhou.js，画在 art/cloth.js。开了局才下载：没到以前点开布庄，是 ui/bazaar.js 里那一页。
 (function (G) {
   'use strict';
 
   const { Bazaar: Z, Zhou: H, Wear: W, Sprites: S, Panels: P, ClothArt: A, Render: R, CLOTHES, HIS, TILE } = G;
-  const { ico, esc, phrases: words, toast } = G.UI, HIM = G.Story.HIM, T = A.STAGE;
+  const { ico, esc, phrases: words, toast } = G.UI, { HIM, HER } = G.Story, L = G.ZhouLore, T = A.STAGE;
 
   G.STALLS.cloth.panel = 'cloth';
 
@@ -16,6 +16,7 @@
 
   let pick = PAIRS[0], order = null;     // 看中哪一对；这回开着，卡片怎么排：{ fresh, want, have }
   let turn = 0, shine = 0, last = 0;     // 转了多久；刚换上，亮晶晶的还剩几秒；上一帧的时刻
+  let said = [], stay = 0;               // 镜子跟前轮着说的 [[谁, 什么]]，谁是空串的是铺子里说一声；头一句还挂几秒。面板盖住了提示条，要说的都说在镜子里
 
   // ---------- 有了没有 ----------
 
@@ -82,32 +83,28 @@
 
   // ---------- 点了什么 ----------
 
-  /** 镜子里看的是一整套：头上另戴着的，先收进衣橱。 */
-  function bare(s, id) {
-    const he = !!HIS[id], hat = he ? s.zhou.hat : s.wear.hat;
-    if (!hat || !(he ? HIS : CLOTHES)[id].look.pin) return;
-    (he ? H : W).put(s, hat);
-    toast(`「${(G.HATS[hat] || HIS[hat]).name}」先收进衣橱了`);
-  }
-  function hers(s, id) {
-    if (!(own(s, id) ? Z.wear(s, id) : Z.dress(s, id) === 'ok')) return;
-    bare(s, id); shine = 1;
-  }
-  function his(s, id) {
-    const had = own(s, id), home = H.home(s);
-    if (!(had ? H.put(s, id) : H.buy(s, id, 'mart') === 'ok')) return;
-    if (!had) G.Audio.play('coin');
-    if (home) bare(s, id);
-    toast(home ? `${HIM}：${G.ZhouLore.WEAR[id]}` : '裁好了，先叠着', 'good');
-    shine = 1;
+  const linger = () => (said.length ? 1.6 + said[0][1].length * 0.085 : 0);
+  const speak = (...list) => { said = list.filter((q) => q && q[1]); stay = linger(); shine = 1; };
+  /** 这几身，没有的裁了，有了的换上，再说上两句。镜子里看的是一整套：头上另戴着的，先收进衣橱。 */
+  function dress(s, list) {
+    const home = H.home(s), off = [], done = list.filter((id) => {
+      const he = !!HIS[id], had = own(s, id), hat = he ? home && s.zhou.hat : s.wear.hat;
+      if (!(he ? (had ? H.put(s, id) : H.buy(s, id, 'mart') === 'ok') : had ? Z.wear(s, id) : Z.dress(s, id) === 'ok')) return false;
+      if (he && !had) G.Audio.play('coin');
+      if (hat && (CLOTHES[id] || HIS[id]).look.pin) { (he ? H : W).put(s, hat); off.push((G.HATS[hat] || HIS[hat]).name); }
+      return true;
+    }), his = done.find((id) => HIS[id]), two = home && H.pair(s);
+    if (!done.length) return;
+    speak(off.length && ['', `「${off.join('」「')}」先收进衣橱了`], his ? (home ? [HIM, L.WEAR[his]] : ['', '他那身先叠着。想叫他先穿上，就托驿站捎去']) : home && [HIM, H.see(s)], two && [HER, L.PAIR[two]]);
+    if (two) G.Audio.play('chime');
   }
   const ON = {
     spin() { turn = (Math.floor(turn / TURN) + 1) * TURN; return true; },
-    pick(s, d) { pick = PAIRS.find((q) => (q[0] || q[1]) === d.id); turn = 0; },
-    hers: (s, d) => hers(s, d.id),
-    his: (s, d) => his(s, d.id),
-    both(s) { for (const id of both(s, pick)) if (HIS[id]) his(s, id); else hers(s, id); },
-    send(s, d) { if (H.send(s, d.id) === 'ok') { shine = 1; toast('交给驿站了。明天一早，桌上就有他的回话', 'good'); } },
+    pick(s, d) { pick = PAIRS.find((q) => (q[0] || q[1]) === d.id); turn = 0; said = []; },
+    hers: (s, d) => dress(s, [d.id]),
+    his: (s, d) => dress(s, [d.id]),
+    both: (s) => dress(s, both(s, pick)),
+    send(s, d) { if (H.send(s, d.id) === 'ok') speak(['', '交给驿站了。明天一早，桌上就有他的回话']); },
     closet() { P.open('wear'); return true; },
   };
 
@@ -119,11 +116,11 @@
       const s = G.state;
       if (!P.cur.begun) {
         P.cur.begun = true;
-        order = sort(s); turn = shine = 0; last = performance.now();
+        order = sort(s); turn = shine = 0; said = []; last = performance.now();
         pick = order.fresh[0] || order.want.find((q) => !shut(s, q)) || order.have[0] || order.want[0];
         Z.looked(s);
       }
-      return `<div class="wr"><div class="wr-me cl-me"><canvas width="${T.w}" height="${T.h}" data-a="spin" aria-label="转个身"></canvas>${about(s)}</div>
+      return `<div class="wr"><div class="wr-me cl-me"><div class="cl-glass"><canvas width="${T.w}" height="${T.h}" data-a="spin" aria-label="转个身"></canvas><p class="zh-say" hidden></p></div>${about(s)}</div>
         <div class="wr-side">${sec('新到的', order.fresh, true)}${sec('还没有的', order.want)}${sec('有了的', order.have)}${next(s)}
         <button class="act alt wide" data-a="closet">打开衣橱，看看别的<small>阿锦裁的、人家送的，还有头饰</small></button></div></div>`;
     },
@@ -131,7 +128,11 @@
     tick: () => {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000), c = P.cur.body.querySelector('canvas');
       last = now; turn += dt; shine = Math.max(0, shine - dt);
-      if (c) mirror(c.getContext('2d'));
+      if (!c) return;
+      mirror(c.getContext('2d'));
+      if (said.length && (stay -= dt) <= 0) { said.shift(); stay = linger(); }
+      const [who, text] = said[0] || ['', ''], box = c.nextElementSibling;
+      if (box.textContent !== text) { box.hidden = !text; box.innerHTML = words(text); box.className = `zh-say cl-say${who === HIM ? ' him' : who === HER ? ' her' : ''}`; }
     },
     onClose: () => { const p = G.player; if (shine && !G.Town.at) R.burst(p.x, p.y - 12, 8, ['#ffd65a', '#fff6c8', '#ffb0c4'], 34, 60, 0.7); shine = 0; G.UI.refresh(); },
   });
@@ -157,13 +158,13 @@
   // ---------- 摊子跟前 ----------
 
   const o = G.Map.MARTS.cloth, FOOT = (o.y + o.h) * TILE + 4, here = (s) => !G.Town.at && Z.open(s, 'cloth');
-  /** 柜台两头的木头人，穿着刚上的那一对。 */
+  /** 柜台两头的木头人，穿着刚上的那一对；紧挨着柜台，手指点着它们也算点着布庄。 */
   R.things.push((add) => {
     const s = G.state;
     if (!here(s)) return;
     const line = Z.line(s).filter((q) => q.day <= s.day), id = Z.fresh(s)[0] || (line.length ? line[line.length - 1].id : ''), him = id && H.home(s) && H.mate(id);
-    if (id) add(FOOT, A.doll(S.dressed(s, id)), o.x * TILE - 6, FOOT - 26);
-    if (him) add(FOOT, A.doll(S.him(s, [him, '', ''])), (o.x + o.w) * TILE - 10, FOOT - 26);
+    if (id) add(FOOT, A.doll(S.dressed(s, id)), o.x * TILE - 4, FOOT - 26);
+    if (him) add(FOOT, A.doll(S.him(s, [him, '', ''])), (o.x + o.w) * TILE - 12, FOOT - 26);
   });
   R.signs.push(() => { const s = G.state; if (here(s) && G.Sim.where() === 'out' && Z.fresh(s).length) R.remind((o.x + o.w / 2) * TILE, FOOT - 70, 'cloth_new', true); });
 

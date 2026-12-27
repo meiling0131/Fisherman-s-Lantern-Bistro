@@ -371,10 +371,12 @@
   let spoke = 0, turn = 0, saw = '';             // 刚说完话还剩几秒；说到第几句了；哪天看见她穿了哪身
   /** 他的衣橱装好了没有：那张面板是开了局才下载的，到了自己改成 true。 */
   Z.panel = false;
-  /** 他这会儿说哪一句：她穿着布庄的新样子，头一句说这个（一天一回）；再是今天那顿饭、新置办的用上了，再是随口的。 */
+  /** 她穿着布庄的新样子，他头一眼瞧见说的；这身今天说过了，是空串。 */
+  Z.see = (s) => { const now = s.day + s.bazaar.wear, see = saw !== now && G.ZhouLore.SEE[s.bazaar.wear]; if (see) saw = now; return see || ''; };
+  /** 他这会儿说哪一句：先说她身上的新样子，再是今天那顿饭、新置办的用上了，再是随口的。 */
   Z.say = (s) => {
-    const z = G.Tale.zhou, d = s.daily.zhou, eve = s.clock >= OUT, fresh = eve && Z.unsaid(s), see = G.ZhouLore.SEE[s.bazaar.wear], now = s.day + s.bazaar.wear;
-    if (see && saw !== now) { saw = now; return see; }
+    const z = G.Tale.zhou, d = s.daily.zhou, eve = s.clock >= OUT, fresh = eve && Z.unsaid(s), see = Z.see(s);
+    if (see) return see;
     if (d.said && !d.heard) { d.heard = 1; return d.said; }
     if (fresh) { s.zhou.told[fresh] = 1; return G.ZhouLore.KIT[fresh]; }
     return G.ZhouLore.chat(s, eve || !z || !z.way ? 'lamp' : z.where, turn++);
