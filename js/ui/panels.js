@@ -96,11 +96,11 @@
           </div>
         </div>
       </div>`);
-    const close = () => { shade.remove(); sheet.remove(); dialog = null; resume(); };
+    const stray = G.UI.stray(sheet), close = () => { shade.remove(); sheet.remove(); dialog = null; resume(); };
     dialog = { close };
     sheet.addEventListener('click', (e) => {
       const b = e.target.closest('[data-a]');
-      if (!b) return;
+      if (!b || stray(e)) return;
       close();
       G.Audio.play('tap');
       if (b.dataset.a === 'yes' && opts.onYes) opts.onYes();

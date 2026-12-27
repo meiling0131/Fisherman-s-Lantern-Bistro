@@ -40,11 +40,12 @@
   };
   /** 二选一：两句话摆成两个按钮，放进 box。 */
   U.picks = (box, texts) => texts.forEach((t, i) => { const el = box.appendChild(U.node('<button class="act alt" data-a="pick"></button>')); el.dataset.i = i; el.textContent = t; });
-  /** 动作键一按下就开了新的一层，同一下的 click 会落在上头：手指在这几层上重新按过才算数。返回 (e) => 这一下算不算误碰。 */
+  /** 动作键一按下就开了新的一层、手指还按着底下就换了一排按钮，同一下的 click 会落在新的上头：按下去的和松手时的是同一个才算数。返回 (e) => 这一下算不算误碰。 */
   U.stray = (...nodes) => {
-    let pressed = false;
-    for (const n of nodes) n.addEventListener('pointerdown', () => { pressed = true; }, true);
-    return (e) => e.isTrusted && e.detail > 0 && !pressed;
+    const which = (e) => { const b = e.target.closest('[data-a]'); return b ? JSON.stringify(b.dataset) : ''; };
+    let pressed = null;
+    for (const n of nodes) n.addEventListener('pointerdown', (e) => { pressed = which(e); }, true);
+    return (e) => e.isTrusted && e.detail > 0 && pressed !== which(e);
   };
   /** 用键盘看故事：空格、回车往下走，1、2 选，Esc 跳过。on() 是正放着，picks() 是摆着的两个按钮。 */
   U.readKeys = ({ on, picks, choose, step, skip }) => window.addEventListener('keydown', (e) => {

@@ -132,11 +132,21 @@ module.exports = (kit) => {
       await p.waitForFunction((m) => window.__g.log.length > m, n);
     }
     assert.ok(await p.evaluate(() => window.__g.hits) > 0, '早喊半拍还是叉不着');
-    await p.evaluate(() => { window.__g.n = 5; });                   // 当后头几条都游过了
+    // 手指还按着，这一局刚好完了，底下换了一排按钮：松手那一下不算，小窗不会自己关，也不会又开一局
+    const over = () => p.evaluate(async () => { Object.assign(window.__g, { n: 5, stab: 0, wait: 0, fish: null, shout: 0 }); while (!document.querySelector('.sheet [data-a=more]')) await new Promise((ok) => requestAnimationFrame(ok)); });
+    for (const a of ['auto', 'turn']) {
+      const [x, y] = await at(p, `.sheet [data-a=${a}]`);
+      await touch('touchStart', x, y); await over(); await touch('touchEnd');
+      await p.waitForTimeout(300);
+      assert.ok(await p.evaluate(() => G.Panels.isOpen() && window.__g.done), `按着「${a}」的时候刚好完了`);
+      await p.tap('.sheet [data-a=more]');
+      await p.waitForSelector('.sheet [data-a=turn]');
+    }
+    await p.evaluate(() => { window.__g.n = 4; });                   // 当前头几条都游过了，末一条让他喊
     await p.tap('.sheet [data-a=auto]');
     await p.waitForSelector('.sheet [data-a=more]');
     await roomy(p, '叉完了');
-    assert.deepEqual([(await bag(p)).fork, await p.evaluate(() => G.Town.pack.capitalhead)], [1, 1]);
+    assert.deepEqual([(await bag(p)).fork, await p.evaluate(() => G.Town.pack.capitalhead)], [2, 1], '叉着过两回，鱼头一天只送一条');
     await p.tap('.sheet [data-a=done]');
     await go(p, '糊一条「金榜鱼」', '糊鱼');
     const [x, y] = await at(p, '.sheet [data-a=hold]');

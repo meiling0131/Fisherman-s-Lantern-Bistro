@@ -95,12 +95,18 @@ module.exports = ({ assert, forward, settle, says, onScreen, layout }) => {
   }
 
   /** 台上空着：都端着空碗等；锣歇了再等一会儿，没菜就走，不扣口碑。敲到一半重开页面，没拿到的接着来。 */
-  async function bare({ p }) {
+  async function bare({ p, touch }) {
     await at(p, 15, 12, 0, 's.inv = {}; s.rep = 60;');
     await sign(p);
     await p.tap('.act.hawk');
     assert.match(await p.textContent('[role=alertdialog]'), /菜只凑得出 0 份。先备足了，再敲不迟/);
     await p.waitForTimeout(500);
+    // 手指还按着的时候弹出来的，松手那一下不算「敲吧」
+    const yes = await p.evaluate(() => { const r = document.querySelector('[role=alertdialog] [data-a=yes]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await p.tap('[role=alertdialog] [data-a=no]');
+    await touch('touchStart', ...yes); await p.evaluate(() => { G.HawkUI.ask(); return Promise.all(document.querySelector('[role=alertdialog]').getAnimations().map((a) => a.finished)); }); await touch('touchEnd');
+    await p.waitForTimeout(300);
+    assert.deepEqual(await p.evaluate(() => [document.querySelectorAll('[role=alertdialog]').length, G.state.hawk.n]), [1, 0], '同一下就把钱花了');
     await p.tap('[role=alertdialog] [data-a=yes]');
     await forward(p, () => G.state.hawk.came >= 10, 20);
     await p.evaluate(() => { const s = G.deserialize(G.serialize(G.Sim.snapshot())); G.Main.begin(s); G.Restaurant.arrivalRate = () => 0; });
