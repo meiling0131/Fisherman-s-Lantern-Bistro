@@ -31,6 +31,18 @@
   robe('mart', 'hufu', '大漠胡服', 14000, 'autumn fest', '月牙镇的织娘缝的，上马利索', { shirtColor: '#b8493c', pantsColor: '#8f342e', cut: 'coat', trim: '#ffe08a', sash: '#4aa3a0', hat: 'turban', hatColor: '#f0b04a' }, { pair: 'desert', need: 'sand' });
   robe('mart', 'dachang', '雪岭大氅', 14000, 'snow winter', '云顶镇的皮子，披上像座山', { shirtColor: '#7a4e36', pantsColor: '#5f3a28', cape: 'cloak', capeColor: '#b98a5f', fur: '#f4efe6', hat: 'fur', hatColor: '#f4efe6' }, { pair: 'fur', need: 'snow' });
   robe('mart', 'xipao', '大红喜袍', 30000, 'joy', '跟红嫁衣，是一匹料子', { shirtColor: '#d8322c', pantsColor: '#c02a28', sash: GOLD, trim: GOLD, hat: '', pin: 'zhou_xi', print: { kind: 'zhou_xi', ink: GOLD, on: 'all' } }, { pair: 'bride', need: 'home' });
+  // 布庄后来上的十身：哪天有货跟她那身一起，见 places/bazaar.js 的「上新」；suit 是整身的画，晚到（art/cloth.js）
+  const late = (id, name, coins, tags, desc, look, pair, need) => robe('mart', id, name, coins, tags, desc, Object.assign({ suit: id, hat: '', pin: 'c_' + id }, look), need ? { pair, need } : { pair });
+  late('taqing', '踏青衫', 5200, 'spring', '一枝桃花斜着长，长到肩膀上去了', { shirtColor: '#fbf6e6', pantsColor: '#cfe3a8', sash: '#c98a5a', print: { kind: 'petal', ink: '#f58aa8', on: 'skirt' } }, 'huachao');
+  late('tingchao', '听潮衫', 6000, 'summer sea', '腰上挂只海螺，闷了就拿起来听听', { shirtColor: '#f4fbff', pantsColor: '#3f95c4', sleeve: 'bare', sash: '#ffe3a0', print: { kind: 'petal', ink: '#f4fbff', on: 'skirt' } }, 'langhua');
+  late('saoye', '扫叶衫', 7200, 'autumn', '说是去扫叶子，踩了一下午', { shirtColor: '#8a5a3e', pantsColor: '#744a34', trim: '#ffcf3a', sash: '#ffcf3a', print: { kind: 'maple', ink: '#ffcf3a', on: 'skirt' } }, 'yinxing');
+  late('hechang', '白鹤氅', 9000, 'winter snow', '两只袖子一张，真像要飞走', { shirtColor: '#fbfcff', pantsColor: '#e4e8f2', cape: 'cloak', capeColor: '#eef1f8', fur: '#fbfcff' }, 'xunmei');
+  late('yuhuo', '渔火衫', 9000, 'autumn fest', '下摆绣着几点灯，天越黑越亮', { shirtColor: '#34407c', pantsColor: '#27517c', trim: '#d8402a', sash: '#d8402a', print: { kind: 'hem', ink: '#ffc84a', on: 'skirt' } }, 'jiangfeng', 'maple');
+  late('mozhu', '墨竹长衫', 11000, 'spring exam', '竹子是画上去的，印章是他自己刻的', { shirtColor: '#fbf8ee', pantsColor: '#efe9da', sash: '#4a4a56', print: { kind: 'bamboo', ink: '#4a4a56', on: 'all' } }, 'gungun', 'grove');
+  late('gushou', '鼓手短褂', 13000, 'joy fest', '腰上一面小鼓，走路自己会响', { shirtColor: '#2f9a98', pantsColor: '#f2dcae', cut: '', sleeve: 'bare', sash: '#f0704a', trim: '#ffd24a' }, 'feitian', 'sand');
+  late('zhuanshan', '转山袍', 16000, 'fest winter', '热了就褪下一只袖子，山里人都这样', { shirtColor: '#3a3f72', pantsColor: '#2f3362', cut: 'coat', fur: '#fff8ec', trim: '#ffd24a', sash: '#e2483a' }, 'xueshan', 'snow');
+  late('feiyu', '飞鱼袍', 18000, 'joy fest', '胸口一条鱼，长了翅膀的那种', { shirtColor: '#c8322c', pantsColor: '#a82824', trim: '#ffcf4d', sash: '#3a2a3a', print: { kind: 'hem', ink: '#ffcf4d', on: 'skirt' } }, 'mamian', 'capital');
+  late('xingdou', '星斗披风', 60000, 'joy fest', '背后七颗星，连起来是把勺', { shirtColor: '#e8ecff', pantsColor: '#c4cdf4', cape: 'cloak', capeColor: '#2c3480', fur: '#ffe08a' }, 'tianyi');
   robe('gift', 'jinshi', '唱名那天的袍子', 0, 'exam', '叠得整整齐齐，在包袱最底下', { shirtColor: '#3f7f8f', pantsColor: '#2f6676', sash: '#d8c27a', trim: '#e6f0ee', hat: '', pin: 'zhou_jin' }, { pair: 'scholar' });
   robe('gift', 'shenyi', '先生的深衣', 0, 'exam', '学里送的，黑边压得笔直', { shirtColor: '#f1ece0', pantsColor: '#e4dccb', sash: '#3a3a4a', trim: '#3a3a4a', shade: '#cfc6b4', hat: '', pin: 'zhou_fu' });
   hat('jin', 'caomao', '草帽', 80, 'summer sea', '大太阳底下，自带一块阴凉');
@@ -106,8 +118,10 @@
   Z.list = (s, kind) => Object.keys(G.HIS).filter((id) => G.HIS[id].kind === kind && (Z.home(s) || G.HIS[id].from !== 'gift'));
   /** 他的衣橱还没到日子：跟她的一起开；他人在，或者手里已经有他的东西，照样开得了。 */
   Z.why = (s) => (Z.home(s) || Object.keys(s.zhou.own).length ? '' : G.Wear.why(s));
-  /** 这一样现在为什么做不了；做得了是空串。 */
-  Z.whyNot = (s, id) => { const need = G.HIS[id].need; return !need ? '' : need === 'home' ? (Z.home(s) ? '' : '等他回来再裁') : G.Town.unseen(s, need); };
+  /** 她这身，他有哪身配着；没有是空串。 */
+  Z.mate = (id) => Object.keys(G.HIS).find((q) => G.HIS[q].pair === id) || '';
+  /** 这一样现在为什么做不了；做得了是空串。布庄后来上的，跟她那身一起到货。 */
+  Z.whyNot = (s, id) => { const { need, pair } = G.HIS[id]; return pair && G.CLOTHES[pair].rack ? G.Bazaar.whyNot(s, pair) : !need ? '' : need === 'home' ? (Z.home(s) ? '' : '等他回来再裁') : G.Town.unseen(s, need); };
   /** 买一样，at 是在哪儿买（jin 阿锦上门 | mart 布庄）：ok | have 有了 | jin、mart 那头才有 | gift、prize 不卖 | lock 还不到时候 | poor。他人在，买了就换上。 */
   Z.buy = (s, id, at) => {
     const it = has(G.HIS, id) && G.HIS[id];
@@ -354,12 +368,13 @@
 
   // ---------- 跟他说话 ----------
 
-  let spoke = 0, turn = 0;                       // 刚说完话还剩几秒；说到第几句了
+  let spoke = 0, turn = 0, saw = '';             // 刚说完话还剩几秒；说到第几句了；哪天看见她穿了哪身
   /** 他的衣橱装好了没有：那张面板是开了局才下载的，到了自己改成 true。 */
   Z.panel = false;
-  /** 他这会儿说哪一句：先说今天那顿饭、新置办的用上了，再是随口的。 */
+  /** 他这会儿说哪一句：她穿着布庄的新样子，头一句说这个（一天一回）；再是今天那顿饭、新置办的用上了，再是随口的。 */
   Z.say = (s) => {
-    const z = G.Tale.zhou, d = s.daily.zhou, eve = s.clock >= OUT, fresh = eve && Z.unsaid(s);
+    const z = G.Tale.zhou, d = s.daily.zhou, eve = s.clock >= OUT, fresh = eve && Z.unsaid(s), see = G.ZhouLore.SEE[s.bazaar.wear], now = s.day + s.bazaar.wear;
+    if (see && saw !== now) { saw = now; return see; }
     if (d.said && !d.heard) { d.heard = 1; return d.said; }
     if (fresh) { s.zhou.told[fresh] = 1; return G.ZhouLore.KIT[fresh]; }
     return G.ZhouLore.chat(s, eve || !z || !z.way ? 'lamp' : z.where, turn++);

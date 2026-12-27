@@ -10,7 +10,7 @@ const G = globalThis.G || {};
 
 /** 自家村子里开了局才下载的（外镇的另算，照镇的代号认）：盖起来才用得上的，晚一两秒到也不碍事的。 */
 const LATER = [/^js\/(places|art|view|ui)\/bath(?!icons)\w+\.js$/, /^js\/(art|ui)\/crew(?!icons)\w*\.js$/, /^js\/(art|ui)\/(farmfield|farmyard|farmpick|farmfair|farmknots|furn\w+)\.js$/, /^js\/(art|view|ui)\/(prize|zhou|album|together)(?!icons)\w*\.js$/,
-  /^js\/art\/(sealore|farmlore)\.js$/, /^js\/ui\/(fest|play|dayplay)\.js$/];      // 剧情的大画、小玩法的窗口：打开游戏那一下都用不上
+  /^js\/(story|art|ui)\/cloth\w*\.js$/, /^js\/art\/(sealore|farmlore)\.js$/, /^js\/ui\/(fest|play|dayplay)\.js$/];      // 剧情的大画、小玩法的窗口：打开游戏那一下都用不上
 
 /** 固定随机种子并返回一份开局状态。 */
 function fresh(seed) {
