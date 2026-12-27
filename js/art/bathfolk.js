@@ -39,7 +39,7 @@
     });
   };
   /** 换好了、还没下水的，起来了的：一身白底蓝边的浴衣。 */
-  A.wrap = (look) => Object.assign({}, look, { hat: '', cape: '', pin: '', suit: '', print: null, apron: false, cut: 'robe', shirtColor: '#eef3fa', pantsColor: '#a9c4e2' });
+  A.wrap = (look) => Object.assign({}, look, { hat: '', cape: '', pin: '', suit: '', sleeve: look.sleeve === 'bare' ? 'bare' : '', print: null, apron: false, cut: 'robe', shirtColor: '#eef3fa', pantsColor: '#a9c4e2' });
   /** 身子没进水的那一圈：水面漫过肩膀，荡开一道细纹。26 × 8，正中 (13, 4) 对着人的脚。 */
   A.ripple = (f, herb) => memo(`ripple:${f}:${herb || ''}`, () => {
     const b = Px.brush(26, 8), cols = A.HERB[herb] || A.WATER, r = 6.5 + f;

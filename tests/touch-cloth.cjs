@@ -134,11 +134,12 @@ module.exports = ({ assert, forward, settle, onScreen, says }) => {
       return { suit: look.suit, frames: new Set(set.right.concat(set.left, set.down).map((c) => c.toDataURL())).size, moved: seen.size > 0 };
     });
     assert.deepEqual(steps, { suit: 'jiangfeng', frames: 9, moved: true });
-    // 换上浴衣就不是那一身了；相片里另画的胳膊，跟袖子一个颜色
+    // 换上浴衣就不是那一身了，袖子也不是；抬起来的胳膊是另外画的：滚滚的白斗篷底下是黑胳膊，寻梅的照斗篷
     assert.deepEqual(await p.evaluate(() => {
-      const S = G.Sprites, s = G.state, sleeve = (id) => S.pal(S.dressed(s, id)).y;
-      return [!!G.BathArt.wrap(S.dressed(s, 'gungun')).suit, sleeve('gungun'), sleeve('xunmei') === sleeve('gungun')];
-    }), [false, '#46424f', false]);
+      const S = G.Sprites, C = G.Color, look = (id) => S.dressed(G.state, id), robe = G.BathArt.wrap(look('gungun'));
+      const arm = (id) => { const g = G.Px.make(24, 12).getContext('2d'); G.TogetherArt.arm(g, look(id), 4, 5, 12, 0); const [r, gr, b] = g.getImageData(8, 5, 1, 1).data; return [r, gr, b].join(); };
+      return [robe.suit, robe.sleeve, arm('gungun') === C.hex2rgb('#46424f').join(), arm('xunmei') === C.hex2rgb(G.CLOTHES.xunmei.look.capeColor).join()];
+    }), ['', '', true, true]);
   }
   together.field = true;
 
