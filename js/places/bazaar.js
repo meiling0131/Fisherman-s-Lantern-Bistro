@@ -313,7 +313,7 @@
   };
 
   // 上新：外镇那五对，去过那个镇就有。应季的、压箱底的排着队：布庄开张那天（老存档是更新那天）先上当季那一对，往后赶集的日子一天一对，压箱底的最后。
-  // 一对只记她那身的编号，他那身跟着走。记在 state.bazaar.rack = { day 从哪天起上新, seen [看过的新货] }；另外三样 own、wear、him 只在存档里有东西，见 Z.pack
+  // 一对只记她那身的编号，他那身跟着走。记在 state.bazaar.rack = { day 从哪天起上新, seen [看过的新货] }；另外几样 own、wear、him、sent 只在存档里有东西，见 Z.pack
   const NEW = Object.keys(G.CLOTHES).filter((id) => G.CLOTHES[id].rack), blank = () => ({ day: 0, seen: [], own: [], wear: '', him: '' });
   /** 排着队的几对：[{ id, day 哪天上 }]；布庄还没开张是空的。 */
   Z.line = (s) => {
@@ -357,17 +357,25 @@
   };
 
   // 2.4 和以前的页面不认识新来的这些：她身上穿着，衣橱会打不开；他柜子里的，会当坏的扔掉。所以存出去的时候，她身上那身先记在 rack 里，
-  // 他有的、穿的也抄一份在 rack 里（不认识的字段旧页面原样留着），读回来再各归各位。
+  // 他有的、穿的、捎去的（sent { 编号: [哪天捎的, 回话读过没有] }）也抄一份在 rack 里（不认识的字段旧页面原样留着），读回来再各归各位。
   const isNew = (id) => NEW.includes(id), his = (id) => !!G.HIS[id] && isNew(G.HIS[id].pair);
   /** 存出去的样子；手上这局不动。已经收拾过的（快照），再收拾一回还是那样。 */
   Z.pack = (s) => {
     const b = s.bazaar, z = s.zhou, own = Object.keys(z.own).filter((id) => z.own[id] && his(id)), she = isNew(b.wear) ? b.wear : b.wear ? '' : b.rack.wear, him = his(z.wear) ? z.wear : '';
-    return she || own.length ? Object.assign({}, s, { bazaar: Object.assign({}, b, { wear: she ? '' : b.wear, rack: Object.assign({}, b.rack, { own, wear: she, him }) }) }) : s;
+    return she || own.length ? Object.assign({}, s, { bazaar: Object.assign({}, b, { wear: she ? '' : b.wear, rack: Object.assign({}, b.rack, { own, wear: she, him, sent: Object.fromEntries(own.filter((id) => z.sent[id]).map((id) => [id, [z.sent[id], z.read[id] ? 1 : 0]])) }) }) }) : s;
   };
   /** 读档时收拾：给旧页面留的底放回原处，坏的不要。排在 G.Zhou.clean 前头。旧页面里自己换过衣裳的，照她换的。 */
   Z.unpack = (s) => {
     const b = s.bazaar, r = Object.assign(blank(), b.rack), z = s.zhou, list = (v, ok) => (Array.isArray(v) ? v.filter((id, i) => ok(id) && v.indexOf(id) === i) : []), day = Number.isInteger(r.day) && r.day > 0 && r.day <= s.day ? r.day : 0;
-    if (z && z.own && typeof z.own === 'object') { for (const id of list(r.own, his)) z.own[id] = 1; if (!z.wear && his(r.him) && z.own[r.him]) z.wear = r.him; }
+    if (z && z.own && typeof z.own === 'object') {
+      const box = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), sent = box(r.sent);
+      for (const id of list(r.own, his)) {
+        z.own[id] = 1;
+        const [on, read] = Array.isArray(sent[id]) ? sent[id] : [];
+        if (Number.isInteger(on) && on > 0) { z.sent = box(z.sent); z.sent[id] = z.sent[id] || on; if (read) { z.read = box(z.read); z.read[id] = 1; } }
+      }
+      if (!z.wear && his(r.him) && z.own[r.him]) z.wear = r.him;
+    }
     if (!b.wear && isNew(r.wear)) b.wear = r.wear;
     if (!b.clothes[b.wear] || !G.CLOTHES[b.wear]) b.wear = '';
     b.rack = Object.assign(blank(), { day, seen: list(r.seen, isNew) });

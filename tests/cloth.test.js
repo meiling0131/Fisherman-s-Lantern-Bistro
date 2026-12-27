@@ -221,6 +221,20 @@ test('存出去再读回来：两人穿着什么、有哪些，一样不变', ()
   }
 });
 
+test('他还没回来时捎去的：老页面倒一遍，捎过的还是捎过，回话读没读过也不变', () => {
+  const s = begin(18, 5), [a, b] = [his(NEW[0]), his(NEW[1])];
+  Object.assign(s.zhou.own, { [a]: 1, [b]: 1, zhu: 1 });
+  assert.equal(H.send(s, a), 'ok'); s.day++; assert.equal(H.send(s, b), 'ok'); H.read(s, a);
+  const old = oldPage(G.serialize(s)), back = G.deserialize(JSON.stringify(old));
+  assert.deepEqual([back.zhou.sent, back.zhou.read, back.zhou.wear], [{ [a]: 18, [b]: 19 }, { [a]: 1 }, b]);
+  assert.deepEqual(back.bazaar.rack, s.bazaar.rack, '底子不留在手上');
+  for (const bad of [3, [], { [a]: 7 }, { [a]: ['x', 1] }, { nosuch: [3, 1] }, { zhu: [3, 1] }]) {
+    old.bazaar.rack.sent = bad;
+    const { sent, read } = G.deserialize(JSON.stringify(old)).zhou;
+    assert.deepEqual([sent, read], [{}, {}], JSON.stringify(bad));
+  }
+});
+
 test('搬存档、留底：先拿快照再写成字，身上那身照样在；收拾两回跟收拾一回一样', () => {
   const s = begin(40, 5);
   s.tale.home = 24; s.bazaar.clothes[LAST] = 1; Z.wear(s, LAST);

@@ -565,13 +565,13 @@ test('中秋走回家的路上，他翻开那本册子：一张都没照过就�
 
 test('老页面读过再存回来：新姿势、新衣裳的那几张还是原样；在老页面里重照了、补上他的，照她后来的', () => {
   const s = year(40, 24), pic = (more) => Object.assign({ day: 30, at: 12.5, sky: '晴天', theme: '', her: ['', ''], him: ['', '', ''], pose: 'side', frame: 'plain', line: 0 }, more);
-  Object.assign(s.album.pics, { door: pic({ pose: 'hug', her: ['tianyi', ''], him: ['xingdou', '', ''] }), pier: pic({ her: ['gungun', ''], him: null }), tree: pic({ pose: 'hand' }), field: pic({ pose: 'spin' }) });
+  Object.assign(s.album.pics, { door: pic({ pose: 'hug', her: ['tianyi', ''], him: ['xingdou', '', ''], line: 3 }), pier: pic({ her: ['gungun', ''], him: null }), tree: pic({ pose: 'hand' }), field: pic({ pose: 'spin' }) });
   const raw = JSON.parse(G.serialize(s)), want = JSON.parse(JSON.stringify(s.album.pics)), OLD = ['side', 'hand', 'lean', 'look', 'cheer', 'cat'];
   assert.deepEqual(Object.keys(raw.shots), ['door', 'pier', 'field'], '认得的不用抄');
   assert.equal('shots' in s, false, '手里这局不动');
   // 2.4 读一遍：不认识的都当平常的，别的字段原样留着
   const known = (id) => (id && ((G.CLOTHES[id] || {}).rack || (G.CLOTHES[(G.HIS[id] || {}).pair] || {}).rack) ? '' : id);
-  for (const p of Object.values(raw.album.pics)) Object.assign(p, { pose: OLD.includes(p.pose) ? p.pose : 'side', her: p.her.map(known), him: p.him && p.him.map(known) });
+  for (const p of Object.values(raw.album.pics)) Object.assign(p, { pose: OLD.includes(p.pose) ? p.pose : 'side', her: p.her.map(known), him: p.him && p.him.map(known), line: p.line < 3 ? p.line : 0 });
   assert.equal(raw.album.pics.door.pose, 'side');
   const back = G.deserialize(JSON.stringify(raw));
   assert.deepEqual(back.album.pics, want);

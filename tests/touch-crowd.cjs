@@ -7,6 +7,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, says }) => {
     Object.assign(s, { day: d, clock: c, draws: 99, daily: G.newDaily(d) });
     s.stats.served = 30; s.trap.hauls = 1; s.flags.boat = s.flags.wished = true; s.flags.told = 99;
     s.daily.plan = 'giant'; s.daily.boat.gone = true; Object.assign(s.daily.fired, { cat: 1, am: 1, pm: 1 });      // 馋猫和鱼汛会把她叫起来
+    G.Album.near = () => '';                               // 站在店门口，大按钮上会换成「在这儿画一张」
     s.inv = { crucian: 9, shrimp: 6 };
     s.quest = { index: G.QUESTS.findIndex((q) => q.id === 'rest2'), done: false };
     G.Actor.place(G.player, 23, 22);
