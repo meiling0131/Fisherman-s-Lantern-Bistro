@@ -126,6 +126,11 @@ module.exports = ({ assert, forward, settle, says }) => {
       return { suit: look.suit, frames: new Set(set.right.concat(set.left, set.down).map((c) => c.toDataURL())).size, moved: seen.size > 0 };
     });
     assert.deepEqual(steps, { suit: 'jiangfeng', frames: 9, moved: true });
+    // 换上浴衣就不是那一身了；相片里另画的胳膊，跟袖子一个颜色
+    assert.deepEqual(await p.evaluate(() => {
+      const S = G.Sprites, s = G.state, sleeve = (id) => S.pal(S.dressed(s, id)).y;
+      return [!!G.BathArt.wrap(S.dressed(s, 'gungun')).suit, sleeve('gungun'), sleeve('xunmei') === sleeve('gungun')];
+    }), [false, '#46424f', false]);
   }
   together.field = true;
 
