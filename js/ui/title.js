@@ -8,11 +8,11 @@
 
   /** 从桌面图标打开的：它和浏览器里各存各的，头一回打开是空的。 */
   const desk = U.desk = () => !G.Save.boxed() && (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches);
-  /** 最底下那句话：进度有什么不对，就先说这个。 */
-  function foot(hasSave) {
+  /** 最底下那句话：进度有什么不对，就先说这个。said 是为什么回到标题页的。 */
+  function foot(hasSave, said) {
     const st = G.Save.status;
-    const say = st.lost ? '上回的进度没读出来。原样收着，没有丢，在「搬存档」里。' : st.local === 'off' ? '这个浏览器存不住进度，关掉就没了。'
-      : !hasSave && desk() ? '桌面版另存一份进度。在浏览器里玩过的，点「搬存档」接过来。' : '';
+    const say = st.lost ? '上回的进度没读出来。原样收着，没有丢，在「搬存档」里。' : st.local === 'off' ? '这个浏览器存不住进度，关掉就没了。' : hasSave ? said
+      : desk() ? '桌面版另存一份进度。在浏览器里玩过的，点「搬存档」接过来。' : '在别的浏览器、别的设备上玩过的，点「搬存档」接过来。';
     return say ? `<p class="foot say">${U.phrases(say)}</p>` : `<p class="foot">${G.VERSION} ${G.VERSIONS[0].name}　进度会自动保存</p>`;
   }
 
@@ -24,7 +24,7 @@
     onYes: () => { if (G.Save.wipe()) { G.Main.begin(G.newState()); done(); } },
   });
 
-  U.showTitle = (hasSave) => {
+  U.showTitle = (hasSave, said) => {
     G.Sim.paused = true;
     G.Toasts.hush();
     hud(false);
@@ -39,15 +39,15 @@
           <button class="act wide go" data-a="start">${hasSave ? `继续游戏<small>第 ${s.day} 天${G.Year.term(s) ? ' · ' + G.Year.term(s) : ''}</small>` : '开始游戏'}</button>
           <div class="btns">${hasSave ? '<button class="act alt" data-a="new">重新开始</button>' : ''}<button class="act alt" data-a="carry">搬存档</button></div>
         </div>
-        ${foot(hasSave)}
+        ${foot(hasSave, said)}
       </div>`);
     page.addEventListener('click', (e) => {
       const b = e.target.closest('[data-a]');
       if (!b) return;
       G.Audio.unlock();
-      if (b.dataset.a === 'carry') G.Panels.open('carry');
+      if (b.dataset.a === 'carry') { G.Save.turn(); if (!G.Panels.isOpen()) G.Panels.open('carry'); }      // 带走的得是最新的：停在这儿的时候，别的页面可能又玩了几天
       else if (b.dataset.a === 'new') U.restart(hide);
-      else { G.Save.newer(); hide(); }                  // 停在这儿的时候，别的页面可能又玩了几天
+      else { G.Save.newer(); hide(); }
     });
     document.getElementById('layer').appendChild(page);
     G.Scenes.backdrop(page.querySelector('canvas'));

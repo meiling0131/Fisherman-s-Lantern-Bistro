@@ -1,5 +1,5 @@
 'use strict';
-// 进度别丢：存档码从浏览器搬到桌面版；重新开始、搬进来以前的那份留着底，换得回来；每晚睡下留一个存档点；读不出来的原样收着；同时开着两页，旧的那页不盖新的。
+// 进度别丢：存档码从浏览器搬到桌面版；重新开始、搬进来以前的那份留着底，换得回来；每晚睡下留一个存档点；读不出来的原样收着；同时开着几页，旧的那页不盖新的。
 // 由 tests/touch.cjs 带起来跑：node tests/touch.cjs 进度
 const { pathToFileURL } = require('node:url');
 const { resolve } = require('node:path');
@@ -182,7 +182,7 @@ module.exports = ({ assert, WIDE, TALL }) => {
     await sleep();
     assert.equal(await stored(q), 36, '睡下那一刻就存好了，读回来是第二天一早');
     assert.deepEqual(await nights(), [36]);
-    assert.match(await line(), /存好了.*就没了/, '进度只在这个浏览器里，得提醒一声');
+    assert.match(await line(), /存好了.*一个星期没来.*清掉/, '进度只在这个浏览器里，得提醒一声');
     assert.equal(await q.evaluate(() => {
       const body = document.querySelector('.sum-sheet .body'), long = body.querySelector('.duo').appendChild(G.UI.node('<div style="height:900px"></div>'));      // 帮手多、花样多的一天，日结要往下拉
       const r = body.querySelector('.saved').getBoundingClientRect(), b = body.getBoundingClientRect(), seen = body.scrollTop === 0 && r.top >= b.top && r.bottom <= Math.min(b.bottom, innerHeight);
@@ -192,7 +192,7 @@ module.exports = ({ assert, WIDE, TALL }) => {
     await q.tap('.sum-sheet [data-a=file]');
     await q.waitForFunction(() => window.SENT);
     assert.match(await q.evaluate(() => window.SENT[0]), /第36天/);
-    await q.waitForFunction(() => !/就没了/.test(document.querySelector('.sum-sheet .saved').textContent));      // 带走了就不催了，日结还开着
+    await q.waitForFunction(() => !/清掉/.test(document.querySelector('.sum-sheet .saved').textContent));      // 带走了就不催了，日结还开着
     await q.tap('.sum-sheet [data-a=next]');
     await q.evaluate(() => { G.state.coins = 7; G.Panels.close(); G.Panels.open('carry'); });
     await q.tap('.sheet .row:has-text("睡下时存的")');
@@ -204,7 +204,7 @@ module.exports = ({ assert, WIDE, TALL }) => {
     await sleep();
     assert.deepEqual(await nights(), [37, 36]);
     assert.match(await line(), /存好了/);
-    assert.doesNotMatch(await line(), /就没了/, '这几天带走过了，别天天催');
+    assert.doesNotMatch(await line(), /清掉|就没了/, '这几天带走过了，别天天催');
     // 存不进去的那晚：如实说，不说存好了
     await q.tap('.sum-sheet [data-a=next]');
     await broke(q);
@@ -213,6 +213,8 @@ module.exports = ({ assert, WIDE, TALL }) => {
     assert.equal(await q.locator('.sum-sheet [data-a=file]').count(), 1);
     // 头一天什么都没干就睡了，又存不进去：也带得走
     const first = await device(p, {});
+    assert.match(await first.textContent('.title-page .foot'), /玩过的，点「搬存档」接过来/, '别处玩过的，一打开是空的，得告诉她去哪儿接');
+    assert.deepEqual(await tidy(first), []);
     await first.tap('[data-a=start]');
     await first.waitForFunction(() => !G.UI.titleShown());
     await broke(first);
@@ -242,11 +244,22 @@ module.exports = ({ assert, WIDE, TALL }) => {
     const hurt = JSON.stringify(Object.assign(JSON.parse(await save(p, 35)), { residents: [{ house: '没有这间' }] })), h = await device(p, { raw: hurt });
     assert.match(await h.textContent('.title-page'), /没读出来/);
     await h.tap('[data-a=start]');
-    await h.evaluate(() => { if (G.Scenes.on()) G.Scenes.stop(); G.state.day = 2; G.Save.now('manual'); G.Panels.open('carry'); });
+    const hands = () => h.evaluate(() => JSON.stringify(Object.assign(G.Sim.snapshot(), { savedAt: 0, clock: 0 })));
+    await h.waitForFunction(() => G.LATE && !G.LATE.length);      // 外镇的画晚一步才到
+    await h.evaluate(() => {                        // 正在外镇，背着鱼：原来的没动，就是这些也得在
+      if (G.Scenes.on()) G.Scenes.stop();
+      const id = Object.keys(G.TOWNS)[0];
+      G.state.day = 2; G.state.clock = 12; G.state.towns[id].been = 1; G.Town.why = () => '';
+      G.Home.inside = false; G.Panels.shut(); G.Town.go(id);
+      G.Town.pack[Object.keys(G.FISH)[0]] = 9;
+      G.Save.now('manual'); G.Panels.open('carry');
+    });
+    const had = await hands();
     await h.tap('.sheet .row:has-text("第 35 天"):has-text("换回来")');
     await yes(h);
     await h.waitForSelector('.sheet .note.warn:has-text("打不开")');
     assert.deepEqual(await h.evaluate(() => [G.state.day, G.UI.titleShown()]), [2, false]);
+    assert.equal(await hands(), had, '说了原来的没动');
     await h.tap('.sheet .row:has-text("第 35 天"):has-text("存成文件")');
     await h.waitForFunction(() => window.SENT);
     assert.equal(await h.evaluate(() => window.SENT[1]), hurt);
@@ -265,55 +278,118 @@ module.exports = ({ assert, WIDE, TALL }) => {
     await done(r);
   }
 
-  /** 同一个浏览器开着几页：在新的那页玩了几天，回旧的那页看一眼再走，进度不能退回去；旧的那页回到标题页，接着新的玩。 */
+  /**
+   * 同一个浏览器开着几页（并排放着，或者一页在后头）：最后点了「继续游戏」的那页说了算，另一页当场回标题页，接着新的玩。
+   */
   async function twice({ p }) {
     const old = await save(p, 36), a = await device(p, { raw: old }), b = await tab(a.context()), title = await tab(a.context());
-    await a.tap('[data-a=start]');
-    await a.waitForFunction(() => !G.UI.titleShown());
-    await turn(a, true);
-    await b.tap('[data-a=start]');
-    await b.waitForFunction(() => !G.UI.titleShown());
-    await b.evaluate(() => { G.state.day = 41; G.Save.now('manual'); });
-    assert.equal(await stored(b), 41);
+    await title.evaluate(() => window.removeEventListener('storage', G.Save.look));
+    const start = async (q, day) => { await q.tap('[data-a=start]'); await playing(q, day); await q.evaluate(() => { if (G.Scenes.on()) G.Scenes.stop(); }); };
+    const yields = (q) => q.waitForSelector('.title-page:has-text("在另一个页面里接着玩了")');
+    await start(a, 36);
+    await a.evaluate(() => { G.state.coins = 1; });                       // 还没存过的，点到另一个窗口的时候也要存上
+    await a.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await start(b, 36);
+    await yields(a);
+    assert.deepEqual(await tidy(a), []);
+    assert.equal(await b.evaluate(() => G.state.coins), 1);
+    // 又回头在这边玩：锅在火上、正问着话，那边一接手，也得让，从前那局的东西不能还盖在标题页上
+    await start(a, 36);
+    await yields(b);
     assert.equal(await a.evaluate(() => {
-      G.Panels.close(); G.Panels.open('wok', { id: 'grilled_fish', to: () => {} });
-      document.querySelector('.sheet [data-a=go]').click(); G.Panels.close(); return G.Panels.current();
+      G.Panels.open('wok', { id: 'grilled_fish', to: () => {} });
+      document.querySelector('.sheet [data-a=go]').click(); G.Panels.close(); G.UI.restart(() => {}); return G.Panels.current();
     }), 'wok', '锅在火上，平常是关不掉的');
+    await start(b, 36);
+    await yields(a);
+    assert.deepEqual(await a.evaluate(() => [G.Panels.isOpen(), document.querySelectorAll('.sheet').length, G.Sim.paused]), [false, 0, true]);
+    // 屋里钟不走：在这边忙了半天，那边一直没点继续，就不会来抢
+    await b.evaluate(() => { G.state.coins = 2; G.Save.now('manual'); });
     await turn(a, true);
-    assert.equal(await stored(a), 41, '旧的那页把新的盖掉了');
     await turn(a, false);
-    await a.waitForSelector('[data-a=start]:has-text("第 41 天")');      // 回到标题页，写着新的日子
-    assert.equal(await a.evaluate(() => G.Panels.isOpen()), false, '从前那局的面板还盖在标题页上');
+    assert.deepEqual(await b.evaluate(() => [G.UI.titleShown(), G.Save.now('manual'), G.state.coins]), [false, true, 2]);
+    await b.evaluate(() => { G.state.day = 41; G.Save.now('manual'); });
+    await a.waitForSelector('[data-a=start]:has-text("第 41 天")');      // 并排开着，不用切走切回，日子也跟着换
+    // 浏览器没来说一声的：存的时候、走开的时候自己也看得出来，不去盖新的
+    await start(a, 41);
+    await a.evaluate(() => window.removeEventListener('storage', G.Save.look));
+    await start(b, 41);
+    await b.evaluate(() => { G.state.day = 42; G.Save.now('manual'); });
+    assert.deepEqual(await a.evaluate(() => [G.UI.titleShown(), G.Save.now('auto')]), [false, false]);
+    await yields(a);
+    assert.equal(await stored(a), 42, '旧的那页把新的盖掉了');
+
+    // 一直停在标题页、又没听见的那页，上头写的还是老日子：点「搬存档」、点「继续游戏」，拿到的都得是新的
+    assert.match(await title.textContent('[data-a=start]'), /第 36 天/);
+    await title.tap('[data-a=carry]');
+    await title.waitForSelector('.sheet .sec:has-text("第 42 天")');
+    await title.evaluate(() => G.Panels.close());
+    await start(title, 42);
+    for (const q of [b, title]) { assert.deepEqual(q.errors, []); await q.close(); }
+    await done(a);
+  }
+
+  /**
+   * 旧版的一页：更新以前打开、还开着的标签页（2.4 和以前的），走开就写，不看别人存过没有。它拿老的盖上来，进度不退回去，那份也不扔。
+   * 那边也往下玩了：问她用哪份，绿的钮是玩得久的。没答页面就重来了，接着问。
+   */
+  async function older({ p }) {
+    const old = await save(p, 36), a = await device(p, { raw: old }), tag = await a.context().newPage();
+    await tag.goto(PAGE.replace('index.html', 'css/ui.css'));                 // 那个没人看的标签页
+    const back = (more) => tag.evaluate(([k, t, m]) => localStorage.setItem(k, JSON.stringify(Object.assign(JSON.parse(t), { savedAt: Date.now() }, m))), [KEY, old, more]);
+    const olds = () => a.evaluate(() => G.Save.kept().filter((k) => k.why === 'old').length), ask = (word) => a.waitForSelector(`[role=alertdialog]:has-text("有两份进度"):has-text("${word}")`);
+    const fits = () => a.evaluate(() => { const r = document.querySelector('[role=alertdialog]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; });
     await a.tap('[data-a=start]');
-    await playing(a, 41);
-    await a.evaluate(() => { G.state.day = 42; G.Save.now('manual'); });
-    assert.equal(await stored(a), 42, '接上以后，照常存');
-    // 还开着一页旧版的（2.4 和以前的不看这些），拿三十六天的又盖了一回：这边玩得更久，接着玩、存回来，那份也不扔
-    const back = (q) => q.evaluate(([k, t]) => localStorage.setItem(k, JSON.stringify(Object.assign(JSON.parse(t), { savedAt: Date.now() + 9000 }))), [KEY, old]);
-    for (const how of ['存一次', '回来看一眼再存']) {
-      await back(a);
-      if (how !== '存一次') { await turn(a, false); await a.waitForTimeout(200); }
-      assert.deepEqual(await a.evaluate(() => [G.UI.titleShown(), G.Save.now('manual'), G.state.day]), [false, true, 42], how);
-      assert.equal(await stored(a), 42, how);
-    }
-    assert.equal(await a.evaluate((t) => G.Save.kept().filter((k) => k.why === 'tab' && G.Carry.same(k.raw, t)).length, old), 1, '一样的只留一份，不把别的挤掉');
-    // 一直停在标题页的那页，上头写的还是老日子：点了继续也得是新的
-    await title.tap('[data-a=start]');
-    await playing(title, 42);
-    assert.equal(await stored(title), 42);
-    // 新的全关了，旧版的那页才盖：再打开，还是玩到四十三天的那份
-    await title.evaluate(() => { G.state.day = 43; G.Save.now('manual'); });
-    const blank = await a.context().newPage();
-    await blank.goto(PAGE.replace('index.html', 'css/ui.css'));
-    for (const q of [a, b, title]) { assert.deepEqual(q.errors, []); await q.close(); }
-    await back(blank);
-    assert.equal(await stored(blank), 36);
-    const again = await tab(blank.context());
-    assert.match(await again.textContent('[data-a=start]'), /第 43 天/);
-    await again.tap('[data-a=start]');
-    await playing(again, 43);
-    assert.equal(await stored(again), 43);
-    await done(again);
+    await playing(a, 36);
+    await a.evaluate(() => { Object.assign(G.state, { day: 42, clock: 15.5, coins: 2 }); G.Save.now('manual'); });
+    // 三十六天的盖上来：接着玩、存回来
+    await back({ coins: 36 });
+    await a.waitForFunction(() => G.Save.kept().some((k) => k.why === 'old'));
+    assert.deepEqual(await a.evaluate(() => [G.UI.titleShown(), G.Panels.isOpen(), G.Save.now('manual'), G.state.day]), [false, false, true, 42]);
+    assert.equal(await stored(a), 42);
+    await back({ coins: 36 });
+    await a.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).day === 42, KEY);
+    assert.equal(await olds(), 1, '一样的只留一份，不把别的挤掉');
+    // 那边也玩到同一天了：正玩着的这份在前头。挑了那边的，就接着那边的玩，这边的收进留底
+    await back({ day: 42, coins: 777 });
+    await ask('777');
+    assert.match(await a.textContent('[role=alertdialog]'), /第 42 天 下午 3:\d0 · 2 金币.*第 42 天 下午 3:00 · 777 金币.*留底/);
+    assert.equal(await fits(), true, '框出了屏幕');
+    await a.tap('[role=alertdialog] [data-a=no]:has-text("用下午 3:00 的")');
+    await a.waitForFunction(() => G.state.coins === 777 && !G.UI.titleShown() && !G.Panels.isOpen());
+    assert.equal(await a.evaluate(() => G.Save.kept().some((k) => k.why === 'swap' && JSON.parse(k.raw).coins === 2)), true);
+    // 新的关着的时候盖的：再打开，还是玩得久的那份。标题页上看不见提示条，写在底下
+    await a.evaluate(() => { G.state.day = 43; G.Save.now('manual'); });
+    await a.goto('about:blank');
+    await back({ coins: 35 });
+    assert.equal(await stored(tag), 36);
+    await a.goto(PAGE);
+    await a.waitForSelector('[data-a=start]:has-text("第 43 天")');
+    await a.waitForSelector('.title-page .foot:has-text("就关掉吧")');
+    assert.deepEqual(await tidy(a), []);
+    await a.tap('[data-a=start]');
+    await playing(a, 43);
+    assert.equal(await stored(a), 43);
+    // 一直在旧标签页里往下玩，好几天才回来。没答就刷新了：接着问，绿的是玩得久的那份
+    await back({ day: 47, coins: 47 });
+    await ask('第 47 天');
+    await a.reload();
+    await ask('第 47 天');
+    assert.equal(await fits(), true, '框出了屏幕');
+    await a.tap('[role=alertdialog] [data-a=yes]:has-text("用第 47 天的")');
+    await playing(a, 47);
+    assert.equal(await a.evaluate(() => G.Save.now('manual') && G.state.coins), 47);
+    // 又去旧标签页玩了几个钟头，就在那儿刷新：绿的是刚玩的，答过了不再问
+    await a.goto('about:blank');
+    await back({ day: 47, clock: 20, coins: 48 });
+    await a.goto(PAGE);
+    await a.tap('[role=alertdialog] [data-a=yes]:has-text("用晚上 8:00 的")');
+    await a.waitForFunction(() => !G.UI.titleShown() && G.state.coins === 48);
+    await a.reload();
+    await a.waitForSelector('[data-a=start]:has-text("第 47 天")');
+    assert.deepEqual(await a.evaluate(() => { G.Save.update(0); return [G.Panels.isOpen(), G.state.coins]; }), [false, 48]);
+    await tag.close();
+    await done(a);
   }
 
   /** 在 Claude 里打开的：云端那份不用它，盖掉以前也留个底；那儿不让下载、不让分享、不让读剪贴板，就只摆能用的，不说假话。 */
@@ -367,5 +443,35 @@ module.exports = ({ assert, WIDE, TALL }) => {
     await done(q);
   }
 
-  return { '进度搬到桌面版': move, '进度粘贴和文件': other, '进度留底': spare, '进度存档点': nightly, '进度读不出来': broken, '进度在 Claude 里': boxed, '进度开了两页': twice };
+  /** 在 Claude 里，游戏一更新，开着的几页都自己换成新的，接着刚才那一刻玩。别的页面后来又存过的，让给它；停在标题页的，还停在标题页。 */
+  async function renewed({ p }) {
+    const ctx = await p.context().browser().newContext(PHONE), text = await save(p, 36);
+    await ctx.route(/^https:/, (r) => r.abort());
+    await ctx.addInitScript(() => { window.claude = { hot: { snapshot: (fn) => { window.HOT = fn; }, ready: (fn) => fn(JSON.parse(sessionStorage.getItem('hot') || '{}')) } }; });
+    const a = await tab(ctx), b = await tab(ctx), coins = (q) => q.evaluate((k) => [G.state.coins, JSON.parse(localStorage.getItem(k)).coins], KEY);
+    const renew = async (q) => { await q.evaluate(() => sessionStorage.setItem('hot', JSON.stringify(HOT()))); await q.reload(); };
+    await a.evaluate(([k, t]) => { localStorage.clear(); localStorage.setItem(k, t); }, [KEY, text]);
+    await a.reload();
+    await a.waitForSelector('[data-a=start]:has-text("第 36 天")');
+    await renew(a);
+    await a.tap('[data-a=start]:has-text("第 36 天")');
+    await playing(a, 36);
+    await a.evaluate(() => { G.state.coins = 5; });
+    await renew(a);
+    await playing(a, 36);
+    assert.equal(await a.evaluate(() => G.Save.now('auto')), true, '自己那份，照常接着存');
+    assert.deepEqual(await coins(a), [5, 5]);
+    await b.reload();                               // 一样的钟点，那边花过钱、也存了；这边没听见，就赶上更新
+    await a.evaluate(() => window.removeEventListener('storage', G.Save.look));
+    await b.tap('[data-a=start]');
+    await playing(b, 36);
+    await b.evaluate(() => { G.state.coins = 6; G.Save.now('manual'); });
+    await renew(a);
+    await a.waitForSelector('.title-page:has-text("在另一个页面里接着玩了")');
+    assert.deepEqual(await coins(a), [6, 6], '那边花过的钱又回来了');
+    assert.deepEqual([a.errors, b.errors], [[], []]);
+    await ctx.close();
+  }
+
+  return { '进度搬到桌面版': move, '进度更新以后': renewed, '进度粘贴和文件': other, '进度留底': spare, '进度存档点': nightly, '进度读不出来': broken, '进度在 Claude 里': boxed, '进度开了两页': twice, '进度有两份': older };
 };

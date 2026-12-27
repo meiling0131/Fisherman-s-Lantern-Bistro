@@ -145,7 +145,7 @@
       var hud = doc.getElementById('hud'), i = doc.scripts.length, wait = '';
       if (full && hud.firstElementChild) return finish();
       if (mending || Date.now() - since < SLOW) return;      // 正在补的话，话已经说过了
-      if (full) say('游戏没能打开', '先刷新一下页面。还是不行的话，\n多半是浏览器太旧，要更新一下系统。', oops);
+      if (full) say('游戏没能打开', '先刷新一下页面，玩过的进度不会丢。\n还是不行的话，多半是浏览器太旧，要更新一下系统。', oops);
       else {
         while (!wait && i--) wait = name(doc.scripts[i].src);      // 网页念到哪个脚本，就是在等哪个
         say('网络有点慢，还在下载', (got ? '已经好了 ' + got + ' 个文件。\n' : '') + '一直停在这里的话，刷新一下页面。', '正在等 ' + (styled() ? wait : CSS));

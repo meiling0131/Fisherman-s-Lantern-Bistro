@@ -4,7 +4,7 @@
 
   const P = G.Panels, C = G.Carry, { node } = G.UI, U = (G.CarryUI = {});
   const EARLY = 3;                 // 头两晚还没什么好丢的，不提醒
-  const WHY = { night: '睡下时存的', new: '重新开始以前的', swap: '换下来的', broken: '这一版读不出来，原样收着', build: '换新版以前的', tab: '另一个页面的' };
+  const WHY = { night: '睡下时存的', new: '重新开始以前的', swap: '换下来的', broken: '这一版读不出来，原样收着', build: '换新版以前的', old: '旧标签页的', tab: '另一个页面的' };
   const BAD = { none: '这里头没有存档码。', cut: '这串不全，回去重新复制一遍。', newer: '这是更新的版本存的。先刷新一下，再来搬。' };
   let dud = 0;                     // 留底里哪一条试过打不开（它的 at）：换不回来，就让它能存成文件带走
 
@@ -51,7 +51,7 @@
   U.night = () => {
     const { local, night } = G.Save.status, bad = local !== 'ok', alone = G.state.day >= EARLY && G.Save.alone();
     const text = bad ? '这台设备存不下，关掉页面就没了。' : !night ? '可是设备满了，存档点留不下。' : !alone ? '想回到这一晚，去设置里点「搬存档」。'
-      : G.UI.desk() ? '只在桌面版里，删了图标就没了。' : '只在这个浏览器里，清了数据就没了。';
+      : G.UI.desk() ? '只在桌面版里，删了图标就没了。' : 'standalone' in navigator ? '只在这个浏览器里，一个星期没来，可能让它自己清掉。' : '只在这个浏览器里，清了数据就没了。';      // 苹果的浏览器：一个星期没碰过的网站，存的东西会清
     return `<div class="saved"><p class="note${bad || !night ? ' warn' : ''}"><b>${bad ? '今晚没存上' : '今晚存好了'}</b>${G.UI.phrases(text)}</p>${bad || !night || alone ? '<button class="act alt" data-a="file">带走一份</button>' : ''}</div>`;
   };
 

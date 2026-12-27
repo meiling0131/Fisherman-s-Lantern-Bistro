@@ -28,16 +28,18 @@
   }
 
   const open = (state) => {
-    G.Panels.shut();                 // 从前那局的面板不作数了
+    G.Panels.shut();                 // 从前那局的面板、问到一半的话都不作数了
     G.Scenes.stop();
     G.Sim.init(state);
+    G.Sim.paused = G.UI.titleShown();
     G.Render.reset();
     if (!G.UI.titleShown()) M.enter();
     G.UI.refresh();
   };
-  /** 换上这一份（没给就是新的一局）开局，返回成没成：读得出来的，有一处坏了也会断在半路，那就退回手里这局。 */
+  /** 换上这一份（没给就是新的一局）开局，返回成没成：读得出来的，有一处坏了也会断在半路，那就退回手里这局，背着的鱼、船舱里的菜都算上。 */
   M.begin = (state = G.newState()) => {
-    const was = G.state;
+    let was = G.state;
+    try { was = G.Sim.snapshot(); } catch (e) { /* 拿不出来，就用手里的 */ }
     try { open(state); return true; } catch (e) { console.error('[begin]', e); open(was); return false; }
   };
   /** 进到这一局里：正好是早上，就从小屋的床上醒来。 */
@@ -63,18 +65,20 @@
     G.Input.init(document.getElementById('stage'), document.getElementById('hud'));
     G.Audio.init();
     G.Input.onFirstTouch = G.Audio.unlock;
-    G.Save.init();                                  // 排在界面前头：日结上要说今晚存好了没有，得先存
+    G.Save.init(hot && hot.mark);                   // 排在界面前头：日结上要说今晚存好了没有，得先存
     G.UI.init({ hasSave: !!saved, resumed });
 
     document.addEventListener('visibilitychange', () => G.Save.turn(document.hidden));
+    for (const evt of ['blur', 'pagehide']) window.addEventListener(evt, () => G.Save.turn(true));      // 并排开着的，点到另一个窗口去了
+    window.addEventListener('storage', G.Save.look);
     last = performance.now();
     requestAnimationFrame(frame);
   }
 
-  // 重新发布后保留进度：把当前状态交给平台，下次启动时再拿回来
+  // 重新发布后保留进度：把当前状态交给平台，下次启动时再拿回来。停在标题页的不用，存着的就是最新的
   const hot = window.claude && window.claude.hot;
   try {
-    if (hot && hot.snapshot) hot.snapshot(() => ({ state: G.Sim.snapshot() }));
+    if (hot && hot.snapshot) hot.snapshot(() => (G.UI.titleShown() ? {} : { state: G.Sim.snapshot(), mark: G.Save.mark() }));
   } catch (e) { /* 没有这个能力也不要紧 */ }
   const boot = () => {
     try {

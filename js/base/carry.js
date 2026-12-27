@@ -5,7 +5,7 @@
 
   const C = (G.Carry = {});
   C.KEEP = 3;                                  // 换下来的最多留几份
-  C.OWN = { night: 3, build: 1, tab: 2 };      // 这几样另算，各留各的，换回来过也还在：每晚睡下的存档点、换新版以前的、另一个页面的
+  C.OWN = { night: 3, build: 1, old: 2, tab: 2 };      // 这几样另算，各留各的，换回来过也还在：每晚睡下的存档点、换新版以前的、旧标签页的、另一个页面的
 
   /** 一份存档原文的摘要；读不出来是 null。 */
   C.card = (raw) => {
@@ -18,7 +18,7 @@
   C.more = (a, b) => (a && b ? a.day - b.day || a.clock - b.clock : !!a - !!b);
   /** 两份原文是不是同一份：只差几时存的，算同一份。 */
   C.same = (a, b) => bare(a) === bare(b);
-  const bare = (raw) => raw.replace(/"savedAt":\d+/, '');
+  const bare = (raw) => raw.trim().replace(/"savedAt":\d+/, '');
   /** 摘要说成一句话。 */
   C.line = (c) => `第 ${c.day} 天 · ${c.coins} 金币 · 小馆 ${c.level} 级`;
 
@@ -58,9 +58,9 @@
   // ---------- 留底 ----------
   const worth = (k) => { const c = C.card(k.raw); return c ? c.day + c.clock / 24 : Infinity; };      // 读不出来的最金贵：丢了就真没了
   /**
-   * 一份放进留底，返回新的一份单子，新的在前。why：night 睡下时的，new 重新开始，swap 换上了别的，broken 读不出来，build 换新版以前的，tab 另一个页面的。
+   * 一份放进留底，返回新的一份单子，新的在前。why：night 睡下时的，new 重新开始，swap 换上了别的，broken 读不出来，build 换新版以前的，old 旧标签页的，tab 另一个页面的。
    * 满了，存档点丢最早的一晚，别的丢玩得最短的：玩了很久的那份，后头再重开多少回也挤不掉。刚放进来的总在。
-   * at 是几时放的，也拿它认是哪一份，所以各不一样。
+   * at 是几时放的，也拿它认是哪一份，所以各不一样。旧标签页的还有个 ask，是还没跟她说过，见 ui/save.js 的 meet。
    */
   C.keep = (list, raw, why, at) => {
     const own = C.OWN[why], peer = (k) => (own ? k.why === why : !C.OWN[k.why]);

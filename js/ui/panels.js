@@ -46,8 +46,8 @@
   }
   /** 关掉当前面板。正忙着的（锅还没离火）关不掉。 */
   P.close = () => { if (P.cur && !(P.cur.def.locked && P.cur.def.locked())) shut(); };
-  /** 正忙着的也关掉：换了一局，从前那局的面板不作数了。 */
-  P.shut = shut;
+  /** 正忙着的、问到一半的也关掉：换了一局，从前那局的都不作数了。 */
+  P.shut = () => { if (dialog) dialog.close(); shut(); };
 
   P.open = (name, arg) => {
     const def = defs[name];
