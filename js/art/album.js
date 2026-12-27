@@ -1,4 +1,4 @@
-// 相册的画：舞台、小人和六个姿势、天色。每一格的布景在 art/albumout.js、albumfest.js、albumhome.js，相框和小张在 art/albumframe.js。开了局才下载。
+// 相册的画：舞台、小人和从前的六个姿势、天色。后添的姿势在 art/albumpose.js，每一格的布景在 art/albumout.js、albumfest.js、albumhome.js，相框和小张在 art/albumframe.js。开了局才下载。
 // 用法：G.AlbumArt.draw(g, 宽, 高, 格子, { theme, her, him, pose }, 秒)；另外认得 day at sky 那天、几点、什么天气（不写是眼下的），foot 脚踩在几成高的地方。
 // 小人是游戏里那一套，照边放大一倍（x2），所以布景里眼前的东西也这么放大，远处的照原样一格一格画。
 //
@@ -88,39 +88,44 @@
     point: [[10, 14], [12, 13], [14, 12], [15, 10], [17, 8]], hold: [[10, 15], [10, 17], [10, 18], [9, 19], [7, 19]], lift: [[10, 14], [11, 14], [12, 13], [13, 12]], hug: [[10, 15], [11, 16], [11, 17]],
     reach: [[7, 15], [9, 15], [11, 15], [12, 14]], give: [[7, 15], [8, 16], [10, 16], [12, 16]], raise: [[7, 14], [9, 13], [11, 11], [12, 9]],
   };
-  /** 去掉描边、去掉要换的那只手臂，摆进大一圈的空白里。 */
-  function strip(look, dir, step, gone) {
-    const src = S.char(look)[dir === 'left' ? 'right' : dir][step], w = 16, h = 24, d = src.getContext('2d').getImageData(0, 0, w, h).data, b = Px.brush(BW, BH), [lr, lg, lb] = C.hex2rgb(LINE);
-    const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 0, caped = !!look.cape;
+  // 下半身另画的（裙摆扬开、坐着、趴在背上）：名字 -> fn(b, 长相, 颜色, 朝右侧着没有)，照内框的格子画，垫在上半身后头。见 art/albumpose.js
+  const LOWER = {};
+  /** 去掉描边、去掉要换的那只手臂，摆进大一圈的空白里；bare 是下半身另画，腿不要了。 */
+  function strip(b, look, dir, step, gone, bare) {
+    const src = S.char(look)[dir === 'left' ? 'right' : dir][step], w = 16, h = 24, d = src.getContext('2d').getImageData(0, 0, w, h).data, [lr, lg, lb] = C.hex2rgb(LINE);
+    const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 0, caped = !!look.cape, end = !bare ? 22 : look.cut === 'coat' || look.cut === 'fairy' ? 20 : 19;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       if (!d[i + 3]) continue;
       if (d[i] === lr && d[i + 1] === lg && d[i + 2] === lb && !(solid(x - 1, y) && solid(x + 1, y) && solid(x, y - 1) && solid(x, y + 1))) continue;
       const ix = x - 1, iy = y - 1;
+      if (iy >= end) continue;
       if (!caped && dir !== 'right' && dir !== 'left' && iy > 14 && iy < 18 && ((gone.l && ix < 3) || (gone.r && ix > 10))) continue;
       b.p(PX + ix, PY + iy, `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`);
     }
-    return b;
   }
   const figures = new Map();
   /**
-   * 拼一个人：look 长相，dir 朝哪边，o = { l r 左右手臂摆成 ARM 里的哪样（朝左朝右的时候只有 r，是靠外的那只）, step 迈步, hold [画布, x, y] 手里的东西（内框里的格子）, back 画在手臂后头的, busy 两只手都有事，自己带的东西先搁下 }。
+   * 拼一个人：look 长相，dir 朝哪边，o = { l r 左右手臂摆成 ARM 里的哪样（朝左朝右的时候只有 r，是靠外的那只）, step 迈步, hold [画布, x, y] 手里的东西（内框里的格子）, back 画在手臂后头的, busy 两只手都有事，自己带的东西先搁下,
+   *   legs 下半身换成 LOWER 里的哪样, only 只要胳膊腿、不要身子（搭在另一个人身上的，另外贴在最前头） }。
    * 自己手里拿着东西的（look.hold），画面右边那只手就提着它，不照 r 摆。返回放大好的图，脚底在 (AX, AY)，lamp 是手里亮着的灯 [x, y]（没有就不写）。
    */
   function figure(look, dir, o) {
-    const q = Object.assign({}, o), own = !q.busy && look.hold && S.held && (dir === 'down' || dir === 'up') ? S.held(look, dir, q.step || 0) : null, key = JSON.stringify([look, dir, q.l, own ? 'own' : q.r, q.step, q.key]);
+    const q = Object.assign({}, o), own = !q.busy && look.hold && S.held && (dir === 'down' || dir === 'up') ? S.held(look, dir, q.step || 0) : null, key = JSON.stringify([look, dir, q.l, own ? 'own' : q.r, q.step, q.key, q.legs, q.only]);
     if (own) delete q.r;
     let c = figures.get(key);
     if (!c) {
       const pal = S.pal(look), sleeve = look.cape ? pal.y : pal.j && pal.j !== 'bare' ? pal.j : pal.c, under = C.dim(sleeve, 0.24), bare = look.sleeve === 'bare';
-      const b = strip(look, dir, q.step || 0, { l: q.l, r: q.r }), side = dir === 'left' || dir === 'right';
-      const arm = (name, flip) => ARM[name].forEach(([x, y], i, all) => {
-        const last = i === all.length - 1, px = PX + (flip ? 12 - x : x), py = PY + y, skin = last || (bare && i > 1);
+      const b = Px.brush(BW, BH), side = dir === 'left' || dir === 'right';
+      if (LOWER[q.legs]) { b.g.translate(PX, PY); LOWER[q.legs](b, look, pal, side); b.g.translate(-PX, -PY); }
+      if (!q.only) strip(b, look, dir, q.step || 0, { l: q.l, r: q.r }, !!q.legs);
+      const arm = (name, flip) => (ARM[name] || []).forEach(([x, y], i, all) => {
+        const last = i === all.length - 1 && !all.tuck, end = i === all.length - 1, px = PX + (flip ? 12 - x : x), py = PY + y, skin = last || (bare && i > 1);
         b.r(px, py, 2, 2, skin ? pal.s : sleeve); if (skin) b.r(px, py + 1, 2, 1, C.dim(pal.s, 0.12)); else b.r(px, py + 1, 2, 1, under);
-        if (!last) { const [nx, ny] = all[i + 1], mx = PX + (flip ? 12 - (x + nx) / 2 : (x + nx) / 2), my = PY + (y + ny) / 2; b.r(Math.floor(mx), Math.floor(my), 2, 2, skin ? pal.s : sleeve).r(Math.floor(mx), Math.floor(my) + 1, 2, 1, skin ? pal.s : under); }
+        if (!end) { const [nx, ny] = all[i + 1], mx = PX + (flip ? 12 - (x + nx) / 2 : (x + nx) / 2), my = PY + (y + ny) / 2; b.r(Math.floor(mx), Math.floor(my), 2, 2, skin ? pal.s : sleeve).r(Math.floor(mx), Math.floor(my) + 1, 2, 1, skin ? pal.s : under); }
       });
       if (q.back) b.put(q.back[0], PX + q.back[1], PY + q.back[2]);
-      if (side && q.r) b.r(PX + 7, PY + 17, 2, 1, pal.c);
+      if (side && q.r && !q.only) b.r(PX + 7, PY + 17, 2, 1, pal.c);
       if (q.hold && q.hold[3]) b.put(q.hold[0], PX + q.hold[1], PY + q.hold[2]);
       if (q.l) arm(q.l, !side);
       if (q.r) arm(q.r, false);
@@ -136,7 +141,7 @@
       c.skin = pal.s;
       const l = own && own.lamps && own.lamps[0];
       if (l) c.lamp = [(PX + (dir === 'up' ? 16 - l.x : l.x)) * 2 - AX, (PY + l.y) * 2 - AY];
-      if (figures.size > 90) figures.delete(figures.keys().next().value);
+      if (figures.size > 140) figures.delete(figures.keys().next().value);
     } else figures.delete(key);
     figures.set(key, c);
     return c;
@@ -144,7 +149,7 @@
 
   const EYES = { down: [[10, 20], [20, 20]], right: [[22, 20]], left: [[8, 20]], up: [] };
   const LIP = '#b4584a';
-  /** 脸上那几笔：mood 是 open 睁着（隔一会儿眨一下）、shut 眯着、joy 笑弯了、her / him 往旁边瞟一眼。(x, y) 是整张图的左上角。 */
+  /** 脸上那几笔：mood 是 open 睁着（隔一会儿眨一下）、shut 眯着、joy 笑弯了、ah 张着嘴等喂（侧着的）、left right 往旁边瞟一眼。(x, y) 是整张图的左上角。 */
   function face(g, c, x, y, dir, mood, t, seed, tone, lean) {
     const eyes = EYES[dir];
     if (!eyes.length) return;
@@ -154,25 +159,26 @@
       if (m === 'open') continue;
       put(skin, ex, ey, 2, 4);
       if (m === 'shut') { put(ink, ex - 1, ey + 1, 1, 1); put(ink, ex, ey + 2, 2, 1); put(ink, ex + 2, ey + 1, 1, 1); }
-      else if (m === 'joy') { put(ink, ex - 1, ey + 2, 1, 1); put(ink, ex, ey + 1, 2, 1); put(ink, ex + 2, ey + 2, 1, 1); }
+      else if (m === 'joy' || m === 'ah') { put(ink, ex - 1, ey + 2, 1, 1); put(ink, ex, ey + 1, 2, 1); put(ink, ex + 2, ey + 2, 1, 1); }
       else { const k = m === 'left' ? -1 : 1; put(ink, ex + k, ey, 2, 4); }
     }
     if (dir === 'down') { put(lip, 15, 26, 2, 1); put(lip, 14, 25, 1, 1); put(lip, 17, 25, 1, 1); if (m === 'joy') put(lip, 15, 27, 2, 1); }
-    else if (dir === 'right') { put(lip, 24, 26, 2, 1); } else put(lip, 6, 26, 2, 1);
+    else { const l = dir === 'right' ? 24 : 6; if (m === 'ah') { put(ink, l - 1, 24, 4, 4); put(lip, l, 26, 2, 2); } else put(lip, l, 26, 2, 1); }
   }
   const dots = {}, dot = (col) => dots[col] || (dots[col] = Px.brush(1, 1).r(0, 0, 1, 1, col).c);
 
   /**
-   * 把拼好的人摆上：(x, y) 是脚底。o = { dir, mood, t, seed, tilt 上身往右歪几格, nod 只歪头, lift 离地几格, tone, sit 坐着（腿不画、不落影子） }。
+   * 把拼好的人摆上：(x, y) 是脚底。o = { dir, mood, t, seed, tilt 上身往右歪几格, nod 只歪头, slide 头不动、脖子底下往右挪几格, drop 头往下低几格, lift 离地几格, tone, sit 坐着（腿不画、不落影子）, flat 不落影子, limb 只是胳膊腿，没有脸 }。
    */
   function stand(g, c, x, y, o) {
     const q = o || {}, t = q.t || 0, tone = q.tone || TONE.day, pic = tint(c, tone), w = pic.width, h = pic.height, up = q.lift || 0, X = Math.round(x) - AX, Y = Math.round(y) - AY - up;
-    if (!q.sit) { g.fillStyle = 'rgba(30,18,44,.26)'; const k = up ? 9 : 13; g.fillRect(Math.round(x) - k, Math.round(y) - 2, k * 2, 3); g.fillRect(Math.round(x) - k + 3, Math.round(y) + 1, k * 2 - 6, 1); }
-    const breath = !up && Math.sin(t * 2.1 + (q.seed || 0) * 2) > 0.35 ? 1 : 0, cut = AY - 14, tilt = q.tilt || 0, low = q.sit ? AY - 6 : h;      // 腰以上一起一伏
-    const lean = (r) => (tilt ? Math.round(tilt * clamp((AY - 12 - r) / (q.nod ? 6 : AY - 28), 0, 1)) : 0);      // 腰往上越高歪得越多，到了头就一起歪
-    if (tilt) { for (let r = low - 2; r >= 0; r -= 2) g.drawImage(pic, 0, r, w, 2, X + lean(r), Y + r + (r < cut ? breath : 0), w, 2); }
+    if (!q.sit && !q.flat && !q.limb) { g.fillStyle = 'rgba(30,18,44,.26)'; const k = up ? 9 : 13; g.fillRect(Math.round(x) - k, Math.round(y) - 2, k * 2, 3); g.fillRect(Math.round(x) - k + 3, Math.round(y) + 1, k * 2 - 6, 1); }
+    const breath = !up && Math.sin(t * 2.1 + (q.seed || 0) * 2) > 0.35 ? 1 : 0, cut = AY - 14, tilt = q.tilt || 0, slide = q.slide || 0, drop = q.drop || 0, low = q.sit ? AY - 6 : h, neck = PY * 2 + 30;      // 腰以上一起一伏
+    const lean = (r) => (tilt ? Math.round(tilt * clamp((AY - 12 - r) / (q.nod ? 6 : AY - 28), 0, 1)) : 0) + (r >= neck ? slide : 0);      // 腰往上越高歪得越多，到了头就一起歪
+    if (tilt || slide || drop) { for (let r = low - 2; r >= 0; r -= 2) g.drawImage(pic, 0, r, w, 2, X + lean(r), Y + r + (r < cut ? breath : 0) + (r < neck ? drop : 0), w, 2); }
     else { g.drawImage(pic, 0, cut, w, low - cut, X, Y + cut, w, low - cut); g.drawImage(pic, 0, 0, w, cut + 1, X, Y + breath, w, cut + 1); }
-    face(g, c, X, Y + breath, q.dir || 'down', q.mood, t, q.seed || 0, tone, lean);
+    if (q.limb) return;
+    face(g, c, X, Y + breath + drop, q.dir || 'down', q.mood, t, q.seed || 0, tone, lean);
     if (c.lamp && tone[2] < 240) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.4 + 0.05 * Math.sin(t * 5); g.drawImage(glow.warm(24), X + AX + c.lamp[0] - 24, Y + AY + breath + c.lamp[1] - 24); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   }
   /** 给他留的地方：照他的样子描一圈淡淡的虚线。 */
@@ -196,15 +202,13 @@
    */
   function couple(g, cx, y, q, t) {
     const { her, him, pose, tone } = q, man = him || q.shape, P = POSES[pose] || POSES.side;
-    P(g, cx, y, {
-      she: (dx, o, w) => stand(g, figure(her, (w && w.dir) || 'down', w), cx + dx, y, Object.assign({ t, tone, seed: 1, dir: (w && w.dir) || 'down' }, o)),
-      he: (dx, o, w) => { const c = figure(man, (w && w.dir) || 'down', w); if (him) stand(g, c, cx + dx, y, Object.assign({ t, tone, seed: 2, dir: (w && w.dir) || 'down' }, o)); else hollow(g, c, cx + dx, y - ((o && o.lift) || 0), q.night, t); },
-      him, t, tone, her,
-    });
+    const put = (look, seed) => (dx, o, w) => { const { dir = 'down', only } = w || {}, c = figure(look, dir, w); if (look === her || him) stand(g, c, cx + dx, y, Object.assign({ t, tone, seed, dir, limb: only }, o)); else if (!only) hollow(g, c, cx + dx, y - ((o && o.lift) || 0), q.night, t); };
+    P(g, cx, y, { she: put(her, 1), he: put(man, 2), him, man, t, tone, her, prop: (c, dx, up) => g.drawImage(tint(c, tone), Math.round(cx + dx - c.width / 2), Math.round(y - c.height - (up || 0))) });
   }
   /** 他从背后绕过来、搭在她肩上的那只手：三根指头。 */
   const palm = (skin) => part('palm:' + skin, () => { const c = x2(Px.out(Px.brush(3, 2).r(0, 0, 3, 2, skin).c)), g = c.getContext('2d'); g.fillStyle = C.dim(skin, 0.22); g.fillRect(3, 4, 1, 2); g.fillRect(5, 4, 1, 2); return c; });
   const hop = (t, k) => Math.max(0, Math.round(Math.abs(Math.sin(t * 3.6 + k)) * 9 - 1));
+  // 一种姿势：fn(g, cx, y, p)。p.she、p.he(离正中几格, stand 的 o, figure 的 o) 各摆一个人，他不在的时候自己画成虚线；p.prop(图, 离正中几格, 离地几格) 摆一样东西；p.him 他在不在，p.her、p.man 两个人的长相
   const POSES = {
     side: (g, cx, y, p) => { p.she(-17, { mood: 'open' }); p.he(17, { mood: p.him && p.t % 6.5 > 4.6 ? 'left' : 'open' }); },
     hand: (g, cx, y, p) => { const w = Math.sin(p.t * 1.8) > 0 ? 'out' : 'low'; p.he(18, { mood: 'open' }, { l: w }); p.she(-18, { mood: p.t % 7 > 5 ? 'right' : 'open' }, { r: w }); },
@@ -352,6 +356,6 @@
   /** 四角压暗一点，眼睛就往中间走。 */
   const vignette = (W, H) => part(`vig:${W}:${H}`, () => Px.gen(W, H, (x, y) => { const dx = (x - W / 2) / (W * 0.62), dy = (y - H / 2) / (H * 0.64), k = dx * dx + dy * dy; return k > 0.78 ? [26, 14, 40, Math.min(92, (k - 0.78) * 150)] : null; }));
 
-  Object.assign(A, { x2, tint, figure, stand, hollow, couple, SKY, AX, AY });
-  A.kit = { x2, part, each, dot, tint, lit, figure, stand, hollow, couple, clouds, birds, flurry, fireflies, glow, puff, LOOK, AX, AY, stars, moon, ridge, glints, shine, mist };
+  Object.assign(A, { x2, tint, figure, stand, hollow, couple, POSES, SKY, AX, AY });
+  A.kit = { x2, part, each, dot, tint, lit, figure, stand, hollow, couple, ARM, LOWER, clouds, birds, flurry, fireflies, glow, puff, LOOK, AX, AY, stars, moon, ridge, glints, shine, mist };
 })(globalThis.G = globalThis.G || {});
