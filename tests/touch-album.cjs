@@ -23,16 +23,20 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
   const text = (p, sel) => p.textContent(sel), on = () => G.AlbumPage.on(), off = () => !G.AlbumPage.on() && !document.querySelector('.ap');
   const pic = (p, id) => p.evaluate((id) => G.state.album.pics[id], id);
   const paged = (p) => p.waitForFunction(on, null, { timeout: 15000 });
+  /** 挑姿势、挑相框、挑题字的那一块：一屏摆全，没有压在「画下来」底下的。 */
+  const flat = async (p) => assert.deepEqual(await p.evaluate(() => { const b = document.querySelector('.ap-body'); return b.scrollHeight > b.clientHeight + 1 ? [innerWidth, innerHeight, b.scrollHeight, b.clientHeight] : []; }), [], '不用往下翻');
   /** 满屏那一页：按钮够手指按，不出屏幕，字不出格；画占满它那一块，题的字没掉到画外头。 */
   async function roomy(p, sel = '.ap') {
     await p.waitForTimeout(300);
     assert.deepEqual(await p.evaluate((sel) => {
       const box = document.querySelector(sel).getBoundingClientRect(), bad = [];
+      const row = document.querySelector('.ap-strip');
+      if (row && (row.getBoundingClientRect().left < box.left || row.getBoundingClientRect().right > box.right)) bad.push('挑姿势那一排出了边');
       for (const b of document.querySelectorAll(sel + (sel === '.sheet' ? ' .body button' : ' button'))) {
         const r = b.getBoundingClientRect(), t = b.textContent.slice(0, 8) || b.dataset.a;
         if (!r.width || getComputedStyle(b).display === 'none') continue;
         if (r.width < 44 || r.height < 43.5) bad.push(`${t} 太小 ${Math.round(r.width)}×${Math.round(r.height)}`);
-        if (r.left < box.left - 1 || r.right > box.right + 1) bad.push(`${t} 出了边`);
+        if (!b.closest('.ap-poses') && (r.left < box.left - 1 || r.right > box.right + 1)) bad.push(`${t} 出了边`);      // 姿势横着翻，没翻到的本来就在外头
         if (b.scrollWidth > b.clientWidth + 1) bad.push(`${t} 字出格`);
       }
       const art = document.querySelector('.ap-art'), c = art && art.querySelector('canvas').getBoundingClientRect(), a = art && art.getBoundingClientRect(), cap = art && art.querySelector('.ap-cap'), say = cap && cap.firstElementChild;
@@ -253,6 +257,168 @@ module.exports = ({ assert, skip, forward, settle, onScreen, says }) => {
     await roomy(p);
     await p.tap('.ap-acts [data-a=close]'); await p.waitForFunction(off);
   }
+
+  /** 记下大图正画着哪个姿势。 */
+  const watch = (p) => p.evaluate(() => { const real = G.AlbumArt.photo; G.AlbumArt.photo = (...a) => { window.drawn = a[4].pose; return real(...a); }; });
+  const drawn = (p, k) => p.waitForFunction((k) => window.drawn === k, k, { timeout: 1500 });
+  const listed = (p) => p.evaluate(() => [...document.querySelectorAll('.ap-poses button')].map((b) => b.dataset.v));
+
+  /** 挑姿势那一排：手指划得动，「›」翻得到头，十四样个个按得着；一换，大图跟着变；存下来相册里看得见；下回从上回那样起。 */
+  async function poses({ p, touch }) {
+    await village(p, 32, { home: 24 });
+    await watch(p);
+    await p.evaluate(() => { window.told = null; G.state.cat.home = 5; G.UI.photo('door', null, (ok) => { told = ok; }); });
+    await paged(p);
+    await roomy(p);
+    if (await p.isVisible('.ap-sec.line') && !(await p.isVisible('.ap-tabs'))) assert.ok(await p.evaluate(() => { const b = document.querySelector('.ap-body'); return b.scrollHeight <= b.clientHeight + 1; }), '平板上姿势、相框、题字一屏摆全');
+    const all = await listed(p), row = () => p.evaluate(() => { const r = document.querySelector('.ap-poses'); return { x: Math.round(r.scrollLeft), back: !document.querySelector('.ap-roll.prev').hidden, more: !document.querySelector('.ap-roll.next').hidden }; });
+    const free = () => p.evaluate(() => [...document.querySelectorAll('.ap-poses button')].filter((b) => { const r = b.getBoundingClientRect(), y = r.top + r.height / 2; return [r.left + r.width * 0.3, r.left + r.width * 0.7].every((x) => b.contains(document.elementFromPoint(x, y))); }).map((b) => b.dataset.v));
+    assert.equal(all.length, 14);
+    assert.deepEqual(await row(), { x: 0, back: false, more: true }, '后头还有，看得出来');
+    const box = await p.evaluate(() => { const r = document.querySelector('.ap-poses').getBoundingClientRect(); return { x: r.left + r.width * 0.7, y: r.top + r.height * 0.4 }; });
+    await touch('touchStart', box.x, box.y);
+    for (let i = 1; i <= 8; i++) { await touch('touchMove', box.x - i * 12, box.y); await p.waitForTimeout(16); }
+    await touch('touchEnd');
+    await p.waitForTimeout(300);
+    assert.ok((await row()).x > 30, '手指一划就翻');
+    assert.deepEqual(await chosen(p, 'pose'), ['side'], '划着翻，不算挑中');
+    await p.evaluate(() => { document.querySelector('.ap-poses').scrollLeft = 0; });
+    await p.waitForTimeout(150);
+    const got = new Set(await free());
+    let taps = 0;
+    for (; taps < 9 && (await row()).more; taps++) { await p.tap('.ap-roll.next'); await p.waitForTimeout(550); for (const k of await free()) got.add(k); }
+    assert.deepEqual(all.filter((k) => !got.has(k)), [], '翻一遍，个个按得着');
+    assert.ok(taps <= 5, `翻到头要按 ${taps} 下，太多`);
+    assert.equal((await row()).back, true);
+    await p.tap(`.ap [data-a=pose][data-v=${all[13]}]`);                          // 最后一样
+    await drawn(p, all[13]);
+    await p.evaluate(() => { document.querySelector('.ap-poses').scrollLeft = 0; });
+    const plain = await text(p, '.ap-say');
+    await p.tap('.ap [data-a=pose][data-v=hug]');
+    await drawn(p, 'hug');
+    assert.deepEqual(await chosen(p, 'pose'), ['hug']);
+    assert.notEqual(await text(p, '.ap-say'), plain, '这个姿势自己有一句');
+    await tab(p, 'line'); await roomy(p);
+    assert.deepEqual(await chosen(p, 'line'), ['3']);
+    assert.equal(await p.evaluate(() => document.querySelector('.ap-line').dataset.v), '3', '自己那句摆在最前头');
+    await shoot(p);
+    const q = await pic(p, 'door');
+    assert.deepEqual([q.pose, q.line], ['hug', 3]);
+    await p.tap('.ap-acts [data-a=close]');
+    await p.waitForFunction(() => told === true && !document.querySelector('.ap'));
+    await p.evaluate(() => { window.drawn = ''; G.UI.album(); });
+    await p.tap('.sheet [data-a=tab][data-id=home]');
+    await p.waitForFunction(() => !document.querySelector('.sheet i.al-pic:empty'));
+    await p.tap('.sheet [data-a=see][data-id=door]');
+    await paged(p);
+    await drawn(p, 'hug');
+    await p.tap('.ap-x'); await p.waitForFunction(() => !G.AlbumPage.on());
+    await p.evaluate(() => { G.Panels.close(); G.UI.photo('pier'); });
+    await paged(p);
+    await drawn(p, 'hug');
+    assert.deepEqual(await chosen(p, 'pose'), ['hug'], '上回挑的，下回还在');
+    assert.ok((await free()).includes('hug'), '挑中的那个，一打开就看得见');
+    await p.tap('.ap-x'); await p.waitForFunction(off);
+    // 转个方向：十样的这一格，手机横着一屏摆完，别处要翻。该翻的翻得动，用不着的按钮收起来；哪个方向都不用往下翻
+    await p.evaluate(() => { G.Album.why = () => ''; G.UI.photo('fest_moon', { theme: 'cake' }); });
+    await paged(p);
+    const { width, height } = p.viewportSize();
+    for (const [w, h, more] of [[390, 844, true], [844, 390, false], [390, 844, true], [820, 1180, true], [768, 954, true], [1180, 710, true], [width, height]]) {
+      await p.setViewportSize({ width: w, height: h });
+      await p.waitForTimeout(250);
+      if (more == null) continue;
+      assert.deepEqual(await row(), { x: 0, back: false, more }, `${w}×${h}`);
+      if (!more) assert.equal((await free()).length, 10, `${w}×${h} 十样都露着`);
+      await flat(p);
+    }
+    await p.tap('.ap-x'); await p.waitForFunction(off);
+  }
+
+  /** 他没回来：八样，一屏摆完；一个人牵不了手的不列，一个字不提他；这一格坐不下就站好，换一格又坐回来。 */
+  async function alone({ p }) {
+    await village(p, 12, { home: 0 });
+    await watch(p);
+    await p.evaluate(() => { G.Album.why = () => ''; G.state.cat.home = 5; G.UI.photo('pier'); });
+    await paged(p);
+    await roomy(p);
+    assert.deepEqual(await listed(p), 'side wave akimbo chin fish look cheer cat'.split(' '));
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.ap-roll')].map((b) => b.hidden)), [true, true], '一屏摆完，不用翻');
+    for (const k of await listed(p)) {
+      await p.tap(`.ap [data-a=pose][data-v=${k}]`);
+      await drawn(p, k);
+      assert.doesNotMatch(await text(p, '.ap'), /阿舟|他/, `挑了 ${k}，露了他`);
+    }
+    await p.tap('.ap [data-a=pose][data-v=chin]');
+    await shoot(p);
+    assert.equal((await pic(p, 'pier')).pose, 'chin');
+    assert.equal(await p.evaluate(() => G.state.album.pics.pier.him), null);
+    await p.tap('.ap-acts [data-a=close]'); await p.waitForFunction(off);
+    for (const [slot, theme, pose] of [['fest_moon', 'cake', 'side'], ['door', '', 'chin']]) {
+      await p.evaluate(([slot, theme]) => G.UI.photo(slot, theme ? { theme } : null), [slot, theme]);
+      await paged(p);
+      await drawn(p, pose);
+      assert.equal((await listed(p)).includes('chin'), pose === 'chin', slot);
+      await p.tap('.ap-x'); await p.waitForFunction(off);
+    }
+  }
+
+  /** 过节：手上有事的先忙着；挑了别的，换一样做也跟着；跟前有桌子摆不下的不列，先站好，换开了还是她挑的。 */
+  async function festive({ p }) {
+    await village(p, 32, { home: 24 });
+    await watch(p);
+    await p.evaluate(() => { G.Album.why = () => ''; G.UI.photo('fest_dragon'); });
+    await paged(p);
+    const theme = async (k) => { await tab(p, 'theme'); await p.tap(`.ap [data-a=theme][data-v=${k}]`); await tab(p, 'pose'); };
+    await theme('herb');
+    await drawn(p, 'side');
+    assert.match(await text(p, '.ap-poses .on'), /忙着/);
+    await p.tap('.ap [data-a=pose][data-v=spin]');
+    await drawn(p, 'spin');
+    await theme('zongzi');
+    await roomy(p);
+    await drawn(p, 'side');
+    assert.match(await text(p, '.ap-poses .on'), /并肩/);
+    assert.equal((await listed(p)).some((k) => ['spin', 'sit', 'carry', 'umbrella'].includes(k)), false, '跟前一张桌子，摆不下的不列');
+    await theme('thread');
+    await drawn(p, 'spin');
+    assert.deepEqual(await chosen(p, 'pose'), ['spin']);
+    await roomy(p);
+    await flat(p);
+    await shoot(p);
+    const q = await pic(p, 'fest_dragon');
+    assert.deepEqual([q.theme, q.pose], ['thread', 'spin']);
+    await p.tap('.ap-acts [data-a=close]'); await p.waitForFunction(off);
+  }
+
+  /** 换遍衣裳、帽子、手里的东西，两张脸都得露着：每个人单独画一遍，再跟合起来那张比脸那一块。往后添了衣裳，这儿也跟着查。 */
+  async function faces({ p }) {
+    assert.deepEqual(await p.evaluate(async () => {
+      const Art = G.AlbumArt, S = G.Sprites, s = G.state, real = Object.assign({}, Art.POSES), W = 160, H = 110, FACE = { down: [8, 16], right: [17, 10], left: [5, 10] }, bad = [];
+      const mk = () => G.Px.make(W, H, true).getContext('2d', { willReadFrequently: true }), g = mk(), h = mk();
+      let who = '', at = {};
+      for (const k in real) Art.POSES[k] = (c, x, y, q) => {      // who 空着是照常画，记下两个人站哪儿；写着谁就只画谁的身子
+        const one = (n, fn) => (dx, o, w) => { const { only, dir = 'down' } = w || {}; if (!who && !only) at[n] = { dx, o: o || {}, dir }; if (!who || (who === n && !only)) fn(dx, o, w); };
+        real[k](c, x, y, Object.assign({}, q, { she: one('she', q.she), he: one('he', q.he), prop: who ? () => {} : q.prop }));
+      };
+      const hers = [['', ''], ...Object.keys(G.CLOTHES).map((k) => [k, '']), ...Object.keys(G.HATS).map((k) => ['', k])], his = [['', '', ''], ...Object.keys(G.HIS).flatMap((k) => [[k, '', ''], ['', k, ''], ['', '', k]])].filter((v, i, all) => all.findIndex((q) => JSON.stringify(S.him(s, q)) === JSON.stringify(S.him(s, v))) === i);
+      const shot = (c, q, t, n) => { who = n; c.clearRect(0, 0, W, H); Art.couple(c, W / 2, H - 10, q, t); return c.getImageData(0, 0, W, H).data; };
+      for (const pose in real) for (let i = 0; i < Math.max(hers.length, his.length); i++) {
+        if (i % 12 === 0) await new Promise((done) => setTimeout(done, 30));      // 歇一口气：一气拼上千张小人，旁边开着的那页画布要叫它挤空
+        const a = hers[i % hers.length], b = his[i % his.length], t = [0.35, 2.05, 5.2][i % 3], q = { her: S.her(s, a), him: S.him(s, b), shape: null, pose, tone: [255, 255, 255], night: false }, full = shot(g, q, t, '');
+        for (const n of ['she', 'he']) {
+          const { dx, o, dir } = at[n], box = FACE[dir];
+          if (!box) continue;
+          const own = shot(h, q, t, n), X = W / 2 + dx - 16 + (o.tilt || 0) + box[0], Y = H - 35 - (o.lift || 0) + (o.drop || 0);
+          let same = 0, all = 0;
+          for (let y = 0; y < 9; y++) for (let x = 0; x < box[1]; x++) { const k = ((Y + y) * W + X + x) * 4; if (!own[k + 3]) continue; all++; if (own[k] === full[k] && own[k + 1] === full[k + 1] && own[k + 2] === full[k + 2]) same++; }
+          if (all < 60) bad.push(`${pose} 没找着${n === 'she' ? '她' : '他'}的脸`);
+          else if (same < all * (pose === 'chin' ? 0.8 : 0.95)) bad.push(`${pose} ${n === 'she' ? '她' : '他'}的脸挡住了，只剩 ${Math.round(same / all * 100)}%：${a} / ${b}`);
+        }
+      }
+      Object.assign(Art.POSES, real);
+      return bad.slice(0, 8);
+    }), []);
+  }
   first.field = true;
-  return { '相册：画像先生来的那天': first, '相册：留一张影': shot, '相册：翻一翻、补上他': album, '相册：领着去照': lead, '相册：过节照一张': fest };
+  return { '相册：姿势翻到头': poses, '相册：一个人留影': alone, '相册：过节换着挑姿势': festive, '相册：换哪一身脸都露着': faces, '相册：画像先生来的那天': first, '相册：留一张影': shot, '相册：翻一翻、补上他': album, '相册：领着去照': lead, '相册：过节照一张': fest };
 };

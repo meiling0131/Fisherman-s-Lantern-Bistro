@@ -9,10 +9,10 @@
   const play = (name, vol) => G.Audio.play(name, vol);
 
   /**
-   * 开着的那一页：{ mode take 留影 | look 看大图, slot 哪一格, st pose 挑着 | ink 正画着 | write 题着字 | done 画好了, o 挑的 { theme, pose, frame, line }, pic 眼下这张,
+   * 开着的那一页：{ mode take 留影 | look 看大图, slot 哪一格, st pose 挑着 | ink 正画着 | write 题着字 | done 画好了, o 她挑的 { theme, pose, frame, line }（姿势、题字没挑过的空着，见 plan）, pic 眼下这张,
    *   was 原来那张, shot 照了没有, fixed 做哪样别处定好了, done 关上叫谁, extra 多一个按钮, tab 窄屏翻到哪一栏, node, el, canvas, g, W, H, k 放大几倍, low 底下留几格写字, t 画到第几秒, ink 墨洇到哪儿了 }
    */
-  let cur = null, last = 'plain';              // last 上回挑的相框
+  let cur = null, last = 'plain', stance = '';              // last 上回挑的相框，stance 上回挑的姿势
   V.on = () => !!cur;
 
   // ---------- 字 ----------
@@ -57,6 +57,7 @@
     let from = null;                                                       // 看大图：手指左右一划就翻页
     cur.el.art.addEventListener('pointerdown', (e) => { from = { x: e.clientX, y: e.clientY }; });
     cur.el.art.addEventListener('pointerup', (e) => { const dx = from ? e.clientX - from.x : 0; if (cur && cur.mode === 'look' && Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(e.clientY - from.y) * 1.5) turn(dx < 0 ? 1 : -1); from = null; });
+    cur.el.body.addEventListener('scroll', edges, true);
     document.getElementById('layer').appendChild(node);
     window.addEventListener('keydown', keys, true);
     Sc.lend(paint, close);
@@ -85,11 +86,21 @@
     e.preventDefault();
   }
 
+  /** 上一回挑的姿势；重开过页面的，看最后照的那一张。 */
+  const before = (s) => stance || Object.values(s.album.pics).reduce((a, b) => (a.day * 24 + a.at > b.day * 24 + b.at ? a : b), { day: 0, at: 0 }).pose;
+  /** 照她挑的摆好。姿势没挑过、这会儿摆不成的：那一格手上有事的先忙着，别的照上一回；题字没挑过的：这个姿势自己有一句就写那句。 */
+  function plan(s, slot, o) {
+    const pic = A.sketch(s, slot, o), own = (p) => W.lines(slot, p.theme, !!p.him, p.pose).length > A.LINES;
+    if (pic.pose !== o.pose && !Art.busy(slot, pic.theme)) pic.pose = A.sketch(s, slot, Object.assign({}, o, { pose: before(s) })).pose;
+    if (o.line == null || o.line === A.LINES) pic.line = own(pic) ? A.LINES : 0;
+    return pic;
+  }
+
   U.photo = (slot, o, done) => {
     const s = G.state, why = A.why(s, slot), was = s.album.pics[slot] || null, theme = o && o.theme;
     if (why) { U.toast(why, 'warn'); if (done) done(false); return; }
-    const q = { theme: theme || (was && was.day === s.day && was.theme) || '', pose: was ? was.pose : 'side', frame: last, line: 0 };
-    open({ mode: 'take', slot, o: q, pic: A.sketch(s, slot, q), was, fixed: !!theme, done });
+    const q = { theme: theme || (was && was.day === s.day && was.theme) || '', pose: was ? was.pose : '', frame: last, line: null };
+    open({ mode: 'take', slot, o: q, pic: plan(s, slot, q), was, fixed: !!theme, done });
   };
   /** 翻到那一格的大图；没照过的返回 false。 */
   V.look = (slot, extra) => {
@@ -129,6 +140,7 @@
     if (canvas.width !== w1 || canvas.height !== h1) { canvas.width = w1; canvas.height = h1; }      // 大小没变就别动它：一动，画就白了
     canvas.style.width = w1 * k + 'px'; canvas.style.height = h1 * k + 'px';
     el.cap.style.cssText = `left:${10 * k}px;right:${9 * k}px;top:${(h1 - cur.low - 3) * k}px;height:${cur.low * k}px`;
+    reach();                                                               // 转了个方向：那一排姿势，要不要翻也跟着变
   }
   function paint(dt) {
     fit();
@@ -152,14 +164,16 @@
       g.fillStyle = 'rgba(90,53,32,.16)'; g.fillRect(6, h - 5, w - 12, 4); g.fillRect(12, h - 6, w - 24, 6);
       Art.painter(g, (w >> 1) - 6, h - 4, cur.t + (cur.ink ? cur.ink.t : 0), { rest: cur.st === 'done' });
     }
-    for (const c of cur.el.body.querySelectorAll('canvas[data-pose]')) {
-      if (!c.offsetParent) continue;
+    const row = strip(), [x0, x1] = row ? [row.scrollLeft, row.scrollLeft + row.clientWidth] : [];
+    for (const c of row ? row.querySelectorAll('canvas') : []) {
+      const at = c.parentNode;
+      if (!c.offsetParent || at.offsetLeft > x1 || at.offsetLeft + at.offsetWidth < x0) continue;      // 翻过去的、还没露出来的，不画
       const g = c.getContext('2d'), w = c.width, h = c.height;
       g.imageSmoothingEnabled = false;
       if (c.dataset.pose === 'side' && Art.busy(cur.slot, p.theme)) { const b = Art.thumb(cur.slot, Object.assign({}, p, { pose: 'side', frame: 'plain' })); g.drawImage(b, (b.width - w) / 2, 38, w, h, 0, 0, w, h); continue; }      // 手上有事的：从那张里裁
       g.fillStyle = '#d3e6ea'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#e4d3a4'; g.fillRect(0, h - 18, w, 18); g.fillStyle = '#cdb888'; g.fillRect(0, h - 18, w, 1);
-      Art.couple(g, w / 2, h - 7, { her: S.her(s, p.her), him: p.him ? S.him(s, p.him) : null, shape: S.him(s, ['', '', '']), pose: c.dataset.pose, tone: [255, 255, 255], night: false }, cur.t);
+      g.fillStyle = '#e4d3a4'; g.fillRect(0, h - 15, w, 15); g.fillStyle = '#cdb888'; g.fillRect(0, h - 15, w, 1);
+      Art.couple(g, w / 2, h - 4, { her: S.her(s, p.her), him: p.him ? S.him(s, p.him) : null, shape: S.him(s, ['', '', '']), pose: c.dataset.pose, tone: [255, 255, 255], night: false }, cur.t);
     }
     for (const c of cur.el.body.querySelectorAll('canvas[data-frame]:not([data-ok])')) {      // 相框：从正画着的这张里裁一小块垫在里头
       if (!c.offsetParent) continue;
@@ -171,6 +185,27 @@
     }
   }
 
+  // ---------- 挑姿势那一排：两三行，横着翻 ----------
+  const EDGE = 50, strip = () => cur && cur.el.body.querySelector('.ap-poses');      // EDGE 翻页的按钮占着边上几格
+  /** 哪边还有，哪边亮出翻页的按钮。 */
+  function edges() {
+    const row = strip();
+    if (!row) return;
+    const [l, r] = row.parentNode.querySelectorAll('.ap-roll'), x = row.scrollLeft;
+    l.hidden = x < 6; r.hidden = x > row.scrollWidth - row.clientWidth - 6;
+  }
+  /** 往后（v 是 1）、往前（-1）翻：头一个没露全的，翻到露全。 */
+  function roll(v) {
+    const row = strip(), w = row.clientWidth, x = row.scrollLeft, all = [...row.children], q = v > 0 ? all.find((b) => b.offsetLeft + b.offsetWidth > x + w - EDGE) : all.reverse().find((b) => b.offsetLeft < x + EDGE);
+    if (q) row.scrollTo({ left: v > 0 ? q.offsetLeft - EDGE : q.offsetLeft + q.offsetWidth + EDGE - w, behavior: 'smooth' });
+  }
+  /** 挑中的那个要看得见。 */
+  function reach() {
+    const row = strip(), on = row && row.querySelector('.on');
+    if (on && (on.offsetLeft < row.scrollLeft + EDGE || on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth - EDGE)) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    edges();
+  }
+
   // ---------- 那一栏 ----------
   const TITLE = { info: '这一张', theme: '过节', pose: '姿势', frame: '相框', line: '题字' };
   const from = (k) => { const q = G.FRAMES[k]; return q.from === 'prize' ? '彩头铺' : q.from ? `集 ${A.GIFTS.find((o) => o.frame === k).n} 张` : ''; };
@@ -180,10 +215,19 @@
       return `<p class="ap-when">${V.when(cur.slot, p)}</p>${w ? `<p>${esc(w)}</p>` : ''}${p.late ? `<p>第 ${p.late} 天，补上了他</p>` : ''}${alone ? `<p>${G.Zhou.home(s) ? '旁边还给他空着' : '旁边空着的，是给他留的'}</p>` : ''}${cur.low ? '' : caption()}`;
     },
     theme: () => { const { themes } = G.ALBUM[cur.slot], now = cur.pic.theme; return Object.keys(themes).map((k) => `<button class="ap-line${k === now ? ' on' : ''}" data-a="theme" data-v="${k}">${themes[k]}</button>`).join(''); },
-    pose: () => `<div class="ap-poses">${A.poses(G.state).map((k) => `<button class="${k === cur.pic.pose ? 'on' : ''}" data-a="pose" data-v="${k}"><canvas data-pose="${k}" width="88" height="66"></canvas><b>${k === 'side' && Art.busy(cur.slot, cur.pic.theme) ? '忙着' : A.POSES[k]}</b></button>`).join('')}</div>`,
+    pose: () => {
+      const { pic, slot } = cur, list = A.poses(G.state, slot, pic.theme);
+      return `<div class="ap-strip"><div class="ap-poses${list.length > 12 ? '' : list.length > 8 ? ' some' : ' few'}">${list.map((k) => `<button class="${k === pic.pose ? 'on' : ''}" data-a="pose" data-v="${k}"><canvas data-pose="${k}" width="88" height="66"></canvas><b>${k === 'side' && Art.busy(slot, pic.theme) ? '忙着' : A.poseName(k, !!pic.him)}</b></button>`).join('')}</div>
+        <button class="ap-roll prev" data-a="roll" data-v="-1" aria-label="往前翻" hidden><i>‹</i></button><button class="ap-roll next" data-a="roll" data-v="1" aria-label="往后翻" hidden><i>›</i></button></div>`;
+    },
     frame: () => { const have = A.frames(G.state); return `<div class="ap-frames">${Object.keys(G.FRAMES).map((k) => `<button class="${k === cur.pic.frame ? 'on' : ''}${have.includes(k) ? '' : ' off'}" data-a="frame" data-v="${k}"><canvas data-frame="${k}" width="68" height="48"></canvas><b>${have.includes(k) ? G.FRAMES[k].name : from(k)}</b></button>`).join('')}</div>`; },
-    line: () => W.lines(cur.slot, cur.pic.theme, !!cur.pic.him && !cur.pic.late).map((t, i) => `<button class="ap-line${i === cur.pic.line ? ' on' : ''}" data-a="line" data-v="${i}">${U.phrases(t)}</button>`).join(''),
+    line: () => {      // 照姿势写的那句（排第四的）摆在最前头
+      const { pic, slot } = cur, list = W.lines(slot, pic.theme, !!pic.him && !pic.late, pic.pose).map((t, i) => `<button class="ap-line${i === (pic.line || 0) ? ' on' : ''}" data-a="line" data-v="${i}">${U.phrases(t)}</button>`);
+      return [...list.slice(A.LINES), ...list.slice(0, A.LINES)].join('');
+    },
   };
+  /** 重写那一栏里的一段。 */
+  const redo = (...list) => { for (const k of list) { const q = cur.el.body.querySelector('.ap-sec.' + k); if (q) q.innerHTML = `<h4>${TITLE[k]}</h4>${SECTION[k]()}`; } reach(); };
   /** 手机横着拿，画上没地方写字，写在旁边。 */
   const caption = () => { const q = words(); return `<blockquote>${U.phrases(q.text)}${q.his ? `<u>${U.phrases(q.his)}</u>` : ''}</blockquote>`; };
   const secs = () => (cur.st === 'pose' ? [!cur.fixed && G.ALBUM[cur.slot].themes && 'theme', 'pose', 'frame', 'line'] : cur.mode === 'look' ? ['info', 'frame', 'line'] : []).filter(Boolean);
@@ -215,6 +259,7 @@
     el.tabs.innerHTML = list.length > 1 ? list.map((k) => `<button data-a="tab" data-v="${k}" class="${k === cur.tab ? 'selected' : ''}">${TITLE[k]}</button>`).join('') : '';
     el.body.innerHTML = list.map((k) => `<section class="ap-sec ${k}${k === cur.tab ? ' on' : ''}"><h4>${TITLE[k]}</h4>${SECTION[k]()}</section>`).join('') + (mode === 'take' && st !== 'pose' ? result() : '');
     el.body.scrollTop = 0;
+    reach();
     el.acts.innerHTML = acts();
     cur.node.classList.toggle('one', mode !== 'look' || taken().length < 2);
     sign(st === 'done');
@@ -234,20 +279,22 @@
     const s = G.state, { el } = cur, mark = () => { for (const b of el.body.querySelectorAll(`[data-a=${a}]`)) b.classList.toggle('on', b.dataset.v === v); };
     if (a === 'close') return close();
     if (a === 'prev' || a === 'next') return turn(a === 'prev' ? -1 : 1);
-    if (a === 'tab') { cur.tab = v; for (const b of el.tabs.children) b.classList.toggle('selected', b.dataset.v === v); for (const q of el.body.children) q.classList.toggle('on', q.classList.contains(v)); cur.tt = 9; return; }
+    if (a === 'tab') { cur.tab = v; for (const b of el.tabs.children) b.classList.toggle('selected', b.dataset.v === v); for (const q of el.body.children) q.classList.toggle('on', q.classList.contains(v)); cur.tt = 9; reach(); return; }
+    if (a === 'roll') return roll(+v);
     if (a === 'frame' && !A.frames(s).includes(v)) return say(G.FRAMES[v].from === 'prize' ? `${G.FRAMES[v].name}：大集的彩头铺里换` : `${G.FRAMES[v].name}：${from(v).replace('集', '集够')}，先生就送`);
     if (cur.mode === 'look' && (a === 'frame' || a === 'line')) { A.dress(s, cur.slot, { [a]: a === 'line' ? +v : v }); mark(); sign(true); return; }
     if (cur.st === 'pose' && ['theme', 'pose', 'frame', 'line'].includes(a)) {
       cur.o[a] = a === 'line' ? +v : v;
       if (a === 'frame') last = v;
-      cur.pic = A.sketch(s, cur.slot, cur.o);
+      if (a === 'pose') stance = v;
+      cur.pic = plan(s, cur.slot, cur.o);
       mark(); sign(false);
-      if (a === 'theme') for (const k of ['pose', 'line']) el.body.querySelector('.ap-sec.' + k).innerHTML = `<h4>${TITLE[k]}</h4>${SECTION[k]()}`;
+      if (a === 'theme') redo('pose', 'line'); else if (a === 'pose') redo('line');
       cur.tt = 9;
       return;
     }
     if (a === 'shoot') return shoot();
-    if (a === 'again') { cur.st = 'pose'; cur.gift = null; cur.seed++; cur.pic = A.sketch(s, cur.slot, cur.o); return render(); }
+    if (a === 'again') { cur.st = 'pose'; cur.gift = null; cur.seed++; cur.pic = plan(s, cur.slot, cur.o); return render(); }
     if (a === 'undo') { A.keep(s, cur.slot, cur.was); return close(); }
     if (a === 'mend') return mend();
     if (a === 'to') { show(v); return; }
@@ -287,7 +334,7 @@
     const { W: w, H: h, low, pic } = cur, to = full(pic), q = Art.hole(w, h, pic.frame, low), gift = (e) => { cur.gift = e; };
     const blank = data((c) => { c.fillStyle = '#fbf4e2'; c.fillRect(q.x, q.y, q.w, q.h); for (let i = 0; i < q.w * q.h / 120; i++) { c.fillStyle = i % 2 ? '#fffcf2' : '#efe4c8'; c.fillRect(q.x + hash2(i, 5) * q.w, q.y + hash2(i, 6) * q.h, 3, 1); } c.drawImage(Art.card(w, h, pic.frame, low), 0, 0); });
     G.bus.on('album:gift', gift);
-    A.take(G.state, cur.slot, cur.o);                                      // 先记下来：画到一半关了页面，这一张也在
+    A.take(G.state, cur.slot, Object.assign({}, cur.o, { theme: pic.theme, pose: pic.pose, line: pic.line }));      // 先记下来：画到一半关了页面，这一张也在
     G.bus.off('album:gift', gift);
     cur.pic = G.state.album.pics[cur.slot]; cur.shot = true;
     start(blank, to);
