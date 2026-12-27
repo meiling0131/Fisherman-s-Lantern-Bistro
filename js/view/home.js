@@ -51,6 +51,7 @@
 
   // ---------- 隔墙挡着人 ----------
   const veils = new WeakMap(), THIN = 0.36;      // 哪一道眼下淡成几成；最淡几成
+  V.inHand = () => false;                     // 这一样正拿在手里挪着，老地方就不画：归 ui/home.js 说
   V.thin = false;                             // 正拿着落地的家具比地方：隔墙都淡一点，后头看得见
   /** 墙后头有人的、正比着地方的，那道墙慢慢变淡；挂在上头的跟着。返回 { 哪一件 -> 几成 }。 */
   const veil = (V.veil = (objects, people, dt) => {
@@ -82,7 +83,7 @@
     wg.drawImage(V.shell(H.map), left, roof);
     for (const o of H.map.objects) if (o.kind === 'furn') o.busy = crowd.some((g) => g.on === o);      // 有人坐着的摇椅、秋千一直晃
     // 画面外头的不画：往两边伸出去最远的是柿子树冠，不到两格；往上最高的也是它
-    const seen = (o) => !o.live && !o.held && (o.x - 2) * TILE < cam.x + R.w && (o.x + o.w + 2) * TILE > cam.x && (o.box ? o.box[0] : o.y * TILE - 80) < cam.y + R.h && (o.box ? o.box[1] : (o.y + o.h) * TILE) > cam.y - 8;
+    const seen = (o) => !o.live && !V.inHand(o) && (o.x - 2) * TILE < cam.x + R.w && (o.x + o.w + 2) * TILE > cam.x && (o.box ? o.box[0] : o.y * TILE - 80) < cam.y + R.h && (o.box ? o.box[1] : (o.y + o.h) * TILE) > cam.y - 8;
     const env = { state: s, time: R.time, who, snowy: G.Year.look(s) === 'snow' }, faint = veil(H.map.objects, abed ? [] : crowd.map((g) => g.a), dt);
     const things = H.map.objects.filter(seen).map((o) => { const q = Rm.sprite(o, env); if (o.hop) q.y -= V.hop(o.hop); if (faint.has(o)) q.alpha = faint.get(o); return q; });
     const arches = H.map.gates.filter((g) => g.w === 1);      // 侧着看的月洞门；开在后墙上的已经画在墙上了

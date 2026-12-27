@@ -144,8 +144,6 @@
     }
     if (pick != null && !find(pick)) pick = null;
     if (held) {
-      held.obj = held.i == null ? null : find(held.i) || null;
-      if (held.obj) { held.obj.held = true; for (const q of along()) q.held = true; }
       if (pinned(held.id)) hangOn(G.Home.map.rooms.find((q) => q.id === (near || id)));
       if (finger && finger.moved) track();
       check(); survey();
@@ -328,25 +326,24 @@
     pick = null;
     const on = up && at.room && at.room[0] === 'd' ? D.faces(s, at) : r;
     if (up && on !== view) { G.Home.face(on); if (on === r) G.UI.toast(`${WALLS[view]}挂满了，转到了${WALLS[r]}`, 'good'); }
-    held = Object.assign({ id, i: null, why: '', obj: null }, at, { r });
+    held = Object.assign({ id, i: null, why: '' }, at, { r });
     survey(); bar(); mark(); reveal();
     return true;
   }
-  /** 挂在手里这道隔墙上的：屋里的那几样。 */
-  const along = () => { const q = held && held.i != null && G.state.home.put[held.i], key = q && q.no && 'd' + q.no; return key ? G.Home.map.objects.filter((o) => o.at && o.at.room === key) : []; };
+  /** o 挂在手里这道隔墙上，跟着它走。 */
+  const along = (o) => { const q = held && held.i != null && G.state.home.put[held.i]; return !!q && !!q.no && !!o.at && o.at.room === 'd' + q.no; };
+  /** 老地方不画的：正拿在手里挪着的，和跟着它走的。 */
+  G.HomeView.inHand = (o) => !!held && held.i != null && ((o.kind === 'furn' ? o.i : o.kind) === held.i || along(o));
   /** 把摆着的拿起来。 */
   function lift(o) {
     tryOn(null);
-    held = Object.assign({ id: o.id || o.kind, i: o.kind === 'furn' ? o.i : o.kind, why: '', obj: o }, o.at);
-    o.held = true;
-    for (const q of along()) q.held = true;
+    held = Object.assign({ id: o.id || o.kind, i: o.kind === 'furn' ? o.i : o.kind, why: '' }, o.at);
     pick = null;
     survey(); bar(); mark();
     sound('grab');
   }
   /** 手里的不要了：新拿的放回册子，挪着的回原处。 */
   function letGo() {
-    if (held && held.obj) { held.obj.held = false; for (const q of along()) q.held = false; }
     held = free = null;
     G.HomeView.thin = false;
   }
@@ -672,7 +669,7 @@
       g.fillRect(X(o.x), ty, o.w * TILE, th);
       g.globalAlpha = held.why ? 0.6 : 0.92;
       g.drawImage(q.c, q.x - cam.x, q.y - cam.y - (wall || o.on === 'rug' ? 0 : 1 + G.HomeView.hop(held.hop)));
-      for (const k of along()) {                                    // 隔墙挪到哪儿，挂着的跟到哪儿
+      for (const k of G.Home.map.objects.filter(along)) {      // 隔墙挪到哪儿，挂着的跟到哪儿
         const t = D.dims(held.id, held.r), it = G.Home.onto(Object.assign({}, k, k.at, { w: def(k.id || k.kind).w, h: 1 }), { x: held.x, y: held.y, w: t[0], h: t[1], r: held.r || 0 });
         if (it) { const p = G.Room.sprite(it, { state: G.state, time, who: '' }); g.drawImage(p.c, p.x - cam.x, p.y - cam.y); }
       }

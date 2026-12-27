@@ -23,7 +23,7 @@
   const bake = (map, env) => once('face' + map.frame.v, () => {
     const { x, y, w, h } = Rm.box(map, true), c = G.Px.make(w, h), g = c.getContext('2d');
     g.drawImage(V.shell(map), 0, 0);
-    for (const q of map.objects.filter((o) => !o.live && !o.held).map((o) => Rm.sprite(o, env)).filter((q) => q.sort < 0).sort((a, b) => a.sort - b.sort)) g.drawImage(q.c, q.x - x, q.y - y);
+    for (const q of map.objects.filter((o) => !o.live && !V.inHand(o)).map((o) => Rm.sprite(o, env)).filter((q) => q.sort < 0).sort((a, b) => a.sort - b.sort)) g.drawImage(q.c, q.x - x, q.y - y);
     Rm.beam(g, x, y, env.state, map);
     return { c, x, y };
   });
@@ -101,7 +101,7 @@
     const pic = once(`part${o.i}:${map.frame.v}`, () => {      // 墙面连上头挂的
       const { c: art } = Rm.sprite(o, env), b = G.Px.make(o.w * TILE, FACE), g = b.getContext('2d'), x = (art.width - b.width) >> 1;
       g.drawImage(art, x, art.height - 1 - FACE, b.width, FACE, 0, 0, b.width, FACE);
-      for (const q of map.objects) if (q.low && !q.held && q.base === o.y + 1 && q.x >= o.x && q.x < o.x + o.w) { const p = Rm.sprite(q, env); g.drawImage(p.c, p.x - o.x * TILE, p.y - (o.y + 1) * TILE + FACE); }
+      for (const q of map.objects) if (q.low && !V.inHand(q) && q.base === o.y + 1 && q.x >= o.x && q.x < o.x + o.w) { const p = Rm.sprite(q, env); g.drawImage(p.c, p.x - o.x * TILE, p.y - (o.y + 1) * TILE + FACE); }
       return b;
     });
     const off = 4 * (1 - Math.abs(k)), at = (x, y, z) => plus(c, x, y, k, z), alpha = V.haze(o), end = k < 0 ? 0 : o.w - 1;
@@ -156,7 +156,7 @@
     /** 单独立着的一张，脚在它自己的 sort 那一行。 */
     const lone = (m, e) => { const x = e.x + e.c.width / 2, c = to(m, x, e.sort), o = m.frame.unpt(x / TILE, e.sort / TILE), w = M.frame.pt(o.x, o.y); add(w.x * TILE, w.y * TILE, Object.assign({}, e, { x: X(c.x - e.c.width / 2), y: Y(c.y + e.y - e.sort), sort: c.y })); };
     for (const o of M.objects) {
-      if (o.live || o.held || hung(o)) continue;
+      if (o.live || V.inHand(o) || hung(o)) continue;
       if (o.kind === 'furn') o.busy = crowd.some((g) => g.on && g.on.i === o.i);
       const e = base(o);
       if (o.part) { const [m, tilt] = (A.objects.find((v) => v.part && v.i === o.i).w > 1) ? [A, -t] : [B, 1 - t]; add(e.x, e.y, ...part(m.objects.find((v) => v.part && v.i === o.i), m, tilt, e.c, env)); continue; }

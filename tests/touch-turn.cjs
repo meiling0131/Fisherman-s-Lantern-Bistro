@@ -166,6 +166,29 @@ module.exports = ({ assert, settle, WIDE }) => {
     return out.sort((a, b) => a[0] - b[0])[0][1];
   });
 
+  /** 手里拿着一样，按圆钮转屋子：转到一半，旁边那面也不能在老地方再画一份；挂在隔墙上的跟着隔墙走。放下了又画出来。 */
+  async function carrying(p, touch) {
+    await p.evaluate(() => {
+      const s = G.state, D = G.Decor; G.Home.face(0);
+      for (const [id, x, y] of [['mat', 9, 9], ['part5', 14, 10]]) { D.give(s, id); D.put(s, id, x, y, 0); }
+      D.give(s, 'tapestry'); D.put(s, 'tapestry', 2, 1, 0, 'd' + s.home.put.find((q) => q.no).no); G.Home.refresh();
+      const real = G.Room.sprite; window.drawn = new Set();
+      G.Room.sprite = (o, env) => { if (o.kind === 'furn' && o.i != null) window.drawn.add(o.id); return real(o, env); };
+    });
+    await upright(p); await p.waitForTimeout(400);
+    for (const [id, k, more, other] of [['mat', 0.5, [], 'part5'], ['part5', 0.06, ['tapestry'], 'mat']]) {
+      const at = await p.evaluate(([id, k]) => { const r = G.Render, el = document.getElementById('world').getBoundingClientRect(), o = G.Home.map.objects.find((q) => q.id === id); return { x: el.left + ((o.x + o.w * k) * 16 - r.cam.x) * r.scale, y: el.top + ((o.y + 0.5) * 16 - r.cam.y) * r.scale }; }, [id, k]);
+      await touch('touchStart', at.x, at.y); await p.waitForTimeout(450); await glide(p, touch, at, { x: at.x - 40, y: at.y + 6 });
+      const seen = await p.evaluate(async () => { window.drawn.clear(); G.Home.spin(1); while (G.Home.sway) await new Promise((ok) => requestAnimationFrame(ok)); return [...window.drawn]; });
+      assert.ok(seen.includes(other), `别的该照样画：${seen}`);
+      assert.deepEqual([id, ...more].filter((n) => seen.includes(n)), [], `${id} 拿在手里，老地方又画了一份`);
+      await touch('touchEnd'); await p.waitForTimeout(400);
+      assert.ok(await p.evaluate(async (all) => { window.drawn.clear(); G.Home.face(0); while (G.Home.sway) await new Promise((ok) => requestAnimationFrame(ok)); return all.every((n) => window.drawn.has(n)); }, [id, ...more]), '放下了该照样画');
+      await p.waitForTimeout(200);
+    }
+    await p.evaluate(() => G.Home.face(1)); await upright(p);
+  }
+
   async function arranging({ p, touch, fingers }) {
     await decorate(p);
     const stuff = () => p.evaluate(() => JSON.stringify([G.state.home.put, G.state.home.fix])), before = await stuff(), wall = () => p.textContent('.deco-view b');
@@ -199,6 +222,7 @@ module.exports = ({ assert, settle, WIDE }) => {
     assert.equal(await stuff(), before);
     // 退回去看整间，滑到一半关掉布置（平板接着键盘，按 Esc）：转正，不留着
     await p.evaluate(() => G.Render.near(1, innerWidth / 2, innerHeight / 2)); await p.waitForTimeout(100);
+    await carrying(p, touch);
     a = await bare(p);
     await touch('touchStart', a.x, a.y); await glide(p, touch, a, { x: a.x - START - FACE * 0.4, y: a.y });
     assert.ok((await now(p)).sway < -0.3, '正斜着');
