@@ -140,13 +140,14 @@
   /**
    * 看一眼：存着的不是这边那份了，就换上它，往后接着它存。手里还没存的先留底，留不下就先不换；
    * 那份打不开也不换，拿手里的存回去。返回换没换。
+   * 接手的那页总是接着存着的往下玩，不会倒退。倒退了，是它没看见这边刚存的（两页隔着几毫秒）就盖了上来：这边那份也先留底。
    */
   Sv.newer = () => {
     const was = known, now = settle();
     rival = rival || Sv.kept().some((k) => k.ask);           // 上回问着话页面就没了、在别的页面里问了没答的：接着问
     if (!foreign(now)) return false;
-    const raw = G.UI.titleShown() ? '' : Sv.raw();
-    if (raw && !C.same(raw, known) && !keep(raw, 'tab')) { failed(); return false; }
+    const raw = Sv.raw(), odd = !G.UI.titleShown() && !C.same(raw, known), back = C.more(C.card(raw), C.card(now)) > 0 && !held(raw);
+    if (raw && (odd || back) && !keep(raw, 'tab')) { failed(); return false; }
     const s = Sv.loadLocal(), ok = !!s && G.Main.begin(s);
     if (s && !ok) Sv.spoiled();
     if (!ok && !G.isBlank(G.state) && !Sv.now('back')) known = was;

@@ -410,6 +410,31 @@ test('别的页面只点了一下「继续游戏」，什么都没干：这边�
   assert.deepEqual(a.days(), [['swap', 36], ['build', 36]]);
 });
 
+test('那页还没看见这边存的（两页隔着几毫秒），拿老的盖了上来：让的时候，这边存过的那份先留底；停在标题页的也一样', () => {
+  for (const rest of [false, true]) {
+    const box = browser(raw(35, 10, ['从前'])), a = open(box), b = open(box), real = box.getItem;
+    a.start();
+    const old = { [KEY]: real(KEY), [LAST]: real(LAST) };
+    b.start(); b.play('在这边玩的', 2); assert.equal(b.S.now('auto'), true);
+    const c = rest ? open(box) : b;                          // rest：又打开一页，停在标题页
+    box.getItem = (k) => (k in old ? old[k] : real(k));      // a 眼里还是老样子
+    assert.equal(a.S.now('auto'), true);
+    box.getItem = real;
+    assert.deepEqual(main(box), [35, 10]);
+    c.show();
+    assert.deepEqual([c.title(), c.G.state.clock], [true, 10]);
+    assert.deepEqual(c.S.kept().filter((k) => k.why === 'tab').map((k) => dids(k.raw)), [['从前', '在这边玩的']]);
+  }
+});
+
+test('停在标题页，别的页面里重新开始了：换下来的那份已经在留底里，不多占一格', () => {
+  const box = browser(raw(35, 10, ['从前'])), a = open(box), b = open(box);
+  a.start(); a.restart(); a.play('新的一局'); a.S.now('auto');
+  const had = b.days();
+  b.show();
+  assert.deepEqual([b.G.state.day, b.days()], [1, had]);
+});
+
 test('让给别的页面以前，手里没存过的先留底：一走开就让，页面随后被收走也不要紧', () => {
   const box = browser(raw(36, 11, [1])), a = open(box), b = open(box);
   a.start(); a.hide(); b.start(); b.sleep(); b.S.now('auto');

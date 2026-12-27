@@ -315,6 +315,7 @@ module.exports = ({ assert, WIDE, TALL }) => {
     await a.evaluate(() => window.removeEventListener('storage', G.Save.look));
     await start(b, 41);
     await b.evaluate(() => { G.state.day = 42; G.Save.now('manual'); });
+    await a.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).day === 42, KEY);      // 这页存的，那页过几毫秒才看得见
     assert.deepEqual(await a.evaluate(() => [G.UI.titleShown(), G.Save.now('auto')]), [false, false]);
     await yields(a);
     assert.equal(await stored(a), 42, '旧的那页把新的盖掉了');
