@@ -1,0 +1,24 @@
+# Keep runtime artifacts (node_modules/, dist/) unignored for Cloud Run --no-build!
+.git/
+.gitignore
+.claude/
+.env*
+.venv/
+venv/
+__pycache__/
+*.pyc
+node_modules/.cache/
+.cache/
+.turbo/
+coverage/
+*.map
+*.d.ts
+*.tsbuildinfo
+/tests/
+/docs/
+/src/
+/eslint.config.js
+/firestore.rules
+/firebase-blueprint.json
+/.firebaserc
+/README.md

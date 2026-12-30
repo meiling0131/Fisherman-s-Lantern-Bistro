@@ -95,7 +95,7 @@
       const boxed = G.Save.boxed(), raw = G.Save.raw(), c = C.card(raw), kept = G.Save.kept().filter((k) => k.raw !== raw);      // 刚换新版、还没往下玩的时候，留的那份和眼下一样
       return `${c ? `
         <div class="sec">带走这一份<small>${C.line(c)}</small></div>
-        <p class="note">${G.Save.status.cloud === 'ok' ? '进度跟着你的 Claude 账号走，换台设备打开这个页面就在。搬到别的地方玩，才用得着这个。' : '进度只存在这台设备的这个浏览器里。添加到桌面的那个、别的设备，都各存各的。'}</p>
+        <p class="note">${G.Save.status.cloud === 'ok' ? (G.Account && G.Account.isSignedIn() ? '进度已跟随你的 Google 账号自动云同步，换台设备登录即可继续。离线导出或换账号玩，才用得着这个。' : '进度跟着你的账号走，换台设备打开这个页面就在。搬到别的地方玩，才用得着这个。') : '进度只存在这台设备的这个浏览器里。登录 Google 账号可开启自动云同步，也可以手动复制或存成文件。'}</p>
         <div class="btns"><button class="act go" data-a="copy">复制存档码</button>${boxed ? '' : '<button class="act alt" data-a="file">存成文件</button>'}</div>
         <p class="note" data-say="out"></p>` : ''}
         <div class="sec">搬一份进来</div>

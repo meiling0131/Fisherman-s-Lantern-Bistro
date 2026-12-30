@@ -21,6 +21,7 @@
         <div class="chip res wood" aria-label="木头">${ico('wood')}<b>0</b></div>
         <div class="chip res stone" aria-label="石头">${ico('stone')}<b>0</b></div>
         <div class="chip res fish" aria-label="鱼篓">${ico('basket')}<b>0/20</b></div>
+        <button class="chip acct" aria-label="掌柜账号" hidden></button>
       </div>
       <div class="tickets" aria-label="客人点的菜" hidden></div>
       <div class="mission"><button class="quest none">${ico('scroll')}<span class="q-text"></span><span class="q-prog"></span></button>
@@ -43,6 +44,8 @@
     el.day = q('.time .day');
     el.clock = q('.time .clock');
     el.stars = q('.stars');
+    el.gear = q('.gear');
+    el.acct = q('.acct');
     el.coinChip = q('.coin'); el.coin = q('.coin b');
     el.woodChip = q('.wood'); el.wood = q('.wood b');
     el.stoneChip = q('.stone'); el.stone = q('.stone b');
@@ -74,7 +77,8 @@
     G.Input.wear(q('.stick'));
 
     const tick = () => G.Audio.play('tap');
-    q('.gear').addEventListener('click', () => { tick(); G.Panels.open('settings'); });
+    el.gear.addEventListener('click', () => { tick(); G.Panels.open('settings'); });
+    el.acct.addEventListener('click', () => { tick(); G.Panels.open('account'); });
     q('.time').addEventListener('click', () => { tick(); G.Panels.open('plan'); });
     el.quest.addEventListener('click', () => { tick(); onQuest(); });
     q('.bottom').addEventListener('click', (e) => {
@@ -323,6 +327,7 @@
       if (q.done) el.qProg.innerHTML = `领奖 ${ico('coin', 's')}${q.def.reward}`;
       else el.qProg.textContent = site ? '施工中' : q.goal > 1 ? `${Math.min(q.cur, q.goal)}/${q.goal}` : '';
     });
+    if (G.Account && typeof G.Account.syncHud === 'function') G.Account.syncHud(el.acct, el.gear);
   }
 
   // ---------- 自己弹出来的：捎来的话、支线、鱼宴告示、练成的菜、够数的锦囊、门口的小猫 ----------
@@ -365,7 +370,7 @@
   }
 
   // 各块界面：init(hud, layer) 挂上去，update(dt) 每帧。先挂的先听见消息，提示条得排头一个。小玩法的三扇窗晚到，到了才有
-  const MODS = ['Toasts', 'Panels', 'Scenes', 'Arcade', 'Fair', 'TownUI', 'OutingUI', 'FlavorUI', 'BazaarUI', 'PlayUI', 'SideUI', 'Talk', 'DayUI', 'DayPlayUI', 'FarmUI', 'CrowdUI', 'TermUI', 'HomeUI', 'WearUI', 'CatUI', 'SeaUI', 'RunUI', 'HawkUI'];
+  const MODS = ['Toasts', 'Panels', 'Account', 'Scenes', 'Arcade', 'Fair', 'TownUI', 'OutingUI', 'FlavorUI', 'BazaarUI', 'PlayUI', 'SideUI', 'Talk', 'DayUI', 'DayPlayUI', 'FarmUI', 'CrowdUI', 'TermUI', 'HomeUI', 'WearUI', 'CatUI', 'SeaUI', 'RunUI', 'HawkUI'];
   let keyAcc = 0, acc = 0;
   U.update = (dt) => {
     for (const m of MODS) if (G[m] && G[m].update) G[m].update(dt);

@@ -296,6 +296,7 @@
     readonly: '这个账号存不了云端，只存在本机',
     full: '云端空间满了，只存在本机',
     newer: '云端存档来自新版本，刷新页面后再同步',
+    off: '未登录，目前仅存在本机',
   };
   /** 给设置面板看的文字。 */
   Sv.describe = () => ({
@@ -304,10 +305,11 @@
         : status.local === 'error' ? '保存失败了，稍后会再试' : '',
     cloud: status.cloud === 'ok'
       ? (sync && sync.syncedAt() ? `已同步 · ${ago(sync.syncedAt())}` : '已连接，有新进度就同步')
-      : CLOUD_TEXT[status.cloud] || '',
+      : (status.cloud === 'off' && !(typeof window !== 'undefined' && window.LanternCloud) ? '' : CLOUD_TEXT[status.cloud] || ''),
   });
 
   // ---------- 云端 ----------
+  let activeCloudUid = '';
   function deviceId() {
     let id = read(DEVICE_KEY);
     if (!id) {
@@ -316,7 +318,11 @@
     }
     return id;
   }
-  const seen = { get: () => Number(read(SEEN_KEY)) || null, set: (v) => write(SEEN_KEY, String(v)) };
+  const seenKey = () => (activeCloudUid ? `${SEEN_KEY}.${activeCloudUid}` : SEEN_KEY);
+  const seen = {
+    get: () => Number(read(seenKey())) || null,
+    set: (v) => write(seenKey(), String(v)),
+  };
 
   /** 本机这份进度的摘要，给询问框用。fresh：这台设备上还没真正玩过。 */
   function localSummary() {
@@ -327,9 +333,11 @@
     };
   }
 
-  /** 云端状态变了：设置面板开着的话跟着更新。 */
+  /** 云端状态变了：设置/账号面板和标题页跟着更新。 */
   function repaint() {
-    if (G.Panels.current() === 'settings') G.Panels.redraw();
+    const cur = G.Panels.current();
+    if (cur === 'settings' || cur === 'account' || cur === 'carry') G.Panels.redraw();
+    if (G.UI && typeof G.UI.syncTitleAccount === 'function') G.UI.syncTitleAccount();
   }
 
   /** 云端有一份本机没见过的进度：问玩家用哪份。没选的那份留个底。 */
@@ -351,9 +359,56 @@
     });
   }
 
+  function startCloudSync(uid, ref) {
+    if (!G.CloudSync || !ref) { status.cloud = 'off'; repaint(); return; }
+    if (sync) { try { sync.stop(); } catch (e) { /* ignore */ } sync = null; }
+    activeCloudUid = uid || '';
+    sync = G.CloudSync.create({
+      ref,
+      device: deviceId(),
+      version: G.SAVE_VERSION,
+      now: () => Date.now(),
+      parse: (blob) => G.deserialize(blob),
+      snapshot: () => G.Sim.snapshot(),
+      local: localSummary,
+      seen,
+      ask: askCloud,
+      load: (state) => {
+        const raw = G.serialize(state);
+        if (!Sv.swap(state, 'cloud-load', '已读取云端进度')) { keep(raw, 'broken'); G.UI.toast('云端那份有地方坏了，打不开。原样收进了留底', 'warn'); }
+      },
+      status: (s) => { status.cloud = s; repaint(); },
+      synced: repaint,
+      blank: (s) => G.isBlank(s),
+      jitter: () => Math.random() * 2000,
+    });
+    sync.start();
+  }
+
+  /** 登录后由 ui/account.js 接入 Firebase Firestore 云端文档。 */
+  Sv.connectCloud = (uid, ref) => {
+    if (!uid || !ref) { Sv.disconnectCloud(); return; }
+    startCloudSync(uid, ref);
+  };
+
+  /** 退出登录后停止云同步，本机存档保持不变。 */
+  Sv.disconnectCloud = () => {
+    activeCloudUid = '';
+    if (sync) { try { sync.stop(); } catch (e) { /* ignore */ } sync = null; }
+    status.cloud = 'off';
+    repaint();
+  };
+
+  /** 手动立即保存并尝试触发云端同步。 */
+  Sv.forceCloudSync = () => {
+    const ok = Sv.now('manual');
+    if (sync) sync.tick();
+    return ok;
+  };
+
   /**
-   * 连接云端存档。页面不在 Claude 里打开、没登录、或者没有写权限时，
-   * 拿不到这些能力，游戏照常只用本机存档。
+   * 连接云端存档。支持 Firebase 账号（由 ui/account.js 接入）和 Claude 平台内置能力；
+   * 未登录或离线时照常只用本机存档。
    */
   Sv.initCloud = () => {
     const c = window.claude;
@@ -363,26 +418,7 @@
       if (!db || !user) { status.cloud = 'off'; return null; }
       return user.id().then((uid) => {
         if (!uid) { status.cloud = 'off'; return; }
-        sync = G.CloudSync.create({
-          ref: db.doc('data/users/' + uid + '/save'),
-          device: deviceId(),
-          version: G.SAVE_VERSION,
-          now: () => Date.now(),
-          parse: (blob) => G.deserialize(blob),
-          snapshot: () => G.Sim.snapshot(),
-          local: localSummary,
-          seen,
-          ask: askCloud,
-          load: (state) => {
-            const raw = G.serialize(state);
-            if (!Sv.swap(state, 'cloud-load', '已读取云端进度')) { keep(raw, 'broken'); G.UI.toast('云端那份有地方坏了，打不开。原样收进了留底', 'warn'); }
-          },
-          status: (s) => { status.cloud = s; repaint(); },
-          synced: repaint,
-          blank: (s) => G.isBlank(s),
-          jitter: () => Math.random() * 2000,
-        });
-        sync.start();
+        startCloudSync('', db.doc('data/users/' + uid + '/save'));
       });
     }).catch(() => { status.cloud = 'error'; });
   };

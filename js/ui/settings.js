@@ -89,6 +89,7 @@
       const s = G.state;
       const st = G.Save ? G.Save.describe() : { local: '', cloud: '' };
       return `
+        ${G.Account ? G.Account.settingsHtml() : ''}
         <div class="kv"><span>摇杆</span>${seg('stick', Object.entries(STICK), s.settings.stick)}</div>
         <div class="kv"><span>画面大小</span>${seg('zoom', ZOOMS, s.settings.zoom)}</div>
         <div class="kv"><span>人在外头时的小馆</span>${seg('roof', [[1, '整栋楼'], [0, '只看一楼']], s.settings.roof ? 1 : 0)}</div>
@@ -108,6 +109,7 @@
     on: (a, d) => {
       const s = G.state;
       if (a === 'help') { P.cur.tab = d.id; P.redraw(); }
+      else if (a === 'account-panel') { P.open('account'); }
       else if (a === 'stick') { s.settings.stick = d.v; P.redraw(); G.UI.refresh(); }
       else if (a === 'zoom') { G.Render.zoom(+d.v); P.redraw(); }
       else if (a === 'roof') { s.settings.roof = d.v === '1'; P.redraw(); }
@@ -125,6 +127,7 @@
         G.Scenes.again(['prologue']);
       } else if (a === 'save') {
         const ok = G.Save.now('manual');
+        if (G.Account && G.Account.isSignedIn()) G.Save.forceCloudSync();
         G.UI.toast(ok ? '存好了' : '这台设备现在存不了档', ok ? 'good' : 'warn');
         P.redraw();
       } else if (a === 'carry') {
