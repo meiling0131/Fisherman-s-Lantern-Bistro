@@ -11,6 +11,27 @@
     t.innerHTML = html.trim();
     return t.content.firstElementChild;
   };
+  /** 照着 html 改 host 里头的，只动变了的地方：打到一半的字、正按着的钮，都还是原来那个。 */
+  U.morph = (host, html) => {
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    match(host, t.content);
+  };
+  function match(a, b) {
+    const was = [...a.childNodes], now = [...b.childNodes];
+    now.forEach((n, i) => {
+      const o = was[i];
+      if (!o) a.append(n);
+      else if (o.nodeName !== n.nodeName) o.replaceWith(n);
+      else if (!n.attributes) { if (o.data !== n.data) o.data = n.data; }
+      else {
+        for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
+        for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+        match(o, n);
+      }
+    });
+    for (const o of was.slice(now.length)) o.remove();
+  }
   /** 转义后再放进模板。 */
   U.esc = (v) => String(v).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 

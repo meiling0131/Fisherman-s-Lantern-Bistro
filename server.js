@@ -1,6 +1,6 @@
 'use strict';
 
-const express = require('express');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
@@ -68,7 +68,21 @@ function cacheControlFor(ext, query) {
   if (ext === '.html') return 'no-cache';
   const hasVersion = Boolean(query && (typeof query.v === 'string' && query.v.length > 0 || typeof query.r === 'string' && query.r.length > 0));
   if (hasVersion) return 'public, max-age=31536000, immutable';
+  if (ext === '.js' || ext === '.mjs' || ext === '.css') return 'no-cache';      // 没带版本的，每回问一声有没有变，不然换了版还拿着旧的
   return 'public, max-age=86400, stale-while-revalidate=604800';
+}
+
+const tagOf = (data) => crypto.createHash('sha1').update(data).digest('hex').slice(0, 12);
+
+/**
+ * 网页里自己的每个文件，网址都盖上内容的记号，浏览器就能一直存着：内容没变，网址不变，不用重下；变了，网址就是新的，不会新旧混着跑。
+ * tag(文件) 给出记号，没有这个文件就给空的，原样留着。
+ */
+function stamp(html, tag) {
+  return html.replace(/(\s(?:src|href)=")((?:js|css|dist)\/[^"?]+)(?:\?[^"]*)?(?=")/g, (all, head, file) => {
+    const t = tag(file);
+    return t ? `${head}${file}?v=${t}` : all;
+  });
 }
 
 function createStaticCache() {
@@ -85,10 +99,10 @@ function createStaticCache() {
 
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    const baseTag = `${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}`;
 
     if (stat.size > MAX_CACHE_FILE_BYTES) {
-      return { filePath, ext, contentType, baseTag, raw: null, mtimeMs: stat.mtimeMs, size: stat.size, uncached: true };
+      const tag = `${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}`;
+      return { filePath, ext, contentType, tag, raw: null, mtimeMs: stat.mtimeMs, size: stat.size, uncached: true };
     }
 
     const existing = cache.get(filePath);
@@ -102,13 +116,14 @@ function createStaticCache() {
       filePath,
       ext,
       contentType,
-      baseTag,
+      tag: tagOf(raw),      // 照内容算，不看改动时间：云上打包会把时间都抹成一样的
       raw,
       mtimeMs: stat.mtimeMs,
       size: stat.size,
       compressible,
       br: null,
       gzip: null,
+      page: null,
     };
 
     if (cache.size >= MAX_CACHE_ENTRIES) {
@@ -117,6 +132,13 @@ function createStaticCache() {
     }
     cache.set(filePath, entry);
     return entry;
+  }
+
+  /** 网页送出去以前先盖记号：里头哪个文件变了，网页也就跟着变。 */
+  function getPage(entry) {
+    const text = stamp(entry.raw.toString('utf8'), (file) => (getEntry(path.resolve(ROOT, file)) || {}).tag);
+    if (!entry.page || entry.page.text !== text) entry.page = { ...entry, text, raw: Buffer.from(text), tag: tagOf(text), br: null, gzip: null, page: null };
+    return entry.page;
   }
 
   function getCompressed(entry, encoding) {
@@ -142,11 +164,11 @@ function createStaticCache() {
     return null;
   }
 
-  return { getEntry, getCompressed };
+  return { getEntry, getPage, getCompressed };
 }
 
 function createApp() {
-  const app = express();
+  const app = require('express')();
   const staticCache = createStaticCache();
 
   app.disable('x-powered-by');
@@ -164,19 +186,20 @@ function createApp() {
   });
 
   function serveFile(req, res, filePath) {
-    const entry = staticCache.getEntry(filePath);
+    let entry = staticCache.getEntry(filePath);
     if (!entry) {
       res.status(404).type('text/plain').send('Not Found');
       return;
     }
+    if (entry.ext === '.html') entry = staticCache.getPage(entry);
 
     const cacheControl = cacheControlFor(entry.ext, req.query);
     res.setHeader('Cache-Control', cacheControl);
     res.setHeader('Content-Type', entry.contentType);
 
     if (entry.uncached) {
-      res.setHeader('ETag', `W/"${entry.baseTag}"`);
-      if (req.headers['if-none-match'] === `W/"${entry.baseTag}"`) {
+      res.setHeader('ETag', `W/"${entry.tag}"`);
+      if (req.headers['if-none-match'] === `W/"${entry.tag}"`) {
         res.status(304).end();
         return;
       }
@@ -196,7 +219,7 @@ function createApp() {
       }
     }
 
-    const etag = `W/"${entry.baseTag}-${encoding || 'raw'}"`;
+    const etag = `W/"${entry.tag}-${encoding || 'raw'}"`;
     res.setHeader('ETag', etag);
     if (encoding) res.setHeader('Content-Encoding', encoding);
 
@@ -254,10 +277,11 @@ function createApp() {
 }
 
 if (require.main === module) {
+  if (!fs.existsSync(path.join(STATIC_DIRS.dist, 'firebase-bridge.js'))) console.warn('没有 dist/firebase-bridge.js，页面上不会有登录：先跑 npm run build');
   const app = createApp();
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Fisherman's Lantern Bistro listening on port ${PORT}`);
   });
 }
 
-module.exports = { createApp, pickEncoding, cacheControlFor };
+module.exports = { createApp, createStaticCache, pickEncoding, cacheControlFor, stamp };

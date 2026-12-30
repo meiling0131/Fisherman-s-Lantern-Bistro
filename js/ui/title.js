@@ -24,13 +24,13 @@
     onYes: () => { if (G.Save.wipe()) { G.Main.begin(G.newState()); done(); } },
   });
 
+  /** 账号那块牌子，和招牌上的店名。--n 是店名占几个字宽（西文算半个多），长的就写小一点，不然按钮要挤出屏幕。 */
   U.syncTitleAccount = () => {
-    if (!page || !G.Account) return;
-    const host = page.querySelector('.title-acct-slot');
-    if (host) host.innerHTML = G.Account.titleHtml();
-    const h1 = page.querySelector('h1');
-    if (h1 && G.Account.isSignedIn()) h1.textContent = G.Account.bistroName();
-    else if (h1) h1.textContent = '渔火小馆';
+    if (!page) return;
+    const name = G.Account.isSignedIn() ? G.Account.bistroName() : '渔火小馆', h1 = page.querySelector('h1');
+    h1.textContent = name;
+    h1.style.setProperty('--n', [...name].reduce((n, c) => n + (c > '\xff' ? 1 : 0.6), 0).toFixed(1));
+    U.morph(page.querySelector('.title-acct-slot'), G.Account.titleHtml());
   };
 
   U.showTitle = (hasSave, said) => {
@@ -39,17 +39,16 @@
     hud(false);
     if (page) page.remove();
     const s = G.state;
-    const titleName = G.Account && G.Account.isSignedIn() ? G.Account.bistroName() : '渔火小馆';
     page = U.node(`
       <div class="title-page">
         <canvas></canvas>
-        <h1>${U.esc(titleName)}</h1>
+        <h1></h1>
         <p class="tag">点一盏渔火，等一个人回来</p>
         <div class="menu">
           <button class="act wide go" data-a="start">${hasSave ? `继续游戏<small>第 ${s.day} 天${G.Year.term(s) ? ' · ' + G.Year.term(s) : ''}</small>` : '开始游戏'}</button>
           <div class="btns">${hasSave ? '<button class="act alt" data-a="new">重新开始</button>' : ''}<button class="act alt" data-a="carry">搬存档</button></div>
         </div>
-        <div class="title-acct-slot">${G.Account ? G.Account.titleHtml() : ''}</div>
+        <div class="title-acct-slot"></div>
         ${foot(hasSave, said)}
       </div>`);
     page.addEventListener('click', (e) => {
@@ -58,10 +57,11 @@
       G.Audio.unlock();
       if (b.dataset.a === 'carry') { G.Save.turn(); if (!G.Panels.isOpen()) G.Panels.open('carry'); }      // 带走的得是最新的：停在这儿的时候，别的页面可能又玩了几天
       else if (b.dataset.a === 'new') U.restart(hide);
-      else if (b.dataset.a === 'account-signin') { if (G.Account) G.Account.signIn(); }
-      else if (b.dataset.a === 'account-open') { G.Panels.open('account'); }
+      else if (b.dataset.a === 'account-signin') G.Account.signIn();
+      else if (b.dataset.a === 'account-open') G.Panels.open('account');
       else { G.Save.newer(); hide(); }
     });
+    U.syncTitleAccount();
     document.getElementById('layer').appendChild(page);
     G.Scenes.backdrop(page.querySelector('canvas'));
   };

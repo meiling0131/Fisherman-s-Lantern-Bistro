@@ -7,6 +7,7 @@ const { readFileSync } = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { resolve } = require('node:path');
 const { chromium } = require('playwright-core');
+const { stamp } = require('../server');
 
 const PAGE = pathToFileURL(resolve(__dirname, '../index.html')).href;
 const LATE = [...readFileSync(resolve(__dirname, '../index.html'), 'utf8').matchAll(/<script type="late" src="([^"]+)"/g)].map((m) => m[1]);      // 外镇的画，开了局才下载
@@ -42,7 +43,7 @@ async function open(browser, { indoors, opening, field }) {
   const p = await browser.newPage(PHONE);
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
-  p.on('console', m => { if (m.type() === 'error' && !/ERR_(FAILED|INTERNET_DISCONNECTED|NAME_NOT_RESOLVED)/.test(m.text())) errors.push(m.text()); });      // 只有字体要联网，取不到不算错
+  p.on('console', m => { if (m.type() === 'error' && !/ERR_(FAILED|INTERNET_DISCONNECTED|NAME_NOT_RESOLVED)|firebase-bridge/.test(m.text())) errors.push(m.text()); });      // 字体要联网，登录用的那份只有部署的地方才有，取不到不算错
   await p.goto(PAGE);
   p.setDefaultTimeout(+process.env.TOUCH_WAIT || 20000);      // 写新段子时调短些，错了马上知道
   await p.tap('[data-a=start]');
@@ -515,19 +516,21 @@ async function slowFont({ p }) {
  * 一个会出错的网站。fate(文件, 第几回要它) 说这一回怎么样：
  * 0 照常给，数字是出错的状态码，'cut' 给一半就断，'junk' 给的是别的东西，'boom' 一跑就错，'hold' 先压着，等 release(文件, 这时怎么样)，
  * 'old' 给上一版的：版次不一样，跑到底记的是「旧 文件」，样式里多一条旧规矩。
- * 每个脚本跑到底了，就在页面的 ran 里记一笔。返回 { url, asked 每个文件被要过几回, release, close }。
+ * 每个脚本跑到底了，就在页面的 ran 里记一笔。tag 是像部署的服务器那样，给网址盖上记号。返回 { url, asked 每个文件被要过几回, marks 头一回要的时候网址带着什么, release, close }。
  */
-async function flaky(fate) {
-  const asked = {}, held = {};
+async function flaky(fate, tag) {
+  const asked = {}, marks = {}, held = {};
   const TYPE = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png' };
   const server = createServer((q, r) => {
     const { pathname, search } = new URL(q.url, 'http://x'), file = pathname.slice(1) || 'index.html', kind = file.split('.').pop();
     asked[file] = (asked[file] || 0) + 1;
+    if (asked[file] === 1) marks[file] = search;
     const type = { 'content-type': TYPE[kind], 'cache-control': 'max-age=600' };      // 和 GitHub Pages 一样，存十分钟
     const give = (body) => { r.writeHead(200, type); r.end(body); };
-    const real = () => give(kind === 'js' ? readFileSync(resolve(__dirname, '..', file), 'utf8') + `\n(globalThis.ran = globalThis.ran || []).push('${file}');` : readFileSync(resolve(__dirname, '..', file)));
+    const real = () => give(kind === 'html' && tag ? stamp(readFileSync(resolve(__dirname, '..', file), 'utf8'), tag) : kind === 'js' ? readFileSync(resolve(__dirname, '..', file), 'utf8') + `\n(globalThis.ran = globalThis.ran || []).push('${file}');` : readFileSync(resolve(__dirname, '..', file)));
     const answer = (how) => {
-      if (how === 'hold') held[file] = answer;
+      if (/^dist\//.test(file)) { r.writeHead(404); r.end(); }      // 登录用的那份，打过包才有
+      else if (how === 'hold') held[file] = answer;
       else if (how === 'cut') { r.writeHead(200, { ...type, 'content-length': 99999 }); r.write('(function (G) {'); setTimeout(() => r.destroy(), 30); }
       else if (how === 'junk') give('<!DOCTYPE html><title>请先登录</title>');
       else if (how === 'old' && /^(html|js|css)$/.test(kind)) give(readFileSync(resolve(__dirname, '..', file), 'utf8').replace(/(BUILD = ')[^']+/, '$1上一版') + (kind === 'js' ? `\n(globalThis.ran = globalThis.ran || []).push('旧 ${file}');` : kind === 'css' ? '\n:root { --stale: 1; }' : ''));
@@ -539,15 +542,15 @@ async function flaky(fate) {
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   server.unref();                                 // 中途查出错来，别让它拖着不退
-  return { url: `http://127.0.0.1:${server.address().port}/`, asked, release: (file, how) => { const go = held[file]; delete held[file]; go(how); }, close: () => { server.closeAllConnections(); server.close(); } };
+  return { url: `http://127.0.0.1:${server.address().port}/`, asked, marks, release: (file, how) => { const go = held[file]; delete held[file]; go(how); }, close: () => { server.closeAllConnections(); server.close(); } };
 }
 
 /** 有文件没下载下来：自己补，每个脚本只跑一遍；补不回来就写明是哪个、为什么，点一下接着补；慢也说一声。 */
 async function missing({ p }) {
   const browser = p.context().browser();
   const LIST = [...readFileSync(resolve(__dirname, '../index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
-  const visit = async (fate, plugin) => {
-    const site = await flaky(fate), q = await browser.newPage(PHONE), box = q.locator('#boot');      // 不拦字体：一拦，浏览器就不存文件了，和真的不一样
+  const visit = async (fate, { plugin, tag } = {}) => {
+    const site = await flaky(fate, tag), q = await browser.newPage(PHONE), box = q.locator('#boot');      // 不拦字体：一拦，浏览器就不存文件了，和真的不一样
     await q.clock.install();                      // 等重试、等「太慢了」都拨快着走
     if (plugin) await q.addInitScript((src) => {
       new MutationObserver((_, me) => { if (document.head) { me.disconnect(); document.head.append(Object.assign(document.createElement('script'), { src })); } }).observe(document, { childList: true, subtree: true });
@@ -576,7 +579,7 @@ async function missing({ p }) {
     return { q, box, until, says, opened, site, close: async () => { await q.close(); site.close(); } };
   };
 
-  let v = await visit(() => 0, 'http://127.0.0.1:9/js/inject.js');      // 浏览器插件塞进来的脚本断了，不关游戏的事
+  let v = await visit(() => 0, { plugin: 'http://127.0.0.1:9/js/inject.js' });      // 浏览器插件塞进来的脚本断了，不关游戏的事
   await v.opened('一切正常');
   assert.deepEqual(Object.entries(v.site.asked).filter(([, n]) => n !== 1), [], '好好的时候，每个文件只要一回');
   await v.close();
@@ -584,6 +587,13 @@ async function missing({ p }) {
   v = await visit((f, n) => (f === 'js/village/fishing.js' && n < 4 ? [503, 'cut', 'junk'][n - 1] : f === 'css/ui.css' && n < 3 ? [503, 'junk'][n - 1] : f === 'js/main.js' && n < 2 ? 503 : 0));
   await v.opened('中间、最后一个脚本和样式都断过');
   assert.equal(v.site.asked['js/village/fishing.js'], 4);
+  await v.close();
+
+  const tag = (f) => 'k' + f.length;             // 部署的服务器给网址盖的记号：内容没变，网址就不变，换了版也不用重下
+  v = await visit((f, n) => (/^js\/(village\/fishing|art\/sand)\.js$/.test(f) && n < 4 ? 503 : 0), { tag });
+  await v.opened('网址盖着记号，中间还断过');
+  await v.until('晚到的也都到了', () => v.q.evaluate(() => G.LATE && !G.LATE.length));
+  assert.deepEqual(LIST.concat(LATE, 'css/ui.css').filter((f) => v.site.marks[f] !== '?v=' + tag(f)), [], '网址得原样用');
   await v.close();
 
   v = await visit((f, n) => (f === 'js/core.js' && n < 2 ? 'junk' : 0));
@@ -1605,9 +1615,41 @@ async function evening({ p }) {
   assert.equal(await p.evaluate(() => G.Panels.isOpen() || G.Sim.paused), false);
 }
 
+/** 面板里钉着不动的条（页签、灶台、彩头铺的大图、出海的按钮）都得在确认框底下，不然那两个按钮让它们盖住，按不着。云端随时会问，哪块面板开着都可能碰上。 */
+async function asked({ p }) {
+  await p.evaluate(() => {
+    const s = G.newState();
+    Object.assign(s, { day: 36, clock: 15, coins: 900000, wood: 900, stone: 900, draws: 99, news: 99, daily: G.newDaily(36) });
+    s.tale.from = 1; s.tale.read = 9; s.quest.index = 27; s.flags.told = 99;
+    for (const id of G.RECIPE_ORDER) if (!G.TOWNS[G.RECIPES[id].town]) s.known[id] = 1;
+    G.Main.begin(s);
+  });
+  await p.waitForFunction(() => G.LATE && !G.LATE.length);
+  const [pinned, hid] = await p.evaluate(() => {
+    const pinned = [], hid = [];
+    for (const name of ['cook', 'people', 'wear', 'prize', 'zhou', 'sea', 'build', 'bag', 'settings', 'plan', 'quest']) {
+      G.Panels.open(name);
+      const { body, sheet } = G.Panels.cur;
+      for (const a of sheet.getAnimations()) a.finish();      // 正升上来的那一下自成一层，压不着别人
+      if ([...body.querySelectorAll('*')].some((e) => getComputedStyle(e).position === 'sticky')) pinned.push(name);
+      for (const at of [0, 1e5]) {
+        body.scrollTop = at;
+        G.Panels.confirm({ title: '问一句', text: '头一行\n第二行\n第三行' });
+        const box = document.querySelector('[role=alertdialog]'), r = box.getBoundingClientRect();
+        for (let i = 1; i < 200; i++) if (!box.contains(document.elementFromPoint(r.left + r.width * (i % 10 + 0.5) / 10, r.top + r.height * (Math.floor(i / 10) + 0.5) / 20))) { hid.push(name); break; }
+        box.querySelector('[data-a=no]').click();
+      }
+      G.Panels.shut();
+    }
+    return [pinned, [...new Set(hid)]];
+  });
+  assert.ok(pinned.length > 4, `带着钉住的条的才查得出来：${pinned}`);
+  assert.deepEqual(hid, []);
+}
+
 firstOrder.indoors = true;
 tale.opening = true;
-const PARTS = { '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '换版那一刻': swap, '外镇的画晚到': later, '标题页不存档': peek, '老存档换新版': whatsNew, '支线故事': side, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '收了市去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '灶台只看一类': sieve, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
+const PARTS = { '确认框在最上头': asked, '大集上买卖': market, '大集的游艺': games, '大集的晚上': evening, '一年的故事': tale, '连不上字体也能开局': slowFont, '有文件没下载下来': missing, '换版那一刻': swap, '外镇的画晚到': later, '标题页不存档': peek, '老存档换新版': whatsNew, '支线故事': side, '点、按、拖': presses, '摇杆、看别处、动作键': stick, '从开局到首单': firstOrder, '第二天早上': morning, '收了市去砍树': closeUp, '拉大鱼': bigFish, '馋猫': thief, '二楼客栈': lodge, '过节': festival, '去邻镇': trip, '灶台只看一类': sieve, '改良菜': flavor, '断货补货': restock, '渔火和各种屏幕的布局': lantern };
 
 // 别的段落各自放一个文件：tests/touch-名字.cjs 导出 (kit) => ({ '段名': async ({ p, touch, fingers }) => { … } })，函数上可以挂 indoors、opening
 const KIT = { assert, WIDE, TALL, skip, open, forward, settle, onScreen, says, layout, wok };

@@ -22,17 +22,20 @@
     if (!P.cur && !dialog && !G.UI.titleShown() && !G.Scenes.on()) G.Sim.paused = false;
   }
 
-  /** 内容变了，重画当前面板（保留滚动位置）。 */
-  function paint() {
+  /** 内容变了，重画当前面板（保留滚动位置）。soft 是只换变了的地方。 */
+  function paint(soft) {
     if (!P.cur) return;
     const { def, arg } = P.cur;
     P.cur.titleEl.textContent = val(def.title, arg) || '';
     P.cur.subEl.textContent = val(def.sub, arg) || '';
+    if (soft) { G.UI.morph(P.cur.body, def.render(arg)); return; }
     const keep = P.cur.body.scrollTop;
     P.cur.body.innerHTML = def.render(arg);
     P.cur.body.scrollTop = keep;
   }
-  P.redraw = paint;
+  P.redraw = () => paint();
+  /** 不是她点的，是后台有了动静（存了一回、云端回了话）：手里打着的、按着的都不打断。 */
+  P.freshen = () => paint(true);
 
   function shut() {
     if (!P.cur) return;

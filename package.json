@@ -1,12 +1,12 @@
 {
   "name": "fishermans-lantern-bistro",
-  "version": "2.5.1",
+  "version": "2.5.2",
   "description": "渔火小馆 (Fisherman's Lantern Bistro) - Web game with Firebase user accounts and Cloud Run hosting",
   "private": true,
   "scripts": {
     "build": "esbuild src/firebase-client.js --bundle --format=esm --minify --outfile=dist/firebase-bridge.js",
     "start": "node server.js",
-    "test": "node --test tests/page.test.js tests/cloudsync.test.js tests/save.test.js tests/account.test.js tests/server.test.js",
+    "test": "node --test tests/page.test.js tests/cloudsync.test.js tests/save.test.js tests/account.test.js tests/firebase-client.test.js tests/server.test.js",
     "lint:rules": "eslint firestore.rules"
   },
   "engines": {

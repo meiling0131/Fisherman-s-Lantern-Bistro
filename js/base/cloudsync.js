@@ -3,9 +3,11 @@
 //
 // 几条底线：
 //   1. 云端第一次给出确切回答之前，绝不写云端（否则会用新游戏盖掉另一台设备的进度）。
-//   2. 云端有一份本机没见过的进度时，先问玩家用哪份，回答之前不写。
+//   2. 云端有一份本机没见过的进度时，先问玩家用哪份，回答之前不写。写的那一刻也再看一眼：断网那阵别处可能接着玩了。
+//      见过的，要是比本机存着的还新，也问：本机满了没存下、只传了上去的，不能拿旧的盖。
 //   3. 同一时间只有一个写入在途；两次写入至少隔 20 秒；内容没变不写。
 //   4. 还没玩过的开局数据（空白档）从不写云端；云端那份要是空白档，就当它不存在。
+//   5. 一连上，本机存着的比云端新就当场补上去：登录完就关页面的，云里也得有。
 (function (G) {
   'use strict';
 
@@ -41,12 +43,14 @@
 
   /**
    * deps:
-   *   ref        云端文档引用（onSnapshot / set）
+   *   ref        云端文档引用：onSnapshot(next, error)；set(body, may)，may(云端现在那份) 说能不能盖。
+   *              写以前能先看一眼的，不能盖就别写，报 { code: 'conflict', doc: 云端那份 }
    *   device     这台设备的编号
    *   version    当前存档版本号
    *   now()      毫秒时钟
    *   parse(blob) -> 状态 | null
    *   snapshot() -> 本机当前状态（玩家选“留用本机”时要写上去）
+   *   stored()   可选 -> 本机存着的那份状态，没有是 null（一连上拿它和云端比）
    *   local()    -> 本机进度摘要 { day, coins, level, savedAt, fresh }
    *   seen       { get(), set(savedAt) }：本机见过（写过、读过或拒绝过）的云端版本，要能跨页面保存
    *   ask(info, answer)  询问玩家：info 里 cloud、local 是两边的摘要，state 是云端那份；answer(true) 读取云端，answer(false) 留用本机
@@ -72,7 +76,7 @@
     let syncedAt = 0;
     let pending = null;                // 正在问玩家的那份：{ doc, state }
     let askToken = 0;
-    const mine = new Set();            // 这个页面自己写过的 savedAt
+    const mine = new Set();            // 不用管的 savedAt：这个页面自己写的，还有读不出来的、空白的
 
     function setStatus(s) {
       if (s === shown) return;
@@ -81,6 +85,8 @@
     }
 
     const isBlank = (state) => !!(deps.blank && deps.blank(state));
+    /** 本机存着的那份；没有、读不出来是 null。 */
+    const kept = () => { try { return deps.stored ? deps.stored() : null; } catch (e) { return null; } };
 
     function markSynced() {
       syncedAt = deps.now();
@@ -97,8 +103,13 @@
     function ready() {
       phase = 'ready';
       setStatus('ok');
+      const s = dirty ? null : kept();
+      if (s && !isBlank(s)) dirty = { snap: s, auto: false };      // 和云端一样的，flush 里不会再写
       flush(deps.now());
     }
+
+    /** 云端现在这份能不能盖：没有的、见过的、这台设备写的、不用管的。 */
+    const may = (doc) => !doc || (!(doc.v > deps.version) && (doc.savedAt === deps.seen.get() || mine.has(doc.savedAt) || doc.device === device));
 
     function write(snap, print, isRetry) {
       busy = true;
@@ -110,7 +121,7 @@
       };
       mine.add(body.savedAt);
       let p;
-      try { p = Promise.resolve(ref.set(body)); } catch (e) { p = Promise.reject(e); }
+      try { p = Promise.resolve(ref.set(body, may)); } catch (e) { p = Promise.reject(e); }
       p.then(() => {
         busy = false;
         if (phase === 'off') return;
@@ -124,6 +135,11 @@
         if (phase === 'off') return;
         const code = e && e.code;
         if (FATAL[code]) { turnOff(FATAL[code]); return; }
+        if (code === 'conflict') {                                  // 别处刚接着玩过：这份先留着，去问
+          if (!dirty) dirty = { snap, auto: false };
+          hear(e.doc);
+          return;
+        }
         if (code === 'resource_exhausted') {
           holdUntil = deps.now() + C.BACKOFF;
           if (!dirty) dirty = { snap, auto: false };
@@ -176,7 +192,7 @@
       let state = null;
       try { state = deps.parse(doc.blob); } catch (e) { state = null; }
       // 读不出来，或者只是一份没玩过的开局数据：当它没有，等下一次存档盖掉
-      if (!state || isBlank(state)) { if (phase === 'wait') ready(); return; }
+      if (!state || isBlank(state)) { mine.add(doc.savedAt); if (phase === 'wait') ready(); return; }
       pending = { doc, state };
       phase = 'ask';
       setStatus('ask');
@@ -189,14 +205,23 @@
       if (phase === 'off' || !snap) return;
       const meta = snap.metadata || {};
       if (meta.hasPendingWrites || meta.fromCache) return;       // 只认云端确切的回答
-      const doc = snap.exists ? snap.data() : null;
+      hear(snap.exists ? snap.data() : null);
+    }
+
+    /** 云端那份 state 见过，可本机存着的 s 赶不上它：没存着，存得更早，或者天数还少（先接着旧的玩了两下）。 */
+    const ahead = (doc, state, s) => !s || (C.fingerprint(s) !== C.fingerprint(state) && ((s.savedAt || 0) < doc.savedAt || (!isBlank(s) && s.day < state.day)));
+
+    /** 知道云端现在是哪一份了。 */
+    function hear(doc) {
       if (!doc) { if (phase === 'wait') ready(); return; }
       if (typeof doc.v === 'number' && doc.v > deps.version) { turnOff('newer'); return; }
       const known = doc.savedAt === deps.seen.get() || mine.has(doc.savedAt);
       if (phase === 'wait') {
         if (!known) { consider(doc); return; }
-        // 云端就是本机见过的那份：记下它的内容，本机没有新进度就不用再写一遍
-        try { const state = deps.parse(doc.blob); if (state) lastPrint = C.fingerprint(state); } catch (e) { /* 读不出来就照常写 */ }
+        let state = null;
+        try { state = deps.parse(doc.blob); } catch (e) { /* 读不出来就照常写 */ }
+        if (state && deps.stored && ahead(doc, state, kept())) { consider(doc); return; }
+        if (state) lastPrint = C.fingerprint(state);      // 记下它的内容，本机没有新进度就不用再写一遍
         ready();
         return;
       }
@@ -252,6 +277,8 @@
       },
       phase: () => phase,
       status: () => shown,
+      /** 云里的是不是跟这儿一样新了：没有正在传的，也没有等着传的。 */
+      same: () => phase === 'ready' && lastPrint !== null && !busy && !dirty && !retry,
       syncedAt: () => syncedAt,
     };
   };

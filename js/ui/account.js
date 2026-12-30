@@ -8,6 +8,8 @@
   const A = (G.Account = {});
 
   const SLOT_IDS = ['slot1', 'slot2', 'slot3'];
+  const MUTE = 20000;      // 点了登录，等这么久（毫秒）还没回音，就说一声
+  let tries = 0;           // 点过几回登录
   const POPUP_FALLBACK_CODES = new Set([
     'auth/popup-blocked',
     'auth/popup-closed-by-user',
@@ -23,7 +25,8 @@
     profile: null,
     slots: {},
     slotsLoaded: false,
-    error: '',
+    say: '',      // 写在面板顶上的那句话
+    kind: '',     // good 绿的 | warn 红的
     needsBrowserFallback: false,
     lastStatsSync: 0,
     unsubAuth: null,
@@ -93,11 +96,21 @@
   A.isSignedIn = () => !!state.user;
 
   function notifyUI() {
-    if (P.current() === 'account' || P.current() === 'settings' || P.current() === 'carry') {
-      P.redraw();
-    }
+    if (P.current() === 'account' || P.current() === 'settings') P.freshen();
     if (G.UI && typeof G.UI.syncTitleAccount === 'function') G.UI.syncTitleAccount();
     if (G.UI && typeof G.UI.refresh === 'function' && G.state) G.UI.refresh();
+  }
+
+  /**
+   * 说一句给她听，写在账号面板里：提示条压在面板底下，标题页上干脆没有，都看不见。
+   * 面板没开着：标题页上出了岔子就打开它；正玩着的，用提示条。
+   */
+  function tell(text, kind) {
+    const lost = kind === 'warn' && G.UI.titleShown();
+    if (P.current() === 'account' || lost) Object.assign(state, { say: text, kind });
+    else G.UI.toast(text, kind);
+    if (P.current() !== 'account' && lost) P.open('account');
+    notifyUI();
   }
 
   function clearSession() {
@@ -136,7 +149,7 @@
       state.unsubProfile = null;
     }
     state.user = user;
-    state.error = '';
+    state.say = '';
     state.needsBrowserFallback = false;
     state.slotsLoaded = false;
     notifyUI();
@@ -165,7 +178,7 @@
       );
       syncCareerStats(false);
     } catch (e) {
-      state.error = '读取账号档案时遇到问题，本地进度不受影响。';
+      Object.assign(state, { say: '读取账号档案时遇到问题，本地进度不受影响。', kind: 'warn' });      // 不是她点出来的，打开面板才看见
       notifyUI();
     }
 
@@ -184,32 +197,34 @@
   A.signIn = async (opts) => {
     const c = cloud();
     if (!c) {
-      G.UI.toast('当前环境未连接云端账号服务，仅使用本机存档', 'warn');
+      tell('当前环境未连接云端账号服务，仅使用本机存档', 'warn');
       return null;
     }
     if (state.busy) return null;
+    const turn = ++tries;
     state.busy = true;
-    state.error = '';
+    state.say = '';
     notifyUI();
+    const mute = setTimeout(() => {      // 有的地方登录窗弹不出来，也不报错：别让按钮一直灰着
+      state.busy = false;
+      tell('登录窗没弹出来的话，再点一次。从桌面图标打开的要是一直弹不出来，就用浏览器打开这个网址登录。', 'warn');
+    }, MUTE);
     try {
       const user = await c.signIn(opts || {});
       state.busy = false;
-      if (user) {
-        G.UI.toast(`欢迎回来，${user.displayName || '掌柜'}`, 'good');
-      }
-      notifyUI();
+      if (user) tell(`欢迎回来，${user.displayName || '掌柜'}`, 'good');
+      else notifyUI();
       return user;
     } catch (err) {
+      if (turn !== tries) return null;      // 等不及又点了一次，头一个窗让新的顶掉了
       state.busy = false;
       const code = err && err.code ? String(err.code) : '';
       if (POPUP_FALLBACK_CODES.has(code) || c.isEmbedded()) {
         state.needsBrowserFallback = true;
       }
-      state.error = authErrorMessage(err);
-      G.UI.toast(state.error, 'warn');
-      notifyUI();
+      tell(authErrorMessage(err), 'warn');
       return null;
-    }
+    } finally { clearTimeout(mute); }
   };
 
   A.signOut = () => {
@@ -228,12 +243,11 @@
           .then(() => {
             state.busy = false;
             clearSession();
-            G.UI.toast('已退出账号，当前仍以本机存档继续', 'good');
+            tell('已退出账号，当前仍以本机存档继续', 'good');
           })
           .catch(() => {
             state.busy = false;
-            G.UI.toast('退出登录失败，请稍后重试', 'warn');
-            notifyUI();
+            tell('退出登录失败，请稍后重试', 'warn');
           });
       },
     });
@@ -244,15 +258,15 @@
       const u = await A.signIn();
       if (!u) return;
     }
-    const ok = G.Save && G.Save.forceCloudSync ? G.Save.forceCloudSync() : (G.Save && G.Save.now('manual'));
+    G.Save.forceCloudSync();
     syncCareerStats(true);
-    G.UI.toast(ok ? '已保存并触发云端同步' : '已触发云端同步', 'good');
-    notifyUI();
+    const on = G.Save.status.cloud === 'ok';
+    tell(!on ? G.Save.describe().cloud : G.Save.synced() ? '云端已经是最新的了' : G.isBlank(G.state) ? '还没玩过，没有要传的' : '存好了，正在传到云端', on ? 'good' : 'warn');
   };
 
   async function saveToSlot(slotId, customLabel) {
     const c = cloud();
-    if (!c) return;
+    if (!c || state.busy) return;
     if (!state.user) {
       const u = await A.signIn();
       if (!u) return;
@@ -260,7 +274,7 @@
     if (!G.state) return;
     const snap = G.Sim.snapshot();
     if (typeof G.isBlank === 'function' && G.isBlank(snap)) {
-      G.UI.toast('还没正式开店营业，先玩一会儿再存云端槽位吧', 'warn');
+      tell('还没正式开店营业，先玩一会儿再存云端槽位吧', 'warn');
       return;
     }
     const term = G.Year && G.Year.term ? G.Year.term(snap) : '';
@@ -285,12 +299,10 @@
       state.editingNoteSlot = null;
       state.busy = false;
       syncCareerStats(true);
-      G.UI.toast(`已备份到云端槽位 ${slotId.slice(-1)}`, 'good');
-      notifyUI();
+      tell(`已备份到云端槽位 ${slotId.slice(-1)}`, 'good');
     } catch (err) {
       state.busy = false;
-      G.UI.toast((err && err.message) || '云端槽位保存失败，请稍后重试', 'warn');
-      notifyUI();
+      tell((err && err.message) || '云端槽位保存失败，请稍后重试', 'warn');
     }
   }
 
@@ -298,12 +310,12 @@
     const slot = state.slots[slotId];
     if (!slot || !slot.blob) return;
     if (slot.v > G.SAVE_VERSION) {
-      G.UI.toast('这份云端备份来自更新的版本，请先刷新页面', 'warn');
+      tell('这份云端备份来自更新的版本，请先刷新页面', 'warn');
       return;
     }
     const parsed = G.deserialize(slot.blob);
     if (!parsed) {
-      G.UI.toast('这份云端备份有损坏，无法读取', 'warn');
+      tell('这份云端备份有损坏，无法读取', 'warn');
       return;
     }
     P.confirm({
@@ -316,7 +328,7 @@
         if (G.Save.swap(parsed, 'cloud-slot', `已读取云端槽位 ${slotId.slice(-1)}（第 ${parsed.day} 天）`)) {
           P.close();
         } else {
-          G.UI.toast('这份进度暂时打不开，原来那份没动', 'warn');
+          tell('这份进度暂时打不开，原来那份没动', 'warn');
         }
       },
     });
@@ -339,13 +351,11 @@
           .then(() => {
             delete state.slots[slotId];
             state.busy = false;
-            G.UI.toast(`已删除云端槽位 ${slotId.slice(-1)}`, 'good');
-            notifyUI();
+            tell(`已删除云端槽位 ${slotId.slice(-1)}`, 'good');
           })
           .catch(() => {
             state.busy = false;
-            G.UI.toast('删除云端槽位失败，请稍后重试', 'warn');
-            notifyUI();
+            tell('删除云端槽位失败，请稍后重试', 'warn');
           });
       },
     });
@@ -353,20 +363,20 @@
 
   async function saveProfileForm(body) {
     const c = cloud();
-    if (!c || !state.user || !body) return;
+    if (!c || !state.user || !body || state.busy) return;
     const displayName = (body.querySelector('[name="displayName"]')?.value || '').trim();
     const bistroName = (body.querySelector('[name="bistroName"]')?.value || '').trim();
     const bio = (body.querySelector('[name="bio"]')?.value || '').trim();
     if (!displayName || displayName.length > 40) {
-      G.UI.toast('掌柜昵称需为 1–40 个字', 'warn');
+      tell('掌柜昵称需为 1–40 个字', 'warn');
       return;
     }
     if (!bistroName || bistroName.length > 40) {
-      G.UI.toast('小馆招牌名需为 1–40 个字', 'warn');
+      tell('小馆招牌名需为 1–40 个字', 'warn');
       return;
     }
     if (bio.length > 140) {
-      G.UI.toast('掌柜寄语最多 140 个字', 'warn');
+      tell('掌柜寄语最多 140 个字', 'warn');
       return;
     }
     state.busy = true;
@@ -379,12 +389,10 @@
         state.profile.bio = bio;
       }
       state.busy = false;
-      G.UI.toast('掌柜档案已保存到云端', 'good');
-      notifyUI();
+      tell('掌柜档案已保存到云端', 'good');
     } catch (err) {
       state.busy = false;
-      G.UI.toast((err && err.message) || '保存档案失败，请稍后重试', 'warn');
-      notifyUI();
+      tell((err && err.message) || '保存档案失败，请稍后重试', 'warn');
     }
   }
 
@@ -415,6 +423,13 @@
     return desc || '已连接云端';
   }
 
+  /** 标题页牌子上那几个字。真传到了才说同步好了，不然关掉就走的人会白放心。 */
+  function cloudWord() {
+    const on = G.Save.status.cloud;
+    if (on === 'ok') return G.Save.synced() ? '云端已同步' : G.isBlank(G.state) ? '已登录' : '正在同步…';
+    return { pending: '正在连接…', ask: '云端有进度' }[on] || '云端没存上';
+  }
+
   /** 给标题页用的账号条 HTML。 */
   A.titleHtml = () => {
     if (!state.available && !cloud()) return '';
@@ -430,13 +445,12 @@
           </button>
         </div>`;
     }
-    const syncText = G.Save && G.Save.status && G.Save.status.cloud === 'ok' ? '云端已同步' : '账号中心';
     return `
       <div class="title-acct signed">
         <button class="ta-btn" data-a="account-open">
           ${avatarHtml('xs')}
           <span class="ta-name">${esc(A.displayName())}</span>
-          <span class="ta-pill">${esc(syncText)}</span>
+          <span class="ta-pill${G.Save.synced() ? '' : ' wait'}">${cloudWord()}</span>
         </button>
       </div>`;
   };
@@ -465,7 +479,8 @@
       </div>`;
   };
 
-  /** 同步顶栏账号按钮与设置按钮上的小状态点。 */
+  let chip = '';      // 顶栏那个钮眼下的样子
+  /** 同步顶栏账号按钮与设置按钮上的小状态点。一秒来五回，没变就不动它：老换新的，按下去和松手就不是同一个，点不开。 */
   A.syncHud = (acctBtn, gearBtn) => {
     if (gearBtn) {
       const ok = !!(state.user && G.Save && G.Save.status && G.Save.status.cloud === 'ok');
@@ -476,15 +491,12 @@
     const show = !!(state.available || cloud());
     acctBtn.hidden = !show;
     if (!show) return;
-    acctBtn.classList.toggle('signed', !!state.user);
-    if (!state.user) {
-      acctBtn.innerHTML = `<span class="acct-chip-dot"></span><span class="acct-chip-label">登录</span>`;
-      acctBtn.setAttribute('aria-label', '登录账号');
-      return;
-    }
-    const name = A.displayName();
-    acctBtn.innerHTML = `${avatarHtml('xs')}<span class="acct-chip-label">${esc(name)}</span>`;
-    acctBtn.setAttribute('aria-label', `账号：${name}`);
+    const name = state.user ? A.displayName() : '', html = `${name ? avatarHtml('xs') : '<span class="acct-chip-dot"></span>'}<span class="acct-chip-label">${esc(name || '登录')}</span>`;
+    if (html === chip) return;
+    chip = html;
+    acctBtn.classList.toggle('signed', !!name);
+    acctBtn.innerHTML = html;
+    acctBtn.setAttribute('aria-label', name ? `账号：${name}` : '登录账号');
   };
 
   function renderSlotCard(slotId, idx) {
@@ -530,6 +542,8 @@
       </div>`;
   }
 
+  const said = () => `<p class="note acct-say ${state.kind}" role="status" ${state.say ? '' : 'hidden'}>${esc(state.say)}</p>`;
+
   P.define('account', {
     title: '掌柜账号',
     sub: () => (state.user ? A.bistroName() : '云端存档与档案'),
@@ -547,6 +561,7 @@
 
       if (!state.user) {
         return `
+          ${said()}
           <div class="acct-hero">
             ${ico('lantern', 'xl')}
             <h3>登录掌柜账号，守住每一盏渔火</h3>
@@ -557,7 +572,6 @@
             <div class="acct-perk">${ico('basket')}<div><b>3 个云端手动备份槽</b><span>关键节点随时另存云端快照，随时回溯。</span></div></div>
             <div class="acct-perk">${ico('people')}<div><b>专属掌柜档案与生涯</b><span>自定义掌柜昵称、小馆招牌与经营寄语，云端记录生涯成就。</span></div></div>
           </div>
-          ${state.error ? `<p class="note warn acct-err" role="alert">${esc(state.error)}</p>` : ''}
           ${browserFallbackHtml()}
           <div class="btns">
             <button class="act wide go" data-a="signin" ${state.busy ? 'disabled' : ''}>${state.busy ? '正在打开 Google 登录…' : '使用 Google 账号登录'}</button>
@@ -572,6 +586,7 @@
       const created = prof.createdAtMs ? fmtDate(prof.createdAtMs) : '今天';
 
       return `
+        ${said()}
         <div class="acct-card">
           ${avatarHtml('lg')}
           <div class="acct-card-info">
@@ -588,7 +603,6 @@
           <span class="acct-sync-text">${esc(cloudSyncLabel())}</span>
           <button class="act alt sm" data-a="sync-now" ${state.busy ? 'disabled' : ''}>立即同步</button>
         </div>
-        ${state.error ? `<p class="note warn acct-err" role="alert">${esc(state.error)}</p>` : ''}
         <div class="filters top-tabs">
           <button data-a="tab" data-id="cloud" class="${tab === 'cloud' ? 'selected' : ''}">云端存档</button>
           <button data-a="tab" data-id="career" class="${tab === 'career' ? 'selected' : ''}">经营生涯</button>
@@ -639,7 +653,9 @@
           </div>
         `}`;
     },
+    onClose: () => { state.say = ''; },
     on: (a, d) => {
+      state.say = '';
       if (a === 'tab') {
         P.cur.tab = d.id;
         state.editingNoteSlot = null;

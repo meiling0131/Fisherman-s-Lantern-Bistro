@@ -304,7 +304,7 @@
       : status.local === 'off' ? '这台设备不让保存，关掉页面进度会丢'
         : status.local === 'error' ? '保存失败了，稍后会再试' : '',
     cloud: status.cloud === 'ok'
-      ? (sync && sync.syncedAt() ? `已同步 · ${ago(sync.syncedAt())}` : '已连接，有新进度就同步')
+      ? (sync && sync.syncedAt() ? `已同步 · ${ago(sync.syncedAt())}` : Sv.synced() ? '已同步' : '已连接，有新进度就同步')
       : (status.cloud === 'off' && !(typeof window !== 'undefined' && window.LanternCloud) ? '' : CLOUD_TEXT[status.cloud] || ''),
   });
 
@@ -320,7 +320,7 @@
   }
   const seenKey = () => (activeCloudUid ? `${SEEN_KEY}.${activeCloudUid}` : SEEN_KEY);
   const seen = {
-    get: () => Number(read(seenKey())) || null,
+    get: () => { const t = read(seenKey()); return t ? Number(t) : null; },
     set: (v) => write(seenKey(), String(v)),
   };
 
@@ -333,12 +333,16 @@
     };
   }
 
-  /** 云端状态变了：设置/账号面板和标题页跟着更新。 */
+  /** 云端状态变了：设置、账号面板和标题页跟着更新。搬存档那块不重画：框里可能正贴着东西。 */
   function repaint() {
-    const cur = G.Panels.current();
-    if (cur === 'settings' || cur === 'account' || cur === 'carry') G.Panels.redraw();
-    if (G.UI && typeof G.UI.syncTitleAccount === 'function') G.UI.syncTitleAccount();
+    if (['settings', 'account'].includes(G.Panels.current())) G.Panels.freshen();
+    if (G.UI.syncTitleAccount) G.UI.syncTitleAccount();
   }
+
+  /** 云里的是不是跟这儿一样新了。 */
+  Sv.synced = () => status.cloud === 'ok' && !!sync && sync.same();
+  /** 本机存着的那份，几页里最新的。标题页上手里的可能还是前天的，不能拿它往云端交。 */
+  const stored = () => { const raw = settle(); return raw ? G.deserialize(raw) : null; };
 
   /** 云端有一份本机没见过的进度：问玩家用哪份。没选的那份留个底。 */
   function askCloud(info, answer) {
@@ -369,7 +373,8 @@
       version: G.SAVE_VERSION,
       now: () => Date.now(),
       parse: (blob) => G.deserialize(blob),
-      snapshot: () => G.Sim.snapshot(),
+      snapshot: () => (G.UI.titleShown() && stored()) || G.Sim.snapshot(),
+      stored,
       local: localSummary,
       seen,
       ask: askCloud,
@@ -399,9 +404,10 @@
     repaint();
   };
 
-  /** 手动立即保存并尝试触发云端同步。 */
+  /** 马上存一次，也往云端传。停在标题页的没有新进度，只传存着的那份，不在本机另存。返回本机存着没有。 */
   Sv.forceCloudSync = () => {
-    const ok = Sv.now('manual');
+    const title = G.UI.titleShown(), ok = title ? status.local === 'ok' : Sv.now('manual');
+    if (sync && title) sync.save(stored(), 'manual');
     if (sync) sync.tick();
     return ok;
   };
@@ -418,7 +424,8 @@
       if (!db || !user) { status.cloud = 'off'; return null; }
       return user.id().then((uid) => {
         if (!uid) { status.cloud = 'off'; return; }
-        startCloudSync('', db.doc('data/users/' + uid + '/save'));
+        const doc = db.doc('data/users/' + uid + '/save');
+        startCloudSync('', { onSnapshot: (next, error) => doc.onSnapshot(next, error), set: (body) => doc.set(body) });      // 这儿的 set 只收一份内容，多给的传不过去
       });
     }).catch(() => { status.cloud = 'error'; });
   };

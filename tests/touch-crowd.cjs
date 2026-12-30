@@ -90,7 +90,7 @@ module.exports = ({ assert, WIDE, TALL, forward, settle, says }) => {
     await p.setViewportSize({ width: 1080, height: 810 });
     await at(p, 9, 22.8, 's.coins = 1234567; s.wood = s.stone = 999; G.Restaurant.setOpen(s, false); G.customers.length = 0;');
     await p.waitForFunction(() => document.querySelector('.door-chip').textContent.includes('打烊 · 明天 11 点开门'));
-    const row = await p.evaluate(() => [...document.querySelectorAll('.top > button, .top > .chip')].filter((e) => !e.matches('.lots')).map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.top), r.right <= innerWidth]));
+    const row = await p.evaluate(() => [...document.querySelectorAll('.top > button, .top > .chip')].filter((e) => !e.hidden && !e.matches('.lots')).map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.top), r.right <= innerWidth]));
     assert.deepEqual([...new Set(row.map((r) => r[0]))].length, 1, '顶栏挤成了两行');
     assert.ok(row.every((r) => r[1]));
     await p.tap('.door-chip');

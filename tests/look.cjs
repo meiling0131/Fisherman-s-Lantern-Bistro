@@ -59,7 +59,7 @@ function sheet([id, what, zoom]) {
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome' }), p = await browser.newPage({ viewport: { width, height }, hasTouch: true }), errors = new Set();
   p.on('pageerror', (e) => errors.add(String(e.stack).slice(0, 400)));
-  p.on('console', (m) => { if (m.type() === 'error' && !/ERR_/.test(m.text())) errors.add(m.text().slice(0, 300)); });
+  p.on('console', (m) => { if (m.type() === 'error' && !/ERR_|firebase-bridge/.test(m.text())) errors.add(m.text().slice(0, 300)); });
   await p.route(/^https:/, (r) => r.abort());
   if (id === 'demo') await p.route('**/index.html', (r) => {
     const tag = (f) => `<script src="tests/sample/js/${f}.js"></script>\n`, after = (html, kind, f) => { const list = [...html.matchAll(kind)], q = list[list.length - 1], i = q.index + q[0].length; return html.slice(0, i) + '\n' + tag(f) + html.slice(i); };

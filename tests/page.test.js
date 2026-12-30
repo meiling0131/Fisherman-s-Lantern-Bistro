@@ -48,6 +48,11 @@ test('补文件的那段写在网页里，赶在头一个自己的文件前面',
   assert.ok(guard < page.indexOf('href="css/ui.css"') && guard < page.indexOf('<script src='));
 });
 
+test('登录用的那份不拦着开局：慢了、没有这一份，照样开得了门', () => {
+  const others = [...page.matchAll(/<script\b[^>]*\bsrc="(?!js\/)[^"]*"[^>]*>/g)].map((m) => m[0]);
+  assert.deepEqual(others, ['<script type="module" async src="dist/firebase-bridge.js">']);
+});
+
 /** 这一版的版次。网页和头一个脚本上各写一个，浏览器拿它认出「网页是新的，程序还是存着的旧的」。 */
 const build = (html) => (html.match(/var BUILD = '([^']+)'/) || [])[1];
 test('网页和头一个脚本写着同一个版次，以版本号开头', () => {

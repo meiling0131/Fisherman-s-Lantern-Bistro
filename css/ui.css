@@ -181,6 +181,7 @@ button.chip.gear { width: 36px; padding: 0; justify-content: center; }
 /* ---------- 面板 ---------- */
 .shade { position: absolute; inset: 0; background: rgba(43, 34, 51, 0.5); animation: fade 0.15s ease-out; }
 .sheet {
+  isolation: isolate;      /* 自成一层：里头钉住不动的条，不能盖到后开的确认框上头去 */
   position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto;
   width: min(100%, 560px); max-height: 84%;
   display: flex; flex-direction: column;
@@ -416,7 +417,7 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .title-page > :not(canvas) { position: relative; }
 .title-page h1 {
   margin: 0; font-family: var(--font-display); font-weight: normal;
-  font-size: clamp(54px, 17vw, 96px); line-height: 1.05; letter-spacing: 0.04em;
+  font-size: max(20px, min(clamp(54px, 17vw, 96px), 88vw / var(--n, 4))); line-height: 1.05; letter-spacing: 0.04em;      /* --n 是店名几个字宽 */
   color: #ffe9b0; text-shadow: 0 4px 0 var(--wood-dark), 0 7px 0 rgba(43, 34, 51, 0.5);
 }
 .title-page .tag { margin: 0; white-space: nowrap; font-family: var(--font-display); font-size: min(19px, 5vw); color: #fff3d6; letter-spacing: 0.12em; text-shadow: 0 2px 0 rgba(13, 16, 48, 0.9); }
@@ -426,7 +427,7 @@ button.row.news { width: 100%; border-width: 0 0 2px; background: none; color: i
 .title-page .foot.say { max-width: 26em; font-size: 15px; line-height: 1.5; color: #fff3d6; }
 @media (orientation: landscape) and (max-height: 520px) {
   .title-page { padding-top: calc(5vh + var(--safe-t)); gap: 7px; }
-  .title-page h1 { font-size: min(18vh, 72px); }
+  .title-page h1 { font-size: max(18px, min(18vh, 72px, 88vw / var(--n, 4))); }
   .title-page .menu { flex-direction: row; width: min(100%, 420px); margin-top: 4px; }
 }
 
@@ -2854,19 +2855,20 @@ button.chip.gear.signed-in::after {
 }
 button.chip.gear.cloud-on::after { background: var(--leaf); }
 
-.top .acct { order: 7; margin-left: auto; max-width: 144px; padding: 0 9px 0 6px; gap: 5px; }
+.top .acct { order: 7; flex: 1 1 36px; min-width: 36px; max-width: max-content; overflow: hidden; margin-left: auto; padding: 0 9px 0 6px; gap: 5px; }      /* 挤的时候收成一个头像，不把顶栏撑成两行 */
 .top .acct[hidden] { display: none; }
-.top .acct .acct-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.top .acct .acct-chip-label { max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .acct-chip-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lantern); flex: none; }
 .top .acct.signed { background: #fff4d6; border-color: #4f7a38; }
-@media (max-width: 559px) { .top .acct { display: none; } }
+@media (max-width: 559px), (orientation: landscape) and (max-height: 520px) { .top .acct { display: none; } }      /* 手机上一行放不下，从设置里进 */
 
-.title-acct-slot { min-height: 36px; display: flex; align-items: center; justify-content: center; }
+.title-acct-slot { min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.title-acct-slot:empty { display: none; }
 .title-acct { display: flex; align-items: center; justify-content: center; }
 .ta-muted { font-size: 13px; color: #cfd0ea; text-shadow: 0 1px 0 rgba(13, 16, 48, 0.9); }
 .ta-btn {
   display: inline-flex; align-items: center; gap: 7px; max-width: min(92vw, 320px);
-  min-height: 36px; padding: 4px 12px;
+  min-height: 44px; padding: 4px 14px;
   background: rgba(247, 233, 196, 0.94); color: var(--ink);
   border: 2px solid var(--wood-dark); border-radius: 20px;
   box-shadow: 0 3px 0 rgba(13, 16, 48, 0.65), inset 0 1px 0 #fff8e8;
@@ -2881,7 +2883,9 @@ button.chip.gear.cloud-on::after { background: var(--leaf); }
   padding: 1px 7px; border-radius: 10px; background: var(--leaf); color: #fff8e8;
   font-family: var(--font-body); font-size: 11px; white-space: nowrap;
 }
+.ta-pill.wait { background: #8a5f2c; }
 
+.acct-sheet .head .sub { max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }      /* 店名能起四十个字 */
 .acct-avatar {
   position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none;
   border-radius: 50%; overflow: hidden; background: var(--wood); color: #fff3d6;
@@ -2973,5 +2977,6 @@ button.chip.gear.cloud-on::after { background: var(--leaf); }
   display: inline-flex; align-items: center; justify-content: center;
   margin-top: 6px; text-decoration: none;
 }
-.acct-err { margin: 8px 0; font-weight: 500; }
+.sheet .acct-say { position: sticky; top: -12px; z-index: 2; margin: 0 0 9px; padding: 8px 12px; background: #8a3a2a; color: #fff3d6; border-radius: 7px; text-align: center; text-wrap: balance; }      /* 滚到底下也跟着 */
+.sheet .acct-say.good { background: #3f6e34; }
 

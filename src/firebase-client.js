@@ -17,6 +17,7 @@ import {
   updateDoc,
   deleteDoc,
   onSnapshot,
+  runTransaction,
   serverTimestamp,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
@@ -213,8 +214,10 @@ const LanternCloud = {
     const ref = doc(db, 'users', uid, 'saves', 'main');
     return {
       onSnapshot(next, errorCb) {
+        // 来源变了也报：头一回登录碰上网慢，会先拿缓存说「没有」；后来连上了、云里确实没有，不加这个就不再报，一直同步不了
         return onSnapshot(
           ref,
+          { includeMetadataChanges: true },
           (snap) => {
             next({
               id: snap.id,
@@ -237,7 +240,11 @@ const LanternCloud = {
           }
         );
       },
-      async set(body) {
+      /**
+       * 写之前先看一眼云里现在这份，may(它) 说不能盖就不写，报 conflict。
+       * 不用 setDoc：断着网它会先攒着，连上了直接盖上去，别处这阵子玩的就没了。
+       */
+      async set(body, may) {
         const payload = {
           v: Math.max(1, sanitizeNonNegInt(body.v, 1)),
           device: sanitizeStr(body.device, 64, 'unknown'),
@@ -254,8 +261,14 @@ const LanternCloud = {
           throw e;
         }
         try {
-          await setDoc(ref, payload);
+          await runTransaction(db, async (tx) => {
+            const snap = await tx.get(ref);
+            const now = snap.exists() ? snap.data() : null;
+            if (!may(now)) throw Object.assign(new Error('Cloud save has unseen progress'), { code: 'conflict', doc: now });
+            tx.set(ref, payload);
+          });
         } catch (err) {
+          if (err && err.code === 'conflict') throw err;
           if (isPermissionError(err)) {
             const info = buildFirestoreErrorInfo(err, OperationType.WRITE, path);
             console.error('Firestore Error: ', JSON.stringify(info));

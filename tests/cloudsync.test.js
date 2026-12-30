@@ -10,7 +10,8 @@ function fakeRef() {
   const ref = {
     writes: [], pending: [], subs: 0, unsubs: 0,
     onSnapshot(next, error) { ref.next = next; ref.error = error; ref.subs++; return () => { ref.unsubs++; }; },
-    set(data) {
+    set(data, may) {
+      ref.may = may;
       ref.writes.push(JSON.parse(JSON.stringify(data)));
       return new Promise((res, rej) => ref.pending.push({ res, rej }));
     },
@@ -21,7 +22,7 @@ function fakeRef() {
       });
     },
     async ok() { ref.pending.shift().res(); await settle(); },
-    async fail(code) { ref.pending.shift().rej({ code, message: code }); await settle(); },
+    async fail(code, doc) { ref.pending.shift().rej({ code, message: code, doc }); await settle(); },
   };
   return ref;
 }
@@ -50,6 +51,7 @@ function make(opts) {
     now: () => env.now,
     parse: (blob) => G.deserialize(blob),
     snapshot: opts.snapshot || (() => snap(1)),
+    stored: opts.stored,
     local: opts.local || (() => ({ day: 1, coins: 30, level: 1, savedAt: 0, fresh: true })),
     seen: { get: () => env.seen, set: (v) => { env.seen = v; } },
     ask: (info, answer) => env.asks.push({ info, answer }),
@@ -62,6 +64,41 @@ function make(opts) {
   return { ref, env, sync };
 }
 const last = (list) => list[list.length - 1];
+
+// ---------- 本机没存下，只有云端存上的 ----------
+
+test('云里那份见过，可比本机存着的新：上回本机满了没存下，只传了上去。打开先问，不拿旧的盖', async () => {
+  const cloud = snap(40), { ref, env, sync } = make({ seen: cloud.savedAt, stored: () => snap(36) });
+  ref.emit(docOf(cloud, 'dev-A'));
+  assert.deepEqual([sync.phase(), env.asks.length, ref.writes.length], ['ask', 1, 0]);
+  last(env.asks).answer(true);
+  assert.deepEqual([env.loaded.map((s) => s.day), ref.writes.length, sync.same()], [[40], 0, true]);
+});
+
+test('本机一份也没存下的，照样问；答了从头来、又还没玩，不说成跟云里一样', () => {
+  const cloud = snap(40), { ref, env, sync } = make({ seen: cloud.savedAt, stored: () => null });
+  ref.emit(docOf(cloud, 'dev-A'));
+  assert.deepEqual([env.asks.length, ref.writes.length], [1, 0]);
+  last(env.asks).answer(false);
+  assert.deepEqual([ref.writes.length, sync.same()], [0, false]);
+});
+
+test('网慢，先接着旧的玩了两下才连上：存的时候新了，天数还是云里的多，也得问', () => {
+  const cloud = snap(40), old = snap(36, { savedAt: 9e9 }), { ref, env } = make({ seen: cloud.savedAt, stored: () => old, snapshot: () => old });
+  ref.emit(docOf(cloud, 'dev-A'));
+  assert.deepEqual([env.asks.length, ref.writes.length], [1, 0]);
+  last(env.asks).answer(false);
+  assert.deepEqual(ref.writes.map((w) => w.day), [36], '她说用这份，就用这份');
+});
+
+test('这些不问：内容一样、只是存的时候早；自己从头来的，还没玩出什么', () => {
+  const cloud = snap(40);
+  for (const mine of [snap(40, { savedAt: 5 }), snap(1, { savedAt: 9e9 })]) {
+    const { ref, env, sync } = make({ seen: cloud.savedAt, stored: () => mine });
+    ref.emit(docOf(cloud, 'dev-A'));
+    assert.deepEqual([sync.phase(), env.asks.length, ref.writes.length], ['ready', 0, 0]);
+  }
+});
 
 // ---------- 什么时候可以写 ----------
 
@@ -119,6 +156,75 @@ test('写成功后记下“本机见过这一版”，状态是已同步', async
   assert.equal(env.seen, 555);
   assert.equal(last(env.statuses), 'ok');
   assert.equal(sync.syncedAt(), env.now);
+});
+
+// ---------- 一连上就补齐 ----------
+
+test('头一回登录，云里还空着，本机玩过：当场就存上去，不等下一次存档；传到了才算同步好', async () => {
+  const { ref, env, sync } = make({ stored: () => snap(36) });
+  assert.equal(sync.same(), false);
+  ref.emit(null);
+  assert.deepEqual(ref.writes.map((w) => w.day), [36]);
+  assert.equal(sync.same(), false, '还在路上，不能说同步好了');
+  await ref.ok();
+  assert.equal(sync.same(), true);
+  env.now += 60000; sync.tick();
+  assert.equal(ref.writes.length, 1, '一样的不重复写');
+});
+
+test('上回关页面的时候，最后一截没来得及传：下回一连上就补', () => {
+  const was = snap(35), { ref } = make({ seen: was.savedAt, stored: () => snap(36) });
+  ref.emit(docOf(was, 'dev-A'));
+  assert.deepEqual(ref.writes.map((w) => w.day), [36]);
+});
+
+test('云端就是本机存着的这份：不用写，也算同步好了；又玩了一会儿、还没传的，就不算', () => {
+  const s = snap(36), { ref, sync } = make({ seen: s.savedAt, stored: () => s });
+  ref.emit(docOf(s, 'dev-A'));
+  assert.deepEqual([ref.writes.length, sync.same()], [0, true]);
+  sync.save(snap(37), 'day:end');
+  assert.equal(sync.same(), false);
+});
+
+test('云端有没见过的进度：先问，本机存着的不抢着传', () => {
+  const { ref, env, sync } = make({ stored: () => snap(36) });
+  ref.emit(docOf(snap(50, { savedAt: 9e9 }), 'dev-B'));
+  assert.deepEqual([ref.writes.length, env.asks.length, sync.same()], [0, 1, false]);
+});
+
+test('本机没存过、存的读不出来、还没玩过：连上了也不写', () => {
+  for (const stored of [() => null, () => { throw new Error('坏的'); }, () => snap(1)]) {
+    const { ref, sync } = make({ stored });
+    ref.emit(null);
+    assert.deepEqual([ref.writes.length, sync.phase(), sync.same()], [0, 'ready', false]);
+  }
+});
+
+// ---------- 写之前再看一眼云端 ----------
+
+test('写的时候交代清楚哪些能盖：空的、见过的、这台设备写的、空白的开局能盖，没见过的不行', () => {
+  const seen = snap(5, { savedAt: 5000 }), { ref, sync } = make({ seen: 5000 });
+  ref.emit(docOf(seen, 'dev-B'));
+  ref.emit(docOf(snap(1, { savedAt: 6000 }), 'dev-C'));
+  sync.save(snap(6), 'day:end');
+  assert.deepEqual([null, docOf(seen, 'dev-B'), docOf(snap(6), 'dev-A'), docOf(snap(1, { savedAt: 6000 }), 'dev-C')].map(ref.may), [true, true, true, true]);
+  assert.equal(ref.may(docOf(snap(50, { savedAt: 9e9 }), 'dev-B')), false);
+  assert.equal(ref.may(Object.assign(docOf(snap(6), 'dev-A'), { v: G.SAVE_VERSION + 1 })), false, '更新的版本写的，不能拿老的盖');
+});
+
+test('写的时候撞上没见过的进度（断网那阵别处接着玩了）：不盖，当场问；选了留用本机，才盖上去', async () => {
+  const { ref, env, sync } = make({ snapshot: () => snap(7), local: () => ({ day: 7, coins: 80, level: 1, savedAt: 100, fresh: false }) });
+  ref.emit(null);
+  sync.save(snap(6), 'day:end');
+  const other = docOf(snap(50, { savedAt: 9e9 }), 'dev-B');
+  await ref.fail('conflict', other);
+  assert.deepEqual([sync.phase(), env.asks.length, env.asks[0].info.cloud.day, last(env.statuses)], ['ask', 1, 50, 'ask']);
+  ref.emit(other);
+  assert.equal(env.asks.length, 1, '监听也报了一遍，是同一份，不重复问');
+  env.now += 60000; sync.tick();
+  assert.equal(ref.writes.length, 1, '没答以前不写');
+  env.asks[0].answer(false);
+  assert.deepEqual([ref.writes.length, ref.writes[1].day, ref.may(other)], [2, 7, true]);
 });
 
 // ---------- 节流 ----------

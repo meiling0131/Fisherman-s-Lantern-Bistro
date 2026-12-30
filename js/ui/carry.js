@@ -88,6 +88,13 @@
       <span class="desc">${WHY[k.why]} · ${when(k.at)}</span></span><b>${c && k.at !== dud ? '换回来' : G.Save.boxed() ? '复制' : '存成文件'}</b></button>`;
   };
   const rows = (name, tip, list) => (list.length ? `<div class="sec">${name}<small>${tip}</small></div>${list.map(row).join('')}` : '');
+  /** 进度跟不跟人走，照这儿的实情说：有的地方登录不了，就别叫人去登录。 */
+  function where() {
+    const { user, available } = G.Account.state;
+    if (G.Save.status.cloud === 'ok') return user ? '进度跟着你的账号走，换台设备登录就在。到不能登录的地方玩，才用得着这个。' : '进度跟着你的 Claude 账号走，换台设备打开这个页面就在。搬到别的地方玩，才用得着这个。';
+    if (user) return '云端这会儿没存上，进度只在这台设备的这个浏览器里。';
+    return `进度只存在这台设备的这个浏览器里。添加到桌面的那个、别的设备，都各存各的。${available ? '登录账号，就能跟着你走。' : ''}`;
+  }
   P.define('carry', {
     title: '搬存档',
     cls: 'carry-sheet',
@@ -95,7 +102,7 @@
       const boxed = G.Save.boxed(), raw = G.Save.raw(), c = C.card(raw), kept = G.Save.kept().filter((k) => k.raw !== raw);      // 刚换新版、还没往下玩的时候，留的那份和眼下一样
       return `${c ? `
         <div class="sec">带走这一份<small>${C.line(c)}</small></div>
-        <p class="note">${G.Save.status.cloud === 'ok' ? (G.Account && G.Account.isSignedIn() ? '进度已跟随你的 Google 账号自动云同步，换台设备登录即可继续。离线导出或换账号玩，才用得着这个。' : '进度跟着你的账号走，换台设备打开这个页面就在。搬到别的地方玩，才用得着这个。') : '进度只存在这台设备的这个浏览器里。登录 Google 账号可开启自动云同步，也可以手动复制或存成文件。'}</p>
+        <p class="note">${where()}</p>
         <div class="btns"><button class="act go" data-a="copy">复制存档码</button>${boxed ? '' : '<button class="act alt" data-a="file">存成文件</button>'}</div>
         <p class="note" data-say="out"></p>` : ''}
         <div class="sec">搬一份进来</div>

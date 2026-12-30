@@ -630,7 +630,10 @@ const wait = () => new Promise((r) => setImmediate(r));
 function sky(doc) {
   const cloud = { doc };
   const ref = { onSnapshot: (next) => { next({ exists: !!cloud.doc, data: () => cloud.doc, metadata: {} }); return () => {}; }, set: (d) => { cloud.doc = d; return Promise.resolve(); } };
-  cloud.claude = { use: (n) => Promise.resolve(n === 'user' ? { id: () => Promise.resolve('u') } : { doc: () => ref }) };
+  cloud.ref = ref;
+  // Claude 的 set 只收一份内容，隔着一层传过去：多塞一个函数，整份都传不过去
+  const strict = { onSnapshot: ref.onSnapshot, set: (...a) => (a.length === 1 ? ref.set(a[0]) : Promise.reject(Object.assign(new Error('传不过去'), { code: 'transform_error' }))) };
+  cloud.claude = { use: (n) => Promise.resolve(n === 'user' ? { id: () => Promise.resolve('u') } : { doc: () => strict }) };
   return cloud;
 }
 
@@ -641,6 +644,57 @@ test('云端那份开不了局：接着玩本机的，那份收进留底', async
   a.yes();
   assert.deepEqual([a.G.state.day, a.days().filter(([why]) => why === 'broken')], [36, [['broken', 50]]]);
   assert.ok(a.said.some((t) => /打不开/.test(t)) && !a.said.some((t) => /已读取/.test(t)));
+});
+
+test('在标题页登录：存着的当场就传上去，传到了才说同步好了；还没玩过的不传，也不在本机留一份空的', async () => {
+  const cloud = sky(null), a = open(browser(raw(36, 11, [1])));
+  assert.equal(a.S.synced(), false);
+  a.S.connectCloud('u1', cloud.ref);
+  assert.equal(a.S.synced(), false, '还在路上');
+  await wait();
+  assert.deepEqual([cloud.doc && cloud.doc.day, a.S.synced(), a.title()], [36, true, true]);
+  a.S.disconnectCloud();
+  assert.equal(a.S.synced(), false);
+  const sky2 = sky(null), box = browser(), b = open(box);
+  b.S.connectCloud('u1', sky2.ref);
+  b.S.forceCloudSync();
+  await wait();
+  assert.deepEqual([sky2.doc, b.S.synced(), box.getItem(KEY)], [null, false, null]);
+});
+
+test('两台都有进度，选了留用本机：云里就换成本机这份，不来回问。那份没写着存的时间，也一样', async () => {
+  for (const savedAt of [5, 0]) {
+    const cloud = sky({ v: 1, device: '别处', savedAt, blob: raw(50, 9, [8]) }), a = open(browser(raw(36, 11, [1])));
+    cloud.ref.set = async (body, may) => { if (!may(cloud.doc)) throw Object.assign(new Error('没见过'), { code: 'conflict', doc: cloud.doc }); cloud.doc = body; };
+    a.S.connectCloud('u1', cloud.ref);
+    await wait();
+    a.no();
+    await wait();
+    assert.deepEqual([cloud.doc.day, a.ask, a.S.synced()], [36, null, true], `云端那份写着 ${savedAt}`);
+  }
+});
+
+test('标题页上选了留用本机：传的是存着的那份，不是手里那份；再打开不会又问一遍', async () => {
+  const cloud = sky({ v: 1, device: '别处', savedAt: 5, blob: raw(50, 9, [8]) }), box = browser(raw(36, 11, [1])), a = open(box);
+  a.G.state.did = [1, 2];                                     // 手里的和存着的差了一点
+  a.S.connectCloud('u1', cloud.ref);
+  await wait();
+  a.no();
+  await wait();
+  assert.deepEqual([cloud.doc.day, read(cloud.doc.blob).did], [36, [1]]);
+  const b = open(box);
+  b.S.connectCloud('u1', cloud.ref);
+  await wait();
+  assert.deepEqual([b.ask, b.S.synced(), cloud.doc.day], [null, true, 36]);
+});
+
+test('标题页上放着的一页还停在前天，别的页面玩到后头了：登录时传的是存着的最新那份', async () => {
+  const cloud = sky(null), box = browser(raw(35, 11, [1])), a = open(box), b = open(box);
+  b.start(); b.play(2); b.sleep();
+  assert.equal(a.G.state.day, 35);
+  a.S.connectCloud('u1', cloud.ref);
+  await wait();
+  assert.equal(cloud.doc.day, 36);
 });
 
 test('让给玩得久的那份以后，云端也写新的，不把老的传上去', async () => {
